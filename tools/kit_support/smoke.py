@@ -888,9 +888,7 @@ class Smoke:
         empty = {"AGENT_HARNESS_CACHE": str(self.work / "download-cache")}
         self.expect(msg("smoke_release_download"), [sys.executable, str(self.repo / LOADER), "install"], env=empty)
         self.check(msg("smoke_release_cached"), (self.work / "download-cache" / lock["kit"]["tree"] / "ah.py").is_file())
-        self.untouched(msg("smoke_upgrade_no_terminal"), self.harness("upgrade", "--version", version, "--no-pr"),
-                       kit_msg("prompt_terminal", "upgrade"))
-        self.answered(msg("smoke_upgrade"), self.terminal(self.harness("upgrade", "--version", version, "--no-pr")))
+        self.expect(msg("smoke_upgrade_no_terminal"), self.harness("upgrade", "--version", version, "--no-pr"))
         self.check(msg("smoke_upgraded"), self.read_json(LOCK)["kit"]["version"] == version
                    and self.read(EDITED).endswith("smoke-kit-line\n"))
         self.expect(msg("smoke_upgrade_current"), self.installer(newer) + ["upgrade", "--target", str(self.repo),

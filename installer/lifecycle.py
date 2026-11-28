@@ -30,8 +30,8 @@ def change(args: argparse.Namespace) -> int:
 
 
 def configured(args: argparse.Namespace, change: bool) -> int:
-    if not terminal():
-        raise Refusal(msg("prompt_terminal", "change" if change else "init"))
+    if change and not terminal():
+        raise Refusal(msg("prompt_terminal", "change"))
     root = repository(args.target)
     with relocated(root, temporary=True):
         problems = answered(root, change)
@@ -80,8 +80,6 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     if tree == read_lock(root)["kit"].get("tree"):
         say("upgrade_current", previous, tree[:12])
         return 0
-    if not terminal():
-        raise Refusal(msg("prompt_terminal", "upgrade"))
     ah = loader()
     home = ah.CACHE / tree
     if not ah.genuine(home, tree):

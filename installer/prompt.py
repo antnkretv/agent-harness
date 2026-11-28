@@ -10,7 +10,7 @@ from pathlib import Path
 from .configure import read_answers, settle
 from .lock_install import loader
 from .questions import KEEP, Question, value_text
-from .resources import ANSWERS, HERE, Refusal, msg, say, sha256
+from .resources import ANSWERS, HERE, PROJECT, Refusal, msg, say, sha256
 
 REQUIREMENTS = HERE / "installer" / "requirements.txt"
 OTHER = object()
@@ -86,7 +86,8 @@ def asked(library, question: Question):
 
 
 def answered(root: Path, change: bool = False) -> list[str]:
-    library = questionary()
+    library = None
+    kept = None if terminal() else {path: path.read_bytes() if path.is_file() else None for path in (root / ANSWERS, root / PROJECT)}
     given, first = {}, not read_answers(root).get("reopened")
     while True:
         try:
@@ -102,6 +103,14 @@ def answered(root: Path, change: bool = False) -> list[str]:
             print(msg("prompt_found", item["id"], value_text(item["value"]), item.get("why") or "-"))
         if pending is None:
             return problems
+        if kept is not None:
+            for path, data in kept.items():
+                if data is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_bytes(data)
+            raise Refusal(msg("prompt_terminal", "change" if change else "init"))
+        library = library or questionary()
         try:
             given = {pending.id: asked(library, pending)}
         except KeyboardInterrupt:
