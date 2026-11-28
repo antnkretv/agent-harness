@@ -1,28 +1,46 @@
 # agent-harness
 
 Комплект ставит в репозиторий проекта правила, гейты и конвейер задачи `issue-dev` для работы ИИ-агентов.
-В git проекта лежат только его настройки и тонкая оболочка: `.harness/project/`, `.harness/state/lock.json`,
-загрузчик `.harness/ah.py`, workflow CI, блоки комплекта в `AGENTS.md` и настройки агентов. Остальное
-`ah install` ставит по закрепленной в lock версии в неотслеживаемые пути.
+В git проекта лежат только его файлы, настройки и тонкая оболочка: `.harness/project/`, `.harness/state/lock.json`,
+загрузчик `.harness/ah.py`, workflow CI и настройки агентов. Остальное, в том числе правила агентов
+`.harness/AGENTS.md` и документы комплекта `.harness/docs/`, `ah install` ставит по закрепленной в lock версии
+в неотслеживаемые пути; `AGENTS.md` проекта подключает их одной строкой.
 
 ## Быстрый старт
 
-Скачать выпуск и сверить sha256, распаковать вне репозитория проекта:
+Подключить проект, один раз: в корне клона проекта выполнить команду установки последнего выпуска.
 
 ```bash
-V=<версия>; URL=https://github.com/antnkretv/agent-harness/releases/download/v$V
-curl -fLO "$URL/agent-harness-$V.tar.gz" -fLO "$URL/agent-harness-$V.tar.gz.sha256"
-sha256sum -c "agent-harness-$V.tar.gz.sha256"
-mkdir -p "$HOME/.cache/harness" && tar -xzf "agent-harness-$V.tar.gz" -C "$HOME/.cache/harness"
+curl -fsSL https://github.com/antnkretv/agent-harness/releases/latest/download/install.sh | bash
 ```
 
-Подключить проект, один раз: в сессии агента в клоне проекта попросить выполнить
-`$HOME/.cache/harness/agent-harness-<версия>/skills/harness-init/SKILL.md` с путем к архиву и его sha256.
-Скилл ведет этап 1 по [AGENT.md](AGENT.md): рабочая копия ветки установки, `doctor`, вопросы владельцу,
-установка и PR. Без чата те же шаги идут командами [STAGE-1.md](installer/stages/STAGE-1.md).
+На Windows - в PowerShell:
 
-Поставить у разработчика, в CI и в облачной сессии; хуки `post-checkout`, `post-merge` и старт сессии агента
-зовут ее сами:
+```powershell
+irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.ps1 | iex
+```
+
+Скрипт скачивает архив выпуска, сверяет его sha256 с опубликованным и запускает `ah init`: вопросы о
+модулях и настройках идут подряд в терминале, найденное в дереве установщик отвечает сам, а после последнего
+ответа ставит комплект. Ответы остаются в `.harness/project/answers.json`: повторный запуск берет их и
+спрашивает только новое. Вопросы идут только в терминале: без него скрипт отказывает до загрузки. Нужны
+git, Python 3.11+ и pip.
+
+Установка лежит в клоне незакоммиченной. Ветку установки, поставщика кода и PR накатки дальше ведет агент:
+в сессии агента в том же клоне попросить выполнить `.harness/kit/skills/harness-init/SKILL.md` - скилл
+поставленной версии в кеше. Скилл переносит установку в ветку `chore/harness-install` и ведет этап 1 по
+[AGENT.md](AGENT.md); без чата те же шаги идут командами [STAGE-1.md](installer/stages/STAGE-1.md).
+
+Архив из `develop` вместо выпуска собирает `tools/kit.py`:
+
+```bash
+git clone -b develop https://github.com/antnkretv/agent-harness "$HOME/src/agent-harness"
+python3 "$HOME/src/agent-harness/tools/kit.py" build --commit --out "$HOME/.cache/harness"   # архив и sha256
+python3 "$HOME/.cache/harness/agent-harness-<версия>/ah.py" init --target . --archive "$HOME/.cache/harness/agent-harness-<версия>.tar.gz"
+```
+
+Поставить у разработчика, в CI и в облачной сессии; хуки `post-checkout`, `post-merge` и каждый хук агента
+(`.harness/ah.py hook`) зовут ее сами:
 
 ```bash
 python3 .harness/ah.py install   # Windows: py -3 .harness/ah.py install
@@ -31,21 +49,22 @@ python3 .harness/ah.py install   # Windows: py -3 .harness/ah.py install
 ## Обновление и смена настроек
 
 ```bash
-python3 .harness/ah.py upgrade [--version <версия>]   # ветка, новая версия, lock и черновой PR
+python3 .harness/ah.py upgrade --commit develop   # или --version <версия>: ветка, новая версия, lock и черновой PR
 ```
 
-Обновление из архива и смена модулей - скиллы `harness-sync` и `harness-configure` архива
+Смена модулей и настроек - `python3 .harness/ah.py change` в терминале: все вопросы с прежними ответами,
+затем установка. Правку манифеста руками ставит `python3 .harness/ah.py apply` без вопросов. Обновление из архива - скилл `harness-sync` архива
 ([AGENT.md](AGENT.md#обновление-и-смена-настроек)).
 
 ## Выпуск
 
 ```bash
-git switch master && git merge --no-ff origin/develop    # version в kit.json поднята в develop
-git tag v<версия> && git push origin master v<версия>    # workflow release.yml публикует архив и sha256
+git switch master && git merge --ff-only origin/develop   # version в kit.json поднята в develop
+git push origin master                                    # release.yml ставит тег v<версия>, публикует архив и sha256
 ```
 
 ## Подробнее
 
-- Установленный слой, установка по lock и обновление - [harness.md](payload/docs/platform/agents/harness.md).
+- Установленный слой, установка по lock и обновление - [harness.md](payload/.harness/docs/harness.md).
 - Модули, архив под решения, манифест и коды установщика - [PARAMETERS.md](PARAMETERS.md).
 - Сборка, проверка, выпуск и устройство комплекта - [MAINTAINING.md](MAINTAINING.md).

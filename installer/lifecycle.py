@@ -1,20 +1,20 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .configure import report, settle
+from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
-from .resources import LOCK, PROJECT, Refusal, git, kit_root, load_json, msg, read_lock, relocated, repository, say, sha256
+from .resources import ANSWERS, LOCK, PROJECT, Refusal, git, hidden, kit_root, load_json, msg, read_lock, relocated, repository, say, sha256
 
 TASK_WORKTREE = ".harness/scripts/pipeline/task-worktree.py"
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
@@ -22,48 +22,68 @@ UPGRADE_KEY = "harness-update"
 
 
 def init(args: argparse.Namespace) -> int:
+    return configured(args, change=False)
+
+
+def change(args: argparse.Namespace) -> int:
+    return configured(args, change=True)
+
+
+def configured(args: argparse.Namespace, change: bool) -> int:
+    if not terminal():
+        raise Refusal(msg("prompt_terminal", "change" if change else "init"))
     root = repository(args.target)
-    if (root / LOCK).is_file():
-        raise Refusal(msg("init_installed", LOCK))
     with relocated(root, temporary=True):
-        settled = settle(args, root)
-    pending, problems, _ = settled
-    if pending is None and not problems:
-        kit = own_kit()
-        archive = Path(args.archive).resolve() if args.archive else released(kit, kit["version"])
-        try:
-            with contextlib.redirect_stdout(sys.stderr):
-                code = apply(argparse.Namespace(target=args.target, dry_run=False, archive=str(archive), source=None))
-        finally:
-            if not args.archive:
-                archive.unlink(missing_ok=True)
-        if code:
-            return code
-    return report(args, settled)
-
-
-def upgrade(args: argparse.Namespace) -> int:
-    root = repository(args.target)
-    installed = read_lock(root).get("kit", {})
-    if not installed.get("sha256"):
-        raise Refusal(msg("upgrade_unpinned", LOCK))
-    kit = {**own_kit(), **{key: installed[key] for key in ("name", "repository") if installed.get(key)}}
-    given = args.new_archive
-    archive = Path(given).resolve() if given else released(kit, args.version or latest(kit["repository"]))
+        problems = answered(root, change)
+    if problems:
+        for line in problems:
+            print("  - " + line)
+        raise Refusal(msg("params_invalid", PROJECT))
+    say("configure_done", PROJECT, ANSWERS)
+    given = getattr(args, "archive", None)
+    if change and not given:
+        return apply(argparse.Namespace(target=args.target, dry_run=False, archive=None))
+    kit = own_kit()
+    archive = Path(given).resolve() if given else released(kit, kit["version"])
     try:
-        return upgraded(args, root, installed.get("version", ""), kit["repository"], archive)
+        return apply(argparse.Namespace(target=args.target, dry_run=False, archive=str(archive)))
     finally:
         if not given:
             archive.unlink(missing_ok=True)
 
 
-def upgraded(args: argparse.Namespace, root: Path, previous: str, source: str, archive: Path) -> int:
-    sha, (version, *_), tree = archive_build(archive)
-    if sha == read_lock(root)["kit"]["sha256"]:
-        say("upgrade_current", previous, sha[:12])
+def upgrade(args: argparse.Namespace) -> int:
+    root = repository(args.target)
+    installed = read_lock(root).get("kit", {})
+    if not installed.get("tree"):
+        raise Refusal(msg("upgrade_unpinned", LOCK))
+    kit = {**own_kit(), **{key: installed[key] for key in ("name", "repository") if installed.get(key)}}
+    given = args.new_archive
+    if given:
+        archive = Path(given).resolve()
+    elif args.commit:
+        archive = committed(kit["repository"], args.commit)
+    else:
+        archive = released(kit, args.version or latest(kit["repository"]))
+    try:
+        return upgraded(args, root, installed, archive)
+    finally:
+        if args.commit:
+            shutil.rmtree(archive.parent, ignore_errors=True)
+        elif not given:
+            archive.unlink(missing_ok=True)
+
+
+def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Path) -> int:
+    sha, shipped, tree = archive_build(archive)
+    previous, version = label(installed), label(shipped)
+    if tree == read_lock(root)["kit"].get("tree"):
+        say("upgrade_current", previous, tree[:12])
         return 0
+    if not terminal():
+        raise Refusal(msg("prompt_terminal", "upgrade"))
     ah = loader()
-    home = ah.CACHE / sha
+    home = ah.CACHE / tree
     if not ah.genuine(home, tree):
         ah.unpacked(archive, home, tree)
     new = [sys.executable, "-B", str(home / "ah.py")]
@@ -74,23 +94,21 @@ def upgraded(args: argparse.Namespace, root: Path, previous: str, source: str, a
                        "--type", "chore", "--key", UPGRADE_KEY], root)
         found = json.loads(started.stdout)
         work, branch = Path(found["path"]), found["branch"]
-    if read_lock(work)["kit"]["sha256"] != sha:
-        asked = json.loads(run(new + ["configure", "--target", str(work), "--next"], work).stdout)
-        if not asked.get("done") or asked.get("problems"):
-            print(asked.get("show", ""))
-            raise Refusal(msg("upgrade_questions", home / "ah.py", work))
+    if read_lock(work)["kit"].get("tree") != tree:
         say("upgrade_overwrites")
         status(argparse.Namespace(target=str(work)))
-        relinked = relink(work, source, previous, version)
-        run(new + ["apply", "--target", str(work), "--archive", str(archive), "--source", ""], work, show=True)
+        run(new + ["init", "--target", str(work), "--archive", str(archive)], work, show=True)
         if args.no_pr:
-            say("upgrade_done", previous, version, relinked, home / "ah.py")
+            say("upgrade_done", previous, version, home / "ah.py")
             return 0
     listed = run(["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], work).stdout
     changed = [line[3:] for line in listed.split("\0") if line[1:2] not in ("", " ")]
+    forced = [path for path, *_ in hidden(work, read_lock(work).get("files", {}))]
     title = msg("upgrade_title", version)
     if changed:
         git(work, "add", "--", *changed)
+    if forced:
+        git(work, "add", "-f", "--", *forced)
     if git(work, "diff", "--cached", "--name-only"):
         run(new + ["verify", "--target", str(work), "--no-gates"], work, show=True)
         git(work, "commit", "-q", "-m", title)
@@ -141,17 +159,20 @@ def released(kit: dict, version: str) -> Path:
     return archive
 
 
-def relink(root: Path, source: str, old: str, new: str) -> int:
-    if not old or old == new:
-        return 0
-    before, after = f"{source}/blob/v{old}/", f"{source}/blob/v{new}/"
-    paths = [path for path in git(root, "grep", "-lzF", "-e", before, check=False).split("\0") if path]
-    for path in paths:
-        with open(root / path, encoding="utf-8", newline="") as file:
-            text = file.read()
-        with open(root / path, "w", encoding="utf-8", newline="") as file:
-            file.write(text.replace(before, after))
-    return len(paths)
+def label(kit: dict) -> str:
+    return f"{kit.get('version', '')}@{kit['commit'][:12]}" if kit.get("commit") else kit.get("version", "")
+
+
+def committed(repository: str, ref: str) -> Path:
+    ah = loader()
+    try:
+        source = ah.fetched(repository, ref)
+    except OSError as error:
+        raise Refusal(msg("upgrade_fetch_failed", ref, repository, error)) from None
+    try:
+        return ah.built(source, True)
+    finally:
+        shutil.rmtree(source, ignore_errors=True)
 
 
 def run(command: list[str], cwd: Path, show: bool = False) -> subprocess.CompletedProcess:

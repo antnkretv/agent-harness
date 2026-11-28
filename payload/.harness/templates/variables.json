@@ -43,6 +43,7 @@
     },
     "AuditReport": {
       "about": "итог аудита перед PR",
+      "form": "forms/pre-draft-audit",
       "prompt": ".harness/prompts/stage/pre-draft-audit.md#итог"
     },
     "BackMergeChange": {
@@ -60,7 +61,7 @@
     "ChangeBody": {
       "about": "описание PR по разделам формы площадки",
       "form": "forge.changeTemplate",
-      "prompt": "CONTRIBUTING.md#3-pull-requests"
+      "prompt": ".harness/CONTRIBUTING.md#3-pull-requests"
     },
     "ChangeCount": {
       "about": "число PR в релизе"
@@ -112,14 +113,15 @@
     },
     "CommitSubject": {
       "about": "заголовок коммита",
-      "prompt": "CONTRIBUTING.md#1-сообщения-коммитов"
+      "prompt": ".harness/CONTRIBUTING.md#1-сообщения-коммитов"
     },
     "CompareLink": {
       "about": "ссылка Markdown на сравнение прошлого и нового тега"
     },
     "DelegatedReport": {
       "about": "ответ исполнителя постановки",
-      "prompt": "docs/platform/agents/delegated-task.md#ответ"
+      "form": "forms/delegated",
+      "prompt": ".harness/docs/delegated-task.md#ответ"
     },
     "ChangeStats": {
       "about": "раскрываемый блок статистики сессии в описании PR: ссылка на сессию и затраты разработки; без записи затрат блока нет",
@@ -178,7 +180,7 @@
     "IssueText": {
       "about": "тело задачи, которую заводит агент, по разделам формы задачи",
       "form": "tracker.issueTemplate",
-      "prompt": "CONTRIBUTING.md#12-задачи"
+      "prompt": ".harness/CONTRIBUTING.md#12-задачи"
     },
     "Issues": {
       "about": "задачи, которые закрыли PR релиза, через запятую"
@@ -310,6 +312,7 @@
     },
     "ReviewReport": {
       "about": "итог skill review",
+      "form": "forms/review",
       "prompt": ".agents/skills/review/SKILL.md#ответ"
     },
     "ReviewResult": {
@@ -411,6 +414,7 @@
     },
     "SimplifyReport": {
       "about": "итог упрощения",
+      "form": "forms/simplify",
       "prompt": ".agents/skills/code-simplifier/SKILL.md#3-правки"
     },
     "StageDefinition": {
@@ -458,6 +462,22 @@
     },
     "WorkTree": {
       "about": "путь рабочей копии задачи"
+    },
+    "CheckName": {
+      "about": "имя обязательной проверки CI на голове PR: check у GitHub, harness-check у GitLab"
+    },
+    "CheckUrl": {
+      "about": "адрес задания упавшей проверки CI на голове PR: по нему читается журнал гейта"
+    },
+    "FixLines": {
+      "about": "предел строк диффа правки после апрува всех проходов без нового круга: policies.postApprovalFix.lines"
+    },
+    "ChangeFixes": {
+      "about": "список правок после апрува всех проходов: коммиты, принятые без нового круга; без них пусто",
+      "part": "parts/change-fixes"
+    },
+    "FixCommits": {
+      "about": "строки правок после апрува всех проходов: короткий sha и заголовок коммита"
     }
   }
 }

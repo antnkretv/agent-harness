@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 import json
 import posixpath
 import re
@@ -40,10 +39,8 @@ from .questions import (
     choice_question,
     decision_question,
     docs_list,
-    done_show,
     evidence_text,
     fact_question,
-    folded,
     listed,
     listed_question,
     matching,
@@ -53,7 +50,6 @@ from .questions import (
     optional_text,
     present,
     proposal,
-    question_show,
     setting_parser,
     summary_question,
 )
@@ -69,11 +65,11 @@ from .resources import (
     HERE,
     IDENTITY,
     KNOWN_STACKS,
-    relocated,
     NAME,
     NONE,
     OFF,
     ON,
+    OWN_SECTIONS,
     PROJECT,
     PROJECT_NAME,
     Refusal,
@@ -84,8 +80,6 @@ from .resources import (
     app_roles,
     load_json,
     msg,
-    repository,
-    say,
     sha256,
     slug,
 )
@@ -109,10 +103,10 @@ def configured(s: Session) -> dict:
     agents = agent_entries(s)
     if s.decisions:
         return {"modules": modules, "agents": agents}
-    rules = s.value("rules", object_parser, {})
+    own = {key: s.value(key, object_parser, {}) for key in OWN_SECTIONS}
     return {"_": [msg("project_note_1"), msg("project_note_2")], **identity,
             "docs": docs_entries(s, modules), "agents": agents, "apps": app_entries(s, modules), "modules": modules,
-            **({"rules": rules} if rules else {})}
+            **{key: value for key, value in own.items() if value}}
 
 
 def agent_entries(s: Session) -> dict:
@@ -292,7 +286,7 @@ def setting_value(s: Session, key: str, where: str, name: str, meta: dict, entri
         if "in" in meta:
             return s.ask(listed_question(entries, key, where, meta, parse))
         return s.ask(decision_question(key, where, meta, parse))
-    value = s.value(key, parse, MISSING)
+    value = s.value(key, parse, MISSING, asked=True)
     if value is MISSING:
         value = s.ask(fact_question(s, key, where, meta, parse))
     return MISSING if value == "" else value
@@ -393,7 +387,6 @@ def app_entries(s: Session, modules: dict) -> list[dict]:
                         [option(name, labels.get(name, name), (candidates.get(name) or {}).get("check") or "") for name in ids],
                         list(candidates), evidence_text([record["why"] for record in candidates.values()]),
                         parse=chosen, detected=True)
-    folded(question, ids, True)
     apps = []
     for name in s.ask(question):
         base = candidates.get(name, {})
@@ -454,8 +447,7 @@ def answers_from(project: dict, catalog: dict) -> dict:
         found["docs.vendoredSkills"] = own_skills(found["docs.vendoredSkills"], shipped_skills(catalog))
     if changed := {key: value for key, value in docs.items() if key not in DOCS_ASKED and DOCS.get(key) != value}:
         found["docs"] = changed
-    if isinstance(project.get("rules"), dict) and project["rules"]:
-        found["rules"] = project["rules"]
+    found.update({key: project[key] for key in OWN_SECTIONS if isinstance(project.get(key), dict) and project[key]})
     for name, spec in catalog["modules"].items():
         entry = modules.get(name)
         if entry is None:
@@ -488,7 +480,7 @@ def known_id(key: str, catalog: dict) -> None:
     parts = key.split(".")
     if len(parts) == 2 and parts[0] == "agents" and parts[1] in catalog["agents"]:
         return
-    if key in ("shape", "apps", "docs", "rules", *SUMMARIES) or key in IDENTITY or key.removeprefix("docs.") in DOCS_ASKED:
+    if key in ("shape", "apps", "docs", *OWN_SECTIONS, *SUMMARIES) or key in IDENTITY or key.removeprefix("docs.") in DOCS_ASKED:
         return
     if parts[0] == "apps" and len(parts) == 3 and NAME.match(parts[1]) and parts[2] in APP_FIELDS:
         return
@@ -523,6 +515,29 @@ def manifest_stale(root: Path, state: dict) -> bool:
     return target.is_file() and sha256(target.read_bytes()) != state.get("manifest")
 
 
+def stamped(state: dict, data: bytes, found: dict) -> None:
+    state["manifest"], state["manifestKeys"] = sha256(data), sorted(found)
+
+
+def imported(root: Path, state: dict, catalog: dict) -> None:
+    answers, target = state.setdefault("answers", {}), root / PROJECT
+    found = answers_from(load_json(target, msg("no_project", target)), catalog)
+    for key in set(state.get("manifestKeys", [])) - set(found):
+        answers.pop(key, None)
+    for key, value in found.items():
+        if answers.get(key, {}).get("value") != value:
+            answers[key] = {"value": value, "by": "owner"}
+    stamped(state, target.read_bytes(), found)
+
+
+def followed(root: Path, catalog: dict) -> dict | None:
+    state = read_answers(root) if (root / ANSWERS).is_file() else None
+    if state is None or not manifest_stale(root, state):
+        return None
+    imported(root, state, catalog)
+    return state
+
+
 def write_answers(root: Path, state: dict) -> None:
     data = {"_": [msg("answers_note_1"), msg("answers_note_2")]}
     if state.get("manifest"):
@@ -530,6 +545,8 @@ def write_answers(root: Path, state: dict) -> None:
     data["answers"] = dict(sorted(state["answers"].items()))
     if state.get("reopened"):
         data["reopened"] = dict(sorted(state["reopened"].items()))
+    if state.get("alone"):
+        data["alone"] = state["alone"]
     (root / ANSWERS).parent.mkdir(parents=True, exist_ok=True)
     (root / ANSWERS).write_text(json_text(data), encoding="utf-8", newline="\n")
 
@@ -553,9 +570,9 @@ def removed(item: Question, value):
 
 
 def owner_question(catalog: dict, tree: Tree, answers: dict, incoming: set, reopened: dict,
-                   summaries: dict) -> Question | None:
+                   summaries: dict, alone: set) -> Question | None:
     while True:
-        session = Session(catalog, tree, answers, incoming, reopened=reopened, decisions=True, batching=True)
+        session = Session(catalog, tree, answers, incoming, reopened=reopened, decisions=True, batching=True, alone=alone)
         try:
             configured(session)
         except Pending:
@@ -574,12 +591,13 @@ def owner_question(catalog: dict, tree: Tree, answers: dict, incoming: set, reop
             if item.id in revised:
                 answers.pop(item.id, None)
                 reopened[item.id] = removed(item, value)
+                alone.add(item.id)
             else:
-                proposed = value if item.proposed is None else item.proposed
-                answers[item.id] = {"value": value, "by": "default" if item.catalog and value == proposed else "owner"}
+                listed = item.catalog_value is not None and value == item.catalog_value
+                answers[item.id] = {"value": value, "by": "default" if listed else "owner"}
 
 
-def migrate(answers: dict, reopened: dict, catalog: dict) -> None:
+def migrate(answers: dict, reopened: dict, catalog: dict, alone: set) -> None:
     runners = answers.get("agents.runners", {})
     if isinstance(runners.get("value"), dict) and "agents.tools" not in answers:
         answers["agents.tools"] = {"by": runners.get("by", "owner"), "value": {
@@ -601,109 +619,70 @@ def migrate(answers: dict, reopened: dict, catalog: dict) -> None:
             answers.setdefault(f"modules.ci-agent.extensions.{kind}.auth", auth)
     if len(found) > 1:
         reopened["modules.ci-agent"] = answers.pop("modules.ci-agent")["value"]
+        alone.add("modules.ci-agent")
 
 
-def configure(args: argparse.Namespace) -> int:
-    root = repository(args.target)
-    with relocated(root, temporary=True):
-        return report(args, settle(args, root))
+def reopen_all(answers: dict, reopened: dict) -> None:
+    for key in list(answers):
+        by = answers[key].get("by")
+        if key.startswith("apps.") and key.rsplit(".", 1)[-1] in APP_FACTS:
+            continue
+        if by in ("detected", "default"):
+            del answers[key]
+        elif by != PACKED:
+            entry = answers.pop(key)
+            reopened[key] = entry.get("value", entry.get("raw"))
 
 
-def settle(args: argparse.Namespace, root: Path) -> tuple[Question | None, list[str], dict]:
+def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple[Question | None, list[str], list[dict]]:
+    given = dict(given or {})
     catalog = load_catalog()
     state = read_answers(root)
     answers, reopened = state.setdefault("answers", {}), state.setdefault("reopened", {})
-    migrate(answers, reopened, catalog)
+    alone = set(state.get("alone", []))
+    migrate(answers, reopened, catalog, alone)
     for entries in (answers, reopened):
         for key in list(entries):
             try:
                 known_id(key, catalog)
             except Refusal:
                 del entries[key]
-    target = root / PROJECT
     if manifest_stale(root, state):
-        imported = answers_from(load_json(target, msg("no_project", target)), catalog)
-        for key in set(state.get("manifestKeys", [])) - set(imported):
-            answers.pop(key, None)
-        for key, value in imported.items():
-            if answers.get(key, {}).get("value") != value:
-                answers[key] = {"value": value, "by": "owner"}
+        imported(root, state, catalog)
     for key, value in packed_decisions().items():
         if key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": PACKED}
-    for module in args.reopen:
-        if module in catalog["modules"]:
-            prefix = ["modules", module]
-            groups = [group.id for group in choice_groups(module, catalog["modules"][module])]
-            groups += [f"agents.{key}" for key in catalog["agents"]] if module == "agents" else []
-        else:
-            try:
-                known_id(module, catalog)
-            except Refusal:
-                raise Refusal(msg("configure_unknown_module", module, ", ".join(["apps", *catalog["order"]]))) from None
-            prefix, groups = module.split("."), []
-        for key in [key for key in answers if key.split(".")[:len(prefix)] == prefix or key in groups]:
-            if module == "apps" and key.split(".")[2:3] and key.split(".")[2] in APP_FACTS:
-                continue
-            entry = answers.pop(key)
-            reopened[key] = entry.get("value", entry.get("raw"))
-    incoming, summaries = set(), {}
-    for pair, by in [(pair, "agent") for pair in args.set] + [(pair, "owner") for pair in args.answer]:
-        key, separator, value = pair.partition("=")
-        if not separator:
-            raise Refusal(msg("configure_pair", pair))
+    if change:
+        reopen_all(answers, reopened)
+        alone.clear()
+    summaries = {key: given.pop(key) for key in SUMMARIES if key in given}
+    for key, value in given.items():
         known_id(key, catalog)
-        if key.removeprefix("docs.") in DOCS_ASKED:
-            try:
-                docs_list(value)
-            except ValueError as error:
-                raise Refusal(msg("configure_bad_answer", key, error)) from None
-        if key in SUMMARIES:
-            if by != "owner":
-                raise Refusal(msg("configure_decision_owner", key))
-            summaries[key] = value
-            continue
-        answers[key] = {"raw": value, "by": by}
+        answers[key] = {"raw": value, "by": "owner"}
         reopened.pop(key, None)
-        incoming.add(key)
+        alone.discard(key)
     tree = Tree(root)
-    pending = owner_question(catalog, tree, answers, incoming, reopened, summaries)
+    pending = owner_question(catalog, tree, answers, set(given), reopened, summaries, alone)
     if summaries:
-        raise Refusal(msg("configure_unused", ", ".join(sorted(summaries))))
-    session = Session(catalog, tree, answers, incoming, reopened=reopened)
+        raise Refusal(msg("configure_summary_unused", ", ".join(sorted(summaries))))
+    session = Session(catalog, tree, answers, set(given), reopened=reopened)
     project = None
     if pending is None:
         try:
             project = configured(session)
         except Pending as stop:
             pending = stop.question
-    unused = sorted(incoming - session.seen) if project is not None else []
-    if unused:
-        raise Refusal(msg("configure_unused", ", ".join(unused)))
     problems = []
     if project is not None:
-        text = json_text(project)
+        target, text = root / PROJECT, json_text(project)
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.is_file() or target.read_text(encoding="utf-8") != text:
             target.write_text(text, encoding="utf-8", newline="\n")
-        state["manifest"] = sha256(text.encode("utf-8"))
-        state["manifestKeys"] = sorted(answers_from(project, catalog))
+        stamped(state, text.encode("utf-8"), answers_from(project, catalog))
         problems = validate(project, root, catalog)
+        for key, value in reopened.items():
+            answers.setdefault(key, {"value": value, "by": "owner"})
+        reopened.clear()
+    state["alone"] = sorted(alone & set(reopened))
     write_answers(root, state)
     return pending, problems, session.answered
-
-
-def report(args: argparse.Namespace, settled: tuple[Question | None, list[str], dict]) -> int:
-    pending, problems, answered = settled
-    if args.next:
-        found = pending.public() if pending else {"done": True, "manifest": PROJECT, "problems": problems}
-        shown = question_show(found, answered) if pending else done_show(found, answered)
-        print(json_text({**found, "answered": answered, "show": shown}), end="")
-        return 0
-    if pending:
-        say("configure_pending", pending.id, pending.text)
-        return 1
-    say("configure_done", PROJECT, ANSWERS)
-    for line in problems:
-        print("  - " + line)
-    return 1 if problems else 0

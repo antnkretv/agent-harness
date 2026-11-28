@@ -3,7 +3,7 @@
 
 Шаблон - файл templates/<класс>/<имя>.md, его идентификатор - путь без расширения.
 Переменная - ${Name} с записью в templates/variables.json. Устройство и порядок
-добавления шаблона - docs/platform/agents/templates.md.
+добавления шаблона - .harness/docs/templates.md.
 
     ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py list
     ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py show <шаблон>
@@ -31,7 +31,7 @@ import text_data  # noqa: E402
 import text_forms  # noqa: E402
 from text_primitives import Violation, line_of  # noqa: E402
 
-FOLDER = ".harness/templates/"
+FOLDER = text_forms.FOLDER
 REGISTRY = FOLDER + "variables.json"
 PROMPTS = ".harness/prompts/"
 METHODOLOGY = ".harness/methodology.json"
@@ -41,13 +41,14 @@ INLINE = re.compile(r"`[^`\n]*`")
 INLINE_SPLIT = re.compile(f"({INLINE.pattern})")
 PROMPT_CALL = re.compile(r"""\btext_templates\.prompt\(\s*["']([^"']+)["']""")
 CALLED_PROMPTS = PROMPTS + "session/"
-TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "templates")
+TEMPLATES = text_forms.TEMPLATES
 NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
 FIELDS = {"about", "form", "part", "prompt", "required", "values"}
 PARTS = "parts/"
+FORMS = text_forms.FORMS
 CALL = re.compile(r"""\btext_templates\.render\(\s*["']([^"']+)["']""")
 COMMAND = re.compile(r"\btext_templates\.py render ([a-z0-9-]+/[a-z0-9-]+)")
-RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "SessionLink", "SessionModel"}
+RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeFixes", "ChangeStats", "SessionLink", "SessionModel"}
 PUBLISHED = ("comment/", "issue/")
 DESCRIPTION = "change/description"
 COMMIT = "commit/message"
@@ -174,9 +175,9 @@ def calls(files: Mapping[str, str], code: re.Pattern = CALL, docs: re.Pattern | 
     return found
 
 
-def templates(files: Mapping[str, str]) -> dict[str, tuple[str, str]]:
+def templates(files: Mapping[str, str], forms: bool = False) -> dict[str, tuple[str, str]]:
     return {path[len(FOLDER):-len(".md")]: (path, text) for path, text in files.items()
-            if path.startswith(FOLDER) and path.endswith(".md")}
+            if path.startswith(FOLDER) and path.endswith(".md") and path.startswith(FOLDER + FORMS) == forms}
 
 
 def surface(files: Mapping[str, str]) -> list[Violation]:
@@ -188,6 +189,7 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
     except ValueError as error:
         return [Violation(REGISTRY, 1, msg("template_registry_unread"), str(error))]
     declared = data.get("variables", {})
+    kit_forms = templates(files, forms=True)
     style = data.get("style")
     if style is not None and not requirement(files, str(style)):
         found.append(Violation(REGISTRY, line_of(text, text.find('"style"')), msg("template_style_missing"),
@@ -241,6 +243,14 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
         prompt = entry.get("prompt") if isinstance(entry, dict) else None
         if prompt is not None and not requirement(files, str(prompt)):
             found.append(Violation(REGISTRY, number, msg("template_prompt_missing"), str(prompt)))
+        form = str(entry.get("form", "")) if isinstance(entry, dict) else ""
+        if "/" in form and text_forms.FILL not in kit_forms.get(form, ("", ""))[1]:
+            found.append(Violation(REGISTRY, number, msg("template_form_kit_missing"), form))
+        elif form and "/" not in form and not all(form.partition(".")[::2]):
+            found.append(Violation(REGISTRY, number, msg("template_form_spec"), form))
+    named = {str(entry.get("form")) for entry in declared.values() if isinstance(entry, dict)}
+    found += [Violation(path, 1, msg("template_form_unnamed"), name)
+              for name, (path, _) in kit_forms.items() if name not in named]
     return found
 
 
@@ -414,6 +424,16 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
         if links:
             found["ChangeIssues"] = "\n".join(tracker.link_phrase(key, closing)
                                               for closing in (True, False) for key in links if links[key] is closing)
+    if "ChangeFixes" in used and args.change is not None:
+        import post_approval
+
+        try:
+            fixes = post_approval.accepted(args.change)
+        except RuntimeError as error:
+            raise ValueError(str(error)) from None
+        if fixes:
+            found["ChangeFixes"] = render("parts/change-fixes", {
+                "FixCommits": "\n".join(f"- {sha[:9]} {subject}" for sha, subject in fixes)})
     if "ChangeStats" in used and (args.session or published):
         try:
             kept = change_cost.kept(published) if published else None
@@ -499,7 +519,7 @@ def main() -> int:
     show = commands.add_parser("show")
     show.add_argument("template")
     show.set_defaults(run=command_show)
-    blank = commands.add_parser("form", help="заготовка формы площадки для переменной с полем form: форма по пути включенного расширения, первой строкой ее sha; требование к переменной и правила языка - в stderr")
+    blank = commands.add_parser("form", help="заготовка формы для переменной с полем form: форма комплекта из templates/forms/ или форма площадки по пути включенного расширения, первой строкой ее sha; требование к переменной и правила языка - в stderr")
     blank.add_argument("name", metavar="ИМЯ")
     blank.add_argument("--out", help="файл для заготовки; без него она печатается")
     blank.set_defaults(run=command_form)

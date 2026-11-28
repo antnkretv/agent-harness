@@ -96,6 +96,14 @@ BASE_BRANCH = "origin/" + get("git.baseBranch", "develop")
 CUT_PREFIX, BACK_PREFIX = "release/", "back-merge/"
 
 
+GIT_LOW_SPEED = (("http.lowSpeedLimit", "1024"), ("http.lowSpeedTime", "60"))
+
+
+def git_auth() -> dict | None:
+    forge = importlib.import_module("forge")
+    return forge.git_env() if forge.name and any(os.environ.get(name) for name in forge.token_names) else None
+
+
 def head_checks(head: str) -> dict:
     forge = importlib.import_module("forge")
     found = forge.commit_results(head)
@@ -221,7 +229,7 @@ def install_kit(tree: str) -> subprocess.CompletedProcess | None:
     loader = os.path.join(tree, LOADER)
     try:
         with open(os.path.join(tree, LOCK), encoding="utf-8") as handle:
-            pinned = json.load(handle).get("kit", {}).get("sha256")
+            pinned = json.load(handle).get("kit", {}).get("tree")
     except (OSError, ValueError, AttributeError):
         pinned = None
     if not (os.path.isfile(loader) and pinned) or git("-C", tree, "ls-files", "--", METHODOLOGY_PATH):
