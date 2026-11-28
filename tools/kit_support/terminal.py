@@ -20,13 +20,17 @@ PASTE, DRAWN = b"\x1b[?2004h", b"\x1b[?7h"
 ESCAPE = re.compile(r"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|[()][0-9A-Za-z]|[=>])")
 ENTER = b"\r"
 QUESTIONS_MAX = 500
+UNUSED = 125
 
 
 class Dialog(NamedTuple):
     code: int
     output: str
-    asked: list[str]
     frames: list[str]
+
+    @property
+    def asked(self) -> list[str]:
+        return [title(frame) for frame in self.frames]
 
 
 def visible(raw: bytes) -> str:
@@ -37,9 +41,10 @@ def title(frame: str) -> str:
     return next((line[2:].strip() for line in frame.splitlines() if line.startswith("? ")), "")
 
 
-def dialog(command: list[str], cwd, env: dict[str, str], keys: dict | None = None, quiet: int = 300) -> Dialog:
+def dialog(command: list[str], cwd, env: dict[str, str], keys: dict | None = None, quiet: int = 120) -> Dialog:
     """keys: начало текста вопроса -> клавиши; значение - байты, функция кадра вопроса или список шагов, где
-    каждый следующий шаг идет после перерисовки кадра на предыдущий."""
+    каждый следующий шаг идет после перерисовки кадра на предыдущий. Ключ, чей вопрос так и не прозвучал, -
+    код UNUSED: иначе разошедшийся текст вопроса молча получил бы Enter."""
     pid, fd = pty.fork()
     if pid == 0:
         try:
@@ -48,11 +53,12 @@ def dialog(command: list[str], cwd, env: dict[str, str], keys: dict | None = Non
             os.execvpe(command[0], command, {**env, "TERM": "xterm", "PROMPT_TOOLKIT_NO_CPR": "1"})
         finally:
             os._exit(127)
-    raw, mark, steps, frame, asked, frames = b"", 0, [], "", [], []
+    keys = keys or {}
+    raw, mark, steps, frame, frames, used = bytearray(), 0, [], "", [], set()
     while True:
-        if len(asked) > QUESTIONS_MAX or not select.select([fd], [], [], quiet)[0]:
+        if len(frames) > QUESTIONS_MAX or not select.select([fd], [], [], quiet)[0]:
             os.kill(pid, signal.SIGKILL)
-            raw += f"\n[{len(asked)} вопросов, {quiet} с без вывода: вопрос не принял ответ]\n".encode()
+            raw += f"\n[{len(frames)} вопросов, {quiet} с без вывода: вопрос не принял ответ]\n".encode()
             break
         try:
             chunk = os.read(fd, 65536)
@@ -68,9 +74,10 @@ def dialog(command: list[str], cwd, env: dict[str, str], keys: dict | None = Non
                 break
             if not steps:
                 frame = visible(raw[start:end])
-                asked.append(title(frame))
                 frames.append(frame)
-                found = next((value for text, value in (keys or {}).items() if asked[-1].startswith(text)), ENTER)
+                text = next((text for text in keys if title(frame).startswith(text)), None)
+                used.add(text)
+                found = keys.get(text, ENTER)
                 steps = list(found) if isinstance(found, list) else [found]
             step = steps.pop(0)
             os.write(fd, step(frame) if callable(step) else step)
@@ -78,4 +85,7 @@ def dialog(command: list[str], cwd, env: dict[str, str], keys: dict | None = Non
     _, status = os.waitpid(pid, 0)
     os.close(fd)
     code = os.waitstatus_to_exitcode(status)
-    return Dialog(code, visible(raw), asked, frames)
+    unused = [text for text in keys if text not in used]
+    if unused:
+        code, raw = UNUSED, raw + f"\n[вопрос не прозвучал: {'; '.join(unused)}]\n".encode()
+    return Dialog(code, visible(bytes(raw)), frames)

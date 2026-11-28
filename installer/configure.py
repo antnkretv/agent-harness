@@ -515,9 +515,13 @@ def manifest_stale(root: Path, state: dict) -> bool:
     return target.is_file() and sha256(target.read_bytes()) != state.get("manifest")
 
 
-def imported(root: Path, state: dict, catalog: dict) -> bool:
+def stamped(state: dict, data: bytes, found: dict) -> None:
+    state["manifest"], state["manifestKeys"] = sha256(data), sorted(found)
+
+
+def imported(root: Path, state: dict, catalog: dict) -> None:
     if not manifest_stale(root, state):
-        return False
+        return
     answers, target = state.setdefault("answers", {}), root / PROJECT
     found = answers_from(load_json(target, msg("no_project", target)), catalog)
     for key in set(state.get("manifestKeys", [])) - set(found):
@@ -525,13 +529,13 @@ def imported(root: Path, state: dict, catalog: dict) -> bool:
     for key, value in found.items():
         if answers.get(key, {}).get("value") != value:
             answers[key] = {"value": value, "by": "owner"}
-    state["manifest"], state["manifestKeys"] = sha256(target.read_bytes()), sorted(found)
-    return True
+    stamped(state, target.read_bytes(), found)
 
 
 def followed(root: Path, catalog: dict) -> None:
     state = read_answers(root) if (root / ANSWERS).is_file() else None
-    if state is not None and imported(root, state, catalog):
+    if state is not None and manifest_stale(root, state):
+        imported(root, state, catalog)
         write_answers(root, state)
 
 
@@ -674,8 +678,7 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.is_file() or target.read_text(encoding="utf-8") != text:
             target.write_text(text, encoding="utf-8", newline="\n")
-        state["manifest"] = sha256(text.encode("utf-8"))
-        state["manifestKeys"] = sorted(answers_from(project, catalog))
+        stamped(state, text.encode("utf-8"), answers_from(project, catalog))
         problems = validate(project, root, catalog)
         for key, value in reopened.items():
             answers.setdefault(key, {"value": value, "by": "owner"})
