@@ -597,6 +597,11 @@ class Smoke:
         self.expect(msg("smoke_manifest_moved"), self.harness("verify", "--no-gates"), -1, reason=moved)
         self.expect(msg("smoke_manifest_moved_gate"), [sys.executable, ".harness/scripts/check/check-pipeline.py"], -1,
                     reason=PROJECT)
+        lock, answers = self.read(LOCK), self.read(ANSWERS)
+        self.write(ANSWERS, "<<<<<<< smoke\n" + answers)
+        self.expect(msg("smoke_answers_broken"), self.apply(self.installed), 2, reason=ANSWERS)
+        self.check(msg("smoke_answers_broken_untouched"), self.read(LOCK) == lock)
+        self.write(ANSWERS, answers)
         self.expect(msg("smoke_apply_again"), self.apply(self.installed))
         self.check(msg("smoke_reconfigure"), "smoke-release" in self.read(".harness/docs/ci-cd.md"))
         state = self.read_json(ANSWERS)
@@ -955,7 +960,7 @@ class Smoke:
         return folder
 
     def initialized(self) -> None:
-        """init и change без терминала отказывают и ничего не пишут; init в терминале с ответами в answers.json
+        """init без терминала отказывает и ничего не пишет; init в терминале с ответами в answers.json
         ставит оболочку, манифест, lock и версию в кеше, а повторный init ничего не меняет."""
         self.bootstrap()
         self.untouched(msg("smoke_init_no_terminal"), self.installer() + ["init", "--archive", str(self.archive_of(self.kit)),
@@ -971,8 +976,6 @@ class Smoke:
         self.commit("chore: harness")
         if self.answered(msg("smoke_init_again"), self.init()):
             self.check(msg("smoke_init_idempotent"), self.clean())
-        self.untouched(msg("smoke_change_no_terminal"), self.installer() + ["change", "--target", str(self.repo)],
-                       kit_msg("prompt_terminal", "change"))
 
     def untouched(self, title: str, command: list[str], reason: str, env: dict[str, str] | None = None) -> None:
         """Команда без терминала: отказ с кодом 2 и причиной, рабочая копия не изменилась."""

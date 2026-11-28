@@ -133,7 +133,8 @@ export PATH="$DOTNET_ROOT:$PATH"
 Если владелец уже поставил harness скриптом установки выпуска (`install.sh`, `install.ps1`) в другой
 рабочей копии, его решения лежат там в `.harness/project/manifest.json` и `.harness/project/answers.json`.
 Скопируй оба файла в каталог ветки установки и поставь манифест сам:
-`"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" apply --target .` - вопросов `apply` не задает.
+`"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" apply --target . --archive <архив>` - вопросов `apply` не
+задает. После скрипта установки выпуска архива нет: версия уже лежит в кеше загрузчика, и `--archive` не нужен.
 
 Что сверить после `init` по обследованию:
 

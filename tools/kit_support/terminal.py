@@ -6,14 +6,11 @@
 
 from __future__ import annotations
 
-import fcntl
 import os
-import pty
 import re
 import select
 import signal
 import struct
-import termios
 from typing import NamedTuple
 
 PASTE, DRAWN = b"\x1b[?2004h", b"\x1b[?7h"
@@ -44,7 +41,12 @@ def title(frame: str) -> str:
 def dialog(command: list[str], cwd, env: dict[str, str], keys: dict | None = None, quiet: int = 120) -> Dialog:
     """keys: начало текста вопроса -> клавиши; значение - байты, функция кадра вопроса или список шагов, где
     каждый следующий шаг идет после перерисовки кадра на предыдущий. Ключ, чей вопрос так и не прозвучал, -
-    код UNUSED: иначе разошедшийся текст вопроса молча получил бы Enter."""
+    код UNUSED: иначе разошедшийся текст вопроса молча получил бы Enter. Модули псевдотерминала есть только
+    на Linux и macOS, поэтому их грузит вызов, а не импорт: kit.py на Windows работает без smoke."""
+    import fcntl
+    import pty
+    import termios
+
     pid, fd = pty.fork()
     if pid == 0:
         try:

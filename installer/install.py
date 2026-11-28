@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from .catalog import enabled, load_catalog, validate
-from .configure import followed
+from .configure import followed, write_answers
 from .documents import json_text
 from .render import absent_paths, plan, remediation
 from .resources import (
@@ -77,6 +77,7 @@ def _apply(args: argparse.Namespace, root: Path) -> int:
         for line in problems:
             print("  - " + line)
         raise Refusal(msg("params_invalid", PROJECT))
+    answers = followed(root, catalog)
     beyond = sorted(enabled(project) - set(kit.get("packed", {}).get("paths", enabled(project))))
     if beyond:
         raise Refusal(msg("packed_beyond", ", ".join(beyond)))
@@ -116,7 +117,8 @@ def _apply(args: argparse.Namespace, root: Path) -> int:
         installer.report += moved.report
         installer.unchanged += moved.unchanged
         write_lock(root, kit, catalog, enabled(project), files, tree)
-        followed(root, catalog)
+        if answers is not None:
+            write_answers(root, answers)
         if not (root / SETTINGS).exists() and (root / SETTINGS_DEFAULTS).is_file():
             shutil.copyfile(root / SETTINGS_DEFAULTS, root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))

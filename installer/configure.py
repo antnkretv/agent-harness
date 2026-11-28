@@ -520,8 +520,6 @@ def stamped(state: dict, data: bytes, found: dict) -> None:
 
 
 def imported(root: Path, state: dict, catalog: dict) -> None:
-    if not manifest_stale(root, state):
-        return
     answers, target = state.setdefault("answers", {}), root / PROJECT
     found = answers_from(load_json(target, msg("no_project", target)), catalog)
     for key in set(state.get("manifestKeys", [])) - set(found):
@@ -532,11 +530,12 @@ def imported(root: Path, state: dict, catalog: dict) -> None:
     stamped(state, target.read_bytes(), found)
 
 
-def followed(root: Path, catalog: dict) -> None:
+def followed(root: Path, catalog: dict) -> dict | None:
     state = read_answers(root) if (root / ANSWERS).is_file() else None
-    if state is not None and manifest_stale(root, state):
-        imported(root, state, catalog)
-        write_answers(root, state)
+    if state is None or not manifest_stale(root, state):
+        return None
+    imported(root, state, catalog)
+    return state
 
 
 def write_answers(root: Path, state: dict) -> None:
@@ -648,7 +647,8 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
                 known_id(key, catalog)
             except Refusal:
                 del entries[key]
-    imported(root, state, catalog)
+    if manifest_stale(root, state):
+        imported(root, state, catalog)
     for key, value in packed_decisions().items():
         if key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": PACKED}
