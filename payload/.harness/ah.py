@@ -2,7 +2,8 @@
 
     python3 .harness/ah.py install [--archive <архив>]   # Windows: py -3 .harness/ah.py install
     python3 .harness/ah.py upgrade [--version <версия> | --commit <ветка или коммит>]  # ветка, lock и PR
-    python3 .harness/ah.py change                         # смена настроек: вопросы с прежними ответами, затем apply
+    python3 .harness/ah.py change                         # смена настроек в терминале: вопросы с прежними ответами, затем apply
+    python3 .harness/ah.py apply                          # правка манифеста: слой и ответы по манифесту, без вопросов
     python3 .harness/ah.py doctor                         # зависимости комплекта против машины
     .harness/hooks/python.cmd .harness/ah.py hook [--fetch] <хук> [аргументы]  # хук агента: слой версии lock, затем .harness/hooks/<хук>
 
