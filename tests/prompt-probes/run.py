@@ -28,6 +28,8 @@ from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(KIT, "tools"))
+from kit_support.terminal import dialog  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures")
 LINE = re.compile(r"^MSG_([a-z][a-z0-9_]*)='([^']*)'", re.MULTILINE)
@@ -152,8 +154,8 @@ def build_kit(ref: str, folder: str) -> str:
 
 
 def install(kit: str, tree: str) -> None:
-    """Пустой проект без стека: ответы сценария лежат в answers.json, на прочие вопросы init без терминала берет
-    ответ по умолчанию."""
+    """Пустой проект без стека: ответы сценария лежат в answers.json, на прочие вопросы ah init в терминале
+    получает ответ по умолчанию."""
     os.makedirs(tree)
     git("init", "-q", "-b", "develop", cwd=tree)
     git("remote", "add", "origin", f"https://github.com/{PROBE_REPO}.git", cwd=tree)
@@ -162,10 +164,10 @@ def install(kit: str, tree: str) -> None:
     git("update-ref", "refs/remotes/origin/develop", "HEAD", cwd=tree)
     answers = {key: {"raw": value, "by": "owner"} for key, value in (pair.split("=", 1) for pair in ANSWERS)}
     write(os.path.join(tree, ".harness", "project", "answers.json"), json.dumps({"answers": answers}, indent=2) + "\n")
-    done = subprocess.run([sys.executable, os.path.join(kit, "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz"],
-                          cwd=tree, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8")
-    if done.returncode != 0:
-        raise ProbeError("harness", msg("probe_configure_failed", (done.stdout + done.stderr).strip()[-1500:]))
+    done = dialog([sys.executable, os.path.join(kit, "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz"],
+                  tree, dict(os.environ))
+    if done.code != 0:
+        raise ProbeError("harness", msg("probe_configure_failed", done.output.strip()[-1500:]))
     sanitize(tree)
     commit(tree, INPUTS["install_commit"])
 
