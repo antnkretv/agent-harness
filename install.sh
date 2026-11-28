@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Установка agent-harness в репозиторий проекта: скачивает архив выпуска, сверяет sha256 и запускает ah init.
-# Выпуск публикует этот файл с именем, версией и адресом комплекта вместо __NAME__, __VERSION__ и __REPOSITORY__:
+# Выпуск публикует этот файл с именем, версией и адресом комплекта из kit.json вместо заглушек ниже:
 #   curl -fsSL https://github.com/antnkretv/agent-harness/releases/latest/download/install.sh | bash
 set -euo pipefail
 

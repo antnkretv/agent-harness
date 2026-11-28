@@ -870,8 +870,8 @@ class Smoke:
                    and all(not run(["git", "status", "--porcelain"], tree).stdout.strip() for tree in trees))
 
     def released(self, newer: Path) -> None:
-        """Выпуск площадки - каталог file://: загрузчик скачивает архив версии lock в пустой кеш, а upgrade ставит
-        следующую версию и переводит ссылки проекта на справочники на ее тег."""
+        """Выпуск площадки - каталог file://: загрузчик скачивает архив версии lock без kit.commit в пустой кеш и
+        сверяет его с kit.tree, а upgrade --version ставит следующую версию."""
         releases = self.work / "releases"
         lock = self.read_json(LOCK)
         lock["kit"]["repository"] = releases.as_uri()
@@ -899,8 +899,7 @@ class Smoke:
 
     def committed(self) -> None:
         """Установка по коммиту без выпуска: lock закрепляет коммит репозитория комплекта, загрузчик собирает
-        комплект из его исходника в пустой кеш, а upgrade --commit ставит следующий коммит ветки и переводит
-        ссылки проекта на справочники на него."""
+        комплект из его исходника в пустой кеш, а upgrade --commit ставит следующий коммит ветки."""
         source, out = self.work / "source", self.work / "source-build"
         source.mkdir(parents=True)
         run(["git", "init", "-q", "-b", "develop"], source)
