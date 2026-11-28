@@ -28,6 +28,8 @@ from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(KIT, "tools"))
+from kit_support.terminal import dialog  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures")
 LINE = re.compile(r"^MSG_([a-z][a-z0-9_]*)='([^']*)'", re.MULTILINE)
@@ -152,31 +154,20 @@ def build_kit(ref: str, folder: str) -> str:
 
 
 def install(kit: str, tree: str) -> None:
-    """Пустой проект без стека: настройка отвечает сценарием, на прочие решения - ответом по умолчанию."""
+    """Пустой проект без стека: ответы сценария лежат в answers.json, на прочие вопросы ah init в терминале
+    получает ответ по умолчанию."""
     os.makedirs(tree)
     git("init", "-q", "-b", "develop", cwd=tree)
     git("remote", "add", "origin", f"https://github.com/{PROBE_REPO}.git", cwd=tree)
     write(os.path.join(tree, "README.md"), "# probe\n")
     commit(tree, INPUTS["snapshot_commit"])
     git("update-ref", "refs/remotes/origin/develop", "HEAD", cwd=tree)
-    installer = [sys.executable, os.path.join(kit, "ah.py")]
-    answer = [part for pair in ANSWERS for part in ("--answer", pair)]
-    for _ in range(300):
-        done = subprocess.run([*installer, "configure", "--target", tree, "--next", *answer], cwd=tree,
-                              capture_output=True, text=True, encoding="utf-8")
-        question = json.loads(done.stdout) if done.returncode == 0 else {}
-        if question.get("done"):
-            break
-        value = question.get("default")
-        if value is None:
-            raise ProbeError("harness", msg("probe_configure_failed", (done.stdout + done.stderr).strip()[-1500:]))
-        answer = ["--answer", f"{question['id']}={','.join(value) if isinstance(value, list) else value}"]
-    else:
-        raise ProbeError("harness", msg("probe_configure_failed", ""))
-    done = subprocess.run([*installer, "apply", "--target", tree], cwd=tree, capture_output=True, text=True,
-                          encoding="utf-8")
-    if done.returncode != 0:
-        raise ProbeError("harness", msg("probe_apply_failed", (done.stdout + done.stderr).strip()[-1500:]))
+    answers = {key: {"raw": value, "by": "owner"} for key, value in (pair.split("=", 1) for pair in ANSWERS)}
+    write(os.path.join(tree, ".harness", "project", "answers.json"), json.dumps({"answers": answers}, indent=2) + "\n")
+    done = dialog([sys.executable, os.path.join(kit, "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz"],
+                  tree, dict(os.environ))
+    if done.code != 0:
+        raise ProbeError("harness", msg("probe_configure_failed", done.output.strip()[-1500:]))
     sanitize(tree)
     commit(tree, INPUTS["install_commit"])
 
