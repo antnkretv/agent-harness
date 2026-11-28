@@ -129,10 +129,9 @@ EMPTY = ([], {})
 
 class Session:
     def __init__(self, catalog: dict, tree: Tree, answers: dict, incoming=(), defaults: bool = False,
-                 reopened: dict | None = None, decisions: bool = False, batching: bool = False, alone=(),
-                 strict: bool = False):
+                 reopened: dict | None = None, decisions: bool = False, batching: bool = False, alone=()):
         self.catalog, self.tree, self.answers = catalog, tree, answers
-        self.batching, self.alone, self.strict = batching, set(alone), strict
+        self.batching, self.alone = batching, set(alone)
         self.incoming, self.defaults, self.decisions = set(incoming), defaults, decisions
         self.reopened = reopened if reopened is not None else {}
         self.seen: set[str] = set()
@@ -156,7 +155,7 @@ class Session:
         try:
             value = parse(entry["raw"] if "raw" in entry else entry["value"])
         except ValueError as error:
-            if key in self.incoming or self.strict and entry["by"] == "owner":
+            if key in self.incoming:
                 raise Refusal(msg("configure_bad_answer", key, error)) from None
             del self.answers[key]
             return MISSING
@@ -165,7 +164,7 @@ class Session:
 
     def unowned(self, key: str, catalog: bool = False) -> bool:
         by = self.answers.get(key, {}).get("by")
-        return by not in (None, "owner") and not (by == "default" and catalog) and not self.defaults
+        return by not in (None, "owner") and not (by == "default" and catalog)
 
     def ask(self, question: Question):
         self.seen.add(question.id)

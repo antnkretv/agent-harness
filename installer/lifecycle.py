@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .prompt import answered
+from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
@@ -30,6 +30,8 @@ def change(args: argparse.Namespace) -> int:
 
 
 def configured(args: argparse.Namespace, change: bool) -> int:
+    if not terminal():
+        raise Refusal(msg("prompt_terminal", "change" if change else "init"))
     root = repository(args.target)
     with relocated(root, temporary=True):
         problems = answered(root, change)
@@ -78,6 +80,8 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     if tree == read_lock(root)["kit"].get("tree"):
         say("upgrade_current", previous, tree[:12])
         return 0
+    if not terminal():
+        raise Refusal(msg("prompt_terminal", "upgrade"))
     ah = loader()
     home = ah.CACHE / tree
     if not ah.genuine(home, tree):

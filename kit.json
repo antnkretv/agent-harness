@@ -35,7 +35,7 @@
         "pip",
         "--version"
       ],
-      "purpose": "ah init и ah change в терминале ставят им библиотеку вопросов questionary по installer/requirements.txt в кеш комплекта; без терминала не нужен"
+      "purpose": "ah init и ah change ставят им библиотеку вопросов questionary по installer/requirements.txt в кеш комплекта"
     },
     {
       "name": "git",

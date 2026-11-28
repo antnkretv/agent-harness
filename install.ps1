@@ -12,6 +12,7 @@ $url = "$repository/releases/download/v$version/$name-$version.tar.gz"
 
 $root = git rev-parse --show-toplevel 2>$null
 if (-not $root) { throw 'agent-harness: запустите команду в рабочей копии git-репозитория проекта' }
+if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { throw 'agent-harness: вопросы установки задаются только в терминале: запустите команду в окне PowerShell' }
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ("agent-harness-" + [Guid]::NewGuid())
 New-Item -ItemType Directory -Path $work | Out-Null
