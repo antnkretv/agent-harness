@@ -20,6 +20,7 @@ case "${OS:-}:${OSTYPE:-}" in
 esac
 
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || fail "запустите команду в рабочей копии git-репозитория проекта"
+{ [ -t 1 ] && : </dev/tty; } 2>/dev/null || fail "вопросы установки задаются только в терминале: запустите команду в терминале"
 
 fetch() {
   curl -fsSL --connect-timeout 30 --retry 3 --speed-limit 1024 --speed-time 60 -o "$2" "$1" || fail "не удалось скачать $1"
@@ -46,9 +47,4 @@ python=(bash "$kit/payload/.harness/hooks/python.cmd")
 "${python[@]}" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null \
   || fail "нужен Python 3.11 или новее: интерпретатор, который выбирает .harness/hooks/python.cmd, не найден или старше"
 
-init=("${python[@]}" -B "$kit/ah.py" init --target "$root" --archive "$archive")
-if [ -t 1 ] && { : </dev/tty; } 2>/dev/null; then
-  "${init[@]}" </dev/tty
-else
-  "${init[@]}"
-fi
+"${python[@]}" -B "$kit/ah.py" init --target "$root" --archive "$archive" </dev/tty

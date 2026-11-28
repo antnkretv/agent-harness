@@ -3,10 +3,10 @@
 Установщик живет только в архиве комплекта и в проект не ставится. Порядок действий и критерии
 готовности - AGENT.md комплекта, устройство установленного слоя - .harness/docs/harness.md.
 
-    ./payload/.harness/hooks/python.cmd ah.py init --target <repo>      # подключение проекта: вопросы настройки, затем apply
-    python3 .harness/ah.py change                                       # смена настроек: все вопросы с прежними ответами, затем apply
+    ./payload/.harness/hooks/python.cmd ah.py init --target <repo>      # подключение проекта в терминале: вопросы настройки, затем apply
+    python3 .harness/ah.py change                                       # смена настроек в терминале: все вопросы с прежними ответами, затем apply
     ./payload/.harness/hooks/python.cmd ah.py pack --config <манифест или config.json> --out <каталог>  # архив под решения
-    ./payload/.harness/hooks/python.cmd ah.py apply --target <repo> [--archive <архив этой сборки>]
+    ./payload/.harness/hooks/python.cmd ah.py apply --target <repo> [--archive <архив этой сборки>]  # слой и ответы по манифесту, без вопросов
     ./payload/.harness/hooks/python.cmd ah.py install --target <repo>   # файлы комплекта версии из lock.json; обычно через .harness/ah.py
     python3 .harness/ah.py upgrade [--version <версия>]                 # новая версия: ветка, apply, lock, PR
     ./payload/.harness/hooks/python.cmd ah.py verify --target <repo>    # приемка: параметры, реестр, гейты, пробы

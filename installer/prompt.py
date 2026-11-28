@@ -20,10 +20,6 @@ def terminal() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
-def git_bash() -> bool:
-    return os.name == "nt" and bool(os.environ.get("MSYSTEM"))
-
-
 def questionary():
     folder = loader().CACHE / "deps" / sha256(REQUIREMENTS.read_bytes())[:16]
     if not folder.is_dir():
@@ -89,20 +85,7 @@ def asked(library, question: Question):
                         validate=validator(question) or (lambda _: True)).unsafe_ask()
 
 
-def unattended(root: Path) -> list[str]:
-    if git_bash():
-        print(msg("prompt_git_bash"), file=sys.stderr)
-    pending, problems, found = settle(root, strict=True, defaults=True)
-    for item in found:
-        print(msg("prompt_found", item["id"], value_text(item["value"]), item.get("why") or "-"))
-    if pending is not None:
-        raise Refusal(msg("prompt_unanswered", pending.id, pending.text, pending.rule or pending.why or "-", ANSWERS))
-    return problems
-
-
 def answered(root: Path, change: bool = False) -> list[str]:
-    if not terminal():
-        return unattended(root)
     library = questionary()
     given, first = {}, not read_answers(root).get("reopened")
     while True:
@@ -125,5 +108,5 @@ def answered(root: Path, change: bool = False) -> list[str]:
             raise Refusal(msg("prompt_aborted", ANSWERS)) from None
         except Exception as error:
             if type(error).__name__ == "NoConsoleScreenBufferError":
-                raise Refusal(msg("prompt_no_console")) from None
+                raise Refusal(msg("prompt_terminal", "change" if change else "init")) from None
             raise

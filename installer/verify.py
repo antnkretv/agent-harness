@@ -16,13 +16,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .catalog import enabled, is_on, load_catalog, lookup, modules_of, validate, wanted
-from .configure import manifest_stale, module_evidence, read_answers
+from .configure import module_evidence
 from .detect import Tree
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .questions import Session
 from .render import app_prefix, plan
 from .resources import (
-    ANSWERS,
     AREA_MAP,
     HERE,
     INSTALLER,
@@ -72,12 +71,6 @@ def undeclared(root: Path, project: dict, catalog: dict) -> list[Finding]:
         if evidence:
             found.append(Finding("error", msg("verify_undeclared", name, evidence[0])))
     return found
-
-
-def manifest_synced(root: Path) -> list[Finding]:
-    if not (root / ANSWERS).is_file() or not manifest_stale(root, read_answers(root)):
-        return []
-    return [Finding("error", msg("verify_manifest_stale", PROJECT, ANSWERS))]
 
 
 def setup_left(root: Path) -> list[Finding]:
@@ -489,7 +482,6 @@ def verify(args: argparse.Namespace) -> int:
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     catalog = load_catalog()
     findings = [Finding("error", line) for line in validate(project, root, catalog)]
-    findings += manifest_synced(root)
     findings += setup_left(root)
     if manifest_moved(root, lock):
         findings.append(Finding("error", msg("verify_manifest_moved", PROJECT, LOCK, INSTALLER)))

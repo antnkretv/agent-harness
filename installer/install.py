@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from .catalog import enabled, load_catalog, validate
+from .configure import followed
 from .documents import json_text
 from .render import absent_paths, plan, remediation
 from .resources import (
@@ -115,6 +116,7 @@ def _apply(args: argparse.Namespace, root: Path) -> int:
         installer.report += moved.report
         installer.unchanged += moved.unchanged
         write_lock(root, kit, catalog, enabled(project), files, tree)
+        followed(root, catalog)
         if not (root / SETTINGS).exists() and (root / SETTINGS_DEFAULTS).is_file():
             shutil.copyfile(root / SETTINGS_DEFAULTS, root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))

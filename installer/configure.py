@@ -515,6 +515,26 @@ def manifest_stale(root: Path, state: dict) -> bool:
     return target.is_file() and sha256(target.read_bytes()) != state.get("manifest")
 
 
+def imported(root: Path, state: dict, catalog: dict) -> bool:
+    if not manifest_stale(root, state):
+        return False
+    answers, target = state.setdefault("answers", {}), root / PROJECT
+    found = answers_from(load_json(target, msg("no_project", target)), catalog)
+    for key in set(state.get("manifestKeys", [])) - set(found):
+        answers.pop(key, None)
+    for key, value in found.items():
+        if answers.get(key, {}).get("value") != value:
+            answers[key] = {"value": value, "by": "owner"}
+    state["manifest"], state["manifestKeys"] = sha256(target.read_bytes()), sorted(found)
+    return True
+
+
+def followed(root: Path, catalog: dict) -> None:
+    state = read_answers(root) if (root / ANSWERS).is_file() else None
+    if state is not None and imported(root, state, catalog):
+        write_answers(root, state)
+
+
 def write_answers(root: Path, state: dict) -> None:
     data = {"_": [msg("answers_note_1"), msg("answers_note_2")]}
     if state.get("manifest"):
@@ -547,10 +567,9 @@ def removed(item: Question, value):
 
 
 def owner_question(catalog: dict, tree: Tree, answers: dict, incoming: set, reopened: dict,
-                   summaries: dict, alone: set, strict: bool, defaults: bool) -> Question | None:
+                   summaries: dict, alone: set) -> Question | None:
     while True:
-        session = Session(catalog, tree, answers, incoming, defaults=defaults, reopened=reopened, decisions=True,
-                          batching=True, alone=alone, strict=strict)
+        session = Session(catalog, tree, answers, incoming, reopened=reopened, decisions=True, batching=True, alone=alone)
         try:
             configured(session)
         except Pending:
@@ -612,8 +631,7 @@ def reopen_all(answers: dict, reopened: dict) -> None:
             reopened[key] = entry.get("value", entry.get("raw"))
 
 
-def settle(root: Path, given: dict | None = None, change: bool = False, strict: bool = False,
-           defaults: bool = False) -> tuple[Question | None, list[str], list[dict]]:
+def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple[Question | None, list[str], list[dict]]:
     given = dict(given or {})
     catalog = load_catalog()
     state = read_answers(root)
@@ -626,26 +644,13 @@ def settle(root: Path, given: dict | None = None, change: bool = False, strict: 
                 known_id(key, catalog)
             except Refusal:
                 del entries[key]
-    target = root / PROJECT
-    if manifest_stale(root, state):
-        imported = answers_from(load_json(target, msg("no_project", target)), catalog)
-        for key in set(state.get("manifestKeys", [])) - set(imported):
-            answers.pop(key, None)
-        for key, value in imported.items():
-            if answers.get(key, {}).get("value") != value:
-                answers[key] = {"value": value, "by": "owner"}
+    imported(root, state, catalog)
     for key, value in packed_decisions().items():
         if key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": PACKED}
     if change:
         reopen_all(answers, reopened)
         alone.clear()
-    if defaults:
-        if alone & set(reopened):
-            raise Refusal(msg("configure_reopened", ", ".join(sorted(alone & set(reopened)))))
-        for key, value in reopened.items():
-            answers.setdefault(key, {"value": value, "by": "owner"})
-        reopened.clear()
     summaries = {key: given.pop(key) for key in SUMMARIES if key in given}
     for key, value in given.items():
         known_id(key, catalog)
@@ -653,10 +658,10 @@ def settle(root: Path, given: dict | None = None, change: bool = False, strict: 
         reopened.pop(key, None)
         alone.discard(key)
     tree = Tree(root)
-    pending = owner_question(catalog, tree, answers, set(given), reopened, summaries, alone, strict, defaults)
+    pending = owner_question(catalog, tree, answers, set(given), reopened, summaries, alone)
     if summaries:
         raise Refusal(msg("configure_summary_unused", ", ".join(sorted(summaries))))
-    session = Session(catalog, tree, answers, set(given), defaults=defaults, reopened=reopened, strict=strict)
+    session = Session(catalog, tree, answers, set(given), reopened=reopened)
     project = None
     if pending is None:
         try:
@@ -665,7 +670,7 @@ def settle(root: Path, given: dict | None = None, change: bool = False, strict: 
             pending = stop.question
     problems = []
     if project is not None:
-        text = json_text(project)
+        target, text = root / PROJECT, json_text(project)
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.is_file() or target.read_text(encoding="utf-8") != text:
             target.write_text(text, encoding="utf-8", newline="\n")
