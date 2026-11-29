@@ -184,8 +184,10 @@ def overwritten(work: Path) -> None:
     if not ah.genuine(ah.CACHE / built, built):
         say("upgrade_overwrites_unknown", built[:12] or "-")
         return
-    subprocess.run([sys.executable, "-B", str(ah.CACHE / built / "ah.py"), "status", "--target", str(work)], cwd=work,
-                   env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    done = subprocess.run([sys.executable, "-B", str(ah.CACHE / built / "ah.py"), "status", "--target", str(work)],
+                          cwd=work, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    if done.returncode > 1:
+        raise Refusal(msg("upgrade_step_failed", "ah.py status", msg("upgrade_step_above")))
 
 
 def run(step: str, command: list[str], cwd: Path, show: bool = False, **env: str) -> subprocess.CompletedProcess:
