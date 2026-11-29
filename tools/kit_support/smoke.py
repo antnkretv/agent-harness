@@ -518,14 +518,21 @@ class Smoke:
 
     def push_line_endings(self) -> None:
         """CR файла с концами строк CRLF - политика проекта, а не пробел: git diff --check хука pre-push
-        отклоняет пробел в конце строки, но не CR."""
+        отклоняет пробел в конце строки, но не CR. Хук читает stdin до конца, как его передает git, поэтому
+        вход пустой: иначе в терминале хук ждал бы клавиатуру. Атрибут -text держит CR в коммите и при
+        core.autocrlf=input сопровождающего."""
+        attributes = self.repo / ".git" / "info" / "attributes"
+        attributes.parent.mkdir(parents=True, exist_ok=True)
+        attributes.write_text("crlf.cs -text\n", encoding="utf-8")
         (self.repo / "crlf.cs").write_bytes(b"class Smoke\r\n{\r\n}\r\n")
         self.commit("chore: smoke-crlf")
-        self.expect(msg("smoke_push_crlf"), ["bash", ".githooks/pre-push"])
+        push = ["bash", "-c", "bash .githooks/pre-push origin url </dev/null"]
+        self.expect(msg("smoke_push_crlf"), push)
         (self.repo / "crlf.cs").write_bytes(b"class Smoke \r\n{\r\n}\r\n")
         self.commit("chore: smoke-crlf-blank")
-        self.expect(msg("smoke_push_blank"), ["bash", ".githooks/pre-push"], -1, reason="trailing whitespace")
+        self.expect(msg("smoke_push_blank"), push, -1, reason="trailing whitespace")
         run(["git", "reset", "-q", "--hard", "HEAD~2"], self.repo)
+        attributes.unlink()
 
     def violations(self) -> None:
         self.line_endings()
