@@ -511,6 +511,16 @@ def migrate(answers: dict, reopened: dict, catalog: dict, alone: set) -> None:
         alone.add("modules.ci-agent")
 
 
+def held(root: Path, answers: dict, catalog: dict) -> None:
+    manifest = root / PROJECT
+    if not manifest.is_file():
+        return
+    project = load_json(manifest, msg("json_broken", manifest, "-"))
+    for key, value in answers_from(project, catalog).items():
+        if key.startswith("apps.") and key not in answers:
+            answers[key] = {"value": value, "by": "owner"}
+
+
 def reopen_all(answers: dict, reopened: dict) -> None:
     for key in list(answers):
         by = answers[key].get("by")
@@ -530,6 +540,7 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
     answers, reopened = state.setdefault("answers", {}), state.setdefault("reopened", {})
     alone = set(state.get("alone", []))
     migrate(answers, reopened, catalog, alone)
+    held(root, answers, catalog)
     for entries in (answers, reopened):
         for key in list(entries):
             try:
