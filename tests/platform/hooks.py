@@ -288,6 +288,9 @@ def check_merge_gate() -> None:
                                  ("git merge --ff-only origin/" + base, False),
                                  ("git -C . merge --squash origin/" + release, True),
                                  ("git -c 'user.name=A B' merge feature/probe", True),
+                                 ("if true; then git merge feature/probe; fi", True),
+                                 ("env A=1 git merge feature/probe", True), ("nice -n 5 git merge feature/probe", True),
+                                 ("git commit -q -m 'fix merge'", False),
                                  ("git merge --no-ff -m 'chore: sync' origin/" + release, False)):
             payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(repo)}
             code, stdout, stderr = run_python(".harness/hooks/agent-deny.py", json.dumps(payload), "claude")

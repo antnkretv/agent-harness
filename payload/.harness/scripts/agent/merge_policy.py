@@ -14,6 +14,8 @@ from session_log import shell_command, shell_segments
 
 SQUASH, MERGE, REBASE, FAST_FORWARD = "squash", "merge", "rebase", "fast-forward"
 LOOKUP_SECONDS = 40
+WRAPPERS = {"then", "do", "else", "elif", "!", "{", "}", "(", ")", "time", "env", "command", "exec", "nohup",
+            "sudo", "nice", "builtin"}
 MERGE_CALL = re.compile(r"\b(?:gh|glab|git)\b[^;&|\n]*\smerge(?![-\w])")
 CLI = {"gh": ("pr", {"--squash": SQUASH, "-s": SQUASH, "--merge": MERGE, "-m": MERGE, "--rebase": REBASE, "-r": REBASE},
               {"--subject", "-t", "--body", "-b", "--body-file", "-F", "--author-email", "-A", "--match-head-commit",
@@ -117,19 +119,28 @@ def subcommand(words: list[str], cwd: Path) -> tuple[str, list[str], Path]:
     return (words[index], words[index + 1:], cwd) if index < len(words) else ("", [], cwd)
 
 
+def command_words(words: list[str]) -> list[str]:
+    wrapped = False
+    while words and (words[0] in WRAPPERS or re.fullmatch(r"\w+=.*", words[0]) or wrapped and words[0].startswith("-")):
+        wrapped = wrapped or words[0] in WRAPPERS
+        words = words[1:]
+    return words
+
+
 def segments_refusal(parsed: list[list[str]], cwd: Path, lookup: Lookup, deadline: float) -> str:
-    for words in parsed:
-        while words and re.fullmatch(r"\w+=.*", words[0]):
-            words = words[1:]
+    for words in map(command_words, parsed):
         name = Path(words[0]).name if words else ""
-        found = ""
+        found, called = "", False
         if name == "cd" and len(words) > 1:
             cwd = cwd / Path(words[1]).expanduser()
         elif name in CLI and words[1:3] == [CLI[name][0], "merge"]:
-            found = cli_merge(name, words[3:], cwd, lookup, deadline)
+            found, called = cli_merge(name, words[3:], cwd, lookup, deadline), True
         elif name == "git" and subcommand(words, cwd)[0] == "merge":
             _, rest, where = subcommand(words, cwd)
-            found = git_merge(rest, where)
+            found, called = git_merge(rest, where), True
+        programs = [index for index, word in enumerate(words) if Path(word).name in ("git", *CLI)]
+        if not found and not called and programs and "merge" in words[programs[0]:]:
+            found = msg("perms_merge_unrecognized", " ".join(words))
         if found:
             return found
     return ""
