@@ -556,7 +556,7 @@
         "approve": "апрув",
         "changes": "правки"
       },
-      "stallRounds": 5,
+      "stallRounds": 4,
       "decidedChars": 800,
       "contextChars": 6000,
       "bodyChars": 1500,
