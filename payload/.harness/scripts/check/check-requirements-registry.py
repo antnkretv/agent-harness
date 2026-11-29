@@ -146,7 +146,7 @@ def evidence_map(
 def changed_files(base: str, explicit: list[str] | None) -> list[str]:
     if explicit:
         return explicit
-    diff = run_strict("git", "-c", "core.quotepath=false", "diff", "--name-only", f"{base}...HEAD", unread=msg("gate_tree_unread"))
+    diff = run_strict("git", "diff", "--name-only", f"{base}...HEAD", unread=msg("gate_tree_unread"))
     return [path for path in diff.splitlines() if path]
 
 
@@ -154,7 +154,7 @@ def gone(base: str, explicit: list[str] | None) -> list[str]:
     if explicit:
         return []
     old = []
-    diff = run_strict("git", "-c", "core.quotepath=false", "diff", "--name-status", "-M", f"{base}...HEAD", unread=msg("gate_tree_unread"))
+    diff = run_strict("git", "diff", "--name-status", "-M", f"{base}...HEAD", unread=msg("gate_tree_unread"))
     for line in diff.splitlines():
         parts = line.split("\t")
         if len(parts) >= 2 and parts[0].startswith("D"):

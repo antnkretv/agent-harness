@@ -410,6 +410,8 @@ def git(*args: str) -> str:
 
 
 def run_strict(*args: str, unread: str) -> str:
+    if args[:1] == ("git",):
+        args = ("git", "-c", "core.quotepath=false", *args[1:])
     done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
         why = done.stderr.strip().splitlines()

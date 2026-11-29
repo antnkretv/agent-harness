@@ -535,12 +535,14 @@ class Smoke:
         attributes.unlink()
 
     def unquoted_paths(self) -> None:
-        """Измененный файл с кириллицей в имени гейты получают именем, а не восьмеричными кодами в кавычках."""
+        """Измененный файл с кириллицей в имени гейты получают именем, а не восьмеричными кодами в кавычках.
+        Проба включает экранирование явно: глобальная настройка сопровождающего его могла выключить."""
         self.write("docs/кириллица.md", "# Кириллица\n")
         self.commit("docs: smoke-cyrillic")
         probe = ("import sys; sys.path.insert(0, '.harness/scripts'); import script_paths, ci_common; "
                  f"print(*ci_common.changed_files('{self.base}', False), sep='\\n')")
-        done = run([sys.executable, "-c", probe], self.repo)
+        quoted = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.quotepath", "GIT_CONFIG_VALUE_0": "true"}
+        done = run([sys.executable, "-c", probe], self.repo, quoted)
         self.check(msg("smoke_paths_unquoted"), "docs/кириллица.md" in done.stdout.splitlines())
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
 
