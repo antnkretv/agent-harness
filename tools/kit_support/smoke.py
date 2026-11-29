@@ -557,9 +557,9 @@ class Smoke:
             self.expect(msg("smoke_no_global_json"), self.harness("verify", "--no-gates"), -1, reason="src/global.json")
             self.restore()
             sdk = self.read_json("src/global.json")
-            sdk["sdk"]["rollForward"] = "latestFeature"
+            del sdk["sdk"]["version"]
             self.write_json("src/global.json", sdk)
-            self.expect(msg("smoke_floating_sdk"), self.harness("verify", "--no-gates"), -1, reason="latestFeature")
+            self.expect(msg("smoke_sdk_unpinned"), self.harness("verify", "--no-gates"), -1, reason="sdk.version")
             self.restore()
         docs = [sys.executable, ".harness/scripts/check/check-docs.py", "--area", "agents"]
         self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nalwaysApply: true\n---\n\n# smoke\n")

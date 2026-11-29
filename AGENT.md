@@ -91,7 +91,7 @@ git, и его правку проект переносит до обновле�
 | `apply` код 2, серверы TOML | таблица `mcp_servers` проекта в `.codex/config.toml` повторяет сервер блока комплекта | снять названные таблицы из файла проекта, повторить `apply` |
 | `verify` код 2, другой комплект | `verify` запущен другой сборкой: другая версия, другой `tree` или другая сборка под решения | запустить `verify` тем архивом, которым шла установка (`version` и `tree` в `lock.json`); после установки архивом под решения - архивом `ah.py pack` с теми же решениями |
 | `verify`: правило выключено без причины | запись `rules.disabled` в `.harness/project/manifest.json` без `reason` и `replacement` | дописать поля или удалить запись |
-| `verify`: нет `global.json` у решения .NET или в нем `rollForward` `latestFeature` | SDK ставят по `global.json` каталога решения: шаг Setup .NET в CI ставит ровно `sdk.version`, `ensure-dotnet-sdk.sh`, облачная сессия | положить в каталог решения `global.json` с `sdk.version` выпущенного SDK и `rollForward` не `latestFeature`, закоммитить в PR этапа 1 |
+| `verify`: нет `global.json` у решения .NET или в нем нет `sdk.version` | SDK ставят по `global.json` каталога решения: шаг Setup .NET в CI ставит ровно `sdk.version`, `ensure-dotnet-sdk.sh`, облачная сессия | положить в каталог решения `global.json` с `sdk.version` выпущенного SDK, закоммитить в PR этапа 1 |
 | `verify`: проба прошла | гейт не отказал на заведомом нарушении | гейт сломан: не обходить, разобрать вывод гейта |
 | `не найден ...` в `doctor` или `verify` | нет инструмента | поставить скриптом из `installer/stages/STAGE-1.md`, раздел "Зависимости" |
 

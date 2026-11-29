@@ -305,9 +305,6 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
     return found
 
 
-FLOATING_ROLL_FORWARD = frozenset({"latestFeature"})
-
-
 def stack_files(root: Path, project: dict) -> list[Finding]:
     solution = lookup(project, "modules.backend.extensions.dotnet.solution", "")
     if not isinstance(solution, str) or not solution:
@@ -322,8 +319,6 @@ def stack_files(root: Path, project: dict) -> list[Finding]:
         sdk = None
     if not isinstance(sdk, dict) or not isinstance(sdk.get("version"), str) or not sdk["version"]:
         return [Finding("error", msg("verify_global_json_version", path))]
-    if sdk.get("rollForward") in FLOATING_ROLL_FORWARD:
-        return [Finding("error", msg("verify_global_json_roll", path, sdk["rollForward"], sdk["version"]))]
     return []
 
 

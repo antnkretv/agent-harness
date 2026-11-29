@@ -308,10 +308,7 @@ SHA-256 сжатого gzip также зависит от реализации 
   Setup .NET (`global-json-file` каталога решения), `ensure-dotnet-sdk.sh --repo` и облачная сессия. Без него
   приемка проходила, а Check PR установки падал в CI сообщением `actions/setup-dotnet` о ненайденном файле, и
   причину приходилось искать в журнале раннера. Файл ищется только в каталоге решения, а не выше: так его
-  ищут Setup .NET и подсказка `--repo`. `rollForward` `latestFeature`
-  отклоняется: `actions/setup-dotnet` превращает версию в канал `<мажор>.<минор>.x` и с `dotnet-quality: preview`
-  ставит последний предварительный SDK канала, а шаг действия сверяет `dotnet --version` с `sdk.version` точно.
-  На CREAM так встал `10.0.100-rc.2` при `sdk.version` 10.0.400.
+  ищут Setup .NET и подсказка `--repo`. Без `sdk.version` ставить нечего: действие берет его как точную версию.
 - Каталоги с `.template.config/template.json` (`Tree.scaffolds`) не дают приложений и кандидатов фактов:
   `package.json` и решение внутри содержимого шаблона `dotnet new` - выход генератора, у него нет своей
   полной проверки, и вопрос `check` такого приложения владелец закрыть не может. Детекторы модулей их
@@ -679,6 +676,15 @@ SHA-256 сжатого gzip также зависит от реализации 
   вшитый npm до замены.
 - Кеш npm ставится после замены npm и только на github-hosted, потому что self-hosted раннеры
   эфемерны.
+
+### `payload/.github/actions/setup-dotnet/action.yml`
+
+- SDK ставится точной версией `sdk.version`, а не `global-json-file`: с файлом `actions/setup-dotnet` переводит
+  `rollForward` `latestFeature` в канал `<мажор>.<минор>.x`, а `latestPatch` - в `<мажор>.<минор>.<полоса>xx`, и
+  с качеством preview ставит предварительный SDK канала либо не находит его вовсе. На CREAM при `sdk.version`
+  10.0.400 так встал `10.0.100-rc.2`, а с `latestPatch` установка упала. `rollForward` проекта действует
+  после установки, когда `dotnet --version` в каталоге решения выбирает SDK, и сверка с `sdk.version` держит
+  выбор.
 
 ### `payload/.github/workflows/alert-triage.yml`
 
