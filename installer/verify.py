@@ -82,7 +82,8 @@ def setup_left(root: Path) -> list[Finding]:
 def integrity(root: Path, lock: dict) -> list[Finding]:
     found = []
     files = lock.get("files", {})
-    managed = "".join(path + "\0" for path in files)
+    managed = "".join(path + "\0" for path, entry in files.items()
+                      if entry.get("role") != "seed" or (root / path).is_file())
     done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root, input=managed.encode("utf-8"),
                           capture_output=True)
     if done.returncode not in (0, 1):
