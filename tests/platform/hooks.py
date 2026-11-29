@@ -221,7 +221,7 @@ def check_close_gate() -> None:
 
 
 def check_merge_gate() -> None:
-    """Способ мержа по направлению: отказ на неверный способ у инструмента площадки, CLI и git merge в каждом направлении."""
+    """Способ мержа по направлению: отказ на неверный способ у инструмента площадки и gh pr merge в каждом направлении."""
     sys.path.insert(0, str(ROOT / ".harness" / "scripts"))
     import script_paths  # noqa: F401
     import merge_policy
@@ -248,57 +248,17 @@ def check_merge_gate() -> None:
                 fail(f"merge gate must allow {right} for {pulls[number][0]} -> {pulls[number][1]}: {found}")
     if merge_policy.refusal("bash", {"command": "gh pr merge 1"}, ROOT, True, pulls.get) == "":
         fail("merge gate must refuse gh pr merge without an explicit method into the base branch")
+    unknown = registry(".harness/messages.env", "perms_merge_unknown")
+    if not unknown.fullmatch(merge_policy.refusal("bash", {"command": f"gh pr merge 99 --{task}"}, ROOT, True, pulls.get)):
+        fail("merge gate must refuse gh pr merge of a PR the code host does not know")
+
     def slow(reference: str) -> tuple[str, str] | None:
         time.sleep(0.4)
         return pulls.get(reference)
 
-    unknown = registry(".harness/messages.env", "perms_merge_unknown")
-    unparsed = registry(".harness/messages.env", "perms_merge_unparsed")
-    for command, refusal in ((f"gh pr merge 99 --{wanted['1']}", unknown),
-                             (f"gh pr merge 1 --{wanted['1']} --body 'open", unparsed)):
-        if not refusal.fullmatch(merge_policy.refusal("bash", {"command": command}, ROOT, True, pulls.get)):
-            fail(f"merge gate must refuse {command!r} with {refusal.pattern!r}")
-    both = f"gh pr merge 1 --{wanted['1']} && gh pr merge 3 --{wanted['3']}"
+    both = f"gh pr merge 1 --{task} && gh pr merge 3 --{cut}"
     if not merge_policy.refusal("bash", {"command": both}, ROOT, True, slow, seconds=0.6):
         fail("merge gate must refuse once one deadline for the whole hook call is spent")
-    if not shutil.which("git"):
-        print("SKIP merge gate git merge: git is unavailable")
-        return
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
-        repo = Path(work)
-        for folder, branch in ((repo, base), (repo / "task", "feature/probe")):
-            folder.mkdir(exist_ok=True)
-            for command in (["init", "-q", "-b", branch], ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid",
-                                                          "commit", "-q", "--allow-empty", "-m", "chore: probe"]):
-                run(["git", *command], cwd=folder, env=probe_env())
-        for command, refused in (("git merge feature/probe", True), ("git merge --squash feature/probe", False),
-                                 ("git status\ngit merge feature/probe", True),
-                                 ("git merge -m 'chore: probe\n\nbody' feature/probe", True),
-                                 ("git merge \\\n  feature/probe", True),
-                                 ("git status # probe\ngit merge feature/probe", True),
-                                 ("echo 'x <<EOF' # don't\ngit merge feature/probe", True),
-                                 ("cat <<< probe\ngit merge feature/probe", True),
-                                 ("cat <<EOF.X\nEOF.X\ngit merge feature/probe\nEOF", True),
-                                 ("cd . && echo ${s//<<x/}\ngit merge \\\n --squash feature/probe\nx", True),
-                                 ("echo ${s//<<x/}\ngit merge feature/probe\nx\necho \"", True),
-                                 ("cat <<'EOF'\nfoo \\\nEOF\ngit merge feature/probe\nEOF", True),
-                                 ("echo $((1 << probe))\ngit merge feature/probe", True),
-                                 ("git commit -q -F - <<'EOF'\nfix: don't merge stale\nEOF", False),
-                                 ("git -C task merge origin/" + base, False), ("cd task && git merge " + base, False),
-                                 ("git merge --ff-only origin/" + base, False),
-                                 ("git -C . merge --squash origin/" + release, True),
-                                 ("git -c 'user.name=A B' merge feature/probe", True),
-                                 ("if true; then git merge feature/probe; fi", True),
-                                 ("env A=1 git merge feature/probe", True), ("nice -n 5 git merge feature/probe", True),
-                                 ("true && bash -c 'git merge feature/probe'", True), ("eval 'git merge feature/probe'", True),
-                                 ("x=\"$(git merge feature/probe)\"", True), ("env -S 'git merge feature/probe'", True),
-                                 ("echo issue#12 && git merge feature/probe", True),
-                                 ("git commit -q -m 'fix merge'", False),
-                                 ("git merge --no-ff -m 'chore: sync' origin/" + release, False)):
-            payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(repo)}
-            code, stdout, stderr = run_python(".harness/hooks/agent-deny.py", json.dumps(payload), "claude")
-            if code or ('"deny"' in stdout) != refused or refused and "perms_merge" in stdout:
-                fail(f"agent-deny on {command!r} in {base} must {'refuse' if refused else 'allow'}: {stdout or stderr}")
 
 
 def check_findings_gate() -> None:

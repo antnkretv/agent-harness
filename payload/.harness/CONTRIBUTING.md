@@ -157,8 +157,10 @@ PR, открытого вне конвейера, записывает `git conf
 - Способ мержа задает направление: задача в `{{git.baseBranch}}` и хотфикс в `{{git.releaseBranch}}` вливаются
   способом шага `merge` процесса `processes.merge`, выпуск `{{git.baseBranch}}` или `release/*` в
   `{{git.releaseBranch}}` - способом `processes.release-merge`, обратное слияние `{{git.releaseBranch}}` или
-  `back-merge/*` в `{{git.baseBranch}}` - способом `processes.release-back-merge`. Другой способ хук запретов
-  агента отклоняет и вне конвейера: инструмент мержа площадки, `gh pr merge`, `glab mr merge` и `git merge`.
+  `back-merge/*` в `{{git.baseBranch}}` - способом `processes.release-back-merge`. PR вливается одной простой
+  командой - инструментом мержа площадки или `gh pr merge` с флагом способа; `git merge` с пушем в базовую
+  ветку или в ветку релиза, обертки и вложенные оболочки для мержа не используются. Неверный способ у
+  инструмента мержа и у `gh pr merge` хук запретов агента отклоняет и вне конвейера.
 
 Критерии code review задает [`.harness/REVIEW.md`](REVIEW.md), устройство CI и кругов ревью -
 [`.harness/docs/ci-cd.md`](docs/ci-cd.md). Исполняемый состав проверок находится в

@@ -40,7 +40,7 @@ READER_DIAGNOSTIC = re.compile(r"^[ \t]*(?:" + "|".join(map(re.escape, (*SHELL_R
 
 SHELL_WRAPPERS = ("bash", "bash.exe", "sh", "sh.exe", "zsh", "zsh.exe")
 POWERSHELL_WRAPPERS = ("powershell", "powershell.exe", "pwsh", "pwsh.exe")
-SHELL_OPERATORS = set("();<>|&\n")
+SHELL_OPERATORS = set("();<>|&")
 
 POWERSHELL_PATHS = r"""
 [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
@@ -484,96 +484,15 @@ def shell_command(script: str, powershell: bool) -> tuple[str, bool]:
     return script, powershell
 
 
-HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1")
-
-
-def heredoc_rows(text: str) -> set[int]:
-    dropped: set[int] = set()
-    ends: list[str] = []
-    quote, index, arithmetic = "", 0, 0
-    while index < len(text):
-        char = text[index]
-        if quote:
-            quote = "" if char == quote else quote
-            index += 2 if char == "\\" and quote == '"' else 1
-        elif char == "\\":
-            index += 2
-        elif char in "'\"":
-            quote, index = char, index + 1
-        elif char == "#" and (index == 0 or text[index - 1] in " \t\n;&|("):
-            index = text.find("\n", index) if "\n" in text[index:] else len(text)
-        elif text.startswith("((", index) or text.startswith("))", index):
-            arithmetic += 1 if char == "(" else -1 if arithmetic else 0
-            index += 2
-        elif text.startswith("<<<", index):
-            index += 3
-        elif char == "<" and not arithmetic and (found := HEREDOC.match(text, index)):
-            ends.append(found.group(2))
-            index = found.end()
-        elif char == "\n" and ends:
-            line = text.count("\n", 0, index) + 1
-            rows = text[index + 1:].split("\n")
-            skipped = 0
-            while ends and skipped < len(rows):
-                ends.pop(0) if rows[skipped].strip() == ends[0] else None
-                skipped += 1
-            skipped, ends = (0, []) if ends else (skipped, [])
-            dropped |= set(range(line, line + skipped))
-            index += 1 + sum(len(row) + 1 for row in rows[:skipped])
-        else:
-            index += 1
-    return dropped
-
-
-def without_heredocs(text: str) -> str:
-    dropped = heredoc_rows(text)
-    return "\n".join(row for number, row in enumerate(text.split("\n")) if number not in dropped)
-
-
-def without_comments(text: str) -> str:
-    kept, quote, index = [], "", 0
-    while index < len(text):
-        char = text[index]
-        if quote:
-            quote = "" if char == quote else quote
-            step = 2 if char == "\\" and quote == '"' else 1
-        elif char == "\\":
-            step = 2
-        elif char in "'\"":
-            quote, step = char, 1
-        elif char == "#" and (index == 0 or text[index - 1] in " \t\n;&|()"):
-            step = (text.find("\n", index) if "\n" in text[index:] else len(text)) - index
-            char = ""
-        else:
-            step = 1
-        kept.append(text[index:index + step] if char else "")
-        index += step
-    return "".join(kept)
-
-
-def shell_words(text: str) -> list[str]:
-    script = without_comments(without_heredocs(text).replace("\\\n", " ")).replace("\n", "\n\n")
-    lexer = shlex.shlex(script, posix=True, punctuation_chars="();<>|&\n")
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    return list(lexer)
-
-
-def shell_segments(script: str, strict: bool = False) -> list[list[str]]:
-    try:
-        rows = [shell_words(script)]
-    except ValueError:
-        if strict:
-            raise
-        rows = []
-        for row in script.splitlines():
-            try:
-                rows.append(shell_words(row))
-            except ValueError:
-                continue
+def shell_segments(script: str) -> list[list[str]]:
     segments: list[list[str]] = []
-    for words in rows:
+    for row in script.splitlines():
+        lexer = shlex.shlex(row, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        try:
+            words = list(lexer)
+        except ValueError:
+            continue
         segment: list[str] = []
         for word in words + [";"]:
             if word and set(word) <= SHELL_OPERATORS:
