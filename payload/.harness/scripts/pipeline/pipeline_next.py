@@ -110,17 +110,7 @@ def closed(root: Path, session: str) -> dict:
     return state if state.get("done") else {}
 
 
-def delegating(agent: str) -> bool:
-    from agent_provider import KINDS
-
-    return bool(KINDS.get(agent_kind(agent), {}).get("session"))
-
-
-def close(root: Path, state: dict, merged: bool = False) -> None:
-    if not delegating(state.get("agent", "")):
-        if merged:
-            forget(root, state["session"])
-        return
+def close(root: Path, state: dict) -> None:
     with locked(state_file(root, state["session"]).with_suffix(".lock")):
         current = read_json(state_file(root, state["session"]), {}) or state
         save(root, {**current, "done": now()})
@@ -1241,6 +1231,19 @@ def alive(pid: int) -> bool:
     return True
 
 
+def learned(log: Path, key: str) -> str:
+    try:
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        with suppress(ValueError, AttributeError):
+            found = json.loads(line).get(key)
+            if found:
+                return str(found)
+    return ""
+
+
 def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     import uuid
     from agent_provider import KINDS
@@ -1255,24 +1258,31 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
         raise RuntimeError(msg("gate_delegate_unread", path, error.strerror or error)) from None
     if not body or body.split()[0].startswith("--"):
         raise RuntimeError(msg("gate_delegate_body", path))
-    name = agent_kind(state.get("agent", ""))
-    kind, executor = KINDS[name], state.get("executor", {})
+    kind = KINDS[agent_kind(state.get("agent", ""))]
+    spec, executor, binary = kind["delegate"], state.get("executor", {}), command(kind["binary"])
     if alive(executor.get("pid", 0)):
         raise RuntimeError(msg("gate_delegate_busy", executor["pid"], executor.get("log", "-")))
-    if name == "claude-code" and state.get("mode") not in UNATTENDED:
+    if spec.get("mode") and state.get("mode") not in UNATTENDED:
         raise RuntimeError(msg("gate_delegate_mode", state.get("mode") or "-", ", ".join(UNATTENDED)))
-    if resume and not executor.get("id"):
+    ident = executor.get("id") or (learned(Path(executor["log"]), spec["learn"]) if spec.get("learn") and executor else "")
+    if resume and not ident:
         raise RuntimeError(msg("gate_delegate_resume"))
-    ident = executor["id"] if resume else str(uuid.uuid4())
-    own = [kind["resume"] if resume else kind["session"], ident]
-    mode = [kind["mode"], state["mode"]] if kind.get("mode") else []
+    if not resume:
+        ident = "" if spec.get("learn") else str(uuid.uuid4())
+        if spec.get("create"):
+            made = subprocess.run([*binary, *spec["create"]], cwd=root, capture_output=True, text=True, check=False)
+            ident = made.stdout.strip().splitlines()[-1] if made.returncode == 0 and made.stdout.strip() else ""
+            if not ident:
+                raise RuntimeError(msg("gate_delegate_chat", kind["binary"], (made.stderr or made.stdout).strip()[-300:]))
+    flags = [part.replace("{id}", ident) for part in spec["resume" if resume else "start"]]
+    mode = [spec["mode"], state["mode"]] if spec.get("mode") else []
     text = body if resume else inherited(state) + "\n\n" + body
-    log = harness_dir(root, "delegate") / f"{ident}.log"
+    log = Path(executor["log"]) if resume else harness_dir(root, "delegate") / f"{ident or uuid.uuid4()}.log"
     with log.open("a", encoding="utf-8") as output:
         detached = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
-        child = subprocess.Popen([*command(kind["binary"]), *kind["headless"], *own, text, *mode], cwd=root,
-                                 stdout=output, stderr=subprocess.STDOUT, **detached)
+        child = subprocess.Popen([*binary, *flags, text, *mode], cwd=root, stdout=output, stderr=subprocess.STDOUT,
+                                 **detached)
     pin_closed(root, state, executor={"id": ident, "pid": child.pid, "log": str(log)})
     print(msg("gate_delegate_started", child.pid, log), flush=True)
     code = child.wait()
@@ -1292,7 +1302,7 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
     step = evaluate(root, state)
     key = key_of(step)
     if step.terminal and step.id == "done" and state.get("reported") == key:
-        close(root, state, merged=True)
+        close(root, state)
         return ""
     reply = []
 
