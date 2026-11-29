@@ -1210,6 +1210,20 @@ UNATTENDED = ("auto", "bypassPermissions", "dontAsk")
 def alive(pid: int) -> bool:
     if not pid:
         return False
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        api = ctypes.WinDLL("kernel32", use_last_error=True)
+        api.OpenProcess.restype, api.OpenProcess.argtypes = wintypes.HANDLE, [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        handle = api.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return False
+        code = wintypes.DWORD()
+        try:
+            return bool(api.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259
+        finally:
+            api.CloseHandle(handle)
     try:
         os.kill(pid, 0)
     except (OSError, ValueError):
@@ -1247,8 +1261,10 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     text = body if resume else inherited(state) + "\n\n" + body
     log = harness_dir(root, "delegate") / f"{ident}.log"
     with log.open("a", encoding="utf-8") as output:
+        detached = {"start_new_session": True} if os.name != "nt" else {
+            "creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
         child = subprocess.Popen([*command(kind["binary"]), *kind["headless"], *own, text, *mode], cwd=root,
-                                 stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+                                 stdout=output, stderr=subprocess.STDOUT, **detached)
     pin_closed(root, state, executor={"id": ident, "pid": child.pid, "log": str(log)})
     print(msg("gate_delegate_started", child.pid, log), flush=True)
     code = child.wait()
