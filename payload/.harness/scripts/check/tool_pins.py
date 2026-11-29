@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import ci_common
+import dotnet_sdk
 from ci_common import LIVE_DOC_PREFIXES, app_prefix, get_list, get_records, msg, setting, tracked, workflow_files
 from generated_sources import generated
 
@@ -205,14 +206,14 @@ def imported(path: Path) -> set[Path]:
 
 def dotnet_contracts(solution: Path) -> tuple[list[str], str, int]:
     findings: list[str] = []
-    global_json = nearest(solution.parent, "global.json") or solution.parent / "global.json"
-    sdk = msg("value_absent")
-    if not global_json.is_file():
-        findings.append(msg("pins_global_json_missing", relative(global_json)))
-    else:
-        sdk = str(json.loads(read(global_json)).get("sdk", {}).get("version") or "")
-        if not re.fullmatch(r"\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?", sdk):
-            findings.append(msg("pins_dotnet_sdk_form", sdk or msg("value_absent")))
+    sdk_pin = dotnet_sdk.pin(solution, ROOT)
+    sdk = sdk_pin.version or msg("value_absent")
+    if sdk_pin.problem == "missing":
+        findings.append(msg("pins_global_json_missing", relative(sdk_pin.path)))
+    elif sdk_pin.problem == "unreadable":
+        findings.append(msg("pins_global_json_unreadable", relative(sdk_pin.path)))
+    elif sdk_pin.problem:
+        findings.append(msg("pins_dotnet_sdk_form", sdk))
     found = msbuild_files()
     manifests = {path for path in found if path.suffix in (".props", ".targets") or path.is_relative_to(solution.parent)}
     manifests |= set(solution_projects(solution))
@@ -306,8 +307,7 @@ def main() -> int:
         else:
             findings, sdk, count = dotnet_contracts(ROOT / solution)
             failures.extend(findings)
-            global_json = nearest((ROOT / solution).parent, "global.json") or (ROOT / solution).parent / "global.json"
-            print(f"  .NET SDK: {relative(global_json)} = {sdk}")
+            print(f"  .NET SDK: {relative(dotnet_sdk.pin(ROOT / solution, ROOT).path)} = {sdk}")
             print(msg("pins_summary_nuget", count))
     if failures:
         print("\n" + msg("pins_diverged"))

@@ -44,7 +44,7 @@ TOOLS = forge.AgentTools(
         "pull_request_review_write",
     ),
     documents=("issue_write",),
-    merge=forge.MergeTool("merge_pull_request", "pullNumber", "commit_message", "merge_method", "rebase"),
+    merge=forge.MergeTool("merge_pull_request", "pullNumber", "commit_message", "merge_method", "rebase", "merge"),
     opens=("create_pull_request",),
     changes=("create_pull_request", "update_pull_request"),
     close=forge.CloseTool("update_pull_request", "state", "closed"),
