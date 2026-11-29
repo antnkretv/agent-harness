@@ -10,10 +10,11 @@ import time
 
 from ci_common import BACK_PREFIX, CUT_PREFIX, forge, opened_from, processes, release_branches
 from platform_messages import msg
-from session_log import shell_command, shell_segments
+from session_log import shell_command, shell_segments, without_heredocs
 
 SQUASH, MERGE, REBASE, FAST_FORWARD = "squash", "merge", "rebase", "fast-forward"
 LOOKUP_SECONDS = 40
+MERGE_CALL = re.compile(r"\b(?:gh[ \t]+pr|glab[ \t]+mr)[ \t]+merge\b|\bgit\b[^\n;&|]*[ \t]merge\b")
 CLI = {"gh": ("pr", {"--squash": SQUASH, "-s": SQUASH, "--merge": MERGE, "-m": MERGE, "--rebase": REBASE, "-r": REBASE},
               {"--subject", "-t", "--body", "-b", "--body-file", "-F", "--author-email", "-A", "--match-head-commit",
                "--repo", "-R"}),
@@ -120,7 +121,7 @@ def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> s
     try:
         parsed = shell_segments(shell_command(command, False)[0], strict=True)
     except ValueError as error:
-        return msg("perms_merge_unparsed", error) if re.search(r"\bmerge\b", command) else ""
+        return msg("perms_merge_unparsed", error) if MERGE_CALL.search(without_heredocs(command)) else ""
     for words in parsed:
         while words and re.fullmatch(r"\w+=.*", words[0]):
             words = words[1:]

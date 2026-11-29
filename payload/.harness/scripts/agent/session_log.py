@@ -484,8 +484,25 @@ def shell_command(script: str, powershell: bool) -> tuple[str, bool]:
     return script, powershell
 
 
+HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1")
+
+
+def without_heredocs(text: str) -> str:
+    kept: list[str] = []
+    ends: list[str] = []
+    for row in text.splitlines():
+        if ends:
+            if row.strip() == ends[0]:
+                ends.pop(0)
+            continue
+        kept.append(row)
+        ends = [found.group(2) for found in HEREDOC.finditer(row)]
+    return "\n".join(kept)
+
+
 def shell_words(text: str) -> list[str]:
-    lexer = shlex.shlex(text.replace("\\\n", " "), posix=True, punctuation_chars="();<>|&\n")
+    script = without_heredocs(text.replace("\\\n", " ")).replace("\n", "\n\n")
+    lexer = shlex.shlex(script, posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
     return list(lexer)

@@ -269,6 +269,8 @@ def check_merge_gate() -> None:
                                  ("git status\ngit merge feature/probe", True),
                                  ("git merge -m 'chore: probe\n\nbody' feature/probe", True),
                                  ("git merge \\\n  feature/probe", True),
+                                 ("git status # probe\ngit merge feature/probe", True),
+                                 ("git commit --allow-empty -F - <<'EOF'\nfix: don't merge stale\nEOF", False),
                                  ("git -C task merge origin/" + base, False), ("cd task && git merge " + base, False),
                                  ("git merge --ff-only origin/" + base, False),
                                  ("git -C . merge --squash origin/" + release, True),
