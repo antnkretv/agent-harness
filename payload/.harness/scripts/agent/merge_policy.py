@@ -10,11 +10,12 @@ import time
 
 from ci_common import BACK_PREFIX, CUT_PREFIX, forge, opened_from, processes, release_branches
 from platform_messages import msg
-from session_log import heredoc_rows, shell_command, shell_segments, without_heredocs
+from session_log import shell_command, shell_segments
 
 SQUASH, MERGE, REBASE, FAST_FORWARD = "squash", "merge", "rebase", "fast-forward"
 LOOKUP_SECONDS = 40
-MERGE_CALL = re.compile(r"\b(?:gh[ \t]+pr|glab[ \t]+mr)[ \t]+merge\b|\bgit\b[^\n;&|]*[ \t]merge\b")
+MERGE_CALL = re.compile(r"\b(?:gh|glab|git)(?:\s+(?:-[Cc]|-R|--repo|--git-dir|--work-tree)\s+\S+|\s+-\S+)*"
+                        r"(?:\s+(?:pr|mr))?\s+merge\b")
 CLI = {"gh": ("pr", {"--squash": SQUASH, "-s": SQUASH, "--merge": MERGE, "-m": MERGE, "--rebase": REBASE, "-r": REBASE},
               {"--subject", "-t", "--body", "-b", "--body-file", "-F", "--author-email", "-A", "--match-head-commit",
                "--repo", "-R"}),
@@ -135,16 +136,20 @@ def segments_refusal(parsed: list[list[str]], cwd: Path, lookup: Lookup, deadlin
     return ""
 
 
+def merge_call(script: str) -> bool:
+    return bool(MERGE_CALL.search(re.sub(r"[\\'\"`]", "", script.replace("\\\n", " "))))
+
+
 def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> str:
-    script = shell_command(command, False)[0]
-    rows = script.split("\n")
-    hidden = [rows[number] for number in sorted(heredoc_rows(script)) if MERGE_CALL.search(rows[number])]
-    if hidden:
-        return msg("perms_merge_heredoc", hidden[0].strip())
+    script = shell_command(command, False)[0].strip()
+    if not merge_call(script):
+        return ""
+    if "\n" in script:
+        return msg("perms_merge_multiline")
     try:
         parsed = shell_segments(script, strict=True)
     except ValueError as error:
-        return msg("perms_merge_unparsed", error) if MERGE_CALL.search(without_heredocs(script)) else ""
+        return msg("perms_merge_unparsed", error)
     return segments_refusal(parsed, cwd, lookup, deadline)
 
 
