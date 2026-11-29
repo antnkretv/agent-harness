@@ -81,7 +81,9 @@ def setup_left(root: Path) -> list[Finding]:
 
 def integrity(root: Path, lock: dict) -> list[Finding]:
     found = []
-    managed = "".join(path + "\0" for path, entry in lock.get("files", {}).items() if entry.get("role") != "seed")
+    files = lock.get("files", {})
+    managed = "".join(path + "\0" for path, entry in files.items()
+                      if entry.get("role") != "seed" or (root / path).is_file())
     done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root, input=managed.encode("utf-8"),
                           capture_output=True)
     if done.returncode not in (0, 1):
@@ -90,9 +92,10 @@ def integrity(root: Path, lock: dict) -> list[Finding]:
     records = [fields[start:start + 4] for start in range(0, len(fields) - 3, 4)]
     for source, number, pattern, path in sorted(records, key=lambda record: record[3]):
         if not pattern.startswith("!") and Path(source).name == ".gitignore" and not Path(source).is_absolute():
-            found.append(Finding("error", msg("verify_ignored", path, pattern, source, number)))
+            seed = files.get(path, {}).get("role") == "seed"
+            found.append(Finding("error", msg("verify_seed_ignored" if seed else "verify_ignored", path, pattern, source, number)))
     found += [Finding("error", msg("verify_hidden", path, pattern, source, number))
-              for path, pattern, source, number in hidden(root, lock.get("files", {}))]
+              for path, pattern, source, number in hidden(root, files)]
     return found
 
 
