@@ -1765,7 +1765,11 @@ Workflow репозитория комплекта, в архив не вход�
 - Правила и скиллы в каталогах агентов (`.claude/`, `.codex/`, `.cursor/`) ищутся на любой глубине: Cursor
   читает `.cursor/rules/` и `.cursor/skills/` с подкаталогами, и правило `backend/coding.mdc` видел бы только
   он. Вне проверки остаются только ссылки `harness-*` верхнего уровня и каталоги-ссылки: их ставит
-  `agent_links.py`, и `.claude/skills` - ссылка на `.agents/skills`.
+  `agent_links.py`, и `.claude/skills` - ссылка на `.agents/skills`. Ссылкой считается и symlink, и
+  junction (`st_reparse_tag` точки монтирования): на Windows без права на symlink `agent_links.py` ставит
+  junction, и `os.path.islink` его не видит. `.agents/rules/` плоский, потому что `agent_links.wanted`
+  ставит ссылки только на файлы его корня: правило в подкаталоге не видел бы ни один агент, и гейт его
+  отклоняет.
 - Матчер правила у Claude - список `paths`, у Cursor - строка `globs`, где запятая разделяет
   шаблоны, но стоит и внутри фигурных скобок вроде `{ts,tsx}`.
 - Пути ссылок нормализуются к `/`, потому что под Windows `os.path` дает `\`, и

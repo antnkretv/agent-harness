@@ -48,6 +48,7 @@ AGENT_DIRS = (".claude/", ".codex/", ".cursor/")
 HOOK_ADAPTER_DIRS = tuple(directory + "hooks" for directory in AGENT_DIRS)
 RULE_ADAPTER_DIRS = tuple(directory + "rules" for directory in AGENT_DIRS)
 SKILL_ADAPTER_DIRS = tuple(directory + "skills" for directory in AGENT_DIRS)
+MOUNT_POINT = 0xA0000003
 ADAPTER_MAX_BYTES = 1024
 MATCHER_KEYS = ("paths", "globs")
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
@@ -545,13 +546,20 @@ def rule_targets(relative: str) -> set[str]:
     }
 
 
+def linked(path: str) -> bool:
+    try:
+        return os.path.islink(path) or getattr(os.lstat(path), "st_reparse_tag", 0) == MOUNT_POINT
+    except OSError:
+        return False
+
+
 def own_files(directory: str) -> list[str]:
     root = os.path.join(ROOT, directory)
-    if os.path.islink(root) or not os.path.isdir(root):
+    if linked(root) or not os.path.isdir(root):
         return []
     found = []
     for current, folders, names in os.walk(root):
-        folders[:] = sorted(name for name in folders if not os.path.islink(os.path.join(current, name)))
+        folders[:] = sorted(name for name in folders if not linked(os.path.join(current, name)))
         place = os.path.relpath(current, ROOT).replace(os.sep, "/")
         found += [f"{place}/{name}" for name in sorted(names)]
     return found
@@ -564,6 +572,8 @@ def check_rules() -> list[str]:
             link = posixpath.dirname(path) == directory and posixpath.basename(path).startswith(agent_links.PREFIX)
             if path.endswith((".md", ".mdc")) and not link:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))
+    problems += [msg("docs_rule_nested", path, agent_links.RULES) for path in own_files(agent_links.RULES)
+                 if posixpath.dirname(path) != agent_links.RULES and path.endswith((".md", ".mdc"))]
     root = os.path.join(ROOT, agent_links.RULES)
     for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         path = f"{agent_links.RULES}/{name}"
@@ -586,18 +596,21 @@ def check_rules() -> list[str]:
     return problems
 
 
+def check_skill_places() -> list[str]:
+    return [msg("docs_skill_outside", path, SKILLS_DIR) for directory in SKILL_ADAPTER_DIRS
+            for path in own_files(directory) if posixpath.basename(path) == "SKILL.md"]
+
+
 def check_skills_registered() -> list[str]:
-    outside = [msg("docs_skill_outside", path, SKILLS_DIR) for directory in SKILL_ADAPTER_DIRS
-               for path in own_files(directory) if posixpath.basename(path) == "SKILL.md"]
     index = os.path.join(ROOT, SKILLS_INDEX)
     registry = os.path.join(ROOT, RULES_REGISTRY)
     if not os.path.exists(index) or not os.path.exists(registry):
-        return outside
+        return []
 
     with open(index, encoding="utf-8") as handle:
         parts = PROJECT_SKILLS_HEADING.split(handle.read(), 1)
     if len(parts) < 2:
-        return outside
+        return []
     section = re.split(r"^## ", parts[1], maxsplit=1, flags=re.M)[0]
 
     listed = {
@@ -607,10 +620,10 @@ def check_skills_registered() -> list[str]:
 
     modules = rules()
     if not modules:
-        return [*outside, msg("docs_registry_empty", RULES_REGISTRY)]
+        return [msg("docs_registry_empty", RULES_REGISTRY)]
     declared = {module.get("doc") for module in modules if module.get("doc")}
 
-    return outside + sorted(path for path in listed if path not in declared)
+    return sorted(path for path in listed if path not in declared)
 
 
 def report(title: str, problems: list[str], hint: str) -> bool:
@@ -691,6 +704,8 @@ def main() -> int:
                    msg("docs_hint_agent_links")),
             report(msg("docs_title_rules"), check_rules(),
                    msg("docs_hint_rules")),
+            report(msg("docs_title_skill_places"), check_skill_places(),
+                   msg("docs_hint_skill_places")),
             report(msg("docs_title_skills"), check_skills_registered(),
                    msg("docs_hint_skills")),
         ]

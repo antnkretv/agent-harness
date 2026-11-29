@@ -556,6 +556,9 @@ class Smoke:
         self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n# smoke\n")
         self.expect(msg("smoke_foreign_skill"), docs, -1, reason=".cursor/skills/team-skill/SKILL.md")
         self.restore()
+        self.write(".agents/rules/team/legacy.md", "# smoke\n")
+        self.expect(msg("smoke_nested_agents_rule"), docs, -1, reason=".agents/rules/team/legacy.md")
+        self.restore()
         gate = ".harness/scripts/check/check-adr-refs.py"
         (self.repo / gate).unlink()
         self.expect(msg("smoke_missing_gate"), self.harness("verify", "--no-gates"), -1, reason=gate)
