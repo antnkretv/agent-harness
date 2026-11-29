@@ -48,7 +48,7 @@ if (-not (Test-Path $sln)) {
   exit 0
 }
 
-$staged = @(git -C $root diff --cached --name-only --diff-filter=ACM) | Where-Object { $_ }
+$staged = @(git -c core.quotepath=false -C $root diff --cached --name-only --diff-filter=ACM) | Where-Object { $_ }
 
 $formattable = $staged | Where-Object { $_ -match '\.(cs|csproj|props|targets)$' -or $_ -eq '.editorconfig' }
 if (-not $formattable) { exit 0 }
@@ -62,5 +62,5 @@ dotnet tool run csharpier format . | Out-Null
 if ($LASTEXITCODE -ne 0) { [Console]::Error.WriteLine((Get-PlatformMessage cleanup_csharpier_failed)) }
 Pop-Location
 
-if ($staged) { git -C $root add -- $staged | Out-Null }
+if ($staged) { git -c core.quotepath=false -C $root add -- $staged | Out-Null }
 exit 0

@@ -53,17 +53,18 @@ done
 
 
 GLOBAL_JSON=""
-if [ -n "$REPO" ] && [ -f "$REPO/global.json" ]; then
-  GLOBAL_JSON="$REPO/global.json"
-elif [ -f "global.json" ]; then
-  GLOBAL_JSON="global.json"
+PINNED=""
+SOLUTION_DIR="${REPO:-$PWD}"
+HARNESS_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+if pin="$(bash "$HARNESS_HOME/hooks/python.cmd" "$HARNESS_HOME/lib/dotnet_sdk.py" --folder "$SOLUTION_DIR" \
+    "$(git -C "$SOLUTION_DIR" rev-parse --show-toplevel 2>/dev/null || pwd)")"; then
+  GLOBAL_JSON="$(printf '%s\n' "$pin" | sed -n 's/^file=//p')"
+  PINNED="$(printf '%s\n' "$pin" | sed -n 's/^version=//p')"
 fi
 
 if [ -z "$VERSION" ] && [ -z "$CHANNEL" ]; then
-  if [ -n "$GLOBAL_JSON" ]; then
-    VERSION="$(dotnet_version_from_global_json "$GLOBAL_JSON")"
-    [ -n "$VERSION" ] && say @version_from "$GLOBAL_JSON" "$VERSION"
-  fi
+  VERSION="$PINNED"
+  [ -n "$VERSION" ] && say @version_from "$GLOBAL_JSON" "$VERSION"
   if [ -z "$VERSION" ]; then
     CHANNEL="preview"
     warn @dotnet_sdk_no_global_json
@@ -72,11 +73,11 @@ fi
 
 
 sdk_is_suitable() {
-  dotnet_sdk_suitable "$1" "$(dirname "${GLOBAL_JSON:-$PWD/global.json}")"
+  dotnet_sdk_suitable "$1" "$SOLUTION_DIR"
 }
 
 resolve_existing_root() {
-  resolve_dotnet_sdk_root "$(dirname "${GLOBAL_JSON:-$PWD/global.json}")" "$INSTALL_DIR"
+  resolve_dotnet_sdk_root "$SOLUTION_DIR" "$INSTALL_DIR"
 }
 
 installer_dir="$(mktemp -d)"
@@ -159,7 +160,7 @@ if [ "$FORCE" = "0" ]; then
 fi
 
 if [ -n "$existing" ]; then
-  say @dotnet_sdk_present "$existing" "$( (cd "$(dirname "${GLOBAL_JSON:-.}")" && "$existing/dotnet" --version) 2>/dev/null )"
+  say @dotnet_sdk_present "$existing" "$( (cd "$SOLUTION_DIR" && "$existing/dotnet" --version) 2>/dev/null )"
   DOTNET_ROOT_RESOLVED="$existing"
 else
   fetch_installer
@@ -176,7 +177,7 @@ else
     || die @dotnet_sdk_still_bad "$INSTALL_DIR" "${GLOBAL_JSON:-global.json}"
 
   DOTNET_ROOT_RESOLVED="$INSTALL_DIR"
-  say @dotnet_sdk_installed "$( (cd "$(dirname "${GLOBAL_JSON:-.}")" && "$INSTALL_DIR/dotnet" --version) 2>/dev/null )"
+  say @dotnet_sdk_installed "$( (cd "$SOLUTION_DIR" && "$INSTALL_DIR/dotnet" --version) 2>/dev/null )"
 fi
 
 
@@ -200,7 +201,7 @@ runtime_present() {
 }
 
 sdk_major() {
-  ( cd "$(dirname "${GLOBAL_JSON:-.}")" && "$DOTNET_ROOT_RESOLVED/dotnet" --version 2>/dev/null ) \
+  ( cd "$SOLUTION_DIR" && "$DOTNET_ROOT_RESOLVED/dotnet" --version 2>/dev/null ) \
     | sed -E 's/^([0-9]+)\..*/\1/'
 }
 

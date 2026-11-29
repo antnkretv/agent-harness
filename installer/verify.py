@@ -16,10 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .catalog import enabled, is_on, load_catalog, lookup, modules_of, validate, wanted
-from .configure import module_evidence
-from .detect import Tree
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
-from .questions import Session
 from .render import app_prefix, plan
 from .resources import (
     AREA_MAP,
@@ -60,19 +57,6 @@ class Finding:
     text: str
 
 
-def undeclared(root: Path, project: dict, catalog: dict) -> list[Finding]:
-    found = []
-    session = Session(catalog, Tree(root), {})
-    for name in catalog["order"]:
-        entry = modules_of(project).get(name)
-        if is_on(entry) or isinstance(entry, dict) and str(entry.get("off") or "").strip():
-            continue
-        evidence = module_evidence(session, name)
-        if evidence:
-            found.append(Finding("error", msg("verify_undeclared", name, evidence[0])))
-    return found
-
-
 def setup_left(root: Path) -> list[Finding]:
     lists = ", ".join(f"{SETUP}.{phase}" for phase in SETUP_PHASES)
     return [Finding("error", msg("verify_setup_wrapper", path.relative_to(root).as_posix(), lists, PROJECT))
@@ -81,7 +65,9 @@ def setup_left(root: Path) -> list[Finding]:
 
 def integrity(root: Path, lock: dict) -> list[Finding]:
     found = []
-    managed = "".join(path + "\0" for path, entry in lock.get("files", {}).items() if entry.get("role") != "seed")
+    files = lock.get("files", {})
+    managed = "".join(path + "\0" for path, entry in files.items()
+                      if entry.get("role") != "seed" or (root / path).is_file())
     done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root, input=managed.encode("utf-8"),
                           capture_output=True)
     if done.returncode not in (0, 1):
@@ -90,9 +76,10 @@ def integrity(root: Path, lock: dict) -> list[Finding]:
     records = [fields[start:start + 4] for start in range(0, len(fields) - 3, 4)]
     for source, number, pattern, path in sorted(records, key=lambda record: record[3]):
         if not pattern.startswith("!") and Path(source).name == ".gitignore" and not Path(source).is_absolute():
-            found.append(Finding("error", msg("verify_ignored", path, pattern, source, number)))
+            seed = files.get(path, {}).get("role") == "seed"
+            found.append(Finding("error", msg("verify_seed_ignored" if seed else "verify_ignored", path, pattern, source, number)))
     found += [Finding("error", msg("verify_hidden", path, pattern, source, number))
-              for path, pattern, source, number in hidden(root, lock.get("files", {}))]
+              for path, pattern, source, number in hidden(root, files)]
     return found
 
 
@@ -200,6 +187,7 @@ class Requirement:
     level: str
     purpose: str = ""
     detail: str = ""
+    source: str = ""
 
 
 def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, local: bool = True) -> list[Requirement]:
@@ -239,7 +227,8 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             level = "warning"
         else:
             level = "ok"
-        rows.append(Requirement(item["name"], need, expected, version or "-", level, item.get("purpose", "")))
+        rows.append(Requirement(item["name"], need, expected, version or "-", level, item.get("purpose", ""),
+                                source=item.get("source", "")))
     return rows
 
 
@@ -247,8 +236,9 @@ def tools(kit: dict, project: dict) -> list[Finding]:
     found = []
     for row in requirements(kit, project, False, local=False):
         if row.level in ("error", "warning"):
-            text = msg("verify_tool", row.name, row.expected) if row.found == "-" else \
-                msg("verify_tool_version", row.name, row.expected, row.found)
+            text = msg("verify_tool_version", row.name, row.expected, row.found) if row.found != "-" else \
+                msg("verify_tool_source", row.name, row.source) if row.expected == "-" and row.source else \
+                msg("verify_tool", row.name, row.expected)
             found.append(Finding(row.level, text))
     return found
 
@@ -303,6 +293,21 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
         if unset := layer["unset_roles"](app):
             found.append(Finding("unset", msg("verify_entries_unset", app.get("id"), ", ".join(unset))))
     return found
+
+
+def stack_files(root: Path, project: dict) -> list[Finding]:
+    solution = lookup(project, "modules.backend.extensions.dotnet.solution", "")
+    if not isinstance(solution, str) or not solution:
+        return []
+    found = shipped_module("lib/dotnet_sdk.py").pin(root / solution, root)
+    where = found.path.relative_to(root).as_posix()
+    if found.problem == "missing":
+        return [Finding("error", msg("verify_global_json", solution, where))]
+    if found.problem == "unreadable":
+        return [Finding("error", msg("verify_global_json_unreadable", where))]
+    if found.problem:
+        return [Finding("error", msg("verify_global_json_version", where, found.version or "-"))]
+    return []
 
 
 def disabled_gates(data: dict) -> dict[str, str]:
@@ -485,7 +490,6 @@ def verify(args: argparse.Namespace) -> int:
     findings += setup_left(root)
     if manifest_moved(root, lock):
         findings.append(Finding("error", msg("verify_manifest_moved", PROJECT, LOCK, INSTALLER)))
-    findings += undeclared(root, project, catalog)
     findings += integrity(root, lock)
     findings += modes(root, lock, kit)
     findings += outside_blocks(root, lock)
@@ -494,6 +498,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += registry(root, methodology, project, rules)
     findings += area_map(root, project)
     findings += app_entries(root, project)
+    findings += stack_files(root, project)
     findings += tools(kit, project)
     hooks = git(root, "config", "--get", "core.hooksPath", check=False)
     if "githooks" in enabled(project) and hooks != ".githooks":
