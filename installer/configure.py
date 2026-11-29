@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fnmatch
 import json
 import posixpath
 import re
@@ -304,15 +305,15 @@ APP_FACTS = frozenset({"path", "stack", "doc", "skill"})
 
 
 def workspace_groups(tree, packages: list[str]) -> list[str]:
-    """Nx в корне с рабочим пространством npm корня: приложения - пакеты-участники, внутри которых лежат
-    другие проекты, а не сам корень и не каждый проект Nx."""
+    """Nx в корне рядом с workspaces корневого package.json: приложения - участники рабочего пространства,
+    внутри которых лежат другие участники. Нет таких - пусто, и приложением остается корень Nx."""
     workspaces = tree.package("package.json").get("workspaces") if "package.json" in packages else None
     if isinstance(workspaces, dict):
         workspaces = workspaces.get("packages")
-    if not workspaces:
-        return []
-    folders = [posixpath.dirname(path) for path in packages if path != "package.json"]
-    groups = [folder for folder in folders if any(other.startswith(folder + "/") for other in folders)]
+    masks = [mask.rstrip("/") for mask in workspaces or [] if isinstance(mask, str)]
+    members = [folder for path in packages if path != "package.json"
+               and any(fnmatch.fnmatchcase(folder := posixpath.dirname(path), mask) for mask in masks)]
+    groups = [folder for folder in members if any(other.startswith(folder + "/") for other in members)]
     return [f"{folder}/package.json" for folder in groups
             if not any(folder.startswith(other + "/") for other in groups)]
 

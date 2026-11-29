@@ -547,21 +547,25 @@ class Smoke:
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
 
     def nx_workspace_root(self) -> None:
-        """Nx в корне с рабочим пространством npm корня: приложение - пакет-участник с проектами внутри,
-        а не корень репозитория и не каждый проект Nx."""
+        """Nx в корне рядом с workspaces корня: приложение - участник рабочего пространства с участниками
+        внутри, а не корень репозитория; пакет вне масок workspaces группой не становится. Проба идет через
+        поиск приложений настройки (app_candidates), как его делают init и upgrade."""
         root = self.work / "nx-root"
         files = {"package.json": '{"workspaces": ["front", "front/src/*"]}', "nx.json": "{}",
-                 "front/package.json": '{"scripts": {"build": "nx run-many -t build"}}', "front/src/app/package.json": "{}"}
+                 "front/package.json": '{"scripts": {"build": "nx run-many -t build"}}', "front/src/app/package.json": "{}",
+                 "tools/gen/package.json": "{}", "tools/gen/files/package.json": "{}"}
         for name, text in files.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(text + "\n", encoding="utf-8")
         run(["git", "init", "-q"], root)
         run(["git", "add", "-A"], root)
-        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from installer import configure, detect; "
-                 "tree = detect.Tree(Path(sys.argv[2])); "
-                 "print(configure.workspace_groups(tree, [path for path in tree.glob(('package.json',)) if tree.own(path)]))")
+        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                 "from installer import catalog, configure, detect, questions; "
+                 "session = questions.Session(catalog.load_catalog(), detect.Tree(Path(sys.argv[2])), {}); "
+                 "found = configure.app_candidates(session, {}, frozenset({'core', 'frontend', 'frontend/node'})); "
+                 "print(sorted(record['path'] for record in found.values()))")
         done = run([sys.executable, "-c", probe, str(self.kit), str(root)], root)
-        self.check(msg("smoke_nx_workspace_root"), done.stdout.strip() == "['front/package.json']")
+        self.check(msg("smoke_nx_workspace_root"), done.stdout.strip() == "['front']")
 
     def violations(self) -> None:
         self.nx_workspace_root()
