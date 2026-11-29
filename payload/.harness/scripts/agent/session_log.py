@@ -531,7 +531,7 @@ def without_heredocs(text: str) -> str:
 
 
 def shell_words(text: str) -> list[str]:
-    script = without_heredocs(text.replace("\\\n", " ")).replace("\n", "\n\n")
+    script = without_heredocs(text).replace("\\\n", " ").replace("\n", "\n\n")
     lexer = shlex.shlex(script, posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
