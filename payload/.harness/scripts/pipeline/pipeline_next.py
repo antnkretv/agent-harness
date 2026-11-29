@@ -391,6 +391,7 @@ def attach(root: Path, session: str, data: dict) -> None:
     entry = state.setdefault("entry", {})
     if "review" not in entry:
         entry["review"] = review_default(data["base"])
+        state["defaulted"] = ["review"]
     save(root, state)
 
 
@@ -1164,7 +1165,8 @@ def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", 
     if ended and human:
         if entry and "error" in entry:
             return msg("gate_entry_flag", entry["error"])
-        renewed = {**ended, **({"heard": entry} if entry is not None else {}), **({"mode": mode} if mode else {})}
+        called = {"entry": entry, "defaulted": []} if entry is not None else {}
+        renewed = {**ended, **called, **({"mode": mode} if mode else {})}
         save(root, renewed)
         return delegation(renewed)
     if entry is not None:
@@ -1195,14 +1197,28 @@ def after_close(root: Path, session: str, starting: bool, paths: list[Path]) -> 
 
 
 def inherited(state: dict) -> str:
-    heard = state.get("heard", {})
-    skill = RELEASE_SKILL if heard.get("release") else Path(develop_doc()).parent.name
-    flags = [f"--{flag} {str(heard[flag]).removeprefix('origin/') if flag == 'base' else heard[flag]}"
-             for flag in ENTRY if flag in heard]
+    entry = {flag: value for flag, value in state.get("entry", {}).items() if flag not in state.get("defaulted", [])}
+    skill = RELEASE_SKILL if entry.get("release") else Path(develop_doc()).parent.name
+    flags = [f"--{flag} {str(entry[flag]).removeprefix('origin/') if flag == 'base' else entry[flag]}"
+             for flag in ENTRY if flag in entry]
     return " ".join([("$" if agent_kind(state.get("agent", "")) == "codex" else "/") + skill, *flags])
 
 
-def delegate(root: Path, session: str, path: str) -> int:
+UNATTENDED = ("auto", "bypassPermissions", "dontAsk")
+
+
+def alive(pid: int) -> bool:
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
+    import uuid
     from agent_provider import KINDS
     from executables import command
 
@@ -1215,10 +1231,32 @@ def delegate(root: Path, session: str, path: str) -> int:
         raise RuntimeError(msg("gate_delegate_unread", path, error.strerror or error)) from None
     if not body or body.split()[0].startswith("--"):
         raise RuntimeError(msg("gate_delegate_body", path))
-    kind = KINDS[agent_kind(state.get("agent", ""))]
-    mode = [kind["mode"], state["mode"]] if state.get("mode") and kind.get("mode") else []
-    argv = [*command(kind["binary"]), *kind["headless"], inherited(state) + "\n\n" + body, *mode]
-    return subprocess.run(argv, cwd=root, check=False).returncode
+    name = agent_kind(state.get("agent", ""))
+    kind, executor = KINDS[name], state.get("executor", {})
+    if alive(executor.get("pid", 0)):
+        raise RuntimeError(msg("gate_delegate_busy", executor["pid"], executor.get("log", "-")))
+    if name == "claude-code" and state.get("mode") not in UNATTENDED:
+        raise RuntimeError(msg("gate_delegate_mode", state.get("mode") or "-", ", ".join(UNATTENDED)))
+    if resume and not executor.get("id"):
+        raise RuntimeError(msg("gate_delegate_resume"))
+    ident = executor["id"] if resume else str(uuid.uuid4()) if kind.get("session") else ""
+    own = [kind["resume"], ident] if resume else [kind["session"], ident] if ident else []
+    mode = [kind["mode"], state["mode"]] if kind.get("mode") else []
+    text = body if resume else inherited(state) + "\n\n" + body
+    log = harness_dir(root, "delegate") / f"{ident or digest(session)[:16]}.log"
+    with log.open("a", encoding="utf-8") as output:
+        child = subprocess.Popen([*command(kind["binary"]), *kind["headless"], *own, text, *mode], cwd=root,
+                                 stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+    pin_closed(root, state, executor={"id": ident, "pid": child.pid, "log": str(log)})
+    print(msg("gate_delegate_started", child.pid, log), flush=True)
+    code = child.wait()
+    print(log.read_text(encoding="utf-8", errors="replace")[-4000:])
+    return code
+
+
+def pin_closed(root: Path, state: dict, **fields) -> None:
+    with locked(state_file(root, state["session"]).with_suffix(".lock")):
+        save(root, {**(read_json(state_file(root, state["session"]), {}) or state), **fields})
 
 
 def on_stop(root: Path, state: dict, transcript: str = "") -> str:
@@ -1337,11 +1375,12 @@ def cli(argv: list[str]) -> int:
     parser.add_argument("--fix", type=int, default=0, metavar="PR")
     parser.add_argument("--report", type=argparse.FileType("r", encoding="utf-8"), metavar="FILE")
     parser.add_argument("--delegate", default="", metavar="FILE")
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
     root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
     try:
         if args.delegate:
-            return delegate(root, args.session, args.delegate)
+            return delegate(root, args.session, args.delegate, args.resume)
         state = resolve(root, args.session)
         if args.report:
             print(summary(root, state, args.report.read()))

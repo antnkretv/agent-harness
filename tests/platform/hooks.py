@@ -421,17 +421,24 @@ def check_session_gate() -> None:
         (stub / "claude").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{received}'\n", encoding="utf-8")
         (stub / "claude").chmod(0o755)
         task = Path(work) / "task.md"
-        for body, code in (("--rounds 5 probe task", 1), ("probe task", 0)):
+
+        def handed(body: str, *flags: str) -> int:
             task.write_text(body, encoding="utf-8")
-            done = run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next", "change",
-                        "--session", ended, "--delegate", str(task)], cwd=repo,
-                       env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
-            if (done.returncode != 0) != bool(code):
-                fail(f"delegate of {body!r} must exit {'non-zero' if code else 0}: {done.returncode}, {done.stderr!r}")
-        argv = received.read_text(encoding="utf-8")
-        if not argv.startswith("-p\n" + inherited + "\n\nprobe task\n") or "--rounds" in argv \
-                or not argv.rstrip().endswith("--permission-mode\nacceptEdits"):
+            return run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next", "change",
+                        "--session", ended, "--delegate", str(task), *flags], cwd=repo,
+                       env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}")).returncode
+
+        if not handed("probe task"):
+            fail("delegate must refuse a session whose permission mode needs a human")
+        hook("prompt", {"session_id": ended, "prompt": "next task", "permission_mode": "auto"})
+        if not handed("--rounds 5 probe task") or handed("probe task"):
+            fail("delegate must refuse a task that starts with a flag and run a plain one")
+        argv = received.read_text(encoding="utf-8").split("\n")
+        if argv[:2] != ["-p", "--session-id"] or argv[3:5] != [inherited, ""] or argv[5:8] != ["probe task", "--permission-mode", "auto"] \
+                or "--rounds" in "\n".join(argv):
             fail(f"fresh executor must get exactly the inherited conditions and the session permission mode: {argv!r}")
+        if handed("answer", "--resume") or received.read_text(encoding="utf-8").split("\n")[:4] != ["-p", "--resume", argv[2], "answer"]:
+            fail("delegate --resume must continue the executor session with the human text only")
 
         # Гейты идут фоновой командой: остановка ждет ее уведомления, фоновый сервер ее не держит.
         journal = Path(work) / "transcript.jsonl"
