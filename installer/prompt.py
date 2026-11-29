@@ -105,7 +105,7 @@ def answered(root: Path, change: bool = False) -> list[str]:
     given, first = {}, not read_answers(root).get("reopened")
     while True:
         try:
-            pending, problems, found = settle(root, given, change and first)
+            pending, problems = settle(root, given, change and first)
         except Refusal as error:
             if not given:
                 raise
@@ -113,8 +113,6 @@ def answered(root: Path, change: bool = False) -> list[str]:
             given = {}
             continue
         first = False
-        for item in found:
-            print(msg("prompt_found", item["id"], value_text(item["value"]), item.get("why") or "-"))
         if pending is None:
             return problems
         if alone:

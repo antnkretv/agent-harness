@@ -481,12 +481,11 @@ def read_lock(root: Path) -> dict:
 ANSWERS = ".harness/project/answers.json"
 CONFIG = "config.json"
 AGENT = "AGENT.md"
-GUIDES = (AGENT, *(f"installer/stages/STAGE-{stage}.md" for stage in (1, 2, 3)))
+GUIDES = (AGENT, "installer/stages/STAGE-1.md")
 SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 GUIDE_TEMPLATES = "templates"
 SHAPES = {"fullstack": SIDES, "backend": ("backend",), "frontend": ("frontend",)}
 OFF, NONE, ON = "off", "none", "on"
-EVIDENCE_MAX = 4
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
 APP_FIELDS = ("path", "side", "stack", "check", "entries", "configs", "architectureWaiver", "doc", "skill")

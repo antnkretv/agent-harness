@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import posixpath
 import re
 from pathlib import Path
 
@@ -17,18 +16,15 @@ from .catalog import (
     own_reason,
     package_scripts,
     pack_skills,
-    shared_extensions,
     shipped_skills,
     unmet,
     validate,
 )
-from .detect import GENERATED_FOLDERS, HISTORICAL_FOLDERS, REMOTE_REPO, STACK_MARKERS, Tree
 from .documents import json_text
 from .questions import (
     PACKED,
     DEFAULTS,
     MISSING,
-    STACK,
     SUMMARIES,
     Pending,
     Question,
@@ -39,7 +35,6 @@ from .questions import (
     choice_question,
     decision_question,
     docs_list,
-    evidence_text,
     fact_question,
     listed,
     listed_question,
@@ -49,7 +44,6 @@ from .questions import (
     option,
     optional_text,
     present,
-    proposal,
     setting_parser,
     summary_question,
 )
@@ -78,22 +72,22 @@ from .resources import (
     SIDES,
     STACKS_WITH_ADAPTER,
     app_roles,
+    git,
     load_json,
     msg,
     sha256,
     slug,
 )
 
-NODE_ROLES = {"format": ("format:check",), "lint": ("lint",), "analyze": ("typecheck", "type-check"),
-              "architecture": ("lint:architecture",), "test": ("test", "test:unit")}
-CONFIG_NAMES = ("Directory.Build.props", "Directory.Build.targets", ".editorconfig", ".vale.ini",
-                "eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts")
+DEFAULT_SHAPE = "backend"
 
 
-def module_evidence(s: Session, name: str) -> list[str]:
-    shared = shared_extensions(s.catalog) if name in SIDES else set()
-    return s.evidence(name, "") + [line for extension in s.catalog["modules"][name].get("extensions", {})
-                                   if extension not in shared for line in s.evidence(name, extension)]
+def folder_name(root: Path | None) -> str:
+    if root is None:
+        return "project"
+    common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False)
+    clone = Path(common) if common else None
+    return clone.parent.name if clone is not None and clone.name == ".git" else root.name
 
 
 def configured(s: Session) -> dict:
@@ -120,10 +114,9 @@ def docs_entries(s: Session, modules: dict) -> dict:
     shipped = shipped_skills(s.catalog)
     for key, texts in DOCS_ASKED.items():
         current = own_skills(docs.get(key, []), shipped) if key == "vendoredSkills" else docs.get(key, [])
-        default, evidence = docs_proposal(s.tree, key, current, shipped)
         text, rule = texts()
-        docs[key] = s.ask(Question(f"docs.{key}", "text", text, [], default, evidence_text(evidence), rule, docs_list,
-                                   detected=bool(evidence)))
+        docs[key] = s.ask(Question(f"docs.{key}", "text", text, [], list(current) if isinstance(current, list) else [],
+                                   "", rule, docs_list))
     paths = enabled({"modules": modules})
     docs["vendoredSkills"] = own_skills(docs["vendoredSkills"], shipped) + sorted(
         name for path, names in pack_skills(s.catalog).items() if path in paths for name in names)
@@ -134,54 +127,20 @@ def own_skills(names, shipped: frozenset[str]):
     return [name for name in names if name not in shipped] if isinstance(names, list) else names
 
 
-def docs_proposal(tree: Tree, key: str, current: list, shipped: frozenset[str] = frozenset()) -> tuple[list, list[str]]:
-    current = list(current) if isinstance(current, list) else []
-    found: dict[str, str] = {}
-    if key == "generatedSegments":
-        for path in tree.files:
-            for folder in posixpath.dirname(path).split("/"):
-                segment = f"/{folder}/"
-                if folder in GENERATED_FOLDERS and segment not in current:
-                    found.setdefault(segment, path)
-    elif key == "historicalPrefixes":
-        for path in tree.files:
-            parts = path.split("/")[:-1]
-            hit = next((index for index, folder in enumerate(parts) if folder in HISTORICAL_FOLDERS), None)
-            prefix = "/".join(parts[:hit + 1]) + "/" if hit is not None else ""
-            if prefix and path.endswith(".md") and not any(prefix.startswith(known) for known in current):
-                found.setdefault(prefix, path)
-    elif key == "vendoredSkills":
-        for path in tree.glob((".agents/skills/*/LICENSE*",)):
-            name = path.split("/")[2]
-            if name not in current and name not in shipped:
-                found.setdefault(name, path)
-    return current + sorted(found), [msg("why_docs_found", value, path) for value, path in sorted(found.items())]
-
-
 def shape_question(s: Session) -> Question:
-    backend = module_evidence(s, "backend") + [msg("why_file", path) for path in s.tree.glob(tuple(STACK_MARKERS))]
-    frontend = [line for extension in s.catalog["modules"]["frontend"].get("extensions", {})
-                for line in s.evidence("frontend", extension)]
-    default = "fullstack" if backend and frontend else "backend" if backend else "frontend" if frontend else None
     options = [option("fullstack", msg("shape_fullstack"), msg("shape_fullstack_note")),
                option("backend", msg("shape_backend"), msg("shape_backend_note")),
                option("frontend", msg("shape_frontend"), msg("shape_frontend_note"))]
-    return Question("shape", "single", msg("q_shape"), options, default, evidence_text(backend + frontend),
-                    parse=one_of(list(SHAPES)), decision=True, detected=default is not None,
-                    batch=STACK if default else "", hint=(backend + frontend or [""])[0])
+    return Question("shape", "single", msg("q_shape"), options, DEFAULT_SHAPE, parse=one_of(list(SHAPES)), decision=True,
+                    batch=DEFAULTS, catalog=True, catalog_value=DEFAULT_SHAPE)
 
 
 def identity_of(s: Session) -> dict:
-    repo = REMOTE_REPO.search(s.tree.remote) if s.tree.remote else None
-    name = s.ask(Question("project.name", "text", msg("q_project_name"), [], repo.group(1).rsplit("/", 1)[-1] if repo else s.tree.name,
-                          msg("why_remote", s.tree.remote) if repo else msg("why_folder", s.tree.name),
-                          parse=matching(PROJECT_NAME), detected=True))
+    name = s.ask(Question("project.name", "text", msg("q_project_name"), [], folder_name(s.root),
+                          msg("why_folder", folder_name(s.root)), parse=matching(PROJECT_NAME)))
     prefix = s.ask(Question("project.gitConfigPrefix", "text", msg("q_git_prefix"), [], slug(name).strip("-"),
-                            msg("why_slug", name), parse=matching(GIT_PREFIX), detected=True))
-    branches = msg("why_branches", ", ".join(sorted(s.tree.branches)) or "-")
-    found = s.tree.branch("develop", "dev")
-    base = s.ask(Question("git.baseBranch", "text", msg("q_base_branch"), [], found or "develop", branches,
-                          parse=matching(BRANCH), detected=found is not None))
+                            msg("why_slug", name), parse=matching(GIT_PREFIX)))
+    base = s.ask(Question("git.baseBranch", "text", msg("q_base_branch"), [], "develop", parse=matching(BRANCH)))
 
     def release_branch(raw) -> str:
         value = matching(BRANCH)(raw)
@@ -190,15 +149,13 @@ def identity_of(s: Session) -> dict:
             raise ValueError(problems[0])
         return value
 
-    found = s.tree.branch("master", "main")
-    release = s.ask(Question("git.releaseBranch", "text", msg("q_release_branch"), [], found or "master",
-                             branches, parse=release_branch, detected=found is not None))
+    release = s.ask(Question("git.releaseBranch", "text", msg("q_release_branch"), [], "master", parse=release_branch))
     convention = s.ask(Question("git.branchConvention", "single", msg("q_branch_convention"),
                                 [option("conventional", msg("convention_conventional"), msg("convention_conventional_note")),
                                  option("gitflow", msg("convention_gitflow"), msg("convention_gitflow_note"))],
                                 BRANCH_CONVENTIONS[0], parse=one_of(list(BRANCH_CONVENTIONS)), decision=True))
-    git = {"baseBranch": base, "releaseBranch": release, "branchConvention": convention}
-    return {"project": {"name": name, "gitConfigPrefix": prefix}, "git": git}
+    git_entry = {"baseBranch": base, "releaseBranch": release, "branchConvention": convention}
+    return {"project": {"name": name, "gitConfigPrefix": prefix}, "git": git_entry}
 
 
 def module_entries(s: Session, sides: tuple[str, ...]) -> dict:
@@ -218,9 +175,6 @@ def choice(s: Session, name: str, spec: dict, sides: tuple[str, ...], paths: fro
     if name in SIDES and name not in sides:
         return None
     extensions = {extension: meta for extension, meta in spec.get("extensions", {}).items() if not unmet(meta, paths)}
-    evidence = {extension: s.evidence(name, extension) for extension in extensions}
-    ignored = shared_extensions(s.catalog) if name == "backend" and "frontend" in sides else set()
-    found = [extension for extension in extensions if evidence[extension] and extension not in ignored]
     chosen = []
     for index, group in enumerate(choice_groups(name, spec)):
         members = [extension for extension in group.members if extension in extensions]
@@ -230,9 +184,7 @@ def choice(s: Session, name: str, spec: dict, sides: tuple[str, ...], paths: fro
         if len(values) == 1:
             picked = values
         else:
-            question = choice_question(name, spec, group, first, values, extensions, evidence,
-                                       [extension for extension in found if extension in members],
-                                       s.evidence(name, "") if first else [])
+            question = choice_question(name, spec, group, first, values, extensions)
             value = s.ask(question)
             picked = value if isinstance(value, list) else [value]
         if OFF in picked:
@@ -243,11 +195,10 @@ def choice(s: Session, name: str, spec: dict, sides: tuple[str, ...], paths: fro
 
 def off_reason(s: Session, name: str, spec: dict) -> str:
     reason = spec.get("off", {}).get("reason", msg("off_module", name))
-    evidence, key = module_evidence(s, name), f"modules.{name}.off"
-    if not evidence and not s.unowned(key):
+    key = f"modules.{name}.off"
+    if not s.unowned(key):
         return s.value(key, present, reason, decision=True)
-    why = msg("why_found", evidence_text(evidence)) if evidence else ""
-    return s.ask(Question(key, "text", msg("q_off_reason", spec["title"]), [], reason, why, reason, parse=present,
+    return s.ask(Question(key, "text", msg("q_off_reason", spec["title"]), [], reason, "", reason, parse=present,
                           decision=True))
 
 
@@ -262,8 +213,7 @@ def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entrie
             if meta["kind"] != "decision" or unmet(meta, paths):
                 continue
             if "default" in meta:
-                value, why = proposal(s, where, key, meta)
-                found = s.ask(decision_question(f"{prefix}.{key}", where, meta, setting_parser(where, key, meta), value, why))
+                found = s.ask(decision_question(f"{prefix}.{key}", where, meta, setting_parser(where, key, meta), meta["default"]))
             else:
                 found = setting_value(s, f"{prefix}.{key}", where, key, meta, entries)
             if found is not MISSING:
@@ -288,7 +238,7 @@ def setting_value(s: Session, key: str, where: str, name: str, meta: dict, entri
         return s.ask(decision_question(key, where, meta, parse))
     value = s.value(key, parse, MISSING, asked=True)
     if value is MISSING:
-        value = s.ask(fact_question(s, key, where, meta, parse))
+        value = s.ask(fact_question(key, where, meta, parse))
     return MISSING if value == "" else value
 
 
@@ -303,82 +253,6 @@ def app_sides(stack: str, paths: frozenset[str]) -> list[str]:
 APP_FACTS = frozenset({"path", "stack", "doc", "skill"})
 
 
-def workspace_mask(mask: str) -> re.Pattern:
-    parts = re.split(r"(\*\*/?|\*|\?)", mask.strip("/"))
-    pattern = "".join(".*" if part.startswith("**") else "[^/]*" if part == "*" else "[^/]" if part == "?"
-                      else re.escape(part) for part in parts)
-    return re.compile(pattern)
-
-
-def workspace_groups(tree, packages: list[str]) -> list[str]:
-    workspaces = tree.package("package.json").get("workspaces") if "package.json" in packages else None
-    if isinstance(workspaces, dict):
-        workspaces = workspaces.get("packages")
-    masks = [workspace_mask(mask) for mask in workspaces or [] if isinstance(mask, str)]
-    members = [folder for path in packages if path != "package.json"
-               and any(mask.fullmatch(folder := posixpath.dirname(path)) for mask in masks)]
-    groups = [folder for folder in members if any(other.startswith(folder + "/") for other in members)]
-    return [f"{folder}/package.json" for folder in groups
-            if not any(folder.startswith(other + "/") for other in groups)]
-
-
-def app_candidates(s: Session, modules: dict, paths: frozenset[str]) -> dict[str, dict]:
-    found: dict[str, dict] = {}
-
-    def add(raw: str, record: dict) -> None:
-        name = slug(raw).strip("-") or "app"
-        while name in SERVICE_AREAS or name in found:
-            name += "-app"
-        if app_sides(record["stack"], paths):
-            found[name] = record
-
-    nx_roots = {posixpath.dirname(path) or "." for path in s.tree.glob(("nx.json",))}
-
-    def under_nx(path: str) -> bool:
-        folder = posixpath.dirname(path) or "."
-        return any(root != folder and (root == "." or folder.startswith(root + "/")) for root in nx_roots)
-
-    packages = [path for path in s.tree.glob(("package.json",)) if s.tree.own(path)]
-    grouping = workspace_groups(s.tree, packages) if "." in nx_roots else []
-    packages = grouping or [path for path in packages if not under_nx(path)]
-    nested = any("/" in path for path in packages)
-    for path in packages:
-        folder = posixpath.dirname(path) or "."
-        if folder == "." and nested:
-            continue
-        scripts = s.tree.package(path).get("scripts") or {}
-        entry = "check" if "check" in scripts else "lint" if "lint" in scripts else None
-        roles = {role: {"command": f"npm run {name}"} for role, names in NODE_ROLES.items()
-                 if (name := next((name for name in names if name in scripts), None))}
-        if "lint" in roles:
-            roles.setdefault("architecture", roles["lint"])
-        add(posixpath.basename(folder) if folder != "." else s.tree.name,
-            {"path": folder, "stack": "node", "check": entry and f"npm run {entry}", "entries": roles,
-             "why": msg("why_file", path)})
-    dotnet = (modules.get("backend", {}).get("extensions") or {}).get("dotnet") or {}
-    if dotnet.get("solution"):
-        solution = posixpath.basename(dotnet["solution"])
-        configuration = dotnet["configuration"]
-        build, test = f"dotnet build {solution} -c {configuration}", f"dotnet test {solution} -c {configuration} --no-build"
-        add("dotnet", {"path": posixpath.dirname(dotnet["solution"]) or ".", "stack": "dotnet",
-                       "check": f"{build} && {test}", "entries": {"analyze": {"command": build}, "test": {"command": test}},
-                       "why": msg("why_file", dotnet["solution"])})
-    for path in filter(s.tree.own, s.tree.glob(tuple(STACK_MARKERS))):
-        folder = posixpath.dirname(path) or "."
-        stack = STACK_MARKERS[posixpath.basename(path)]
-        add(stack if folder == "." else folder, {"path": folder, "stack": stack, "check": None, "entries": {},
-                                                 "why": msg("why_file", path)})
-    configs = s.tree.glob(CONFIG_NAMES)
-    for record in found.values():
-        record["configs"] = [path for path in configs if (posixpath.dirname(path) or ".") in ancestors(record["path"])]
-    return found
-
-
-def ancestors(folder: str) -> set[str]:
-    parts = [] if folder == "." else folder.split("/")
-    return {"/".join(parts[:size]) or "." for size in range(len(parts) + 1)}
-
-
 def entries_parser(roles: tuple[str, ...]):
     def parse(raw) -> dict:
         value = {} if raw in ("", None) else object_parser(raw)
@@ -390,48 +264,39 @@ def entries_parser(roles: tuple[str, ...]):
 
 def app_entries(s: Session, modules: dict) -> list[dict]:
     paths = enabled({"modules": modules})
-    candidates = app_candidates(s, modules, paths)
-    custom = sorted({key.split(".")[1] for key in s.answers
-                     if key.startswith("apps.") and key.endswith(".path") and key.split(".")[1] not in candidates})
-    ids = list(candidates) + custom
-    if not ids:
+    known = sorted({key.split(".")[1] for key in s.answers if key.startswith("apps.") and key.count(".") >= 2})
+    if not known and not any(side in paths for side in SIDES):
         return []
+
     def chosen(raw) -> list[str]:
         picked = listed(raw)
-        unknown = [name for name in picked if name not in ids]
-        if unknown:
-            raise ValueError(msg("answer_not_option", ", ".join(map(str, unknown)), ", ".join(ids)))
-        return [name for name in ids if name in picked]
+        broken = [name for name in picked if not isinstance(name, str) or slug(name).strip("-") != name]
+        if broken:
+            raise ValueError(msg("answer_app_ids", ", ".join(map(str, broken))))
+        return picked
 
-    labels = {name: f"{record['path']} ({record['stack']})" for name, record in candidates.items()}
-    question = Question("apps", "multi", msg("q_apps"),
-                        [option(name, labels.get(name, name), (candidates.get(name) or {}).get("check") or "") for name in ids],
-                        list(candidates), evidence_text([record["why"] for record in candidates.values()]),
-                        parse=chosen, detected=True)
+    question = Question("apps", "text", msg("q_apps"), [], known, rule=msg("rule_apps"), parse=chosen)
     apps = []
     for name in s.ask(question):
-        base = candidates.get(name, {})
         where = f"apps.{name}"
-        path = s.value(f"{where}.path", matching(r"[^\s/][^\s]*"), base.get("path"))
-        stack = s.value(f"{where}.stack", one_of(list(KNOWN_STACKS)), base.get("stack")) if base else \
-            s.ask(Question(f"{where}.stack", "text", msg("q_app_stack", name), [], None, rule=", ".join(KNOWN_STACKS),
-                           parse=one_of(list(KNOWN_STACKS))))
+        path = s.ask(Question(f"{where}.path", "text", msg("q_app_path", name), [], None, parse=matching(r"[^\s/][^\s]*")))
+        stack = s.ask(Question(f"{where}.stack", "text", msg("q_app_stack", name), [], None, rule=", ".join(KNOWN_STACKS),
+                               parse=one_of(list(KNOWN_STACKS))))
         sides = app_sides(stack, paths) or list(SIDES)
         side = sides[0] if len(sides) == 1 else s.ask(Question(
             f"{where}.side", "single", msg("q_app_side", name, path),
             [option(item, item) for item in sides], "frontend" if "frontend" in sides else sides[0], parse=one_of(sides)))
         app = {"id": name, "path": path, "side": side, "stack": stack}
-        scripts = package_scripts(s.tree.root / path / "package.json") if stack == "node" and s.tree.root else None
-        app["check"] = s.ask(Question(f"{where}.check", "text", msg("q_app_check", name), [], base.get("check"),
-                                      base.get("why", ""), msg("rule_app_check"), parse=app_check(stack, scripts), detected=bool(base)))
+        scripts = package_scripts(s.root / path / "package.json") if stack == "node" and s.root else None
+        app["check"] = s.ask(Question(f"{where}.check", "text", msg("q_app_check", name), [], None,
+                                      "", msg("rule_app_check"), parse=app_check(stack, scripts)))
         roles = app_roles()
-        entries = s.ask(Question(f"{where}.entries", "text", msg("q_app_entries", name), [], base.get("entries") or {},
-                                 base.get("why", ""), msg("rule_app_entries", ", ".join(roles)), parse=entries_parser(roles),
-                                 detected=bool(base.get("entries"))))
+        entries = s.ask(Question(f"{where}.entries", "text", msg("q_app_entries", name), [], {},
+                                 "", msg("rule_app_entries", ", ".join(roles)), parse=entries_parser(roles)))
         if entries:
             app["entries"] = entries
-        configs = s.ask(Question(f"{where}.configs", "text", msg("q_app_configs", name), [], base.get("configs") or [],
-                                 base.get("why", ""), msg("rule_app_configs"), parse=docs_list, detected=bool(base.get("configs"))))
+        configs = s.ask(Question(f"{where}.configs", "text", msg("q_app_configs", name), [], [],
+                                 "", msg("rule_app_configs"), parse=docs_list))
         if configs:
             app["configs"] = configs
         if stack not in STACKS_WITH_ADAPTER and "architecture" not in entries:
@@ -590,15 +455,15 @@ def removed(item: Question, value):
     return value
 
 
-def owner_question(catalog: dict, tree: Tree, answers: dict, incoming: set, reopened: dict,
+def owner_question(catalog: dict, root: Path, answers: dict, incoming: set, reopened: dict,
                    summaries: dict, alone: set) -> Question | None:
     while True:
-        session = Session(catalog, tree, answers, incoming, reopened=reopened, decisions=True, batching=True, alone=alone)
+        session = Session(catalog, root, answers, incoming, reopened=reopened, decisions=True, batching=True, alone=alone)
         try:
             configured(session)
         except Pending:
             pass
-        group = STACK if session.batch[STACK] else None if session.single else DEFAULTS if session.batch[DEFAULTS] else None
+        group = None if session.single else DEFAULTS if session.batch[DEFAULTS] else None
         if group is None:
             return session.single
         question = summary_question(group, session.batch[group])
@@ -619,6 +484,9 @@ def owner_question(catalog: dict, tree: Tree, answers: dict, incoming: set, reop
 
 
 def migrate(answers: dict, reopened: dict, catalog: dict, alone: set) -> None:
+    for entry in answers.values():
+        if entry.get("by") == "detected":
+            entry["by"] = "owner"
     runners = answers.get("agents.runners", {})
     if isinstance(runners.get("value"), dict) and "agents.tools" not in answers:
         answers["agents.tools"] = {"by": runners.get("by", "owner"), "value": {
@@ -643,25 +511,36 @@ def migrate(answers: dict, reopened: dict, catalog: dict, alone: set) -> None:
         alone.add("modules.ci-agent")
 
 
+def held(root: Path, answers: dict, reopened: dict, catalog: dict) -> None:
+    manifest = root / PROJECT
+    if not manifest.is_file():
+        return
+    project = load_json(manifest, msg("json_broken", manifest, "-"))
+    for key, value in answers_from(project, catalog).items():
+        if key.startswith("apps.") and key not in answers and key not in reopened:
+            answers[key] = {"value": value, "by": "owner"}
+
+
 def reopen_all(answers: dict, reopened: dict) -> None:
     for key in list(answers):
         by = answers[key].get("by")
         if key.startswith("apps.") and key.rsplit(".", 1)[-1] in APP_FACTS:
             continue
-        if by in ("detected", "default"):
+        if by == "default":
             del answers[key]
         elif by != PACKED:
             entry = answers.pop(key)
             reopened[key] = entry.get("value", entry.get("raw"))
 
 
-def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple[Question | None, list[str], list[dict]]:
+def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple[Question | None, list[str]]:
     given = dict(given or {})
     catalog = load_catalog()
     state = read_answers(root)
     answers, reopened = state.setdefault("answers", {}), state.setdefault("reopened", {})
     alone = set(state.get("alone", []))
     migrate(answers, reopened, catalog, alone)
+    held(root, answers, reopened, catalog)
     for entries in (answers, reopened):
         for key in list(entries):
             try:
@@ -682,11 +561,10 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
         answers[key] = {"raw": value, "by": "owner"}
         reopened.pop(key, None)
         alone.discard(key)
-    tree = Tree(root)
-    pending = owner_question(catalog, tree, answers, set(given), reopened, summaries, alone)
+    pending = owner_question(catalog, root, answers, set(given), reopened, summaries, alone)
     if summaries:
         raise Refusal(msg("configure_summary_unused", ", ".join(sorted(summaries))))
-    session = Session(catalog, tree, answers, set(given), reopened=reopened)
+    session = Session(catalog, root, answers, set(given), reopened=reopened)
     project = None
     if pending is None:
         try:
@@ -706,4 +584,4 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
         reopened.clear()
     state["alone"] = sorted(alone & set(reopened))
     write_answers(root, state)
-    return pending, problems, session.answered
+    return pending, problems

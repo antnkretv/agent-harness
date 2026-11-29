@@ -16,10 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .catalog import enabled, is_on, load_catalog, lookup, modules_of, validate, wanted
-from .configure import module_evidence
-from .detect import Tree
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
-from .questions import Session
 from .render import app_prefix, plan
 from .resources import (
     AREA_MAP,
@@ -58,19 +55,6 @@ SHELL_BUILTINS = frozenset({"cd", "test", "[", "exit", "true", ":", "export", "s
 class Finding:
     level: str
     text: str
-
-
-def undeclared(root: Path, project: dict, catalog: dict) -> list[Finding]:
-    found = []
-    session = Session(catalog, Tree(root), {})
-    for name in catalog["order"]:
-        entry = modules_of(project).get(name)
-        if is_on(entry) or isinstance(entry, dict) and str(entry.get("off") or "").strip():
-            continue
-        evidence = module_evidence(session, name)
-        if evidence:
-            found.append(Finding("error", msg("verify_undeclared", name, evidence[0])))
-    return found
 
 
 def setup_left(root: Path) -> list[Finding]:
@@ -506,7 +490,6 @@ def verify(args: argparse.Namespace) -> int:
     findings += setup_left(root)
     if manifest_moved(root, lock):
         findings.append(Finding("error", msg("verify_manifest_moved", PROJECT, LOCK, INSTALLER)))
-    findings += undeclared(root, project, catalog)
     findings += integrity(root, lock)
     findings += modes(root, lock, kit)
     findings += outside_blocks(root, lock)
