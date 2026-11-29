@@ -14,7 +14,7 @@ from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
-from .resources import ANSWERS, LOCK, PROJECT, Refusal, git, hidden, kit_root, load_json, msg, read_lock, relocated, repository, say, sha256
+from .resources import ANSWERS, LOCK, PROJECT, Refusal, git, hidden, kit_root, kit_tree, load_json, msg, read_lock, relocated, repository, say, sha256
 
 TASK_WORKTREE = ".harness/scripts/pipeline/task-worktree.py"
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
@@ -30,8 +30,8 @@ def change(args: argparse.Namespace) -> int:
 
 
 def configured(args: argparse.Namespace, change: bool) -> int:
-    if not terminal():
-        raise Refusal(msg("prompt_terminal", "change" if change else "init"))
+    if change and not terminal():
+        raise Refusal(msg("prompt_terminal", "change"))
     root = repository(args.target)
     with relocated(root, temporary=True):
         problems = answered(root, change)
@@ -80,8 +80,6 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     if tree == read_lock(root)["kit"].get("tree"):
         say("upgrade_current", previous, tree[:12])
         return 0
-    if not terminal():
-        raise Refusal(msg("prompt_terminal", "upgrade"))
     ah = loader()
     home = ah.CACHE / tree
     if not ah.genuine(home, tree):
@@ -90,18 +88,19 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     work, branch, base = root, "", ""
     if not args.no_pr:
         base = args.base or load_json(root / PROJECT, msg("no_project", root / PROJECT)).get("git", {}).get("baseBranch", "develop")
-        started = run([sys.executable, str(root / TASK_WORKTREE), "start", "--root", str(root), "--base", f"origin/{base}",
-                       "--type", "chore", "--key", UPGRADE_KEY], root)
+        started = run("task-worktree.py start", [sys.executable, str(root / TASK_WORKTREE), "start", "--root", str(root),
+                                                 "--base", f"origin/{base}", "--type", "chore", "--key", UPGRADE_KEY], root)
         found = json.loads(started.stdout)
         work, branch = Path(found["path"]), found["branch"]
     if read_lock(work)["kit"].get("tree") != tree:
         say("upgrade_overwrites")
-        status(argparse.Namespace(target=str(work)))
-        run(new + ["init", "--target", str(work), "--archive", str(archive)], work, show=True)
+        overwritten(work)
+        run("ah.py init", new + ["init", "--target", str(work), "--archive", str(archive)], work, show=True,
+            AGENT_HARNESS_COMMAND="upgrade")
         if args.no_pr:
             say("upgrade_done", previous, version, home / "ah.py")
             return 0
-    listed = run(["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], work).stdout
+    listed = run("git status", ["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], work).stdout
     changed = [line[3:] for line in listed.split("\0") if line[1:2] not in ("", " ")]
     forced = [path for path, *_ in hidden(work, read_lock(work).get("files", {}))]
     title = msg("upgrade_title", version)
@@ -110,13 +109,14 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     if forced:
         git(work, "add", "-f", "--", *forced)
     if git(work, "diff", "--cached", "--name-only"):
-        run(new + ["verify", "--target", str(work), "--no-gates"], work, show=True)
+        run("ah.py verify", new + ["verify", "--target", str(work), "--no-gates"], work, show=True)
         git(work, "commit", "-q", "-m", title)
     if git(work, "rev-parse", "HEAD") != git(work, "rev-parse", f"origin/{branch}", check=False):
         git(work, "push", "-q", "-u", "origin", branch)
     files = git(work, "diff", "--name-only", f"origin/{base}...HEAD").splitlines()
-    opened = run([sys.executable, str(work / UPGRADE_CHANGE), "--head", branch, "--base", base, "--title", title,
-                  "--previous", previous, "--version", version, "--sha", sha, "--files", str(len(files))], work)
+    opened = run("kit-upgrade.py", [sys.executable, str(work / UPGRADE_CHANGE), "--head", branch, "--base", base,
+                                    "--title", title, "--previous", previous, "--version", version, "--sha", sha,
+                                    "--files", str(len(files))], work)
     say("upgrade_opened", opened.stdout.strip(), work)
     return 0
 
@@ -175,9 +175,26 @@ def committed(repository: str, ref: str) -> Path:
         shutil.rmtree(source, ignore_errors=True)
 
 
-def run(command: list[str], cwd: Path, show: bool = False) -> subprocess.CompletedProcess:
+def overwritten(work: Path) -> None:
+    built = read_lock(work)["kit"].get("tree", "")
+    if built == kit_tree():
+        status(argparse.Namespace(target=str(work)))
+        return
+    ah = loader()
+    if not ah.genuine(ah.CACHE / built, built):
+        say("upgrade_overwrites_unknown", built[:12] or "-")
+        return
+    done = subprocess.run([sys.executable, "-B", str(ah.CACHE / built / "ah.py"), "status", "--target", str(work)],
+                          cwd=work, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    if done.returncode > 1:
+        raise Refusal(msg("upgrade_step_failed", "ah.py status", msg("upgrade_step_above")))
+
+
+def run(step: str, command: list[str], cwd: Path, show: bool = False, **env: str) -> subprocess.CompletedProcess:
     done = subprocess.run(command, cwd=cwd, capture_output=not show, text=True, encoding="utf-8",
-                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **env})
     if done.returncode:
-        raise Refusal(msg("upgrade_step_failed", " ".join(command[1:4]), (done.stderr or done.stdout or "").strip()[-2000:]))
+        reason = msg("upgrade_step_above") if show else \
+            (done.stderr or done.stdout or "").strip()[-2000:] or msg("upgrade_step_code", done.returncode)
+        raise Refusal(msg("upgrade_step_failed", step, reason))
     return done

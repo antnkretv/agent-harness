@@ -21,7 +21,7 @@ HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def git_text(*args: str) -> str:
-    done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=False)
+    done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=ROOT, capture_output=True, check=False)
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else ""
 
 

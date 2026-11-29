@@ -6,12 +6,6 @@ is_dotnet_root() {
   [ -n "${1:-}" ] && [ -x "$1/dotnet" ] && [ -d "$1/shared/Microsoft.NETCore.App" ]
 }
 
-dotnet_version_from_global_json() {
-  local file="${1:-}"
-  [ -f "$file" ] || return 1
-  sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$file" | head -1
-}
-
 dotnet_sdk_suitable() {
   is_dotnet_root "$1" || return 1
   ( cd "$2" && "$1/dotnet" --version >/dev/null 2>&1 )

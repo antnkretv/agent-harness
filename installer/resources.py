@@ -96,7 +96,7 @@ def sha256(data: bytes) -> str:
 
 
 def git(root: Path, *args: str, check: bool = True, input: str | None = None) -> str:
-    done = subprocess.run(["git", *args], cwd=root, input=input, capture_output=True, text=True, encoding="utf-8")
+    done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=root, input=input, capture_output=True, text=True, encoding="utf-8")
     if check and done.returncode != 0:
         raise Refusal(msg("git_failed", " ".join(args), done.stderr.strip()))
     return done.stdout.strip()
@@ -481,12 +481,11 @@ def read_lock(root: Path) -> dict:
 ANSWERS = ".harness/project/answers.json"
 CONFIG = "config.json"
 AGENT = "AGENT.md"
-GUIDES = (AGENT, *(f"installer/stages/STAGE-{stage}.md" for stage in (1, 2, 3)))
+GUIDES = (AGENT, "installer/stages/STAGE-1.md")
 SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 GUIDE_TEMPLATES = "templates"
 SHAPES = {"fullstack": SIDES, "backend": ("backend",), "frontend": ("frontend",)}
 OFF, NONE, ON = "off", "none", "on"
-EVIDENCE_MAX = 4
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
 APP_FIELDS = ("path", "side", "stack", "check", "entries", "configs", "architectureWaiver", "doc", "skill")

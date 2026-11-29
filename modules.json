@@ -67,13 +67,11 @@
       "extensions": {
         "dotnet": {
           "title": ".NET",
-          "detect": {"files": ["*.sln", "*.slnx", "*.csproj"]},
           "settings": {
             "solution": {
               "shape": "text", "kind": "fact", "required": true,
               "title": "Решение .NET",
-              "rule": "файл .sln или .slnx, который собирает CI; если их несколько - тот, что указан в задании проверки",
-              "detect": {"files": ["*.sln", "*.slnx"]}
+              "rule": "файл .sln или .slnx, который собирает CI; если их несколько - тот, что указан в задании проверки"
             },
             "configuration": {
               "shape": "text", "kind": "decision", "default": "Release",
@@ -89,7 +87,6 @@
         },
         "node": {
           "title": "Node.js и TypeScript",
-          "detect": {"files": ["package.json"]},
           "settings": {
             "rules": {
               "shape": "texts", "kind": "decision", "default": [],
@@ -111,7 +108,6 @@
       "extensions": {
         "node": {
           "title": "Node.js и TypeScript",
-          "detect": {"files": ["package.json"]},
           "settings": {
             "rules": {
               "shape": "texts", "kind": "decision", "default": [],
@@ -136,13 +132,11 @@
           "about": "CI на GitHub Actions, шаблон PR и адаптер API",
           "adapter": "github_adapter.GitHubForge",
           "changeTemplate": ".github/pull_request_template.md",
-          "detect": {"remote": "github\\.com"},
           "settings": {
             "repo": {
               "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+",
               "title": "Репозиторий GitHub",
-              "rule": "owner/name из git remote get-url origin; например acme/shop",
-              "detect": {"remote": "github"}
+              "rule": "owner/name из git remote get-url origin; например acme/shop"
             },
             "url": {
               "shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+",
@@ -156,21 +150,18 @@
           "about": "CI на GitLab CI/CD, шаблон MR и адаптер API",
           "adapter": "gitlab_adapter.GitLabForge",
           "changeTemplate": ".gitlab/merge_request_templates/Default.md",
-          "detect": {"remote": "gitlab"},
           "secrets": ["GITLAB_TOKEN"],
           "secretsUse": "задания конвейера комплекта GitLab: события, публикация круга ревью, закрытие задач; нужен с первого события, круга ревью в CI или мержа",
           "settings": {
             "project": {
               "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+",
               "title": "Проект GitLab",
-              "rule": "путь проекта из git remote get-url origin: group/name, с подгруппами - group/subgroup/name",
-              "detect": {"remote": "gitlab"}
+              "rule": "путь проекта из git remote get-url origin: group/name, с подгруппами - group/subgroup/name"
             },
             "url": {
               "shape": "text", "kind": "fact", "default": "https://gitlab.com", "pattern": "https?://\\S+",
               "title": "Адрес сервера GitLab",
-              "rule": "схема и хост из git remote get-url origin; например https://gitlab.com или https://gitlab.example.com",
-              "detect": {"remote": "gitlab", "server": true}
+              "rule": "схема и хост из git remote get-url origin; например https://gitlab.com или https://gitlab.example.com"
             }
           }
         }
@@ -190,13 +181,11 @@
           "title": "GitHub Issues",
           "adapter": "github_adapter.GitHubIssues",
           "issueTemplate": ".github/ISSUE_TEMPLATE.md",
-          "detect": {"remote": "github\\.com"},
           "settings": {
             "repo": {
               "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+",
               "title": "Репозиторий задач",
-              "rule": "owner/name репозитория, в котором заводятся задачи; обычно тот же, что у поставщика кода",
-              "detect": {"remote": "github"}
+              "rule": "owner/name репозитория, в котором заводятся задачи; обычно тот же, что у поставщика кода"
             }
           }
         },
@@ -244,6 +233,7 @@
       "title": "Агенты разработки",
       "question": "Какие модели вы используете для разработки?",
       "select": {"min": 1},
+      "default": ["claude-code"],
       "required": true,
       "settings": {
         "findings": {
@@ -265,7 +255,7 @@
             "local": "круги ревью идут локально независимыми агентами сессии и доводят PR до Ready"
           },
           "kind": "decision",
-          "default": "ci",
+          "default": "local",
           "title": "Круги ревью сессии по умолчанию"
         },
         "pushback": {
@@ -286,9 +276,9 @@
         }
       },
       "extensions": {
-        "claude-code": {"title": "Claude Code", "detect": {"paths": [".claude/", "CLAUDE.md"]}},
-        "codex": {"title": "Codex", "detect": {"paths": [".codex/"]}},
-        "cursor": {"title": "Cursor", "detect": {"paths": [".cursor/"]}}
+        "claude-code": {"title": "Claude Code"},
+        "codex": {"title": "Codex"},
+        "cursor": {"title": "Cursor"}
       }
     },
     "runners": {
@@ -464,7 +454,6 @@
         "docker": {
           "title": "Docker MCP Gateway",
           "about": "шлюз к серверам каталога Docker MCP",
-          "detect": {"files": ["Dockerfile", "Dockerfile.*", "*.Dockerfile", "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"]},
           "server": {"command": "docker", "args": ["mcp", "gateway", "run"], "ensure": ["ensure-docker-mcp.sh", "--wait", "240"], "timeout": 300}
         },
         "refero": {
@@ -483,7 +472,6 @@
           "title": "Aspire",
           "about": "ресурсы, журналы и трассы AppHost через aspire agent mcp",
           "requires": ["stack/dotnet"],
-          "detect": {"files": ["*.csproj", "apphost.cs"], "content": "Aspire\\.AppHost\\.Sdk"},
           "server": {"command": "aspire", "args": ["agent", "mcp"]}
         }
       }
@@ -605,20 +593,18 @@
       "title": "Разработка от спецификации",
       "question": "Вести ли фичи через спецификации?",
       "select": {"min": 1, "max": 1},
-      "default": "speckit",
       "off": {
         "reason": "фичи ведутся без спецификаций",
         "replacement": "постановку несет задача трекера"
       },
       "extensions": {
-        "speckit": {"title": "Spec Kit", "about": "ставит .specify/, скиллы speckit-* и гейт реестра требований", "detect": {"paths": [".specify/"]}}
+        "speckit": {"title": "Spec Kit", "about": "ставит .specify/, скиллы speckit-* и гейт реестра требований"}
       }
     },
     "prose": {
       "title": "Правила письма человеческого текста",
       "question": "Проверять ли человеческий текст правилами письма?",
       "select": {"min": 1, "max": 1},
-      "default": "vale",
       "off": {
         "reason": "правила письма не подключены",
         "replacement": "текст проверяет ревью"
@@ -627,7 +613,6 @@
         "vale": {
           "title": "Vale",
           "about": "ставит пакет стиля HumanizedText, стиль Publication для публикуемых текстов и гейт prose",
-          "detect": {"paths": [".vale.ini"]},
           "settings": {
             "glossaryLevel": {
               "shape": "choice", "kind": "decision", "values": {"suggestion": "термин глоссария только подсказывает и ничего не блокирует", "warning": "термин блокирует комментарии кода и извлеченные значения JSON и messages.env", "error": "термин блокирует еще документацию, сообщения коммитов и тексты для поставщика кода"}, "default": "suggestion",
@@ -660,30 +645,22 @@
           "title": "Aspire",
           "about": "скиллы AppHost, оркестрации, деплоя и мониторинга; источник microsoft/aspire-skills, лицензия MIT",
           "requires": ["stack/dotnet"],
-          "detect": {"packages": ["Aspire.Hosting"], "files": ["*.csproj", "apphost.cs"], "content": "Aspire\\.AppHost\\.Sdk"},
           "skills": ["aspire", "aspire-deployment", "aspire-init", "aspire-monitoring", "aspire-orchestration", "aspireify"]
         },
         "grafana": {
           "title": "Grafana LGTM",
           "about": "скиллы OpenTelemetry, Prometheus, PromQL, Loki, Tempo, Grafana OSS, дашбордов, алертов и SLO; источник grafana/skills, лицензия Apache-2.0",
-          "detect": {
-            "files": ["prometheus.yml", "prometheus.yaml", "alertmanager.yml", "alertmanager.yaml", "grafana.ini", "*grafana/provisioning/*", "*.alloy", "loki*.yaml", "loki*.yml", "tempo*.yaml", "tempo*.yml", "otel-collector*.yaml", "otel-collector*.yml"],
-            "packages": ["OpenTelemetry"],
-            "npm": ["@opentelemetry/api", "@opentelemetry/sdk-node"]
-          },
           "skills": ["alerting-irm", "dashboarding", "grafana-oss", "loki", "opentelemetry", "prometheus", "promql", "tempo"]
         },
         "dotnet-docs": {
           "title": "Документация и API .NET",
           "about": "скиллы microsoft-docs из github/awesome-copilot и dotnet-inspect из вывода самого инструмента; лицензия MIT",
           "requires": ["stack/dotnet"],
-          "detect": {"files": ["*.sln", "*.slnx", "*.csproj"]},
           "skills": ["dotnet-inspect", "microsoft-docs"]
         },
         "drawio": {
           "title": "draw.io",
           "about": "скилл редактируемых диаграмм drawio-skill; источник Agents365-ai/drawio-skill, лицензия MIT, индекс фигур - Apache-2.0",
-          "detect": {"files": ["*.drawio", "*.drawio.svg", "*.drawio.png", "*.drawio.xml"]},
           "skills": ["drawio-skill"]
         }
       }
@@ -692,26 +669,24 @@
       "title": "Поиск секретов",
       "question": "Искать ли секреты в дереве и истории ветки?",
       "select": {"min": 1, "max": 1},
-      "default": "gitleaks",
       "off": {
         "reason": "поиск секретов harness не подключен",
         "replacement": "секреты в дереве ищут только ревью и защита push у поставщика кода, если она включена"
       },
       "extensions": {
-        "gitleaks": {"title": "gitleaks", "detect": {"paths": [".gitleaks.toml"]}}
+        "gitleaks": {"title": "gitleaks"}
       }
     },
     "shell": {
       "title": "Проверка shell-скриптов",
       "question": "Проверять ли shell-скрипты?",
       "select": {"min": 1, "max": 1},
-      "default": "shellcheck",
       "off": {
         "reason": "shell-скрипты не проверяются",
         "replacement": "скрипты проекта проверяет только ревью, скрипты комплекта проверены shellcheck в его репозитории"
       },
       "extensions": {
-        "shellcheck": {"title": "shellcheck", "detect": {"files": ["*.sh"]}}
+        "shellcheck": {"title": "shellcheck"}
       }
     },
     "release": {

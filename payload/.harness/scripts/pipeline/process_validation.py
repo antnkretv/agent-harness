@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tomllib
 from ci_common import HARNESS_BLOCK, ROOT, forge, heading_anchor, get, get_list, msg, process_definitions, platform_messages, workflow_files
-from manifest import get_record, rule_records
+from manifest import get_record, module_paths, rule_records
 from pipeline_state import MERGE_FACTS
 from agent_provider import KINDS
 from process_config import METHODOLOGY, RUNNER_KINDS, agent_prompts, fallback, passes, phrase, phrases, pass_values, process_entries, prompt_text, tools
@@ -221,6 +221,8 @@ def check_installed_manifest(problems: list[str]) -> None:
 
 
 def check_gitlab_root(problems: list[str]) -> None:
+    if "forge/gitlab" not in module_paths():
+        return
     try:
         with open(os.path.join(ROOT, ".gitlab-ci.yml"), encoding="utf-8") as handle:
             text = handle.read()
@@ -505,6 +507,8 @@ def check_handoff(problems: list[str]) -> None:
             method = handoff.get("method")
             if method and method not in MERGE_METHODS:
                 problems.append(msg("pipeline_handoff_method_unknown", where, repr(method), ', '.join(MERGE_METHODS)))
+            if method and step.get("method") and method != step["method"]:
+                problems.append(msg("pipeline_handoff_method_differs", where, repr(method), repr(step["method"])))
 
 
 def check_findings(problems: list[str]) -> None:

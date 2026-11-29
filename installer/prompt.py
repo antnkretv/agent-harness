@@ -5,12 +5,13 @@ import os
 import shutil
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 from .configure import read_answers, settle
 from .lock_install import loader
 from .questions import KEEP, Question, value_text
-from .resources import ANSWERS, HERE, Refusal, msg, say, sha256
+from .resources import ANSWERS, HERE, PROJECT, Refusal, msg, say, sha256
 
 REQUIREMENTS = HERE / "installer" / "requirements.txt"
 OTHER = object()
@@ -86,11 +87,25 @@ def asked(library, question: Question):
 
 
 def answered(root: Path, change: bool = False) -> list[str]:
-    library = questionary()
+    library, alone = None, not terminal()
+    command = "change" if change else os.environ.get("AGENT_HARNESS_COMMAND") or "init"
+    kept = {path: path.read_bytes() if path.is_file() else None for path in (root / ANSWERS, root / PROJECT)}
+    folders = [folder for folder in (root / ANSWERS).parents if folder != root and root in folder.parents and not folder.exists()]
+
+    def refused() -> Refusal:
+        for path, data in kept.items():
+            if data is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(data)
+        for folder in folders:
+            with suppress(OSError):
+                folder.rmdir()
+        return Refusal(msg("prompt_terminal", command))
     given, first = {}, not read_answers(root).get("reopened")
     while True:
         try:
-            pending, problems, found = settle(root, given, change and first)
+            pending, problems = settle(root, given, change and first)
         except Refusal as error:
             if not given:
                 raise
@@ -98,15 +113,16 @@ def answered(root: Path, change: bool = False) -> list[str]:
             given = {}
             continue
         first = False
-        for item in found:
-            print(msg("prompt_found", item["id"], value_text(item["value"]), item.get("why") or "-"))
         if pending is None:
             return problems
+        if alone:
+            raise refused()
+        library = library or questionary()
         try:
             given = {pending.id: asked(library, pending)}
         except KeyboardInterrupt:
             raise Refusal(msg("prompt_aborted", ANSWERS)) from None
         except Exception as error:
             if type(error).__name__ == "NoConsoleScreenBufferError":
-                raise Refusal(msg("prompt_terminal", "change" if change else "init")) from None
+                raise refused() from None
             raise

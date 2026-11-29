@@ -60,6 +60,7 @@ class MergeTool:
     body: str
     method: str = ""
     no_commit: str = ""
+    default: str = ""
 
 
 @dataclass(frozen=True)

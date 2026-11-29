@@ -1,0 +1,6 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "identity": "Smoke.Starter.Solution",
+  "name": "Smoke solution starter",
+  "shortName": "smoke-solution"
+}

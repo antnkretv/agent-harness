@@ -16,6 +16,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-deny codex",
+            "timeout": 60
+          },
+          {
+            "type": "command",
             "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-gate codex tool",
             "timeout": 60
           }

@@ -4,7 +4,6 @@ import json
 import re
 
 from installer.catalog import SETTING_SHAPES, enabled, reference_parts, setting_problems
-from installer.detect import DETECT_KEYS
 from installer.resources import SIDES, SOURCES
 
 from .context import KIT, msg
@@ -68,8 +67,8 @@ def catalog_problems(modules: dict) -> list[str]:
             if "about" in meta:
                 problems += text_breaks(f"{name}/{extension}.about", meta["about"], ABOUT_WORDS)
         for where, meta in [(name, spec), *((f"{name}/{extension}", meta) for extension, meta in extensions.items())]:
-            if set(meta.get("detect", {})) - DETECT_KEYS:
-                problems.append(msg("kit_catalog_detect", where, ", ".join(sorted(DETECT_KEYS))))
+            if "detect" in meta:
+                problems.append(msg("kit_catalog_detect", where))
         if not spec.get("required"):
             off = spec.get("off", {})
             problems += text_breaks(f"{name}.off.reason", off.get("reason"), REASON_WORDS)
@@ -89,8 +88,8 @@ def catalog_problems(modules: dict) -> list[str]:
                 problems.append(msg("kit_catalog_values", place))
             if not set(setting.get("sources", ["literal"])) <= set(SOURCES):
                 problems.append(msg("kit_catalog_setting", place))
-            if set(setting.get("detect", {})) - DETECT_KEYS:
-                problems.append(msg("kit_catalog_detect", place, ", ".join(sorted(DETECT_KEYS))))
+            if "detect" in setting:
+                problems.append(msg("kit_catalog_detect", place))
             if setting.get("static") and (setting.get("kind") != "decision" or "default" not in setting):
                 problems.append(msg("kit_catalog_static", place))
             if "default" in setting and setting_problems(where, {key: setting}, {key: setting["default"]}):

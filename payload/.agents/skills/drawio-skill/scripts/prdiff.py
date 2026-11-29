@@ -35,7 +35,7 @@ def changed_drawios(base, head, repo):
     """
     try:
         r = subprocess.run(
-            ["git", "-C", repo, "diff", "--name-status", f"{base}..{head}", "--", "*.drawio"],
+            ["git", "-c", "core.quotepath=false", "-C", repo, "diff", "--name-status", f"{base}..{head}", "--", "*.drawio"],
             capture_output=True, text=True)
     except FileNotFoundError:
         sys.exit("error: not a git repo / git not found (git not on PATH)")

@@ -36,7 +36,7 @@
         "transitions": {
           "changes": {
             "target": "develop",
-            "maxVisits": 3
+            "maxVisits": 5
           }
         }
       },
