@@ -1703,6 +1703,10 @@
       "module": "core",
       "role": "managed"
     },
+    ".harness/prompts/session/delegate.md": {
+      "module": "core",
+      "role": "managed"
+    },
     ".harness/prompts/session/description.md": {
       "module": "core",
       "role": "managed"

@@ -22,11 +22,12 @@ SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
 KINDS = {
     "claude-code": {"binary": "claude", "denies": (), "model": "claude-opus-5-5",
-                    "efforts": {"medium": "medium", "high": "high", "max": "max"}},
+                    "efforts": {"medium": "medium", "high": "high", "max": "max"},
+                    "headless": ("-p",), "mode": "--permission-mode"},
     "codex": {"binary": "codex", "denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
               "model": "gpt-6.1-sol", "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
-              "commonPrompt": ".harness/prompts/agent/unattended-codex.md"},
-    "cursor": {"binary": "cursor-agent", "denies": (), "model": "grok-4.7", "efforts": {}},
+              "commonPrompt": ".harness/prompts/agent/unattended-codex.md", "headless": ("exec",)},
+    "cursor": {"binary": "cursor-agent", "denies": (), "model": "grok-4.7", "efforts": {}, "headless": ("-p",)},
 }
 
 BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}

@@ -399,6 +399,40 @@ def check_session_gate() -> None:
         allowed(edit(copy / "file.txt"), "edit in the task copy after clarify")
         refused(edit(repo / "file.txt"), instruction("session/wrong-copy"), "edit outside the task copy")
 
+        # Завершенная задача: новое сообщение человека уходит свежему исполнителю ровно с условиями последнего вызова.
+        ended = "probe-ended-session"
+        inherited = call + " --base probe-base --review local --merge agent"
+        hook("prompt", {"session_id": ended, "prompt": inherited + " task"})
+        hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}})
+        tool("pipeline-run.py", "next", "change", "--session", ended)
+        sys.path.insert(0, str(repo / ".harness" / "lib"))
+        from agent_hook import session_file
+        tombstone = session_file(repo, ended)
+        tombstone.write_text(json.dumps({**read_json(tombstone), "done": "probe"}), encoding="utf-8")
+        delegate = instruction("session/delegate")
+        told, _ = hook("prompt", {"session_id": ended, "prompt": "next task", "permission_mode": "acceptEdits"})
+        if not delegate.fullmatch(told.get("hookSpecificOutput", {}).get("additionalContext", "")):
+            fail(f"session gate must hand a message after a finished task to a fresh executor: {told!r}")
+        refused(hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}),
+                delegate, "new pipeline entry after a finished task")
+        refused(edit(repo / "file.txt", ended), delegate, "edit in the main clone after a finished task")
+        stub, received = Path(work) / "bin", Path(work) / "executor.txt"
+        stub.mkdir()
+        (stub / "claude").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{received}'\n", encoding="utf-8")
+        (stub / "claude").chmod(0o755)
+        task = Path(work) / "task.md"
+        for body, code in (("--rounds 5 probe task", 1), ("probe task", 0)):
+            task.write_text(body, encoding="utf-8")
+            done = run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next", "change",
+                        "--session", ended, "--delegate", str(task)], cwd=repo,
+                       env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+            if (done.returncode != 0) != bool(code):
+                fail(f"delegate of {body!r} must exit {'non-zero' if code else 0}: {done.returncode}, {done.stderr!r}")
+        argv = received.read_text(encoding="utf-8")
+        if not argv.startswith("-p\n" + inherited + "\n\nprobe task\n") or "--rounds" in argv \
+                or not argv.rstrip().endswith("--permission-mode\nacceptEdits"):
+            fail(f"fresh executor must get exactly the inherited conditions and the session permission mode: {argv!r}")
+
         # Гейты идут фоновой командой: остановка ждет ее уведомления, фоновый сервер ее не держит.
         journal = Path(work) / "transcript.jsonl"
         stamp = datetime.now(timezone.utc).isoformat()

@@ -76,15 +76,18 @@ def lead(agent: str, event: str, payload: dict, session: str, tool: dict, starti
 
     transcript = str(payload.get("transcript_path") or "")
     if event == "prompt":
-        pipeline.on_prompt(ROOT, session, transcript, str(payload.get("prompt") or ""))
-        return ""
+        return pipeline.on_prompt(ROOT, session, transcript, str(payload.get("prompt") or ""),
+                                  str(payload.get("permission_mode") or ""))
     if starting:
-        if pipeline.starts(tool.get("command")):
-            pipeline.engage(ROOT, session, agent, transcript)
+        if not pipeline.starts(tool.get("command")):
+            return ""
+        if refusal := pipeline.after_close(ROOT, session, True, []):
+            return refusal
+        pipeline.engage(ROOT, session, agent, transcript)
         return ""
     state = pipeline.live(ROOT, session)
     if not state:
-        return ""
+        return pipeline.after_close(ROOT, session, False, targets(tool)) if event == "tool" else ""
     if event == "tool":
         return pipeline.before_edit(ROOT, state, targets(tool))
     return pipeline.on_stop(ROOT, state, transcript)
