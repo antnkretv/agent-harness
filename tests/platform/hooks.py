@@ -292,6 +292,7 @@ def check_merge_gate() -> None:
                                  ("env A=1 git merge feature/probe", True), ("nice -n 5 git merge feature/probe", True),
                                  ("true && bash -c 'git merge feature/probe'", True), ("eval 'git merge feature/probe'", True),
                                  ("x=\"$(git merge feature/probe)\"", True), ("env -S 'git merge feature/probe'", True),
+                                 ("echo issue#12 && git merge feature/probe", True),
                                  ("git commit -q -m 'fix merge'", False),
                                  ("git merge --no-ff -m 'chore: sync' origin/" + release, False)):
             payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(repo)}

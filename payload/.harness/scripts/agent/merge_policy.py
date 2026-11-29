@@ -10,7 +10,7 @@ import time
 
 from ci_common import BACK_PREFIX, CUT_PREFIX, forge, opened_from, processes, release_branches
 from platform_messages import msg
-from session_log import shell_command, shell_segments
+from session_log import shell_command, shell_segments, without_comments
 
 SQUASH, MERGE, REBASE, FAST_FORWARD = "squash", "merge", "rebase", "fast-forward"
 LOOKUP_SECONDS = 40
@@ -162,7 +162,17 @@ def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> s
         parsed = shell_segments(script, strict=True)
     except ValueError as error:
         return msg("perms_merge_unparsed", error) if merge_call(script) else ""
-    return segments_refusal(parsed, cwd, lookup, deadline)
+    found = segments_refusal(parsed, cwd, lookup, deadline)
+    if found or not merge_call(re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", " ", without_comments(script))) or any(map(merge_like, parsed)):
+        return found
+    return msg("perms_merge_unrecognized", script)
+
+
+def merge_like(raw: list[str]) -> bool:
+    words = command_words(raw)
+    name = Path(words[0]).name if words else ""
+    return (name in CLI and words[1:3] == [CLI[name][0], "merge"] or name == "git" and "merge" in words
+            or any(merge_call(re.sub(r"^\w+=", "", word)) for word in raw))
 
 
 def tool_refusal(name: str, inputs: Mapping[str, object], lookup: Lookup, deadline: float) -> str:

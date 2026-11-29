@@ -530,11 +530,33 @@ def without_heredocs(text: str) -> str:
     return "\n".join(row for number, row in enumerate(text.split("\n")) if number not in dropped)
 
 
+def without_comments(text: str) -> str:
+    kept, quote, index = [], "", 0
+    while index < len(text):
+        char = text[index]
+        if quote:
+            quote = "" if char == quote else quote
+            step = 2 if char == "\\" and quote == '"' else 1
+        elif char == "\\":
+            step = 2
+        elif char in "'\"":
+            quote, step = char, 1
+        elif char == "#" and (index == 0 or text[index - 1] in " \t\n;&|()"):
+            step = (text.find("\n", index) if "\n" in text[index:] else len(text)) - index
+            char = ""
+        else:
+            step = 1
+        kept.append(text[index:index + step] if char else "")
+        index += step
+    return "".join(kept)
+
+
 def shell_words(text: str) -> list[str]:
-    script = without_heredocs(text).replace("\\\n", " ").replace("\n", "\n\n")
+    script = without_comments(without_heredocs(text).replace("\\\n", " ")).replace("\n", "\n\n")
     lexer = shlex.shlex(script, posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
+    lexer.commenters = ""
     return list(lexer)
 
 
