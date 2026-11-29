@@ -92,7 +92,7 @@ cd <path из JSON результата>
 скрипты `$KIT/payload/.harness/provisioning/scripts/`:
 {{#if module:prose/vale}}`ensure-vale.sh`,
 {{/if}}{{#if module:shell/shellcheck}}`ensure-shellcheck.sh`,
-{{/if}}{{#if stack:dotnet}}`ensure-dotnet-sdk.sh --repo <каталог решения>` по `global.json`,
+{{/if}}{{#if stack:dotnet}}`ensure-dotnet-sdk.sh --repo <каталог решения>` по `global.json` - его отсутствие у решения называет `verify`,
 {{/if}}{{#if stack:node}}`ensure-node.sh` по `.node-version` после установки,
 {{/if}}их можно звать до установки.
 
@@ -259,7 +259,7 @@ GitLab оставляет одно определение `workflow:rules`. То
 
 ```bash
 git status --short
-git add -- <проверенные пути установки>         # явные пути, без -A и .
+git add -- <проверенные пути установки>         # явные пути, без -A и .; global.json решения, если его завели
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" verify --target . --no-gates
 ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set CommitBody= --out <файл сообщения>
 git commit -F <файл сообщения>

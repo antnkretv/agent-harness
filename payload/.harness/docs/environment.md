@@ -173,7 +173,7 @@ shellcheck, gitleaks, PowerShell, плагин `docker mcp`), `nodejs.org` (Node
 | `ensure-vale.sh` | `prose/vale` | Vale в `~/.local/bin` | `VALE_VERSION` скрипта |
 | `ensure-shellcheck.sh` | `shell/shellcheck` | shellcheck в `~/.local/bin` | `SHELLCHECK_VERSION` скрипта |
 | `ensure-gitleaks.sh` | `secrets/gitleaks` | gitleaks в `~/.local/bin` для скана секретов без Docker | `GITLEAKS_VERSION` скрипта |
-| `ensure-dotnet-sdk.sh` | `stack/dotnet` | .NET SDK официальным `dotnet-install.sh` с проверкой подписи | `global.json` каталога решения |
+| `ensure-dotnet-sdk.sh` | `stack/dotnet` | .NET SDK официальным `dotnet-install.sh` с проверкой подписи | ближайший вверх от решения `global.json` |
 | `ensure-pwsh.sh` | `stack/dotnet` | PowerShell для хука очистки кода .NET | `PWSH_VERSION` скрипта |
 | `ensure-node.sh` | `stack/node`, `review`, `issue-agent`, `alert-triage` | Node.js через NVM образа или архив nodejs.org | `.node-version`, без файла - `agents.cli.nodeVersion` |
 | `ensure-npm.sh` | `stack/node` | npm из `devEngines` корневого `package.json` | `devEngines` |
@@ -207,7 +207,7 @@ shellcheck, gitleaks, PowerShell, плагин `docker mcp`), `nodejs.org` (Node
 
 Источники и правила:
 
-- .NET SDK - `global.json` каталога решения.
+- .NET SDK - `sdk.version` ближайшего вверх от каталога решения `global.json`: его читают `ensure-dotnet-sdk.sh`, шаг Setup .NET, гейт `tool-pins` и `verify`.
 - NuGet-пакеты - `<PackageVersion>` в ближайшем вверх от проекта `Directory.Packages.props`. В
   csproj остаются только `<PackageReference>` и их metadata; `Version` и `VersionOverride` в
   проектах запрещены.

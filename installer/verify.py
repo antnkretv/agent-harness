@@ -305,6 +305,21 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
     return found
 
 
+def stack_files(root: Path, project: dict) -> list[Finding]:
+    solution = lookup(project, "modules.backend.extensions.dotnet.solution", "")
+    if not isinstance(solution, str) or not solution:
+        return []
+    found = shipped_module("lib/dotnet_sdk.py").pin(root / solution, root)
+    where = found.path.relative_to(root).as_posix()
+    if found.problem == "missing":
+        return [Finding("error", msg("verify_global_json", solution, where))]
+    if found.problem == "unreadable":
+        return [Finding("error", msg("verify_global_json_unreadable", where))]
+    if found.problem:
+        return [Finding("error", msg("verify_global_json_version", where, found.version or "-"))]
+    return []
+
+
 def disabled_gates(data: dict) -> dict[str, str]:
     return {module["gate"]: module.get("id", "") for module in data.get("modules", [])
             if isinstance(module, dict) and module.get("gate") and not module.get("enabled", True)}
@@ -494,6 +509,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += registry(root, methodology, project, rules)
     findings += area_map(root, project)
     findings += app_entries(root, project)
+    findings += stack_files(root, project)
     findings += tools(kit, project)
     hooks = git(root, "config", "--get", "core.hooksPath", check=False)
     if "githooks" in enabled(project) and hooks != ".githooks":

@@ -552,6 +552,15 @@ class Smoke:
         self.expect(msg("smoke_apply_again"), self.apply())
         self.check(msg("smoke_edit_overwritten"), self.read(EDITED) == (self.installed / "payload" / EDITED).read_text(encoding="utf-8"))
         self.commit("chore: smoke-kit-edit")
+        if "dotnet" in self.adapters:
+            (self.repo / "src" / "global.json").unlink()
+            self.expect(msg("smoke_no_global_json"), self.harness("verify", "--no-gates"), -1, reason="src/global.json")
+            self.restore()
+            sdk = self.read_json("src/global.json")
+            del sdk["sdk"]["version"]
+            self.write_json("src/global.json", sdk)
+            self.expect(msg("smoke_sdk_unpinned"), self.harness("verify", "--no-gates"), -1, reason="sdk.version -")
+            self.restore()
         self.write(".gitlab-ci.yml", "stages:\n  - build\n\nbuild:\n  stage: build\n  script: [\"true\"]\n")
         self.expect(msg("smoke_foreign_gitlab_ci"), [sys.executable, ".harness/scripts/check/check-pipeline.py"])
         self.restore()
