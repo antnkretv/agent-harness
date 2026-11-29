@@ -561,6 +561,9 @@ class Smoke:
             self.write_json("src/global.json", sdk)
             self.expect(msg("smoke_sdk_unpinned"), self.harness("verify", "--no-gates"), -1, reason="sdk.version -")
             self.restore()
+        self.write(".gitlab-ci.yml", "stages:\n  - build\n\nbuild:\n  stage: build\n  script: [\"true\"]\n")
+        self.expect(msg("smoke_foreign_gitlab_ci"), [sys.executable, ".harness/scripts/check/check-pipeline.py"])
+        self.restore()
         docs = [sys.executable, ".harness/scripts/check/check-docs.py", "--area", "agents"]
         self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nalwaysApply: true\n---\n\n# smoke\n")
         self.expect(msg("smoke_nested_rule"), docs, -1, reason=".cursor/rules/team/legacy.mdc")
