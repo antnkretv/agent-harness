@@ -490,7 +490,7 @@ HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1")
 def without_heredocs(text: str) -> str:
     kept: list[str] = []
     ends: list[str] = []
-    quote, index, start = "", 0, 0
+    quote, index, start, arithmetic = "", 0, 0, 0
     while index < len(text):
         char = text[index]
         if quote:
@@ -502,7 +502,12 @@ def without_heredocs(text: str) -> str:
             quote, index = char, index + 1
         elif char == "#" and (index == 0 or text[index - 1] in " \t\n;&|("):
             index = text.find("\n", index) if "\n" in text[index:] else len(text)
-        elif char == "<" and (found := HEREDOC.match(text, index)):
+        elif text.startswith("((", index) or text.startswith("))", index):
+            arithmetic += 1 if char == "(" else -1 if arithmetic else 0
+            index += 2
+        elif text.startswith("<<<", index):
+            index += 3
+        elif char == "<" and not arithmetic and (found := HEREDOC.match(text, index)):
             ends.append(found.group(2))
             index = found.end()
         elif char == "\n" and ends:
@@ -512,7 +517,7 @@ def without_heredocs(text: str) -> str:
             while ends and skipped < len(rows):
                 ends.pop(0) if rows[skipped].strip() == ends[0] else None
                 skipped += 1
-            ends.clear()
+            skipped, ends = (0, []) if ends else (skipped, [])
             index += 1 + sum(len(row) + 1 for row in rows[:skipped])
             start = index
         else:

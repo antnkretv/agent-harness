@@ -277,6 +277,8 @@ def check_merge_gate() -> None:
                                  ("git merge \\\n  feature/probe", True),
                                  ("git status # probe\ngit merge feature/probe", True),
                                  ("echo 'x <<EOF' # don't\ngit merge feature/probe", True),
+                                 ("cat <<< probe\ngit merge feature/probe", True),
+                                 ("echo $((1 << probe))\ngit merge feature/probe", True),
                                  ("git commit -q -F - <<'EOF'\nfix: don't merge stale\nEOF", False),
                                  ("git -C task merge origin/" + base, False), ("cd task && git merge " + base, False),
                                  ("git merge --ff-only origin/" + base, False),
