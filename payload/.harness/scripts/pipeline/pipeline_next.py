@@ -81,6 +81,9 @@ def state_file(root: Path, session: str) -> Path:
     return path
 
 
+NOTIFICATION = "<task-notification>"
+
+
 def heard_file(root: Path, session: str) -> Path:
     return state_file(root, session).with_suffix(".entry")
 
@@ -1137,16 +1140,16 @@ def before_edit(root: Path, state: dict, paths: list[Path]) -> str:
 
 
 def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "") -> None:
+    human = not prompt.lstrip().startswith(NOTIFICATION)
     entry = spoken(prompt)
     if entry is not None:
         write_json(heard_file(root, session), entry)
 
     def heard(state: dict) -> None:
-        state.pop("stall", None)
-        if entry is None:
-            state.pop("heard", None)
-        if state.get("clarify", {}).get("questions"):
-            state["clarify"]["answered"] = True
+        if human:
+            state.pop("stall", None)
+            if state.get("clarify", {}).get("questions"):
+                state["clarify"]["answered"] = True
         if transcript:
             state["transcript"] = transcript
 
