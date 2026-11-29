@@ -490,14 +490,34 @@ HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1")
 def without_heredocs(text: str) -> str:
     kept: list[str] = []
     ends: list[str] = []
-    for row in text.splitlines():
-        if ends:
-            if row.strip() == ends[0]:
-                ends.pop(0)
-            continue
-        kept.append(row)
-        ends = [found.group(2) for found in HEREDOC.finditer(row)]
-    return "\n".join(kept)
+    quote, index, start = "", 0, 0
+    while index < len(text):
+        char = text[index]
+        if quote:
+            quote = "" if char == quote else quote
+            index += 2 if char == "\\" and quote == '"' else 1
+        elif char == "\\":
+            index += 2
+        elif char in "'\"":
+            quote, index = char, index + 1
+        elif char == "#" and (index == 0 or text[index - 1] in " \t\n;&|("):
+            index = text.find("\n", index) if "\n" in text[index:] else len(text)
+        elif char == "<" and (found := HEREDOC.match(text, index)):
+            ends.append(found.group(2))
+            index = found.end()
+        elif char == "\n" and ends:
+            kept.append(text[start:index + 1])
+            rows = text[index + 1:].split("\n")
+            skipped = 0
+            while ends and skipped < len(rows):
+                ends.pop(0) if rows[skipped].strip() == ends[0] else None
+                skipped += 1
+            ends.clear()
+            index += 1 + sum(len(row) + 1 for row in rows[:skipped])
+            start = index
+        else:
+            index += 1
+    return "".join(kept) + text[start:]
 
 
 def shell_words(text: str) -> list[str]:
