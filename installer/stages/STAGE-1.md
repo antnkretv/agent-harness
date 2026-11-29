@@ -92,7 +92,7 @@ cd <path из JSON результата>
 скрипты `$KIT/payload/.harness/provisioning/scripts/`:
 {{#if module:prose/vale}}`ensure-vale.sh`,
 {{/if}}{{#if module:shell/shellcheck}}`ensure-shellcheck.sh`,
-{{/if}}{{#if stack:dotnet}}`ensure-dotnet-sdk.sh --repo <каталог решения>` по `global.json`,
+{{/if}}{{#if stack:dotnet}}`ensure-dotnet-sdk.sh --repo <каталог решения>` по `global.json` - его отсутствие у решения называет `verify`,
 {{/if}}{{#if stack:node}}`ensure-node.sh` по `.node-version` после установки,
 {{/if}}их можно звать до установки.
 

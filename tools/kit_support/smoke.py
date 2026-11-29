@@ -552,6 +552,10 @@ class Smoke:
         self.expect(msg("smoke_apply_again"), self.apply())
         self.check(msg("smoke_edit_overwritten"), self.read(EDITED) == (self.installed / "payload" / EDITED).read_text(encoding="utf-8"))
         self.commit("chore: smoke-kit-edit")
+        if "dotnet" in self.adapters:
+            (self.repo / "src" / "global.json").unlink()
+            self.expect(msg("smoke_no_global_json"), self.harness("verify", "--no-gates"), -1, reason="src/global.json")
+            self.restore()
         gate = ".harness/scripts/check/check-adr-refs.py"
         (self.repo / gate).unlink()
         self.expect(msg("smoke_missing_gate"), self.harness("verify", "--no-gates"), -1, reason=gate)

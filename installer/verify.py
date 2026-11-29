@@ -305,6 +305,16 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
     return found
 
 
+def stack_files(root: Path, project: dict) -> list[Finding]:
+    solution = lookup(project, "modules.backend.extensions.dotnet.solution", "")
+    if not isinstance(solution, str) or not solution:
+        return []
+    folder = os.path.dirname(solution) or "."
+    if (root / folder / "global.json").is_file():
+        return []
+    return [Finding("error", msg("verify_global_json", solution, f"{folder}/global.json"))]
+
+
 def disabled_gates(data: dict) -> dict[str, str]:
     return {module["gate"]: module.get("id", "") for module in data.get("modules", [])
             if isinstance(module, dict) and module.get("gate") and not module.get("enabled", True)}
@@ -494,6 +504,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += registry(root, methodology, project, rules)
     findings += area_map(root, project)
     findings += app_entries(root, project)
+    findings += stack_files(root, project)
     findings += tools(kit, project)
     hooks = git(root, "config", "--get", "core.hooksPath", check=False)
     if "githooks" in enabled(project) and hooks != ".githooks":
