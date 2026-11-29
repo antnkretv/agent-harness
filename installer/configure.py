@@ -303,6 +303,20 @@ def app_sides(stack: str, paths: frozenset[str]) -> list[str]:
 APP_FACTS = frozenset({"path", "stack", "doc", "skill"})
 
 
+def workspace_groups(tree, packages: list[str]) -> list[str]:
+    """Nx в корне с рабочим пространством npm корня: приложения - пакеты-участники, внутри которых лежат
+    другие проекты, а не сам корень и не каждый проект Nx."""
+    workspaces = tree.package("package.json").get("workspaces") if "package.json" in packages else None
+    if isinstance(workspaces, dict):
+        workspaces = workspaces.get("packages")
+    if not workspaces:
+        return []
+    folders = [posixpath.dirname(path) for path in packages if path != "package.json"]
+    groups = [folder for folder in folders if any(other.startswith(folder + "/") for other in folders)]
+    return [f"{folder}/package.json" for folder in groups
+            if not any(folder.startswith(other + "/") for other in groups)]
+
+
 def app_candidates(s: Session, modules: dict, paths: frozenset[str]) -> dict[str, dict]:
     found: dict[str, dict] = {}
 
@@ -319,7 +333,9 @@ def app_candidates(s: Session, modules: dict, paths: frozenset[str]) -> dict[str
         folder = posixpath.dirname(path) or "."
         return any(root != folder and (root == "." or folder.startswith(root + "/")) for root in nx_roots)
 
-    packages = [path for path in s.tree.glob(("package.json",)) if not under_nx(path) and s.tree.own(path)]
+    packages = [path for path in s.tree.glob(("package.json",)) if s.tree.own(path)]
+    grouping = workspace_groups(s.tree, packages) if "." in nx_roots else []
+    packages = grouping or [path for path in packages if not under_nx(path)]
     nested = any("/" in path for path in packages)
     for path in packages:
         folder = posixpath.dirname(path) or "."

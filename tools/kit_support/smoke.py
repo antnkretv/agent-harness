@@ -546,7 +546,25 @@ class Smoke:
         self.check(msg("smoke_paths_unquoted"), "docs/кириллица.md" in done.stdout.splitlines())
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
 
+    def nx_workspace_root(self) -> None:
+        """Nx в корне с рабочим пространством npm корня: приложение - пакет-участник с проектами внутри,
+        а не корень репозитория и не каждый проект Nx."""
+        root = self.work / "nx-root"
+        files = {"package.json": '{"workspaces": ["front", "front/src/*"]}', "nx.json": "{}",
+                 "front/package.json": '{"scripts": {"build": "nx run-many -t build"}}', "front/src/app/package.json": "{}"}
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text + "\n", encoding="utf-8")
+        run(["git", "init", "-q"], root)
+        run(["git", "add", "-A"], root)
+        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from installer import configure, detect; "
+                 "tree = detect.Tree(Path(sys.argv[2])); "
+                 "print(configure.workspace_groups(tree, [path for path in tree.glob(('package.json',)) if tree.own(path)]))")
+        done = run([sys.executable, "-c", probe, str(self.kit), str(root)], root)
+        self.check(msg("smoke_nx_workspace_root"), done.stdout.strip() == "['front/package.json']")
+
     def violations(self) -> None:
+        self.nx_workspace_root()
         self.line_endings()
         self.push_line_endings()
         self.unquoted_paths()
