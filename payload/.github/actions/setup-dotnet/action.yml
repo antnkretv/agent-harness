@@ -1,5 +1,5 @@
 name: Setup .NET
-description: Устанавливает SDK версии sdk.version из global.json каталога решения и проверяет выбранную версию.
+description: Устанавливает SDK версии sdk.version ближайшего к решению global.json и проверяет выбранную версию.
 runs:
   using: composite
   steps:
@@ -7,9 +7,8 @@ runs:
       shell: bash
       run: |
         solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/manifest.py project/manifest.json .modules.backend.extensions.dotnet.solution)
-        dir="$(dirname "$solution")"
-        echo "dir=$dir" >> "$GITHUB_OUTPUT"
-        echo "version=$(jq -r .sdk.version "$dir/global.json")" >> "$GITHUB_OUTPUT"
+        echo "dir=$(dirname "$solution")" >> "$GITHUB_OUTPUT"
+        "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/dotnet_sdk.py "$solution" >> "$GITHUB_OUTPUT"
 
     - uses: actions/setup-dotnet@v5
       with:
@@ -25,8 +24,6 @@ runs:
       working-directory: ${{ steps.solution.outputs.dir }}
       run: |
         selected="$(dotnet --version)"
-        case "$(jq -r '.sdk.rollForward // "patch"' global.json)" in
-          disable|patch) test "$selected" = "$(jq -r .sdk.version global.json)" ;;
-        esac
+        [ "${{ steps.solution.outputs.exact }}" != true ] || test "$selected" = "${{ steps.solution.outputs.version }}"
         dotnet --info
         dotnet --list-runtimes

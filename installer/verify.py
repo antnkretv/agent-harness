@@ -309,16 +309,12 @@ def stack_files(root: Path, project: dict) -> list[Finding]:
     solution = lookup(project, "modules.backend.extensions.dotnet.solution", "")
     if not isinstance(solution, str) or not solution:
         return []
-    folder = os.path.dirname(solution) or "."
-    path = f"{folder}/global.json"
-    if not (root / path).is_file():
-        return [Finding("error", msg("verify_global_json", solution, path))]
-    try:
-        sdk = json.loads((root / path).read_text(encoding="utf-8-sig")).get("sdk") or {}
-    except (ValueError, AttributeError):
-        sdk = None
-    if not isinstance(sdk, dict) or not isinstance(sdk.get("version"), str) or not sdk["version"]:
-        return [Finding("error", msg("verify_global_json_version", path))]
+    found = shipped_module("lib/dotnet_sdk.py").pin(root / solution, root)
+    where = found.path.relative_to(root).as_posix()
+    if found.problem == "missing":
+        return [Finding("error", msg("verify_global_json", solution, where))]
+    if found.problem:
+        return [Finding("error", msg("verify_global_json_version", where, found.version or "-"))]
     return []
 
 

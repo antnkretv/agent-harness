@@ -259,7 +259,7 @@ GitLab оставляет одно определение `workflow:rules`. То
 
 ```bash
 git status --short
-git add -- <проверенные пути установки>         # явные пути, без -A и .
+git add -- <проверенные пути установки>         # явные пути, без -A и .; global.json решения, если его завели
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" verify --target . --no-gates
 ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set CommitBody= --out <файл сообщения>
 git commit -F <файл сообщения>

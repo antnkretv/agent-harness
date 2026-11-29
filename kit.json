@@ -2753,6 +2753,10 @@
       "module": "core",
       "role": "managed"
     },
+    ".harness/lib/dotnet_sdk.py": {
+      "module": "core",
+      "role": "managed"
+    },
     ".harness/scripts/pipeline/task_workspace.py": {
       "module": "core",
       "role": "managed"
