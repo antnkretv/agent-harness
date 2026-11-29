@@ -541,6 +541,9 @@ class Smoke:
         self.expect(msg("smoke_kit_ignored"), self.harness("verify", "--no-gates"), -1, reason=release)
         self.write(".git/info/exclude", "")
         self.restore()
+        self.write(".gitignore", self.read(".gitignore") + "/docs\n")
+        self.expect(msg("smoke_seed_ignored"), self.harness("verify", "--no-gates"), -1, reason="docs/README.md: заготовка")
+        self.restore()
         workflow = ".github/workflows/check.yml"
         self.write(workflow, self.read(workflow) + "# smoke-managed-edit\n")
         self.expect(msg("smoke_managed_gate"), [sys.executable, ".harness/scripts/check/check-harness-files.py"], -1,
