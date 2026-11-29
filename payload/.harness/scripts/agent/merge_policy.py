@@ -117,11 +117,7 @@ def subcommand(words: list[str], cwd: Path) -> tuple[str, list[str], Path]:
     return (words[index], words[index + 1:], cwd) if index < len(words) else ("", [], cwd)
 
 
-def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> str:
-    try:
-        parsed = shell_segments(shell_command(command, False)[0], strict=True)
-    except ValueError as error:
-        return msg("perms_merge_unparsed", error) if MERGE_CALL.search(without_heredocs(command)) else ""
+def segments_refusal(parsed: list[list[str]], cwd: Path, lookup: Lookup, deadline: float) -> str:
     for words in parsed:
         while words and re.fullmatch(r"\w+=.*", words[0]):
             words = words[1:]
@@ -137,6 +133,18 @@ def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> s
         if found:
             return found
     return ""
+
+
+def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> str:
+    script = shell_command(command, False)[0]
+    try:
+        parsed = shell_segments(script, strict=True)
+    except ValueError as error:
+        return msg("perms_merge_unparsed", error) if MERGE_CALL.search(without_heredocs(command)) else ""
+    found = segments_refusal(parsed, cwd, lookup, deadline)
+    kept = set(without_heredocs(script).splitlines())
+    rows = [row for row in script.splitlines() if MERGE_CALL.search(row) and row not in kept] if not found else []
+    return found or next(filter(None, (segments_refusal(shell_segments(row), cwd, lookup, deadline) for row in rows)), "")
 
 
 def tool_refusal(name: str, inputs: Mapping[str, object], lookup: Lookup, deadline: float) -> str:
