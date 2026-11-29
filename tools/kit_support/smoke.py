@@ -516,8 +516,20 @@ class Smoke:
         self.expect(msg("smoke_msys_manifest"), self.apply(), 2, reason=WINDOWS_REASON)
         self.restore()
 
+    def push_line_endings(self) -> None:
+        """CR файла с концами строк CRLF - политика проекта, а не пробел: git diff --check хука pre-push
+        отклоняет пробел в конце строки, но не CR."""
+        (self.repo / "crlf.cs").write_bytes(b"class Smoke\r\n{\r\n}\r\n")
+        self.commit("chore: smoke-crlf")
+        self.expect(msg("smoke_push_crlf"), ["bash", ".githooks/pre-push"])
+        (self.repo / "crlf.cs").write_bytes(b"class Smoke \r\n{\r\n}\r\n")
+        self.commit("chore: smoke-crlf-blank")
+        self.expect(msg("smoke_push_blank"), ["bash", ".githooks/pre-push"], -1, reason="trailing whitespace")
+        run(["git", "reset", "-q", "--hard", "HEAD~2"], self.repo)
+
     def violations(self) -> None:
         self.line_endings()
+        self.push_line_endings()
         self.windows_paths()
         # На Windows chmod бит не снимает, и сценарий там ничего не проверил бы.
         if POSIX_MODES:
