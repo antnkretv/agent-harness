@@ -54,8 +54,13 @@ def main(argv: list[str]) -> int:
         found = pin(root / argv[1], root)
     if found.problem:
         where = found.path.relative_to(root).as_posix()
-        print(msg("dotnet_sdk_form", where, found.version or "-") if found.problem == "form"
-              else msg("dotnet_sdk_" + found.problem, where), file=sys.stderr)
+        if found.problem == "form":
+            text = msg("dotnet_sdk_form", where, found.version or "-")
+        elif found.problem == "unreadable":
+            text = msg("dotnet_sdk_unreadable", where)
+        else:
+            text = msg("dotnet_sdk_missing", where)
+        print(text, file=sys.stderr)
         return 1
     print(f"file={found.path}")
     print(f"version={found.version}")
