@@ -22,7 +22,9 @@ SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
 KINDS = {
     "claude-code": {"binary": "claude", "denies": (), "model": "claude-opus-5-5",
-                    "efforts": {"medium": "medium", "high": "high", "max": "max"}},
+                    "efforts": {"medium": "medium", "high": "high", "max": "max"},
+                    "headless": ("-p",), "mode": "--permission-mode",
+                    "session": "--session-id", "resume": "--resume"},
     "codex": {"binary": "codex", "denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
               "model": "gpt-6.1-sol", "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
               "commonPrompt": ".harness/prompts/agent/unattended-codex.md"},
