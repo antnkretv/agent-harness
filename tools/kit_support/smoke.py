@@ -573,7 +573,7 @@ class Smoke:
         обрывается двоеточием; verify называет инструмент без версии в kit.json по источнику версии."""
         probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
                  "from installer import lifecycle, verify; from installer.resources import Refusal\n"
-                 "try:\n lifecycle.run([sys.executable, '-B', str(Path(sys.argv[1]) / 'ah.py'), 'verify', '--bogus'], "
+                 "try:\n lifecycle.run('ah.py verify', [sys.executable, '-B', str(Path(sys.argv[1]) / 'ah.py'), 'verify', '--bogus'], "
                  "Path.cwd(), show=True)\nexcept Refusal as error:\n print(error)\n"
                  "kit = {'dependencies': [{'name': 'nope', 'need': 'required', 'source': 'global.json решения', "
                  "'probe': ['harness-smoke-nope', '--version']}]}\n"
