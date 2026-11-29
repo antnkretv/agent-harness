@@ -128,7 +128,8 @@ def command_words(words: list[str]) -> list[str]:
 
 
 def segments_refusal(parsed: list[list[str]], cwd: Path, lookup: Lookup, deadline: float) -> str:
-    for words in map(command_words, parsed):
+    for raw in parsed:
+        words = command_words(raw)
         name = Path(words[0]).name if words else ""
         found, called = "", False
         if name == "cd" and len(words) > 1:
@@ -138,12 +139,12 @@ def segments_refusal(parsed: list[list[str]], cwd: Path, lookup: Lookup, deadlin
         elif name == "git" and subcommand(words, cwd)[0] == "merge":
             _, rest, where = subcommand(words, cwd)
             found, called = git_merge(rest, where), True
-        nested = (shell_refusal(word.strip("`"), cwd, lookup, deadline) for word in words[1:] if merge_call(word))
+        bare = [re.sub(r"^\w+=", "", word).strip("`") for word in raw]
+        nested = (shell_refusal(word, cwd, lookup, deadline) for word in bare if merge_call(word))
         found = found or next(filter(None, nested), "")
-        bare = [word.strip("`") for word in words]
         programs = [index for index, word in enumerate(bare) if Path(word).name in ("git", *CLI)]
         if not found and not called and programs and "merge" in bare[programs[0]:]:
-            found = msg("perms_merge_unrecognized", " ".join(words))
+            found = msg("perms_merge_unrecognized", " ".join(raw))
         if found:
             return found
     return ""
