@@ -474,6 +474,13 @@ def check_session_gate() -> None:
                 called = ("$" + inherited[1:]) if agent == "codex" else inherited
                 if done.returncode or tail != expected or flags == () and called not in argv:
                     fail(f"{agent} executor must start and continue like Claude Code: {done.stderr!r} {argv!r}")
+            hook("prompt", {"session_id": other, "prompt": "answer"}, agent)
+            task.write_text("answer", encoding="utf-8")
+            stale = run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next", "change",
+                         "--session", other, "--delegate", str(task), "--resume"], cwd=repo,
+                        env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+            if stale.returncode == 0:
+                fail(f"{agent} delegate must forget full access once a message reports no permission mode")
 
         # Гейты идут фоновой командой: остановка ждет ее уведомления, фоновый сервер ее не держит.
         journal = Path(work) / "transcript.jsonl"
