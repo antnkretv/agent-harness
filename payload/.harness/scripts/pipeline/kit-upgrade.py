@@ -12,7 +12,7 @@ if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import text_templates  # noqa: E402
-from ci_common import forge, opened_from  # noqa: E402
+from ci_common import forge, msg, opened_from  # noqa: E402
 from task_workspace import Workspace  # noqa: E402
 
 
@@ -29,7 +29,7 @@ def main() -> int:
     try:
         Workspace(Path.cwd()).bind(change.number)
     except RuntimeError as error:
-        print(str(error), file=sys.stderr)
+        print(msg("kit_upgrade_unbound", change.url, error), file=sys.stderr)
         return 1
     print(change.url)
     return 0
