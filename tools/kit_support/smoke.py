@@ -724,6 +724,10 @@ class Smoke:
         run(["bash", ".githooks/commit-msg", ".git/smoke-message"], self.repo)
         self.check(msg("smoke_jira_trailer"),
                    "Issue: https://example.atlassian.net/browse/PROJ-7" in self.read(".git/smoke-message"))
+        self.write(".git/smoke-message", "Merge branch 'develop' into feat/PROJ-7-cart")
+        run(["bash", ".githooks/commit-msg", ".git/smoke-message"], self.repo)
+        merged = self.read(".git/smoke-message").splitlines()
+        self.check(msg("smoke_trailer_apart"), len(merged) > 2 and merged[1] == "" and merged[2].startswith("Issue: "))
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect(msg("smoke_jira_close"), [sys.executable, ".harness/tests/tracker-close.py"])
         self.expect(msg("smoke_gitlab_change"), [sys.executable, ".harness/tests/gitlab-change.py"])
