@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import fnmatch
 import json
 import posixpath
 import re
@@ -304,15 +303,23 @@ def app_sides(stack: str, paths: frozenset[str]) -> list[str]:
 APP_FACTS = frozenset({"path", "stack", "doc", "skill"})
 
 
+def workspace_mask(mask: str) -> re.Pattern:
+    """Маска workspaces npm по сегментам пути: `*` не переходит через `/`, `**` - любая глубина."""
+    parts = re.split(r"(\*\*/?|\*|\?)", mask.strip("/"))
+    pattern = "".join(".*" if part.startswith("**") else "[^/]*" if part == "*" else "[^/]" if part == "?"
+                      else re.escape(part) for part in parts)
+    return re.compile(pattern)
+
+
 def workspace_groups(tree, packages: list[str]) -> list[str]:
     """Nx в корне рядом с workspaces корневого package.json: приложения - участники рабочего пространства,
     внутри которых лежат другие участники. Нет таких - пусто, и приложением остается корень Nx."""
     workspaces = tree.package("package.json").get("workspaces") if "package.json" in packages else None
     if isinstance(workspaces, dict):
         workspaces = workspaces.get("packages")
-    masks = [mask.rstrip("/") for mask in workspaces or [] if isinstance(mask, str)]
+    masks = [workspace_mask(mask) for mask in workspaces or [] if isinstance(mask, str)]
     members = [folder for path in packages if path != "package.json"
-               and any(fnmatch.fnmatchcase(folder := posixpath.dirname(path), mask) for mask in masks)]
+               and any(mask.fullmatch(folder := posixpath.dirname(path)) for mask in masks)]
     groups = [folder for folder in members if any(other.startswith(folder + "/") for other in members)]
     return [f"{folder}/package.json" for folder in groups
             if not any(folder.startswith(other + "/") for other in groups)]

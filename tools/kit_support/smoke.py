@@ -553,7 +553,8 @@ class Smoke:
         root = self.work / "nx-root"
         files = {"package.json": '{"workspaces": ["front", "front/src/*"]}', "nx.json": "{}",
                  "front/package.json": '{"scripts": {"build": "nx run-many -t build"}}', "front/src/app/package.json": "{}",
-                 "tools/gen/package.json": "{}", "tools/gen/files/package.json": "{}"}
+                 "tools/gen/package.json": "{}", "tools/gen/files/package.json": "{}",
+                 "front/src/app/templates/starter/package.json": "{}"}
         for name, text in files.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(text + "\n", encoding="utf-8")
