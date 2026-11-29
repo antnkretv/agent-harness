@@ -556,6 +556,11 @@ class Smoke:
             (self.repo / "src" / "global.json").unlink()
             self.expect(msg("smoke_no_global_json"), self.harness("verify", "--no-gates"), -1, reason="src/global.json")
             self.restore()
+            sdk = self.read_json("src/global.json")
+            sdk["sdk"]["rollForward"] = "latestFeature"
+            self.write_json("src/global.json", sdk)
+            self.expect(msg("smoke_floating_sdk"), self.harness("verify", "--no-gates"), -1, reason="latestFeature")
+            self.restore()
         gate = ".harness/scripts/check/check-adr-refs.py"
         (self.repo / gate).unlink()
         self.expect(msg("smoke_missing_gate"), self.harness("verify", "--no-gates"), -1, reason=gate)

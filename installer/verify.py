@@ -305,14 +305,26 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
     return found
 
 
+FLOATING_ROLL_FORWARD = frozenset({"latestFeature"})
+
+
 def stack_files(root: Path, project: dict) -> list[Finding]:
     solution = lookup(project, "modules.backend.extensions.dotnet.solution", "")
     if not isinstance(solution, str) or not solution:
         return []
     folder = os.path.dirname(solution) or "."
-    if (root / folder / "global.json").is_file():
-        return []
-    return [Finding("error", msg("verify_global_json", solution, f"{folder}/global.json"))]
+    path = f"{folder}/global.json"
+    if not (root / path).is_file():
+        return [Finding("error", msg("verify_global_json", solution, path))]
+    try:
+        sdk = json.loads((root / path).read_text(encoding="utf-8-sig")).get("sdk") or {}
+    except (ValueError, AttributeError):
+        sdk = None
+    if not isinstance(sdk, dict) or not isinstance(sdk.get("version"), str) or not sdk["version"]:
+        return [Finding("error", msg("verify_global_json_version", path))]
+    if sdk.get("rollForward") in FLOATING_ROLL_FORWARD:
+        return [Finding("error", msg("verify_global_json_roll", path, sdk["rollForward"], sdk["version"]))]
+    return []
 
 
 def disabled_gates(data: dict) -> dict[str, str]:
