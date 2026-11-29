@@ -303,6 +303,25 @@ def app_sides(stack: str, paths: frozenset[str]) -> list[str]:
 APP_FACTS = frozenset({"path", "stack", "doc", "skill"})
 
 
+def workspace_mask(mask: str) -> re.Pattern:
+    parts = re.split(r"(\*\*/?|\*|\?)", mask.strip("/"))
+    pattern = "".join(".*" if part.startswith("**") else "[^/]*" if part == "*" else "[^/]" if part == "?"
+                      else re.escape(part) for part in parts)
+    return re.compile(pattern)
+
+
+def workspace_groups(tree, packages: list[str]) -> list[str]:
+    workspaces = tree.package("package.json").get("workspaces") if "package.json" in packages else None
+    if isinstance(workspaces, dict):
+        workspaces = workspaces.get("packages")
+    masks = [workspace_mask(mask) for mask in workspaces or [] if isinstance(mask, str)]
+    members = [folder for path in packages if path != "package.json"
+               and any(mask.fullmatch(folder := posixpath.dirname(path)) for mask in masks)]
+    groups = [folder for folder in members if any(other.startswith(folder + "/") for other in members)]
+    return [f"{folder}/package.json" for folder in groups
+            if not any(folder.startswith(other + "/") for other in groups)]
+
+
 def app_candidates(s: Session, modules: dict, paths: frozenset[str]) -> dict[str, dict]:
     found: dict[str, dict] = {}
 
@@ -319,7 +338,9 @@ def app_candidates(s: Session, modules: dict, paths: frozenset[str]) -> dict[str
         folder = posixpath.dirname(path) or "."
         return any(root != folder and (root == "." or folder.startswith(root + "/")) for root in nx_roots)
 
-    packages = [path for path in s.tree.glob(("package.json",)) if not under_nx(path) and s.tree.own(path)]
+    packages = [path for path in s.tree.glob(("package.json",)) if s.tree.own(path)]
+    grouping = workspace_groups(s.tree, packages) if "." in nx_roots else []
+    packages = grouping or [path for path in packages if not under_nx(path)]
     nested = any("/" in path for path in packages)
     for path in packages:
         folder = posixpath.dirname(path) or "."
