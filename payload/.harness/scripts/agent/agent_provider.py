@@ -20,6 +20,8 @@ from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_
 HERE = Path(__file__).resolve().parent
 SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
+CODEX_UNATTENDED = ("exec", "--json", "--sandbox", "danger-full-access", "--config", 'approval_policy="never"')
+
 KINDS = {
     "claude-code": {"binary": "claude", "denies": (), "model": "claude-opus-5-5",
                     "efforts": {"medium": "medium", "high": "high", "max": "max"},
@@ -28,10 +30,7 @@ KINDS = {
     "codex": {"binary": "codex", "denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
               "model": "gpt-6.1-sol", "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
               "commonPrompt": ".harness/prompts/agent/unattended-codex.md",
-              "delegate": {"start": ("exec", "--json", "--sandbox", "danger-full-access", "--config", 'approval_policy="never"'),
-                           "resume": ("exec", "--json", "--sandbox", "danger-full-access", "--config",
-                                      'approval_policy="never"', "resume", "{id}"),
-                           "learn": "thread_id"}},
+              "delegate": {"start": CODEX_UNATTENDED, "resume": (*CODEX_UNATTENDED, "resume", "{id}"), "learn": "thread_id"}},
     "cursor": {"binary": "cursor-agent", "denies": (), "model": "grok-4.7", "efforts": {},
                "delegate": {"create": ("create-chat",), "start": ("-p", "--force", "--trust", "--resume", "{id}"),
                             "resume": ("-p", "--force", "--trust", "--resume", "{id}")}},

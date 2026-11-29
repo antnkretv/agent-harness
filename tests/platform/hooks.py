@@ -454,6 +454,13 @@ def check_session_gate() -> None:
             ended_file.write_text(json.dumps({**read_json(ended_file), "done": "probe"}), encoding="utf-8")
             (stub / binary).write_text(f"#!/bin/sh\n{script}\nprintf '%s\\n' \"$@\" > '{received}'\n", encoding="utf-8")
             (stub / binary).chmod(0o755)
+            task.write_text("probe task", encoding="utf-8")
+            unknown = run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next", "change",
+                           "--session", other, "--delegate", str(task)], cwd=repo,
+                          env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+            if unknown.returncode == 0:
+                fail(f"{agent} delegate must refuse while the session permission mode is unknown")
+            hook("prompt", {"session_id": other, "prompt": "next task", "permission_mode": "bypassPermissions"}, agent)
             for body, flags, expected in (("probe task", (), start), ("answer", ("--resume",), again)):
                 task.write_text(body, encoding="utf-8")
                 done = run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next", "change",

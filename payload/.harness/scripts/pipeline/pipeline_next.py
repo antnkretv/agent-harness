@@ -1262,11 +1262,11 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     spec, executor, binary = kind["delegate"], state.get("executor", {}), command(kind["binary"])
     if alive(executor.get("pid", 0)):
         raise RuntimeError(msg("gate_delegate_busy", executor["pid"], executor.get("log", "-")))
-    if spec.get("mode") and state.get("mode") not in UNATTENDED:
+    if state.get("mode") not in UNATTENDED:
         raise RuntimeError(msg("gate_delegate_mode", state.get("mode") or "-", ", ".join(UNATTENDED)))
     ident = executor.get("id") or (learned(Path(executor["log"]), spec["learn"]) if spec.get("learn") and executor else "")
     if resume and not ident:
-        raise RuntimeError(msg("gate_delegate_resume"))
+        raise RuntimeError(msg("gate_delegate_unlearned", executor["log"]) if executor else msg("gate_delegate_resume"))
     if not resume:
         ident = "" if spec.get("learn") else str(uuid.uuid4())
         if spec.get("create"):
