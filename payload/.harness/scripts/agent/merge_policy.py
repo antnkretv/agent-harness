@@ -141,10 +141,9 @@ def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> s
         parsed = shell_segments(script, strict=True)
     except ValueError as error:
         return msg("perms_merge_unparsed", error) if MERGE_CALL.search(without_heredocs(command)) else ""
-    found = segments_refusal(parsed, cwd, lookup, deadline)
-    kept = set(without_heredocs(script).splitlines())
-    rows = [row for row in script.splitlines() if MERGE_CALL.search(row) and row not in kept] if not found else []
-    return found or next(filter(None, (segments_refusal(shell_segments(row), cwd, lookup, deadline) for row in rows)), "")
+    kept = without_heredocs(script).splitlines()
+    hidden = [row for row in script.splitlines() if MERGE_CALL.search(row) and row not in kept]
+    return msg("perms_merge_heredoc", hidden[0].strip()) if hidden else segments_refusal(parsed, cwd, lookup, deadline)
 
 
 def tool_refusal(name: str, inputs: Mapping[str, object], lookup: Lookup, deadline: float) -> str:
