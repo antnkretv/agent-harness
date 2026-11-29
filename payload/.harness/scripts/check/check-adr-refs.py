@@ -104,7 +104,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список файлов")
-    scope.add_argument("--docs", action="store_true", help="только документы Markdown: этап 2 установки harness")
+    scope.add_argument("--docs", action="store_true", help="только документы Markdown: перенос документации под включенный модуль")
     args = parser.parse_args()
 
     paths = args.files or [path for path in listed() if not args.docs or path.endswith((".md", ".mdc"))]

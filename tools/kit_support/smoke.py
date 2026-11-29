@@ -25,6 +25,10 @@ from installer.verify import run_gate
 from .context import KIT, catalog, msg
 from .fixtures import (
     BACKEND_DECISIONS,
+    FORGE_ANSWERS,
+    STACK_ANSWERS,
+    TOOL_ANSWERS,
+    stack_answers,
     DOTNET_FILES,
     DOTNET_PACKS,
     EDITED,
@@ -61,7 +65,7 @@ WINDOWS_REASON = "буквой диска"
 TEAM_NOTES = ".agents/skills/review/smoke-team-notes.md"
 SUMMARY_ITEM = re.compile(r"[●○] (\S+) =")
 DOWN, TOGGLE = b"\x1b[B", b" "
-IDENTITY_QUESTIONS = {"stack": "q_stack", "defaults": "q_defaults", "shape": "q_shape", "apps": "q_apps",
+IDENTITY_QUESTIONS = {"defaults": "q_defaults", "shape": "q_shape", "apps": "q_apps",
                       "project.name": "q_project_name", "project.gitConfigPrefix": "q_git_prefix",
                       "git.baseBranch": "q_base_branch", "git.releaseBranch": "q_release_branch",
                       "git.branchConvention": "q_branch_convention"}
@@ -159,8 +163,8 @@ class Smoke:
         return self.installer(self.installed) + [*args, "--target", str(self.repo)]
 
     def answers(self) -> list[str]:
-        """Ответы сценария: форму и стек дают фикстуры, без них - бэкенд стека без адаптера."""
-        found = ([] if self.adapters else ["shape=backend", "modules.backend=none"]) + list(SMOKE_ANSWERS)
+        """Ответы сценария: форма, стек и приложения фикстур, без них - бэкенд стека без адаптера."""
+        found = stack_answers(self.adapters) + list(FORGE_ANSWERS) + list(TOOL_ANSWERS) + list(SMOKE_ANSWERS)
         found.append("modules.skills=" + ",".join(self.packs()))
         return found
 
@@ -297,9 +301,6 @@ class Smoke:
         project = self.read_json(PROJECT)
         self.check(msg("smoke_apps_detected"), sorted(app["path"] for app in project["apps"])
                    == sorted(SMOKE_APP_PATHS[name] for name in self.adapters))
-        if "dotnet" in self.adapters:
-            solution = self.read_json(ANSWERS)["answers"].get("modules.backend.extensions.dotnet.solution", {})
-            self.check(msg("smoke_scaffold_solution"), solution == {"value": "src/Sample.slnx", "by": "detected"})
         shipped = pack_skills(catalog())
         self.check(msg("smoke_vendored_packs"), {name for pack in self.packs() for name in shipped[f"skills/{pack}"]}
                    <= set(project["docs"]["vendoredSkills"]))
@@ -546,28 +547,6 @@ class Smoke:
         self.check(msg("smoke_paths_unquoted"), "docs/кириллица.md" in done.stdout.splitlines())
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
 
-    def nx_workspace_root(self) -> None:
-        """Nx в корне рядом с workspaces корня: приложение - участник рабочего пространства с участниками
-        внутри, а не корень репозитория; пакет вне масок workspaces группой не становится. Проба идет через
-        поиск приложений настройки (app_candidates), как его делают init и upgrade."""
-        root = self.work / "nx-root"
-        files = {"package.json": '{"workspaces": ["front", "front/src/*"]}', "nx.json": "{}",
-                 "front/package.json": '{"scripts": {"build": "nx run-many -t build"}}', "front/src/app/package.json": "{}",
-                 "tools/gen/package.json": "{}", "tools/gen/files/package.json": "{}",
-                 "front/src/app/templates/starter/package.json": "{}"}
-        for name, text in files.items():
-            (root / name).parent.mkdir(parents=True, exist_ok=True)
-            (root / name).write_text(text + "\n", encoding="utf-8")
-        run(["git", "init", "-q"], root)
-        run(["git", "add", "-A"], root)
-        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
-                 "from installer import catalog, configure, detect, questions; "
-                 "session = questions.Session(catalog.load_catalog(), detect.Tree(Path(sys.argv[2])), {}); "
-                 "found = configure.app_candidates(session, {}, frozenset({'core', 'frontend', 'frontend/node'})); "
-                 "print(sorted(record['path'] for record in found.values()))")
-        done = run([sys.executable, "-c", probe, str(self.kit), str(root)], root)
-        self.check(msg("smoke_nx_workspace_root"), done.stdout.strip() == "['front']")
-
     def failure_texts(self) -> None:
         """Отказ шага upgrade с выводом на экран называет шаг командой комплекта и отсылает к выводу, а не
         обрывается двоеточием; verify называет инструмент без версии в kit.json по источнику версии."""
@@ -601,7 +580,6 @@ class Smoke:
         self.check(msg("smoke_upgrade_cached_status"), bool(lines) and lines[-1].startswith(summary))
 
     def violations(self) -> None:
-        self.nx_workspace_root()
         self.failure_texts()
         self.upgrade_leftover()
         self.line_endings()
@@ -792,7 +770,9 @@ class Smoke:
     def gitlab_jira(self) -> None:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, ветка и запрос называют задачу ключом Jira."""
         self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
-        answers = ("shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], "modules.tracker=jira",
+        answers = ("shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], "modules.forge=gitlab",
+                   "modules.forge.extensions.gitlab.project=acme/platform/smoke",
+                   "modules.forge.extensions.gitlab.url=https://gitlab.example.com", "modules.tracker=jira",
                    "modules.tracker.extensions.jira.url=https://example.atlassian.net",
                    "modules.tracker.extensions.jira.projects=PROJ", *GITLAB_ANSWERS)
         if not self.configure(msg("smoke_gitlab_configure"), *answers):
@@ -851,10 +831,10 @@ class Smoke:
         self.restore()
 
     def sided(self, shape: str, absent: tuple[str, ...]) -> None:
-        """Проект одной стороны: форма найдена по дереву, адаптер и гейты стека другой стороны не ставятся."""
+        """Проект одной стороны: форма и стек из ответов владельца, адаптер и гейты стека другой стороны не ставятся."""
         self.bootstrap()
         agents = ("cursor",) if shape == "frontend" else ("claude-code", "codex")
-        answers = ["modules.agents=" + ",".join(agents)]
+        answers = ["modules.agents=" + ",".join(agents), *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS]
         if not self.configure(msg("smoke_side_configure", shape), *answers):
             return
         lock = self.read_json(LOCK)
@@ -1084,6 +1064,19 @@ class Smoke:
         self.archives[folder] = packed
         return folder
 
+    def bare(self) -> None:
+        """Голая установка: ah init на пустом репозитории без ответов ставит только ядро, verify - без ошибок."""
+        self.bootstrap()
+        if not self.answered(msg("smoke_bare_init"), self.init()):
+            return
+        modules = self.read_json(PROJECT)["modules"]
+        enabled = {name for name, entry in modules.items() if isinstance(entry, dict) and "off" not in entry}
+        self.check(msg("smoke_bare_core"), enabled == {"agents", "backend", "githooks"}
+                   and modules["backend"].get("extensions") == {} and not self.read_json(PROJECT).get("apps")
+                   and list(modules["agents"]["extensions"]) == ["claude-code"])
+        self.commit("chore: harness")
+        self.expect(msg("smoke_bare_verify"), self.harness("verify"))
+
     def initialized(self) -> None:
         """init без терминала отказывает и ничего не пишет; init в терминале с ответами в answers.json
         ставит оболочку, манифест, lock и версию в кеше, а повторный init ничего не меняет."""
@@ -1096,7 +1089,7 @@ class Smoke:
         stored = self.read_json(ANSWERS)["answers"]
         self.check(msg("smoke_init_state"), self.read_json(LOCK)["kit"].get("tree") == archive_build(self.archive_of(self.kit))[2]
                    and self.linked() and (self.repo / PROJECT).is_file()
-                   and stored.get("project.name", {}).get("by") == "detected"
+                   and "project.name" in stored
                    and all(stored.get(key, {}).get("by") == "default" for key in ("agents.cli", "agents.tools")))
         self.commit("chore: harness")
         if self.answered(msg("smoke_init_again"), self.init()):
@@ -1119,13 +1112,12 @@ class Smoke:
     def prompted(self) -> None:
         """Вопросы в терминале: questionary ставится в кеш, выбор, отметки и сводный вопрос дают ответы владельца."""
         self.bootstrap()
-        last = b"\x1b[A \r"
-        found = self.init(keys={"modules.agents": b" \r", "modules.backend": last, "defaults": b" \r"})
+        found = self.init(keys={"defaults": b" \r"})
         stored = self.read_json(ANSWERS)["answers"] if (self.repo / ANSWERS).is_file() else {}
         summary = frame_of(found, "defaults") or ""
         dropped = (summary_items(summary) or [""])[0]
         self.check(msg("smoke_prompt"), found.code == 0 and (self.repo / PROJECT).is_file()
-                   and stored.get("modules.agents") == {"value": ["claude-code"], "by": "owner"}
+                   and stored.get("modules.agents") == {"value": ["claude-code"], "by": "default"}
                    and stored.get("shape", {}).get("by") == "owner")
         self.check(msg("smoke_prompt_summary"), bool(dropped) and asked(found, dropped) and stored.get(dropped, {}).get("by") == "owner")
         self.seed({"modules.githooks": "commit-msg"})
@@ -1133,7 +1125,7 @@ class Smoke:
         manifest = self.read(PROJECT) if (self.repo / PROJECT).is_file() else ""
         changed = self.change()
         items = {item for frame in changed.frames for item in summary_items(frame)}
-        self.check(msg("smoke_prompt_change"), changed.code == 0 and asked(changed, "stack") and asked(changed, "defaults")
+        self.check(msg("smoke_prompt_change"), changed.code == 0 and asked(changed, "defaults")
                    and not any(asked(changed, item) for item in items) and self.read(PROJECT) == manifest and self.owner_kept())
         state = self.read_json(ANSWERS)
         state["reopened"], state["alone"] = {"modules.githooks": ["off"]}, ["modules.githooks"]
@@ -1141,7 +1133,7 @@ class Smoke:
         self.write_json(ANSWERS, state)
         resumed = self.change()
         self.check(msg("smoke_prompt_resume"), resumed.code == 0 and resumed.asked[:1] != []
-                   and resumed.asked[0].startswith(question_text("modules.githooks")) and not asked(resumed, "stack"))
+                   and resumed.asked[0].startswith(question_text("modules.githooks")))
         project = self.read_json(PROJECT)
         rule = {"id": "prose", "reason": msg("smoke_no_forge_reason"), "replacement": msg("smoke_no_forge_reason")}
         project["rules"] = {"disabled": [rule]}
@@ -1149,7 +1141,7 @@ class Smoke:
         again = [self.change(), self.change()]
         self.check(msg("smoke_prompt_rules"), all(done.code == 0 for done in again)
                    and self.read_json(PROJECT).get("rules", {}).get("disabled") == [rule]
-                   and asked(again[1], "stack") and asked(again[1], "defaults") and not self.read_json(ANSWERS).get("reopened"))
+                   and asked(again[1], "defaults") and not self.read_json(ANSWERS).get("reopened"))
         script = "tools/env.sh"
         self.write(script, "#!/usr/bin/env bash\n")
         self.seed({"modules.agents.settings.envScript": script})
@@ -1212,7 +1204,7 @@ class Smoke:
         алертов и релиза в CI их метки не входят ни в отдельные вопросы, ни в пункты сводного вопроса."""
         self.bootstrap()
         scripted = dict(pair.split("=", 1) for pair in (
-            "shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], "modules.ci-agent=off",
+            "shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], *FORGE_ANSWERS[:2], "modules.ci-agent=off",
             "modules.release=off", "modules.runners=github-actions"))
         walked = self.walk(scripted)
         done = walked[0] if walked else Dialog(1, "", [])
@@ -1272,9 +1264,11 @@ class Smoke:
         self.adapters = ["dotnet"]
         self.archives[kit] = archives[0]
         self.bootstrap()
+        self.seed(dict(pair.split("=", 1) for pair in (*STACK_ANSWERS["dotnet"][1:], "apps=dotnet", *FORGE_ANSWERS[1:2],
+                                                        *FORGE_ANSWERS[3:])))
         first = self.init(kit)
-        detected = self.read_json(ANSWERS)["answers"].get("project.name", {}).get("by") if first.code == 0 else None
-        self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in BACKEND_DECISIONS) and detected == "detected")
+        named = self.read_json(ANSWERS)["answers"].get("project.name", {}).get("by") if first.code == 0 else None
+        self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in BACKEND_DECISIONS) and named is not None)
         if self.answered(msg("smoke_pack_init"), first):
             self.installed = kit
             self.check(msg("smoke_pack_absent"), set(NODE_FILES) <= set(self.read_json(LOCK)["absent"]))
@@ -1303,14 +1297,16 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         hooked.hooked()
         initialized = Smoke(kit_folder, [], root / "init")
         initialized.initialized()
+        bare = Smoke(kit_folder, [], root / "bare")
+        bare.bare()
         script = Smoke(kit_folder, [], root / "script")
         script.scripted()
         terminal = Smoke(kit_folder, [], root / "prompt")
         terminal.prompted()
         pinned = Smoke(kit_folder, [], root / "commit")
         pinned.committed()
-        bare = Smoke(kit_folder, [], root / "no-ci")
-        bare.without_ci()
+        offline = Smoke(kit_folder, [], root / "no-ci")
+        offline.without_ci()
         roles = Smoke(kit_folder, [], root / "roles")
         roles.runner_roles()
         steps = Smoke(kit_folder, adapters, root / "sequence")
@@ -1323,6 +1319,6 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for shape, adapter, absent in (("backend", "dotnet", NODE_FILES), ("frontend", "node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [adapter], root / shape))
             sides[-1].sided(shape, absent)
-        return [problem for each in (scenario, locked, initialized, script, terminal, pinned, bare, roles, steps, packed, hosted, *sides) for problem in each.problems]
+        return [problem for each in (scenario, locked, initialized, bare, script, terminal, pinned, offline, roles, steps, packed, hosted, *sides) for problem in each.problems]
 
 
