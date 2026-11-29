@@ -138,8 +138,11 @@ def segments_refusal(parsed: list[list[str]], cwd: Path, lookup: Lookup, deadlin
         elif name == "git" and subcommand(words, cwd)[0] == "merge":
             _, rest, where = subcommand(words, cwd)
             found, called = git_merge(rest, where), True
-        programs = [index for index, word in enumerate(words) if Path(word).name in ("git", *CLI)]
-        if not found and not called and programs and "merge" in words[programs[0]:]:
+        nested = (shell_refusal(word.strip("`"), cwd, lookup, deadline) for word in words[1:] if merge_call(word))
+        found = found or next(filter(None, nested), "")
+        bare = [word.strip("`") for word in words]
+        programs = [index for index, word in enumerate(bare) if Path(word).name in ("git", *CLI)]
+        if not found and not called and programs and "merge" in bare[programs[0]:]:
             found = msg("perms_merge_unrecognized", " ".join(words))
         if found:
             return found
