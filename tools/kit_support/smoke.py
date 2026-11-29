@@ -297,6 +297,9 @@ class Smoke:
         project = self.read_json(PROJECT)
         self.check(msg("smoke_apps_detected"), sorted(app["path"] for app in project["apps"])
                    == sorted(SMOKE_APP_PATHS[name] for name in self.adapters))
+        if "dotnet" in self.adapters:
+            solution = self.read_json(ANSWERS)["answers"].get("modules.backend.extensions.dotnet.solution", {})
+            self.check(msg("smoke_scaffold_solution"), solution == {"value": "src/Sample.slnx", "by": "detected"})
         shipped = pack_skills(catalog())
         self.check(msg("smoke_vendored_packs"), {name for pack in self.packs() for name in shipped[f"skills/{pack}"]}
                    <= set(project["docs"]["vendoredSkills"]))

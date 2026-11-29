@@ -12,6 +12,7 @@ from .resources import PROJECT, git, load_json, msg, read_lock
 
 STACK_MARKERS = {"pyproject.toml": "python", "go.mod": "go", "pom.xml": "jvm", "build.gradle": "jvm"}
 HISTORICAL_FOLDERS = frozenset({"research", "journal", "journals", "decision-log", "decision-logs", "minutes"})
+SCAFFOLD_MARKER = ".template.config/template.json"
 GENERATED_FOLDERS = frozenset({".design-sync", "dist", "node_modules", "bin", "obj", "coverage", ".next", ".nuxt",
                                "__generated__", "storybook-static", "playwright-report", "test-results"})
 PACKAGE = re.compile(r'<Package(?:Reference|Version)\b[^>]*?\bInclude="([^"]+)"')
@@ -58,6 +59,13 @@ class Tree:
         for path in self.files:
             found.setdefault(posixpath.basename(path), []).append(path)
         return found
+
+    @functools.cached_property
+    def scaffolds(self) -> tuple[str, ...]:
+        return tuple(path[:-len(SCAFFOLD_MARKER)] for path in self.files if path.endswith("/" + SCAFFOLD_MARKER))
+
+    def own(self, path: str) -> bool:
+        return not path.startswith(self.scaffolds)
 
     def text(self, path: str) -> str:
         return (self.root / path).read_text(encoding="utf-8", errors="replace")
@@ -142,7 +150,7 @@ class Tree:
 
     def candidates(self, detect: dict) -> tuple[list[str], list[str]]:
         if "files" in detect:
-            values = self.matched(detect)
+            values = [path for path in self.matched(detect) if self.own(path)]
             return values, [msg("why_file", value) for value in values]
         if "packages" in detect:
             hits = {known: hit for known in detect["packages"]

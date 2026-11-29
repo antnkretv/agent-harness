@@ -1,0 +1,7 @@
+{
+  "name": "starter",
+  "private": true,
+  "scripts": {
+    "test": "echo \"no test\" && exit 1"
+  }
+}
