@@ -350,7 +350,7 @@ def review_default(base: str) -> str:
         project = {}
     if project and not module_on(project.get("modules", {}).get("review")):
         return "local"
-    return project.get("modules", {}).get("agents", {}).get("settings", {}).get("review", "ci")
+    return project.get("modules", {}).get("agents", {}).get("settings", {}).get("review", "local")
 
 
 def local_model(agent: str) -> str:
