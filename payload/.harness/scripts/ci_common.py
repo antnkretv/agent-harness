@@ -400,7 +400,7 @@ SHELL_EXCLUDED = (".specify/",)
 
 def git(*args: str) -> str:
     return subprocess.run(
-        ["git", *args],
+        ["git", "-c", "core.quotepath=false", *args],
         cwd=ROOT,
         capture_output=True,
         text=True,

@@ -80,7 +80,7 @@ def limits() -> tuple[int, int, int]:
 
 
 def git(cwd: str, *args: str, env: dict | None = None, check: bool = True) -> subprocess.CompletedProcess:
-    done = subprocess.run(["git", "-C", cwd, *args], capture_output=True, env=env, check=False)
+    done = subprocess.run(["git", "-c", "core.quotepath=false", "-C", cwd, *args], capture_output=True, env=env, check=False)
     if check and done.returncode:
         why = done.stderr.decode("utf-8", "replace").strip().splitlines()
         raise RuntimeError(msg("round_git_failed", " ".join(args[:2]), why[-1] if why else done.returncode))

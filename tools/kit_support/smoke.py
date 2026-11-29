@@ -534,9 +534,20 @@ class Smoke:
         run(["git", "reset", "-q", "--hard", "HEAD~2"], self.repo)
         attributes.unlink()
 
+    def unquoted_paths(self) -> None:
+        """Измененный файл с кириллицей в имени гейты получают именем, а не восьмеричными кодами в кавычках."""
+        self.write("docs/кириллица.md", "# Кириллица\n")
+        self.commit("docs: smoke-cyrillic")
+        probe = ("import sys; sys.path.insert(0, '.harness/scripts'); import script_paths, ci_common; "
+                 f"print(*ci_common.changed_files('{self.base}', False), sep='\\n')")
+        done = run([sys.executable, "-c", probe], self.repo)
+        self.check(msg("smoke_paths_unquoted"), "docs/кириллица.md" in done.stdout.splitlines())
+        run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
+
     def violations(self) -> None:
         self.line_endings()
         self.push_line_endings()
+        self.unquoted_paths()
         self.windows_paths()
         # На Windows chmod бит не снимает, и сценарий там ничего не проверил бы.
         if POSIX_MODES:

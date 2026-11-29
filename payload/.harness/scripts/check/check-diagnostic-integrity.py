@@ -86,7 +86,7 @@ def main() -> int:
     paths = tracked()
     untracked = [path for path in run_strict("git", "ls-files", "--others", "--exclude-standard", "-z", unread=msg("gate_tree_unread")).split("\0") if path and not payload(path)]
     paths.extend(untracked)
-    diffed = {*ci_common.with_kit(run_strict("git", "diff", "--name-only", args.base, unread=msg("gate_tree_unread")).splitlines(),
+    diffed = {*ci_common.with_kit(run_strict("git", "-c", "core.quotepath=false", "diff", "--name-only", args.base, unread=msg("gate_tree_unread")).splitlines(),
                                   args.base), *untracked}
     sources = []
     files = ci_common.lock_files()
