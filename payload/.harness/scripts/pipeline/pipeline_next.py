@@ -1262,8 +1262,9 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     spec, executor, binary = kind["delegate"], state.get("executor", {}), command(kind["binary"])
     if alive(executor.get("pid", 0)):
         raise RuntimeError(msg("gate_delegate_busy", executor["pid"], executor.get("log", "-")))
-    if state.get("mode") not in UNATTENDED:
-        raise RuntimeError(msg("gate_delegate_mode", state.get("mode") or "-", ", ".join(UNATTENDED)))
+    allowed = UNATTENDED if spec.get("mode") else ("bypassPermissions",)
+    if state.get("mode") not in allowed:
+        raise RuntimeError(msg("gate_delegate_mode", state.get("mode") or "-", ", ".join(allowed)))
     ident = executor.get("id") or (learned(Path(executor["log"]), spec["learn"]) if spec.get("learn") and executor else "")
     if resume and not ident:
         raise RuntimeError(msg("gate_delegate_unlearned", executor["log"]) if executor else msg("gate_delegate_resume"))
