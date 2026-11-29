@@ -96,7 +96,7 @@ def sha256(data: bytes) -> str:
 
 
 def git(root: Path, *args: str, check: bool = True, input: str | None = None) -> str:
-    done = subprocess.run(["git", *args], cwd=root, input=input, capture_output=True, text=True, encoding="utf-8")
+    done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=root, input=input, capture_output=True, text=True, encoding="utf-8")
     if check and done.returncode != 0:
         raise Refusal(msg("git_failed", " ".join(args), done.stderr.strip()))
     return done.stdout.strip()
