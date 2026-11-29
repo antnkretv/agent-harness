@@ -487,10 +487,10 @@ def shell_command(script: str, powershell: bool) -> tuple[str, bool]:
 HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1")
 
 
-def without_heredocs(text: str) -> str:
-    kept: list[str] = []
+def heredoc_rows(text: str) -> set[int]:
+    dropped: set[int] = set()
     ends: list[str] = []
-    quote, index, start, arithmetic = "", 0, 0, 0
+    quote, index, arithmetic = "", 0, 0
     while index < len(text):
         char = text[index]
         if quote:
@@ -511,18 +511,23 @@ def without_heredocs(text: str) -> str:
             ends.append(found.group(2))
             index = found.end()
         elif char == "\n" and ends:
-            kept.append(text[start:index + 1])
+            line = text.count("\n", 0, index) + 1
             rows = text[index + 1:].split("\n")
             skipped = 0
             while ends and skipped < len(rows):
                 ends.pop(0) if rows[skipped].strip() == ends[0] else None
                 skipped += 1
             skipped, ends = (0, []) if ends else (skipped, [])
+            dropped |= set(range(line, line + skipped))
             index += 1 + sum(len(row) + 1 for row in rows[:skipped])
-            start = index
         else:
             index += 1
-    return "".join(kept) + text[start:]
+    return dropped
+
+
+def without_heredocs(text: str) -> str:
+    dropped = heredoc_rows(text)
+    return "\n".join(row for number, row in enumerate(text.split("\n")) if number not in dropped)
 
 
 def shell_words(text: str) -> list[str]:

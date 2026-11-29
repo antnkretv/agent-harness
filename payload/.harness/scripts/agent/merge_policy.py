@@ -10,7 +10,7 @@ import time
 
 from ci_common import BACK_PREFIX, CUT_PREFIX, forge, opened_from, processes, release_branches
 from platform_messages import msg
-from session_log import shell_command, shell_segments, without_heredocs
+from session_log import heredoc_rows, shell_command, shell_segments, without_heredocs
 
 SQUASH, MERGE, REBASE, FAST_FORWARD = "squash", "merge", "rebase", "fast-forward"
 LOOKUP_SECONDS = 40
@@ -137,13 +137,15 @@ def segments_refusal(parsed: list[list[str]], cwd: Path, lookup: Lookup, deadlin
 
 def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> str:
     script = shell_command(command, False)[0]
+    rows = script.split("\n")
+    hidden = [rows[number] for number in sorted(heredoc_rows(script)) if MERGE_CALL.search(rows[number])]
+    if hidden:
+        return msg("perms_merge_heredoc", hidden[0].strip())
     try:
         parsed = shell_segments(script, strict=True)
     except ValueError as error:
-        return msg("perms_merge_unparsed", error) if MERGE_CALL.search(without_heredocs(command)) else ""
-    kept = without_heredocs(script).splitlines()
-    hidden = [row for row in script.splitlines() if MERGE_CALL.search(row) and row not in kept]
-    return msg("perms_merge_heredoc", hidden[0].strip()) if hidden else segments_refusal(parsed, cwd, lookup, deadline)
+        return msg("perms_merge_unparsed", error) if MERGE_CALL.search(without_heredocs(script)) else ""
+    return segments_refusal(parsed, cwd, lookup, deadline)
 
 
 def tool_refusal(name: str, inputs: Mapping[str, object], lookup: Lookup, deadline: float) -> str:
