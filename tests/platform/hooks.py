@@ -229,7 +229,8 @@ def check_merge_gate() -> None:
     pulls = {"1": ("feature/probe", base), "2": ("fix/probe", release), "3": (base, release),
              "4": (merge_policy.CUT_PREFIX + "v9.9.9", release), "5": (release, base),
              "6": (merge_policy.BACK_PREFIX + "v9.9.9", base)}
-    wanted = {"1": "squash", "2": "squash", "3": "merge", "4": "merge", "5": "merge", "6": "merge"}
+    task, cut, back = (merge_policy.declared(name) for name in ("merge", "release-merge", "release-back-merge"))
+    wanted = {"1": task, "2": task, "3": cut, "4": cut, "5": back, "6": back}
     method = registry(".harness/messages.env", "perms_merge_method")
     tools = merge_policy.forge.tools
     for number, right in wanted.items():

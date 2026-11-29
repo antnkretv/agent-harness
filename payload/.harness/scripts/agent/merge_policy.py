@@ -7,6 +7,7 @@ import shlex
 import subprocess
 
 from ci_common import BACK_PREFIX, CUT_PREFIX, forge, release_branches
+from manifest import get_records
 from platform_messages import msg
 
 SQUASH, MERGE, REBASE = "squash", "merge", "rebase"
@@ -21,12 +22,17 @@ MERGE_VALUED = {"-m", "-F", "--file", "-s", "--strategy", "-X", "--strategy-opti
 Lookup = Callable[[str], "tuple[str, str] | None"]
 
 
+def declared(process: str) -> str:
+    steps = get_records(f"processes.{process}.steps", [], file="methodology.json")
+    return next((str(step["method"]) for step in steps if step.get("id") == "merge" and step.get("method")), "")
+
+
 def required(head: str, target: str) -> str:
     release, base = release_branches()
     if target == release:
-        return MERGE if head == base or head.startswith(CUT_PREFIX) else SQUASH
+        return declared("release-merge" if head == base or head.startswith(CUT_PREFIX) else "merge")
     if target == base:
-        return MERGE if head == release or head.startswith(BACK_PREFIX) else SQUASH
+        return declared("release-back-merge" if head == release or head.startswith(BACK_PREFIX) else "merge")
     return ""
 
 
