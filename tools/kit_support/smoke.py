@@ -568,8 +568,24 @@ class Smoke:
         done = run([sys.executable, "-c", probe, str(self.kit), str(root)], root)
         self.check(msg("smoke_nx_workspace_root"), done.stdout.strip() == "['front']")
 
+    def failure_texts(self) -> None:
+        """Отказ шага upgrade с выводом на экран называет шаг командой комплекта и отсылает к выводу, а не
+        обрывается двоеточием; verify называет инструмент без версии в kit.json по источнику версии."""
+        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                 "from installer import lifecycle, verify; from installer.resources import Refusal\n"
+                 "try:\n lifecycle.run('ah.py verify', [sys.executable, '-B', str(Path(sys.argv[1]) / 'ah.py'), 'verify', '--bogus'], "
+                 "Path.cwd(), show=True)\nexcept Refusal as error:\n print(error)\n"
+                 "kit = {'dependencies': [{'name': 'nope', 'need': 'required', 'source': 'global.json решения', "
+                 "'probe': ['harness-smoke-nope', '--version']}]}\n"
+                 "print(verify.tools(kit, {})[0].text)")
+        lines = run([sys.executable, "-c", probe, str(self.kit)], self.work).stdout.strip().splitlines()
+        self.check(msg("smoke_failure_texts"),
+                   lines[-2:] == [kit_msg("upgrade_step_failed", "ah.py verify", kit_msg("upgrade_step_above")),
+                                  kit_msg("verify_tool_source", "nope", "global.json решения")])
+
     def violations(self) -> None:
         self.nx_workspace_root()
+        self.failure_texts()
         self.line_endings()
         self.push_line_endings()
         self.unquoted_paths()

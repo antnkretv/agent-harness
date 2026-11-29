@@ -203,6 +203,7 @@ class Requirement:
     level: str
     purpose: str = ""
     detail: str = ""
+    source: str = ""
 
 
 def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, local: bool = True) -> list[Requirement]:
@@ -242,7 +243,8 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             level = "warning"
         else:
             level = "ok"
-        rows.append(Requirement(item["name"], need, expected, version or "-", level, item.get("purpose", "")))
+        rows.append(Requirement(item["name"], need, expected, version or "-", level, item.get("purpose", ""),
+                                source=item.get("source", "")))
     return rows
 
 
@@ -250,8 +252,9 @@ def tools(kit: dict, project: dict) -> list[Finding]:
     found = []
     for row in requirements(kit, project, False, local=False):
         if row.level in ("error", "warning"):
-            text = msg("verify_tool", row.name, row.expected) if row.found == "-" else \
-                msg("verify_tool_version", row.name, row.expected, row.found)
+            text = msg("verify_tool_version", row.name, row.expected, row.found) if row.found != "-" else \
+                msg("verify_tool_source", row.name, row.source) if row.expected == "-" and row.source else \
+                msg("verify_tool", row.name, row.expected)
             found.append(Finding(row.level, text))
     return found
 
