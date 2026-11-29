@@ -585,7 +585,8 @@ class Smoke:
 
     def upgrade_leftover(self) -> None:
         """Рабочая копия обновления на сборке другой, чем запущенный комплект (прерванный upgrade с другой целью):
-        список правок строит status этой сборки из кеша, а без нее в кеше upgrade называет это и не отказывает."""
+        комплект с другим деревом строит список правок status сборки проекта из кеша, а без нее в кеше upgrade
+        называет это и не отказывает."""
         work = self.work / "upgrade-leftover"
         (work / LOCK).parent.mkdir(parents=True, exist_ok=True)
         (work / LOCK).write_text(json.dumps({"kit": {"version": "0", "tree": "0" * 64}}), encoding="utf-8")
@@ -595,7 +596,8 @@ class Smoke:
                    env={"AGENT_HARNESS_CACHE": str(work / "cache")})
         self.check(msg("smoke_upgrade_leftover"), done.stdout.strip() == kit_msg("upgrade_overwrites_unknown", "0" * 12))
         summary = kit_msg("status_summary", self.read_json(LOCK)["kit"]["version"], "\0", "\0").split("\0")[0]
-        lines = run([sys.executable, "-c", probe, str(self.kit), str(self.repo)], self.repo).stdout.strip().splitlines()
+        other = variant(self.kit, self.work / "leftover", following(self.kit), lambda text: text + "\nsmoke-leftover\n")
+        lines = run([sys.executable, "-c", probe, str(other), str(self.repo)], self.repo).stdout.strip().splitlines()
         self.check(msg("smoke_upgrade_cached_status"), bool(lines) and lines[-1].startswith(summary))
 
     def violations(self) -> None:
