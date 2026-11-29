@@ -24,6 +24,9 @@ runs:
     - shell: bash
       working-directory: ${{ steps.solution.outputs.dir }}
       run: |
-        test "$(dotnet --version)" = "$(jq -r .sdk.version global.json)"
+        selected="$(dotnet --version)"
+        case "$(jq -r '.sdk.rollForward // "patch"' global.json)" in
+          disable|patch) test "$selected" = "$(jq -r .sdk.version global.json)" ;;
+        esac
         dotnet --info
         dotnet --list-runtimes
