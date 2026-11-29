@@ -110,7 +110,17 @@ def closed(root: Path, session: str) -> dict:
     return state if state.get("done") else {}
 
 
-def close(root: Path, state: dict) -> None:
+def delegating(agent: str) -> bool:
+    from agent_provider import KINDS
+
+    return bool(KINDS.get(agent_kind(agent), {}).get("session"))
+
+
+def close(root: Path, state: dict, merged: bool = False) -> None:
+    if not delegating(state.get("agent", "")):
+        if merged:
+            forget(root, state["session"])
+        return
     with locked(state_file(root, state["session"]).with_suffix(".lock")):
         current = read_json(state_file(root, state["session"]), {}) or state
         save(root, {**current, "done": now()})
@@ -1247,8 +1257,6 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
         raise RuntimeError(msg("gate_delegate_body", path))
     name = agent_kind(state.get("agent", ""))
     kind, executor = KINDS[name], state.get("executor", {})
-    if not kind.get("session"):
-        raise RuntimeError(msg("gate_delegate_agent", name))
     if alive(executor.get("pid", 0)):
         raise RuntimeError(msg("gate_delegate_busy", executor["pid"], executor.get("log", "-")))
     if name == "claude-code" and state.get("mode") not in UNATTENDED:
@@ -1284,7 +1292,7 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
     step = evaluate(root, state)
     key = key_of(step)
     if step.terminal and step.id == "done" and state.get("reported") == key:
-        close(root, state)
+        close(root, state, merged=True)
         return ""
     reply = []
 
