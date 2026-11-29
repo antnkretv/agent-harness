@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 msg_file="$1"
+[ ! -s "$msg_file" ] || [ -z "$(tail -c 1 "$msg_file")" ] || printf '\n' >> "$msg_file"
 
 root="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
 
