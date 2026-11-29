@@ -6,11 +6,14 @@ import re
 import shlex
 import subprocess
 
-from ci_common import BACK_PREFIX, CUT_PREFIX, forge, release_branches
+import threading
+
+from ci_common import BACK_PREFIX, CUT_PREFIX, forge, opened_from, release_branches
 from manifest import get_records
 from platform_messages import msg
 
-SQUASH, MERGE, REBASE = "squash", "merge", "rebase"
+SQUASH, MERGE, REBASE, FAST_FORWARD = "squash", "merge", "rebase", "fast-forward"
+LOOKUP_SECONDS = 40
 CLI = {"gh": ("pr", {"--squash": SQUASH, "-s": SQUASH, "--merge": MERGE, "-m": MERGE, "--rebase": REBASE, "-r": REBASE},
               {"--subject", "-t", "--body", "-b", "--body-file", "-F", "--author-email", "-A", "--match-head-commit",
                "--repo", "-R"}),
@@ -37,18 +40,14 @@ def required(head: str, target: str) -> str:
 
 
 def verdict(head: str, target: str, method: str) -> str:
-    wanted = required(head, target)
+    wanted = required(head, target) if head != target else ""
     if not wanted or method == wanted:
         return ""
     return msg("perms_merge_method", head, target, wanted, method or msg("perms_merge_method_none"))
 
 
 def change_lookup(reference: str) -> tuple[str, str] | None:
-    number = int(reference) if reference.isdigit() else 0
-    if not number and reference:
-        found = forge.open_changes(reference)
-        number = found[0] if found else 0
-    change = forge.change(number) if number else None
+    change = forge.change(int(reference)) if reference.isdigit() else opened_from(reference) if reference else None
     return (change.head, change.base) if change else None
 
 
@@ -77,10 +76,22 @@ def segments(command: str) -> list[list[str]]:
 
 
 def looked_up(reference: str, lookup: Lookup, method: str) -> str:
-    try:
-        found = lookup(reference)
-    except Exception as error:
-        return msg("perms_merge_unknown", reference or "-", error)
+    result: dict[str, object] = {}
+
+    def read() -> None:
+        try:
+            result["found"] = lookup(reference)
+        except Exception as error:
+            result["error"] = error
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    reader.join(LOOKUP_SECONDS)
+    if reader.is_alive():
+        return msg("perms_merge_unknown", reference or "-", msg("perms_merge_slow", LOOKUP_SECONDS))
+    if "error" in result:
+        return msg("perms_merge_unknown", reference or "-", result["error"])
+    found = result.get("found")
     return verdict(*found, method) if found else msg("perms_merge_unknown", reference or "-", msg("perms_merge_no_change"))
 
 
@@ -110,15 +121,17 @@ def git_merge(words: list[str], cwd: Path) -> str:
             sources.append(word)
     if not sources or {"--abort", "--continue", "--quit"} & set(words):
         return ""
-    method = SQUASH if "--squash" in words else REBASE if "--ff-only" in words else MERGE
+    method = SQUASH if "--squash" in words else FAST_FORWARD if "--ff-only" in words else MERGE
     return verdict(re.sub(r"^(?:refs/remotes/)?origin/", "", sources[0]), current_branch(cwd), method)
 
 
-def subcommand(words: list[str]) -> tuple[str, list[str]]:
+def subcommand(words: list[str], cwd: Path) -> tuple[str, list[str], Path]:
     index = 1
     while index < len(words) and words[index].startswith("-"):
+        if words[index] == "-C" and index + 1 < len(words):
+            cwd = cwd / Path(words[index + 1]).expanduser()
         index += 2 if words[index] in GIT_VALUED else 1
-    return (words[index], words[index + 1:]) if index < len(words) else ("", [])
+    return (words[index], words[index + 1:], cwd) if index < len(words) else ("", [], cwd)
 
 
 def shell_refusal(command: str, cwd: Path, lookup: Lookup) -> str:
@@ -127,10 +140,13 @@ def shell_refusal(command: str, cwd: Path, lookup: Lookup) -> str:
             words = words[1:]
         name = Path(words[0]).name if words else ""
         found = ""
-        if name in CLI and words[1:3] == [CLI[name][0], "merge"]:
+        if name == "cd" and len(words) > 1:
+            cwd = cwd / Path(words[1]).expanduser()
+        elif name in CLI and words[1:3] == [CLI[name][0], "merge"]:
             found = cli_merge(name, words[3:], cwd, lookup)
-        elif name == "git" and subcommand(words)[0] == "merge":
-            found = git_merge(subcommand(words)[1], cwd)
+        elif name == "git" and subcommand(words, cwd)[0] == "merge":
+            _, rest, where = subcommand(words, cwd)
+            found = git_merge(rest, where)
         if found:
             return found
     return ""

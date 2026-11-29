@@ -252,10 +252,14 @@ def check_merge_gate() -> None:
         return
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         repo = Path(work)
-        for command in (["init", "-q", "-b", base], ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid",
-                                                    "commit", "-q", "--allow-empty", "-m", "chore: probe"]):
-            run(["git", *command], cwd=repo, env=probe_env())
+        for folder, branch in ((repo, base), (repo / "task", "feature/probe")):
+            folder.mkdir(exist_ok=True)
+            for command in (["init", "-q", "-b", branch], ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid",
+                                                          "commit", "-q", "--allow-empty", "-m", "chore: probe"]):
+                run(["git", *command], cwd=folder, env=probe_env())
         for command, refused in (("git merge feature/probe", True), ("git merge --squash feature/probe", False),
+                                 ("git -C task merge origin/" + base, False), ("cd task && git merge " + base, False),
+                                 ("git merge --ff-only origin/" + base, False),
                                  ("git -C . merge --squash origin/" + release, True),
                                  ("git merge --no-ff -m 'chore: sync' origin/" + release, False)):
             payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(repo)}

@@ -321,8 +321,8 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 | Расширение | Что ставит |
 | --- | --- |
-| `agents/claude-code` | `CLAUDE.md`, `.claude/` и правила `.agents/rules/`: настройки, хук старта сессии; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/harness-*.md` на `.agents/` - [ссылки агентов](environment.md#ссылки-агентов) |
-| `agents/codex` | `.codex/`: агент упрощения, хуки; общие запреты команд в `rules/harness.rules`. Скиллы Codex читает из `.agents/skills` сам |
+| `agents/claude-code` | `CLAUDE.md`, `.claude/` и правила `.agents/rules/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/harness-*.md` на `.agents/` - [ссылки агентов](environment.md#ссылки-агентов) |
+| `agents/codex` | `.codex/`: агент упрощения, хуки, в том числе хук запретов `agent-deny.py`; общие запреты команд в `rules/harness.rules`. Скиллы Codex читает из `.agents/skills` сам |
 | `agents/cursor` | `.cursor/` и правила `.agents/rules/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/harness-*.mdc` на `.agents/rules/` - [ссылки агентов](environment.md#ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` с отказом при сбое. Скиллы Cursor читает из `.agents/skills` сам |
 
 | Настройка | Вид | Форма | Что задает |
