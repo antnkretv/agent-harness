@@ -304,7 +304,6 @@ APP_FACTS = frozenset({"path", "stack", "doc", "skill"})
 
 
 def workspace_mask(mask: str) -> re.Pattern:
-    """Маска workspaces npm по сегментам пути: `*` не переходит через `/`, `**` - любая глубина."""
     parts = re.split(r"(\*\*/?|\*|\?)", mask.strip("/"))
     pattern = "".join(".*" if part.startswith("**") else "[^/]*" if part == "*" else "[^/]" if part == "?"
                       else re.escape(part) for part in parts)
@@ -312,8 +311,6 @@ def workspace_mask(mask: str) -> re.Pattern:
 
 
 def workspace_groups(tree, packages: list[str]) -> list[str]:
-    """Nx в корне рядом с workspaces корневого package.json: приложения - участники рабочего пространства,
-    внутри которых лежат другие участники. Нет таких - пусто, и приложением остается корень Nx."""
     workspaces = tree.package("package.json").get("workspaces") if "package.json" in packages else None
     if isinstance(workspaces, dict):
         workspaces = workspaces.get("packages")
