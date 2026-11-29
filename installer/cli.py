@@ -78,7 +78,7 @@ def arguments() -> argparse.Namespace:
     applied.set_defaults(handler=apply)
     commands.add_parser("install", help="поставить файлы комплекта версии из lock.json в рабочую копию").set_defaults(handler=install)
     verified = commands.add_parser("verify", help="приемка установки")
-    verified.add_argument("--no-gates", action="store_true", help="без гейтов дерева и проб: этапы 1 и 2 установки")
+    verified.add_argument("--no-gates", action="store_true", help="без гейтов дерева и проб: приемка самой установки")
     verified.add_argument("--no-probes", action="store_true", help="без отрицательных проб гейтов")
     verified.set_defaults(handler=verify)
     commands.add_parser("status", help="файлы и блоки комплекта, разошедшиеся с версией комплекта: apply их перезапишет").set_defaults(handler=status)

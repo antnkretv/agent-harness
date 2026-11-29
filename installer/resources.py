@@ -486,7 +486,6 @@ SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 GUIDE_TEMPLATES = "templates"
 SHAPES = {"fullstack": SIDES, "backend": ("backend",), "frontend": ("frontend",)}
 OFF, NONE, ON = "off", "none", "on"
-EVIDENCE_MAX = 4
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
 APP_FIELDS = ("path", "side", "stack", "check", "entries", "configs", "architectureWaiver", "doc", "skill")

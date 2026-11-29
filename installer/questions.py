@@ -12,7 +12,7 @@ from .catalog import (
     listed_names,
     setting_problems,
 )
-from .resources import EVIDENCE_MAX, NONE, OFF, ON, Refusal, SIDES, msg
+from .resources import NONE, OFF, ON, Refusal, SIDES, msg
 
 
 class Pending(Exception):
@@ -56,10 +56,6 @@ def value_text(value) -> str:
 
 def option(value: str, label: str, description: str = "") -> dict:
     return {"value": value, "label": label, "description": description}
-
-
-def evidence_text(lines: list[str]) -> str:
-    return "; ".join(lines[:EVIDENCE_MAX]) + ("; ..." if len(lines) > EVIDENCE_MAX else "")
 
 
 def listed(raw) -> list:
@@ -134,7 +130,6 @@ class Session:
         self.reopened = reopened if reopened is not None else {}
         self.seen: set[str] = set()
         self.decided: dict = {}
-        self.answered: list[dict] = []
         self.batch: dict[str, list[tuple[Question, object]]] = {group: [] for group in SUMMARIES}
         self.single: Question | None = None
 

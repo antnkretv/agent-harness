@@ -265,7 +265,7 @@ def entries_parser(roles: tuple[str, ...]):
 def app_entries(s: Session, modules: dict) -> list[dict]:
     paths = enabled({"modules": modules})
     known = sorted({key.split(".")[1] for key in s.answers if key.startswith("apps.") and key.count(".") >= 2})
-    if not known and not any(path.startswith(f"{side}/") for path in paths for side in SIDES):
+    if not known and not any(side in paths for side in SIDES):
         return []
 
     def chosen(raw) -> list[str]:
@@ -533,7 +533,7 @@ def reopen_all(answers: dict, reopened: dict) -> None:
             reopened[key] = entry.get("value", entry.get("raw"))
 
 
-def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple[Question | None, list[str], list[dict]]:
+def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple[Question | None, list[str]]:
     given = dict(given or {})
     catalog = load_catalog()
     state = read_answers(root)
@@ -584,4 +584,4 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
         reopened.clear()
     state["alone"] = sorted(alone & set(reopened))
     write_answers(root, state)
-    return pending, problems, session.answered
+    return pending, problems
