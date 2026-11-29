@@ -6,12 +6,14 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from pathlib import Path
 
 if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import text_templates  # noqa: E402
 from ci_common import forge, opened_from  # noqa: E402
+from task_workspace import Workspace  # noqa: E402
 
 
 def main() -> int:
@@ -19,13 +21,17 @@ def main() -> int:
     for option in ("--head", "--base", "--title", "--previous", "--version", "--sha", "--files"):
         parser.add_argument(option, required=True)
     args = parser.parse_args()
-    opened = opened_from(args.head)
-    if opened is not None:
-        print(opened.url)
-        return 0
-    body = text_templates.render("change/kit-upgrade", {"PreviousVersion": args.previous, "KitVersion": args.version,
-                                                         "ArchiveSha": args.sha, "FileCount": args.files})
-    print(forge.open_change(args.head, args.base, args.title, body, True).url)
+    change = opened_from(args.head)
+    if change is None:
+        body = text_templates.render("change/kit-upgrade", {"PreviousVersion": args.previous, "KitVersion": args.version,
+                                                             "ArchiveSha": args.sha, "FileCount": args.files})
+        change = forge.open_change(args.head, args.base, args.title, body, True)
+    try:
+        Workspace(Path.cwd()).bind(change.number)
+    except RuntimeError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(change.url)
     return 0
 
 
