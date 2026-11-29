@@ -572,8 +572,11 @@ def check_rules() -> list[str]:
             link = posixpath.dirname(path) == directory and posixpath.basename(path).startswith(agent_links.PREFIX)
             if path.endswith((".md", ".mdc")) and not link:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))
-    problems += [msg("docs_rule_nested", path, agent_links.RULES) for path in own_files(agent_links.RULES)
-                 if posixpath.dirname(path) != agent_links.RULES and path.endswith((".md", ".mdc"))]
+    for path in own_files(agent_links.RULES):
+        if path.endswith(".mdc"):
+            problems.append(msg("docs_rule_cursor_format", path, agent_links.RULES))
+        elif posixpath.dirname(path) != agent_links.RULES and path.endswith(".md"):
+            problems.append(msg("docs_rule_nested", path, agent_links.RULES))
     root = os.path.join(ROOT, agent_links.RULES)
     for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         path = f"{agent_links.RULES}/{name}"

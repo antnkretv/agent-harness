@@ -562,6 +562,9 @@ class Smoke:
         self.write(".agents/rules/team/legacy.md", "# smoke\n")
         self.expect(msg("smoke_nested_agents_rule"), docs, -1, reason=".agents/rules/team/legacy.md")
         self.restore()
+        self.write(".agents/rules/legacy.mdc", "# smoke\n")
+        self.expect(msg("smoke_cursor_agents_rule"), docs, -1, reason=".agents/rules/legacy.mdc")
+        self.restore()
         gate = ".harness/scripts/check/check-adr-refs.py"
         (self.repo / gate).unlink()
         self.expect(msg("smoke_missing_gate"), self.harness("verify", "--no-gates"), -1, reason=gate)
