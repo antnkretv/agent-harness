@@ -154,6 +154,10 @@ PR, открытого вне конвейера, записывает `git conf
 - Изменение принятой архитектурной границы оформляется правкой действующего ADR.
 - Исполнитель и способ передачи мержа находятся в `processes.merge.steps`; параметры
   выбранной композиции печатает `pipeline-run.py plan <имя>`.
+- Способ мержа задает направление: задача в `{{git.baseBranch}}` и хотфикс в `{{git.releaseBranch}}` вливаются только
+  squash, выпуск `{{git.baseBranch}}` или `release/*` в `{{git.releaseBranch}}` и обратное слияние `{{git.releaseBranch}}` или
+  `back-merge/*` в `{{git.baseBranch}}` - только merge-коммитом. Другой способ хук запретов агента отклоняет и вне
+  конвейера: инструмент мержа площадки, `gh pr merge`, `glab mr merge` и `git merge` в базовую ветку.
 
 Критерии code review задает [`.harness/REVIEW.md`](REVIEW.md), устройство CI и кругов ревью -
 [`.harness/docs/ci-cd.md`](docs/ci-cd.md). Исполняемый состав проверок находится в

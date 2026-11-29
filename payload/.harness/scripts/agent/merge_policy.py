@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from pathlib import Path
+import re
+import shlex
+import subprocess
+
+from ci_common import BACK_PREFIX, CUT_PREFIX, forge, release_branches
+from platform_messages import msg
+
+SQUASH, MERGE, REBASE = "squash", "merge", "rebase"
+CLI = {"gh": ("pr", {"--squash": SQUASH, "-s": SQUASH, "--merge": MERGE, "-m": MERGE, "--rebase": REBASE, "-r": REBASE},
+              {"--subject", "-t", "--body", "-b", "--body-file", "-F", "--author-email", "-A", "--match-head-commit",
+               "--repo", "-R"}),
+       "glab": ("mr", {"--squash": SQUASH, "-s": SQUASH, "--rebase": REBASE, "-r": REBASE},
+                {"--message", "-m", "--squash-message", "--sha", "--repo", "-R"})}
+GIT_VALUED = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+MERGE_VALUED = {"-m", "-F", "--file", "-s", "--strategy", "-X", "--strategy-option", "--into-name", "--cleanup"}
+
+Lookup = Callable[[str], "tuple[str, str] | None"]
+
+
+def required(head: str, target: str) -> str:
+    release, base = release_branches()
+    if target == release:
+        return MERGE if head == base or head.startswith(CUT_PREFIX) else SQUASH
+    if target == base:
+        return MERGE if head == release or head.startswith(BACK_PREFIX) else SQUASH
+    return ""
+
+
+def verdict(head: str, target: str, method: str) -> str:
+    wanted = required(head, target)
+    if not wanted or method == wanted:
+        return ""
+    return msg("perms_merge_method", head, target, wanted, method or msg("perms_merge_method_none"))
+
+
+def change_lookup(reference: str) -> tuple[str, str] | None:
+    number = int(reference) if reference.isdigit() else 0
+    if not number and reference:
+        found = forge.open_changes(reference)
+        number = found[0] if found else 0
+    change = forge.change(number) if number else None
+    return (change.head, change.base) if change else None
+
+
+def current_branch(cwd: Path) -> str:
+    done = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True,
+                          encoding="utf-8", check=False)
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def segments(command: str) -> list[list[str]]:
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        words = list(lexer)
+    except ValueError:
+        words = command.split()
+    found, current = [], []
+    for word in [*words, ";"]:
+        if set(word) <= set("();&|"):
+            found += [current] if current else []
+            current = []
+        else:
+            current.append(word)
+    return found
+
+
+def looked_up(reference: str, lookup: Lookup, method: str) -> str:
+    try:
+        found = lookup(reference)
+    except Exception as error:
+        return msg("perms_merge_unknown", reference or "-", error)
+    return verdict(*found, method) if found else msg("perms_merge_unknown", reference or "-", msg("perms_merge_no_change"))
+
+
+def cli_merge(tool: str, words: list[str], cwd: Path, lookup: Lookup) -> str:
+    _, flags, valued = CLI[tool]
+    method, reference, skip = MERGE if tool == "glab" else "", "", False
+    for word in words:
+        if skip:
+            skip = False
+        elif word in flags:
+            method = flags[word]
+        elif word.split("=", 1)[0] in valued:
+            skip = "=" not in word
+        elif not word.startswith("-") and not reference:
+            reference = word.rstrip("/").rsplit("/", 1)[-1] if "://" in word else word
+    return looked_up(reference or current_branch(cwd), lookup, method)
+
+
+def git_merge(words: list[str], cwd: Path) -> str:
+    sources, skip = [], False
+    for word in words:
+        if skip:
+            skip = False
+        elif word in MERGE_VALUED:
+            skip = True
+        elif not word.startswith("-"):
+            sources.append(word)
+    if not sources or {"--abort", "--continue", "--quit"} & set(words):
+        return ""
+    method = SQUASH if "--squash" in words else REBASE if "--ff-only" in words else MERGE
+    return verdict(re.sub(r"^(?:refs/remotes/)?origin/", "", sources[0]), current_branch(cwd), method)
+
+
+def subcommand(words: list[str]) -> tuple[str, list[str]]:
+    index = 1
+    while index < len(words) and words[index].startswith("-"):
+        index += 2 if words[index] in GIT_VALUED else 1
+    return (words[index], words[index + 1:]) if index < len(words) else ("", [])
+
+
+def shell_refusal(command: str, cwd: Path, lookup: Lookup) -> str:
+    for words in segments(command):
+        while words and re.fullmatch(r"\w+=.*", words[0]):
+            words = words[1:]
+        name = Path(words[0]).name if words else ""
+        found = ""
+        if name in CLI and words[1:3] == [CLI[name][0], "merge"]:
+            found = cli_merge(name, words[3:], cwd, lookup)
+        elif name == "git" and subcommand(words)[0] == "merge":
+            found = git_merge(subcommand(words)[1], cwd)
+        if found:
+            return found
+    return ""
+
+
+def tool_refusal(name: str, inputs: Mapping[str, object], lookup: Lookup) -> str:
+    tools = forge.tools
+    merge = tools.merge if tools else None
+    if not merge or name != re.sub(r"[^a-z]", "", (tools.prefix + merge.action).lower()) \
+            or tools.foreign(inputs, forge.repo()):
+        return ""
+    return looked_up(str(inputs.get(merge.number) or ""), lookup, str(inputs.get(merge.method) or merge.default))
+
+
+def refusal(name: str, inputs: Mapping[str, object], cwd: Path, shell: bool, lookup: Lookup = change_lookup) -> str:
+    if shell:
+        return shell_refusal(str(inputs.get("command") or ""), cwd, lookup)
+    return tool_refusal(name, inputs, lookup)

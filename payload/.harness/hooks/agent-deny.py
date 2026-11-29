@@ -19,6 +19,13 @@ def declared() -> list[str]:
     return declared_denies(get_records("policies.permissions.deny", [], file="methodology.json"))
 
 
+def merge_refusal(payload: dict, name: str, inputs: dict) -> str:
+    sys.path[:0] = [str(ROOT / ".harness" / "scripts")]
+    import script_paths  # noqa: F401
+    import merge_policy
+    return merge_policy.refusal(name, inputs, Path(str(payload.get("cwd") or ROOT)), name in agent_hook.SHELLS)
+
+
 def main() -> int:
     agent, spec = (sys.argv[1:3] + ["", ""])[:2]
     payload: object = {}
@@ -35,7 +42,7 @@ def main() -> int:
         if name in agent_hook.SHELLS and not isinstance(inputs.get("command"), str):
             raise ValueError(msg("perms_shell_missing"))
         entry = agent_hook.refused(entries, name, inputs)
-        reason = msg("perms_required_deny", entry) if entry else ""
+        reason = msg("perms_required_deny", entry) if entry else merge_refusal(payload, name, inputs)
     except Exception as error:
         reason = str(error) or type(error).__name__
     try:

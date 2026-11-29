@@ -2180,6 +2180,10 @@
       "role": "managed",
       "extend": ".harness/project/messages.env"
     },
+    ".harness/scripts/agent/merge_policy.py": {
+      "module": "core",
+      "role": "managed"
+    },
     ".harness/scripts/agent/permission_policy.py": {
       "module": "core",
       "role": "managed"

@@ -219,6 +219,50 @@ def check_close_gate() -> None:
                 fail(f"{agent}: agent gate refused an allowed call: {payload}")
 
 
+def check_merge_gate() -> None:
+    """Способ мержа по направлению: отказ на неверный способ у инструмента площадки, CLI и git merge в каждом направлении."""
+    sys.path.insert(0, str(ROOT / ".harness" / "scripts"))
+    import script_paths  # noqa: F401
+    import merge_policy
+
+    release, base = merge_policy.release_branches()
+    pulls = {"1": ("feature/probe", base), "2": ("fix/probe", release), "3": (base, release),
+             "4": (merge_policy.CUT_PREFIX + "v9.9.9", release), "5": (release, base),
+             "6": (merge_policy.BACK_PREFIX + "v9.9.9", base)}
+    wanted = {"1": "squash", "2": "squash", "3": "merge", "4": "merge", "5": "merge", "6": "merge"}
+    method = registry(".harness/messages.env", "perms_merge_method")
+    tools = merge_policy.forge.tools
+    for number, right in wanted.items():
+        wrong = "merge" if right == "squash" else "squash"
+        calls = [("bash", {"command": f"gh pr merge {number} --{method_word}"}) for method_word in (wrong, right)]
+        if tools and tools.merge:
+            name = re.sub(r"[^a-z]", "", (tools.prefix + tools.merge.action).lower())
+            calls += [(name, {tools.merge.number: int(number), tools.merge.method: value}) for value in (wrong, right)]
+        for index, (name, inputs) in enumerate(calls):
+            found = merge_policy.refusal(name, inputs, ROOT, name == "bash", pulls.get)
+            if index % 2 == 0 and not method.fullmatch(found):
+                fail(f"merge gate must refuse {wrong} for {pulls[number][0]} -> {pulls[number][1]}: {name} {inputs}")
+            if index % 2 and found:
+                fail(f"merge gate must allow {right} for {pulls[number][0]} -> {pulls[number][1]}: {found}")
+    if merge_policy.refusal("bash", {"command": "gh pr merge 1"}, ROOT, True, pulls.get) == "":
+        fail("merge gate must refuse gh pr merge without an explicit method into the base branch")
+    if not shutil.which("git"):
+        print("SKIP merge gate git merge: git is unavailable")
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+        repo = Path(work)
+        for command in (["init", "-q", "-b", base], ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid",
+                                                    "commit", "-q", "--allow-empty", "-m", "chore: probe"]):
+            run(["git", *command], cwd=repo, env=probe_env())
+        for command, refused in (("git merge feature/probe", True), ("git merge --squash feature/probe", False),
+                                 ("git -C . merge --squash origin/" + release, True),
+                                 ("git merge --no-ff -m 'chore: sync' origin/" + release, False)):
+            payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(repo)}
+            code, stdout, stderr = run_python(".harness/hooks/agent-deny.py", json.dumps(payload), "claude")
+            if code or ('"deny"' in stdout) != refused or refused and "perms_merge" in stdout:
+                fail(f"agent-deny on {command!r} in {base} must {'refuse' if refused else 'allow'}: {stdout or stderr}")
+
+
 def check_findings_gate() -> None:
     """Отсрочка находки: отказ на объявлении, пропуск на цитате и на оговорке."""
     shared = SHARED_LINT
@@ -706,6 +750,7 @@ def main() -> int:
         check_text_lint()
         check_findings_gate()
         check_close_gate()
+        check_merge_gate()
         check_marker_gate()
         check_session_gate()
         check_hook_faults()
