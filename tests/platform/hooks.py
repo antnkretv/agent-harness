@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -247,6 +248,13 @@ def check_merge_gate() -> None:
                 fail(f"merge gate must allow {right} for {pulls[number][0]} -> {pulls[number][1]}: {found}")
     if merge_policy.refusal("bash", {"command": "gh pr merge 1"}, ROOT, True, pulls.get) == "":
         fail("merge gate must refuse gh pr merge without an explicit method into the base branch")
+    def slow(reference: str) -> tuple[str, str] | None:
+        time.sleep(0.4)
+        return pulls.get(reference)
+
+    both = f"gh pr merge 1 --{wanted['1']} && gh pr merge 3 --{wanted['3']}"
+    if not merge_policy.refusal("bash", {"command": both}, ROOT, True, slow, seconds=0.6):
+        fail("merge gate must refuse once one deadline for the whole hook call is spent")
     if not shutil.which("git"):
         print("SKIP merge gate git merge: git is unavailable")
         return

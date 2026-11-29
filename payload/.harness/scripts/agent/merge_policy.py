@@ -7,9 +7,9 @@ import shlex
 import subprocess
 
 import threading
+import time
 
-from ci_common import BACK_PREFIX, CUT_PREFIX, forge, opened_from, release_branches
-from manifest import get_records
+from ci_common import BACK_PREFIX, CUT_PREFIX, forge, opened_from, processes, release_branches
 from platform_messages import msg
 
 SQUASH, MERGE, REBASE, FAST_FORWARD = "squash", "merge", "rebase", "fast-forward"
@@ -26,7 +26,7 @@ Lookup = Callable[[str], "tuple[str, str] | None"]
 
 
 def declared(process: str) -> str:
-    steps = get_records(f"processes.{process}.steps", [], file="methodology.json")
+    steps = processes().get(process, {}).get("steps", [])
     return next((str(step["method"]) for step in steps if step.get("id") == "merge" and step.get("method")), "")
 
 
@@ -75,7 +75,7 @@ def segments(command: str) -> list[list[str]]:
     return found
 
 
-def looked_up(reference: str, lookup: Lookup, method: str) -> str:
+def looked_up(reference: str, lookup: Lookup, method: str, deadline: float) -> str:
     result: dict[str, object] = {}
 
     def read() -> None:
@@ -86,7 +86,7 @@ def looked_up(reference: str, lookup: Lookup, method: str) -> str:
 
     reader = threading.Thread(target=read, daemon=True)
     reader.start()
-    reader.join(LOOKUP_SECONDS)
+    reader.join(max(0.0, deadline - time.monotonic()))
     if reader.is_alive():
         return msg("perms_merge_unknown", reference or "-", msg("perms_merge_slow", LOOKUP_SECONDS))
     if "error" in result:
@@ -95,7 +95,7 @@ def looked_up(reference: str, lookup: Lookup, method: str) -> str:
     return verdict(*found, method) if found else msg("perms_merge_unknown", reference or "-", msg("perms_merge_no_change"))
 
 
-def cli_merge(tool: str, words: list[str], cwd: Path, lookup: Lookup) -> str:
+def cli_merge(tool: str, words: list[str], cwd: Path, lookup: Lookup, deadline: float) -> str:
     _, flags, valued = CLI[tool]
     method, reference, skip = MERGE if tool == "glab" else "", "", False
     for word in words:
@@ -107,7 +107,7 @@ def cli_merge(tool: str, words: list[str], cwd: Path, lookup: Lookup) -> str:
             skip = "=" not in word
         elif not word.startswith("-") and not reference:
             reference = word.rstrip("/").rsplit("/", 1)[-1] if "://" in word else word
-    return looked_up(reference or current_branch(cwd), lookup, method)
+    return looked_up(reference or current_branch(cwd), lookup, method, deadline)
 
 
 def git_merge(words: list[str], cwd: Path) -> str:
@@ -134,7 +134,7 @@ def subcommand(words: list[str], cwd: Path) -> tuple[str, list[str], Path]:
     return (words[index], words[index + 1:], cwd) if index < len(words) else ("", [], cwd)
 
 
-def shell_refusal(command: str, cwd: Path, lookup: Lookup) -> str:
+def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> str:
     for words in segments(command):
         while words and re.fullmatch(r"\w+=.*", words[0]):
             words = words[1:]
@@ -143,7 +143,7 @@ def shell_refusal(command: str, cwd: Path, lookup: Lookup) -> str:
         if name == "cd" and len(words) > 1:
             cwd = cwd / Path(words[1]).expanduser()
         elif name in CLI and words[1:3] == [CLI[name][0], "merge"]:
-            found = cli_merge(name, words[3:], cwd, lookup)
+            found = cli_merge(name, words[3:], cwd, lookup, deadline)
         elif name == "git" and subcommand(words, cwd)[0] == "merge":
             _, rest, where = subcommand(words, cwd)
             found = git_merge(rest, where)
@@ -152,16 +152,19 @@ def shell_refusal(command: str, cwd: Path, lookup: Lookup) -> str:
     return ""
 
 
-def tool_refusal(name: str, inputs: Mapping[str, object], lookup: Lookup) -> str:
+def tool_refusal(name: str, inputs: Mapping[str, object], lookup: Lookup, deadline: float) -> str:
     tools = forge.tools
     merge = tools.merge if tools else None
     if not merge or name != re.sub(r"[^a-z]", "", (tools.prefix + merge.action).lower()) \
             or tools.foreign(inputs, forge.repo()):
         return ""
-    return looked_up(str(inputs.get(merge.number) or ""), lookup, str(inputs.get(merge.method) or merge.default))
+    return looked_up(str(inputs.get(merge.number) or ""), lookup, str(inputs.get(merge.method) or merge.default),
+                     deadline)
 
 
-def refusal(name: str, inputs: Mapping[str, object], cwd: Path, shell: bool, lookup: Lookup = change_lookup) -> str:
+def refusal(name: str, inputs: Mapping[str, object], cwd: Path, shell: bool, lookup: Lookup = change_lookup,
+            seconds: float = LOOKUP_SECONDS) -> str:
+    deadline = time.monotonic() + seconds
     if shell:
-        return shell_refusal(str(inputs.get("command") or ""), cwd, lookup)
-    return tool_refusal(name, inputs, lookup)
+        return shell_refusal(str(inputs.get("command") or ""), cwd, lookup, deadline)
+    return tool_refusal(name, inputs, lookup, deadline)

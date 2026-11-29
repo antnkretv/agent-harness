@@ -507,6 +507,8 @@ def check_handoff(problems: list[str]) -> None:
             method = handoff.get("method")
             if method and method not in MERGE_METHODS:
                 problems.append(msg("pipeline_handoff_method_unknown", where, repr(method), ', '.join(MERGE_METHODS)))
+            if method and step.get("method") and method != step["method"]:
+                problems.append(msg("pipeline_handoff_method_differs", where, repr(method), repr(step["method"])))
 
 
 def check_findings(problems: list[str]) -> None:
