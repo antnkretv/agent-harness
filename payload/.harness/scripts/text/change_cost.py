@@ -91,7 +91,9 @@ def missing(item: dict) -> bool:
 
 
 def transcript(state: dict) -> str:
-    return state.get("transcript") or session_cost.located(state.get("session", ""))
+    found = [path for path in (state.get("transcript", ""), session_cost.located(state.get("session", ""))) if path]
+    living = [path for path in found if Path(path).is_file()]
+    return max(living, key=lambda path: Path(path).stat().st_mtime) if living else next(iter(found), "")
 
 
 def journaled(state: dict) -> bool:

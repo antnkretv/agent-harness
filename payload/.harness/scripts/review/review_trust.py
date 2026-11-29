@@ -28,8 +28,8 @@ def say_err(message: str) -> None:
 
 
 def git(*args: str, repo: str = ROOT, check: bool = True) -> str:
-    result = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-C", repo, *args], capture_output=True, text=True,
-                            encoding="utf-8", check=False)
+    result = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=false", "-C", repo, *args],
+                            capture_output=True, text=True, encoding="utf-8", check=False)
     if check and result.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)}: {result.stderr.strip() or result.stdout.strip()}")
     return result.stdout.strip()

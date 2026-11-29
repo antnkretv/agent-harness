@@ -12,5 +12,6 @@ if [ -z "$base" ]; then
   base="origin/$(manifest_get '.git.baseBranch' 'develop')"
 fi
 if git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
-  git diff --check "$base"...HEAD
+  whitespace="$(git config core.whitespace || true)"
+  git -c core.whitespace="${whitespace:+$whitespace,}cr-at-eol" diff --check "$base"...HEAD
 fi

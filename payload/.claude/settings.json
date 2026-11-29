@@ -48,6 +48,16 @@
 		],
 		"PreToolUse": [
 			{
+				"matcher": "Bash",
+				"hooks": [
+					{
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/ah.py\" hook agent-deny claude",
+						"timeout": 60,
+						"type": "command"
+					}
+				]
+			},
+			{
 				"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
 				"hooks": [
 					{

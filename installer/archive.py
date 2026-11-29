@@ -10,7 +10,6 @@ from pathlib import Path
 
 from .catalog import enabled, shipped_bytes, wanted
 from .configure import answers_from, configured, known_id
-from .detect import Tree
 from .documents import json_text
 from .questions import Pending, Session
 from .render import absent_entries, computed, fragment_folder, registry_pruner, render
@@ -44,7 +43,7 @@ def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict]:
         given = answers_from(data, catalog)
     else:
         raise Refusal(msg("pack_config_shape", source))
-    session = Session(catalog, Tree(None), {key: {"value": value, "by": "owner"} for key, value in given.items()},
+    session = Session(catalog, None, {key: {"value": value, "by": "owner"} for key, value in given.items()},
                       given, defaults=True, decisions=True)
     try:
         modules = configured(session)["modules"]
