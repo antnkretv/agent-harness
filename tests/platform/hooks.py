@@ -252,6 +252,12 @@ def check_merge_gate() -> None:
         time.sleep(0.4)
         return pulls.get(reference)
 
+    unknown = registry(".harness/messages.env", "perms_merge_unknown")
+    unparsed = registry(".harness/messages.env", "perms_merge_unparsed")
+    for command, refusal in ((f"gh pr merge 99 --{wanted['1']}", unknown),
+                             (f"gh pr merge 1 --{wanted['1']} --body 'open", unparsed)):
+        if not refusal.fullmatch(merge_policy.refusal("bash", {"command": command}, ROOT, True, pulls.get)):
+            fail(f"merge gate must refuse {command!r} with {refusal.pattern!r}")
     both = f"gh pr merge 1 --{wanted['1']} && gh pr merge 3 --{wanted['3']}"
     if not merge_policy.refusal("bash", {"command": both}, ROOT, True, slow, seconds=0.6):
         fail("merge gate must refuse once one deadline for the whole hook call is spent")
@@ -270,7 +276,7 @@ def check_merge_gate() -> None:
                                  ("git merge -m 'chore: probe\n\nbody' feature/probe", True),
                                  ("git merge \\\n  feature/probe", True),
                                  ("git status # probe\ngit merge feature/probe", True),
-                                 ("git commit --allow-empty -F - <<'EOF'\nfix: don't merge stale\nEOF", False),
+                                 ("git commit -q -F - <<'EOF'\nfix: don't merge stale\nEOF", False),
                                  ("git -C task merge origin/" + base, False), ("cd task && git merge " + base, False),
                                  ("git merge --ff-only origin/" + base, False),
                                  ("git -C . merge --squash origin/" + release, True),
