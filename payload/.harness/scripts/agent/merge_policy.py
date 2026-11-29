@@ -117,7 +117,11 @@ def subcommand(words: list[str], cwd: Path) -> tuple[str, list[str], Path]:
 
 
 def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> str:
-    for words in shell_segments(shell_command(command, False)[0]):
+    try:
+        parsed = shell_segments(shell_command(command, False)[0], strict=True)
+    except ValueError as error:
+        return msg("perms_merge_unparsed", error) if re.search(r"\bmerge\b", command) else ""
+    for words in parsed:
         while words and re.fullmatch(r"\w+=.*", words[0]):
             words = words[1:]
         name = Path(words[0]).name if words else ""

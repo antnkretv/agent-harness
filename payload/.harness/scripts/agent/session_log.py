@@ -40,7 +40,7 @@ READER_DIAGNOSTIC = re.compile(r"^[ \t]*(?:" + "|".join(map(re.escape, (*SHELL_R
 
 SHELL_WRAPPERS = ("bash", "bash.exe", "sh", "sh.exe", "zsh", "zsh.exe")
 POWERSHELL_WRAPPERS = ("powershell", "powershell.exe", "pwsh", "pwsh.exe")
-SHELL_OPERATORS = set("();<>|&")
+SHELL_OPERATORS = set("();<>|&\n")
 
 POWERSHELL_PATHS = r"""
 [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
@@ -484,15 +484,27 @@ def shell_command(script: str, powershell: bool) -> tuple[str, bool]:
     return script, powershell
 
 
-def shell_segments(script: str) -> list[list[str]]:
+def shell_words(text: str) -> list[str]:
+    lexer = shlex.shlex(text.replace("\\\n", " "), posix=True, punctuation_chars="();<>|&\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    return list(lexer)
+
+
+def shell_segments(script: str, strict: bool = False) -> list[list[str]]:
+    try:
+        rows = [shell_words(script)]
+    except ValueError:
+        if strict:
+            raise
+        rows = []
+        for row in script.splitlines():
+            try:
+                rows.append(shell_words(row))
+            except ValueError:
+                continue
     segments: list[list[str]] = []
-    for row in script.splitlines():
-        lexer = shlex.shlex(row, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
-        try:
-            words = list(lexer)
-        except ValueError:
-            continue
+    for words in rows:
         segment: list[str] = []
         for word in words + [";"]:
             if word and set(word) <= SHELL_OPERATORS:
