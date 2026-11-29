@@ -177,5 +177,7 @@ def run(command: list[str], cwd: Path, show: bool = False, **env: str) -> subpro
     done = subprocess.run(command, cwd=cwd, capture_output=not show, text=True, encoding="utf-8",
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **env})
     if done.returncode:
-        raise Refusal(msg("upgrade_step_failed", " ".join(command[1:4]), (done.stderr or done.stdout or "").strip()[-2000:]))
+        words = [Path(word).name for word in command[command[0] == sys.executable:] if not word.startswith("-")]
+        reason = (done.stderr or done.stdout or "").strip()[-2000:] or msg("upgrade_step_above")
+        raise Refusal(msg("upgrade_step_failed", " ".join(words[:2]), reason))
     return done
