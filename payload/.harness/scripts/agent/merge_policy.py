@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from pathlib import Path
 import re
-import shlex
 import subprocess
 
 import threading
@@ -11,6 +10,7 @@ import time
 
 from ci_common import BACK_PREFIX, CUT_PREFIX, forge, opened_from, processes, release_branches
 from platform_messages import msg
+from session_log import shell_command, shell_segments
 
 SQUASH, MERGE, REBASE, FAST_FORWARD = "squash", "merge", "rebase", "fast-forward"
 LOOKUP_SECONDS = 40
@@ -55,24 +55,6 @@ def current_branch(cwd: Path) -> str:
     done = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True,
                           encoding="utf-8", check=False)
     return done.stdout.strip() if done.returncode == 0 else ""
-
-
-def segments(command: str) -> list[list[str]]:
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    try:
-        words = list(lexer)
-    except ValueError:
-        words = command.split()
-    found, current = [], []
-    for word in [*words, ";"]:
-        if set(word) <= set("();&|"):
-            found += [current] if current else []
-            current = []
-        else:
-            current.append(word)
-    return found
 
 
 def looked_up(reference: str, lookup: Lookup, method: str, deadline: float) -> str:
@@ -135,7 +117,7 @@ def subcommand(words: list[str], cwd: Path) -> tuple[str, list[str], Path]:
 
 
 def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> str:
-    for words in segments(command):
+    for words in shell_segments(shell_command(command, False)[0]):
         while words and re.fullmatch(r"\w+=.*", words[0]):
             words = words[1:]
         name = Path(words[0]).name if words else ""

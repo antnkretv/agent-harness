@@ -266,6 +266,7 @@ def check_merge_gate() -> None:
                                                           "commit", "-q", "--allow-empty", "-m", "chore: probe"]):
                 run(["git", *command], cwd=folder, env=probe_env())
         for command, refused in (("git merge feature/probe", True), ("git merge --squash feature/probe", False),
+                                 ("git status\ngit merge feature/probe", True),
                                  ("git -C task merge origin/" + base, False), ("cd task && git merge " + base, False),
                                  ("git merge --ff-only origin/" + base, False),
                                  ("git -C . merge --squash origin/" + release, True),
