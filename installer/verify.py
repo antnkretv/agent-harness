@@ -313,6 +313,8 @@ def stack_files(root: Path, project: dict) -> list[Finding]:
     where = found.path.relative_to(root).as_posix()
     if found.problem == "missing":
         return [Finding("error", msg("verify_global_json", solution, where))]
+    if found.problem == "unreadable":
+        return [Finding("error", msg("verify_global_json_unreadable", where))]
     if found.problem:
         return [Finding("error", msg("verify_global_json_version", where, found.version or "-"))]
     return []

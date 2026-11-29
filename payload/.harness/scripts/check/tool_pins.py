@@ -307,8 +307,7 @@ def main() -> int:
         else:
             findings, sdk, count = dotnet_contracts(ROOT / solution)
             failures.extend(findings)
-            global_json = nearest((ROOT / solution).parent, "global.json") or (ROOT / solution).parent / "global.json"
-            print(f"  .NET SDK: {relative(global_json)} = {sdk}")
+            print(f"  .NET SDK: {relative(dotnet_sdk.pin(ROOT / solution, ROOT).path)} = {sdk}")
             print(msg("pins_summary_nuget", count))
     if failures:
         print("\n" + msg("pins_diverged"))

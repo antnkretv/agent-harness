@@ -18,7 +18,10 @@ class Pin(NamedTuple):
 
 
 def pin(solution: Path, root: Path) -> Pin:
-    folder = solution.parent
+    return pin_folder(solution.parent, root)
+
+
+def pin_folder(folder: Path, root: Path) -> Pin:
     found = None
     for candidate in [folder, *folder.parents]:
         if (candidate / "global.json").is_file():
@@ -42,13 +45,19 @@ def main(argv: list[str]) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from platform_messages import msg
 
-    root = Path.cwd()
-    found = pin(root / argv[1], root)
+    if argv[1:2] == ["--folder"]:
+        folder = Path(argv[2]).resolve()
+        root = Path(argv[3]).resolve() if len(argv) > 3 else folder
+        found = pin_folder(folder, root)
+    else:
+        root = Path.cwd()
+        found = pin(root / argv[1], root)
     if found.problem:
         where = found.path.relative_to(root).as_posix()
         print(msg("dotnet_sdk_form", where, found.version or "-") if found.problem == "form"
               else msg("dotnet_sdk_" + found.problem, where), file=sys.stderr)
         return 1
+    print(f"file={found.path}")
     print(f"version={found.version}")
     print(f"exact={'true' if found.exact else 'false'}")
     return 0
