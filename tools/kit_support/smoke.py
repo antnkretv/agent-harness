@@ -297,6 +297,9 @@ class Smoke:
         project = self.read_json(PROJECT)
         self.check(msg("smoke_apps_detected"), sorted(app["path"] for app in project["apps"])
                    == sorted(SMOKE_APP_PATHS[name] for name in self.adapters))
+        if "dotnet" in self.adapters:
+            solution = self.read_json(ANSWERS)["answers"].get("modules.backend.extensions.dotnet.solution", {})
+            self.check(msg("smoke_scaffold_solution"), solution == {"value": "src/Sample.slnx", "by": "detected"})
         shipped = pack_skills(catalog())
         self.check(msg("smoke_vendored_packs"), {name for pack in self.packs() for name in shipped[f"skills/{pack}"]}
                    <= set(project["docs"]["vendoredSkills"]))
@@ -898,9 +901,7 @@ class Smoke:
         empty = {"AGENT_HARNESS_CACHE": str(self.work / "download-cache")}
         self.expect(msg("smoke_release_download"), [sys.executable, str(self.repo / LOADER), "install"], env=empty)
         self.check(msg("smoke_release_cached"), (self.work / "download-cache" / lock["kit"]["tree"] / "ah.py").is_file())
-        self.untouched(msg("smoke_upgrade_no_terminal"), self.harness("upgrade", "--version", version, "--no-pr"),
-                       kit_msg("prompt_terminal", "upgrade"))
-        self.answered(msg("smoke_upgrade"), self.terminal(self.harness("upgrade", "--version", version, "--no-pr")))
+        self.expect(msg("smoke_upgrade_no_terminal"), self.harness("upgrade", "--version", version, "--no-pr"))
         self.check(msg("smoke_upgraded"), self.read_json(LOCK)["kit"]["version"] == version
                    and self.read(EDITED).endswith("smoke-kit-line\n"))
         self.expect(msg("smoke_upgrade_current"), self.installer(newer) + ["upgrade", "--target", str(self.repo),

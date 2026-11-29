@@ -319,7 +319,7 @@ def app_candidates(s: Session, modules: dict, paths: frozenset[str]) -> dict[str
         folder = posixpath.dirname(path) or "."
         return any(root != folder and (root == "." or folder.startswith(root + "/")) for root in nx_roots)
 
-    packages = [path for path in s.tree.glob(("package.json",)) if not under_nx(path)]
+    packages = [path for path in s.tree.glob(("package.json",)) if not under_nx(path) and s.tree.own(path)]
     nested = any("/" in path for path in packages)
     for path in packages:
         folder = posixpath.dirname(path) or "."
@@ -342,7 +342,7 @@ def app_candidates(s: Session, modules: dict, paths: frozenset[str]) -> dict[str
         add("dotnet", {"path": posixpath.dirname(dotnet["solution"]) or ".", "stack": "dotnet",
                        "check": f"{build} && {test}", "entries": {"analyze": {"command": build}, "test": {"command": test}},
                        "why": msg("why_file", dotnet["solution"])})
-    for path in s.tree.glob(tuple(STACK_MARKERS)):
+    for path in filter(s.tree.own, s.tree.glob(tuple(STACK_MARKERS))):
         folder = posixpath.dirname(path) or "."
         stack = STACK_MARKERS[posixpath.basename(path)]
         add(stack if folder == "." else folder, {"path": folder, "stack": stack, "check": None, "entries": {},

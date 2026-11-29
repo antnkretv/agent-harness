@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -211,8 +211,10 @@
       "module": "forge/github",
       "status": [
         "gh",
-        "auth",
-        "status"
+        "api",
+        "user",
+        "--jq",
+        ".login"
       ],
       "purpose": "вход gh в GitHub: метки, секреты и защита веток forge-setup.py, PR установки"
     },
