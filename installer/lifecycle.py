@@ -95,7 +95,7 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     if read_lock(work)["kit"].get("tree") != tree:
         say("upgrade_overwrites")
         status(argparse.Namespace(target=str(work)))
-        run(new + ["init", "--target", str(work), "--archive", str(archive)], work, show=True)
+        run(new + ["init", "--target", str(work), "--archive", str(archive)], work, show=True, AGENT_HARNESS_COMMAND="upgrade")
         if args.no_pr:
             say("upgrade_done", previous, version, home / "ah.py")
             return 0
@@ -173,9 +173,9 @@ def committed(repository: str, ref: str) -> Path:
         shutil.rmtree(source, ignore_errors=True)
 
 
-def run(command: list[str], cwd: Path, show: bool = False) -> subprocess.CompletedProcess:
+def run(command: list[str], cwd: Path, show: bool = False, **env: str) -> subprocess.CompletedProcess:
     done = subprocess.run(command, cwd=cwd, capture_output=not show, text=True, encoding="utf-8",
-                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **env})
     if done.returncode:
         raise Refusal(msg("upgrade_step_failed", " ".join(command[1:4]), (done.stderr or done.stdout or "").strip()[-2000:]))
     return done
