@@ -183,10 +183,11 @@ export PATH="$DOTNET_ROOT:$PATH"
 фронтматтером обоих агентов (`paths` для Claude Code; `description`, `globs`, `alwaysApply` для Cursor).
 Ссылки `.claude/skills`, `.claude/rules/harness-<имя>.md` и `.cursor/rules/harness-<имя>.mdc` на них
 создает старт сессии: [ссылки агентов](../../payload/.harness/docs/environment.md#ссылки-агентов).
-Свои скиллы из прежнего каталога `.claude/skills/` и свои правила из `.claude/rules/` и
-`.cursor/rules/` проекта переносятся в `.agents/skills/` и `.agents/rules/`, а каталог
-`.claude/skills/` и прежние файлы правил удаляются: каталог на месте ссылки останавливает старт
-сессии, а правило вне `.agents/rules/` отклоняет `check-docs.py --area agents`.
+Свои скиллы из прежних каталогов `.claude/skills/`, `.cursor/skills/` и `.codex/skills/` и свои правила из
+`.claude/rules/` и `.cursor/rules/` проекта, в том числе из их подкаталогов, переносятся в `.agents/skills/` и
+`.agents/rules/`, а прежние каталоги и файлы удаляются: каталог на месте ссылки останавливает старт
+сессии, а правило или скилл вне `.agents/` отклоняет `check-docs.py --area agents`: такой файл видит только
+один агент.
 
 {{#if module:forge/github}}
 ## Поставщик кода

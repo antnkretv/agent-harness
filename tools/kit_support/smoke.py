@@ -549,6 +549,13 @@ class Smoke:
         self.expect(msg("smoke_apply_again"), self.apply())
         self.check(msg("smoke_edit_overwritten"), self.read(EDITED) == (self.installed / "payload" / EDITED).read_text(encoding="utf-8"))
         self.commit("chore: smoke-kit-edit")
+        docs = [sys.executable, ".harness/scripts/check/check-docs.py", "--area", "agents"]
+        self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nalwaysApply: true\n---\n\n# smoke\n")
+        self.expect(msg("smoke_nested_rule"), docs, -1, reason=".cursor/rules/team/legacy.mdc")
+        self.restore()
+        self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n# smoke\n")
+        self.expect(msg("smoke_foreign_skill"), docs, -1, reason=".cursor/skills/team-skill/SKILL.md")
+        self.restore()
         gate = ".harness/scripts/check/check-adr-refs.py"
         (self.repo / gate).unlink()
         self.expect(msg("smoke_missing_gate"), self.harness("verify", "--no-gates"), -1, reason=gate)
