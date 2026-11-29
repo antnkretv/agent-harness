@@ -14,8 +14,7 @@ from session_log import shell_command, shell_segments
 
 SQUASH, MERGE, REBASE, FAST_FORWARD = "squash", "merge", "rebase", "fast-forward"
 LOOKUP_SECONDS = 40
-MERGE_CALL = re.compile(r"\b(?:gh|glab|git)(?:\s+(?:-[Cc]|-R|--repo|--git-dir|--work-tree)\s+\S+|\s+-\S+)*"
-                        r"(?:\s+(?:pr|mr))?\s+merge\b")
+MERGE_CALL = re.compile(r"\b(?:gh|glab|git)\b[^;&|\n]*\smerge(?![-\w])")
 CLI = {"gh": ("pr", {"--squash": SQUASH, "-s": SQUASH, "--merge": MERGE, "-m": MERGE, "--rebase": REBASE, "-r": REBASE},
               {"--subject", "-t", "--body", "-b", "--body-file", "-F", "--author-email", "-A", "--match-head-commit",
                "--repo", "-R"}),
@@ -142,14 +141,12 @@ def merge_call(script: str) -> bool:
 
 def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> str:
     script = shell_command(command, False)[0].strip()
-    if not merge_call(script):
-        return ""
     if "\n" in script:
-        return msg("perms_merge_multiline")
+        return msg("perms_merge_multiline") if merge_call(script) else ""
     try:
         parsed = shell_segments(script, strict=True)
     except ValueError as error:
-        return msg("perms_merge_unparsed", error)
+        return msg("perms_merge_unparsed", error) if merge_call(script) else ""
     return segments_refusal(parsed, cwd, lookup, deadline)
 
 
