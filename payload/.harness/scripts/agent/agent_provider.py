@@ -27,9 +27,8 @@ KINDS = {
                     "session": "--session-id", "resume": "--resume"},
     "codex": {"binary": "codex", "denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
               "model": "gpt-6.1-sol", "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
-              "commonPrompt": ".harness/prompts/agent/unattended-codex.md",
-              "headless": ("exec", "--sandbox", "danger-full-access", "--config", 'approval_policy="never"')},
-    "cursor": {"binary": "cursor-agent", "denies": (), "model": "grok-4.7", "efforts": {}, "headless": ("-p", "--force", "--trust")},
+              "commonPrompt": ".harness/prompts/agent/unattended-codex.md"},
+    "cursor": {"binary": "cursor-agent", "denies": (), "model": "grok-4.7", "efforts": {}},
 }
 
 BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}

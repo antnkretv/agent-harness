@@ -1233,17 +1233,19 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
         raise RuntimeError(msg("gate_delegate_body", path))
     name = agent_kind(state.get("agent", ""))
     kind, executor = KINDS[name], state.get("executor", {})
+    if not kind.get("session"):
+        raise RuntimeError(msg("gate_delegate_agent", name))
     if alive(executor.get("pid", 0)):
         raise RuntimeError(msg("gate_delegate_busy", executor["pid"], executor.get("log", "-")))
     if name == "claude-code" and state.get("mode") not in UNATTENDED:
         raise RuntimeError(msg("gate_delegate_mode", state.get("mode") or "-", ", ".join(UNATTENDED)))
     if resume and not executor.get("id"):
         raise RuntimeError(msg("gate_delegate_resume"))
-    ident = executor["id"] if resume else str(uuid.uuid4()) if kind.get("session") else ""
-    own = [kind["resume"], ident] if resume else [kind["session"], ident] if ident else []
+    ident = executor["id"] if resume else str(uuid.uuid4())
+    own = [kind["resume"] if resume else kind["session"], ident]
     mode = [kind["mode"], state["mode"]] if kind.get("mode") else []
     text = body if resume else inherited(state) + "\n\n" + body
-    log = harness_dir(root, "delegate") / f"{ident or digest(session)[:16]}.log"
+    log = harness_dir(root, "delegate") / f"{ident}.log"
     with log.open("a", encoding="utf-8") as output:
         child = subprocess.Popen([*command(kind["binary"]), *kind["headless"], *own, text, *mode], cwd=root,
                                  stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
