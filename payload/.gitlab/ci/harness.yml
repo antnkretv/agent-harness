@@ -31,7 +31,7 @@ workflow:
       scripts=.harness/provisioning/scripts
       solution=$(./.harness/hooks/python.cmd .harness/lib/manifest.py project/manifest.json .modules.backend.extensions.dotnet.solution || true)
       if [ -n "$solution" ]; then
-        bash "$scripts/ensure-dotnet-sdk.sh"
+        bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
       fi
       if [ -f .node-version ]; then
         bash "$scripts/ensure-node.sh"

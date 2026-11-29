@@ -50,7 +50,7 @@ def authorized() -> dict | None:
 
 
 def git(root: Path, *args: str, optional: bool = False) -> str:
-    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, encoding="utf-8", check=False,
+    result = subprocess.run(["git", "-c", "core.quotepath=false", "-C", str(root), *args], capture_output=True, encoding="utf-8", check=False,
                             env=authorized() if args[0] in REMOTE else None)
     if result.returncode and not optional:
         raise Blocked(msg("workspace_git_failed", " ".join(args), result.stderr.strip()))

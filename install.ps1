@@ -1,7 +1,3 @@
-# Установка agent-harness в репозиторий проекта на Windows: скачивает архив выпуска, сверяет sha256 и
-# запускает ah init. Выпуск публикует этот файл с именем, версией и адресом комплекта из kit.json вместо
-# заглушек ниже:
-#   irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.ps1 | iex
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 

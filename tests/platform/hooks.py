@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -219,6 +220,47 @@ def check_close_gate() -> None:
                 fail(f"{agent}: agent gate refused an allowed call: {payload}")
 
 
+def check_merge_gate() -> None:
+    """Способ мержа по направлению: отказ на неверный способ у инструмента площадки и gh pr merge в каждом направлении."""
+    sys.path.insert(0, str(ROOT / ".harness" / "scripts"))
+    import script_paths  # noqa: F401
+    import merge_policy
+
+    release, base = merge_policy.release_branches()
+    pulls = {"1": ("feature/probe", base), "2": ("fix/probe", release), "3": (base, release),
+             "4": (merge_policy.CUT_PREFIX + "v9.9.9", release), "5": (release, base),
+             "6": (merge_policy.BACK_PREFIX + "v9.9.9", base)}
+    task, cut, back = (merge_policy.declared(name) for name in ("merge", "release-merge", "release-back-merge"))
+    wanted = {"1": task, "2": task, "3": cut, "4": cut, "5": back, "6": back}
+    method = registry(".harness/messages.env", "perms_merge_method")
+    tools = merge_policy.forge.tools
+    for number, right in wanted.items():
+        wrong = "merge" if right == "squash" else "squash"
+        calls = [("bash", {"command": f"gh pr merge {number} --{method_word}"}) for method_word in (wrong, right)]
+        if tools and tools.merge:
+            name = re.sub(r"[^a-z]", "", (tools.prefix + tools.merge.action).lower())
+            calls += [(name, {tools.merge.number: int(number), tools.merge.method: value}) for value in (wrong, right)]
+        for index, (name, inputs) in enumerate(calls):
+            found = merge_policy.refusal(name, inputs, ROOT, name == "bash", pulls.get)
+            if index % 2 == 0 and not method.fullmatch(found):
+                fail(f"merge gate must refuse {wrong} for {pulls[number][0]} -> {pulls[number][1]}: {name} {inputs}")
+            if index % 2 and found:
+                fail(f"merge gate must allow {right} for {pulls[number][0]} -> {pulls[number][1]}: {found}")
+    if merge_policy.refusal("bash", {"command": "gh pr merge 1"}, ROOT, True, pulls.get) == "":
+        fail("merge gate must refuse gh pr merge without an explicit method into the base branch")
+    unknown = registry(".harness/messages.env", "perms_merge_unknown")
+    if not unknown.fullmatch(merge_policy.refusal("bash", {"command": f"gh pr merge 99 --{task}"}, ROOT, True, pulls.get)):
+        fail("merge gate must refuse gh pr merge of a PR the code host does not know")
+
+    def slow(reference: str) -> tuple[str, str] | None:
+        time.sleep(0.4)
+        return pulls.get(reference)
+
+    both = f"gh pr merge 1 --{task} && gh pr merge 3 --{cut}"
+    if not merge_policy.refusal("bash", {"command": both}, ROOT, True, slow, seconds=0.6):
+        fail("merge gate must refuse once one deadline for the whole hook call is spent")
+
+
 def check_findings_gate() -> None:
     """Отсрочка находки: отказ на объявлении, пропуск на цитате и на оговорке."""
     shared = SHARED_LINT
@@ -398,6 +440,89 @@ def check_session_gate() -> None:
         tool("pipeline-run.py", "next", "change", "--session", led, "--clarified")
         allowed(edit(copy / "file.txt"), "edit in the task copy after clarify")
         refused(edit(repo / "file.txt"), instruction("session/wrong-copy"), "edit outside the task copy")
+
+        # Завершенная задача: новое сообщение человека уходит свежему исполнителю ровно с условиями последнего вызова.
+        ended = "probe-ended-session"
+        inherited = call + " --base probe-base --review local --merge agent"
+        hook("prompt", {"session_id": ended, "prompt": inherited + " task"})
+        hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}})
+        tool("pipeline-run.py", "next", "change", "--session", ended)
+        sys.path.insert(0, str(repo / ".harness" / "lib"))
+        from agent_hook import session_file
+        tombstone = session_file(repo, ended)
+        tombstone.write_text(json.dumps({**read_json(tombstone), "done": "probe"}), encoding="utf-8")
+        delegate = instruction("session/delegate")
+        told, _ = hook("prompt", {"session_id": ended, "prompt": "next task", "permission_mode": "acceptEdits"})
+        if not delegate.fullmatch(told.get("hookSpecificOutput", {}).get("additionalContext", "")):
+            fail(f"session gate must hand a message after a finished task to a fresh executor: {told!r}")
+        refused(hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}),
+                delegate, "new pipeline entry after a finished task")
+        refused(edit(repo / "file.txt", ended), delegate, "edit in the main clone after a finished task")
+        stub, received = Path(work) / "bin", Path(work) / "executor.txt"
+        stub.mkdir()
+        (stub / "claude").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{received}'\n", encoding="utf-8")
+        (stub / "claude").chmod(0o755)
+        task = Path(work) / "task.md"
+
+        def handed(body: str, *flags: str) -> int:
+            task.write_text(body, encoding="utf-8")
+            return run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next", "change",
+                        "--session", ended, "--delegate", str(task), *flags], cwd=repo,
+                       env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}")).returncode
+
+        if not handed("probe task"):
+            fail("delegate must refuse a session whose permission mode needs a human")
+        hook("prompt", {"session_id": ended, "prompt": "next task", "permission_mode": "auto"})
+        if not handed("--rounds 5 probe task") or handed("probe task"):
+            fail("delegate must refuse a task that starts with a flag and run a plain one")
+        argv = received.read_text(encoding="utf-8").split("\n")
+        if argv[:2] != ["-p", "--session-id"] or argv[3:5] != [inherited, ""] or argv[5:8] != ["probe task", "--permission-mode", "auto"] \
+                or "--rounds" in "\n".join(argv):
+            fail(f"fresh executor must get exactly the inherited conditions and the session permission mode: {argv!r}")
+        if handed("answer", "--resume") or received.read_text(encoding="utf-8").split("\n")[:4] != ["-p", "--resume", argv[2], "answer"]:
+            fail("delegate --resume must continue the executor session with the human text only")
+
+        # Codex узнает поток исполнителя из своего журнала, Cursor заводит чат заранее: передача и продолжение те же.
+        for agent, binary, script, start, again in (
+                ("codex", "codex", 'printf \'{"type":"thread.started","thread_id":"T1"}\\n\'',
+                 ["exec", "--json", "--sandbox", "danger-full-access"], ["resume", "T1", "answer"]),
+                ("cursor", "cursor-agent", '[ "$1" = create-chat ] && { echo C1; exit 0; }',
+                 ["-p", "--force", "--trust", "--resume", "C1"], ["--resume", "C1", "answer"])):
+            other = f"probe-ended-{agent}"
+            hook("prompt", {"session_id": other, "prompt": inherited + " task"}, agent)
+            hook("tool", {"session_id": other, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}, agent)
+            tool("pipeline-run.py", "next", "change", "--session", other)
+            ended_file = session_file(repo, other)
+            ended_file.write_text(json.dumps({**read_json(ended_file), "done": "probe"}), encoding="utf-8")
+            (stub / binary).write_text(f"#!/bin/sh\n{script}\nprintf '%s\\n' \"$@\" > '{received}'\n", encoding="utf-8")
+            (stub / binary).chmod(0o755)
+            task.write_text("probe task", encoding="utf-8")
+            for reported in ("", "dontAsk"):
+                if reported:
+                    hook("prompt", {"session_id": other, "prompt": "next task", "permission_mode": reported}, agent)
+                narrower = run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next",
+                                "change", "--session", other, "--delegate", str(task)], cwd=repo,
+                               env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+                if narrower.returncode == 0:
+                    fail(f"{agent} delegate must refuse a session mode narrower than full access: {reported or '-'}")
+            hook("prompt", {"session_id": other, "prompt": "next task", "permission_mode": "bypassPermissions"}, agent)
+            for body, flags, expected in (("probe task", (), start), ("answer", ("--resume",), again)):
+                task.write_text(body, encoding="utf-8")
+                done = run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next", "change",
+                            "--session", other, "--delegate", str(task), *flags], cwd=repo,
+                           env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+                argv = received.read_text(encoding="utf-8").split("\n")
+                tail = argv[argv.index(expected[0]):argv.index(expected[0]) + len(expected)] if expected[0] in argv else []
+                called = ("$" + inherited[1:]) if agent == "codex" else inherited
+                if done.returncode or tail != expected or flags == () and called not in argv:
+                    fail(f"{agent} executor must start and continue like Claude Code: {done.stderr!r} {argv!r}")
+            hook("prompt", {"session_id": other, "prompt": "answer"}, agent)
+            task.write_text("answer", encoding="utf-8")
+            stale = run([sys.executable, str(repo / ".harness/scripts/pipeline/pipeline-run.py"), "next", "change",
+                         "--session", other, "--delegate", str(task), "--resume"], cwd=repo,
+                        env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+            if stale.returncode == 0:
+                fail(f"{agent} delegate must forget full access once a message reports no permission mode")
 
         # Гейты идут фоновой командой: остановка ждет ее уведомления, фоновый сервер ее не держит.
         journal = Path(work) / "transcript.jsonl"
@@ -623,6 +748,7 @@ def main() -> int:
         check_text_lint()
         check_findings_gate()
         check_close_gate()
+        check_merge_gate()
         check_marker_gate()
         check_session_gate()
         check_hook_faults()

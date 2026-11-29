@@ -12,8 +12,7 @@ from .catalog import (
     listed_names,
     setting_problems,
 )
-from .detect import Tree
-from .resources import EVIDENCE_MAX, NONE, OFF, ON, Refusal, SIDES, msg
+from .resources import NONE, OFF, ON, Refusal, SIDES, msg
 
 
 class Pending(Exception):
@@ -36,7 +35,6 @@ class Question:
     rule: str = ""
     parse: object = None
     decision: bool = False
-    detected: bool = False
     batch: str = ""
     static: bool = False
     hint: str = ""
@@ -58,10 +56,6 @@ def value_text(value) -> str:
 
 def option(value: str, label: str, description: str = "") -> dict:
     return {"value": value, "label": label, "description": description}
-
-
-def evidence_text(lines: list[str]) -> str:
-    return "; ".join(lines[:EVIDENCE_MAX]) + ("; ..." if len(lines) > EVIDENCE_MAX else "")
 
 
 def listed(raw) -> list:
@@ -121,32 +115,23 @@ def optional_text(raw) -> str:
 
 
 PACKED = "packed"
-STACK, DEFAULTS = "stack", "defaults"
-SUMMARIES = (STACK, DEFAULTS)
+DEFAULTS = "defaults"
+SUMMARIES = (DEFAULTS,)
 KEEP, CHANGE = "keep", "change"
 EMPTY = ([], {})
 
 
 class Session:
-    def __init__(self, catalog: dict, tree: Tree, answers: dict, incoming=(), defaults: bool = False,
+    def __init__(self, catalog: dict, root: Path | None, answers: dict, incoming=(), defaults: bool = False,
                  reopened: dict | None = None, decisions: bool = False, batching: bool = False, alone=()):
-        self.catalog, self.tree, self.answers = catalog, tree, answers
+        self.catalog, self.root, self.answers = catalog, root, answers
         self.batching, self.alone = batching, set(alone)
         self.incoming, self.defaults, self.decisions = set(incoming), defaults, decisions
         self.reopened = reopened if reopened is not None else {}
         self.seen: set[str] = set()
         self.decided: dict = {}
-        self.answered: list[dict] = []
-        self.traces: dict[tuple[str, str], list[str]] = {}
         self.batch: dict[str, list[tuple[Question, object]]] = {group: [] for group in SUMMARIES}
         self.single: Question | None = None
-
-    def evidence(self, name: str, extension: str) -> list[str]:
-        if (name, extension) not in self.traces:
-            spec = self.catalog["modules"][name]
-            detect = (spec["extensions"][extension] if extension else spec).get("detect", {})
-            self.traces[(name, extension)] = self.tree.evidence(detect)
-        return self.traces[(name, extension)]
 
     def stored(self, key: str, parse):
         entry = self.answers.get(key)
@@ -170,7 +155,7 @@ class Session:
         self.seen.add(question.id)
         reopened = question.id in self.reopened
         if reopened:
-            question.default, question.detected = self.reopened[question.id], False
+            question.default = self.reopened[question.id]
         empty = bool(question.batch) and parsed_default(question) in EMPTY \
             and self.stored(question.id, question.parse) in (MISSING, *EMPTY)
         by = self.answers.get(question.id, {}).get("by")
@@ -198,19 +183,14 @@ class Session:
             question.proposed = current
             if prior is not MISSING:
                 question.default = prior
-            question.detected = False
             return self.wait(question, reopened)
         value = self.stored(question.id, question.parse)
         if value is MISSING:
             default = parsed_default(question)
-            found = question.detected and not question.decision
-            if default is None or not (self.defaults or found or fixed):
+            if default is None or not (self.defaults or fixed):
                 return self.wait(question, reopened)
             value = default
-            by = "detected" if question.detected else "default"
-            self.answers[question.id] = {"value": value, "by": by}
-            if found:
-                self.answered.append({"id": question.id, "value": value, "why": question.why})
+            self.answers[question.id] = {"value": value, "by": "default"}
         self.reopened.pop(question.id, None)
         if question.decision:
             self.decided[question.id] = value
@@ -292,25 +272,20 @@ def choice_groups(name: str, spec: dict):
                           high is None or high > 1)
 
 
-def choice_question(name: str, spec: dict, group: ChoiceGroup, first: bool, values: list[str], extensions: dict,
-                    evidence: dict, found: list[str], own: list[str]) -> Question:
+def choice_question(name: str, spec: dict, group: ChoiceGroup, first: bool, values: list[str], extensions: dict) -> Question:
     multi = group.multi
     from_catalog = False
     catalog_default = spec.get("default") if first else None
     listed = catalog_default if isinstance(catalog_default, list) else [catalog_default]
     catalog_value = (listed if multi else listed[0]) if catalog_default is not None else None
-    if found:
-        default = found if multi else found[0] if len(found) == 1 else None
-    elif own and ON in values:
-        default = [ON] if multi else ON
-    elif catalog_default is not None and all(item in values for item in listed) and (multi or len(listed) == 1):
+    if catalog_default is not None and all(item in values for item in listed) and (multi or len(listed) == 1):
         default = listed if multi else listed[0]
         from_catalog = True
     else:
-        fallback = OFF if OFF in values else NONE if NONE in values and name not in SIDES else None
+        fallback = OFF if OFF in values else NONE if NONE in values else None
         default = None if fallback is None else [fallback] if multi else fallback
     off = spec.get("off", {})
-    options = [option(extension, extensions[extension]["title"], extension_note(extensions[extension], evidence[extension]))
+    options = [option(extension, extensions[extension]["title"], extension_note(extensions[extension]))
                for extension in values if extension in extensions]
     alone = msg("option_alone") if multi else ""
     options += [option(NONE, msg("option_none"), rules(msg("option_none_side") if name in SIDES else msg("option_none_module"),
@@ -319,21 +294,16 @@ def choice_question(name: str, spec: dict, group: ChoiceGroup, first: bool, valu
     options += [option(OFF, msg("option_off"), rules(msg("option_off_alone") if multi else "",
                                                       msg("option_off_note", off.get("reason", "-"), off.get("replacement", "-"))))] \
         * (OFF in values)
-    lines = own + [line for extension in found for line in evidence[extension]]
-    detected = bool(found or own and ON in values)
     question = Question(group.id, "multi" if multi else "single",
                         spec["question"] if first else group.bounds.get("question") or msg("q_slot", spec["title"], group.slot),
-                        options, default, evidence_text(lines),
-                        parse=module_parser(values, group.bounds.get("min", 0), group.bounds.get("max"), multi),
-                        decision=True, detected=detected,
-                        batch=DEFAULTS if catalog_default is not None else STACK if detected else "",
-                        hint=lines[0] if lines else "", catalog=from_catalog, catalog_value=catalog_value)
+                        options, default, parse=module_parser(values, group.bounds.get("min", 0), group.bounds.get("max"), multi),
+                        decision=True, batch=DEFAULTS if default is not None else "",
+                        catalog=from_catalog, catalog_value=catalog_value)
     return question
 
 
-def extension_note(meta: dict, evidence: list[str]) -> str:
-    return rules(meta.get("about", ""), msg("option_found", evidence[0]) if evidence else "",
-                 msg("option_secrets", ", ".join(meta["secrets"])) if meta.get("secrets") else "")
+def extension_note(meta: dict) -> str:
+    return rules(meta.get("about", ""), msg("option_secrets", ", ".join(meta["secrets"])) if meta.get("secrets") else "")
 
 
 def setting_parser(where: str, key: str, meta: dict):
@@ -361,16 +331,6 @@ def setting_parser(where: str, key: str, meta: dict):
     return parse
 
 
-def proposal(s: Session, where: str, key: str, meta: dict) -> tuple[object, str]:
-    values, evidence = s.tree.candidates(meta.get("detect", {})) if meta.get("detect") else ([], [])
-    if len(values) == 1:
-        try:
-            return setting_parser(where, key, meta)(values[0]), evidence[0]
-        except ValueError:
-            pass
-    return meta["default"], evidence_text(evidence) if evidence else ""
-
-
 def exceptions_parser(ids: list[str]):
     def parse(raw) -> list[str]:
         picked = listed(raw)
@@ -386,12 +346,11 @@ def exceptions_parser(ids: list[str]):
 
 
 def summary_question(group: str, items: list[tuple[Question, object]]) -> Question:
-    stack = group == STACK
-    keep = msg("option_keep_note") if stack else msg("option_keep_note") + "; " + msg("option_keep_note_update")
-    change = msg("option_change_note") if stack else msg("option_change_note") + ", " + msg("option_change_note_setting")
-    return Question(group, "single", msg("q_stack") if stack else msg("q_defaults"),
+    keep = msg("option_keep_note") + "; " + msg("option_keep_note_update")
+    change = msg("option_change_note") + ", " + msg("option_change_note_setting")
+    return Question(group, "single", msg("q_defaults"),
                     [option(KEEP, msg("option_keep"), keep), option(CHANGE, msg("option_change"), change)],
-                    KEEP, msg("why_stack") if stack else msg("why_defaults"),
+                    KEEP, msg("why_defaults"),
                     parse=exceptions_parser([question.id for question, _ in items]), decision=True,
                     items=[summary_item(question, value) for question, value in items])
 
@@ -446,23 +405,11 @@ def decision_question(key: str, where: str, meta: dict, parse, default=None, why
     return question
 
 
-def fact_question(s: Session, key: str, where: str, meta: dict, parse) -> Question:
-    values, evidence = s.tree.candidates(meta.get("detect", {}))
+def fact_question(key: str, where: str, meta: dict, parse) -> Question:
     text, rule = msg("q_setting", meta.get("title", key), where), meta.get("rule", "")
-    why = evidence_text(evidence) if evidence else msg("why_nothing") if meta.get("detect") else ""
     optional = not meta.get("required")
-    if meta["shape"] == "texts" and values:
-        return Question(key, "multi", text, [option(value, value, line) for value, line in zip(values, evidence)],
-                        values, why, rule, parse, detected=True)
-    if len(values) == 1:
-        return Question(key, "text", text, [], values[0], why, rule, parse, detected=True)
-    fallback = meta["default"] if "default" in meta else "" if optional and meta["shape"] == "text" else None
-    default = None if values else fallback
-    if values:
-        options = [option(value, value, line) for value, line in zip(values, evidence)]
-        options += [option("", msg("option_absent"))] * optional
-        return Question(key, "single", text, options, default, why, rule, parse)
-    return Question(key, "text", text, [], default, why, rule, parse)
+    default = meta["default"] if "default" in meta else "" if optional and meta["shape"] == "text" else None
+    return Question(key, "text", text, [], default, "", rule, parse)
 
 
 def app_check(stack: str, scripts: dict | None = None):

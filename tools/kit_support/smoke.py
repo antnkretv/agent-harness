@@ -25,6 +25,10 @@ from installer.verify import run_gate
 from .context import KIT, catalog, msg
 from .fixtures import (
     BACKEND_DECISIONS,
+    FORGE_ANSWERS,
+    STACK_ANSWERS,
+    TOOL_ANSWERS,
+    stack_answers,
     DOTNET_FILES,
     DOTNET_PACKS,
     EDITED,
@@ -61,7 +65,7 @@ WINDOWS_REASON = "буквой диска"
 TEAM_NOTES = ".agents/skills/review/smoke-team-notes.md"
 SUMMARY_ITEM = re.compile(r"[●○] (\S+) =")
 DOWN, TOGGLE = b"\x1b[B", b" "
-IDENTITY_QUESTIONS = {"stack": "q_stack", "defaults": "q_defaults", "shape": "q_shape", "apps": "q_apps",
+IDENTITY_QUESTIONS = {"defaults": "q_defaults", "shape": "q_shape", "apps": "q_apps",
                       "project.name": "q_project_name", "project.gitConfigPrefix": "q_git_prefix",
                       "git.baseBranch": "q_base_branch", "git.releaseBranch": "q_release_branch",
                       "git.branchConvention": "q_branch_convention"}
@@ -159,8 +163,8 @@ class Smoke:
         return self.installer(self.installed) + [*args, "--target", str(self.repo)]
 
     def answers(self) -> list[str]:
-        """Ответы сценария: форму и стек дают фикстуры, без них - бэкенд стека без адаптера."""
-        found = ([] if self.adapters else ["shape=backend", "modules.backend=none"]) + list(SMOKE_ANSWERS)
+        """Ответы сценария: форма, стек и приложения фикстур, без них - бэкенд стека без адаптера."""
+        found = stack_answers(self.adapters) + list(FORGE_ANSWERS) + list(TOOL_ANSWERS) + list(SMOKE_ANSWERS)
         found.append("modules.skills=" + ",".join(self.packs()))
         return found
 
@@ -513,8 +517,74 @@ class Smoke:
         self.expect(msg("smoke_msys_manifest"), self.apply(), 2, reason=WINDOWS_REASON)
         self.restore()
 
+    def push_line_endings(self) -> None:
+        """CR файла с концами строк CRLF - политика проекта, а не пробел: git diff --check хука pre-push
+        отклоняет пробел в конце строки, но не CR. Хук читает stdin до конца, как его передает git, поэтому
+        вход пустой: иначе в терминале хук ждал бы клавиатуру. Атрибут -text держит CR в коммите и при
+        core.autocrlf=input сопровождающего."""
+        attributes = self.repo / ".git" / "info" / "attributes"
+        attributes.parent.mkdir(parents=True, exist_ok=True)
+        attributes.write_text("crlf.cs -text\n", encoding="utf-8")
+        (self.repo / "crlf.cs").write_bytes(b"class Smoke\r\n{\r\n}\r\n")
+        self.commit("chore: smoke-crlf")
+        push = ["bash", "-c", "bash .githooks/pre-push origin url </dev/null"]
+        self.expect(msg("smoke_push_crlf"), push)
+        (self.repo / "crlf.cs").write_bytes(b"class Smoke \r\n{\r\n}\r\n")
+        self.commit("chore: smoke-crlf-blank")
+        self.expect(msg("smoke_push_blank"), push, -1, reason="trailing whitespace")
+        run(["git", "reset", "-q", "--hard", "HEAD~2"], self.repo)
+        attributes.unlink()
+
+    def unquoted_paths(self) -> None:
+        """Измененный файл с кириллицей в имени гейты получают именем, а не восьмеричными кодами в кавычках.
+        Проба включает экранирование явно: глобальная настройка сопровождающего его могла выключить."""
+        self.write("docs/кириллица.md", "# Кириллица\n")
+        self.commit("docs: smoke-cyrillic")
+        probe = ("import sys; sys.path.insert(0, '.harness/scripts'); import script_paths, ci_common; "
+                 f"print(*ci_common.changed_files('{self.base}', False), sep='\\n')")
+        quoted = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.quotepath", "GIT_CONFIG_VALUE_0": "true"}
+        done = run([sys.executable, "-c", probe], self.repo, quoted)
+        self.check(msg("smoke_paths_unquoted"), "docs/кириллица.md" in done.stdout.splitlines())
+        run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
+
+    def failure_texts(self) -> None:
+        """Отказ шага upgrade с выводом на экран называет шаг командой комплекта и отсылает к выводу, а не
+        обрывается двоеточием; verify называет инструмент без версии в kit.json по источнику версии."""
+        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                 "from installer import lifecycle, verify; from installer.resources import Refusal\n"
+                 "try:\n lifecycle.run('ah.py verify', [sys.executable, '-B', str(Path(sys.argv[1]) / 'ah.py'), 'verify', '--bogus'], "
+                 "Path.cwd(), show=True)\nexcept Refusal as error:\n print(error)\n"
+                 "kit = {'dependencies': [{'name': 'nope', 'need': 'required', 'source': 'global.json решения', "
+                 "'probe': ['harness-smoke-nope', '--version']}]}\n"
+                 "print(verify.tools(kit, {})[0].text)")
+        lines = run([sys.executable, "-c", probe, str(self.kit)], self.work).stdout.strip().splitlines()
+        self.check(msg("smoke_failure_texts"),
+                   lines[-2:] == [kit_msg("upgrade_step_failed", "ah.py verify", kit_msg("upgrade_step_above")),
+                                  kit_msg("verify_tool_source", "nope", "global.json решения")])
+
+    def upgrade_leftover(self) -> None:
+        """Рабочая копия обновления на сборке другой, чем запущенный комплект (прерванный upgrade с другой целью):
+        комплект с другим деревом строит список правок status сборки проекта из кеша, а без нее в кеше upgrade
+        называет это и не отказывает."""
+        work = self.work / "upgrade-leftover"
+        (work / LOCK).parent.mkdir(parents=True, exist_ok=True)
+        (work / LOCK).write_text(json.dumps({"kit": {"version": "0", "tree": "0" * 64}}), encoding="utf-8")
+        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                 "from installer import lifecycle; lifecycle.overwritten(Path(sys.argv[2]))")
+        done = run([sys.executable, "-c", probe, str(self.kit), str(work)], self.work,
+                   env={"AGENT_HARNESS_CACHE": str(work / "cache")})
+        self.check(msg("smoke_upgrade_leftover"), done.stdout.strip() == kit_msg("upgrade_overwrites_unknown", "0" * 12))
+        summary = kit_msg("status_summary", self.read_json(LOCK)["kit"]["version"], "\0", "\0").split("\0")[0]
+        other = variant(self.kit, self.work / "leftover", following(self.kit), lambda text: text + "\nsmoke-leftover\n")
+        lines = run([sys.executable, "-c", probe, str(other), str(self.repo)], self.repo).stdout.strip().splitlines()
+        self.check(msg("smoke_upgrade_cached_status"), bool(lines) and lines[-1].startswith(summary))
+
     def violations(self) -> None:
+        self.failure_texts()
+        self.upgrade_leftover()
         self.line_endings()
+        self.push_line_endings()
+        self.unquoted_paths()
         self.windows_paths()
         # На Windows chmod бит не снимает, и сценарий там ничего не проверил бы.
         if POSIX_MODES:
@@ -538,6 +608,13 @@ class Smoke:
         self.expect(msg("smoke_kit_ignored"), self.harness("verify", "--no-gates"), -1, reason=release)
         self.write(".git/info/exclude", "")
         self.restore()
+        run(["git", "rm", "-q", "-r", "--cached", "--", "docs"], self.repo)
+        self.write(".gitignore", self.read(".gitignore") + "/docs\n")
+        self.expect(msg("smoke_seed_ignored"), self.harness("verify", "--no-gates"), -1, reason="docs/README.md: заготовка")
+        shutil.rmtree(self.repo / "docs")
+        done = run(self.harness("verify", "--no-gates"), self.repo)
+        self.check(msg("smoke_seed_removed_ignored"), "заготовка" not in done.stdout + done.stderr)
+        self.restore()
         workflow = ".github/workflows/check.yml"
         self.write(workflow, self.read(workflow) + "# smoke-managed-edit\n")
         self.expect(msg("smoke_managed_gate"), [sys.executable, ".harness/scripts/check/check-harness-files.py"], -1,
@@ -549,6 +626,31 @@ class Smoke:
         self.expect(msg("smoke_apply_again"), self.apply())
         self.check(msg("smoke_edit_overwritten"), self.read(EDITED) == (self.installed / "payload" / EDITED).read_text(encoding="utf-8"))
         self.commit("chore: smoke-kit-edit")
+        if "dotnet" in self.adapters:
+            (self.repo / "src" / "global.json").unlink()
+            self.expect(msg("smoke_no_global_json"), self.harness("verify", "--no-gates"), -1, reason="src/global.json")
+            self.restore()
+            sdk = self.read_json("src/global.json")
+            del sdk["sdk"]["version"]
+            self.write_json("src/global.json", sdk)
+            self.expect(msg("smoke_sdk_unpinned"), self.harness("verify", "--no-gates"), -1, reason="sdk.version -")
+            self.restore()
+        self.write(".gitlab-ci.yml", "stages:\n  - build\n\nbuild:\n  stage: build\n  script: [\"true\"]\n")
+        self.expect(msg("smoke_foreign_gitlab_ci"), [sys.executable, ".harness/scripts/check/check-pipeline.py"])
+        self.restore()
+        docs = [sys.executable, ".harness/scripts/check/check-docs.py", "--area", "agents"]
+        self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nalwaysApply: true\n---\n\n# smoke\n")
+        self.expect(msg("smoke_nested_rule"), docs, -1, reason=".cursor/rules/team/legacy.mdc")
+        self.restore()
+        self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n# smoke\n")
+        self.expect(msg("smoke_foreign_skill"), docs, -1, reason=".cursor/skills/team-skill/SKILL.md")
+        self.restore()
+        self.write(".agents/rules/team/legacy.md", "# smoke\n")
+        self.expect(msg("smoke_nested_agents_rule"), docs, -1, reason=".agents/rules/team/legacy.md")
+        self.restore()
+        self.write(".agents/rules/legacy.mdc", "# smoke\n")
+        self.expect(msg("smoke_cursor_agents_rule"), docs, -1, reason=".agents/rules/legacy.mdc")
+        self.restore()
         gate = ".harness/scripts/check/check-adr-refs.py"
         (self.repo / gate).unlink()
         self.expect(msg("smoke_missing_gate"), self.harness("verify", "--no-gates"), -1, reason=gate)
@@ -668,7 +770,9 @@ class Smoke:
     def gitlab_jira(self) -> None:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, ветка и запрос называют задачу ключом Jira."""
         self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
-        answers = ("shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], "modules.tracker=jira",
+        answers = ("shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], "modules.forge=gitlab",
+                   "modules.forge.extensions.gitlab.project=acme/platform/smoke",
+                   "modules.forge.extensions.gitlab.url=https://gitlab.example.com", "modules.tracker=jira",
                    "modules.tracker.extensions.jira.url=https://example.atlassian.net",
                    "modules.tracker.extensions.jira.projects=PROJ", *GITLAB_ANSWERS)
         if not self.configure(msg("smoke_gitlab_configure"), *answers):
@@ -696,6 +800,10 @@ class Smoke:
         run(["bash", ".githooks/commit-msg", ".git/smoke-message"], self.repo)
         self.check(msg("smoke_jira_trailer"),
                    "Issue: https://example.atlassian.net/browse/PROJ-7" in self.read(".git/smoke-message"))
+        self.write(".git/smoke-message", "Merge branch 'develop' into feat/PROJ-7-cart")
+        run(["bash", ".githooks/commit-msg", ".git/smoke-message"], self.repo)
+        merged = self.read(".git/smoke-message").splitlines()
+        self.check(msg("smoke_trailer_apart"), len(merged) > 2 and merged[1] == "" and merged[2].startswith("Issue: "))
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect(msg("smoke_jira_close"), [sys.executable, ".harness/tests/tracker-close.py"])
         self.expect(msg("smoke_gitlab_change"), [sys.executable, ".harness/tests/gitlab-change.py"])
@@ -723,10 +831,10 @@ class Smoke:
         self.restore()
 
     def sided(self, shape: str, absent: tuple[str, ...]) -> None:
-        """Проект одной стороны: форма найдена по дереву, адаптер и гейты стека другой стороны не ставятся."""
+        """Проект одной стороны: форма и стек из ответов владельца, адаптер и гейты стека другой стороны не ставятся."""
         self.bootstrap()
         agents = ("cursor",) if shape == "frontend" else ("claude-code", "codex")
-        answers = ["modules.agents=" + ",".join(agents)]
+        answers = ["modules.agents=" + ",".join(agents), *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS]
         if not self.configure(msg("smoke_side_configure", shape), *answers):
             return
         lock = self.read_json(LOCK)
@@ -888,9 +996,7 @@ class Smoke:
         empty = {"AGENT_HARNESS_CACHE": str(self.work / "download-cache")}
         self.expect(msg("smoke_release_download"), [sys.executable, str(self.repo / LOADER), "install"], env=empty)
         self.check(msg("smoke_release_cached"), (self.work / "download-cache" / lock["kit"]["tree"] / "ah.py").is_file())
-        self.untouched(msg("smoke_upgrade_no_terminal"), self.harness("upgrade", "--version", version, "--no-pr"),
-                       kit_msg("prompt_terminal", "upgrade"))
-        self.answered(msg("smoke_upgrade"), self.terminal(self.harness("upgrade", "--version", version, "--no-pr")))
+        self.expect(msg("smoke_upgrade_no_terminal"), self.harness("upgrade", "--version", version, "--no-pr"))
         self.check(msg("smoke_upgraded"), self.read_json(LOCK)["kit"]["version"] == version
                    and self.read(EDITED).endswith("smoke-kit-line\n"))
         self.expect(msg("smoke_upgrade_current"), self.installer(newer) + ["upgrade", "--target", str(self.repo),
@@ -958,6 +1064,19 @@ class Smoke:
         self.archives[folder] = packed
         return folder
 
+    def bare(self) -> None:
+        """Голая установка: ah init на пустом репозитории без ответов ставит только ядро, verify - без ошибок."""
+        self.bootstrap()
+        if not self.answered(msg("smoke_bare_init"), self.init()):
+            return
+        modules = self.read_json(PROJECT)["modules"]
+        enabled = {name for name, entry in modules.items() if isinstance(entry, dict) and "off" not in entry}
+        self.check(msg("smoke_bare_core"), enabled == {"agents", "backend", "githooks"}
+                   and modules["backend"].get("extensions") == {} and not self.read_json(PROJECT).get("apps")
+                   and list(modules["agents"]["extensions"]) == ["claude-code"])
+        self.commit("chore: harness")
+        self.expect(msg("smoke_bare_verify"), self.harness("verify"))
+
     def initialized(self) -> None:
         """init без терминала отказывает и ничего не пишет; init в терминале с ответами в answers.json
         ставит оболочку, манифест, lock и версию в кеше, а повторный init ничего не меняет."""
@@ -970,7 +1089,7 @@ class Smoke:
         stored = self.read_json(ANSWERS)["answers"]
         self.check(msg("smoke_init_state"), self.read_json(LOCK)["kit"].get("tree") == archive_build(self.archive_of(self.kit))[2]
                    and self.linked() and (self.repo / PROJECT).is_file()
-                   and stored.get("project.name", {}).get("by") == "detected"
+                   and "project.name" in stored
                    and all(stored.get(key, {}).get("by") == "default" for key in ("agents.cli", "agents.tools")))
         self.commit("chore: harness")
         if self.answered(msg("smoke_init_again"), self.init()):
@@ -993,13 +1112,12 @@ class Smoke:
     def prompted(self) -> None:
         """Вопросы в терминале: questionary ставится в кеш, выбор, отметки и сводный вопрос дают ответы владельца."""
         self.bootstrap()
-        last = b"\x1b[A \r"
-        found = self.init(keys={"modules.agents": b" \r", "modules.backend": last, "defaults": b" \r"})
+        found = self.init(keys={"defaults": b" \r"})
         stored = self.read_json(ANSWERS)["answers"] if (self.repo / ANSWERS).is_file() else {}
         summary = frame_of(found, "defaults") or ""
         dropped = (summary_items(summary) or [""])[0]
         self.check(msg("smoke_prompt"), found.code == 0 and (self.repo / PROJECT).is_file()
-                   and stored.get("modules.agents") == {"value": ["claude-code"], "by": "owner"}
+                   and stored.get("modules.agents") == {"value": ["claude-code"], "by": "default"}
                    and stored.get("shape", {}).get("by") == "owner")
         self.check(msg("smoke_prompt_summary"), bool(dropped) and asked(found, dropped) and stored.get(dropped, {}).get("by") == "owner")
         self.seed({"modules.githooks": "commit-msg"})
@@ -1007,7 +1125,7 @@ class Smoke:
         manifest = self.read(PROJECT) if (self.repo / PROJECT).is_file() else ""
         changed = self.change()
         items = {item for frame in changed.frames for item in summary_items(frame)}
-        self.check(msg("smoke_prompt_change"), changed.code == 0 and asked(changed, "stack") and asked(changed, "defaults")
+        self.check(msg("smoke_prompt_change"), changed.code == 0 and asked(changed, "defaults")
                    and not any(asked(changed, item) for item in items) and self.read(PROJECT) == manifest and self.owner_kept())
         state = self.read_json(ANSWERS)
         state["reopened"], state["alone"] = {"modules.githooks": ["off"]}, ["modules.githooks"]
@@ -1015,7 +1133,7 @@ class Smoke:
         self.write_json(ANSWERS, state)
         resumed = self.change()
         self.check(msg("smoke_prompt_resume"), resumed.code == 0 and resumed.asked[:1] != []
-                   and resumed.asked[0].startswith(question_text("modules.githooks")) and not asked(resumed, "stack"))
+                   and resumed.asked[0].startswith(question_text("modules.githooks")))
         project = self.read_json(PROJECT)
         rule = {"id": "prose", "reason": msg("smoke_no_forge_reason"), "replacement": msg("smoke_no_forge_reason")}
         project["rules"] = {"disabled": [rule]}
@@ -1023,7 +1141,7 @@ class Smoke:
         again = [self.change(), self.change()]
         self.check(msg("smoke_prompt_rules"), all(done.code == 0 for done in again)
                    and self.read_json(PROJECT).get("rules", {}).get("disabled") == [rule]
-                   and asked(again[1], "stack") and asked(again[1], "defaults") and not self.read_json(ANSWERS).get("reopened"))
+                   and asked(again[1], "defaults") and not self.read_json(ANSWERS).get("reopened"))
         script = "tools/env.sh"
         self.write(script, "#!/usr/bin/env bash\n")
         self.seed({"modules.agents.settings.envScript": script})
@@ -1086,7 +1204,7 @@ class Smoke:
         алертов и релиза в CI их метки не входят ни в отдельные вопросы, ни в пункты сводного вопроса."""
         self.bootstrap()
         scripted = dict(pair.split("=", 1) for pair in (
-            "shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], "modules.ci-agent=off",
+            "shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], *FORGE_ANSWERS[:2], "modules.ci-agent=off",
             "modules.release=off", "modules.runners=github-actions"))
         walked = self.walk(scripted)
         done = walked[0] if walked else Dialog(1, "", [])
@@ -1146,9 +1264,11 @@ class Smoke:
         self.adapters = ["dotnet"]
         self.archives[kit] = archives[0]
         self.bootstrap()
+        self.seed(dict(pair.split("=", 1) for pair in (*STACK_ANSWERS["dotnet"][1:], "apps=dotnet", *FORGE_ANSWERS[1:2],
+                                                        *FORGE_ANSWERS[3:])))
         first = self.init(kit)
-        detected = self.read_json(ANSWERS)["answers"].get("project.name", {}).get("by") if first.code == 0 else None
-        self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in BACKEND_DECISIONS) and detected == "detected")
+        named = self.read_json(ANSWERS)["answers"].get("project.name", {}).get("by") if first.code == 0 else None
+        self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in BACKEND_DECISIONS) and named is not None)
         if self.answered(msg("smoke_pack_init"), first):
             self.installed = kit
             self.check(msg("smoke_pack_absent"), set(NODE_FILES) <= set(self.read_json(LOCK)["absent"]))
@@ -1177,14 +1297,16 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         hooked.hooked()
         initialized = Smoke(kit_folder, [], root / "init")
         initialized.initialized()
+        bare = Smoke(kit_folder, [], root / "bare")
+        bare.bare()
         script = Smoke(kit_folder, [], root / "script")
         script.scripted()
         terminal = Smoke(kit_folder, [], root / "prompt")
         terminal.prompted()
         pinned = Smoke(kit_folder, [], root / "commit")
         pinned.committed()
-        bare = Smoke(kit_folder, [], root / "no-ci")
-        bare.without_ci()
+        offline = Smoke(kit_folder, [], root / "no-ci")
+        offline.without_ci()
         roles = Smoke(kit_folder, [], root / "roles")
         roles.runner_roles()
         steps = Smoke(kit_folder, adapters, root / "sequence")
@@ -1197,6 +1319,6 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for shape, adapter, absent in (("backend", "dotnet", NODE_FILES), ("frontend", "node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [adapter], root / shape))
             sides[-1].sided(shape, absent)
-        return [problem for each in (scenario, locked, initialized, script, terminal, pinned, bare, roles, steps, packed, hosted, *sides) for problem in each.problems]
+        return [problem for each in (scenario, locked, initialized, bare, script, terminal, pinned, offline, roles, steps, packed, hosted, *sides) for problem in each.problems]
 
 

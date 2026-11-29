@@ -9,7 +9,7 @@
     ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --since <ревизия>  # приложения - по диффу от прошлого зеленого прогона
     ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --gates-only       # приложения уже проверил CI
     ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --tree             # гейты дерева без сборки и тестов приложений
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --docs             # гейты документации по всему дереву: этап 2 установки
+    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --docs             # гейты документации по всему дереву
     ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --change           # только гейты данных PR при PR_NUMBER: шаг gates сессии
 
 В CI поставщика кода журнал идет группами и аннотациями его разметки, итог ложится
@@ -300,7 +300,7 @@ def main() -> int:
     scope.add_argument("--tree", action="store_true",
                        help="гейты дерева: без команд приложений, сборки и архитектурных тестов")
     scope.add_argument("--docs", action="store_true",
-                       help="только гейты документации, по всему дереву: этап 2 установки harness")
+                       help="только гейты документации, по всему дереву: перенос документации под включенный модуль")
     scope.add_argument("--change", action="store_true",
                        help="только гейты данных запроса на слияние: связь с задачей, размер и сверка коммитов с веткой")
     args = parser.parse_args()

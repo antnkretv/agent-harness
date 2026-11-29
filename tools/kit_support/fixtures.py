@@ -6,6 +6,33 @@ SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci-agent=cl
                  "modules.issue-agent=on", "modules.release=tag-flow", "modules.notifications=forge,slack",
                  "modules.alert-triage=on", "modules.alert-triage.settings.grafana=https://telemetry.example.com",
                  "modules.alert-triage.settings.pathsFile=deploy/edge.py")
+# Установщик не ищет кандидатов по дереву: поставщик кода, модули по умолчанию прежних версий, стек и
+# приложения фикстур сценарий называет ответами владельца.
+FORGE_ANSWERS = ("modules.forge=github", "modules.forge.extensions.github.repo=example/smoke",
+                 "modules.tracker=github-issues", "modules.tracker.extensions.github-issues.repo=example/smoke")
+TOOL_ANSWERS = ("modules.prose=vale", "modules.secrets=gitleaks", "modules.shell=shellcheck", "modules.sdd=speckit")
+STACK_ANSWERS = {
+    "dotnet": ("modules.backend=dotnet", "modules.backend.extensions.dotnet.solution=src/Sample.slnx",
+               "apps.dotnet.path=src", "apps.dotnet.stack=dotnet",
+               "apps.dotnet.check=dotnet build Sample.slnx -c Release && dotnet test Sample.slnx -c Release --no-build",
+               'apps.dotnet.entries={"analyze": {"command": "dotnet build Sample.slnx -c Release"}, '
+               '"test": {"command": "dotnet test Sample.slnx -c Release --no-build"}}'),
+    "node": ("apps.web.path=apps/web", "apps.web.stack=node", "apps.web.check=npm run check",
+             'apps.web.entries={"lint": {"command": "npm run lint"}, "architecture": {"command": "npm run lint"}}',
+             "apps.web.configs=apps/web/eslint.config.js"),
+}
+APP_IDS = {"node": "web", "dotnet": "dotnet"}
+
+
+def stack_answers(adapters) -> list[str]:
+    shape = "fullstack" if len(adapters) > 1 else "frontend" if "node" in adapters else "backend"
+    found = [f"shape={shape}"] + ([] if adapters else ["modules.backend=none"])
+    found += [answer for adapter in adapters for answer in STACK_ANSWERS[adapter]]
+    if adapters:
+        found.append("apps=" + ",".join(APP_IDS[adapter] for adapter in ("node", "dotnet") if adapter in adapters))
+    return found
+
+
 SKILL_PACKS = ("grafana", "drawio")
 DOTNET_PACKS = ("aspire", "dotnet-docs")
 SMOKE_APP_PATHS = {"node": "apps/web", "dotnet": "src"}

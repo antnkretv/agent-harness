@@ -441,7 +441,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--all", action="store_true", help="все отслеживаемые .md и .cs")
-    scope.add_argument("--docs", action="store_true", help="все отслеживаемые документы .md: этап 2 установки harness")
+    scope.add_argument("--docs", action="store_true", help="все отслеживаемые документы .md: перенос документации под включенный модуль")
     scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список файлов")
     scope.add_argument("--stdin", action="store_true", help="текст из stdin (сообщение коммита, тело issue)")
     parser.add_argument("--base", help="база сравнения для режима изменений")
