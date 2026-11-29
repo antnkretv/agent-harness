@@ -14,7 +14,7 @@ from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
-from .resources import ANSWERS, LOCK, PROJECT, Refusal, git, hidden, kit_root, load_json, msg, read_lock, relocated, repository, say, sha256
+from .resources import ANSWERS, LOCK, PROJECT, Refusal, git, hidden, kit_root, kit_tree, load_json, msg, read_lock, relocated, repository, say, sha256
 
 TASK_WORKTREE = ".harness/scripts/pipeline/task-worktree.py"
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
@@ -94,7 +94,7 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
         work, branch = Path(found["path"]), found["branch"]
     if read_lock(work)["kit"].get("tree") != tree:
         say("upgrade_overwrites")
-        status(argparse.Namespace(target=str(work)))
+        overwritten(work)
         run("ah.py init", new + ["init", "--target", str(work), "--archive", str(archive)], work, show=True,
             AGENT_HARNESS_COMMAND="upgrade")
         if args.no_pr:
@@ -173,6 +173,21 @@ def committed(repository: str, ref: str) -> Path:
         return ah.built(source, True)
     finally:
         shutil.rmtree(source, ignore_errors=True)
+
+
+def overwritten(work: Path) -> None:
+    built = read_lock(work)["kit"].get("tree", "")
+    if built == kit_tree():
+        status(argparse.Namespace(target=str(work)))
+        return
+    ah = loader()
+    if not ah.genuine(ah.CACHE / built, built):
+        say("upgrade_overwrites_unknown", built[:12] or "-")
+        return
+    done = subprocess.run([sys.executable, "-B", str(ah.CACHE / built / "ah.py"), "status", "--target", str(work)],
+                          cwd=work, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    if done.returncode > 1:
+        raise Refusal(msg("upgrade_step_failed", "ah.py status", msg("upgrade_step_above")))
 
 
 def run(step: str, command: list[str], cwd: Path, show: bool = False, **env: str) -> subprocess.CompletedProcess:

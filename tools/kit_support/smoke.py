@@ -583,9 +583,27 @@ class Smoke:
                    lines[-2:] == [kit_msg("upgrade_step_failed", "ah.py verify", kit_msg("upgrade_step_above")),
                                   kit_msg("verify_tool_source", "nope", "global.json решения")])
 
+    def upgrade_leftover(self) -> None:
+        """Рабочая копия обновления на сборке другой, чем запущенный комплект (прерванный upgrade с другой целью):
+        комплект с другим деревом строит список правок status сборки проекта из кеша, а без нее в кеше upgrade
+        называет это и не отказывает."""
+        work = self.work / "upgrade-leftover"
+        (work / LOCK).parent.mkdir(parents=True, exist_ok=True)
+        (work / LOCK).write_text(json.dumps({"kit": {"version": "0", "tree": "0" * 64}}), encoding="utf-8")
+        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                 "from installer import lifecycle; lifecycle.overwritten(Path(sys.argv[2]))")
+        done = run([sys.executable, "-c", probe, str(self.kit), str(work)], self.work,
+                   env={"AGENT_HARNESS_CACHE": str(work / "cache")})
+        self.check(msg("smoke_upgrade_leftover"), done.stdout.strip() == kit_msg("upgrade_overwrites_unknown", "0" * 12))
+        summary = kit_msg("status_summary", self.read_json(LOCK)["kit"]["version"], "\0", "\0").split("\0")[0]
+        other = variant(self.kit, self.work / "leftover", following(self.kit), lambda text: text + "\nsmoke-leftover\n")
+        lines = run([sys.executable, "-c", probe, str(other), str(self.repo)], self.repo).stdout.strip().splitlines()
+        self.check(msg("smoke_upgrade_cached_status"), bool(lines) and lines[-1].startswith(summary))
+
     def violations(self) -> None:
         self.nx_workspace_root()
         self.failure_texts()
+        self.upgrade_leftover()
         self.line_endings()
         self.push_line_endings()
         self.unquoted_paths()
