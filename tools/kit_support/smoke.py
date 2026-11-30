@@ -73,7 +73,6 @@ STAND_QUESTIONS = {"name": "q_stand_name", "url": "q_stand_url", "more": "q_stan
 
 
 def question_text(key: str) -> str:
-    """Текст вопроса дерева по его id, как его печатает терминал без метки типа ответа."""
     if key in TREE_QUESTIONS:
         return kit_msg(TREE_QUESTIONS[key])
     parts = key.split(".")
@@ -90,7 +89,6 @@ def question_text(key: str) -> str:
 
 
 def tree_texts() -> list[str]:
-    """Тексты всех вопросов дерева: модули с вопросом, их настройки с вопросом и вопросы установщика."""
     texts = [kit_msg(key) for key in (*TREE_QUESTIONS.values(), *STAND_QUESTIONS.values())]
     texts.append(question_text("apps.web.check"))
     for spec in catalog()["modules"].values():
@@ -101,7 +99,6 @@ def tree_texts() -> list[str]:
 
 
 def labelled(done: Dialog) -> bool:
-    """Каждый вопрос диалога - вопрос дерева с меткой типа ответа и без пояснений."""
     kinds = tuple(f"({kit_msg(key)})" for key in ("kind_single", "kind_multi", "kind_text", "kind_yesno"))
     texts = tree_texts()
     return bool(done.asked) and all(any(line.startswith(text) and line[len(text):].lstrip().startswith(kinds) for text in texts)

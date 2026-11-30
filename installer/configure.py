@@ -187,7 +187,7 @@ def tracker_of(s: Session, forge: str, origin: dict) -> str:
     tracker = s.ask(Question("modules.tracker", "single", spec["question"], options, OFF, one_of([*names, OFF])))
     if tracker == "github-issues" and forge == "github" and origin.get("path"):
         derive(s, "modules.tracker.extensions.github-issues.repo", origin["path"])
-    elif tracker != OFF:
+    elif tracker != OFF and s.root is not None:
         asked_settings(s, "tracker", [tracker])
     return tracker
 
