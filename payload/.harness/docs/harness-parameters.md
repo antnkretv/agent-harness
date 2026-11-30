@@ -131,7 +131,7 @@ C# - .NET SDK проекта.
 | `HARNESS_PYTHON` | ядро | интерпретатор Python скриптов комплекта вместо найденного на PATH |
 | `GH_TOKEN` | `forge/github` | токен GitHub для вызовов поставщика кода |
 | `GITLAB_TOKEN` | `forge/gitlab` | токен GitLab с правом `api` для вызовов поставщика кода |
-| `JIRA_TOKEN` | `tracker/jira` | токен Jira; секрет с другим именем из манифеста задается строкой с этим именем |
+| `JIRA_TOKEN` | `tracker/jira` | токен Jira: почта:токен API у Jira Cloud, персональный токен у Jira Data Center; секрет с другим именем из манифеста задается строкой с этим именем |
 | `RELEASE_TOKEN` | `release/tag-flow` | токен среза и обратного слияния, если `release/tag-flow.token` называет его |
 
 Секрет модуля, которому манифест дал свое имя, проект добавляет в `settings.env` строкой с этим именем.
@@ -181,11 +181,10 @@ C# - .NET SDK проекта.
 
 ### Вид и форма
 
-Вид настройки решает, кто дает значение. `decision` - решение владельца: какие решения настройка
-спрашивает, сводит в вопрос `defaults` или пишет без вопроса - [настройка](harness.md#настройка).
-`fact` - факт дерева:
-настройка спрашивает его по правилу `rule` со значением каталога по умолчанию, если оно есть, пустой ответ на
-необязательный текстовый факт в манифест не пишет. Обязательный факт без значения - отказ приемки.
+Вид настройки решает, кто дает значение. `decision` - решение владельца, `fact` - факт дерева. Какие
+настройки спрашивает дерево вопросов, а какие пишутся без вопроса значением по умолчанию или из ответов -
+[настройка](harness.md#настройка). Пустой необязательный текстовый факт без значения по умолчанию в
+манифест не пишется. Обязательный факт без значения - отказ приемки.
 
 | Форма | Значение |
 | --- | --- |
@@ -302,8 +301,8 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | `tracker/github-issues.repo` | `fact` | `text` | репозиторий задач `owner/name`; обязательно, обычно тот же, что у поставщика кода |
 | `tracker/jira.url` | `decision` | `text` | адрес Jira: `https://<сайт>.atlassian.net` или адрес Jira Data Center; обязательно |
 | `tracker/jira.projects` | `decision` | `texts` | ключи проектов Jira, задачи которых ведет проект; обязательно, первый - проект новых задач |
-| `tracker/jira.user` | `decision` | `text` | учетная запись Jira Cloud - почта владельца классического токена API, значение или переменная окружения; у адреса `*.atlassian.net` обязательно; пусто - персональный токен Jira Data Center в заголовке `Bearer` |
-| `tracker/jira.token` | `decision` | `text` | секрет токена: API Jira Cloud или персональный Jira Data Center; по умолчанию `JIRA_TOKEN` |
+| `tracker/jira.user` | `decision` | `text` | учетная запись Jira Cloud - почта владельца классического токена API, значение или переменная окружения; пусто (по умолчанию) - почту несет секрет токена `почта:токен`, а токен без `:` идет персональным токеном Jira Data Center в заголовке `Bearer` |
+| `tracker/jira.token` | `decision` | `text` | секрет токена: `почта:токен` API Jira Cloud или персональный токен Jira Data Center; по умолчанию `JIRA_TOKEN` |
 | `tracker/jira.issueType` | `decision` | `text` | тип задач, которые заводит конвейер; по умолчанию `Task` |
 | `tracker/jira.doneTransition` | `decision` | `text` | имя перехода, которым задание закрытия закрывает задачу; пусто - единственный переход задачи в статус категории `done` |
 
@@ -333,7 +332,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | `agents.tools` | `decision` | `object` | корневая карта `agents.tools` проекта: записи `issue-agent` и `alert-triage` с полями `allowedTools` и `disallowedTools` - разрешенные и запрещенные инструменты агента в CI через запятую. Модель и усилие не настраиваются: модель задает комплект по провайдеру (`KINDS` в `agent_provider.py`), усилие - по процессу (`efforts` методологии) |
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([CONTRIBUTING §10](../CONTRIBUTING.md#10-находки-по-пути)) |
 | `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
-| `agents.pushback` | `decision` | `choice` | спор агента с постановщиком задачи: `full` - каждое утверждение проверяется, агент называет пробелы и спорные места в архитектуре, требованиях, производительности и сложности кода и предлагает лучшее решение; `critical` (по умолчанию) - оспариваются только отклонения от архитектуры, требований и логики; `none` - агент не спорит. Тем же значением шаг `speckit-market` решает, оспаривать ли ответы `clarify`. Уточнение по вопросу запрашивается один раз: выбор человека закрывает вопрос |
+| `agents.pushback` | `decision` | `choice` | спор агента с постановщиком задачи: `full` (по умолчанию) - каждое утверждение проверяется, агент называет пробелы и спорные места в архитектуре, требованиях, производительности и сложности кода и предлагает лучшее решение; `critical` - оспариваются только отклонения от архитектуры, требований и логики; `none` - агент не спорит. Тем же значением шаг `speckit-market` решает, оспаривать ли ответы `clarify`. Уточнение по вопросу запрашивается один раз: выбор человека закрывает вопрос |
 | `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../provisioning/scripts/session-env.sh): в файлах старта Bash, в файле окружения удаленной сессии и при запуске серверов MCP с командой; пусто - только общий тулчейн |
 
 `agents.cli` и `agents.tools` - решения `static` ([настройка](harness.md#настройка)): их
@@ -432,7 +431,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 | `alert-triage.auth` | `decision` | `text` | секрет `<пользователь>:<пароль>` Basic маршрута раннера разбора; по умолчанию `GRAFANA_TRIAGE_AUTH`; пустой секрет - анонимный доступ |
 | `alert-triage.alertmanager` | `decision` | `text` | имя источника Alertmanager в Grafana для ссылки issue на горящие алерты; пусто - алерты Grafana |
 | `alert-triage.header` | `decision` | `text` | заголовок со значением `1` у запроса с учетными данными, по которому край узнает маршрут раннера; пусто - без заголовка |
-| `alert-triage.pathsFile` | `fact` | `text` | Python-файл со словарем `GRAFANA_OPS_PATHS` путей маршрута раннера: ключи `prometheus`, `loki`, `tempo`, `alerts`; обязательно |
+| `alert-triage.pathsFile` | `fact` | `text` | Python-файл со словарем `GRAFANA_OPS_PATHS` путей маршрута раннера: ключи `prometheus`, `loki`, `tempo`, `alerts`; пусто (по умолчанию) - разбор отказывает до чтения Grafana |
 | `alert-triage.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора; пусто - без окружения |
 | `alert-triage.selectRunnerVar` | `decision` | `text` | переменная репозитория с метками `runs-on` отбора в JSON; пока она пуста, конвейер не запускается; пусто - отбор на `runners/github-actions.triage` |
 | `alert-triage.severities` | `decision` | `texts` | значения метки `severity` в порядке приоритета; по умолчанию `["critical", "warning"]` |
@@ -525,6 +524,23 @@ ADR правилом `HumanizedText.Glossary` проверяется как лю
 | --- | --- |
 | `shell/shellcheck` | `check-shell.sh`, `ensure-shellcheck.sh`, гейт `shell-scripts` |
 
+### `check-text`
+
+Проверки текстов и документов проекта. Голая установка их не включает. Выключен - ссылки документов,
+реестры сообщений и комментарии кода проверяет ревью; файлы агентов проверяет гейт ядра `agent-files`.
+
+| Расширение | Что ставит |
+| --- | --- |
+| `check-text/docs` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py` и гейты `docs-structure`, `doc-symbols`, `adr-reference`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git, структура `docs/`, имена кода и ADR в документах |
+| `check-text/text-registry` | `check-text-registry.py` и гейт `text-registry`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](../../docs/platform/architecture/gates.md#реестры-текста)); язык текста гейт не проверяет |
+| `check-text/code-comments` | `check-comments.py`, хук правки `comments-file` у Claude Code и Cursor и гейт `comment-layer` по правилам `docs.comments` |
+
+### `test-usefulness`
+
+Бюджет новых тестов PR: `check-test-budget.py` и гейт `test-usefulness` по [критерию полезности
+теста](../../docs/platform/standards/test-usefulness.md). Выключен - полезность новых тестов разбирают ревью и шаг
+`test-audit` конвейера.
+
 ### `release`
 
 Релиз конвейером harness; требует `forge`. Выключен - версию и тег ставит процесс проекта.
@@ -550,7 +566,7 @@ ADR правилом `HumanizedText.Glossary` проверяется как лю
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
 | `notifications.events` | `decision` | `object` | каналы по видам уведомлений, например `{"release": ["slack"]}`; вид без записи идет во все включенные каналы |
-| `notifications/forge.onFailure` | `decision` | `choice` | отказ доставки: `fatal` роняет шаг, `warn` печатает предупреждение |
+| `notifications/forge.onFailure` | `decision` | `choice` | отказ доставки: `fatal` роняет шаг, `warn` (по умолчанию) печатает предупреждение |
 | `notifications/slack.channel` | `decision` | `text` | канал Slack: литерал или ссылка на переменную окружения; переменная `NOTIFY_SLACK_CHANNEL` уведомления его заменяет |
 | `notifications/slack.token` | `decision` | `text` | токен бота: только ссылка на секрет, по умолчанию `SLACK_BOT_TOKEN` |
 | `notifications/slack.onFailure` | `decision` | `choice` | отказ доставки: `fatal` роняет шаг, `warn` печатает предупреждение |

@@ -36,13 +36,6 @@
         "failClosed": true
       }
     ],
-    "postToolUse": [
-      {
-        "command": "./.harness/hooks/python.cmd .harness/ah.py hook cursor-relay edit comments-file",
-        "matcher": "Write",
-        "timeout": 120
-      }
-    ],
     "stop": [
       {
         "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-gate cursor stop",

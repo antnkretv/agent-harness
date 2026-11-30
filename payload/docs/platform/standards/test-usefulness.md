@@ -129,5 +129,5 @@ smoke. Ради нового правила такой проверяющий с
 | Тема | Документ |
 | --- | --- |
 | Архитектурные гейты по стекам | [gates.md](../architecture/gates.md) |
-| Объем entry-документов и CI docs-гейт | `.harness/docs/root-entry-docs.md`, гейт `docs-structure` |
+| Объем entry-документов и CI docs-гейт | `.harness/docs/root-entry-docs.md`, гейты `agent-files` и `docs-structure` |
 | Verify-гейт области | [`AGENTS.md`](../../../AGENTS.md) |

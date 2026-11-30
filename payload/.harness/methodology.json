@@ -97,9 +97,16 @@
     {
       "id": "docs-structure",
       "enabled": true,
-      "title": "Ссылки, инструкции агентов и соглашения документов проекта",
-      "doc": ".harness/docs/root-entry-docs.md",
+      "title": "Ссылки, якоря и соглашения документов проекта",
+      "doc": "docs/platform/standards/documentation.md",
       "gate": ".harness/scripts/check/check-docs.py"
+    },
+    {
+      "id": "agent-files",
+      "enabled": true,
+      "title": "Правила, скиллы и инструкции агентов - одним оригиналом в корне и .agents",
+      "doc": ".harness/docs/root-entry-docs.md",
+      "gate": ".harness/scripts/check/check-agent-files.py"
     },
     {
       "id": "doc-symbols",

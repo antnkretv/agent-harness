@@ -61,6 +61,8 @@ CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
 
 
 def prose_needed(changed: list[str]) -> bool:
+    if modules().get("prose", {}).get("enabled", True) is False:
+        return True
     return bool(subprocess.run([sys.executable, ".harness/scripts/check/vale-lint.py", "--scope"], cwd=ROOT, input="\n".join(changed),
                           capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip())
 
@@ -174,8 +176,8 @@ def plan(base: str, changed: list[str], docs: bool = False,
     ]
     if docs or "docs" in raised:
         gates.append(Gate("docs-structure", [python, scripts + "check-docs.py", "--area", "docs"], docs=True))
-    if docs or "agents" in raised:
-        gates.append(Gate("docs-structure", [python, scripts + "check-docs.py", "--area", "agents"], docs=True))
+    if docs or "agents" in raised or "docs" in raised:
+        gates.append(Gate("agent-files", [python, scripts + "check-agent-files.py"], docs=True))
     if docs:
         gates.append(Gate("prose", [python, scripts + "vale-lint.py", "--docs"], docs=True))
     elif prose_needed(changed):

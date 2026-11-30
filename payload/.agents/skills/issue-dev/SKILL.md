@@ -137,7 +137,7 @@ PR. Находка по ходу работы идет по `CONTRIBUTING` §10{
 4. Сведи сценарии к одному на правило и перечисли правила в разделе проверок PR - по строке на
    сценарий. Обычный результат аудита - ноль новых тестов.
 
-Счет сценариев печатает `./.harness/hooks/python.cmd .harness/scripts/check/check-test-budget.py`. Диалект и величины
+{{#if module:test-usefulness}}Счет сценариев печатает `./.harness/hooks/python.cmd .harness/scripts/check/check-test-budget.py`. {{/if}}Диалект и величины
 счета - [критерий полезности теста](../../../docs/platform/standards/test-usefulness.md). Остаток и
 полезность добираешь ты, пунктами 1 и 3 выше.
 
