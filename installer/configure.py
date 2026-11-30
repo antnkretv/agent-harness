@@ -375,7 +375,8 @@ def extras_of(s: Session, agents: list[str], review: bool) -> list[str]:
     catalog = s.catalog["modules"]
     paths = {"core", "ci-agent", "forge", "tracker"} if module_on(s, "tracker") else {"core", "ci-agent", "forge"}
     for name in ("forge", "tracker"):
-        value = s.answers.get(f"modules.{name}", {}).get("value")
+        entry = s.answers.get(f"modules.{name}", {})
+        value = entry.get("value", entry.get("raw"))
         if isinstance(value, str) and value != OFF:
             paths.add(f"{name}/{value}")
     names = [name for name in s.catalog["extras"] if not unmet(catalog[name], frozenset(paths))]
@@ -418,8 +419,9 @@ def extras_of(s: Session, agents: list[str], review: bool) -> list[str]:
 def side_paths(s: Session) -> set[str]:
     paths = set()
     for side in SIDES:
-        value = s.answers.get(f"modules.{side}", {}).get("value")
-        found = value if isinstance(value, list) else [value] if isinstance(value, str) else []
+        entry = s.answers.get(f"modules.{side}", {})
+        value = entry.get("value", entry.get("raw"))
+        found = value if isinstance(value, list) else listed(value) if isinstance(value, str) else []
         if found and OFF not in found:
             paths.add(side)
             paths |= {f"stack/{item}" for item in found if item != NONE}
