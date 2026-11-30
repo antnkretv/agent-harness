@@ -117,19 +117,25 @@ cd <path из JSON результата>
 
 Если владелец уже поставил harness командой установки выпуска (`install.sh`, `install.ps1`) в этом клоне,
 установка лежит в нем незакоммиченной, а `workspace` отказывает: `.harness` уже есть. Тогда клон должен стоять
-на `<base>` без своих коммитов поверх `origin/<base>`. Ветку выделяет поставленный слой, а установка
-переходит в ее копию через stash: ветка, созданная вручную, в сессии агента не пройдет хук `commit-msg`.
+на `<base>` без своих коммитов поверх `origin/<base>`. Ветку выделяет поставленный слой, пока установка
+лежит в клоне, а установка переходит в ее копию через stash: ветка, созданная вручную, в сессии агента не
+пройдет хук `commit-msg`. Блок идет из корня клона:
 
 ```bash
-git stash push -u -m harness-install
-python3 .harness/scripts/pipeline/task-worktree.py start --type chore --key harness-install --base origin/<base>
-cd <path из JSON результата>
-git stash apply "$(git stash list --format='%H %gs' | awk '/harness-install$/ {print $1; exit}')"
-python3 .harness/ah.py install
+./.harness/hooks/python.cmd .harness/scripts/pipeline/task-worktree.py start --type chore --key harness-install --base origin/<base>
+git stash push -u -m harness-install && stash="$(git rev-parse --verify refs/stash)" && echo "$stash"
+cd <path из JSON результата `start`>
+git stash apply "$stash"
+./.harness/hooks/python.cmd .harness/ah.py install
+git stash drop "$(git stash list --format='%gd %H' | awk -v sha="$stash" '$2 == sha {print $1}')"
 ```
 
-Запись stash после переноса снимается. Раздел "Настройка" пропускается до сверки после `init`.
-Конфигурация, установка и PR накатки выполняются в полученном каталоге.
+`start` отказ ничего не прячет, а повтор выдает ту же копию. Запись stash общая для всех рабочих копий
+клона, поэтому применяется и снимается запись с запомненным SHA, и снимается она только после успешного
+`install` в копии. Если блок оборвался после `stash push`, установка лежит в этой записи: ее SHA печатает
+вторая строка, а `git stash list --format='%gd %H %gs'` находит ее по сообщению `harness-install`. Ее
+применяют в копии командой `git stash apply <SHA>` и продолжают с `install`. Раздел "Настройка"
+пропускается до сверки после `init`. Конфигурация, установка и PR накатки выполняются в полученном каталоге.
 
 ## Зависимости
 
