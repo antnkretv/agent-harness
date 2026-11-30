@@ -80,6 +80,28 @@ from .resources import (
 )
 
 DEFAULT_SHAPE = "backend"
+ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::(?P<port>\d+))?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
+
+
+def origin_url(root: Path | None) -> str:
+    return git(root, "remote", "get-url", "origin", check=False) if root is not None else ""
+
+
+def origin_parts(root: Path | None) -> dict[str, str]:
+    url = origin_url(root)
+    found = ORIGIN.match(url)
+    if not found or url.startswith("file:") or len(found["host"]) < 2:
+        return {}
+    scheme = found["scheme"] if found["scheme"] in ("http", "https") else "https"
+    port = f":{found['port']}" if found["port"] and scheme == found["scheme"] else ""
+    return {"url": re.sub(r"//[^@/]+@", "//", url), "host": found["host"].lower(), "path": found["path"].strip("/"),
+            "server": f"{scheme}://{found['host']}{port}"}
+
+
+def origin_extension(s: Session, extensions: dict, values: list[str]) -> str:
+    host = origin_parts(s.root).get("host", "")
+    picked = [name for name in values if extensions.get(name, {}).get("origin") and extensions[name]["origin"] in host]
+    return picked[0] if len(picked) == 1 else ""
 
 
 def folder_name(root: Path | None) -> str:
@@ -185,6 +207,9 @@ def choice(s: Session, name: str, spec: dict, sides: tuple[str, ...], paths: fro
             picked = values
         else:
             question = choice_question(name, spec, group, first, values, extensions)
+            if first and (found := origin_extension(s, extensions, values)):
+                question.default = [found] if group.multi else found
+                question.why = msg("why_origin", origin_parts(s.root)["url"])
             value = s.ask(question)
             picked = value if isinstance(value, list) else [value]
         if OFF in picked:
@@ -238,7 +263,11 @@ def setting_value(s: Session, key: str, where: str, name: str, meta: dict, entri
         return s.ask(decision_question(key, where, meta, parse))
     value = s.value(key, parse, MISSING, asked=True)
     if value is MISSING:
-        value = s.ask(fact_question(key, where, meta, parse))
+        question = fact_question(key, where, meta, parse)
+        found = origin_parts(s.root)
+        if meta.get("origin") in found:
+            question.default, question.why = found[meta["origin"]], msg("why_origin", found["url"])
+        value = s.ask(question)
     return MISSING if value == "" else value
 
 

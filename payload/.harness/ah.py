@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOOKS = ROOT / ".harness" / "hooks"
 RECORD = "harness/installed.json"
+OWN_ARCHIVE = ("init", "apply", "review")
 CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache" / "agent-harness")
 MSG_unpinned='ah: в .harness/state/lock.json нет kit.tree: комплект ставится командой apply --archive'
 MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
@@ -294,7 +295,7 @@ def main(args: list[str]) -> int:
     if args[0] == "hook":
         return hook(args[1:])
     archive = None
-    if "--archive" in args:
+    if "--archive" in args and args[0] not in OWN_ARCHIVE:
         at = args.index("--archive")
         if at + 1 == len(args):
             sys.exit(msg("no_archive"))

@@ -26,6 +26,18 @@ case "$fault" in
   *) die @commit_header_unchecked "$fault" ;;
 esac
 
+language="$(harness_python "$root/.harness/lib/commit_text.py" --language "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')"
+case "$language" in
+  ok) ;;
+  foreign)
+    if [ "${3-}" = --history ]; then
+      warn @commit_language_history
+    else
+      die @commit_language
+    fi ;;
+  *) die @commit_language_unchecked "$language" ;;
+esac
+
 prose_gate="$root/.harness/scripts/check/vale-lint.py"
 if [ -f "$prose_gate" ]; then
   if ! grep -vE '^[[:space:]]*#' "$msg_file" \

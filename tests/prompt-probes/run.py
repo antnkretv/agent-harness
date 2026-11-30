@@ -52,7 +52,8 @@ DENY = "WebFetch,WebSearch,Task,Bash(git push:*),Bash(git commit:*),Bash(git che
 TEXT_TEMPLATES = os.path.join(".harness", "scripts", "text", "text_templates.py")
 VALE_LINT = os.path.join(".harness", "scripts", "check", "vale-lint.py")
 CHANGE_METRICS = ("vale", "checklist_max", "checklist_median", "code_per_100_words", "own_links", "pass")
-ANSWERS = ("shape=backend", "modules.backend=none", "modules.agents=claude-code", "modules.ci-agent=claude-code", "modules.review=on")
+ANSWERS = ("shape=backend", "modules.backend=none", "modules.agents=claude-code", "modules.ci-agent=claude-code", "modules.review=on",
+           "modules.prose=vale")
 IDENTITY = {"GIT_AUTHOR_NAME": "probe", "GIT_AUTHOR_EMAIL": "probe@example.invalid",
             "GIT_COMMITTER_NAME": "probe", "GIT_COMMITTER_EMAIL": "probe@example.invalid"}
 
