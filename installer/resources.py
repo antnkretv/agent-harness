@@ -480,8 +480,8 @@ def read_lock(root: Path) -> dict:
 
 ANSWERS = ".harness/project/answers.json"
 CONFIG = "config.json"
-AGENT = "AGENT.md"
-GUIDES = (AGENT, "installer/stages/STAGE-1.md")
+INSTALL = "INSTALL.md"
+GUIDES = (INSTALL,)
 SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 GUIDE_TEMPLATES = "templates"
 SHAPES = {"fullstack": SIDES, "backend": ("backend",), "frontend": ("frontend",)}

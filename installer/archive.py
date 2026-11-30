@@ -14,7 +14,7 @@ from .documents import json_text
 from .questions import Pending, Session
 from .render import absent_entries, computed, fragment_folder, registry_pruner, render
 from .resources import (
-    AGENT,
+    INSTALL,
     CATALOG,
     CONFIG,
     GUIDE_TEMPLATES,
@@ -81,7 +81,7 @@ def archive(folder: Path) -> Path:
     return target
 
 
-def agent_guide(template: str, project: dict, kit: dict, archive_name: str, name: str = AGENT) -> str:
+def agent_guide(template: str, project: dict, kit: dict, archive_name: str, name: str = INSTALL) -> str:
     return render(template, project, {**computed(kit, project), "harness.archive": archive_name}, name)
 
 
