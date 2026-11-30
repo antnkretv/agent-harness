@@ -184,10 +184,10 @@ Ready композиции с процессом `review`, как `change`, тр
 
 | Вид | Документы `payload/` |
 | --- | --- |
-| планка | `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/README.md`, `.harness/docs/adr.md`, `.harness/docs/skills.md`, `.harness/docs/root-entry-docs.md`, заготовки `docs/README.md`, `docs/features/README.md`, `docs/platform/adr/README.md`, `docs/platform/standards/` (`text.md`, `code-comments.md`, `test-usefulness.md`, `documentation.md`, `product-terms.md`), `.harness/docs/terms.md`, `.harness/docs/delegated-task.md`, `.harness/docs/templates.md`, `docs/platform/architecture/gates.md`, `docs/platform/architecture/area-map.md`, `.harness/docs/ci-cd.md`, `.harness/docs/sdd.md`, `docs/platform/operations/alerting.md`, `.harness/README.md` |
+| планка | `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/README.md`, `.harness/docs/adr.md`, `.harness/docs/skills.md`, `.harness/docs/root-entry-docs.md`, заготовки `docs/README.md`, `docs/features/README.md`, `docs/platform/adr/README.md`, `docs/platform/standards/` (`text.md`, `code-comments.md`, `test-usefulness.md`, `documentation.md`, `product-terms.md`), `.harness/docs/terms.md`, `.harness/docs/delegated-task.md`, `.harness/docs/templates.md`, `docs/platform/architecture/gates.md`, `docs/platform/architecture/area-map.md`, `.harness/docs/ci-cd.md`, правила агентов `.agents/rules/specs.md` и `.agents/rules/scope-findings.md`, `docs/platform/operations/alerting.md`, `.harness/README.md` |
 | справочник | `.harness/docs/harness.md`, `.harness/docs/harness-parameters.md`, `.harness/docs/environment.md`, `.harness/docs/prompts.md`, `docs/platform/delivery/deploy.md`, `docs/platform/operations/dashboards.md`, `docs/platform/operations/local-stack.md` |
 
-- `ci-cd.md`, `sdd.md`, `templates.md` и `gates.md` - планки, хотя описывают устройство: скиллы
+- `ci-cd.md`, правило `specs.md`, `templates.md` и `gates.md` - планки, хотя описывают устройство: скиллы
   `issue-dev`, `review` и `release`, `REVIEW.md` и сообщения гейтов исполняют их контракты (локальный
   круг ревью, закрытие задач, сессия релиза, тексты агента, подключение проверок).
 - `alerting.md` - планка, потому что промпт `alert-triage` берет из него маршруты и пороги.

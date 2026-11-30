@@ -322,15 +322,15 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 | Расширение | Что ставит |
 | --- | --- |
-| `agents/claude-code` | `CLAUDE.md`, `.claude/` и правила `.agents/rules/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/harness-*.md` на `.agents/` - [ссылки агентов](environment.md#ссылки-агентов) |
+| `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/harness-*.md` на `.agents/` - [ссылки агентов](environment.md#ссылки-агентов); правило в `.agents/rules/` - один файл с фронтматтером обоих агентов и полным текстом |
 | `agents/codex` | `.codex/`: агент упрощения, хуки, в том числе хук запретов `agent-deny.py`; общие запреты команд в `rules/harness.rules`. Скиллы Codex читает из `.agents/skills` сам |
-| `agents/cursor` | `.cursor/` и правила `.agents/rules/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/harness-*.mdc` на `.agents/rules/` - [ссылки агентов](environment.md#ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` с отказом при сбое, запрет чтения `settings.env` хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
+| `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/harness-*.mdc` на `.agents/rules/` - [ссылки агентов](environment.md#ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` с отказом при сбое, запрет чтения `settings.env` хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
 | `agents.cli` | `decision` | `object` | корневой объект `agents.cli` проекта: `claudeVersion`, `codexVersion`, `cursorVersion`, `nodeVersion`; версии CLI и Node для их установки |
 | `agents.tools` | `decision` | `object` | корневая карта `agents.tools` проекта: записи `issue-agent` и `alert-triage` с полями `allowedTools` и `disallowedTools` - разрешенные и запрещенные инструменты агента в CI через запятую. Модель и усилие не настраиваются: модель задает комплект по провайдеру (`KINDS` в `agent_provider.py`), усилие - по процессу (`efforts` методологии) |
-| `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([CONTRIBUTING §10](../CONTRIBUTING.md#10-находки-по-пути)) |
+| `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([правило находок](../../.agents/rules/scope-findings.md)) |
 | `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
 | `agents.pushback` | `decision` | `choice` | спор агента с постановщиком задачи: `full` (по умолчанию) - каждое утверждение проверяется, агент называет пробелы и спорные места в архитектуре, требованиях, производительности и сложности кода и предлагает лучшее решение; `critical` - оспариваются только отклонения от архитектуры, требований и логики; `none` - агент не спорит. Тем же значением шаг `speckit-market` решает, оспаривать ли ответы `clarify`. Уточнение по вопросу запрашивается один раз: выбор человека закрывает вопрос |
 | `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../provisioning/scripts/session-env.sh): в файлах старта Bash, в файле окружения удаленной сессии и при запуске серверов MCP с командой; пусто - только общий тулчейн |
@@ -462,7 +462,7 @@ Git-хуки harness. С включенным модулем `apply` стави�
 
 | Расширение | Что ставит |
 | --- | --- |
-| `sdd/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, `specs/README.md`, гейт реестра требований ([delivery/sdd](sdd.md)) |
+| `sdd/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, `specs/README.md`, правило агентов `.agents/rules/specs.md`, гейт реестра требований ([правило SDD](../../.agents/rules/specs.md)) |
 
 ### `prose`
 

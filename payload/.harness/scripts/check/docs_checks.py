@@ -38,9 +38,14 @@ AGENT_DIRS = (".claude/", ".codex/", ".cursor/")
 HOOK_ADAPTER_DIRS = tuple(directory + "hooks" for directory in AGENT_DIRS)
 RULE_ADAPTER_DIRS = tuple(directory + "rules" for directory in AGENT_DIRS)
 SKILL_ADAPTER_DIRS = tuple(directory + "skills" for directory in AGENT_DIRS)
+AGENT_ASSET_DIRS = tuple(directory + "/" for directory in HOOK_ADAPTER_DIRS + RULE_ADAPTER_DIRS + SKILL_ADAPTER_DIRS)
 MOUNT_POINT = 0xA0000003
 ADAPTER_MAX_BYTES = 1024
 MATCHER_KEYS = ("paths", "globs")
+CURSOR_KEYS = ("description", "alwaysApply")
+POINTER_WORDS = 40
+WORD = re.compile(r"\w+")
+HEADING_LINE = re.compile(r"^#.*$", re.M)
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 LIST_ITEM = re.compile(r"^\s*-\s+(.*)$")
 
@@ -554,6 +559,28 @@ def rule_targets(relative: str) -> set[str]:
     }
 
 
+def rule_keys(relative: str) -> set[str]:
+    block = FRONT_MATTER.match(readable(os.path.join(ROOT, relative)))
+    return {line.partition(":")[0].strip() for line in block.group(1).splitlines()
+            if ":" in line and not line[:1].isspace()} if block else set()
+
+
+def rule_body(relative: str) -> str:
+    text = readable(os.path.join(ROOT, relative))
+    block = FRONT_MATTER.match(text)
+    return text[block.end():] if block else text
+
+
+def pointer_sources(relative: str) -> list[str]:
+    body = rule_body(relative)
+    own = WORD.findall(LINK.sub("", prose(HEADING_LINE.sub("", body))))
+    if len(own) >= POINTER_WORDS:
+        return []
+    named = {span.strip("`") for span in CODE_SPAN.findall(FENCE.sub("", body))}
+    return sorted(path for path in {resolved for _, resolved, _ in resolved_links(relative)} | named
+                  if path.endswith(".md") and posixpath.dirname(path) != agent_links.RULES)
+
+
 def linked(path: str) -> bool:
     try:
         return os.path.islink(path) or getattr(os.lstat(path), "st_reparse_tag", 0) == MOUNT_POINT
@@ -590,18 +617,20 @@ def check_rules() -> list[str]:
         path = f"{agent_links.RULES}/{name}"
         if not name.endswith(".md") or not os.path.isfile(os.path.join(ROOT, path)):
             continue
-        if os.path.getsize(os.path.join(ROOT, path)) > ADAPTER_MAX_BYTES:
-            problems.append(msg("docs_adapter_too_big", path, ADAPTER_MAX_BYTES))
         matchers = rule_matchers(path)
         if not all(matchers.values()):
             problems.append(msg("docs_rule_no_matcher", path, ", ".join(MATCHER_KEYS)))
         elif len({frozenset(value) for value in matchers.values()}) > 1:
             problems.append(msg("docs_rule_matchers_differ", path, "; ".join(
                 f"{key} => {', '.join(sorted(value))}" for key, value in matchers.items())))
+        absent = [key for key in CURSOR_KEYS if key not in rule_keys(path)]
+        if absent:
+            problems.append(msg("docs_rule_no_keys", path, ", ".join(absent)))
+        sources = pointer_sources(path)
+        if sources:
+            problems.append(msg("docs_rule_pointer", path, ", ".join(sources)))
         targets = rule_targets(path)
-        if not targets:
-            problems.append(msg("docs_rule_no_source", path))
-        named = sorted(target for target in targets if target.startswith(AGENT_DIRS))
+        named = sorted(target for target in targets if target.startswith(AGENT_ASSET_DIRS))
         if named:
             problems.append(msg("docs_rule_agent_dir", path, ", ".join(named)))
     return problems
