@@ -185,9 +185,9 @@ def tracker_of(s: Session, forge: str, origin: dict) -> str:
     names = list(spec["extensions"])
     options = [option(name, spec["extensions"][name]["title"]) for name in names] + [option(OFF, msg("option_no"))]
     tracker = s.ask(Question("modules.tracker", "single", spec["question"], options, OFF, one_of([*names, OFF])))
-    if tracker == "github-issues" and origin.get("path"):
+    if tracker == "github-issues" and forge == "github" and origin.get("path"):
         derive(s, "modules.tracker.extensions.github-issues.repo", origin["path"])
-    if tracker != OFF:
+    elif tracker != OFF:
         asked_settings(s, "tracker", [tracker])
     return tracker
 
@@ -291,7 +291,12 @@ def apps_of(s: Session, project: str) -> list[dict]:
                                       subset(solutions)), inferred=old_solutions if asked_before else None) if solutions else []
     chosen_packages = s.ask(Question(PACKAGES, "multi", msg("q_packages"), [option(path, path) for path in packages], [],
                                      subset(packages)), inferred=old_packages if asked_before else None) if packages else []
-    selected = [("dotnet", folder_of(path), path) for path in chosen_solutions] + [("node", path, "") for path in chosen_packages]
+    linked = {}
+    for app in known:
+        if app["stack"] == "dotnet" and (found := solution_of(s, app, solutions)):
+            linked.setdefault(found, app["path"])
+    selected = [("dotnet", linked.get(path, folder_of(path)), path) for path in chosen_solutions] \
+        + [("node", path, "") for path in chosen_packages]
     keys = {(stack, path) for stack, path, _ in selected}
     keys |= {("dotnet", app["path"]) for app in known if app["stack"] == "dotnet" and not solution_of(s, app, solutions)}
     apps = [app for app in known if app["stack"] not in STACKS_WITH_ADAPTER or (app["stack"], app["path"]) in keys]

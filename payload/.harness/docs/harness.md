@@ -262,7 +262,7 @@ python3 .harness/ah.py change                                                   
 2. Ветка разработки? (`текст`, `develop`*) - `git.baseBranch`.
 3. Ветка выпуска? (`текст`, `master`*) - `git.releaseBranch`.
 4. Где репозиторий? (`один`: GitHub, GitLab) - только у хоста origin, кроме `github.com` и `gitlab.com`.
-5. Таск-трекер? (`один`: GitHub Issues, Jira, Нет*). Репозиторий задач GitHub Issues - путь origin. У Jira - Адрес Jira?
+5. Таск-трекер? (`один`: GitHub Issues, Jira, Нет*). Репозиторий задач GitHub Issues у GitHub - путь origin, иначе вопрос Репозиторий задач? (`текст`). У Jira - Адрес Jira?
    (`текст`) и Ключ проекта Jira? (`текст`); секрет `JIRA_TOKEN` - почта:токен у Jira Cloud,
    персональный токен у Jira Data Center.
 6. Какие агенты? (`несколько`: Claude Code*, Codex, Cursor).
