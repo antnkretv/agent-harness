@@ -347,7 +347,7 @@ def gates(root: Path, off: dict[str, str], absent: frozenset[str]) -> list[Findi
     checks = [
         [python, scripts + "check-pipeline.py"],
         [python, scripts + "check-agent-permissions.py"],
-        [python, scripts + "check-docs.py", "--area", "agents"],
+        [python, scripts + "check-agent-files.py"],
         [python, scripts + "check-docs.py", "--area", "docs", "--anchors"],
         [python, scripts + "check-text-registry.py"],
         [python, scripts + "check-comments.py", "--all"],

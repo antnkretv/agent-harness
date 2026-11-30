@@ -177,7 +177,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
     if docs or "docs" in raised:
         gates.append(Gate("docs-structure", [python, scripts + "check-docs.py", "--area", "docs"], docs=True))
     if docs or "agents" in raised:
-        gates.append(Gate("docs-structure", [python, scripts + "check-docs.py", "--area", "agents"], docs=True))
+        gates.append(Gate("agent-files", [python, scripts + "check-agent-files.py"], docs=True))
     if docs:
         gates.append(Gate("prose", [python, scripts + "vale-lint.py", "--docs"], docs=True))
     elif prose_needed(changed):

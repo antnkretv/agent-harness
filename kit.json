@@ -1399,7 +1399,7 @@
       "role": "managed"
     },
     ".harness/hooks/comments-file.sh": {
-      "module": "core",
+      "module": "check-text/code-comments",
       "role": "managed",
       "executable": true
     },
@@ -2019,7 +2019,7 @@
       "role": "managed"
     },
     ".harness/scripts/check/check-adr-refs.py": {
-      "module": "core",
+      "module": "check-text/docs",
       "role": "managed",
       "executable": true
     },
@@ -2051,7 +2051,7 @@
       "executable": true
     },
     ".harness/scripts/check/check-comments.py": {
-      "module": "core",
+      "module": "check-text/code-comments",
       "role": "managed",
       "executable": true
     },
@@ -2065,11 +2065,19 @@
       "role": "managed"
     },
     ".harness/scripts/check/check-doc-symbols.py": {
+      "module": "check-text/docs",
+      "role": "managed"
+    },
+    ".harness/scripts/check/docs_checks.py": {
+      "module": "core",
+      "role": "managed"
+    },
+    ".harness/scripts/check/check-agent-files.py": {
       "module": "core",
       "role": "managed"
     },
     ".harness/scripts/check/check-docs.py": {
-      "module": "core",
+      "module": "check-text/docs",
       "role": "managed"
     },
     ".harness/scripts/check/check-node-adapter.py": {
@@ -2105,7 +2113,7 @@
       "executable": true
     },
     ".harness/scripts/check/check-test-budget.py": {
-      "module": "core",
+      "module": "test-usefulness",
       "role": "managed",
       "executable": true
     },
@@ -2114,7 +2122,7 @@
       "role": "managed"
     },
     ".harness/scripts/check/check-text-registry.py": {
-      "module": "core",
+      "module": "check-text/text-registry",
       "role": "managed"
     },
     ".harness/scripts/text/message-inventory.py": {

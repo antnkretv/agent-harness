@@ -62,6 +62,9 @@ ENV = {**{key: value for key, value in os.environ.items() if key not in AGENT_EN
 
 
 WINDOWS_REASON = "буквой диска"
+BARE_ABSENT = tuple(".harness/scripts/check/" + name for name in (
+    "check-docs.py", "check-doc-symbols.py", "check-adr-refs.py", "check-text-registry.py", "check-comments.py",
+    "check-test-budget.py")) + (".harness/hooks/comments-file.sh",)
 TEAM_NOTES = ".agents/skills/review/smoke-team-notes.md"
 SUMMARY_ITEM = re.compile(r"[●○] (\S+) =")
 DOWN, TOGGLE = b"\x1b[B", b" "
@@ -331,6 +334,16 @@ class Smoke:
         self.expect(msg("smoke_check_all"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base],
                     reason="NONE" if self.adapters else "")
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors", "--kit-files"])
+        self.write("vendor/src/.gitignore", "Lib\n")
+        self.write("docs/vendored.md", "# Внешние исходники\n\n[Код](../vendor/src/Lib/Main.cs), [в скобках](<../vendor/src/Lib/A B.cs>),"
+                   " [от корня](vendor/src/Lib/Main.cs) и [битая](../vendor/gone/Main.cs).\n")
+        run(["git", "add", "--", "vendor/src/.gitignore", "docs/vendored.md"], self.repo)
+        done = run([sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"], self.repo)
+        self.check(msg("smoke_ignored_links"), done.returncode == 1 and "vendor/gone" in done.stdout
+                   and "vendor/src" not in done.stdout)
+        run(["git", "rm", "-q", "--cached", "--", "vendor/src/.gitignore", "docs/vendored.md"], self.repo)
+        shutil.rmtree(self.repo / "vendor")
+        (self.repo / "docs/vendored.md").unlink()
         # Самопроверки поставляемого кода в поставку не входят: сценарий кладет их в дерево на время прогона.
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect(msg("smoke_self_manifest"), ["bash", ".harness/tests/manifest.sh"])
@@ -638,7 +651,7 @@ class Smoke:
         self.write(".gitlab-ci.yml", "stages:\n  - build\n\nbuild:\n  stage: build\n  script: [\"true\"]\n")
         self.expect(msg("smoke_foreign_gitlab_ci"), [sys.executable, ".harness/scripts/check/check-pipeline.py"])
         self.restore()
-        docs = [sys.executable, ".harness/scripts/check/check-docs.py", "--area", "agents"]
+        docs = [sys.executable, ".harness/scripts/check/check-agent-files.py"]
         self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nalwaysApply: true\n---\n\n# smoke\n")
         self.expect(msg("smoke_nested_rule"), docs, -1, reason=".cursor/rules/team/legacy.mdc")
         self.restore()
@@ -1078,19 +1091,14 @@ class Smoke:
                    and list(modules["agents"]["extensions"]) == ["claude-code"]
                    and modules["forge"]["extensions"].get("github", {}).get("repo") == "example/smoke")
         self.commit("chore: установка комплекта")
+        self.check(msg("smoke_bare_no_checks"), not any((self.repo / path).exists() for path in BARE_ABSENT))
+        self.expect(msg("smoke_bare_agent_files"), [sys.executable, ".harness/scripts/check/check-agent-files.py"])
+        gate = self.repo / ".harness/scripts/check/check-docs.py"
+        shutil.copyfile(self.kit / "payload/.harness/scripts/check/check-docs.py", gate)
         self.expect(msg("smoke_bare_links"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"])
+        gate.unlink()
         self.expect(msg("smoke_bare_gates"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", "origin/develop"],
                     reason="prose")
-        self.write("vendor/src/.gitignore", "Lib\n")
-        self.write("docs/vendored.md", "# Внешние исходники\n\n[Код](../vendor/src/Lib/Main.cs), [в скобках](<../vendor/src/Lib/A B.cs>),"
-                   " [от корня](vendor/src/Lib/Main.cs) и [битая](../vendor/gone/Main.cs).\n")
-        run(["git", "add", "--", "vendor/src/.gitignore", "docs/vendored.md"], self.repo)
-        done = run([sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"], self.repo)
-        self.check(msg("smoke_bare_ignored_links"), done.returncode == 1 and "vendor/gone" in done.stdout
-                   and "vendor/src" not in done.stdout)
-        run(["git", "rm", "-q", "--cached", "--", "vendor/src/.gitignore", "docs/vendored.md"], self.repo)
-        shutil.rmtree(self.repo / "vendor")
-        (self.repo / "docs/vendored.md").unlink()
         self.expect(msg("smoke_bare_verify"), self.harness("verify"))
         done = run(["git", "checkout", "-q", self.base], self.repo)
         self.check(msg("smoke_bare_checkout"), done.returncode == 0 and not done.stderr.strip())
@@ -1117,6 +1125,14 @@ class Smoke:
         self.commit("chore: установка комплекта")
         if self.answered(msg("smoke_init_again"), self.init()):
             self.check(msg("smoke_init_idempotent"), self.clean())
+        state = self.read_json(ANSWERS)
+        for key in ("modules.check-text", "modules.test-usefulness"):
+            state["answers"].pop(key, None)
+        self.write_json(ANSWERS, state)
+        if self.answered(msg("smoke_init_checks_kept"), self.init()):
+            modules = self.read_json(PROJECT)["modules"]
+            self.check(msg("smoke_init_checks_kept"), sorted(modules.get("check-text", {}).get("extensions", {}))
+                       == ["code-comments", "docs", "text-registry"] and "off" not in modules.get("test-usefulness", {"off": 1}))
 
     def untouched(self, title: str, command: list[str], reason: str, env: dict[str, str] | None = None) -> None:
         """Команда без терминала: отказ с кодом 2 и причиной, рабочая копия не изменилась."""

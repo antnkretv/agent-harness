@@ -59,6 +59,7 @@ from .resources import (
     HERE,
     IDENTITY,
     KNOWN_STACKS,
+    LOCK,
     NAME,
     NONE,
     OFF,
@@ -80,6 +81,7 @@ from .resources import (
 )
 
 DEFAULT_SHAPE = "backend"
+CORE_BEFORE_MODULES = {"modules.check-text": ["docs", "text-registry", "code-comments"], "modules.test-usefulness": ON}
 ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::(?P<port>\d+))?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
 
 
@@ -578,6 +580,10 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
                 del entries[key]
     if manifest_stale(root, state):
         imported(root, state, catalog)
+    if (root / LOCK).is_file():
+        for key, value in CORE_BEFORE_MODULES.items():
+            if key not in answers and key not in reopened:
+                reopened[key] = value
     for key, value in packed_decisions().items():
         if key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": PACKED}

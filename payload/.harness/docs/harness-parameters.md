@@ -525,6 +525,26 @@ ADR правилом `HumanizedText.Glossary` проверяется как лю
 | --- | --- |
 | `shell/shellcheck` | `check-shell.sh`, `ensure-shellcheck.sh`, гейт `shell-scripts` |
 
+### `check-text`
+
+Проверки текстов и документов проекта. Голая установка их не включает: на существующем проекте они находят
+нарушения сразу, и подгонка проекта под них - отдельный PR после установки: `ah change` включает
+расширение, `verify` и Check называют нарушения, PR их чинит (раздел "Подключение проверок текстов и документов" `INSTALL.md` комплекта).
+Выключен - ссылки документов, реестры сообщений и комментарии кода проверяет ревью. Правила, скиллы и
+инструкции агентов проверяет гейт ядра `agent-files` при любом выборе.
+
+| Расширение | Что ставит |
+| --- | --- |
+| `check-text/docs` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py` и гейты `docs-structure`, `doc-symbols`, `adr-reference`: ссылки и якоря во всех файлах Markdown, структура `docs/`, имена кода и ADR в документах |
+| `check-text/text-registry` | `check-text-registry.py` и гейт `text-registry`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](../../docs/platform/architecture/gates.md#реестры-текста)); язык текста гейт не проверяет |
+| `check-text/code-comments` | `check-comments.py`, хук правки `comments-file` у Claude Code и Cursor и гейт `comment-layer` по правилам `docs.comments` |
+
+### `test-usefulness`
+
+Бюджет новых тестов PR: `check-test-budget.py` и гейт `test-usefulness` по [критерию полезности
+теста](../../docs/platform/standards/test-usefulness.md). Выключен - полезность новых тестов разбирают ревью и шаг
+`test-audit` конвейера.
+
 ### `release`
 
 Релиз конвейером harness; требует `forge`. Выключен - версию и тег ставит процесс проекта.
