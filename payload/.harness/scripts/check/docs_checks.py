@@ -666,7 +666,8 @@ def agents() -> int:
                msg("docs_hint_skill_places")),
         report(msg("docs_title_skills"), check_skills_registered(),
                msg("docs_hint_skills")),
-        report(msg("docs_title_limits"), check_instruction_limits([f for f in every if in_docs_area(f)]),
+        report(msg("docs_title_limits"), check_instruction_limits(
+            [f for f in every if in_docs_area(f) and os.path.basename(f) in CENTRAL_INSTRUCTION_NAMES]),
                msg("docs_hint_limits")),
         report(msg("docs_title_root_only"), check_instruction_locations(every),
                msg("docs_hint_root_only")),
@@ -726,6 +727,8 @@ def main(description: str) -> int:
                    msg("docs_hint_links")),
             report(msg("docs_title_secrets"), check_secrets(files),
                    msg("docs_hint_secrets")),
+            report(msg("docs_title_limits"), check_instruction_limits(
+                [f for f in files if os.path.basename(f) not in CENTRAL_INSTRUCTION_NAMES]), msg("docs_hint_limits")),
             report(msg("docs_title_spec_formats"), check_spec_formats(files),
                    msg("docs_hint_spec_formats")),
             report(msg("docs_title_mermaid"), check_mermaid(mermaid_documents(every)),

@@ -14,7 +14,7 @@ from pathlib import Path
 from installer.catalog import pack_skills
 from installer.archive import archive
 from installer.documents import block_of, compose, json_text, markers
-from installer.resources import (ANSWERS, DOCS_ASKED, LOADER, AREA_MAP, CONFIG, GUIDES, LEGACY_MANIFEST, LEGACY_PROJECT, LEGACY_SEEDS, LOCK, METHODOLOGY, POSIX_MODES,
+from installer.resources import (ANSWERS, DOCS_ASKED, INSTALLED_CATALOG, LOADER, AREA_MAP, CONFIG, GUIDES, LEGACY_MANIFEST, LEGACY_PROJECT, LEGACY_SEEDS, LOCK, METHODOLOGY, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETUP_WRAPPERS, SETTINGS, SETTINGS_DEFAULTS, index_modes,
                                  rewrite_lock, sha256)
 from installer.resources import msg as kit_msg
@@ -1093,6 +1093,14 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.check(msg("smoke_bare_no_checks"), not any((self.repo / path).exists() for path in BARE_ABSENT))
         self.expect(msg("smoke_bare_agent_files"), [sys.executable, ".harness/scripts/check/check-agent-files.py"])
+        readme, claude = self.read("README.md"), self.read("CLAUDE.md")
+        self.write("README.md", readme + "".join(f"Строка описания проекта {index}.\n" for index in range(40)))
+        self.expect(msg("smoke_readme_not_core"), [sys.executable, ".harness/scripts/check/check-agent-files.py"])
+        self.write("README.md", readme)
+        self.write("CLAUDE.md", claude + "".join(f"- правило {index}\n" for index in range(40)))
+        self.expect(msg("smoke_instructions_gate"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", "origin/develop"],
+                    1, reason="CLAUDE.md")
+        self.write("CLAUDE.md", claude)
         gate = self.repo / ".harness/scripts/check/check-docs.py"
         shutil.copyfile(self.kit / "payload/.harness/scripts/check/check-docs.py", gate)
         self.expect(msg("smoke_bare_links"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"])
@@ -1125,10 +1133,12 @@ class Smoke:
         self.commit("chore: установка комплекта")
         if self.answered(msg("smoke_init_again"), self.init()):
             self.check(msg("smoke_init_idempotent"), self.clean())
-        state = self.read_json(ANSWERS)
-        for key in ("modules.check-text", "modules.test-usefulness"):
-            state["answers"].pop(key, None)
+        state, installed = self.read_json(ANSWERS), self.read_json(INSTALLED_CATALOG)
+        for name in ("check-text", "test-usefulness"):
+            state["answers"].pop(f"modules.{name}", None)
+            installed["modules"].pop(name, None)
         self.write_json(ANSWERS, state)
+        self.write_json(INSTALLED_CATALOG, installed)
         if self.answered(msg("smoke_init_checks_kept"), self.init()):
             modules = self.read_json(PROJECT)["modules"]
             self.check(msg("smoke_init_checks_kept"), sorted(modules.get("check-text", {}).get("extensions", {}))

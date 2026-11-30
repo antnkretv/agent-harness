@@ -58,8 +58,8 @@ from .resources import (
     GIT_PREFIX,
     HERE,
     IDENTITY,
+    INSTALLED_CATALOG,
     KNOWN_STACKS,
-    LOCK,
     NAME,
     NONE,
     OFF,
@@ -580,10 +580,10 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
                 del entries[key]
     if manifest_stale(root, state):
         imported(root, state, catalog)
-    if (root / LOCK).is_file():
-        for key, value in CORE_BEFORE_MODULES.items():
-            if key not in answers and key not in reopened:
-                reopened[key] = value
+    installed = load_json(root / INSTALLED_CATALOG, "") if (root / INSTALLED_CATALOG).is_file() else {}
+    for key, value in CORE_BEFORE_MODULES.items():
+        if installed and key.split(".")[1] not in installed.get("modules", {}) and key not in answers and key not in reopened:
+            reopened[key] = value
     for key, value in packed_decisions().items():
         if key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": PACKED}

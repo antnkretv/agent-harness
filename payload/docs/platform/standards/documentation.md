@@ -144,6 +144,9 @@ docs/features/
 
 ## Проверка
 
+Гейты документов ставит расширение `check-text/docs`, Vale - модуль `prose`: команды выключенного модуля в
+установке нет, и правило держит ревью.
+
 ```bash
 ./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area docs --anchors
 ./.harness/hooks/python.cmd .harness/scripts/check/check-doc-symbols.py --all
