@@ -123,7 +123,7 @@ cd <path из JSON результата>
 
 ```bash
 ./.harness/hooks/python.cmd .harness/scripts/pipeline/task-worktree.py start --type chore --key harness-install --base origin/<base>
-git stash push -u -m harness-install && stash="$(git rev-parse --verify refs/stash)" && echo "$stash"
+git stash push --all -m harness-install && stash="$(git rev-parse --verify refs/stash)" && echo "$stash"
 cd <path из JSON результата `start`>
 git stash apply "$stash"
 ./.harness/hooks/python.cmd .harness/ah.py install
