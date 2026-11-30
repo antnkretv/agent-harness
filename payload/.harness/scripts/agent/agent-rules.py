@@ -15,6 +15,8 @@
 другого файла с таким именем нет, указывают на новое место. Матчер правила, под который попадал перенесенный файл, получает его новый путь; матчер, который
 держал только старые пути, снимается. Файлы комплекта по lock.json и .harness/state скрипт не трогает.
 
+Правку пути в манифесте проекта ставит apply: скрипт называет его следующим шагом.
+
 Коды возврата: 0 - перенесено или переносить нечего, 1 - конфликт имен или указатель, который скрипт не
 собирает: вывод называет файл, а дерево не меняется.
 """
@@ -39,6 +41,7 @@ ADAPTER_SKILLS = (".claude/skills", ".cursor/skills", ".codex/skills")
 RULE_SUFFIXES = (".md", ".mdc")
 ROOT_INSTRUCTIONS = ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
 POINTER_WORDS = 40
+MANIFEST = ".harness/project/manifest.json"
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 LINK = re.compile(r"(\[[^\]]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 FENCE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.S | re.M)
@@ -492,6 +495,8 @@ def main() -> int:
         return 0
     apply(plan, written)
     print(msg("agent_rules_done"))
+    if MANIFEST in written:
+        print(msg("agent_rules_manifest", MANIFEST))
     return 0
 
 

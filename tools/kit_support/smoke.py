@@ -588,6 +588,10 @@ class Smoke:
         self.push_line_endings()
         self.unquoted_paths()
         self.windows_paths()
+        run(["git", "config", "--unset", "core.hooksPath"], self.repo)
+        self.expect(msg("smoke_install_hooks"), [sys.executable, str(self.repo / LOADER), "install"])
+        self.check(msg("smoke_install_hooks_path"),
+                   run(["git", "config", "--get", "core.hooksPath"], self.repo).stdout.strip() == ".githooks")
         # На Windows chmod бит не снимает, и сценарий там ничего не проверил бы.
         if POSIX_MODES:
             hook = ".githooks/pre-push"
@@ -677,6 +681,9 @@ class Smoke:
         front = "---\ndescription: smoke\nglobs: \"**/*\"\nalwaysApply: true\npaths:\n  - \"**/*\"\n---\n\n"
         self.write("docs/team-rule.md", "# Правило команды\n\nКаждая правка несет тест на бизнес-правило.\n")
         self.write(".agents/rules/team.md", front + "# Правило команды\n\nПрочитай и соблюдай [правило](../../docs/team-rule.md).\n")
+        manifest = self.read_json(PROJECT)
+        manifest["rules"] = {"own": [{"id": "team-rule", "title": "smoke", "doc": "docs/team-rule.md"}]}
+        self.write_json(PROJECT, manifest)
         self.commit("docs: правило-указатель")
         self.expect(msg("smoke_pointer_rule"), docs, -1, reason=".agents/rules/team.md - правило-указатель")
         self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nglobs: README.md,**/legacy*.mdc,"
@@ -690,7 +697,8 @@ class Smoke:
         script = [sys.executable, ".harness/scripts/agent/agent-rules.py"]
         self.expect(msg("smoke_rules_dry_run"), script + ["--dry-run"], reason=".agents/rules/legacy.md")
         self.check(msg("smoke_rules_dry_run_kept"), (self.repo / ".cursor/rules/team/legacy.mdc").is_file())
-        self.expect(msg("smoke_rules_moved"), script, reason="docs/team-rule.md")
+        self.expect(msg("smoke_rules_moved"), script, reason="ah.py apply")
+        self.check(msg("smoke_rules_manifest"), self.read_json(PROJECT)["rules"]["own"][0]["doc"] == ".agents/rules/team.md")
         merged = self.read(".agents/rules/team.md")
         moved = self.read(".agents/rules/legacy.md")
         skill = self.read(".agents/skills/team-skill/SKILL.md")
@@ -703,6 +711,7 @@ class Smoke:
                    and '  - "**/legacy*.mdc"' not in moved and '  - ".agents/rules/legacy.md"' in moved
                    and '  - ".agents/skills/team-skill/**"' in moved)
         self.expect(msg("smoke_rules_moved_check"), docs)
+        self.expect(msg("smoke_apply_again"), self.apply())
         self.commit("docs: правила и скиллы перенесены в .agents")
         self.write(".gitignore", self.read(".gitignore") + "/vendor-src/\n")
         self.write("vendor-src/lib/b.cs", "// smoke\n")

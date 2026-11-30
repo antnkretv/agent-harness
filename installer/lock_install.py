@@ -9,7 +9,7 @@ import tarfile
 import time
 from pathlib import Path
 
-from .catalog import load_catalog
+from .catalog import enabled, load_catalog
 from .documents import json_text
 from .render import plan
 from .resources import POSIX_MODES, PROJECT, Refusal, read_lock, git, kit_root, load_json, loader, msg, repository, say, sha256
@@ -161,6 +161,8 @@ def install(args: argparse.Namespace) -> int:
     lock, kit = installed_kit(root)
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     installer = place_files(root, kit, plan(kit_root(), kit, load_catalog(), project, root, lock))
+    if "githooks" in enabled(project) and git(root, "config", "--get", "core.hooksPath", check=False) != ".githooks":
+        git(root, "config", "core.hooksPath", ".githooks", check=False)
     linked = subprocess.run([sys.executable, str(root / AGENT_LINKS), str(root)], capture_output=True, text=True, encoding="utf-8")
     if linked.returncode:
         print(linked.stderr.strip(), file=sys.stderr)

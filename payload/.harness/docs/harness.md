@@ -160,7 +160,8 @@ API GitHub и передает `GITHUB_TOKEN` или `GH_TOKEN`, если он �
 файлы, которые ставил прошлый прогон, а версия из lock больше не ставит и не передала проекту, и при
 повторе ничего не меняет и ничего не печатает. Запись поставленных файлов лежит в git-каталоге
 рабочей копии: у ветки и `task-worktree` со своим lock своя версия, и `install` после переключения
-ставит ее. Другую сборку, чем в lock, `install` не ставит.
+ставит ее. Другую сборку, чем в lock, `install` не ставит. С включенным модулем `githooks` `install` ставит
+и `core.hooksPath` = `.githooks`: свежий клон в CI и облачной сессии иначе не прошел бы приемку `verify`.
 
 Хуки Claude Code, Cursor и Codex в `.claude/settings.json`, `.cursor/hooks.json` и `.codex/hooks.json`
 зовут только отслеживаемые файлы: запускатель `.harness/hooks/python.cmd` и загрузчик командой
@@ -252,7 +253,7 @@ python3 .harness/ah.py change                                                   
 
 1. Имя проекта? Ветка разработки? (`develop`*) Ветка выпуска? (`master`*)
 2. Где репозиторий? (GitHub, GitLab) - только для другого хоста.
-3. Таск-трекер? (GitHub Issues, Jira, Нет*); у Jira - Адрес Jira? и Ключ проекта Jira?, секрет `JIRA_TOKEN` -
+3. Трекер задач? (GitHub Issues, Jira, Нет*); у Jira - Адрес Jira? и Ключ проекта Jira?, секрет `JIRA_TOKEN` -
    почта:токен у Cloud, PAT у Data Center; у GitHub Issues вне GitHub - Репозиторий задач?
 4. Какие агенты? (Claude Code*, Codex, Cursor). Ревью в CI? (Нет*)
 5. Решения .NET? - найденные `*.sln`, `*.slnx`. Приложения JS/TS? - найденные `package.json`, у каждого
