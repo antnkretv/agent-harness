@@ -44,6 +44,8 @@ ADAPTER_MAX_BYTES = 1024
 MATCHER_KEYS = ("paths", "globs")
 CURSOR_KEYS = ("description", "alwaysApply")
 POINTER_WORDS = 40
+CODE_PATH = re.compile(r"^(?!\.{1,2}/)(/?[\w.@+-]+(?:/[\w.@+-]+)+/?)(?:#[^\s]*|:\d+(?:-\d+)?)?$")
+FILE_NAME = re.compile(r"^[\w.@+-]+\.[A-Za-z][\w]*$")
 WORD = re.compile(r"\w+")
 HEADING_LINE = re.compile(r"^#.*$", re.M)
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
@@ -622,6 +624,10 @@ def check_rules() -> list[str]:
         elif len({frozenset(value) for value in matchers.values()}) > 1:
             problems.append(msg("docs_rule_matchers_differ", path, "; ".join(
                 f"{key} => {', '.join(sorted(value))}" for key, value in matchers.items())))
+        dead = sorted(pattern for pattern in set().union(*matchers.values()) if not any(
+            agent_links.glob_matches(pattern, candidate) for candidate in repository_files()))
+        if dead:
+            problems.append(msg("docs_rule_dead_matcher", path, ", ".join(dead)))
         absent = [key for key in CURSOR_KEYS if key not in rule_keys(path)]
         if absent:
             problems.append(msg("docs_rule_no_keys", path, ", ".join(absent)))
@@ -633,6 +639,65 @@ def check_rules() -> list[str]:
         if named:
             problems.append(msg("docs_rule_agent_dir", path, ", ".join(named)))
     return problems
+
+
+@functools.cache
+def repository_files() -> tuple[str, ...]:
+    done = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
+                          capture_output=True, text=True, encoding="utf-8")
+    return tuple(sorted({path for path in done.stdout.split("\0") if path} | set(tracked())))
+
+
+def code_paths(path: str) -> list[str]:
+    found = []
+    for span in CODE_SPAN.findall(FENCE.sub("", LINK.sub("", readable(os.path.join(ROOT, path))))):
+        named = CODE_PATH.match(span.strip("`"))
+        if not named or not named.group(1).isascii():
+            continue
+        place = named.group(1).lstrip("/")
+        agent = place.startswith(AGENT_DIRS + (".agents/",))
+        last = place.rstrip("/").rsplit("/", 1)[-1]
+        if not agent and (place.endswith("/") or "." not in last.lstrip(".")):
+            continue
+        parts = place.rstrip("/").split("/")[:-1]
+        depth = next((count for count in range(len(parts), 0, -1)
+                      if os.path.isdir(os.path.join(ROOT, *parts[:count]))), 0)
+        if agent or depth >= 2:
+            found.append(place)
+    return found
+
+
+def check_code_paths(files: list[str]) -> list[str]:
+    owned = kit_owned()
+    missing = []
+    for path in (f for f in files if f.endswith((".md", ".mdc")) and f not in owned and not is_vendored(f)):
+        for place in code_paths(path):
+            rooted_place = posixpath.normpath(place.lstrip("/"))
+            local = posixpath.normpath(posixpath.join(posixpath.dirname(path), place))
+            if any(os.path.exists(os.path.join(ROOT, option)) for option in (rooted_place, local)):
+                continue
+            missing.append((path, place, rooted_place))
+    skipped = {place.rstrip("/") for place in ignored({variant for _, _, place in missing for variant in (place, place + "/")})}
+    return [f"{path} => `{place}`" for path, place, rooted_place in missing if rooted_place not in skipped]
+
+
+def check_link_texts(files: list[str]) -> list[str]:
+    owned = kit_owned()
+    found = []
+    for path in (f for f in files if f.endswith((".md", ".mdc")) and f not in owned and not is_vendored(f)):
+        for text, target in re.findall(r"\[([^\]]*)\]\(([^)]+)\)", prose_links(readable(os.path.join(ROOT, path)))):
+            target = unquote(destination(target)).partition("#")[0]
+            name = text.strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip("`")
+            named = text.strip().startswith("`") or name.endswith((".md", ".mdc"))
+            if not target or EXTERNAL.match(target) or not named or not FILE_NAME.match(name):
+                continue
+            if name != posixpath.basename(target.rstrip("/")):
+                found.append(msg("docs_link_text_other", path, text, target))
+    return found
+
+
+def prose_links(text: str) -> str:
+    return FENCE.sub("", text)
 
 
 def check_skill_places() -> list[str]:
@@ -688,6 +753,10 @@ def agents() -> int:
                msg("docs_hint_adapters")),
         report(msg("docs_title_links"), check_links(files),
                msg("docs_hint_agent_links")),
+        report(msg("docs_title_code_paths"), check_code_paths(files),
+               msg("docs_hint_code_paths")),
+        report(msg("docs_title_link_texts"), check_link_texts(files),
+               msg("docs_hint_link_texts")),
         report(msg("docs_title_rules"), check_rules(),
                msg("docs_hint_rules")),
         report(msg("docs_title_skill_places"), check_skill_places(),

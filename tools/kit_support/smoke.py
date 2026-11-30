@@ -679,11 +679,13 @@ class Smoke:
         self.write(".agents/rules/team.md", front + "# Правило команды\n\nПрочитай и соблюдай [правило](../../docs/team-rule.md).\n")
         self.commit("docs: правило-указатель")
         self.expect(msg("smoke_pointer_rule"), docs, -1, reason=".agents/rules/team.md - правило-указатель")
-        self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nglobs: README.md\nalwaysApply: false\n---\n\n"
+        self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nglobs: README.md,**/legacy*.mdc,"
+                   ".cursor/skills/team-skill/**\nalwaysApply: false\n---\n\n"
                    "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6
                    + "Тесты - по [правилу команды](../../../docs/team-rule.md).\n")
         self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n"
-                   "# smoke\n\nПравило - [legacy.mdc](../../rules/team/legacy.mdc).\n")
+                   "# smoke\n\nПравило - [legacy.mdc](../../rules/team/legacy.mdc), путь `.cursor/rules/team/legacy.mdc`,"
+                   " имя legacy.mdc, скиллы в `.cursor/skills`.\n")
         self.commit("docs: правило и скилл в каталогах Cursor")
         script = [sys.executable, ".harness/scripts/agent/agent-rules.py"]
         self.expect(msg("smoke_rules_dry_run"), script + ["--dry-run"], reason=".agents/rules/legacy.md")
@@ -694,9 +696,26 @@ class Smoke:
         skill = self.read(".agents/skills/team-skill/SKILL.md")
         self.check(msg("smoke_rules_full_text"), "Каждая правка несет тест" in merged and "](" not in merged
                    and not (self.repo / "docs/team-rule.md").exists() and "paths:\n  - \"README.md\"" in moved
-                   and "](team.md)" in moved and "](../../rules/legacy.md)" in skill
-                   and not (self.repo / ".cursor/rules/team").exists())
+                   and "](team.md)" in moved and not (self.repo / ".cursor/rules/team").exists())
+        self.check(msg("smoke_rules_traces"), "[legacy.md](../../rules/legacy.md)" in skill
+                   and "`.agents/rules/legacy.md`" in skill and "имя legacy.md," in skill and "`.agents/skills`" in skill
+                   and "legacy.mdc" not in skill and ".cursor/" not in moved
+                   and '  - "**/legacy*.mdc"' not in moved and '  - ".agents/rules/legacy.md"' in moved
+                   and '  - ".agents/skills/team-skill/**"' in moved)
         self.expect(msg("smoke_rules_moved_check"), docs)
+        self.commit("docs: правила и скиллы перенесены в .agents")
+        self.write(".gitignore", self.read(".gitignore") + "/vendor-src/\n")
+        self.write("vendor-src/lib/b.cs", "// smoke\n")
+        self.write(".agents/skills/team-skill/SKILL.md", skill + "\nСм. `.cursor/rules/team/legacy.mdc`, `vendor-src/lib/a.cs`.\n")
+        self.expect(msg("smoke_code_path_dead"), docs, -1, reason="`.cursor/rules/team/legacy.mdc`")
+        done = run(docs, self.repo)
+        self.check(msg("smoke_code_path_ignored"), "vendor-src" not in done.stdout)
+        self.restore()
+        self.write(".agents/skills/team-skill/SKILL.md", skill.replace("[legacy.md]", "[legacy.mdc]"))
+        self.expect(msg("smoke_link_text_other"), docs, -1, reason="[legacy.mdc]")
+        self.restore()
+        self.write(".agents/rules/legacy.md", moved.replace('".agents/skills/team-skill/**"', '".cursor/skills/team-skill/**"'))
+        self.expect(msg("smoke_rule_dead_matcher"), docs, -1, reason=".cursor/skills/team-skill/**")
         self.restore()
 
     def update(self) -> None:

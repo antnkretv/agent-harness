@@ -9,7 +9,11 @@
 .claude/skills, .cursor/skills и .codex/skills - в .agents/skills, копия скилла установки harness-*
 удаляется. Правило-указатель проекта, чей текст лежит в одном документе или скилле проекта, получает этот
 текст, а документ удаляется. Ссылки внутри перенесенных файлов и ссылки на них из Markdown проекта
-пересчитываются. Файлы комплекта по lock.json скрипт не трогает: их ставит apply.
+пересчитываются, текст ссылки со старым именем или путем файла называет новое. В текстовых файлах проекта
+путь к перенесенному файлу или каталогу скилла, освобожденный каталог агента (.cursor/skills), шаблон
+путей правил агента и имя перенесенного правила, если другого файла с таким именем нет, указывают на новое
+место. Матчер правила, под который попадал перенесенный файл, получает его новый путь; матчер, который
+держал только старые пути, снимается. Файлы комплекта по lock.json и .harness/state скрипт не трогает.
 
 Коды возврата: 0 - перенесено или переносить нечего, 1 - конфликт имен или указатель, который скрипт не
 собирает: вывод называет файл, а дерево не меняется.
@@ -274,39 +278,151 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
             written += "/"
         if path != unquote(path) or " " in written:
             written = quote(written, safe="/")
+        if moved != resolved:
+            opening = "[" + renamed_text(opening[1:-2], resolved, moved) + "]("
         return f"{opening}{written}{separator}{anchor}{closing}"
 
-    return outside_code(text, lambda part: LINK.sub(replace, part))
+    def outside_spans(found: re.Match) -> str:
+        return found.group(0) if found.group(0).startswith("`") else replace(LINK.match(found.group(0)))
+
+    return outside_code(text, lambda part: re.sub(LINK.pattern + "|" + CODE_SPAN.pattern, outside_spans, part))
+
+
+def renamed_text(text: str, old: str, new: str) -> str:
+    inner = text.strip("`")
+    for before, after in ((old, new), (posixpath.basename(old), posixpath.basename(new))):
+        if inner == before:
+            return text.replace(before, after)
+    return text
 
 
 def outside_code(text: str, change) -> str:
     pieces, last = [], 0
-    for code in re.finditer(FENCE.pattern + "|" + CODE_SPAN.pattern, text, FENCE.flags):
+    for code in FENCE.finditer(text):
         pieces += [change(text[last:code.start()]), code.group(0)]
         last = code.end()
     pieces.append(change(text[last:]))
     return "".join(pieces)
 
 
+class Mentions:
+
+    ADAPTER_PATH = re.compile(r"(?<![\w./@-])((?:\.cursor|\.claude|\.codex)/(?:rules|skills)(?:/(?:[\w.@+*?-]|\{[^{}/\s]*\})+)*)")
+
+    def __init__(self, plan: Plan, after: set[str]) -> None:
+        self.plan = plan
+        self.after = after
+        self.olds = {old: new for old, new in plan.moves.items() if old not in plan.merged.values()}
+        rules = {old: new for old, new in self.olds.items() if old.startswith(ADAPTER_RULES + (agent_links.RULES,))
+                 and posixpath.dirname(new) == agent_links.RULES}
+        names: dict[str, list[str]] = {}
+        for old, new in rules.items():
+            names.setdefault(posixpath.basename(old), []).append(new)
+        remaining = {posixpath.basename(path) for path in after}
+        self.names = {name: news[0] for name, news in names.items()
+                      if len(news) == 1 and name not in remaining and name != posixpath.basename(news[0])}
+        self.rules_moved = any(old.startswith(ADAPTER_RULES) for old in self.olds)
+        self.vacated = {root for root in ADAPTER_RULES + ADAPTER_SKILLS
+                        if not any(path.startswith(root + "/") and not linked_link(path) for path in after)
+                        and any(old.startswith(root + "/") for old in self.olds)}
+
+    def path(self, found: re.Match) -> str:
+        place = found.group(1)
+        tail = place[len(place.rstrip(".,")):]
+        return self.place(place[:len(place) - len(tail)]) + tail
+
+    def place(self, place: str) -> str:
+        bare = place.rstrip("/")
+        moved = self.plan.moved(bare)
+        if moved != bare:
+            return moved + place[len(bare):]
+        if bare in self.vacated:
+            return (agent_links.RULES if bare.endswith("rules") else agent_links.SKILLS) + place[len(bare):]
+        if self.rules_moved and bare.startswith(ADAPTER_RULES):
+            if any(char in bare for char in "*?{"):
+                return f"{agent_links.RULES}/*.md"
+            named = self.names.get(posixpath.basename(bare))
+            if named:
+                return named
+        return place
+
+    def __call__(self, text: str) -> str:
+        text = self.ADAPTER_PATH.sub(self.path, text)
+        for name, new in self.names.items():
+            text = re.sub(r"(?<![\w./@-])" + re.escape(name) + r"(?![\w-]|\.\w)", posixpath.basename(new), text)
+        return text
+
+    def matchers(self, values: list[str]) -> list[str]:
+        result: list[str] = []
+        added: list[str] = []
+        for pattern in values:
+            hits = [old for old in self.olds if agent_links.glob_matches(pattern, old)]
+            rewritten = self(pattern)
+            alive = any(agent_links.glob_matches(rewritten, path) for path in self.after)
+            if alive or not hits:
+                result.append(rewritten)
+            added += [self.olds[old] for old in hits]
+        for new in added:
+            if not any(agent_links.glob_matches(pattern, new) for pattern in result):
+                result.append(new)
+        return list(dict.fromkeys(result))
+
+
+def linked_link(path: str) -> bool:
+    return posixpath.basename(path).startswith(agent_links.PREFIX)
+
+
+def textual(path: str) -> str | None:
+    try:
+        if os.path.getsize(os.path.join(ROOT, path)) > 2 * 1024 * 1024:
+            return None
+        with open(os.path.join(ROOT, path), "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return None
+    if b"\0" in data:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
 def compose(plan: Plan) -> dict[str, str]:
+    olds = {old for old in plan.moves}
+    after = (set(plan.files) - olds) | set(plan.moves.values())
+    mentions = Mentions(plan, after)
     written: dict[str, str] = {}
     for path in sorted(set(plan.files) | set(plan.moves)):
-        if not path.endswith((".md", ".mdc")) or path in plan.owned or path in plan.merged.values():
+        if (path in plan.owned or path in plan.merged.values() or path.startswith(".harness/state/")
+                or posixpath.basename(path).endswith("ignore")):
+            continue
+        original = textual(path)
+        if original is None:
             continue
         final = plan.moved(path)
-        if not os.path.isfile(os.path.join(ROOT, path)):
-            continue
-        text = rewrite_links(read(path), path, final, plan)
-        if final in plan.merged or (posixpath.dirname(final) == agent_links.RULES and path != final):
+        markdown = path.endswith((".md", ".mdc"))
+        text = rewrite_links(original, path, final, plan) if markdown else original
+        rule = markdown and posixpath.dirname(final) == agent_links.RULES
+        if rule:
             keys, order, body = front_matter(text)
             fallback = posixpath.splitext(posixpath.basename(final))[0]
             if final in plan.merged:
                 document = plan.merged[final]
                 _, _, body = front_matter(read(document))
                 body = rewrite_links(body, document, final, plan)
-            keys.setdefault("description", heading(body, fallback))
-            text = rule_text(keys, order, body, fallback)
-        if text != read(path) or final != path:
+            body = mentions(body)
+            before = list(dict.fromkeys(patterns(keys.get("globs")) + patterns(keys.get("paths"))))
+            matchers = mentions.matchers(before)
+            if final in plan.merged or path != final or matchers != before:
+                keys["globs"], keys["paths"] = matchers, matchers
+                keys.setdefault("description", heading(body, fallback))
+                text = rule_text(keys, order, body, fallback)
+            else:
+                text = text[:len(text) - len(front_matter(text)[2])] + body
+        else:
+            text = mentions(text)
+        if text != original or final != path:
             written[final] = text
     return written
 
