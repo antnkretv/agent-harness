@@ -1079,6 +1079,16 @@ class Smoke:
                    and modules["forge"]["extensions"].get("github", {}).get("repo") == "example/smoke")
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_bare_links"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"])
+        self.write("vendor/src/.gitignore", "Lib\n")
+        self.write("docs/vendored.md", "# Внешние исходники\n\n[Код](../vendor/src/Lib/Main.cs), [в скобках](<../vendor/src/Lib/A B.cs>),"
+                   " [от корня](vendor/src/Lib/Main.cs) и [битая](../vendor/gone/Main.cs).\n")
+        run(["git", "add", "--", "vendor/src/.gitignore", "docs/vendored.md"], self.repo)
+        done = run([sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"], self.repo)
+        self.check(msg("smoke_bare_ignored_links"), done.returncode == 1 and "vendor/gone" in done.stdout
+                   and "vendor/src" not in done.stdout)
+        run(["git", "rm", "-q", "--cached", "--", "vendor/src/.gitignore", "docs/vendored.md"], self.repo)
+        shutil.rmtree(self.repo / "vendor")
+        (self.repo / "docs/vendored.md").unlink()
         self.expect(msg("smoke_bare_verify"), self.harness("verify"))
         done = run(["git", "checkout", "-q", self.base], self.repo)
         self.check(msg("smoke_bare_checkout"), done.returncode == 0 and not done.stderr.strip())

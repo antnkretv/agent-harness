@@ -66,6 +66,8 @@ def catalog_problems(modules: dict) -> list[str]:
             problems += text_breaks(f"{name}/{extension}.title", meta.get("title"), NAME_WORDS, NAME_MARKS)
             if "about" in meta:
                 problems += text_breaks(f"{name}/{extension}.about", meta["about"], ABOUT_WORDS)
+            if "origin" in meta and (not isinstance(meta["origin"], str) or not re.fullmatch(r"[a-z0-9.-]+", meta["origin"])):
+                problems.append(msg("kit_catalog_origin_host", f"{name}/{extension}"))
         for where, meta in [(name, spec), *((f"{name}/{extension}", meta) for extension, meta in extensions.items())]:
             if "detect" in meta:
                 problems.append(msg("kit_catalog_detect", where))

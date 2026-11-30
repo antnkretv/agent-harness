@@ -34,7 +34,7 @@ def configured(args: argparse.Namespace, change: bool) -> int:
     if change and not terminal():
         raise Refusal(msg("prompt_terminal", "change"))
     root = repository(args.target)
-    if not change and not origin_url(root):
+    if not change and os.environ.get("AGENT_HARNESS_COMMAND") != "upgrade" and not origin_url(root):
         raise Refusal(msg("init_no_origin", root))
     with relocated(root, temporary=True):
         problems = answered(root, change)

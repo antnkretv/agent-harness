@@ -20,10 +20,10 @@ from installer.catalog import (
 from installer.documents import block_of, entry_markers, markers
 from installer.links import installed_links, installed_test
 from installer.cli import archive_commands
-from installer.resources import loader
 from installer.render import fragment_folder
 from installer.verify import twice
 from installer.resources import (
+    loader,
     PROJECT_BLOCK,
     AREA_MAP,
     CONDITION,
@@ -57,8 +57,9 @@ def composition(kit: dict) -> list[str]:
     modules = catalog()
     packs = pack_skills(modules)
     problems += catalog_problems(modules)
-    if set(loader().OWN_ARCHIVE) != archive_commands():
-        problems.append(msg("kit_loader_archive", ", ".join(sorted(loader().OWN_ARCHIVE)), ", ".join(sorted(archive_commands()))))
+    kept, flagged = set(loader().OWN_ARCHIVE), archive_commands()
+    if kept != flagged:
+        problems.append(msg("kit_loader_archive", ", ".join(sorted(kept)), ", ".join(sorted(flagged))))
     rules = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
     problems += [msg("kit_rule_twice", METHODOLOGY, name) for name in twice(rules)]
     paths = catalog_paths(modules)

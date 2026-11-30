@@ -151,11 +151,18 @@ def rooted(base: str, target: str) -> str:
     return target[1:] if target.startswith("/") else os.path.join(base, target)
 
 
+def destination(target: str) -> str:
+    target = target.strip()
+    if target.startswith("<"):
+        return target[1:].partition(">")[0]
+    return target.split()[0] if target else ""
+
+
 def resolved_links(path: str) -> list[tuple[str, str, str]]:
     base = os.path.dirname(path)
     links = []
     for target in LINK.findall(prose(readable(os.path.join(ROOT, path)))):
-        target = target.strip()
+        target = unquote(destination(target))
         if EXTERNAL.match(target):
             continue
         relative, _, anchor = target.partition("#")
@@ -181,9 +188,10 @@ def check_links(files: list[str]) -> list[str]:
         vendored = is_vendored(path)
         for target, resolved, _ in resolved_links(path):
             if not (vendored and resolved.startswith(".agents/")) and not os.path.exists(resolved):
-                missing.append((path, target, resolved))
-    skipped = ignored({resolved for _, _, resolved in missing})
-    return [f"{path} => {target}" for path, target, resolved in missing if resolved not in skipped]
+                written = posixpath.normpath(target.partition("#")[0].lstrip("/"))
+                missing.append((path, target, {resolved, written}))
+    skipped = ignored({place for _, _, places in missing for place in places})
+    return [f"{path} => {target}" for path, target, places in missing if not places & skipped]
 
 
 RETIRED_SPEC = re.compile(r"specs/((?:\d{3}|\d{8}-\d{6})-[a-z0-9-]+)")
@@ -259,7 +267,7 @@ def check_anchors(files: list[str]) -> list[str]:
     for path in files:
         base = os.path.dirname(path)
         for target in LINK.findall(prose(readable(path))):
-            target = target.strip()
+            target = destination(target)
             if target.startswith(("http:", "https:", "mailto:", "tel:")):
                 continue
             head, _, anchor = target.partition("#")

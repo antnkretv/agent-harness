@@ -29,7 +29,12 @@ esac
 language="$(harness_python "$root/.harness/lib/commit_text.py" --language "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')"
 case "$language" in
   ok) ;;
-  foreign) die @commit_language ;;
+  foreign)
+    if [ "${3-}" = --history ]; then
+      warn @commit_language_history
+    else
+      die @commit_language
+    fi ;;
   *) die @commit_language_unchecked "$language" ;;
 esac
 

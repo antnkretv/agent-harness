@@ -80,7 +80,7 @@ from .resources import (
 )
 
 DEFAULT_SHAPE = "backend"
-ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::\d+)?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
+ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::(?P<port>\d+))?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
 
 
 def origin_url(root: Path | None) -> str:
@@ -93,8 +93,9 @@ def origin_parts(root: Path | None) -> dict[str, str]:
     if not found or url.startswith("file:") or len(found["host"]) < 2:
         return {}
     scheme = found["scheme"] if found["scheme"] in ("http", "https") else "https"
+    port = f":{found['port']}" if found["port"] and scheme == found["scheme"] else ""
     return {"url": re.sub(r"//[^@/]+@", "//", url), "host": found["host"].lower(), "path": found["path"].strip("/"),
-            "server": f"{scheme}://{found['host']}"}
+            "server": f"{scheme}://{found['host']}{port}"}
 
 
 def origin_extension(s: Session, extensions: dict, values: list[str]) -> str:

@@ -9,7 +9,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, base_ref, bash, git, msg, run_strict  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, base_ref, bash, git, msg, run_strict  # noqa: E402
 
 CHECK = os.path.join(ROOT, ".harness", "scripts", "check", "commit-format.sh")
 EXEMPT = 3
@@ -28,6 +28,8 @@ def main() -> int:
     log = run_strict("git", "log", "--no-merges", "--reverse", "--format=%H%x00%B%x1e", f"{base}..HEAD", *older,
                      unread=msg("commits_unread", base))
     commits = [record.lstrip("\n").split("\0", 1) for record in log.split("\x1e") if record.strip()]
+    developed = set(git("rev-list", f"{base}..{BASE_BRANCH}", *older).split()) \
+        if base != BASE_BRANCH and git("rev-parse", "--verify", "--quiet", BASE_BRANCH) else set()
     failed = []
     shell = bash()
     with tempfile.TemporaryDirectory() as folder:
@@ -35,7 +37,8 @@ def main() -> int:
         for commit, text in commits:
             with open(message, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(text)
-            done = subprocess.run([shell, CHECK, message, "--stored"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+            stored = ["--stored", *(["--history"] if commit in developed else [])]
+            done = subprocess.run([shell, CHECK, message, *stored], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
             if done.returncode not in (0, EXEMPT):
                 failed.append(commit)
                 print(msg("commits_bad", commit[:12], text.splitlines()[0] if text.strip() else msg("value_empty")))

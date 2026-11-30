@@ -24,8 +24,8 @@
 
 {{#if module:sdd/speckit}}Реестр спек - [`specs/README.md`](../specs/README.md), конституция SDD -
 [`.specify/memory/constitution.md`](../.specify/memory/constitution.md).
-{{/if}}
-## Приложения
+
+{{/if}}## Приложения
 
 | Каталог | Стек | Документ | Гейт |
 | --- | --- | --- | --- |
