@@ -172,7 +172,7 @@ Input: a `.drawio` file path. Output: candidate preset JSON. Deterministic, no L
 Input: path to a PNG/JPG (or any vision-readable image format). Output: candidate preset JSON. Inference-based; `confidence: "medium"` at best.
 
 **Prerequisite:** the agent's vision capability must be available (same mechanism the main workflow's self-check uses). If vision is not available, stop and tell the user:
-*"Image-based learning needs a vision-enabled model. Re-run on such a model, or provide the `.drawio` source file instead."*
+*"Image-based learning needs a vision-enabled model (Claude Sonnet or Opus). Re-run on such a model, or provide the `.drawio` source file instead."*
 
 ### Steps
 

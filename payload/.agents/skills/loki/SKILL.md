@@ -231,7 +231,7 @@ loki.source.kubernetes "pods" {
 
 ```bash
 curl -X POST https://logs-xxx.grafana.net/loki/api/v1/push \
-  -u "${LOKI_USER}:${LOKI_TOKEN}" \
+  -u "user:apikey" \
   -H 'Content-Type: application/json' \
   -d '{
     "streams": [{
