@@ -64,6 +64,8 @@ git switch master && git merge --ff-only origin/develop   # version в kit.json 
 git push origin master                                    # release.yml ставит тег v<версия>, публикует архив и sha256
 ```
 
+Пуш в `integration/installer` публикует предвыпуск `v<версия>-rc.<N>`.
+
 ## Подробнее
 
 - Установленный слой, установка по lock и обновление - [harness.md](payload/.harness/docs/harness.md).
