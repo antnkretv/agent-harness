@@ -44,7 +44,7 @@ def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict]:
     else:
         raise Refusal(msg("pack_config_shape", source))
     session = Session(catalog, None, {key: {"value": value, "by": "owner"} for key, value in given.items()},
-                      given, defaults=True, decisions=True)
+                      given, inferring=True, settled=True)
     try:
         modules = configured(session)["modules"]
     except Pending as stop:

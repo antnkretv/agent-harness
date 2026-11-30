@@ -31,17 +31,7 @@ class Question:
     text: str
     options: list = field(default_factory=list)
     default: object = None
-    why: str = ""
-    rule: str = ""
     parse: object = None
-    decision: bool = False
-    batch: str = ""
-    static: bool = False
-    hint: str = ""
-    items: list | None = None
-    proposed: object = None
-    catalog: bool = False
-    catalog_value: object = None
 
 
 def value_text(value) -> str:
@@ -54,8 +44,8 @@ def value_text(value) -> str:
     return "" if value is None else str(value)
 
 
-def option(value: str, label: str, description: str = "") -> dict:
-    return {"value": value, "label": label, "description": description}
+def option(value: str, label: str) -> dict:
+    return {"value": value, "label": label}
 
 
 def listed(raw) -> list:
@@ -115,23 +105,19 @@ def optional_text(raw) -> str:
 
 
 PACKED = "packed"
-DEFAULTS = "defaults"
-SUMMARIES = (DEFAULTS,)
-KEEP, CHANGE = "keep", "change"
 EMPTY = ([], {})
 
 
 class Session:
-    def __init__(self, catalog: dict, root: Path | None, answers: dict, incoming=(), defaults: bool = False,
-                 reopened: dict | None = None, decisions: bool = False, batching: bool = False, alone=()):
+
+    def __init__(self, catalog: dict, root: Path | None, answers: dict, incoming=(), reopened: dict | None = None,
+                 inferring: bool = False, settled: bool = False):
         self.catalog, self.root, self.answers = catalog, root, answers
-        self.batching, self.alone = batching, set(alone)
-        self.incoming, self.defaults, self.decisions = set(incoming), defaults, decisions
+        self.incoming, self.inferring, self.settled = set(incoming), inferring, settled
+        self.asked: set[str] = set()
         self.reopened = reopened if reopened is not None else {}
         self.seen: set[str] = set()
         self.decided: dict = {}
-        self.batch: dict[str, list[tuple[Question, object]]] = {group: [] for group in SUMMARIES}
-        self.single: Question | None = None
 
     def stored(self, key: str, parse):
         entry = self.answers.get(key)
@@ -147,78 +133,54 @@ class Session:
         self.answers[key] = {"value": value, "by": entry["by"]}
         return value
 
-    def unowned(self, key: str, catalog: bool = False) -> bool:
-        by = self.answers.get(key, {}).get("by")
-        return by not in (None, "owner") and not (by == "default" and catalog)
-
-    def ask(self, question: Question):
+    def ask(self, question: Question, inferred=None):
         self.seen.add(question.id)
-        reopened = question.id in self.reopened
-        if reopened:
-            question.default = self.reopened[question.id]
-        empty = bool(question.batch) and parsed_default(question) in EMPTY \
-            and self.stored(question.id, question.parse) in (MISSING, *EMPTY)
-        by = self.answers.get(question.id, {}).get("by")
-        current = parsed_default(question)
-        if question.decision and not reopened and by == PACKED:
-            if self.stored(question.id, question.parse) != question.catalog_value:
-                by = "owner"
-            elif question.catalog:
-                by = "default"
-            else:
-                by = None
-                del self.answers[question.id]
-            if by is not None:
-                self.answers[question.id]["by"] = by
-        elif question.decision and not reopened and question.static and by not in (None, "default", "owner") \
-                and self.stored(question.id, question.parse) == current:
-            by = "default"
-        if question.decision and question.catalog and not reopened and by == "default" and current is not None:
-            self.answers[question.id] = {"value": current, "by": "default"}
-        fixed = (question.static and by in (None, "default", "owner") or empty) and not reopened
-        settled = by == "default" and question.catalog_value is not None and not reopened \
-            and self.stored(question.id, question.parse) == question.catalog_value
-        if question.decision and self.unowned(question.id, question.catalog or settled) and not fixed:
-            prior = self.stored(question.id, question.parse)
-            question.proposed = current
-            if prior is not MISSING:
-                question.default = prior
-            return self.wait(question, reopened)
+        self.asked.add(question.id)
+        if question.id in self.reopened:
+            try:
+                question.default = question.parse(self.reopened[question.id])
+            except ValueError:
+                pass
+            if not self.settled:
+                raise Pending(question)
+            self.answers[question.id] = {"value": question.default, "by": "owner"}
+            del self.reopened[question.id]
         value = self.stored(question.id, question.parse)
-        if value is MISSING:
-            default = parsed_default(question)
-            if default is None or not (self.defaults or fixed):
-                return self.wait(question, reopened)
-            value = default
-            self.answers[question.id] = {"value": value, "by": "default"}
-        self.reopened.pop(question.id, None)
-        if question.decision:
-            self.decided[question.id] = value
-        return value
-
-    def wait(self, question: Question, reopened: bool):
-        if not (self.batching and question.decision):
-            raise Pending(question)
+        if value is not MISSING:
+            return value
+        if inferred is not None:
+            try:
+                value = question.parse(inferred)
+            except ValueError:
+                value = MISSING
+            if value is not MISSING and self.inferring:
+                self.answers[question.id] = {"value": value, "by": "owner"}
+                return value
+            if value is not MISSING:
+                question.default = value
         default = parsed_default(question)
-        if question.batch and question.id not in self.alone and default is not None:
-            self.batch[question.batch].append((question, default))
-            return default
-        if self.single is None or (reopened or default is None) and self.single.id not in self.reopened:
-            self.single = question
-        if default is None:
+        if not self.settled or default is None:
             raise Pending(question)
+        self.answers[question.id] = {"value": default, "by": "default"}
         return default
 
-    def value(self, key: str, parse, default, decision: bool = False, asked: bool = False):
+    def value(self, key: str, parse, default, decision: bool = True):
         self.seen.add(key)
-        if key in self.reopened and key not in self.answers and not asked:
-            self.answers[key] = {"value": self.reopened.pop(key), "by": "owner"}
-        value = self.stored(key, parse)
+        entry = self.answers.get(key)
+        value = MISSING if entry is None or entry.get("by") == "default" else self.stored(key, parse)
         if value is MISSING:
+            if default is not MISSING:
+                self.answers[key] = {"value": default, "by": "default"}
+                if decision:
+                    self.decided[key] = default
             return default
-        if decision and value != default:
+        if decision:
             self.decided[key] = value
         return value
+
+    def pick(self, key: str, value) -> None:
+        self.seen.add(key)
+        self.answers[key] = {"value": value, "by": "owner"}
 
 
 def parsed_default(question: Question):
@@ -272,40 +234,6 @@ def choice_groups(name: str, spec: dict):
                           high is None or high > 1)
 
 
-def choice_question(name: str, spec: dict, group: ChoiceGroup, first: bool, values: list[str], extensions: dict) -> Question:
-    multi = group.multi
-    from_catalog = False
-    catalog_default = spec.get("default") if first else None
-    listed = catalog_default if isinstance(catalog_default, list) else [catalog_default]
-    catalog_value = (listed if multi else listed[0]) if catalog_default is not None else None
-    if catalog_default is not None and all(item in values for item in listed) and (multi or len(listed) == 1):
-        default = listed if multi else listed[0]
-        from_catalog = True
-    else:
-        fallback = OFF if OFF in values else NONE if NONE in values else None
-        default = None if fallback is None else [fallback] if multi else fallback
-    off = spec.get("off", {})
-    options = [option(extension, extensions[extension]["title"], extension_note(extensions[extension]))
-               for extension in values if extension in extensions]
-    alone = msg("option_alone") if multi else ""
-    options += [option(NONE, msg("option_none"), rules(msg("option_none_side") if name in SIDES else msg("option_none_module"),
-                                                        alone))] * (NONE in values)
-    options += [option(ON, msg("option_on"), rules(spec["title"], alone))] * (ON in values)
-    options += [option(OFF, msg("option_off"), rules(msg("option_off_alone") if multi else "",
-                                                      msg("option_off_note", off.get("reason", "-"), off.get("replacement", "-"))))] \
-        * (OFF in values)
-    question = Question(group.id, "multi" if multi else "single",
-                        spec["question"] if first else group.bounds.get("question") or msg("q_slot", spec["title"], group.slot),
-                        options, default, parse=module_parser(values, group.bounds.get("min", 0), group.bounds.get("max"), multi),
-                        decision=True, batch=DEFAULTS if default is not None else "",
-                        catalog=from_catalog, catalog_value=catalog_value)
-    return question
-
-
-def extension_note(meta: dict) -> str:
-    return rules(meta.get("about", ""), msg("option_secrets", ", ".join(meta["secrets"])) if meta.get("secrets") else "")
-
-
 def setting_parser(where: str, key: str, meta: dict):
     def parse(raw):
         value = raw
@@ -331,85 +259,8 @@ def setting_parser(where: str, key: str, meta: dict):
     return parse
 
 
-def exceptions_parser(ids: list[str]):
-    def parse(raw) -> list[str]:
-        picked = listed(raw)
-        if picked == [KEEP]:
-            return []
-        if not picked or CHANGE in picked:
-            raise ValueError(msg("answer_exceptions"))
-        unknown = [item for item in picked if item not in ids]
-        if unknown:
-            raise ValueError(msg("answer_not_option", ", ".join(map(str, unknown)), ", ".join(ids)))
-        return picked
-    return parse
-
-
-def summary_question(group: str, items: list[tuple[Question, object]]) -> Question:
-    keep = msg("option_keep_note") + "; " + msg("option_keep_note_update")
-    change = msg("option_change_note") + ", " + msg("option_change_note_setting")
-    return Question(group, "single", msg("q_defaults"),
-                    [option(KEEP, msg("option_keep"), keep), option(CHANGE, msg("option_change"), change)],
-                    KEEP, msg("why_defaults"),
-                    parse=exceptions_parser([question.id for question, _ in items]), decision=True,
-                    items=[summary_item(question, value) for question, value in items])
-
-
-def summary_item(question: Question, value) -> dict:
-    found = {"id": question.id, "value": value, "why": question.hint}
-    if question.proposed is not None and question.proposed != value:
-        found["default"] = question.proposed
-    return found
-
-
 def rules(*parts: str) -> str:
     return "; ".join(part for part in parts if part)
-
-
-def listed_question(entries: dict, key: str, where: str, meta: dict, parse) -> Question:
-    names = listed_names({"modules": entries}, meta["in"])
-
-    def member(raw):
-        value = parse(raw)
-        if value not in names:
-            raise ValueError(msg("answer_not_listed", value, meta["in"], ", ".join(names) or "-"))
-        return value
-
-    text = msg("q_setting", meta.get("title", key), where)
-    rule = rules(meta.get("rule", ""), msg("rule_listed", meta["in"], ", ".join(names) or "-"))
-    if names:
-        return Question(key, "single", text, [option(name, name) for name in names], names[0] if len(names) == 1 else None,
-                        rule=rule, parse=member, decision=True)
-    return Question(key, "text", text, rule=rule, parse=member, decision=True)
-
-
-def decision_question(key: str, where: str, meta: dict, parse, default=None, why: str = "") -> Question:
-    values = meta.get("values", dict.fromkeys(("true", "false"), "") if meta["shape"] == "flag" else {})
-    text, rule = msg("q_setting", meta.get("title", key), where), meta.get("rule", "")
-    options = [option(value, value, about) for value, about in values.items()]
-    if meta["shape"] in ("choice", "flag"):
-        question = Question(key, "single", text, options, str(default).lower() if isinstance(default, bool) else default,
-                            why, rule, parse=parse)
-    elif meta["shape"] == "choices":
-        question = Question(key, "multi", text, options, default, why, rule, parse=parse)
-    else:
-        question = Question(key, "text", text, [], default, why, rule, parse=parse)
-    question.decision, question.static, question.hint = True, bool(meta.get("static")), why
-    question.catalog = "default" in meta and default == meta["default"]
-    if "default" in meta:
-        try:
-            question.catalog_value = parse(meta["default"])
-        except ValueError:
-            question.catalog_value = meta["default"]
-    question.batch = DEFAULTS if "default" in meta else ""
-    return question
-
-
-def fact_question(key: str, where: str, meta: dict, parse) -> Question:
-    text, rule = msg("q_setting", meta.get("title", key), where), meta.get("rule", "")
-    optional = not meta.get("required")
-    default = meta["default"] if "default" in meta else "" if optional and meta["shape"] == "text" else None
-    return Question(key, "text", text, [], default, "", rule, parse)
 
 
 def app_check(stack: str, scripts: dict | None = None):
