@@ -40,7 +40,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | --- | --- | --- |
 | правила агентов | `AGENTS.md`, `.agents/skills/`, `.agents/rules/`; адаптеры `CLAUDE.md`, `.claude/`, `.codex/`, `.cursor/` | ядро; адаптеры - `agents` |
 | процесс | `CONTRIBUTING.md`, `REVIEW.md`, `docs/platform/` | ядро |
-| SDD | [delivery/sdd](sdd.md), `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
+| SDD | [правило SDD](../../.agents/rules/specs.md), `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
 | манифесты | `.harness/project/manifest.json`, `methodology.json`, `pipelines.json` | ядро |
 | гейты дерева | `.harness/scripts/` | ядро; гейт технологии или поставщика - модуль этой технологии |
 | git-хуки | `.githooks/` | `githooks` |

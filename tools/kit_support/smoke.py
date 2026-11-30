@@ -653,6 +653,7 @@ class Smoke:
         self.write(".agents/rules/legacy.mdc", "# smoke\n")
         self.expect(msg("smoke_cursor_agents_rule"), docs, -1, reason=".agents/rules/legacy.mdc")
         self.restore()
+        self.rules_moved(docs)
         gate = ".harness/scripts/check/check-adr-refs.py"
         (self.repo / gate).unlink()
         self.expect(msg("smoke_missing_gate"), self.harness("verify", "--no-gates"), -1, reason=gate)
@@ -669,6 +670,33 @@ class Smoke:
         self.write_json(PROJECT, manifest)
         self.expect(msg("smoke_project_rule"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base, "--list"],
                     reason="smoke-project-rule")
+        self.restore()
+
+    def rules_moved(self, docs: list[str]) -> None:
+        """Правило-указатель и правило Cursor в подкаталоге сводятся скриптом переноса в полные правила .agents/rules."""
+        front = "---\ndescription: smoke\nglobs: \"**/*\"\nalwaysApply: true\npaths:\n  - \"**/*\"\n---\n\n"
+        self.write("docs/team-rule.md", "# Правило команды\n\nКаждая правка несет тест на бизнес-правило.\n")
+        self.write(".agents/rules/team.md", front + "# Правило команды\n\nПрочитай и соблюдай [правило](../../docs/team-rule.md).\n")
+        self.commit("docs: правило-указатель")
+        self.expect(msg("smoke_pointer_rule"), docs, -1, reason=".agents/rules/team.md - правило-указатель")
+        self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nglobs: README.md\nalwaysApply: false\n---\n\n"
+                   "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6
+                   + "Тесты - по [правилу команды](../../../docs/team-rule.md).\n")
+        self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n"
+                   "# smoke\n\nПравило - [legacy.mdc](../../rules/team/legacy.mdc).\n")
+        self.commit("docs: правило и скилл в каталогах Cursor")
+        script = [sys.executable, ".harness/scripts/agent/agent-rules.py"]
+        self.expect(msg("smoke_rules_dry_run"), script + ["--dry-run"], reason=".agents/rules/legacy.md")
+        self.check(msg("smoke_rules_dry_run_kept"), (self.repo / ".cursor/rules/team/legacy.mdc").is_file())
+        self.expect(msg("smoke_rules_moved"), script, reason="docs/team-rule.md")
+        merged = self.read(".agents/rules/team.md")
+        moved = self.read(".agents/rules/legacy.md")
+        skill = self.read(".agents/skills/team-skill/SKILL.md")
+        self.check(msg("smoke_rules_full_text"), "Каждая правка несет тест" in merged and "](" not in merged
+                   and not (self.repo / "docs/team-rule.md").exists() and "paths:\n  - \"README.md\"" in moved
+                   and "](team.md)" in moved and "](../../rules/legacy.md)" in skill
+                   and not (self.repo / ".cursor/rules/team").exists())
+        self.expect(msg("smoke_rules_moved_check"), docs)
         self.restore()
 
     def update(self) -> None:
