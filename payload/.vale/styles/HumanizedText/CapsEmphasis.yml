@@ -4,4 +4,4 @@ scope: text
 level: warning
 nonword: true
 tokens:
-  - '[А-ЯЁ]{4,}[ ,.;!?)]'
+  - '[А-ЯЁ]{2,}[ ,]+[А-ЯЁ]{2,}'
