@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,7 +16,7 @@ from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
-from .resources import ANSWERS, LOADER, LOCK, PROJECT, Refusal, git, hidden, kit_root, kit_tree, load_json, msg, read_lock, relocated, repository, say, sha256
+from .resources import ANSWERS, LOADER, LOCK, PROJECT, Refusal, git, hidden, kit_root, kit_tree, load_json, msg, read_lock, relocated, repository, say, sha256, slug
 
 TASK_WORKTREE = ".harness/scripts/pipeline/task-worktree.py"
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
@@ -94,7 +95,8 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     if not args.no_pr:
         base = args.base or load_json(root / PROJECT, msg("no_project", root / PROJECT)).get("git", {}).get("baseBranch", "develop")
         started = run("task-worktree.py start", [sys.executable, str(root / TASK_WORKTREE), "start", "--root", str(root),
-                                                 "--base", f"origin/{base}", "--type", "chore", "--key", UPGRADE_KEY], root)
+                                                 "--base", f"origin/{base}", "--type", "chore", "--key",
+                                                 re.sub(r"-+", "-", f"{UPGRADE_KEY}-{slug(version)}").strip("-")], root)
         found = json.loads(started.stdout)
         work, branch = Path(found["path"]), found["branch"]
     if read_lock(work)["kit"].get("tree") != tree:
