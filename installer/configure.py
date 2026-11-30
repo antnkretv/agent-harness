@@ -715,8 +715,11 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
     if manifest_stale(root, state):
         imported(root, state, catalog)
     installed = load_json(root / INSTALLED_CATALOG, "") if (root / INSTALLED_CATALOG).is_file() else {}
+    manifest = modules_of(load_json(root / PROJECT, "")) if existing else {}
     for key, value in CORE_BEFORE_MODULES.items():
-        if installed and key.split(".")[1] not in installed.get("modules", {}) and key not in answers and key not in reopened:
+        name = key.split(".")[1]
+        older = installed and name not in installed.get("modules", {}) or existing and name not in manifest
+        if older and key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": "owner"}
             answers.pop(EXTRAS, None)
     packed = packed_decisions()

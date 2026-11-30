@@ -167,7 +167,7 @@ class Session:
     def value(self, key: str, parse, default, decision: bool = True):
         self.seen.add(key)
         entry = self.answers.get(key)
-        value = MISSING if entry is None or entry.get("by") == "default" else self.stored(key, parse)
+        value = MISSING if entry is None or entry.get("by") == "default" and key not in self.asked else self.stored(key, parse)
         if value is MISSING:
             if default is not MISSING:
                 self.answers[key] = {"value": default, "by": "default"}
