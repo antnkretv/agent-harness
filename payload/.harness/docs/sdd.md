@@ -125,7 +125,7 @@ ESLint у TypeScript, гейт проекта у стека без адапте�
 
 Acceptance требования - зеленый тест по критерию полезности и закрытые критерии спеки, а не `grep`
 по комментарию.
-Правило исполняется гейтом `comment-layer` (правило `traceability`), когда проект задал `docs.comments`,
+Правило исполняется гейтом `comment-layer` (правило `traceability`), когда проект задал `docs.comments`;
 стандарт слоя - [standards/code-comments](../../docs/platform/standards/code-comments.md) §7.
 
 ---

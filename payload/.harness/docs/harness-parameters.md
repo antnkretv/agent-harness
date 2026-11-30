@@ -527,18 +527,20 @@ ADR правилом `HumanizedText.Glossary` проверяется как лю
 
 ### `check-text`
 
-Проверки текстов и документов проекта. Голая установка их не включает.
+Проверки текстов и документов проекта. Голая установка их не включает. Выключен - ссылки документов,
+реестры сообщений и комментарии кода проверяет ревью; файлы агентов проверяет гейт ядра `agent-files`.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `check-text/docs` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py` и гейты `docs-structure`, `doc-symbols`, `adr-reference`: ссылки и якоря во всех файлах Markdown, структура `docs/`, имена кода и ADR в документах |
+| `check-text/docs` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py` и гейты `docs-structure`, `doc-symbols`, `adr-reference`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git, структура `docs/`, имена кода и ADR в документах |
 | `check-text/text-registry` | `check-text-registry.py` и гейт `text-registry`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](../../docs/platform/architecture/gates.md#реестры-текста)); язык текста гейт не проверяет |
 | `check-text/code-comments` | `check-comments.py`, хук правки `comments-file` у Claude Code и Cursor и гейт `comment-layer` по правилам `docs.comments` |
 
 ### `test-usefulness`
 
 Бюджет новых тестов PR: `check-test-budget.py` и гейт `test-usefulness` по [критерию полезности
-теста](../../docs/platform/standards/test-usefulness.md).
+теста](../../docs/platform/standards/test-usefulness.md). Выключен - полезность новых тестов разбирают ревью и шаг
+`test-audit` конвейера.
 
 ### `release`
 
