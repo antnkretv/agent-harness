@@ -6,7 +6,7 @@
 
 - Документация проекта - [`docs/README.md`](../docs/README.md), документы harness - [`.harness/docs/README.md`](docs/README.md), конвейер - [`.harness/README.md`](README.md).
 - Git, ветки, коммиты и PR - [`.harness/CONTRIBUTING.md`](CONTRIBUTING.md); ревью - [`.harness/REVIEW.md`](REVIEW.md); ревью PR, упрощение и Ready агент выполняет только шагами [`issue-dev`](../.agents/skills/issue-dev/SKILL.md).
-- Skills - [`.harness/docs/skills.md`](docs/skills.md) и [`.agents/skills/README.md`](../.agents/skills/README.md) проекта: `SKILL.md` релевантной задачи читается целиком. SDD - [`sdd.md`](docs/sdd.md), треки - [`specs/README.md`](../specs/README.md).
+- Skills - [`.harness/docs/skills.md`](docs/skills.md) и [`.agents/skills/README.md`](../.agents/skills/README.md) проекта: `SKILL.md` релевантной задачи читается целиком.{{#if module:sdd/speckit}} SDD - [`sdd.md`](docs/sdd.md), треки - [`specs/README.md`](../specs/README.md).{{/if}}
 
 ## Области
 

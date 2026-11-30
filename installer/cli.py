@@ -36,7 +36,7 @@ def workspace(args: argparse.Namespace) -> int:
     return subprocess.run(command, check=False).returncode
 
 
-def arguments() -> argparse.Namespace:
+def parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     initialized = commands.add_parser("init", help="подключить проект: вопросы настройки, затем оболочка, манифест и lock")
@@ -88,12 +88,18 @@ def arguments() -> argparse.Namespace:
     for command in commands.choices.values():
         if command is not packed:
             command.add_argument("--target", default=".", help="корень репозитория проекта")
-    return parser.parse_args()
+    return parser
+
+
+def archive_commands() -> set[str]:
+    commands = next(action for action in parser()._actions if isinstance(action, argparse._SubParsersAction))
+    return {name for name, command in commands.choices.items()
+            if any("--archive" in action.option_strings for action in command._actions)}
 
 
 def main() -> int:
     try:
-        args = arguments()
+        args = parser().parse_args()
         return args.handler(args)
     except Refusal as refusal:
         print(str(refusal), file=sys.stderr)

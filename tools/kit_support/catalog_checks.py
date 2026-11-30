@@ -88,6 +88,9 @@ def catalog_problems(modules: dict) -> list[str]:
                 problems.append(msg("kit_catalog_values", place))
             if not set(setting.get("sources", ["literal"])) <= set(SOURCES):
                 problems.append(msg("kit_catalog_setting", place))
+            if "origin" in setting and (setting["origin"] not in ("path", "server") or setting.get("kind") != "fact"
+                                        or setting.get("shape") != "text"):
+                problems.append(msg("kit_catalog_origin", place))
             if "detect" in setting:
                 problems.append(msg("kit_catalog_detect", place))
             if setting.get("static") and (setting.get("kind") != "decision" or "default" not in setting):

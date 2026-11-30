@@ -22,7 +22,9 @@ CLOSE_FIELD = re.compile(r"""\bstate(?:_event)?\\?["']?\s*[=:]\s*\\?["']?close""
 
 
 def emit(agent: str, event: str, text: str = "") -> None:
-    if event == "tool":
+    if event == "read":
+        output = {"permission": "deny", "user_message": text} if text else {"permission": "allow"}
+    elif event == "tool":
         output = answer(agent, text)
     elif agent == "cursor":
         output = {"continue": True} if event == "prompt" else {"followup_message": text} if text else {}
@@ -153,6 +155,9 @@ def main() -> int:
     except ValueError as error:
         loaded = error
     payload = loaded if isinstance(loaded, dict) else {}
+    if event == "read":
+        emit(agent, event, secret_read({"tool_name": "Read", "tool_input": {"file_path": str(payload.get("file_path") or "")}}))
+        return 0
     if event == "tool" and (refusal := secret_read(payload) or close_bypass(payload)):
         emit(agent, event, refusal)
         return 0

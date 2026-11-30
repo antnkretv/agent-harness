@@ -131,10 +131,11 @@
           "title": "GitHub",
           "about": "CI на GitHub Actions, шаблон PR и адаптер API",
           "adapter": "github_adapter.GitHubForge",
+          "origin": "github",
           "changeTemplate": ".github/pull_request_template.md",
           "settings": {
             "repo": {
-              "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+",
+              "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path",
               "title": "Репозиторий GitHub",
               "rule": "owner/name из git remote get-url origin; например acme/shop"
             },
@@ -149,17 +150,18 @@
           "title": "GitLab",
           "about": "CI на GitLab CI/CD, шаблон MR и адаптер API",
           "adapter": "gitlab_adapter.GitLabForge",
+          "origin": "gitlab",
           "changeTemplate": ".gitlab/merge_request_templates/Default.md",
           "secrets": ["GITLAB_TOKEN"],
           "secretsUse": "задания конвейера комплекта GitLab: события, публикация круга ревью, закрытие задач; нужен с первого события, круга ревью в CI или мержа",
           "settings": {
             "project": {
-              "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+",
+              "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+", "origin": "path",
               "title": "Проект GitLab",
               "rule": "путь проекта из git remote get-url origin: group/name, с подгруппами - group/subgroup/name"
             },
             "url": {
-              "shape": "text", "kind": "fact", "default": "https://gitlab.com", "pattern": "https?://\\S+",
+              "shape": "text", "kind": "fact", "default": "https://gitlab.com", "pattern": "https?://\\S+", "origin": "server",
               "title": "Адрес сервера GitLab",
               "rule": "схема и хост из git remote get-url origin; например https://gitlab.com или https://gitlab.example.com"
             }
@@ -183,7 +185,7 @@
           "issueTemplate": ".github/ISSUE_TEMPLATE.md",
           "settings": {
             "repo": {
-              "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+",
+              "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path",
               "title": "Репозиторий задач",
               "rule": "owner/name репозитория, в котором заводятся задачи; обычно тот же, что у поставщика кода"
             }

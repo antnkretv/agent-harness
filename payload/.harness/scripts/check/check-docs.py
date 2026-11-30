@@ -16,6 +16,7 @@ import functools
 import os
 import posixpath
 import re
+import subprocess
 import sys
 from urllib.parse import unquote
 
@@ -165,14 +166,24 @@ def resolved_links(path: str) -> list[tuple[str, str, str]]:
     return links
 
 
+def ignored(paths: set[str]) -> set[str]:
+    inside = sorted(path for path in paths if path != ".." and not path.startswith("../"))
+    if not inside:
+        return set()
+    done = subprocess.run(["git", "check-ignore", "--stdin", "-z"], cwd=ROOT, input="\0".join(inside) + "\0",
+                          capture_output=True, text=True, encoding="utf-8")
+    return set(filter(None, done.stdout.split("\0"))) if done.returncode in (0, 1) else set()
+
+
 def check_links(files: list[str]) -> list[str]:
-    problems = []
+    missing = []
     for path in (f for f in files if f.endswith((".md", ".mdc"))):
         vendored = is_vendored(path)
         for target, resolved, _ in resolved_links(path):
             if not (vendored and resolved.startswith(".agents/")) and not os.path.exists(resolved):
-                problems.append(f"{path} => {target}")
-    return problems
+                missing.append((path, target, resolved))
+    skipped = ignored({resolved for _, _, resolved in missing})
+    return [f"{path} => {target}" for path, target, resolved in missing if resolved not in skipped]
 
 
 RETIRED_SPEC = re.compile(r"specs/((?:\d{3}|\d{8}-\d{6})-[a-z0-9-]+)")
