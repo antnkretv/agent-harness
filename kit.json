@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -232,7 +232,7 @@
       "name": "specify",
       "need": "optional",
       "module": "sdd/speckit",
-      "pinned": "1.2.0",
+      "pinned": "1.4.5",
       "pinFile": ".specify/init-options.json",
       "pinPattern": "\"speckit_version\": \"([0-9.]+)\"",
       "purpose": "только обновление поставки Spec Kit"
@@ -328,7 +328,9 @@
       "pattern": "\\b(backend|apps)/[A-Za-z]",
       "allow": [
         "payload/.agents/skills/aspire-deployment/",
-        "payload/.agents/skills/opentelemetry/references/"
+        "payload/.agents/skills/opentelemetry/references/",
+        "payload/.specify/templates/plan-template.md",
+        "payload/.specify/templates/tasks-template.md"
       ],
       "scope": "kit"
     },
@@ -374,22 +376,15 @@
       "role": "managed"
     },
     ".agents/rules/scope-findings.md": {
-      "module": [
-        "agents/claude-code",
-        "agents/cursor"
-      ],
+      "module": "core",
       "role": "managed",
+      "render": true,
       "place": "shell"
     },
     ".agents/rules/specs.md": {
-      "module": [
-        "agents/claude-code",
-        "agents/cursor"
-      ],
-      "also": [
-        "sdd/speckit"
-      ],
+      "module": "sdd/speckit",
       "role": "managed",
+      "render": true,
       "place": "shell"
     },
     ".agents/skills/README.md": {
@@ -537,6 +532,10 @@
       "role": "managed"
     },
     ".agents/skills/aspireify/references/full-solution-apphosts.md": {
+      "module": "skills/aspire",
+      "role": "managed"
+    },
+    ".agents/skills/aspireify/references/go-authoring.md": {
       "module": "skills/aspire",
       "role": "managed"
     },
@@ -757,6 +756,10 @@
       "role": "managed"
     },
     ".agents/skills/drawio-skill/scripts/drawio2pptx.py": {
+      "module": "skills/drawio",
+      "role": "managed"
+    },
+    ".agents/skills/drawio-skill/scripts/drawio_cli.py": {
       "module": "skills/drawio",
       "role": "managed"
     },
@@ -1975,6 +1978,11 @@
       "module": "core",
       "role": "managed"
     },
+    ".harness/scripts/agent/agent-rules.py": {
+      "module": "core",
+      "role": "managed",
+      "executable": true
+    },
     ".harness/scripts/agent/agent-event.py": {
       "module": "forge",
       "role": "managed",
@@ -2519,11 +2527,6 @@
       "module": "sdd/speckit",
       "role": "managed"
     },
-    ".specify/memory/constitution.md": {
-      "module": "sdd/speckit",
-      "role": "seed",
-      "render": true
-    },
     ".specify/scripts/bash/check-prerequisites.sh": {
       "module": "sdd/speckit",
       "role": "managed",
@@ -2538,6 +2541,10 @@
       "module": "sdd/speckit",
       "role": "managed",
       "executable": true
+    },
+    ".specify/scripts/bash/markdown_sections.py": {
+      "module": "sdd/speckit",
+      "role": "managed"
     },
     ".specify/scripts/bash/resolve-template.sh": {
       "module": "sdd/speckit",
@@ -2574,11 +2581,28 @@
       "module": "sdd/speckit",
       "role": "managed"
     },
-    ".specify/workflows/speckit/workflow.yml": {
+    ".specify/workflows/workflow-registry.json": {
       "module": "sdd/speckit",
       "role": "managed"
     },
-    ".specify/workflows/workflow-registry.json": {
+    ".specify/memory/constitution.md": {
+      "module": "sdd/speckit",
+      "role": "seed",
+      "render": true
+    },
+    ".specify/templates/overrides/plan-template.md": {
+      "module": "sdd/speckit",
+      "role": "managed"
+    },
+    ".specify/templates/overrides/spec-template.md": {
+      "module": "sdd/speckit",
+      "role": "managed"
+    },
+    ".specify/templates/overrides/tasks-template.md": {
+      "module": "sdd/speckit",
+      "role": "managed"
+    },
+    ".specify/workflows/speckit/workflow.yml": {
       "module": "sdd/speckit",
       "role": "managed"
     },
@@ -2615,6 +2639,10 @@
       "role": "managed"
     },
     ".vale/styles/HumanizedText/ByDefault.yml": {
+      "module": "prose/vale",
+      "role": "managed"
+    },
+    ".vale/styles/HumanizedText/CapsEmphasis.yml": {
       "module": "prose/vale",
       "role": "managed"
     },
@@ -2866,11 +2894,6 @@
     },
     ".harness/docs/ci-cd.md": {
       "module": "core",
-      "role": "managed",
-      "render": true
-    },
-    ".harness/docs/sdd.md": {
-      "module": "sdd/speckit",
       "role": "managed",
       "render": true
     },

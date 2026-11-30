@@ -184,10 +184,10 @@ Ready композиции с процессом `review`, как `change`, тр
 
 | Вид | Документы `payload/` |
 | --- | --- |
-| планка | `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/README.md`, `.harness/docs/adr.md`, `.harness/docs/skills.md`, `.harness/docs/root-entry-docs.md`, заготовки `docs/README.md`, `docs/features/README.md`, `docs/platform/adr/README.md`, `docs/platform/standards/` (`text.md`, `code-comments.md`, `test-usefulness.md`, `documentation.md`, `product-terms.md`), `.harness/docs/terms.md`, `.harness/docs/delegated-task.md`, `.harness/docs/templates.md`, `docs/platform/architecture/gates.md`, `docs/platform/architecture/area-map.md`, `.harness/docs/ci-cd.md`, `.harness/docs/sdd.md`, `docs/platform/operations/alerting.md`, `.harness/README.md` |
+| планка | `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/README.md`, `.harness/docs/adr.md`, `.harness/docs/skills.md`, `.harness/docs/root-entry-docs.md`, заготовки `docs/README.md`, `docs/features/README.md`, `docs/platform/adr/README.md`, `docs/platform/standards/` (`text.md`, `code-comments.md`, `test-usefulness.md`, `documentation.md`, `product-terms.md`), `.harness/docs/terms.md`, `.harness/docs/delegated-task.md`, `.harness/docs/templates.md`, `docs/platform/architecture/gates.md`, `docs/platform/architecture/area-map.md`, `.harness/docs/ci-cd.md`, правила агентов `.agents/rules/specs.md` и `.agents/rules/scope-findings.md`, `docs/platform/operations/alerting.md`, `.harness/README.md` |
 | справочник | `.harness/docs/harness.md`, `.harness/docs/harness-parameters.md`, `.harness/docs/environment.md`, `.harness/docs/prompts.md`, `docs/platform/delivery/deploy.md`, `docs/platform/operations/dashboards.md`, `docs/platform/operations/local-stack.md` |
 
-- `ci-cd.md`, `sdd.md`, `templates.md` и `gates.md` - планки, хотя описывают устройство: скиллы
+- `ci-cd.md`, правило `specs.md`, `templates.md` и `gates.md` - планки, хотя описывают устройство: скиллы
   `issue-dev`, `review` и `release`, `REVIEW.md` и сообщения гейтов исполняют их контракты (локальный
   круг ревью, закрытие задач, сессия релиза, тексты агента, подключение проверок).
 - `alerting.md` - планка, потому что промпт `alert-triage` берет из него маршруты и пороги.
@@ -221,6 +221,18 @@ payload/.harness/hooks/python.cmd tools/kit.py check                 # сост�
 payload/.harness/hooks/python.cmd tools/kit.py check --adapters      # то же со smoke сторон, адаптеров node и dotnet и корпусом анализаторов
 payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без smoke: состав, следы, комментарии, воспроизводимость
 ```
+
+## Вендорные скиллы
+
+Пакеты модуля `skills` - копии первоисточников без правок по смыслу. Источник каждого скилла -
+репозиторий, закрепленный коммит и путь в [`tools/vendor.json`](tools/vendor.json). Команда
+`tools/kit.py vendor` пишет каталоги скиллов в `payload/.agents/skills/` из этих коммитов и
+записи файлов в `kit.json`; `--update` перед этим закрепляет коммит HEAD каждого первоисточника. Расхождение с
+первоисточником допустимо только механическое и объявленное в `tools/vendor.json`: `exclude` не
+ставит каталоги вроде `evals`, `strip` снимает ключи фронтматтера, например `allowed-tools`, - права
+агента задают его настройки. Правило проекта поверх вендорного скилла живет в проектном скилле или
+правиле, а не в теле поставки. Spec Kit сюда не входит: его ставит `specify init` (раздел Spec Kit в
+[`skills.md`](payload/.harness/docs/skills.md)).
 
 Smoke со сторонами и адаптерами нужны Vale, ShellCheck, gitleaks и SDK .NET по `global.json` фикстуры.
 Их ставит `tools/smoke-tools.sh`: в CI его зовет шаг `Smoke tools` проверки и выпуска, в удаленной сессии
@@ -452,6 +464,8 @@ SHA-256 сжатого gzip также зависит от реализации 
   снимает ее человек.
 - Снятый модуль `githooks` снимает и `core.hooksPath=.githooks`, иначе путь к пустому каталогу молча
   выключил бы и чужие хуки.
+- `core.hooksPath` ставит и `ah install`, а не только `apply`: `apply` идет у владельца, а клон CI и
+  облачной сессии получает слой командой `install`, и `verify` в нем отказывал бы на хуках.
 - Вопросы в терминале задает `installer/prompt.py` библиотекой `questionary`: `single` - `select`, `multi`
   - `checkbox`, `text` - строка ввода со значением по умолчанию. Библиотеку и ее
   зависимости `prompt_toolkit` и `wcwidth` pip ставит по `installer/requirements.txt` с `--require-hashes`
@@ -1774,6 +1788,11 @@ Workflow репозитория комплекта, в архив не вход�
 - `NoWarn` и список рукописных входов компилятора принимаются только в файлах `apps[].configs`: политику
   сборки держит проект, и гейт узнает ее файлы из манифеста, а не по путям комплекта. Сверку входов
   `Compile` своего проекта анализаторов проект держит своим правилом.
+- `NoWarn` только с кодами NuGet `NUxxxx` гейт принимает в любом проекте: это предупреждения упаковки, а
+  не диагностика кода, и конфиг анализаторов приложения их не задает. Пакет шаблонов `dotnet new` без
+  `lib` иначе не собрать без `NU5128`.
+- Содержимое шаблона `dotnet new` - каталог с `.template.config/template.json` - гейт не читает: его
+  `.csproj`, `.targets` и `.cs` - заготовка решения, которое шаблон создаст, а репозиторий их не собирает.
 - Директивы в поставленных JS/TS-файлах разбираются, как в файлах проекта: проект правит слой сам,
   сверки установленного слоя с комплектом нет, и без разбора подавление в правке проекта не видел бы
   никто.
@@ -1798,8 +1817,21 @@ Workflow репозитория комплекта, в архив не вход�
 
 - `--anchors` сверяет во всех отслеживаемых Markdown проекта и цель ссылки, и ее якорь: перенос
   документации под модуль обещает зеленые ссылки по всему дереву, а `--area` смотрит только документы своей области.
-- Ссылка правила в каталог агента (`.claude/`, `.codex/`, `.cursor/`) уводит от корневого источника,
-  потому что там лежат адаптеры, а источники - `.agents/` и `.specify/`.
+- Ссылка правила на правило, скилл или хук в каталоге агента (`.claude/`, `.codex/`, `.cursor/`) уводит
+  от корневого источника: такой файл видит один агент. Прочие документы в этих каталогах - обычные файлы
+  проекта, на них правило ссылается.
+- Правило-указатель - меньше 40 слов своего текста при ссылке на документ Markdown вне `.agents/rules/`:
+  агент получает файл правила, а содержимое ссылки не подгружает. Путь в коде указателем не считается,
+  иначе короткое правило "не правь `CHANGELOG.md`" было бы указателем.
+- Путь в коде прозы области agents гейт сверяет с деревом, если он похож на путь от корня: путь каталога
+  агента или путь, чей каталог от корня есть хотя бы на двух уровнях, с именем файла на конце. Путь от
+  одного уровня (`src/index.ts` в правиле фронтенда) часто записан от каталога приложения, а
+  относительный пример (`./Cache.store`) и заготовка с кириллицей (`NNNN-имя.md`) путем репозитория не
+  являются. Путь, который игнорирует git, гейт пропускает, как и ссылку.
+- Текст ссылки, похожий на имя файла, обязан совпасть с именем цели: после переноса правила
+  `[x.mdc](../../rules/x.md)` иначе называл бы файл, которого нет.
+- Матчер правила без единого пути среди отслеживаемых и неигнорируемых файлов - находка: он остается
+  от прежнего места файла и правило не подключает. Шаблон без `/` сверяется и с именем файла.
 - Правила и скиллы в каталогах агентов (`.claude/`, `.codex/`, `.cursor/`) ищутся на любой глубине: Cursor
   читает `.cursor/rules/` и `.cursor/skills/` с подкаталогами, и правило `backend/coding.mdc` видел бы только
   он. Вне проверки остаются только ссылки `harness-*` верхнего уровня и каталоги-ссылки: их ставит
@@ -2147,6 +2179,9 @@ Workflow репозитория комплекта, в архив не вход�
   может не отрисоваться, а подвал из модели, сессии и SHA короткий.
 
 ### `payload/.harness/scripts/check/tool_pins.py`
+
+- Версии в документах файлов комплекта (вендорные скиллы под `.agents/skills/`) гейт не сверяет: их текст -
+  копия первоисточника, проект его не правит, а `docs.liveDocPrefixes` проекта может включить их каталог.
 
 - Входы `claude_code_oauth_token` и `claude-oauth-token` отмечают место, где секрет подписки уезжает
   чужому коду.

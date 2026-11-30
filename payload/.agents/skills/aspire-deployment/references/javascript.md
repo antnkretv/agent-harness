@@ -60,16 +60,7 @@ Choose the AppHost resource based on what the JavaScript app is during local dev
 | Vite app | Vite-based browser app or framework dev server | `AddViteApp(...)` | `addViteApp(...)` |
 | Next.js app | Next.js app using the dedicated helper | `AddNextJsApp(...)` | `addNextJsApp(...)` |
 
-`AddNextJsApp` and JavaScript publish methods can report `ASPIREJAVASCRIPT001`.
-The project's [diagnostic gates](../../../../docs/platform/architecture/gates.md)
-forbid manual diagnostic suppression. The AppHost opts in only to the experimental IDs
-its project's .NET rules accept; extending that list with a JavaScript ID requires the
-project owner's decision.
-When the installed C# API requires that unsupported contract, use `AddDockerfile`
-with an HTTP endpoint and let the application Dockerfile build and serve static
-assets or the production Node server. Configure API routing in that server or the
-existing gateway. The helper-based production patterns below apply only when the
-installed API builds without unsupported diagnostics.
+`AddNextJsApp` and JavaScript publish methods are experimental. In C# AppHosts, follow docs for the `ASPIREJAVASCRIPT001` suppression instead of suppressing warnings broadly.
 
 ## Production serving model
 

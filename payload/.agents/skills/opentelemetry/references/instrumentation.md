@@ -574,6 +574,7 @@ app.Run();
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
+using Grafana.OpenTelemetry;
 
 using var tracerProvider = Sdk.CreateTracerProviderBuilder()
     .UseGrafana()
@@ -597,6 +598,10 @@ using var loggerFactory = LoggerFactory.Create(builder =>
 ### .NET Framework (4.6.2+)
 
 ```csharp
+using Grafana.OpenTelemetry;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 
 public class WebApiApplication : System.Web.HttpApplication
 {

@@ -189,7 +189,7 @@
     "tracker": {
       "title": "Трекер задач",
       "secretsUse": "задание закрытия задач после мержа; нужен с первого мержа запроса, который закрывает задачу ссылкой Closes",
-      "question": "Таск-трекер?",
+      "question": "Трекер задач?",
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "в проекте нет трекера задач",
@@ -714,7 +714,7 @@
         },
         "dotnet-docs": {
           "title": "Документация и API .NET",
-          "about": "скиллы microsoft-docs из github/awesome-copilot и dotnet-inspect из вывода самого инструмента; лицензия MIT",
+          "about": "скиллы microsoft-docs из github/awesome-copilot и dotnet-inspect из richlander/dotnet-inspect; лицензия MIT",
           "requires": ["stack/dotnet"],
           "skills": ["dotnet-inspect", "microsoft-docs"]
         },

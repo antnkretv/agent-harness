@@ -91,7 +91,7 @@
       "id": "requirements-registry",
       "enabled": true,
       "title": "Запись реестра требований открыта, когда правится ее свидетельство",
-      "doc": ".harness/docs/sdd.md#трассируемость-fr-nnn",
+      "doc": ".agents/rules/specs.md#трассируемость-fr-nnn",
       "gate": ".harness/scripts/check/check-requirements-registry.py"
     },
     {
@@ -141,7 +141,7 @@
       "module": "sdd/speckit",
       "enabled": true,
       "title": "Конвейер Spec Kit",
-      "doc": ".harness/docs/sdd.md",
+      "doc": ".agents/rules/specs.md",
       "gate": null
     },
     {
@@ -693,7 +693,7 @@
               "id": "accepted-advice",
               "title": "Принятый совет исправлен этим же PR",
               "check": "pull_request_read:get_review_comments",
-              "doc": ".harness/CONTRIBUTING.md#10-находки-по-пути"
+              "doc": ".agents/rules/scope-findings.md"
             }
           ]
         },
@@ -927,8 +927,8 @@
     "review-code": "high",
     "review-requirements": "medium",
     "review-architecture": "high",
-    "issue-agent": "max",
-    "alert-triage": "max"
+    "issue-agent": "high",
+    "alert-triage": "high"
   },
   "policies": {
     "issues": {
@@ -947,7 +947,7 @@
       }
     },
     "findings": {
-      "doc": ".harness/CONTRIBUTING.md#10-находки-по-пути",
+      "doc": ".agents/rules/scope-findings.md",
       "waiver": "Отложено по просьбе:",
       "defer": [
         "не чинилось",

@@ -3,6 +3,7 @@
     payload/.harness/hooks/python.cmd tools/kit.py build [--out <каталог>] [--commit]   # каталог и архив полного комплекта
     payload/.harness/hooks/python.cmd tools/kit.py build --config <файл>     # архив под решения манифеста или config.json
     payload/.harness/hooks/python.cmd tools/kit.py check [--adapters | --no-smoke]  # состав, следы, комментарии, воспроизводимость, smoke
+    payload/.harness/hooks/python.cmd tools/kit.py vendor [--update]       # вендорные скиллы из первоисточников tools/vendor.json
 
 Порядок сопровождения - MAINTAINING.md, раздел "Сопровождение".
 """
@@ -24,6 +25,7 @@ from installer.resources import unpack
 from .packaging import build, stage
 from .smoke import smoke
 from .source import leak_rules, leaks
+from .vendor import vendor
 
 
 def check(args: argparse.Namespace) -> int:
@@ -65,6 +67,9 @@ def main() -> int:
     smoked.add_argument("--adapters", action="store_true", help="smoke с приложениями node и dotnet")
     smoked.add_argument("--no-smoke", action="store_true", help="без smoke: состав, следы, комментарии, воспроизводимость")
     checked.set_defaults(handler=check)
+    vendored = commands.add_parser("vendor", help="поставить вендорные скиллы из первоисточников tools/vendor.json")
+    vendored.add_argument("--update", action="store_true", help="сначала закрепить в tools/vendor.json коммит HEAD каждого первоисточника")
+    vendored.set_defaults(handler=vendor)
     args = parser.parse_args()
     return args.handler(args)
 
