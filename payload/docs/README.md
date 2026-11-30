@@ -22,10 +22,10 @@
 | [решения (ADR)](platform/adr/README.md) | реестр архитектурных решений |
 | [фичи](features/README.md) | индекс продуктовых фич |
 
-Реестр спек - [`specs/README.md`](../specs/README.md), конституция SDD -
+{{#if module:sdd/speckit}}Реестр спек - [`specs/README.md`](../specs/README.md), конституция SDD -
 [`.specify/memory/constitution.md`](../.specify/memory/constitution.md).
 
-## Приложения
+{{/if}}## Приложения
 
 | Каталог | Стек | Документ | Гейт |
 | --- | --- | --- | --- |

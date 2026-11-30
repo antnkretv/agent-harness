@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -1402,6 +1402,10 @@
       "module": "core",
       "role": "managed",
       "executable": true
+    },
+    ".harness/hooks/cursor-relay.py": {
+      "module": "agents/cursor",
+      "role": "managed"
     },
     ".harness/hooks/eslint-file.sh": {
       "module": "stack/node",

@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "./.harness/hooks/python.cmd .harness/ah.py hook cursor-relay shell code-cleanup",
+        "matcher": "^\\s*git\\s+commit\\b",
+        "timeout": 600
+      }
+    ]
+  }
+}

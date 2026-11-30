@@ -18,6 +18,8 @@ import agent_hook
 import forge
 from authorship import signatures, signed
 from commit_text import BODY_WORDS, HEADER_CHARS, body_words, header_fault
+from commit_text import foreign as commit_foreign
+from markdown_text import foreign
 from manifest import get, get_list, setting
 from platform_messages import msg
 from text_data import altered, marked, rendered
@@ -79,6 +81,13 @@ def title_faults(title: str) -> list[str]:
     return []
 
 
+def foreign_field(field: str, text: str) -> bool:
+    if field not in COMMIT_FIELDS and field != "title":
+        return foreign(text)
+    header = text.strip().splitlines()[0] if text.strip() else ""
+    return header_fault(header) != "exempt" and commit_foreign(text)
+
+
 def project_name() -> str:
     return get("project.name", msg("textlint_repo_fallback"))
 
@@ -134,6 +143,8 @@ def evaluate(payload: dict) -> str | None:
             unsigned.append(msg("textlint_unmarked", field))
         if field == "title" and action in tools.changes:
             unsigned.extend(title_faults(text))
+        if foreign_field(field, text):
+            unsigned.append(msg("textlint_language", field))
         if template := altered(text):
             unsigned.append(msg("textlint_altered", field, template))
         if trailer and field == merge.body and trailer not in text.splitlines():

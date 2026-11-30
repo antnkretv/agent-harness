@@ -285,7 +285,7 @@ class Smoke:
         self.write("README.md", "# smoke\n")
         for adapter in self.adapters:
             shutil.copytree(KIT / "tools" / "fixtures" / adapter, self.repo, dirs_exist_ok=True)
-        self.commit("chore: init")
+        self.commit("chore: начальное дерево проекта")
         self.base = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
         run(["git", "update-ref", "refs/remotes/origin/develop", self.base], self.repo)
 
@@ -314,7 +314,7 @@ class Smoke:
         if not self.expect(msg("smoke_apply"), self.apply()):
             return False
         self.check(msg("smoke_no_installer"), not any((self.repo / path).exists() for path in INSTALLER_PATHS))
-        self.commit("chore: harness")
+        self.commit("chore: установка комплекта")
         self.installed_head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
         unset = kit_msg("verify_entries_unset", "\0", "\0").split("\0")[1] if self.adapters else ""
         return self.expect(msg("smoke_verify"), self.harness("verify"), reason=unset)
@@ -374,7 +374,7 @@ class Smoke:
         seed = ".github/workflows/project-deploy.yml"
         deploy = self.read(seed)
         (self.repo / seed).unlink()
-        self.commit("docs: smoke-project-rules")
+        self.commit("docs: правила проекта поверх заготовки")
         self.expect(msg("smoke_apply_keeps"), self.apply())
         self.check(msg("smoke_seed_project_kept"), self.read("AGENTS.md") == agents)
         self.check(msg("smoke_section_kept"), "\n[*]\nindent_style = tab\n" in compose(
@@ -384,7 +384,7 @@ class Smoke:
         self.expect(msg("smoke_seed_removed_verify"), self.harness("verify", "--no-gates"))
         self.expect(msg("smoke_seed_dangling"), [sys.executable, ".harness/scripts/check/check-pipeline.py"], -1, reason=seed)
         self.write(seed, deploy)
-        self.commit("chore: smoke-seed-restored")
+        self.commit("chore: заготовка восстановлена из комплекта")
         path = ".editorconfig"
         config = self.read(path)
         begin, end = markers(path, "core")
@@ -452,7 +452,7 @@ class Smoke:
         broken = copy.deepcopy(project)
         broken["modules"]["forge"]["extensions"]["github"]["repo"] = ""
         self.write_json(LEGACY_MANIFEST, broken)
-        self.commit("chore: smoke-legacy-layout")
+        self.commit("chore: прежняя раскладка проекта")
         old = [old for old, _ in (*LEGACY_PROJECT, *LEGACY_SEEDS) if (self.repo / old).is_file()]
         self.expect(msg("smoke_legacy_refused"), self.apply(), 2, reason="forge/github.repo")
         self.check(msg("smoke_legacy_rollback"), all((self.repo / path).is_file() for path in old)
@@ -462,7 +462,7 @@ class Smoke:
         synced = self.read_json(legacy_answers)
         synced["manifest"] = sha256((self.repo / LEGACY_MANIFEST).read_bytes())
         self.write_json(legacy_answers, synced)
-        self.commit("chore: smoke-legacy-steps")
+        self.commit("chore: шаги прежней раскладки")
         self.expect(msg("smoke_legacy_apply"), self.apply())
         moved = self.read_json(LOCK)["files"]
         deploy = ".github/workflows/project-deploy.yml"
@@ -472,7 +472,7 @@ class Smoke:
                    and self.read_json(PROJECT).get("setup", {}).get("session") == ["bash tools/smoke-step"]
                    and ".github/workflows/deploy.yml" not in self.read(deploy) and deploy in self.read(deploy))
         self.expect(msg("smoke_legacy_verify"), self.harness("verify", "--no-gates"))
-        self.commit("chore: smoke-legacy-moved")
+        self.commit("chore: перенос прежней раскладки")
         self.wrappers()
 
     def wrappers(self) -> None:
@@ -495,14 +495,14 @@ class Smoke:
         """Последнее правило .gitattributes побеждает: блок комплекта уходит под правило проекта * eol=crlf, и
         файлы комплекта остаются с LF, а файлы проекта - с правилом проекта."""
         self.write(".gitattributes", self.read(".gitattributes") + "\n* text=auto eol=crlf\n")
-        self.commit("chore: smoke-project-eol")
+        self.commit("chore: концы строк файла проекта")
         self.expect(msg("smoke_apply_again"), self.apply())
         kit = [".harness/scripts/check/check-all.py", ".githooks/pre-push", ".harness/hooks/session-start.sh"]
         done = run(["git", "check-attr", "eol", "--", *kit, "README.md"], self.repo).stdout.splitlines()
         self.check(msg("smoke_eol_kit"), done == [f"{path}: eol: lf" for path in kit] + ["README.md: eol: crlf"]
                    and self.read(".gitattributes").rstrip().endswith(markers(".gitattributes", "core")[1]))
         self.write(".gitattributes", self.read(".gitattributes").replace("* text=auto eol=crlf\n", ""))
-        self.commit("chore: smoke-kit-eol")
+        self.commit("chore: концы строк файла комплекта")
 
     def windows_paths(self) -> None:
         """Путь Windows с буквой диска вместо пути от корня отклоняют и ответ настройки, и манифест."""
@@ -526,11 +526,11 @@ class Smoke:
         attributes.parent.mkdir(parents=True, exist_ok=True)
         attributes.write_text("crlf.cs -text\n", encoding="utf-8")
         (self.repo / "crlf.cs").write_bytes(b"class Smoke\r\n{\r\n}\r\n")
-        self.commit("chore: smoke-crlf")
+        self.commit("chore: переводы строк Windows")
         push = ["bash", "-c", "bash .githooks/pre-push origin url </dev/null"]
         self.expect(msg("smoke_push_crlf"), push)
         (self.repo / "crlf.cs").write_bytes(b"class Smoke \r\n{\r\n}\r\n")
-        self.commit("chore: smoke-crlf-blank")
+        self.commit("chore: пустая строка с переводом Windows")
         self.expect(msg("smoke_push_blank"), push, -1, reason="trailing whitespace")
         run(["git", "reset", "-q", "--hard", "HEAD~2"], self.repo)
         attributes.unlink()
@@ -539,7 +539,7 @@ class Smoke:
         """Измененный файл с кириллицей в имени гейты получают именем, а не восьмеричными кодами в кавычках.
         Проба включает экранирование явно: глобальная настройка сопровождающего его могла выключить."""
         self.write("docs/кириллица.md", "# Кириллица\n")
-        self.commit("docs: smoke-cyrillic")
+        self.commit("docs: путь с кириллицей")
         probe = ("import sys; sys.path.insert(0, '.harness/scripts'); import script_paths, ci_common; "
                  f"print(*ci_common.changed_files('{self.base}', False), sep='\\n')")
         quoted = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.quotepath", "GIT_CONFIG_VALUE_0": "true"}
@@ -622,10 +622,10 @@ class Smoke:
         self.expect(msg("smoke_managed_verify"), self.harness("verify", "--no-gates"), -1, reason="project-check.yml")
         self.restore()
         self.write(EDITED, retitle(self.read(EDITED), "smoke-project"))
-        self.commit("docs: smoke-project-edit")
+        self.commit("docs: правка проекта в заготовке")
         self.expect(msg("smoke_apply_again"), self.apply())
         self.check(msg("smoke_edit_overwritten"), self.read(EDITED) == (self.installed / "payload" / EDITED).read_text(encoding="utf-8"))
-        self.commit("chore: smoke-kit-edit")
+        self.commit("chore: правка файла комплекта")
         if "dotnet" in self.adapters:
             (self.repo / "src" / "global.json").unlink()
             self.expect(msg("smoke_no_global_json"), self.harness("verify", "--no-gates"), -1, reason="src/global.json")
@@ -673,12 +673,12 @@ class Smoke:
         version = following(self.kit)
         newer = variant(self.kit, self.work, version, lambda text: text + "\nsmoke-kit-line\n")
         self.write(EDITED, retitle(self.read(EDITED), "smoke-project"))
-        self.commit("docs: smoke-project-edit")
+        self.commit("docs: правка проекта в заготовке")
         self.upgrade(msg("smoke_update"), newer)
         self.check(msg("smoke_update_kit_version"), self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
         changed = run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
         self.check(msg("smoke_update_lock_only"), [line[3:] for line in changed] == [LOCK])
-        self.commit(f"chore: harness {version}")
+        self.commit(f"chore: установка комплекта {version}")
         self.expect(msg("smoke_apply_again"), self.apply(newer))
         self.check(msg("smoke_idempotent"), self.clean())
         rebuilt = variant(newer, self.work / "rebuilt", version, lambda text: text)
@@ -687,7 +687,7 @@ class Smoke:
         (rebuilt / "kit.json").write_text(json_text(shipped), encoding="utf-8", newline="\n")
         notice = kit_msg("apply_same_version", version, "\0", "\0").split("\0")[0]
         self.upgrade(msg("smoke_same_version"), rebuilt, reason=notice)
-        self.commit(f"chore: harness {version} rebuilt")
+        self.commit(f"chore: пересборка комплекта {version}")
         self.reconfigure()
 
     def reconfigure(self) -> None:
@@ -764,7 +764,7 @@ class Smoke:
                    "modules.forge.off=" + msg("smoke_no_forge_reason"))
         if self.configure(msg("smoke_no_ci_configure"), *answers):
             self.check(msg("smoke_notify_absent"), not (self.repo / ".harness/notify").exists())
-            self.commit("chore: harness")
+            self.commit("chore: установка комплекта")
             self.expect(msg("smoke_no_ci_verify"), self.harness("verify"))
 
     def gitlab_jira(self) -> None:
@@ -788,7 +788,7 @@ class Smoke:
         self.check(msg("smoke_lsp_absent"), not self.agent_mcp("lsp", every=False)
                    and "lsp" not in self.read_json(".mcp.json").get("mcpServers", {})
                    and not (self.repo / LSP_CONFIG).exists())
-        self.commit("chore: harness")
+        self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
         self.gitlab_workflow()
         link = [sys.executable, ".harness/scripts/check/check-pr-issue-link.py"]
@@ -796,7 +796,7 @@ class Smoke:
         self.expect(msg("smoke_jira_unlinked"), link, -1, reason="PROJ-12", env={**branch, "PR_BODY": "Closes OTHER-3"})
         self.expect(msg("smoke_jira_linked"), link, env={**branch, "PR_BODY": "Closes PROJ-12"})
         run(["git", "checkout", "-q", "-b", "feat/PROJ-7-cart"], self.repo)
-        self.write(".git/smoke-message", "feat: smoke\n")
+        self.write(".git/smoke-message", "feat: вход в корзину\n")
         run(["bash", ".githooks/commit-msg", ".git/smoke-message"], self.repo)
         self.check(msg("smoke_jira_trailer"),
                    "Issue: https://example.atlassian.net/browse/PROJ-7" in self.read(".git/smoke-message"))
@@ -819,7 +819,7 @@ class Smoke:
         self.write(own, "workflow:\n" + rules)
         self.write(".gitlab-ci.yml", self.read(".gitlab-ci.yml").rstrip("\n")
                    + f"\n  - local: {own}\n    rules:\n      - if: $HARNESS_PIPELINE == null\n")
-        self.commit("ci: smoke-project-workflow")
+        self.commit("ci: свой workflow проекта")
         gate = [sys.executable, ".harness/scripts/check/check-pipeline.py"]
         self.expect(msg("smoke_gitlab_workflow_named"), self.apply(), reason="HARNESS_RELEASE")
         self.expect(msg("smoke_gitlab_workflow_lost"), gate, -1, reason=own)
@@ -850,7 +850,7 @@ class Smoke:
             self.write("apps/web/eslint.config.js", "export default [];\n")
             self.expect(msg("smoke_node_remediation"), self.apply(), reason="apps/web): eslint.config")
             self.write("apps/web/eslint.config.js", config)
-        self.commit("chore: harness")
+        self.commit("chore: установка комплекта")
         self.expect(msg("smoke_side_verify", shape), self.harness("verify"))
 
     def built(self, kit: Path, name: str) -> Path:
@@ -867,7 +867,7 @@ class Smoke:
         if not self.configure(msg("smoke_configure"), *self.answers()):
             return
         first = self.archive_of(self.kit)
-        self.commit("chore: harness")
+        self.commit("chore: установка комплекта")
         self.check(msg("smoke_lock_sha"), self.read_json(LOCK)["kit"].get("tree") == archive_build(first)[2]
                    and set(self.read_json(LOCK)["kit"]) <= {"name", "version", "repository", "commit", "tree"})
         (self.repo / EDITED).unlink()
@@ -876,7 +876,7 @@ class Smoke:
         newer = variant(self.kit, self.work, following(self.kit), lambda text: text + "\nsmoke-kit-line\n")
         run(["git", "switch", "-qc", "newer"], self.repo)
         self.expect(msg("smoke_apply"), self.apply(newer))
-        self.commit("chore: harness newer")
+        self.commit("chore: установка новой версии комплекта")
         self.expect(msg("smoke_lock_branch"), ["git", "switch", "-q", "develop"])
         older = not self.read(EDITED).endswith("smoke-kit-line\n") and self.linked()
         self.expect(msg("smoke_lock_branch"), ["git", "switch", "-q", "newer"])
@@ -906,7 +906,7 @@ class Smoke:
         self.bootstrap()
         if not self.configure(msg("smoke_configure"), *self.answers()):
             return
-        self.commit("chore: harness")
+        self.commit("chore: установка комплекта")
         hooks = json.dumps([self.read_json(config)["hooks"] for config in (".claude/settings.json", ".cursor/hooks.json", ".codex/hooks.json")])
         placed = {item for item in run(["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard"],
                                        self.repo).stdout.split("\0") if item}
@@ -921,6 +921,8 @@ class Smoke:
                 done = run(self.agent_hook(agent, root), root)
                 self.check(msg("smoke_hook_installs", agent, root.name), bare and done.returncode == 0
                            and (root / HOOKED).is_file() and not run(["git", "status", "--porcelain"], root).stdout.strip())
+                if agent == "cursor":
+                    self.check(msg("smoke_hook_rules", root.name), any((root / ".cursor/rules").glob("harness-*.mdc")))
         clone = self.work / "clone-claude"
         lock = json.loads((clone / LOCK).read_text(encoding="utf-8"))
         lock["kit"].pop("tree")
@@ -929,7 +931,7 @@ class Smoke:
         run(["git", "checkout", "-q", "--", LOCK], clone)
         newer = variant(self.kit, self.work, following(self.kit), lambda text: text + "\nsmoke-kit-line\n")
         self.expect(msg("smoke_apply"), self.apply(newer))
-        self.commit("chore: harness newer")
+        self.commit("chore: установка новой версии комплекта")
         clone = self.work / "clone-codex"
         run(["git", "pull", "-q", "--ff-only"], clone)
         done = run(self.agent_hook("codex", clone), clone)
@@ -992,7 +994,7 @@ class Smoke:
             published.with_name(published.name + ".sha256").write_text(f"{sha256(data)}  {published.name}\n")
         version = shipped["version"]
         self.write_json(LOCK, lock)
-        self.commit("chore: harness releases")
+        self.commit("chore: установка комплекта из выпуска")
         empty = {"AGENT_HARNESS_CACHE": str(self.work / "download-cache")}
         self.expect(msg("smoke_release_download"), [sys.executable, str(self.repo / LOADER), "install"], env=empty)
         self.check(msg("smoke_release_cached"), (self.work / "download-cache" / lock["kit"]["tree"] / "ah.py").is_file())
@@ -1027,7 +1029,7 @@ class Smoke:
         missing = (self.work / "missing-kit").as_uri()
         lock["kit"]["repository"] = missing
         self.write_json(LOCK, lock)
-        self.commit("chore: harness")
+        self.commit("chore: установка комплекта")
         head = run(["git", "symbolic-ref", "HEAD"], self.repo).stdout
         hook = {"AGENT_HARNESS_CACHE": str(self.work / "commit-cache"), "GIT_CONFIG_COUNT": "2",
                 "GIT_CONFIG_KEY_0": "core.autocrlf", "GIT_CONFIG_VALUE_0": "true",
@@ -1050,7 +1052,7 @@ class Smoke:
         lock = self.read_json(LOCK)
         lock["kit"]["repository"] = source.as_uri()
         self.write_json(LOCK, lock)
-        self.commit("chore: harness next")
+        self.commit("chore: установка следующей сборки комплекта")
         self.expect(msg("smoke_commit_current"), self.harness("upgrade", "--commit", "develop", "--no-pr"),
                     reason=kit_msg("upgrade_current", "\0", "\0").split("\0")[0])
 
@@ -1071,11 +1073,26 @@ class Smoke:
             return
         modules = self.read_json(PROJECT)["modules"]
         enabled = {name for name, entry in modules.items() if isinstance(entry, dict) and "off" not in entry}
-        self.check(msg("smoke_bare_core"), enabled == {"agents", "backend", "githooks"}
+        self.check(msg("smoke_bare_core"), enabled == {"agents", "backend", "forge", "githooks"}
                    and modules["backend"].get("extensions") == {} and not self.read_json(PROJECT).get("apps")
-                   and list(modules["agents"]["extensions"]) == ["claude-code"])
-        self.commit("chore: harness")
+                   and list(modules["agents"]["extensions"]) == ["claude-code"]
+                   and modules["forge"]["extensions"].get("github", {}).get("repo") == "example/smoke")
+        self.commit("chore: установка комплекта")
+        self.expect(msg("smoke_bare_links"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"])
+        self.write("vendor/src/.gitignore", "Lib\n")
+        self.write("docs/vendored.md", "# Внешние исходники\n\n[Код](../vendor/src/Lib/Main.cs), [в скобках](<../vendor/src/Lib/A B.cs>),"
+                   " [от корня](vendor/src/Lib/Main.cs) и [битая](../vendor/gone/Main.cs).\n")
+        run(["git", "add", "--", "vendor/src/.gitignore", "docs/vendored.md"], self.repo)
+        done = run([sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"], self.repo)
+        self.check(msg("smoke_bare_ignored_links"), done.returncode == 1 and "vendor/gone" in done.stdout
+                   and "vendor/src" not in done.stdout)
+        run(["git", "rm", "-q", "--cached", "--", "vendor/src/.gitignore", "docs/vendored.md"], self.repo)
+        shutil.rmtree(self.repo / "vendor")
+        (self.repo / "docs/vendored.md").unlink()
         self.expect(msg("smoke_bare_verify"), self.harness("verify"))
+        done = run(["git", "checkout", "-q", self.base], self.repo)
+        self.check(msg("smoke_bare_checkout"), done.returncode == 0 and not done.stderr.strip())
+        run(["git", "checkout", "-q", "develop"], self.repo)
 
     def initialized(self) -> None:
         """init без терминала отказывает и ничего не пишет; init в терминале с ответами в answers.json
@@ -1084,6 +1101,10 @@ class Smoke:
         self.untouched(msg("smoke_init_no_terminal"), self.installer() + ["init", "--archive", str(self.archive_of(self.kit)),
                                                                           "--target", str(self.repo)], kit_msg("prompt_terminal", "init"))
         self.seed(dict(pair.split("=", 1) for pair in self.answers()))
+        run(["git", "remote", "rename", "origin", "upstream"], self.repo)
+        self.answered(msg("smoke_init_no_origin"), self.init(), 2, kit_msg("init_no_origin", self.repo))
+        self.check(msg("smoke_init_no_origin"), not (self.repo / LOCK).exists())
+        run(["git", "remote", "rename", "upstream", "origin"], self.repo)
         if not self.answered(msg("smoke_init"), self.init()):
             return
         stored = self.read_json(ANSWERS)["answers"]
@@ -1091,7 +1112,7 @@ class Smoke:
                    and self.linked() and (self.repo / PROJECT).is_file()
                    and "project.name" in stored
                    and all(stored.get(key, {}).get("by") == "default" for key in ("agents.cli", "agents.tools")))
-        self.commit("chore: harness")
+        self.commit("chore: установка комплекта")
         if self.answered(msg("smoke_init_again"), self.init()):
             self.check(msg("smoke_init_idempotent"), self.clean())
 

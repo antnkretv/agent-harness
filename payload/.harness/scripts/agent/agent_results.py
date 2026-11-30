@@ -7,22 +7,19 @@ from pathlib import Path
 from ci_common import forge, msg
 from agent_models import Outcome, Session, SessionError
 import review_inputs
-from markdown_text import without_code
-from text_primitives import CYRILLIC
+from markdown_text import foreign
 from review_trust import BASE_CONFIG
 import session_cost
 import session_log
 
 VERDICTS = ("approve", "changes", "blocked")
-LATIN = re.compile(r"[A-Za-z]")
 
 
 def check_body(provider: str, body: str) -> None:
     limit = review_inputs.body_chars()
     if len(body) > limit:
         raise SessionError(msg("agent_run_review_body_long", provider, len(body), limit))
-    prose = without_code(body)
-    if len(LATIN.findall(prose)) > len(CYRILLIC.findall(prose)):
+    if foreign(body):
         raise SessionError(msg("agent_run_review_body_language", provider))
 
 
