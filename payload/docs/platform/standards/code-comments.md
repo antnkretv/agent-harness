@@ -106,8 +106,6 @@ public bool IsWithinWindow(DateOnly date, DateOnly start) => date.DayNumber - st
 
 ## 10. Механический слой
 
-Гейт ставит расширение `check-text/code-comments`; без него слой комментариев держит ревью.
-
 ```bash
 ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --all
 ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --files <пути>
