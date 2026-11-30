@@ -2626,6 +2626,10 @@
       "module": "prose/vale",
       "role": "managed"
     },
+    ".vale/styles/HumanizedText/CapsEmphasis.yml": {
+      "module": "prose/vale",
+      "role": "managed"
+    },
     ".vale/styles/HumanizedText/Kancelyarit.yml": {
       "module": "prose/vale",
       "role": "managed"
