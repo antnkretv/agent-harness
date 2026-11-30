@@ -23,7 +23,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
@@ -141,8 +141,8 @@ class Plan:
         self.merged: dict[str, str] = {}
         self.removed: list[str] = []
         self.problems: list[str] = []
-        self.taken = {posixpath.basename(path) for path in files
-                      if posixpath.dirname(path) == agent_links.RULES and path.endswith(".md")}
+        rules = os.path.join(ROOT, agent_links.RULES)
+        self.taken = {name for name in (os.listdir(rules) if os.path.isdir(rules) else []) if name.endswith(".md")}
 
     def place_rule(self, path: str) -> None:
         folder, name = posixpath.split(path)
@@ -243,7 +243,6 @@ def pointer_sources(text: str, folder: str) -> list[str] | None:
         if EXTERNAL.match(target) or not target.partition("#")[0]:
             continue
         found.append(resolve(folder, target.partition("#")[0]))
-    found += [span.strip("`") for span in CODE_SPAN.findall(plain)]
     return sorted({path for path in found if path.endswith(".md") and posixpath.dirname(path) != agent_links.RULES}) or None
 
 
@@ -273,6 +272,8 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
             written = posixpath.relpath(moved, final_dir or ".")
         if path.endswith("/") and not written.endswith("/"):
             written += "/"
+        if path != unquote(path) or " " in written:
+            written = quote(written, safe="/")
         return f"{opening}{written}{separator}{anchor}{closing}"
 
     return outside_code(text, lambda part: LINK.sub(replace, part))
@@ -280,9 +281,9 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
 
 def outside_code(text: str, change) -> str:
     pieces, last = [], 0
-    for fence in FENCE.finditer(text):
-        pieces += [change(text[last:fence.start()]), fence.group(0)]
-        last = fence.end()
+    for code in re.finditer(FENCE.pattern + "|" + CODE_SPAN.pattern, text, FENCE.flags):
+        pieces += [change(text[last:code.start()]), code.group(0)]
+        last = code.end()
     pieces.append(change(text[last:]))
     return "".join(pieces)
 
@@ -330,7 +331,10 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
         while folder != ROOT and os.path.isdir(folder) and not os.listdir(folder):
             os.rmdir(folder)
             folder = os.path.dirname(folder)
-    agent_links.ensure(Path(ROOT))
+    try:
+        agent_links.ensure(Path(ROOT))
+    except OSError as error:
+        print(msg("agent_links_failed", error), file=sys.stderr)
 
 
 def main() -> int:

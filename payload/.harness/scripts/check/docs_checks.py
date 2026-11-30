@@ -576,8 +576,7 @@ def pointer_sources(relative: str) -> list[str]:
     own = WORD.findall(LINK.sub("", prose(HEADING_LINE.sub("", body))))
     if len(own) >= POINTER_WORDS:
         return []
-    named = {span.strip("`") for span in CODE_SPAN.findall(FENCE.sub("", body))}
-    return sorted(path for path in {resolved for _, resolved, _ in resolved_links(relative)} | named
+    return sorted(path for path in {resolved for _, resolved, _ in resolved_links(relative)}
                   if path.endswith(".md") and posixpath.dirname(path) != agent_links.RULES)
 
 
