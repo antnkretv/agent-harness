@@ -484,7 +484,6 @@ INSTALL = "INSTALL.md"
 GUIDES = (INSTALL,)
 SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 GUIDE_TEMPLATES = "templates"
-SHAPES = {"fullstack": SIDES, "backend": ("backend",), "frontend": ("frontend",)}
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
@@ -506,14 +505,8 @@ DOCS = {"index": "docs/README.md", "instructionRoots": [""],
         "liveDocPrefixes": ["docs/features/"], "typedPrefixes": ["docs/"],
         "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
         "historicalPrefixes": [], "generatedPrefixes": [], "vendoredSkills": [], "comments": {}, "checks": []}
-DOCS_ASKED = {
-    "generatedSegments": lambda: (msg("q_docs_generated_segments"), msg("rule_docs_generated_segments")),
-    "generatedPrefixes": lambda: (msg("q_docs_generated_prefixes"), msg("rule_docs_generated_prefixes")),
-    "machineTextPrefixes": lambda: (msg("q_docs_machine_text_prefixes"), msg("rule_docs_machine_text_prefixes")),
-    "liveDocPrefixes": lambda: (msg("q_docs_live_doc_prefixes"), msg("rule_docs_live_doc_prefixes")),
-    "historicalPrefixes": lambda: (msg("q_docs_historical_prefixes"), msg("rule_docs_historical_prefixes")),
-    "vendoredSkills": lambda: (msg("q_docs_vendored_skills"), msg("rule_docs_vendored_skills")),
-}
+DOCS_KEYS = ("generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes",
+             "vendoredSkills")
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:

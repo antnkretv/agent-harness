@@ -14,7 +14,7 @@ from pathlib import Path
 from installer.catalog import pack_skills
 from installer.archive import archive
 from installer.documents import block_of, compose, json_text, markers
-from installer.resources import (ANSWERS, DOCS_ASKED, INSTALLED_CATALOG, LOADER, AREA_MAP, CONFIG, GUIDES, LEGACY_MANIFEST, LEGACY_PROJECT, LEGACY_SEEDS, LOCK, METHODOLOGY, POSIX_MODES,
+from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, AREA_MAP, CONFIG, GUIDES, LEGACY_MANIFEST, LEGACY_PROJECT, LEGACY_SEEDS, LOCK, METHODOLOGY, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETUP_WRAPPERS, SETTINGS, SETTINGS_DEFAULTS, index_modes,
                                  rewrite_lock, sha256)
 from installer.resources import msg as kit_msg
@@ -66,37 +66,43 @@ BARE_ABSENT = tuple(".harness/scripts/check/" + name for name in (
     "check-docs.py", "check-doc-symbols.py", "check-adr-refs.py", "check-text-registry.py", "check-comments.py",
     "check-test-budget.py")) + (".harness/hooks/comments-file.sh",)
 TEAM_NOTES = ".agents/skills/review/smoke-team-notes.md"
-SUMMARY_ITEM = re.compile(r"[●○] (\S+) =")
-DOWN, TOGGLE = b"\x1b[B", b" "
-IDENTITY_QUESTIONS = {"defaults": "q_defaults", "shape": "q_shape", "apps": "q_apps",
-                      "project.name": "q_project_name", "project.gitConfigPrefix": "q_git_prefix",
-                      "git.baseBranch": "q_base_branch", "git.releaseBranch": "q_release_branch",
-                      "git.branchConvention": "q_branch_convention"}
+UP = b"\x1b[A"
+TREE_QUESTIONS = {"project.name": "q_project_name", "git.baseBranch": "q_base_branch", "git.releaseBranch": "q_release_branch",
+                  "extras": "q_extras", "solutions": "q_solutions", "packages": "q_packages"}
+STAND_QUESTIONS = {"name": "q_stand_name", "url": "q_stand_url", "more": "q_stand_more"}
 
 
 def question_text(key: str) -> str:
-    """Текст вопроса по его id, как его печатает терминал."""
-    if key in IDENTITY_QUESTIONS:
-        return kit_msg(IDENTITY_QUESTIONS[key])
-    head, _, rest = key.partition(".")
-    if head == "docs":
-        return DOCS_ASKED[rest]()[0]
-    if head == "agents":
-        return kit_msg("q_setting", catalog()["agents"][rest].get("title", key), "agents")
-    name, _, rest = rest.partition(".")
-    module, _, slot = name.partition(":")
-    spec = catalog()["modules"][module]
-    if not rest and not slot:
-        return spec["question"]
-    if not rest:
-        return spec["slots"][slot].get("question") or kit_msg("q_slot", spec["title"], slot)
-    if rest == "off":
-        return kit_msg("q_off_reason", spec["title"])
-    group, _, rest = rest.partition(".")
-    if group == "settings":
-        return kit_msg("q_setting", spec["settings"][rest].get("title", key), module)
-    extension, _, setting = rest.partition(".")
-    return kit_msg("q_setting", spec["extensions"][extension]["settings"][setting].get("title", key), f"{module}/{extension}")
+    if key in TREE_QUESTIONS:
+        return kit_msg(TREE_QUESTIONS[key])
+    parts = key.split(".")
+    if parts[0] == "stand":
+        return kit_msg(STAND_QUESTIONS[parts[2]])
+    if parts[0] == "apps":
+        return kit_msg("q_app_check", "\0").partition("\0")[0]
+    spec = catalog()["modules"][parts[1]]
+    if len(parts) == 2:
+        return spec.get("question", "\0")
+    if parts[2] == "settings":
+        return spec["settings"][parts[3]]["question"]
+    return spec["extensions"][parts[3]]["settings"][parts[4]]["question"]
+
+
+def tree_texts() -> list[str]:
+    texts = [kit_msg(key) for key in (*TREE_QUESTIONS.values(), *STAND_QUESTIONS.values())]
+    texts.append(question_text("apps.web.check"))
+    for spec in catalog()["modules"].values():
+        texts += [spec["question"]] if "question" in spec else []
+        holders = [spec.get("settings", {})] + [meta.get("settings", {}) for meta in spec.get("extensions", {}).values()]
+        texts += [meta["question"] for settings in holders for meta in settings.values() if "question" in meta]
+    return texts
+
+
+def labelled(done: Dialog) -> bool:
+    kinds = tuple(f"({kit_msg(key)})" for key in ("kind_single", "kind_multi", "kind_text", "kind_yesno"))
+    texts = tree_texts()
+    return bool(done.asked) and all(any(line.startswith(text) and line[len(text):].lstrip().startswith(kinds) for text in texts)
+                                    for line in done.asked)
 
 
 def asked(done: Dialog, key: str) -> bool:
@@ -105,19 +111,6 @@ def asked(done: Dialog, key: str) -> bool:
 
 def frame_of(done: Dialog, key: str) -> str | None:
     return next((frame for line, frame in zip(done.asked, done.frames) if line.startswith(question_text(key))), None)
-
-
-def summary_items(frame: str) -> list[str]:
-    return SUMMARY_ITEM.findall(frame)
-
-
-def excepted(ids: set[str]):
-    """Клавиши сводного вопроса: снять отметки с пунктов ids по их порядку в кадре и ответить."""
-    def keys(frame: str) -> bytes:
-        found = summary_items(frame)
-        picked = [index for index, item in enumerate(found) if item in ids]
-        return b"".join(DOWN * (index - previous) + TOGGLE for previous, index in zip([0] + picked, picked)) + b"\r"
-    return keys
 
 
 def run(command: list[str], cwd: Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
@@ -518,12 +511,8 @@ class Smoke:
         self.commit("chore: концы строк файла комплекта")
 
     def windows_paths(self) -> None:
-        """Путь Windows с буквой диска вместо пути от корня отклоняют и ответ настройки, и манифест."""
+        """Путь Windows с буквой диска вместо пути от корня отклоняет apply в манифесте."""
         converted = "C:/Users/smoke/AppData/Local/Programs/Git/node_modules/"
-        typed = f", {converted}".encode()
-        keys = {"docs.generatedSegments": [typed + b"\r", b"\x03"]}
-        self.answered(msg("smoke_msys_answer"), self.change(self.installed, keys), 2, WINDOWS_REASON)
-        self.restore()
         project = self.read_json(PROJECT)
         project["docs"]["generatedSegments"] = [converted]
         self.write_json(PROJECT, project)
@@ -773,9 +762,13 @@ class Smoke:
     def without_ci(self) -> None:
         """Проект без CI: поставщик кода выключен с причиной, модули GitHub неприменимы, приемка идет без их гейтов."""
         self.bootstrap()
-        answers = ("shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], "modules.forge=off",
-                   "modules.forge.off=" + msg("smoke_no_forge_reason"))
-        if self.configure(msg("smoke_no_ci_configure"), *answers):
+        if not self.configure(msg("smoke_no_ci_configure"), SMOKE_ANSWERS[0]):
+            return
+        project = self.read_json(PROJECT)
+        project["modules"]["forge"] = {"off": msg("smoke_no_forge_reason")}
+        project["modules"]["runners"] = {"off": kit_msg("off_inapplicable", "forge")}
+        self.write_json(PROJECT, project)
+        if self.expect(msg("smoke_no_ci_configure"), self.apply()):
             self.check(msg("smoke_notify_absent"), not (self.repo / ".harness/notify").exists())
             self.commit("chore: установка комплекта")
             self.expect(msg("smoke_no_ci_verify"), self.harness("verify"))
@@ -783,7 +776,7 @@ class Smoke:
     def gitlab_jira(self) -> None:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, ветка и запрос называют задачу ключом Jira."""
         self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
-        answers = ("shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], "modules.forge=gitlab",
+        answers = (SMOKE_ANSWERS[0], "modules.forge=gitlab",
                    "modules.forge.extensions.gitlab.project=acme/platform/smoke",
                    "modules.forge.extensions.gitlab.url=https://gitlab.example.com", "modules.tracker=jira",
                    "modules.tracker.extensions.jira.url=https://example.atlassian.net",
@@ -1086,7 +1079,7 @@ class Smoke:
             return
         modules = self.read_json(PROJECT)["modules"]
         enabled = {name for name, entry in modules.items() if isinstance(entry, dict) and "off" not in entry}
-        self.check(msg("smoke_bare_core"), enabled == {"agents", "backend", "forge", "githooks"}
+        self.check(msg("smoke_bare_core"), enabled == {"agents", "backend", "forge", "runners"}
                    and modules["backend"].get("extensions") == {} and not self.read_json(PROJECT).get("apps")
                    and list(modules["agents"]["extensions"]) == ["claude-code"]
                    and modules["forge"]["extensions"].get("github", {}).get("repo") == "example/smoke")
@@ -1153,37 +1146,29 @@ class Smoke:
         if not passed:
             print(done.stdout + done.stderr, flush=True)
 
-    def owner_kept(self) -> bool:
-        """Решение владельца не по значению каталога остается его ответом и попадает в манифест."""
-        stored = self.read_json(ANSWERS)["answers"]
-        manifest = self.read_json(PROJECT)["modules"]["githooks"]["extensions"]
-        return stored.get("modules.githooks") == {"value": ["commit-msg"], "by": "owner"} and list(manifest) == ["commit-msg"]
-
     def prompted(self) -> None:
-        """Вопросы в терминале: questionary ставится в кеш, выбор, отметки и сводный вопрос дают ответы владельца."""
+        """Вопросы в терминале: questionary ставится в кеш, дерево идет по порядку с меткой типа ответа, уточнение
+        приходит только по выбранному ответу, change задает дерево заново с прежними ответами."""
         self.bootstrap()
-        found = self.init(keys={"defaults": b" \r"})
+        found = self.init(keys={"modules.review": UP + b"\r"})
         stored = self.read_json(ANSWERS)["answers"] if (self.repo / ANSWERS).is_file() else {}
-        summary = frame_of(found, "defaults") or ""
-        dropped = (summary_items(summary) or [""])[0]
+        order = ["project.name", "git.baseBranch", "git.releaseBranch", "modules.tracker", "modules.agents", "modules.review",
+                 "extras", "modules.ci-agent"]
         self.check(msg("smoke_prompt"), found.code == 0 and (self.repo / PROJECT).is_file()
-                   and stored.get("modules.agents") == {"value": ["claude-code"], "by": "default"}
-                   and stored.get("shape", {}).get("by") == "owner")
-        self.check(msg("smoke_prompt_summary"), bool(dropped) and asked(found, dropped) and stored.get(dropped, {}).get("by") == "owner")
-        self.seed({"modules.githooks": "commit-msg"})
-        self.init()
+                   and stored.get("modules.review") == {"value": "on", "by": "owner"}
+                   and stored.get("modules.agents.settings.review", {}).get("value") == "ci")
+        self.check(msg("smoke_prompt_tree"), len(found.asked) == len(order) and labelled(found) and all(
+            line.startswith(question_text(key)) for line, key in zip(found.asked, order)))
         manifest = self.read(PROJECT) if (self.repo / PROJECT).is_file() else ""
         changed = self.change()
-        items = {item for frame in changed.frames for item in summary_items(frame)}
-        self.check(msg("smoke_prompt_change"), changed.code == 0 and asked(changed, "defaults")
-                   and not any(asked(changed, item) for item in items) and self.read(PROJECT) == manifest and self.owner_kept())
+        self.check(msg("smoke_prompt_change"), changed.code == 0 and all(asked(changed, key) for key in order)
+                   and self.read(PROJECT) == manifest)
         state = self.read_json(ANSWERS)
-        state["reopened"], state["alone"] = {"modules.githooks": ["off"]}, ["modules.githooks"]
-        state["answers"].pop("modules.githooks")
+        state["reopened"] = {"modules.agents": state["answers"].pop("modules.agents")["value"]}
         self.write_json(ANSWERS, state)
         resumed = self.change()
         self.check(msg("smoke_prompt_resume"), resumed.code == 0 and resumed.asked[:1] != []
-                   and resumed.asked[0].startswith(question_text("modules.githooks")))
+                   and resumed.asked[0].startswith(question_text("modules.agents")) and self.read(PROJECT) == manifest)
         project = self.read_json(PROJECT)
         rule = {"id": "prose", "reason": msg("smoke_no_forge_reason"), "replacement": msg("smoke_no_forge_reason")}
         project["rules"] = {"disabled": [rule]}
@@ -1191,14 +1176,16 @@ class Smoke:
         again = [self.change(), self.change()]
         self.check(msg("smoke_prompt_rules"), all(done.code == 0 for done in again)
                    and self.read_json(PROJECT).get("rules", {}).get("disabled") == [rule]
-                   and asked(again[1], "defaults") and not self.read_json(ANSWERS).get("reopened"))
+                   and asked(again[1], "extras") and not self.read_json(ANSWERS).get("reopened"))
         script = "tools/env.sh"
         self.write(script, "#!/usr/bin/env bash\n")
         self.seed({"modules.agents.settings.envScript": script})
         self.init()
         fact = self.change()
         stored = self.read_json(ANSWERS)["answers"].get("modules.agents.settings.envScript", {})
-        self.check(msg("smoke_prompt_fact"), asked(fact, "modules.agents.settings.envScript") and stored.get("value") == script)
+        self.check(msg("smoke_prompt_fact"), fact.code == 0 and not any("envScript" in line for line in fact.asked)
+                   and stored.get("value") == script
+                   and self.read_json(PROJECT)["modules"]["agents"]["settings"]["envScript"] == script)
 
     def scripted(self) -> None:
         """install.sh выпуска: без терминала отказывает до загрузки, в терминале скачивает архив версии, сверяет
@@ -1229,40 +1216,28 @@ class Smoke:
         return (self.repo / ".harness/kit").resolve() == pinned.resolve()
 
     def sequence(self) -> None:
-        """Вопросы настройки для одного дерева идут в одном порядке и дают один манифест."""
+        """Вопросы настройки для одного дерева идут в одном порядке и дают один манифест; решения вне дерева
+        берут значение по умолчанию каталога без вопроса."""
         self.bootstrap()
         scripted = dict(pair.split("=", 1) for pair in self.answers())
         walks = [self.walk(scripted) for _ in range(2)]
         self.check(msg("smoke_next_stable"), all(walks) and (walks[0][0].asked, walks[0][1]) == (walks[1][0].asked, walks[1][1]))
         first = walks[0][0] if walks[0] else Dialog(1, "", [])
-        self.check(msg("smoke_next_static"), asked(first, "defaults") and not asked(first, "agents.cli") and not asked(first, "agents.tools"))
-        summary = frame_of(first, "defaults") or ""
-        self.check(msg("smoke_next_show"), bool(summary_items(summary)) and all(
-            item.startswith(("modules.", "git.")) for item in summary_items(summary)))
-        excepting = ("modules.githooks", "modules.agents.settings.pushback")
-        revised = self.walk(scripted, keys={"defaults": excepted(set(excepting))})
-        order = revised[0].asked if revised else []
-        index = next((index for index, line in enumerate(order) if line.startswith(question_text("defaults"))), len(order))
-        after = order[index + 1:index + 3]
-        self.check(msg("smoke_next_exception"), all(any(line.startswith(question_text(key)) for line in after) for key in excepting))
-        stored = self.read_json(ANSWERS)["answers"] if revised else {}
+        self.check(msg("smoke_next_static"), labelled(first) and not any(
+            "agents" in line and "cli" in line for line in first.asked))
+        stored = self.read_json(ANSWERS)["answers"] if walks[1] else {}
         self.check(msg("smoke_next_empty"), stored.get("modules.alert-triage.settings.environment") == {"value": "", "by": "default"})
-        self.check(msg("smoke_next_setting"), stored.get("modules.agents.settings.pushback", {}).get("value") == "critical")
+        self.check(msg("smoke_next_setting"), stored.get("modules.agents.settings.pushback", {}).get("value") == "full")
 
     def runner_roles(self) -> None:
-        """Пул раннеров роли спрашивается только при включенной роли: без круга ревью, агента задач, разбора
-        алертов и релиза в CI их метки не входят ни в отдельные вопросы, ни в пункты сводного вопроса."""
+        """Раннеры следуют из поставщика кода без вопроса: метки ролей - только у включенных ролей."""
         self.bootstrap()
-        scripted = dict(pair.split("=", 1) for pair in (
-            "shape=backend", "modules.backend=none", SMOKE_ANSWERS[0], *FORGE_ANSWERS[:2], "modules.ci-agent=off",
-            "modules.release=off", "modules.runners=github-actions"))
+        scripted = dict(pair.split("=", 1) for pair in (SMOKE_ANSWERS[0], *FORGE_ANSWERS[:2], "modules.ci-agent=off",
+                                                        "modules.release=off"))
         walked = self.walk(scripted)
-        done = walked[0] if walked else Dialog(1, "", [])
-        items = {item for frame in done.frames for item in summary_items(frame)}
-        roles = {f"modules.runners.extensions.github-actions.{kind}" for kind in ("review", "agent", "triage", "release")}
-        check = "modules.runners.extensions.github-actions.check"
-        self.check(msg("smoke_runner_roles"), walked is not None and not any(asked(done, role) or role in items for role in roles)
-                   and (asked(done, check) or check in items))
+        runners = self.read_json(PROJECT)["modules"]["runners"].get("extensions", {}) if walked else {}
+        self.check(msg("smoke_runner_roles"), walked is not None and list(runners) == ["github-actions"]
+                   and set(runners["github-actions"]) == {"check", "variables"})
 
     def forget(self) -> None:
         for path in (PROJECT, ANSWERS):

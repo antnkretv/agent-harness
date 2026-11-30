@@ -49,7 +49,12 @@ def catalog_problems(modules: dict) -> list[str]:
     for name, spec in names.items():
         extensions = spec.get("extensions", {})
         problems += text_breaks(f"{name}.title", spec.get("title"), NAME_WORDS, NAME_MARKS)
-        problems += question_breaks(f"{name}.question", spec.get("question"))
+        if "question" in spec or spec.get("required"):
+            problems += question_breaks(f"{name}.question", spec.get("question"))
+        if "item" in spec:
+            problems += text_breaks(f"{name}.item", spec["item"], NAME_WORDS, NAME_MARKS)
+        if ("item" in spec) != (name in modules.get("extras", [])):
+            problems.append(msg("kit_catalog_extras", name))
         for required in spec.get("requires", []) + [r for ext in extensions.values() for r in ext.get("requires", [])]:
             if required not in paths:
                 problems.append(msg("kit_catalog_requires", name, required))
@@ -95,6 +100,10 @@ def catalog_problems(modules: dict) -> list[str]:
                 problems.append(msg("kit_catalog_origin", place))
             if "detect" in setting:
                 problems.append(msg("kit_catalog_detect", place))
+            if "question" in setting:
+                problems += question_breaks(f"{place}.question", setting["question"])
+            if not set(setting.get("labels", {})) <= set(setting.get("values", {})):
+                problems.append(msg("kit_catalog_values", place))
             if setting.get("static") and (setting.get("kind") != "decision" or "default" not in setting):
                 problems.append(msg("kit_catalog_static", place))
             if "default" in setting and setting_problems(where, {key: setting}, {key: setting["default"]}):
