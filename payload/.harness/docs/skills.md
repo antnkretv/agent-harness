@@ -14,13 +14,14 @@
 
 ### Spec Kit
 
-Поставка - `specify init --here --integration claude --script sh` версии из `.specify/init-options.json` в чистом каталоге, дальше трехстороннее слияние. Конвейер и два трека - [`.harness/docs/sdd.md`](sdd.md). Надстройка `speckit-market` (рыночная сверка перед `clarify`) вендорной не является и перечислена ниже среди скиллов методологии. Там же `speckit-clarify`: в нем снят лимит поставочного тела в пять вопросов, обновление поставки по нему - слияние, а не накат. Слиянием же обновляются адаптированные шаблоны `plan`, `spec` и `tasks` в `.specify/templates/`, шаг `clarify` в `.specify/workflows/speckit/workflow.yml`, строка про `feature.json` в `.specify/.gitignore` (указатель трека проект хранит в git) и тон `speckit-analyze`, `speckit-converge` и `speckit-tasks`: нажим капсом снят, уровни серьезности, нормы конституции и требование исполнить хук остались. Остальное берется из рендера поставки как есть, манифесты `.specify/integrations/` - тоже.
+Поставка - `specify init --here --integration claude --script sh` на теге первоисточника из `tools/vendor.json` репозитория комплекта, тела скиллов и скрипты - как в рендере. Конвейер и два трека - [`.harness/docs/sdd.md`](sdd.md). Надстройка `speckit-market` (рыночная сверка перед `clarify`) вендорной не является и перечислена ниже среди скиллов методологии. Свое комплект держит отдельно от поставки: шаблоны `plan`, `spec` и `tasks` - переопределения в `.specify/templates/overrides/`, которые Spec Kit ставит выше поставочных, а конфигурация установки - нумерация треков по времени в `.specify/init-options.json`, шаг `clarify` в `.specify/workflows/speckit/workflow.yml` и `feature.json` в git (строка `.specify/.gitignore`).
 
 | Скилл | Когда опираться |
 | --- | --- |
 | [speckit-specify](../../.agents/skills/speckit-specify/SKILL.md) | Спека фичи из описания |
 | [speckit-plan](../../.agents/skills/speckit-plan/SKILL.md) | План реализации / design-артефакты |
 | [speckit-tasks](../../.agents/skills/speckit-tasks/SKILL.md) | `tasks.md` по плану |
+| [speckit-clarify](../../.agents/skills/speckit-clarify/SKILL.md) | До пяти уточняющих вопросов по спеке перед планом |
 | [speckit-analyze](../../.agents/skills/speckit-analyze/SKILL.md) | Кросс-проверка spec / plan / tasks |
 | [speckit-implement](../../.agents/skills/speckit-implement/SKILL.md) | Выполнение задач из `tasks.md` |
 | [speckit-converge](../../.agents/skills/speckit-converge/SKILL.md) | Добор недоделанного после `implement`: остаток дописывается в `tasks.md` |
@@ -87,7 +88,6 @@
 | [issue-dev](../../.agents/skills/issue-dev/SKILL.md) | Конвейер через issues репозитория: захват задачи, рабочая ветка, черновой PR со связью с задачей, ревью меткой, Draft и Ready |
 {{#if module:release/tag-flow}}| [release](../../.agents/skills/release/SKILL.md) | Выпуск релиза по просьбе человека: срез, Ready, ожидание выката, итог и правка сбоя |
 {{/if}}| [speckit-market](../../.agents/skills/speckit-market/SKILL.md) | Рыночная сверка спеки перед `clarify`: что рынок умеет по этой функции, чем заказ расходится с практикой, какие вопросы задать |
-| [speckit-clarify](../../.agents/skills/speckit-clarify/SKILL.md) | Уточнение дыр в спеке: спрашивает все, что меняет работу. Форк поставочного скилла - потолок в пять вопросов снят |
 | [log-inventory](../../.agents/skills/log-inventory/SKILL.md) | Инвентаризация реестров сообщений: журналы, ошибки, словари интерфейса и `messages.env` - выгрузка, разбор по группам необходимости и уровню, удаление шума |
 | [docs-text](../../.agents/skills/docs-text/SKILL.md) | Правила письма docs / комментарии / сообщения; механический слой - Vale (`HumanizedText`, [`.vale.ini`](../../.vale.ini)), гейт - [`vale-lint.py`](../scripts/check/vale-lint.py). Скиллы, `.specify/` и `specs/` под правила не попадают - это машинный текст |
 | [code-docs](../../.agents/skills/code-docs/SKILL.md) | XML-doc, JSDoc и TSDoc: контракт, границы и условия результата по коду; механический слой - гейт [`check-comments.py`](../scripts/check/check-comments.py) и Vale |
