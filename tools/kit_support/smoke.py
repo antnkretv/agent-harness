@@ -1098,9 +1098,10 @@ class Smoke:
         self.expect(msg("smoke_readme_not_core"), [sys.executable, ".harness/scripts/check/check-agent-files.py"])
         self.write("README.md", readme)
         self.write("CLAUDE.md", claude + "".join(f"- правило {index}\n" for index in range(40)))
-        self.expect(msg("smoke_instructions_gate"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", "origin/develop"],
+        self.commit("docs: правила агента")
+        self.expect(msg("smoke_instructions_gate"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", "HEAD~1"],
                     1, reason="CLAUDE.md")
-        self.write("CLAUDE.md", claude)
+        run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
         gate = self.repo / ".harness/scripts/check/check-docs.py"
         shutil.copyfile(self.kit / "payload/.harness/scripts/check/check-docs.py", gate)
         self.expect(msg("smoke_bare_links"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"])
