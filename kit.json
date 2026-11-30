@@ -540,6 +540,10 @@
       "module": "skills/aspire",
       "role": "managed"
     },
+    ".agents/skills/aspireify/references/go-authoring.md": {
+      "module": "skills/aspire",
+      "role": "managed"
+    },
     ".agents/skills/aspireify/references/javascript-apps.md": {
       "module": "skills/aspire",
       "role": "managed"
@@ -757,6 +761,10 @@
       "role": "managed"
     },
     ".agents/skills/drawio-skill/scripts/drawio2pptx.py": {
+      "module": "skills/drawio",
+      "role": "managed"
+    },
+    ".agents/skills/drawio-skill/scripts/drawio_cli.py": {
       "module": "skills/drawio",
       "role": "managed"
     },

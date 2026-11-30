@@ -2,7 +2,7 @@
 
 Use this reference when the user asks to deploy an Aspire app to AWS or to generate AWS CDK/CloudFormation deployment artifacts.
 
-AWS deployment is currently a preview path driven by the AWS Aspire integrations. Treat the AWS repository as the source of truth, verify the installed package/API shape before editing, and do not invent TypeScript deployment APIs. AWS deployment has no TypeScript AppHost support yet.
+AWS deployment is currently a preview path driven by the AWS Aspire integrations. Treat the AWS repository as the source of truth, verify the installed package/API shape before editing, and do not invent TypeScript or Go deployment APIs. AWS deployment has no TypeScript or Go AppHost support yet.
 
 ## Source of truth and docs lookup
 
@@ -26,31 +26,32 @@ Add the AWS integration with:
 aspire add aws
 ```
 
-Configure the C# AppHost only with APIs supported by both the installed integration
-and the project's [diagnostic gates](../../../../docs/platform/architecture/gates.md).
-The repository permits no manual diagnostic suppression. The AppHost opts in only to
-the experimental IDs its project's .NET rules accept. Extending that list with
-`ASPIREAWSPUBLISHERS001` requires the project owner's decision.
-
-If the installed AWS integration requires that preview diagnostic, keep the AppHost
-on stable resources and build the application images with their Dockerfiles. Model
-AWS infrastructure in a separate CDK project using supported packages, and inspect
-its synthesized CloudFormation artifacts with the native CDK CLI. That separate
-project owns its resource mapping, connectivity and deployment; it does not inherit
-Aspire's AWS mapping or publish pipeline. The Aspire AWS steps below apply only
-when the installed integration builds without unsupported diagnostics.
+Then configure the C# AppHost with an AWS CDK environment using the API shape supported by the installed integration. Current documented setup uses an AWS CDK environment, a preview defaults provider, and preview publisher APIs. Expect preview diagnostics such as `ASPIREAWSPUBLISHERS001`; follow the AWS repository guidance for the required suppressions instead of hiding warnings broadly.
 
 ## Code changes to make
 
 Make these changes in the C# AppHost when the AWS integration docs still show the C#-only preview API:
 
 1. Run `aspire add aws` if the AppHost does not already reference `Aspire.Hosting.AWS`.
-2. Verify that the installed AWS CDK environment API is stable before adding it near the top of the AppHost. The upstream `CDKDefaultsProviderFactory.Preview_V1` example requires an unsupported preview contract; use the separate CDK project described above while that remains the installed API.
+2. Add the AWS CDK environment near the top of the AppHost, before resources that should deploy:
+
+   ```csharp
+   using Aspire.Hosting.AWS.Deployment;
+
+   #pragma warning disable ASPIREAWSPUBLISHERS001
+
+   var builder = DistributedApplication.CreateBuilder(args);
+
+   builder.AddAWSCDKEnvironment(
+       name: "<stack-name>",
+       cdkDefaultsProviderFactory: CDKDefaultsProviderFactory.Preview_V1);
+   ```
+
 3. Keep existing Aspire resources in the AppHost. Default AWS deployment mapping handles common resources without per-resource publish calls.
 4. Keep `WithReference(...)` relationships between resources. The AWS deployment system uses references for environment variables, VPC attachment, and security group connectivity where supported.
 5. Add AWS-specific resources only when the app actually needs them and the AWS docs show the current shape, such as `AddAWSLambdaFunction` for Lambda projects/handlers.
 6. Add publish override methods only when the user asks for a specific AWS shape or the default mapping is wrong. For example, use an ECS Fargate/ALB publish target only after verifying the current method name in the AWS deployment design document.
-7. Do not invent a TypeScript AWS deployment environment. If the AppHost is TypeScript, stop and report that the current AWS deployment integration is C# AppHost-focused.
+7. Do not invent a TypeScript or Go AWS deployment environment. If the AppHost is TypeScript or Go, stop and report that the current AWS deployment integration is C# AppHost-focused.
 
 Do not add AWS CDK constructs directly as the first approach. Start with Aspire resources and references, then use AWS construct callbacks or custom CDK stacks only for explicit infrastructure customization.
 
@@ -70,7 +71,7 @@ Check:
 
 - Docker is available when compute resource images need to be built.
 - Required AppHost parameters are configured or can be prompted.
-- If AWS CDK dependencies produce package signing diagnostics, choose supported signed dependencies or isolate the native CDK tooling outside the AppHost dependency graph. Preserve the build and package integrity checks; do not add project warning exceptions.
+- If the AppHost project references unsigned AWS CDK packages and the build reports package signing diagnostics, follow the AWS repository guidance for the narrow project warning suppression.
 
 Use AWS CLI to verify identity and region before deploying:
 

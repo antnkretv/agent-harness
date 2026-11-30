@@ -222,6 +222,18 @@ payload/.harness/hooks/python.cmd tools/kit.py check --adapters      # то же
 payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без smoke: состав, следы, комментарии, воспроизводимость
 ```
 
+## Вендорные скиллы
+
+Пакеты модуля `skills` - копии первоисточников без правок по смыслу. Источник каждого скилла -
+репозиторий, закрепленный коммит и путь в [`tools/vendor.json`](tools/vendor.json). Команда
+`tools/kit.py vendor` пишет каталоги скиллов в `payload/.agents/skills/` из этих коммитов и
+записи файлов в `kit.json`; `--update` перед этим закрепляет коммит HEAD каждого первоисточника. Расхождение с
+первоисточником допустимо только механическое и объявленное в `tools/vendor.json`: `exclude` не
+ставит каталоги вроде `evals`, `strip` снимает ключи фронтматтера, например `allowed-tools`, - права
+агента задают его настройки. Правило проекта поверх вендорного скилла живет в проектном скилле или
+правиле, а не в теле поставки. Spec Kit сюда не входит: его ставит `specify init` (раздел Spec Kit в
+[`skills.md`](payload/.harness/docs/skills.md)).
+
 Smoke со сторонами и адаптерами нужны Vale, ShellCheck, gitleaks и SDK .NET по `global.json` фикстуры.
 Их ставит `tools/smoke-tools.sh`: в CI его зовет шаг `Smoke tools` проверки и выпуска, в удаленной сессии
 Claude Code в этом репозитории - SessionStart hook `.claude/hooks/session-start.sh`. Локальная сессия,

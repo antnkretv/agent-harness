@@ -34,7 +34,7 @@
 {{#if module:skills/aspire}}
 ### Aspire
 
-Поставка - бандл microsoft/aspire-skills (`npm run bundle:skills` на теге релиза), лицензия MIT: каталоги `skills/*` без `evals`, хуки телеметрии бандла не ставятся. С поставкой намеренно расходятся примеры экспериментальных API: ручное подавление диагностики запрещают [гейты](../../docs/platform/architecture/gates.md), поэтому вместо `#pragma warning disable` текст ведет к согласию на экспериментальный API по правилам .NET проекта или к ресурсу `AddDockerfile`. Обновление по этим местам - слияние, а не накат.
+Поставка - каталоги `skills/*` в microsoft/aspire-skills без `evals`, лицензия MIT.
 
 | Скилл | Когда опираться |
 | --- | --- |
@@ -60,7 +60,7 @@
 {{/if}}{{#if module:skills/dotnet-docs}}
 ### Документация .NET
 
-Поставка: `microsoft-docs` - `skills/microsoft-docs` в github/awesome-copilot, лицензия MIT; `dotnet-inspect` - вывод `dnx dotnet-inspect -y -- skill`, лицензия инструмента MIT: текст отвечает версии инструмента, которую запускает `dnx`.
+Поставка: `microsoft-docs` - `skills/microsoft-docs` в github/awesome-copilot, `dotnet-inspect` - `skills/dotnet-inspect` в richlander/dotnet-inspect; лицензия обоих - MIT.
 
 | Скилл | Когда опираться |
 | --- | --- |
@@ -69,7 +69,7 @@
 {{/if}}{{#if module:skills/drawio}}
 ### Диаграммы draw.io
 
-Поставка - `skills/drawio-skill` в Agents365-ai/drawio-skill, лицензия MIT (`LICENSE` в каталоге скилла; индекс фигур - Apache-2.0, `data/SHAPE-INDEX-NOTICE.md`). С поставкой намеренно расходятся фронтматтер без `allowed-tools` (права агента задают настройки агента, а не скилл) и `references/style-extraction.md` без названия модели.
+Поставка - `skills/drawio-skill` в Agents365-ai/drawio-skill, лицензия MIT (`LICENSE` в каталоге скилла; индекс фигур - Apache-2.0, `data/SHAPE-INDEX-NOTICE.md`). Из фронтматтера снят `allowed-tools`: права агента задают его настройки, а не скилл.
 
 | Скилл | Когда опираться |
 | --- | --- |

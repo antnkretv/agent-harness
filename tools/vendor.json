@@ -1,0 +1,65 @@
+{
+  "_": [
+    "Первоисточники вендорных скиллов и закрепленные коммиты: поставку из них пишет kit.py vendor."
+  ],
+  "sources": [
+    {
+      "module": "skills/aspire",
+      "repository": "https://github.com/microsoft/aspire-skills",
+      "commit": "e529b608336cd41c1b1262aa76d00d9e4ef1bff8",
+      "skills": {
+        "aspire": "skills/aspire",
+        "aspire-deployment": "skills/aspire-deployment",
+        "aspire-init": "skills/aspire-init",
+        "aspire-monitoring": "skills/aspire-monitoring",
+        "aspire-orchestration": "skills/aspire-orchestration",
+        "aspireify": "skills/aspireify"
+      },
+      "exclude": [
+        "evals"
+      ]
+    },
+    {
+      "module": "skills/grafana",
+      "repository": "https://github.com/grafana/skills",
+      "commit": "8fb72a527961f05e708f53d2a0500709e12d7970",
+      "skills": {
+        "alerting-irm": "skills/grafana-core/alerting-irm",
+        "dashboarding": "skills/grafana-core/dashboarding",
+        "grafana-oss": "skills/grafana-core/grafana-oss",
+        "opentelemetry": "skills/grafana-core/opentelemetry",
+        "promql": "skills/grafana-core/promql",
+        "loki": "skills/grafana-lgtm/loki",
+        "prometheus": "skills/grafana-lgtm/prometheus",
+        "tempo": "skills/grafana-lgtm/tempo"
+      }
+    },
+    {
+      "module": "skills/dotnet-docs",
+      "repository": "https://github.com/github/awesome-copilot",
+      "commit": "2824beb742e016ff49afa323849982ffadecbf67",
+      "skills": {
+        "microsoft-docs": "skills/microsoft-docs"
+      }
+    },
+    {
+      "module": "skills/dotnet-docs",
+      "repository": "https://github.com/richlander/dotnet-inspect",
+      "commit": "3dbe19edc9326ca89638cb163a884f6180bc29f9",
+      "skills": {
+        "dotnet-inspect": "skills/dotnet-inspect"
+      }
+    },
+    {
+      "module": "skills/drawio",
+      "repository": "https://github.com/Agents365-ai/drawio-skill",
+      "commit": "3079997f4e812897ed899e16aff5113c45a234ca",
+      "skills": {
+        "drawio-skill": "skills/drawio-skill"
+      },
+      "strip": [
+        "allowed-tools"
+      ]
+    }
+  ]
+}
