@@ -4,7 +4,7 @@
 
 Все скиллы проекта живут в одном экземпляре в `.agents/skills/`, независимо от области и используемого ИИ-агента. Точка входа агента - [AGENTS.md](../AGENTS.md); правила письма для документации - [standards/documentation](../../docs/platform/standards/documentation.md).
 
-Каталог не привязан к конкретному агенту. Проектные правила перечислены в разделе `rules.own` манифеста [`.harness/project/manifest.json`](../project/manifest.json) ([как снять правило](../README.md#как-снять-правило)); скилл из раздела "Проектные скиллы" [индекса проекта](../../.agents/skills/README.md) без записи в реестре отклоняет `check-docs.py --area agents`.
+Каталог не привязан к конкретному агенту. Проектные правила перечислены в разделе `rules.own` манифеста [`.harness/project/manifest.json`](../project/manifest.json) ([как снять правило](../README.md#как-снять-правило)); скилл из раздела "Проектные скиллы" [индекса проекта](../../.agents/skills/README.md) без записи в реестре отклоняет `check-agent-files.py`.
 
 Скиллы методологии приходят с комплектом harness и обновляются вместе с ним: факты проекта они не повторяют, а читают из манифеста [`.harness/project/manifest.json`](../project/manifest.json) и карты областей [`.harness/project/area-map.json`](../project/area-map.json). Свое правило пишется в скилл проекта или в `docs/`, а не дописывается в тело скилла методологии. Контракт слоя - [`.harness/README.md`](../README.md).
 
@@ -90,4 +90,4 @@
 | [speckit-clarify](../../.agents/skills/speckit-clarify/SKILL.md) | Уточнение дыр в спеке: спрашивает все, что меняет работу. Форк поставочного скилла - потолок в пять вопросов снят |
 | [log-inventory](../../.agents/skills/log-inventory/SKILL.md) | Инвентаризация реестров сообщений: журналы, ошибки, словари интерфейса и `messages.env` - выгрузка, разбор по группам необходимости и уровню, удаление шума |
 | [docs-text](../../.agents/skills/docs-text/SKILL.md) | Правила письма docs / комментарии / сообщения; механический слой - Vale (`HumanizedText`, [`.vale.ini`](../../.vale.ini)), гейт - [`vale-lint.py`](../scripts/check/vale-lint.py). Скиллы, `.specify/` и `specs/` под правила не попадают - это машинный текст |
-| [code-docs](../../.agents/skills/code-docs/SKILL.md) | XML-doc, JSDoc и TSDoc: контракт, границы и условия результата по коду; механический слой - гейт [`check-comments.py`](../scripts/check/check-comments.py) и Vale |
+| [code-docs](../../.agents/skills/code-docs/SKILL.md) | XML-doc, JSDoc и TSDoc: контракт, границы и условия результата по коду; механический слой - гейт [`check-comments.py`](../scripts/check/check-comments.py) расширения `check-text/code-comments` и Vale |

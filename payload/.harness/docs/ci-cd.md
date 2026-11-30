@@ -787,7 +787,7 @@ Ready метку мержа без зеленых проверок не полу
 
 Ложное срабатывание другого кода подавляется точечно, с причиной рядом. Версия анализатора закреплена в [`ensure-shellcheck.sh`](../provisioning/scripts/ensure-shellcheck.sh) с контрольной суммой.
 
-Текст скриптов, воркфлоу и хуков идет через реестры корня: держит [`check-text-registry.py`](../scripts/check/check-text-registry.py) по всему дереву.
+Текст скриптов, воркфлоу и хуков идет через реестры корня{{#if module:check-text/text-registry}}: держит [`check-text-registry.py`](../scripts/check/check-text-registry.py) по всему дереву{{/if}}{{#unless module:check-text/text-registry}}; гейт реестров ставит расширение `check-text/text-registry`, без него правило держит ревью{{/unless}}.
 
 ## Ноль предупреждений и сообщений сборки
 

@@ -67,7 +67,7 @@
   и машинный текст (`docs.machineTextPrefixes`). `README.md` с собственным содержанием тип объявляет.
 - ADR фиксирует действующее архитектурное решение; правку и удаление задает жизненный цикл, номер - правило нумерации из `.harness/docs/adr.md`.
 - Область, где строка обязательна, задает ключ `docs.typedPrefixes` манифеста
-  [`project/manifest.json`](../../../.harness/project/manifest.json), по умолчанию `docs/`; строку и значение проверяет гейт `docs-structure` (область `docs`), если проект включил проверку `types` в `docs.checks`.
+  [`project/manifest.json`](../../../.harness/project/manifest.json), по умолчанию `docs/`; строку и значение проверяет гейт `docs-structure` расширения `check-text/docs` (область `docs`), если проект включил проверку `types` в `docs.checks`.
 
 ## Живой документ и снимок
 
@@ -83,7 +83,7 @@ commit; новые изменения его не переписывают. Не
 
 - C4 или draw.io используется только когда схема показывает связь лучше текста.
 - Диаграмма перечислена в индексе feature и обновляется с меняемой границей.
-- Имя symbol в обратных кавычках должно существовать в коде; это проверяет гейт `doc-symbols`.
+- Имя symbol в обратных кавычках должно существовать в коде; это проверяет гейт `doc-symbols` расширения `check-text/docs`, без него - ревью.
 - XML-doc и JSDoc допустимы только для контракта, которого нет в сигнатуре, и подчиняются стандарту
   комментариев. Массовый `<summary>` с пересказом имени не добавляется.
 - OpenAPI, generated clients и schema snapshots являются generated artifacts, а не ручной reference.
@@ -143,6 +143,9 @@ docs/features/
 - `README.md`, корневые инструкции и артефакты Spec Kit в `specs/` следуют своим соглашениям.
 
 ## Проверка
+
+Гейты документов ставит расширение `check-text/docs`, Vale - модуль `prose`: команды выключенного модуля в
+установке нет, и правило держит ревью.
 
 ```bash
 ./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area docs --anchors

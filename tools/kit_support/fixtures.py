@@ -10,7 +10,8 @@ SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci-agent=cl
 # приложения фикстур сценарий называет ответами владельца.
 FORGE_ANSWERS = ("modules.forge=github", "modules.forge.extensions.github.repo=example/smoke",
                  "modules.tracker=github-issues", "modules.tracker.extensions.github-issues.repo=example/smoke")
-TOOL_ANSWERS = ("modules.prose=vale", "modules.secrets=gitleaks", "modules.shell=shellcheck", "modules.sdd=speckit")
+TOOL_ANSWERS = ("modules.prose=vale", "modules.secrets=gitleaks", "modules.shell=shellcheck", "modules.sdd=speckit",
+                "modules.check-text=docs,text-registry,code-comments", "modules.test-usefulness=on")
 STACK_ANSWERS = {
     "dotnet": ("modules.backend=dotnet", "modules.backend.extensions.dotnet.solution=src/Sample.slnx",
                "apps.dotnet.path=src", "apps.dotnet.stack=dotnet",

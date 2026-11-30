@@ -58,6 +58,7 @@ from .resources import (
     GIT_PREFIX,
     HERE,
     IDENTITY,
+    INSTALLED_CATALOG,
     KNOWN_STACKS,
     NAME,
     NONE,
@@ -80,6 +81,7 @@ from .resources import (
 )
 
 DEFAULT_SHAPE = "backend"
+CORE_BEFORE_MODULES = {"modules.check-text": ["docs", "text-registry", "code-comments"], "modules.test-usefulness": ON}
 ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::(?P<port>\d+))?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
 
 
@@ -578,6 +580,10 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
                 del entries[key]
     if manifest_stale(root, state):
         imported(root, state, catalog)
+    installed = load_json(root / INSTALLED_CATALOG, "") if (root / INSTALLED_CATALOG).is_file() else {}
+    for key, value in CORE_BEFORE_MODULES.items():
+        if installed and key.split(".")[1] not in installed.get("modules", {}) and key not in answers and key not in reopened:
+            reopened[key] = value
     for key, value in packed_decisions().items():
         if key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": PACKED}
