@@ -138,7 +138,7 @@ Ready композиции с процессом `review`, как `change`, тр
 
 Архив несет файлы `SHIPPED` и деревья `TREES` из
 [`tools/kit_support/context.py`](tools/kit_support/context.py), инструкции `GUIDES` из
-[`installer/resources.py`](installer/resources.py) (`AGENT.md` и `installer/stages/`), их шаблоны в
+[`installer/resources.py`](installer/resources.py) (`INSTALL.md`), их шаблоны в
 `templates/` и `kit.json`. Остальное в каталоге комплекта в архив не входит:
 
 [`ah.py`](ah.py) запускает CLI из [`installer/cli.py`](installer/cli.py).
@@ -166,9 +166,8 @@ Ready композиции с процессом `review`, как `change`, тр
 | Документ | Роль |
 | --- | --- |
 | [`README.md`](README.md) | вход человека в комплект: что лежит в проекте и что ставится, команды подключения, установки, обновления и выпуска |
-| [`AGENT.md`](AGENT.md) | вход агента-установщика: установка, ошибки, критерии готовности, отчет |
-| [`installer/stages/`](installer/stages/STAGE-1.md) | инструкция установки: шаги и команды |
-| [`skills/harness-init/SKILL.md`](skills/harness-init/SKILL.md) | вход первой установки из архива: аргументы, распаковка и передача в `AGENT.md` и `STAGE-1.md` |
+| [`INSTALL.md`](INSTALL.md) | инструкция установки для агента и человека: шаги и команды, ошибки, критерии готовности, отчет, обновление |
+| [`skills/harness-init/SKILL.md`](skills/harness-init/SKILL.md) | вход первой установки из архива: аргументы, распаковка и передача в `INSTALL.md` |
 | [`skills/harness-sync/SKILL.md`](skills/harness-sync/SKILL.md) | вход обновления из архива новой версии: обновление установленного проекта |
 | [`PARAMETERS.md`](PARAMETERS.md) | справочник комплекта: границы внедрения, архив под решения, каталог модулей, `kit.json`, разметка шаблонов, коды установщика |
 | `MAINTAINING.md` | сопровождение комплекта: почему так устроено и что сделать при правке и выпуске |
