@@ -252,7 +252,7 @@ python3 .harness/ah.py change                                                   
 
 1. Имя проекта? Ветка разработки? (`develop`*) Ветка выпуска? (`master`*)
 2. Где репозиторий? (GitHub, GitLab) - только для другого хоста.
-3. Таск-трекер? (GitHub Issues, Jira, Нет*); у Jira - Адрес Jira? и Ключ проекта Jira?, секрет `JIRA_TOKEN` -
+3. Трекер задач? (GitHub Issues, Jira, Нет*); у Jira - Адрес Jira? и Ключ проекта Jira?, секрет `JIRA_TOKEN` -
    почта:токен у Cloud, PAT у Data Center; у GitHub Issues вне GitHub - Репозиторий задач?
 4. Какие агенты? (Claude Code*, Codex, Cursor). Ревью в CI? (Нет*)
 5. Решения .NET? - найденные `*.sln`, `*.slnx`. Приложения JS/TS? - найденные `package.json`, у каждого

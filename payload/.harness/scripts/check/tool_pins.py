@@ -267,8 +267,9 @@ def dotnet_contracts(solution: Path) -> tuple[list[str], str, int]:
 
 def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pattern, ...]) -> list[str]:
     locations = []
+    owned = ci_common.kit_owned()
     for path in tracked():
-        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path):
+        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path) or path in owned:
             continue
         if path != "README.md" and not path.startswith(scopes):
             continue
