@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -51,7 +51,7 @@ jobs:
             fi
             tag="$(git tag --points-at "$GITHUB_SHA" --list "v$version-rc.*" | sort -t. -k4 -n | tail -n 1)"
             if [ -z "$tag" ]; then
-              last="$(git tag --list "v$version-rc.*" | sed "s/^v$version-rc\.//" | grep -E '^[0-9]+$' | sort -n | tail -n 1)"
+              last="$(git tag --list "v$version-rc.*" | sed "s/^v$version-rc\.//" | { grep -E '^[0-9]+$' || true; } | sort -n | tail -n 1)"
               tag="v$version-rc.$(( ${last:-0} + 1 ))"
             fi
           fi
@@ -72,6 +72,7 @@ jobs:
         if: steps.version.outputs.skip != 'true'
         run: |
           python3 -c 'import os, re; text = open("kit.json", encoding="utf-8").read(); open("kit.json", "w", encoding="utf-8").write(re.sub(r"\"version\": \"[^\"]*\"", "\"version\": \"%s\"" % os.environ["TAG"][1:], text, count=1))'
+          test "$(python3 -c 'import json; print(json.load(open("kit.json"))["version"])')" = "${TAG#v}"
           python3 tools/kit.py build --out dist
           name="$(python3 -c 'import json; print(json.load(open("kit.json"))["name"])')"
           repository="$(python3 -c 'import json; print(json.load(open("kit.json"))["repository"])')"
