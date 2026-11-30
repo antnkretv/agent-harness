@@ -229,12 +229,12 @@
             "user": {
               "shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": "",
               "title": "Учетная запись Jira",
-              "rule": "почта владельца классического токена API Jira Cloud, у Jira Cloud обязательна; пусто - вход персональным токеном Jira Data Center в заголовке Bearer"
+              "rule": "почта владельца классического токена API Jira Cloud; пусто - почту несет секрет токена в виде почта:токен, а токен без двоеточия - персональный токен Jira Data Center в заголовке Bearer"
             },
             "token": {
               "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "JIRA_TOKEN"},
               "title": "Токен Jira",
-              "rule": "имя секрета CI, а не значение: в секрете токен API Jira Cloud или персональный токен Jira Data Center; например JIRA_TOKEN"
+              "rule": "имя секрета CI, а не значение: в секрете почта:токен API у Jira Cloud или персональный токен Jira Data Center; например JIRA_TOKEN"
             },
             "issueType": {
               "shape": "text", "kind": "decision", "default": "Task",

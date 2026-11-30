@@ -133,24 +133,34 @@ class Session:
         self.answers[key] = {"value": value, "by": entry["by"]}
         return value
 
+    def fit(self, question: Question, raw):
+        if question.kind != "multi" or not question.options or not isinstance(raw, list):
+            return raw
+        values = [entry["value"] for entry in question.options]
+        kept = [item for item in raw if item in values]
+        return kept or ([NONE] if NONE in values and raw else raw)
+
     def ask(self, question: Question, inferred=None):
         self.seen.add(question.id)
         self.asked.add(question.id)
         if question.id in self.reopened:
             try:
-                question.default = question.parse(self.reopened[question.id])
+                question.default = question.parse(self.fit(question, self.reopened[question.id]))
             except ValueError:
                 pass
             if not self.settled:
                 raise Pending(question)
             self.answers[question.id] = {"value": question.default, "by": "owner"}
             del self.reopened[question.id]
+        entry = self.answers.get(question.id)
+        if entry is not None and "value" in entry and question.id not in self.incoming:
+            entry["value"] = self.fit(question, entry["value"])
         value = self.stored(question.id, question.parse)
         if value is not MISSING:
             return value
         if inferred is not None:
             try:
-                value = question.parse(inferred)
+                value = question.parse(self.fit(question, inferred))
             except ValueError:
                 value = MISSING
             if value is not MISSING and self.inferring:
