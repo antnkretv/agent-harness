@@ -212,7 +212,9 @@ workflow; перечислять шаги в документации не ну�
 | Область | Локальный verify-гейт | Точки входа ролей |
 | --- | --- | --- |
 {{harness.entryRows}}
-| `docs/`, `agents` | `./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area <область> --anchors` | - |
+| `agents` | `./.harness/hooks/python.cmd .harness/scripts/check/check-agent-files.py` | - |
+{{#if module:check-text/docs}}| `docs/` | `./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area docs --anchors` | - |
+{{/if}}
 | весь проект | `./.harness/hooks/python.cmd .harness/scripts/check/check-all.py` | - |
 
 Состав гейтов CI задает [`check-all.py`](scripts/check/check-all.py), маршрутизацию областей -

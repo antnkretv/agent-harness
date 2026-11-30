@@ -15,7 +15,7 @@ from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
-from .resources import ANSWERS, LOCK, PROJECT, Refusal, git, hidden, kit_root, kit_tree, load_json, msg, read_lock, relocated, repository, say, sha256
+from .resources import ANSWERS, LOADER, LOCK, PROJECT, Refusal, git, hidden, kit_root, kit_tree, load_json, msg, read_lock, relocated, repository, say, sha256
 
 TASK_WORKTREE = ".harness/scripts/pipeline/task-worktree.py"
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
@@ -89,6 +89,8 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
         ah.unpacked(archive, home, tree)
     new = [sys.executable, "-B", str(home / "ah.py")]
     work, branch, base = root, "", ""
+    if not (root / TASK_WORKTREE).is_file():
+        run("ah.py install", [sys.executable, str(root / LOADER), "install"], root)
     if not args.no_pr:
         base = args.base or load_json(root / PROJECT, msg("no_project", root / PROJECT)).get("git", {}).get("baseBranch", "develop")
         started = run("task-worktree.py start", [sys.executable, str(root / TASK_WORKTREE), "start", "--root", str(root),

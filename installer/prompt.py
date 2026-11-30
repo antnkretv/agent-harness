@@ -10,11 +10,10 @@ from pathlib import Path
 
 from .configure import read_answers, settle
 from .lock_install import loader
-from .questions import KEEP, Question, value_text
+from .questions import Question, value_text
 from .resources import ANSWERS, HERE, PROJECT, Refusal, msg, say, sha256
 
 REQUIREMENTS = HERE / "installer" / "requirements.txt"
-OTHER = object()
 
 
 def terminal() -> bool:
@@ -42,10 +41,6 @@ def questionary():
     return importlib.import_module("questionary")
 
 
-def titled(label: str, note: str) -> list[tuple[str, str]]:
-    return [("", label), *([("class:instruction", f"  {note}")] if note else [])]
-
-
 def validator(question: Question):
     def check(value) -> bool | str:
         try:
@@ -53,37 +48,23 @@ def validator(question: Question):
         except ValueError as error:
             return str(error)
         return True
-    return check if question.parse else None
+    return check
 
 
 def asked(library, question: Question):
-    if question.why:
-        print(msg("prompt_why", question.why))
-    if question.rule:
-        print(msg("prompt_rule", question.rule))
-    if question.items is not None:
-        choices = [library.Choice(titled(f"{item['id']} = {value_text(item['value'])}", item["why"]), value=item["id"],
-                                  checked=True) for item in question.items]
-        kept = library.checkbox(question.text, choices=choices, instruction=msg("prompt_summary_hint")).unsafe_ask()
-        dropped = [item["id"] for item in question.items if item["id"] not in kept]
-        return ",".join(dropped) if dropped else KEEP
-    if question.kind == "single":
+    kinds = {"single": msg("kind_single"), "multi": msg("kind_multi"), "text": msg("kind_text"), "yesno": msg("kind_yesno")}
+    text = f"{question.text} ({kinds[question.kind]})"
+    if question.kind in ("single", "yesno"):
         values = [entry["value"] for entry in question.options]
-        choices = [library.Choice(titled(entry["label"], entry["description"]), value=entry["value"]) for entry in question.options]
-        if not question.decision:
-            choices.append(library.Choice(msg("prompt_other"), value=OTHER))
+        choices = [library.Choice(entry["label"], value=entry["value"]) for entry in question.options]
         default = question.default if question.default in values else None
-        picked = library.select(question.text, choices=choices, default=default).unsafe_ask()
-        if picked is not OTHER:
-            return picked
-        return library.text(question.text, validate=validator(question) or (lambda _: True)).unsafe_ask()
+        return library.select(text, choices=choices, default=default, instruction=" ").unsafe_ask()
     if question.kind == "multi":
         chosen = set(question.default) if isinstance(question.default, list) else {question.default}
-        choices = [library.Choice(titled(entry["label"], entry["description"]), value=entry["value"],
-                                  checked=entry["value"] in chosen) for entry in question.options]
-        return library.checkbox(question.text, choices=choices, validate=validator(question) or (lambda _: True)).unsafe_ask()
-    return library.text(question.text, default=value_text(question.default),
-                        validate=validator(question) or (lambda _: True)).unsafe_ask()
+        choices = [library.Choice(entry["label"], value=entry["value"], checked=entry["value"] in chosen)
+                   for entry in question.options]
+        return library.checkbox(text, choices=choices, validate=validator(question), instruction=" ").unsafe_ask()
+    return library.text(text, default=value_text(question.default), validate=validator(question)).unsafe_ask()
 
 
 def answered(root: Path, change: bool = False) -> list[str]:
