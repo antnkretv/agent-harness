@@ -927,8 +927,8 @@
     "review-code": "high",
     "review-requirements": "medium",
     "review-architecture": "high",
-    "issue-agent": "max",
-    "alert-triage": "max"
+    "issue-agent": "high",
+    "alert-triage": "high"
   },
   "policies": {
     "issues": {
