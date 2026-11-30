@@ -14,7 +14,7 @@
 
 ### Spec Kit
 
-Поставка - `specify init --here --integration claude --script sh` на теге первоисточника из `tools/vendor.json` репозитория комплекта, тела скиллов и скрипты - как в рендере. Конвейер и два трека - [`.harness/docs/sdd.md`](sdd.md). Надстройка `speckit-market` (рыночная сверка перед `clarify`) вендорной не является и перечислена ниже среди скиллов методологии. Свое комплект держит отдельно от поставки: шаблоны `plan`, `spec` и `tasks` - переопределения в `.specify/templates/overrides/`, которые Spec Kit ставит выше поставочных, а конфигурация установки - нумерация треков по времени в `.specify/init-options.json`, шаг `clarify` в `.specify/workflows/speckit/workflow.yml` и `feature.json` в git (строка `.specify/.gitignore`).
+Поставка - `specify init --here --integration claude --script sh` на теге первоисточника из `tools/vendor.json` репозитория комплекта, тела скиллов и скрипты - как в рендере. Конвейер и два трека - [`.agents/rules/specs.md`](../../.agents/rules/specs.md). Надстройку `speckit-market` (рыночная сверка перед `clarify`) пишет комплект, а не Spec Kit: она перечислена ниже среди скиллов методологии. Свое комплект держит отдельно от поставки: шаблоны `plan`, `spec` и `tasks` - переопределения в `.specify/templates/overrides/`, которые Spec Kit ставит выше поставочных, а конфигурация установки - нумерация треков по времени в `.specify/init-options.json`, шаг `clarify` в `.specify/workflows/speckit/workflow.yml` и `feature.json` в git (строка `.specify/.gitignore`).
 
 | Скилл | Когда опираться |
 | --- | --- |

@@ -60,6 +60,25 @@ def policy_file(path: str) -> bool:
         path.endswith((".props", ".targets", ".csproj", ".ruleset", ".runsettings")))
 
 
+NUGET_CODE = re.compile(r"NU\d{4}", re.IGNORECASE)
+
+
+def packaging_only(value: str) -> bool:
+    codes = [code.strip() for code in re.split(r"[;,]", value.replace("$(NoWarn)", "")) if code.strip()]
+    return bool(codes) and all(NUGET_CODE.fullmatch(code) for code in codes)
+
+
+@functools.cache
+def template_folder(folder: str) -> bool:
+    if folder in ("", "."):
+        return False
+    return Path(ROOT, folder, ".template.config", "template.json").is_file() or template_folder(os.path.dirname(folder))
+
+
+def template_content(path: str) -> bool:
+    return template_folder(os.path.dirname(path))
+
+
 def show(base: str, path: str) -> str:
     return (ci_common.base_read(base, path) or b"").decode("utf-8", "replace")
 
@@ -94,7 +113,7 @@ def main() -> int:
     node = "node" in tool_pins.stacks()
     for path in sorted(set(paths)):
         file = Path(ROOT, path)
-        if not file.is_file() or generated(path):
+        if not file.is_file() or generated(path) or template_content(path):
             continue
         if file.name == ".editorconfig" or file.name.endswith(".globalconfig"):
             if re.search(rf"^\s*build_property\.{AUTHORED}\s*=", file.read_text(encoding="utf-8"), re.MULTILINE | re.IGNORECASE):
@@ -119,7 +138,7 @@ def main() -> int:
                 if name == AUTHORED and not owned:
                     failures.append((path, 1, msg("integrity_compile_inputs")))
                 if name == "NoWarn":
-                    if not owned:
+                    if not owned and not packaging_only(value):
                         failures.append((path, 1, msg("integrity_nowarn")))
                 elif name in {"RunAnalyzers", "RunAnalyzersDuringBuild", "RunAnalyzersDuringLiveAnalysis", "EnableNETAnalyzers", "TreatWarningsAsErrors", "EnforceCodeStyleInBuild", "GenerateDocumentationFile", "EnableDefaultCompileItems"} and value.lower() == "false":
                     failures.append((path, 1, msg("integrity_disabled", name)))

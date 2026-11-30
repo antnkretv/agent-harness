@@ -68,7 +68,8 @@ Cursor (`start` в `.cursor/environment.json` зовет `.cursor/start.sh --ste
 
 ### Ссылки агентов
 
-Скиллы и правила агентов по путям лежат одним оригиналом в `.agents/skills/` и `.agents/rules/`.
+Скиллы и правила агентов по путям лежат одним оригиналом в `.agents/skills/` и `.agents/rules/`; правило
+хранит весь свой текст, а не ссылку на документ ([корневые инструкции](root-entry-docs.md#корневые-каталоги-агентских-активов)).
 Ссылки на них - `.claude/skills`, `.claude/rules/harness-<имя>.md` и `.cursor/rules/harness-<имя>.mdc` -
 создает [`agent_links.py`](../lib/agent_links.py): ссылку, которая ведет не туда, он
 заменяет, ссылку на исчезнувшее правило снимает. На Windows, если символическую ссылку создать

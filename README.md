@@ -64,7 +64,7 @@ git switch master && git merge --ff-only origin/develop   # version в kit.json 
 git push origin master                                    # release.yml ставит тег v<версия>, публикует архив и sha256
 ```
 
-Пуш в `integration/installer` публикует предвыпуск `v<версия>-rc.<N>`.
+Пуш в интеграционную ветку `integration/<тема>` публикует предвыпуск `v<версия>-rc.<N>`.
 
 ## Подробнее
 

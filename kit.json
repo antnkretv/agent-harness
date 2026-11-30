@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -376,22 +376,15 @@
       "role": "managed"
     },
     ".agents/rules/scope-findings.md": {
-      "module": [
-        "agents/claude-code",
-        "agents/cursor"
-      ],
+      "module": "core",
       "role": "managed",
+      "render": true,
       "place": "shell"
     },
     ".agents/rules/specs.md": {
-      "module": [
-        "agents/claude-code",
-        "agents/cursor"
-      ],
-      "also": [
-        "sdd/speckit"
-      ],
+      "module": "sdd/speckit",
       "role": "managed",
+      "render": true,
       "place": "shell"
     },
     ".agents/skills/README.md": {
@@ -1985,6 +1978,11 @@
       "module": "core",
       "role": "managed"
     },
+    ".harness/scripts/agent/agent-rules.py": {
+      "module": "core",
+      "role": "managed",
+      "executable": true
+    },
     ".harness/scripts/agent/agent-event.py": {
       "module": "forge",
       "role": "managed",
@@ -2896,11 +2894,6 @@
     },
     ".harness/docs/ci-cd.md": {
       "module": "core",
-      "role": "managed",
-      "render": true
-    },
-    ".harness/docs/sdd.md": {
-      "module": "sdd/speckit",
       "role": "managed",
       "render": true
     },

@@ -588,6 +588,10 @@ class Smoke:
         self.push_line_endings()
         self.unquoted_paths()
         self.windows_paths()
+        run(["git", "config", "--unset", "core.hooksPath"], self.repo)
+        self.expect(msg("smoke_install_hooks"), [sys.executable, str(self.repo / LOADER), "install"])
+        self.check(msg("smoke_install_hooks_path"),
+                   run(["git", "config", "--get", "core.hooksPath"], self.repo).stdout.strip() == ".githooks")
         # На Windows chmod бит не снимает, и сценарий там ничего не проверил бы.
         if POSIX_MODES:
             hook = ".githooks/pre-push"
@@ -653,6 +657,7 @@ class Smoke:
         self.write(".agents/rules/legacy.mdc", "# smoke\n")
         self.expect(msg("smoke_cursor_agents_rule"), docs, -1, reason=".agents/rules/legacy.mdc")
         self.restore()
+        self.rules_moved(docs)
         gate = ".harness/scripts/check/check-adr-refs.py"
         (self.repo / gate).unlink()
         self.expect(msg("smoke_missing_gate"), self.harness("verify", "--no-gates"), -1, reason=gate)
@@ -669,6 +674,57 @@ class Smoke:
         self.write_json(PROJECT, manifest)
         self.expect(msg("smoke_project_rule"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base, "--list"],
                     reason="smoke-project-rule")
+        self.restore()
+
+    def rules_moved(self, docs: list[str]) -> None:
+        """Правило-указатель и правило Cursor в подкаталоге сводятся скриптом переноса в полные правила .agents/rules."""
+        front = "---\ndescription: smoke\nglobs: \"**/*\"\nalwaysApply: true\npaths:\n  - \"**/*\"\n---\n\n"
+        self.write("docs/team-rule.md", "# Правило команды\n\nКаждая правка несет тест на бизнес-правило.\n")
+        self.write(".agents/rules/team.md", front + "# Правило команды\n\nПрочитай и соблюдай [правило](../../docs/team-rule.md).\n")
+        manifest = self.read_json(PROJECT)
+        manifest["rules"] = {"own": [{"id": "team-rule", "title": "smoke", "doc": "docs/team-rule.md"}]}
+        self.write_json(PROJECT, manifest)
+        self.commit("docs: правило-указатель")
+        self.expect(msg("smoke_pointer_rule"), docs, -1, reason=".agents/rules/team.md - правило-указатель")
+        self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nglobs: README.md,**/legacy*.mdc,"
+                   ".cursor/skills/team-skill/**\nalwaysApply: false\n---\n\n"
+                   "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6
+                   + "Тесты - по [правилу команды](../../../docs/team-rule.md).\n")
+        self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n"
+                   "# smoke\n\nПравило - [legacy.mdc](../../rules/team/legacy.mdc), путь `.cursor/rules/team/legacy.mdc`,"
+                   " имя legacy.mdc, скиллы в `.cursor/skills`.\n")
+        self.commit("docs: правило и скилл в каталогах Cursor")
+        script = [sys.executable, ".harness/scripts/agent/agent-rules.py"]
+        self.expect(msg("smoke_rules_dry_run"), script + ["--dry-run"], reason=".agents/rules/legacy.md")
+        self.check(msg("smoke_rules_dry_run_kept"), (self.repo / ".cursor/rules/team/legacy.mdc").is_file())
+        self.expect(msg("smoke_rules_moved"), script, reason="ah.py apply")
+        self.check(msg("smoke_rules_manifest"), self.read_json(PROJECT)["rules"]["own"][0]["doc"] == ".agents/rules/team.md")
+        merged = self.read(".agents/rules/team.md")
+        moved = self.read(".agents/rules/legacy.md")
+        skill = self.read(".agents/skills/team-skill/SKILL.md")
+        self.check(msg("smoke_rules_full_text"), "Каждая правка несет тест" in merged and "](" not in merged
+                   and not (self.repo / "docs/team-rule.md").exists() and "paths:\n  - \"README.md\"" in moved
+                   and "](team.md)" in moved and not (self.repo / ".cursor/rules/team").exists())
+        self.check(msg("smoke_rules_traces"), "[legacy.md](../../rules/legacy.md)" in skill
+                   and "`.agents/rules/legacy.md`" in skill and "имя legacy.md," in skill and "`.agents/skills`" in skill
+                   and "legacy.mdc" not in skill and ".cursor/" not in moved
+                   and '  - "**/legacy*.mdc"' not in moved and '  - ".agents/rules/legacy.md"' in moved
+                   and '  - ".agents/skills/team-skill/**"' in moved)
+        self.expect(msg("smoke_rules_moved_check"), docs)
+        self.expect(msg("smoke_apply_again"), self.apply())
+        self.commit("docs: правила и скиллы перенесены в .agents")
+        self.write(".gitignore", self.read(".gitignore") + "/vendor-src/\n")
+        self.write("vendor-src/lib/b.cs", "// smoke\n")
+        self.write(".agents/skills/team-skill/SKILL.md", skill + "\nСм. `.cursor/rules/team/legacy.mdc`, `vendor-src/lib/a.cs`.\n")
+        self.expect(msg("smoke_code_path_dead"), docs, -1, reason="`.cursor/rules/team/legacy.mdc`")
+        done = run(docs, self.repo)
+        self.check(msg("smoke_code_path_ignored"), "vendor-src" not in done.stdout)
+        self.restore()
+        self.write(".agents/skills/team-skill/SKILL.md", skill.replace("[legacy.md]", "[legacy.mdc]"))
+        self.expect(msg("smoke_link_text_other"), docs, -1, reason="[legacy.mdc]")
+        self.restore()
+        self.write(".agents/rules/legacy.md", moved.replace('".agents/skills/team-skill/**"', '".cursor/skills/team-skill/**"'))
+        self.expect(msg("smoke_rule_dead_matcher"), docs, -1, reason=".cursor/skills/team-skill/**")
         self.restore()
 
     def update(self) -> None:
@@ -757,6 +813,24 @@ class Smoke:
         self.write(targets, text[:start] + text[stop:])
         self.expect(msg("smoke_apply_again"), self.apply(self.installed))
         self.check(msg("smoke_dotnet_wiring"), block_of(self.read(targets), *markers(targets, "dotnet")) is not None)
+        self.restore()
+        self.integrity_packaging()
+
+    def integrity_packaging(self) -> None:
+        """NoWarn с кодами NuGet и содержимое шаблона dotnet new гейт целостности диагностики не отклоняет."""
+        gate = [sys.executable, ".harness/scripts/check/check-diagnostic-integrity.py", "--base", self.installed_head]
+        late = ('<Project>\n  <Target Name="Late" BeforeTargets="CoreCompile">\n    <ItemGroup>\n'
+                '      <Compile Include="Extra.cs" />\n    </ItemGroup>\n  </Target>\n</Project>\n')
+        self.write("templates/Pack.csproj", '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n'
+                   "    <NoWarn>$(NoWarn);NU5128</NoWarn>\n  </PropertyGroup>\n</Project>\n")
+        self.write("templates/content/Module/.template.config/template.json", '{"identity": "Smoke.Module"}\n')
+        self.write("templates/content/Module/Module.targets", late)
+        self.expect(msg("smoke_integrity_packaging"), gate)
+        self.write("templates/Pack.csproj", self.read("templates/Pack.csproj").replace("NU5128", "NU5128;CS1591"))
+        self.expect(msg("smoke_integrity_nowarn_code"), gate, -1, reason="templates/Pack.csproj")
+        self.restore()
+        self.write("src/Late.targets", late)
+        self.expect(msg("smoke_integrity_late_compile"), gate, -1, reason="src/Late.targets")
         self.restore()
 
     def without_ci(self) -> None:
