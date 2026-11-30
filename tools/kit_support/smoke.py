@@ -1079,7 +1079,8 @@ class Smoke:
                    and modules["forge"]["extensions"].get("github", {}).get("repo") == "example/smoke")
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_bare_links"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors"])
-        self.expect(msg("smoke_bare_gates"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", "origin/develop"])
+        self.expect(msg("smoke_bare_gates"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", "origin/develop"],
+                    reason="prose")
         self.write("vendor/src/.gitignore", "Lib\n")
         self.write("docs/vendored.md", "# Внешние исходники\n\n[Код](../vendor/src/Lib/Main.cs), [в скобках](<../vendor/src/Lib/A B.cs>),"
                    " [от корня](vendor/src/Lib/Main.cs) и [битая](../vendor/gone/Main.cs).\n")
