@@ -232,7 +232,7 @@
       "name": "specify",
       "need": "optional",
       "module": "sdd/speckit",
-      "pinned": "1.2.0",
+      "pinned": "1.4.5",
       "pinFile": ".specify/init-options.json",
       "pinPattern": "\"speckit_version\": \"([0-9.]+)\"",
       "purpose": "только обновление поставки Spec Kit"
@@ -328,7 +328,9 @@
       "pattern": "\\b(backend|apps)/[A-Za-z]",
       "allow": [
         "payload/.agents/skills/aspire-deployment/",
-        "payload/.agents/skills/opentelemetry/references/"
+        "payload/.agents/skills/opentelemetry/references/",
+        "payload/.specify/templates/plan-template.md",
+        "payload/.specify/templates/tasks-template.md"
       ],
       "scope": "kit"
     },
