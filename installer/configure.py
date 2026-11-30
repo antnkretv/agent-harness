@@ -291,11 +291,11 @@ def apps_of(s: Session, project: str) -> list[dict]:
                                       subset(solutions)), inferred=old_solutions if asked_before else None) if solutions else []
     chosen_packages = s.ask(Question(PACKAGES, "multi", msg("q_packages"), [option(path, path) for path in packages], [],
                                      subset(packages)), inferred=old_packages if asked_before else None) if packages else []
-    linked = {}
+    linked: dict[str, list[str]] = {}
     for app in known:
         if app["stack"] == "dotnet" and (found := solution_of(s, app, solutions)):
-            linked.setdefault(found, app["path"])
-    selected = [("dotnet", linked.get(path, folder_of(path)), path) for path in chosen_solutions] \
+            linked.setdefault(found, []).append(app["path"])
+    selected = [("dotnet", folder, path) for path in chosen_solutions for folder in linked.get(path, [folder_of(path)])] \
         + [("node", path, "") for path in chosen_packages]
     keys = {(stack, path) for stack, path, _ in selected}
     keys |= {("dotnet", app["path"]) for app in known if app["stack"] == "dotnet" and not solution_of(s, app, solutions)}
