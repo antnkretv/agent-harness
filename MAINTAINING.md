@@ -464,6 +464,8 @@ SHA-256 сжатого gzip также зависит от реализации 
   снимает ее человек.
 - Снятый модуль `githooks` снимает и `core.hooksPath=.githooks`, иначе путь к пустому каталогу молча
   выключил бы и чужие хуки.
+- `core.hooksPath` ставит и `ah install`, а не только `apply`: `apply` идет у владельца, а клон CI и
+  облачной сессии получает слой командой `install`, и `verify` в нем отказывал бы на хуках.
 - Вопросы в терминале задает `installer/prompt.py` библиотекой `questionary`: `single` - `select`, `multi`
   - `checkbox`, `text` - строка ввода со значением по умолчанию. Библиотеку и ее
   зависимости `prompt_toolkit` и `wcwidth` pip ставит по `installer/requirements.txt` с `--require-hashes`

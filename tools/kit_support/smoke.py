@@ -588,6 +588,10 @@ class Smoke:
         self.push_line_endings()
         self.unquoted_paths()
         self.windows_paths()
+        run(["git", "config", "--unset", "core.hooksPath"], self.repo)
+        self.expect(msg("smoke_install_hooks"), [sys.executable, str(self.repo / LOADER), "install"])
+        self.check(msg("smoke_install_hooks_path"),
+                   run(["git", "config", "--get", "core.hooksPath"], self.repo).stdout.strip() == ".githooks")
         # На Windows chmod бит не снимает, и сценарий там ничего не проверил бы.
         if POSIX_MODES:
             hook = ".githooks/pre-push"
