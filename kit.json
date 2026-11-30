@@ -2527,11 +2527,6 @@
       "module": "sdd/speckit",
       "role": "managed"
     },
-    ".specify/memory/constitution.md": {
-      "module": "sdd/speckit",
-      "role": "seed",
-      "render": true
-    },
     ".specify/scripts/bash/check-prerequisites.sh": {
       "module": "sdd/speckit",
       "role": "managed",
@@ -2546,6 +2541,10 @@
       "module": "sdd/speckit",
       "role": "managed",
       "executable": true
+    },
+    ".specify/scripts/bash/markdown_sections.py": {
+      "module": "sdd/speckit",
+      "role": "managed"
     },
     ".specify/scripts/bash/resolve-template.sh": {
       "module": "sdd/speckit",
@@ -2582,11 +2581,28 @@
       "module": "sdd/speckit",
       "role": "managed"
     },
-    ".specify/workflows/speckit/workflow.yml": {
+    ".specify/workflows/workflow-registry.json": {
       "module": "sdd/speckit",
       "role": "managed"
     },
-    ".specify/workflows/workflow-registry.json": {
+    ".specify/memory/constitution.md": {
+      "module": "sdd/speckit",
+      "role": "seed",
+      "render": true
+    },
+    ".specify/templates/overrides/plan-template.md": {
+      "module": "sdd/speckit",
+      "role": "managed"
+    },
+    ".specify/templates/overrides/spec-template.md": {
+      "module": "sdd/speckit",
+      "role": "managed"
+    },
+    ".specify/templates/overrides/tasks-template.md": {
+      "module": "sdd/speckit",
+      "role": "managed"
+    },
+    ".specify/workflows/speckit/workflow.yml": {
       "module": "sdd/speckit",
       "role": "managed"
     },
