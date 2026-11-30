@@ -805,6 +805,24 @@ class Smoke:
         self.expect(msg("smoke_apply_again"), self.apply(self.installed))
         self.check(msg("smoke_dotnet_wiring"), block_of(self.read(targets), *markers(targets, "dotnet")) is not None)
         self.restore()
+        self.integrity_packaging()
+
+    def integrity_packaging(self) -> None:
+        """NoWarn с кодами NuGet и содержимое шаблона dotnet new гейт целостности диагностики не отклоняет."""
+        gate = [sys.executable, ".harness/scripts/check/check-diagnostic-integrity.py", "--base", self.installed_head]
+        late = ('<Project>\n  <Target Name="Late" BeforeTargets="CoreCompile">\n    <ItemGroup>\n'
+                '      <Compile Include="Extra.cs" />\n    </ItemGroup>\n  </Target>\n</Project>\n')
+        self.write("templates/Pack.csproj", '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n'
+                   "    <NoWarn>$(NoWarn);NU5128</NoWarn>\n  </PropertyGroup>\n</Project>\n")
+        self.write("templates/content/Module/.template.config/template.json", '{"identity": "Smoke.Module"}\n')
+        self.write("templates/content/Module/Module.targets", late)
+        self.expect(msg("smoke_integrity_packaging"), gate)
+        self.write("templates/Pack.csproj", self.read("templates/Pack.csproj").replace("NU5128", "NU5128;CS1591"))
+        self.expect(msg("smoke_integrity_nowarn_code"), gate, -1, reason="templates/Pack.csproj")
+        self.restore()
+        self.write("src/Late.targets", late)
+        self.expect(msg("smoke_integrity_late_compile"), gate, -1, reason="src/Late.targets")
+        self.restore()
 
     def without_ci(self) -> None:
         """Проект без CI: поставщик кода выключен с причиной, модули GitHub неприменимы, приемка идет без их гейтов."""

@@ -11,8 +11,8 @@
 текст, а документ удаляется. Ссылки внутри перенесенных файлов и ссылки на них из Markdown проекта
 пересчитываются, текст ссылки со старым именем или путем файла называет новое. В текстовых файлах проекта
 путь к перенесенному файлу или каталогу скилла, освобожденный каталог агента (.cursor/skills), шаблон
-путей правил агента и имя перенесенного правила, если другого файла с таким именем нет, указывают на новое
-место. Матчер правила, под который попадал перенесенный файл, получает его новый путь; матчер, который
+путей правил агента, путь собранного в правило документа или скилла и имя перенесенного правила, если
+другого файла с таким именем нет, указывают на новое место. Матчер правила, под который попадал перенесенный файл, получает его новый путь; матчер, который
 держал только старые пути, снимается. Файлы комплекта по lock.json и .harness/state скрипт не трогает.
 
 Коды возврата: 0 - перенесено или переносить нечего, 1 - конфликт имен или указатель, который скрипт не
@@ -322,6 +322,10 @@ class Mentions:
         self.names = {name: news[0] for name, news in names.items()
                       if len(news) == 1 and name not in remaining and name != posixpath.basename(news[0])}
         self.rules_moved = any(old.startswith(ADAPTER_RULES) for old in self.olds)
+        pairs = {**plan.moves, **{old: new for old, new in plan.folders.items() if new.endswith(".md")}}
+        self.exact = sorted(((old, new) for old, new in pairs.items()
+                             if old != new and not old.startswith(ADAPTER_RULES + ADAPTER_SKILLS)),
+                            key=lambda pair: -len(pair[0]))
         self.vacated = {root for root in ADAPTER_RULES + ADAPTER_SKILLS
                         if not any(path.startswith(root + "/") and not linked_link(path) for path in after)
                         and any(old.startswith(root + "/") for old in self.olds)}
@@ -348,6 +352,8 @@ class Mentions:
 
     def __call__(self, text: str) -> str:
         text = self.ADAPTER_PATH.sub(self.path, text)
+        for old, new in self.exact:
+            text = re.sub(r"(?<![\w./@-])" + re.escape(old) + r"(?![\w-]|\.\w)", new, text)
         for name, new in self.names.items():
             text = re.sub(r"(?<![\w./@-])" + re.escape(name) + r"(?![\w-]|\.\w)", posixpath.basename(new), text)
         return text
