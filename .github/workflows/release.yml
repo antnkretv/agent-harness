@@ -1,5 +1,6 @@
 # Выпуск комплекта: пуш в master с версией kit.json, у которой еще нет тега, проходит проверку комплекта,
 # собирает архив и публикует выпуск v<версия> с файлом sha256; тег на этом коммите создает сам выпуск.
+# Пуш в интеграционную ветку integration/<тема> публикует предвыпуск v<версия>-rc.<N> той же сборкой.
 # Скрипты install.sh и install.ps1 идут в выпуск с именем, версией и адресом комплекта из kit.json. Повтор задания
 # только дозагружает недостающие файлы. Загрузчик проекта, ah init и ah upgrade скачивают архив по адресу
 # выпуска: install.sh, install.ps1, ah init и ah upgrade сверяют его с опубликованным .sha256, а lock проекта
@@ -8,7 +9,7 @@ name: release
 
 on:
   push:
-    branches: [master, integration/installer]
+    branches: [master, "integration/**"]
 
 permissions:
   contents: write
