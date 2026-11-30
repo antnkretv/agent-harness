@@ -59,10 +59,11 @@ python3 .harness/ah.py upgrade --commit develop   # или --version <верси
 
 ## Выпуск
 
-```bash
-git switch master && git merge --ff-only origin/develop   # version в kit.json поднята в develop
-git push origin master                                    # release.yml ставит тег v<версия>, публикует архив и sha256
-```
+Предвыпуск `v<версия>-rc.<N>` публикует пуш в `integration/installer`: `release.yml` выпускает GitHub prerelease с
+архивом, `.sha256`, `install.sh` и `install.ps1`, а проект ставит его командой `ah upgrade --version <версия>-rc.<N>`
+или скриптом установки этого предвыпуска. Полноценный выпуск идет только из `master`: PR `develop` => `master`
+merge-коммитом, где `version` в `kit.json` поднята, затем обратный мерж `master` => `develop`;
+`release.yml` ставит тег `v<версия>` на коммит выпуска и публикует архив и sha256.
 
 ## Подробнее
 
