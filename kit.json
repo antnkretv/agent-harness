@@ -28,6 +28,14 @@
     ".agents/skills/promql/",
     ".agents/skills/tempo/"
   ],
+  "releasedServers": [
+    "context7",
+    "parallel-search",
+    "docker",
+    "refero",
+    "mobbin",
+    "aspire"
+  ],
   "dependencies": [
     {
       "name": "python",
@@ -331,9 +339,6 @@
   "leaks": [
     {
       "pattern": "(?i)\\baspire\\b",
-      "modules": [
-        "mcp/aspire"
-      ],
       "allow": [
         "README.md",
         "payload/.harness/docs/skills.md"
@@ -488,7 +493,6 @@
     ".codex/config.toml": {
       "module": [
         "stands/mcp-stand",
-        "mcp",
         "stack/dotnet",
         "stack/node"
       ],
@@ -535,7 +539,6 @@
     ".cursor/mcp.json": {
       "module": [
         "stands/mcp-stand",
-        "mcp",
         "stack/dotnet",
         "stack/node"
       ],
@@ -807,7 +810,6 @@
     ".mcp.json": {
       "module": [
         "stands/mcp-stand",
-        "mcp",
         "stack/dotnet",
         "stack/node"
       ],
@@ -2296,15 +2298,6 @@
     },
     ".harness/hooks/agent-deny.py": {
       "module": "core",
-      "role": "managed"
-    },
-    ".harness/provisioning/scripts/ensure-docker-mcp.sh": {
-      "executable": true,
-      "module": "mcp/docker",
-      "role": "managed"
-    },
-    ".harness/provisioning/scripts/mcp-launch.mjs": {
-      "module": "mcp",
       "role": "managed"
     },
     ".harness/provisioning/scripts/session-env.sh": {

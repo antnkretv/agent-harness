@@ -80,7 +80,7 @@
 [`ensure-lsp.sh`](../provisioning/scripts/ensure-lsp.sh) и
 [`.lsp-mcp.json`](../../.lsp-mcp.json) с серверами включенных стеков: `csharp-ls` у `dotnet`,
 `typescript-language-server` у `node`. Сервер `lsp` попадает в конфиг MCP каждого включенного агента
-([`mcp`](#mcp)), а серверы ставят старт сессии и setup script облачного агента. Первый запуск моста
+([серверы MCP агентов](#серверы-mcp-агентов)), а серверы ставят старт сессии и setup script облачного агента. Первый запуск моста
 доставляет недостающее сам, поэтому подключение сервера ждет до пяти минут: `MCP_TIMEOUT` в
 `.claude/settings.json`, `startup_timeout_sec` в `.codex/config.toml`. Мосту нужен Node.js, серверу
 C# - .NET SDK проекта.
@@ -402,28 +402,16 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 | --- | --- | --- | --- |
 | `stands/mcp-stand.list` | `decision` | `records` | стенды: `name` - имя сервера MCP у агентов, `url` - адрес `<public_url>/mcp` экземпляра, `token` - имя секрета CI с токеном для агентов в CI; обязательны `name` и `url` |
 
-### `mcp`
+### Серверы MCP агентов
 
-Внешние серверы MCP агентов разработки. Комплект пишет выбранные серверы в конфиг MCP каждого
-включенного агента: `.mcp.json` и `enabledMcpjsonServers` в `.claude/settings.json` у Claude Code,
-`.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Имя сервера - имя расширения. Туда же
-идут сервер `lsp` стеков `dotnet` и `node` и серверы стендов `stands/mcp-stand`. Выключен - агенты
-работают без внешних серверов.
-
-| Расширение | Что ставит |
-| --- | --- |
-| `mcp/context7` | документация библиотек по версиям, `https://mcp.context7.com/mcp` |
-| `mcp/parallel-search` | поиск в вебе, `https://search-mcp.parallel.ai/mcp` |
-| `mcp/docker` | шлюз `docker mcp gateway run` к серверам каталога Docker; настройка предлагает его, когда в дереве есть `Dockerfile` или файл compose. Плагин `docker mcp` там, где его нет, ставит [`ensure-docker-mcp.sh`](../provisioning/scripts/ensure-docker-mcp.sh); запуск шлюза ждет команду `docker` и ответ демона, а при пустом списке каталогов загружает каталог серверов `mcp/docker-mcp-catalog` из реестра Docker Hub, без доступа к реестру или после 45 секунд загрузки шлюз стартует без серверов |
-| `mcp/refero` | образцы интерфейсов, `https://api.refero.design/mcp`; требует `frontend` |
-| `mcp/mobbin` | образцы интерфейсов приложений, `https://api.mobbin.com/mcp`; требует `frontend` |
-| `mcp/aspire` | сервер `aspire agent mcp` для AppHost Aspire; требует `stack/dotnet`, настройка предлагает его по SDK `Aspire.AppHost.Sdk` в дереве. Aspire CLI без команды `aspire agent` сервер не запускает |
-
-Сервер с командой, `mcp/docker` и `mcp/aspire`, запускает
-[`mcp-launch.mjs`](../provisioning/scripts/mcp-launch.mjs): клиент MCP стартует серверы
-раньше хука старта сессии и окружение сессии не наследует. На Linux и macOS запуск идет в окружении
-[`session-env.sh`](../provisioning/scripts/session-env.sh): общий тулчейн и скрипт
-[`agents.envScript`](#agents); на Windows команда берется из PATH пользователя.
+Комплект пишет в конфиг MCP каждого включенного агента только свои серверы: `.mcp.json` и
+`enabledMcpjsonServers` в `.claude/settings.json` у Claude Code, `.cursor/mcp.json` у Cursor,
+`.codex/config.toml` у Codex. Это сервер `lsp` стеков `dotnet` и `node` и серверы стендов
+`stands/mcp-stand`. Внешние серверы (документация, поиск, образцы интерфейсов) команда добавляет в эти
+конфиги сама своими ключами: комплект их не снимает. Серверы снятого модуля `mcp` обновление
+оставляет проекту: в
+`.codex/config.toml` они переходят из блока комплекта ниже него, сервер с командой получает прямой
+запуск команды вместо запускателя комплекта, а `apply` называет каждый строкой "передан проекту".
 
 ### `alert-triage`
 
@@ -601,8 +589,6 @@ Vale проверяет только реестры текста, который
 | csharp-ls | `stack/dotnet` | `installation.csharp` в `.lsp-mcp.json` |
 | typescript-language-server, TypeScript | `stack/node` | `installation.npm` в `.lsp-mcp.json` |
 | lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`; Node.js моста - с PATH |
-| Docker с плагином `docker mcp`, Node.js | `mcp/docker` | `docker` и Node.js запуска `mcp-launch.mjs` - с PATH; плагин, который уже отвечает, остается, иначе ставится версия `DOCKER_MCP_VERSION` из `ensure-docker-mcp.sh` |
-| Aspire CLI, Node.js | `mcp/aspire` | не закреплены: сервер берет `aspire` с PATH окружения сессии (`agents.envScript`), Node.js запуска `mcp-launch.mjs` - с PATH |
 | пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/mcp-stand/requirements.txt`, digest образа в `.harness/mcp-stand/Dockerfile` |
 
 ## Конвейер issue-dev

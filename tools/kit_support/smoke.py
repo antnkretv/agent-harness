@@ -41,7 +41,6 @@ from .fixtures import (
     SIDE_LSP,
     SMOKE_ANSWERS,
     SMOKE_APP_PATHS,
-    SMOKE_MCP_URL,
     SMOKE_STAND_URL,
 )
 from .source import leak_rules, leaks
@@ -991,12 +990,12 @@ class Smoke:
         self.check(msg("smoke_gitlab_runners"), 'tags: ["docker"]' in self.read(".gitlab/ci/review-round.yml")
                    and "tags: []" in self.read(GITLAB_CI))
         self.check(msg("smoke_stand_servers"), self.agent_mcp("production", url=SMOKE_STAND_URL))
-        self.check(msg("smoke_mcp_servers"), self.agent_mcp("context7", url=SMOKE_MCP_URL))
         self.check(msg("smoke_lsp_absent"), not self.agent_mcp("lsp", every=False)
                    and "lsp" not in self.read_json(".mcp.json").get("mcpServers", {})
                    and not (self.repo / LSP_CONFIG).exists())
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
+        self.server_handover()
         self.gitlab_workflow()
         link = [sys.executable, ".harness/scripts/check/check-pr-issue-link.py"]
         branch = {"PR_BRANCH": "feat/PROJ-12-login", "PR_NUMBER": ""}
@@ -1017,6 +1016,51 @@ class Smoke:
         plan = run([sys.executable, ".harness/scripts/pipeline/pipeline-run.py", "plan", "release"], self.repo)
         self.check(msg("smoke_gitlab_release_plan"), plan.returncode == 0 and ".gitlab/ci/harness.yml" in plan.stdout
                    and ".gitlab/ci/release.yml" in plan.stdout and ".github/" not in plan.stdout)
+
+    def server_handover(self) -> None:
+        """Сервер снятого модуля mcp, который прежняя версия писала в конфиги агентов через свой запускатель: apply
+        оставляет его проекту прямой командой, Claude Code по-прежнему включает его, вывод его называет, а повтор
+        apply не называет снова."""
+        from installer.render import script_launcher
+        launcher = ".harness/provisioning/scripts/mcp-launch.mjs"
+        words = ["ensure-docker-mcp.sh", "--wait", "240", "--", "docker", "mcp", "gateway", "run"]
+        node = ["--input-type=module", "-e", script_launcher(launcher), "--", *words]
+        lock = self.read_json(LOCK)
+        for path in (".mcp.json", ".cursor/mcp.json", ".codex/config.toml"):
+            lock["files"].get(path, {}).pop("servers", None)
+        config = self.read_json(".mcp.json")
+        config["mcpServers"]["docker"] = {"command": "node", "args": node, "timeout": 300000}
+        self.write_json(".mcp.json", config)
+        settings = self.read_json(".claude/settings.json")
+        settings["enabledMcpjsonServers"].append("docker")
+        self.write_json(".claude/settings.json", settings)
+        lock["files"][".claude/settings.json"]["lists"]["/enabledMcpjsonServers"].append("docker")
+        if (self.repo / ".cursor/mcp.json").is_file():
+            cursor = self.read_json(".cursor/mcp.json")
+            cursor["mcpServers"]["docker"] = {"command": "node", "args": ["${workspaceFolder}/" + launcher, *words]}
+            self.write_json(".cursor/mcp.json", cursor)
+        codex = (self.repo / ".codex/config.toml").is_file()
+        if codex:
+            end = "# harness:end core"
+            table = f"[mcp_servers.docker]\ncommand = \"node\"\nargs = {json.dumps(node)}\nstartup_timeout_sec = 300\n\n"
+            self.write(".codex/config.toml", self.read(".codex/config.toml").replace(end, table + end, 1))
+        self.write_json(LOCK, lock)
+        done = run(self.apply(), self.repo)
+        plain = {"command": "docker", "args": ["mcp", "gateway", "run"]}
+        servers = [self.read_json(".mcp.json")["mcpServers"]["docker"]]
+        if (self.repo / ".cursor/mcp.json").is_file():
+            servers.append(self.read_json(".cursor/mcp.json")["mcpServers"]["docker"])
+        if codex:
+            text = self.read(".codex/config.toml")
+            servers.append(tomllib.loads(text)["mcp_servers"]["docker"])
+            codex = text.index("[mcp_servers.docker]") > text.index("# harness:end core")
+        again = run(self.apply(), self.repo)
+        self.check(msg("smoke_server_handover"), done.returncode == 0 and all(
+            {key: server.get(key) for key in plain} == plain for server in servers)
+            and "docker" in self.read_json(".claude/settings.json")["enabledMcpjsonServers"]
+            and ".mcp.json: docker" in done.stdout and codex is not False
+            and again.returncode == 0 and ".mcp.json: docker" not in again.stdout)
+        self.restore()
 
     def gitlab_plain(self) -> None:
         """GitLab без ревью и агента в CI: задания событий и workflow комплекта не ставятся, блок комплекта не несет

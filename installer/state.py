@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .documents import (block_of, compose, converted, entry_markers, json_indent, json_text, kit_lists, layout, markers, merge_json,
                         overlay_json, refreshed, seeded, unwired, LEGACY_PREAMBLES)
-from .render import AGENT_SERVERS, server_clashes
+from .render import AGENT_SERVERS, CLAUDE_SETTINGS, TOML_KEY, server_clashes, unlaunched
 from .resources import (
     PROJECT_BLOCK,
     Item,
@@ -19,6 +19,7 @@ from .resources import (
     Refusal,
     git,
     handed,
+    handed_servers,
     index_modes,
     msg,
     prune,
@@ -162,6 +163,8 @@ class Installer:
             entry["extend"] = item.extend
         if item.role == "json":
             entry["lists"] = kit_lists(json.loads(new))
+        if item.path in AGENT_SERVERS:
+            entry["servers"] = sorted(json.loads(new).get("mcpServers", {}))
         if not target.exists():
             self.write(item.path, new, item.executable)
             self.report.append((item.path, msg("state_created")))
@@ -172,7 +175,10 @@ class Installer:
                 kit, mine = json.loads(new), json.loads(current)
             except json.JSONDecodeError as error:
                 raise Refusal(msg("json_broken", item.path, error)) from None
-            merged = overlay_json(kit, mine, previous.get("lists")) if previous else merge_json(mine, kit)
+            merged = overlay_json(kit, mine, self.kept_enabled(item.path, previous.get("lists"))) if previous \
+                else merge_json(mine, kit)
+            for name in self.handed_over(item.path, previous, entry, mine.get("mcpServers", {}) if isinstance(mine, dict) else {}):
+                merged["mcpServers"][name] = unlaunched(merged["mcpServers"][name])
             new = json_text(merged, json_indent(current)).encode("utf-8")
         if current == new:
             self.unchanged += 1
@@ -180,6 +186,25 @@ class Installer:
         self.write(item.path, new, item.executable)
         self.report.append((item.path, msg("state_updated")))
         return entry
+
+    def handed_over(self, path: str, previous: dict, entry: dict, present: dict) -> list[str]:
+        if not previous or path not in AGENT_SERVERS or not isinstance(present, dict):
+            return []
+        written = previous.get("servers", sorted(handed_servers()))
+        names = [name for name in written if name in handed_servers() and name not in entry["servers"]
+                 and isinstance(present.get(name), dict)]
+        self.report += [(f"{path}: {name}", msg("state_released")) for name in names]
+        return names
+
+    def kept_enabled(self, path: str, lists: dict | None) -> dict | None:
+        if path != CLAUDE_SETTINGS or not lists:
+            return lists
+        try:
+            servers = json.loads((self.root / ".mcp.json").read_text(encoding="utf-8")).get("mcpServers", {})
+        except (OSError, ValueError, AttributeError):
+            return lists
+        return {**lists, "/enabledMcpjsonServers": [name for name in lists.get("/enabledMcpjsonServers", [])
+                                                   if not (name in handed_servers() and name in servers)]}
 
     def seed(self, item: Item, previous: dict) -> dict:
         target = self.root / item.path
@@ -225,6 +250,8 @@ class Installer:
             raise Refusal(msg("block_markers_missing", item.path, begin))
         new_block = text[span[0]:span[1]]
         entry = {"role": "block", "block": item.block, "module": item.module, "sha256": sha256(new_block.encode("utf-8"))}
+        if item.path in AGENT_SERVERS:
+            entry["servers"] = sorted(toml_servers(new_block))
         if item.extend:
             entry["extend"] = item.extend
         if previous.get("created"):
@@ -241,6 +268,10 @@ class Installer:
                               for name, other in clashes)
             raise Refusal(msg("apply_servers_clash", item.path, named))
         joined = compose(item.path, current, text, item.block)
+        if found is not None and item.path in AGENT_SERVERS:
+            servers = toml_servers(current[found[0]:found[1]])
+            tables = [toml_table(name, unlaunched(servers[name])) for name in self.handed_over(item.path, previous, entry, servers)]
+            joined = joined.rstrip("\n") + "\n\n" + "\n".join(tables) if tables else joined
         if item.path.endswith(".toml"):
             try:
                 tomllib.loads(joined)
@@ -252,3 +283,16 @@ class Installer:
         self.write(item.path, joined.encode("utf-8"), item.executable)
         self.report.append((item.path, msg("state_block_added" if found is None else "state_updated")))
         return entry
+
+
+def toml_servers(text: str) -> dict:
+    try:
+        servers = tomllib.loads(text).get("mcp_servers", {})
+    except tomllib.TOMLDecodeError:
+        return {}
+    return servers if isinstance(servers, dict) else {}
+
+
+def toml_table(name: str, server: dict) -> str:
+    key = name if TOML_KEY.fullmatch(name) else json.dumps(name)
+    return "\n".join([f"[mcp_servers.{key}]", *(f"{field} = {json.dumps(value, ensure_ascii=False)}" for field, value in server.items())]) + "\n"

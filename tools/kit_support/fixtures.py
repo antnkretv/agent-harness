@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from .context import catalog
-
 SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci-agent=claude-code", "modules.review=on",
                  "modules.issue-agent=on", "modules.release=tag-flow", "modules.notifications=forge,slack",
                  "modules.alert-triage=on", "modules.alert-triage.settings.grafana=https://telemetry.example.com",
@@ -37,8 +35,7 @@ GITLAB_ANSWERS = ("modules.githooks=commit-msg,pre-push", "modules.ci-agent=curs
                   "modules.runners=gitlab-runner", "modules.runners.extensions.gitlab-runner.review=docker",
                   "modules.stands=mcp-stand",
                   'modules.stands.extensions.mcp-stand.list=[{"name": "production", "url": "%s", '
-                  '"token": "STAND_PRODUCTION_TOKEN"}]' % SMOKE_STAND_URL, "modules.mcp=context7")
-SMOKE_MCP_URL = catalog()["modules"]["mcp"]["extensions"]["context7"]["server"]["url"]
+                  '"token": "STAND_PRODUCTION_TOKEN"}]' % SMOKE_STAND_URL)
 LSP_CONFIG = ".lsp-mcp.json"
 SIDE_LSP = {"backend": ["csharp"], "frontend": ["typescript"]}
 GITLAB_PIPELINES = ("harness", "events", "review", "agent", "tracker", "release")
