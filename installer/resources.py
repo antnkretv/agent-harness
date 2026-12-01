@@ -218,7 +218,7 @@ LEGACY_STEPS = "sessionSteps"
 SEED_RULES = tuple((f"docs/platform/standards/{name}.md", f".agents/rules/{name}.md")
                    for name in ("text", "code-comments", "documentation", "product-terms", "test-usefulness"))
 RULE_FRONT = re.compile(r"\A---\n.*?\n---\n\n?", re.S)
-MD_LINK = re.compile(r"(\]\(<?|^[ \t]*\[[^\]\n]+\]:[ \t]*<?)([^)\s>]+)", re.M)
+MD_LINK = re.compile(r"(\]\(<?|^[ \t]*\[(?!\^)[^\]\n]+\]:[ \t]*<?)([^)\s>]+)", re.M)
 MD_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[^\n]*$", re.S | re.M)
 OUTER_LINK = re.compile(r"^(https?:|mailto:|#|[a-z][a-z0-9+.-]*:)", re.I)
 

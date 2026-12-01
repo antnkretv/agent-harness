@@ -533,7 +533,7 @@ class Smoke:
             fronts[new] = self.read(new).split("\n---\n", 1)[0] + "\n---\n"
             (self.repo / new).unlink()
             self.write(old, f"# {Path(old).stem}\n\nПравка проекта - [текст](text.md), [гейты](../architecture/gates.md), "
-                       "[документация](/docs/platform/standards/documentation.md).\n\n[g]: ../architecture/gates.md\n")
+                       "[документация](/docs/platform/standards/documentation.md).\n\n[g]: ../architecture/gates.md\n[^1]: Сноска.\n")
         rewrite_lock(self.repo, lambda path: renamed.get(path, path))
         self.commit("chore: стандарты на прежнем месте")
         self.expect(msg("smoke_seed_rules_dry_run"), self.apply()[:-2] + ["--dry-run"], reason=SEED_RULES[0][1])
@@ -544,7 +544,7 @@ class Smoke:
             not (self.repo / old).exists() and old not in moved and new in moved
             and self.read(new) == fronts[new] + f"\n# {Path(old).stem}\n\nПравка проекта - [текст](text.md), "
             "[гейты](../../docs/platform/architecture/gates.md), [документация](/.agents/rules/documentation.md).\n\n"
-            "[g]: ../../docs/platform/architecture/gates.md\n" for old, new in SEED_RULES)
+            "[g]: ../../docs/platform/architecture/gates.md\n[^1]: Сноска.\n" for old, new in SEED_RULES)
             and not (self.repo / "docs/platform/standards").exists())
         self.expect(msg("smoke_seed_rules_check"), [sys.executable, ".harness/scripts/check/check-agent-files.py"])
         self.restore()
