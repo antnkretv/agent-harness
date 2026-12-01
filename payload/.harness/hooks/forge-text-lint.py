@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -122,9 +121,6 @@ def evaluate(payload: dict) -> str | None:
     if not chunks and not absent:
         return None
 
-    linter = os.path.join(ROOT, ".harness", "scripts", "check", "vale-lint.py")
-    lints = os.path.isfile(linter)
-
     checks_defer = action not in tools.documents and setting("agents", "findings") == "same-pr"
     style: list[str] = []
     defer: list[str] = []
@@ -152,17 +148,6 @@ def evaluate(payload: dict) -> str | None:
         found = deferrals(text) if checks_defer and not reviewed else []
         if found:
             defer.append(msg("textlint_deferred", field, ', '.join(found)))
-        if not lints:
-            continue
-        result = subprocess.run(
-            [sys.executable, linter, "--stdin", *(("--ext", ".commit.md") if field in COMMIT_FIELDS else ()),
-             "--label", msg("textlint_field_label", field)],
-            input=text.encode("utf-8"),
-            capture_output=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            style.append(result.stderr.decode("utf-8", "replace").strip())
 
     if not style and not defer and not unsigned:
         return None

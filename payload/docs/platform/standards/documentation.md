@@ -147,7 +147,6 @@ docs/features/
 ```bash
 ./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area docs --anchors
 ./.harness/hooks/python.cmd .harness/scripts/check/check-doc-symbols.py --all
-./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --files <paths>
 ```
 
 Ссылки, якоря, секреты, диаграммы и инструкции агентов гейт проверяет всегда. Индекс, имена файлов,

@@ -671,10 +671,10 @@
       "extensions": {
         "vale": {
           "title": "Vale",
-          "about": "ставит пакет стиля HumanizedText, стиль Publication для публикуемых текстов и гейт prose",
+          "about": "ставит пакет стиля HumanizedText и гейт prose: Vale проверяет только реестры текста",
           "settings": {
             "glossaryLevel": {
-              "shape": "choice", "kind": "decision", "values": {"suggestion": "термин глоссария только подсказывает и ничего не блокирует", "warning": "термин блокирует комментарии кода и извлеченные значения JSON и messages.env", "error": "термин блокирует еще документацию, сообщения коммитов и тексты для поставщика кода"}, "default": "suggestion",
+              "shape": "choice", "kind": "decision", "values": {"suggestion": "термин глоссария только подсказывает и ничего не блокирует", "warning": "термин блокирует значения реестров текста", "error": "термин блокирует значения реестров текста с уровнем замечания error"}, "default": "suggestion",
               "title": "Уровень терминов глоссария"
             },
             "glossaryValueExceptions": {

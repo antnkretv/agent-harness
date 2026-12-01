@@ -44,7 +44,6 @@
       "inputs": [
         ".vale.ini",
         ".vale/",
-        ".harness/scripts/check/comment_scan.py",
         ".harness/scripts/text/code_text.py",
         ".harness/scripts/text/text_primitives.py",
         ".harness/scripts/ci_common.py",
@@ -585,7 +584,7 @@
       ],
       "_proseExcept": [
         "Шаблон публикуемого текста - часть кода публикатора: PR из одних шаблонов",
-        "проходы кода и архитектуры не снимает. Vale проверяет его как текст."
+        "проходы кода и архитектуры не снимает."
       ],
       "proseExcept": [
         ".harness/templates/"

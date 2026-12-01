@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Prose-линт репозитория с общими исключениями и порогом Vale.
+"""Vale-линт реестров текста с общими исключениями и порогом.
 
     ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py                 # изменения против базы
-    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --all           # все отслеживаемые файлы
-    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --docs          # все отслеживаемые документы Markdown
-    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --files a.md b.cs
-    echo "текст" | ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --stdin
+    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --all           # все отслеживаемые реестры
+    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --docs          # координаты строк живых документов
+    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --files a/messages.env b/ru.json
 
-По умолчанию линтуется дифф, а дифф, задевший вход гейта, линтует все файлы: вход - сам
+Vale проверяет только реестры текста, который видит пользователь или оператор: значения
+`messages.env` и словарей интерфейса `prose/vale.localeDictionaries`, а также файлы, которым
+секция `.vale.ini` проекта назначает представление `View` (классы сообщений C#). Документы
+Markdown, сообщения коммитов, тексты для поставщика кода и комментарии кода Vale не читает.
+Координаты строк в живых документах проверяет скрипт без Vale.
+
+По умолчанию проверяется дифф, а дифф, задевший вход гейта, проверяет все реестры: вход - сам
 гейт, глоссарий и поле `inputs` записи `prose` реестра. `--scope` читает пути со stdin и
-печатает `run`, если гейт нужен этим путям, иначе пусто. Машинный и
-вендорный текст исключен, поскольку HumanizedText адресован человеку. Профили
-расширений задает `.vale.ini`; `LINTED_SUFFIXES` не дает звать Vale на файлы вне
-этих профилей.
+печатает `run`, если гейт нужен этим путям, иначе пусто.
 """
 
 from __future__ import annotations
@@ -21,7 +23,6 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-import comment_scan  # noqa: E402
 import code_text  # noqa: E402
 
 import argparse  # noqa: E402
@@ -50,20 +51,7 @@ from ci_common import (  # noqa: E402
     setting,
 )
 
-PROSE_SUFFIXES = (".md",)
-NATIVE_CODE_SUFFIXES = (".cs", ".ps1", ".py", ".ts", ".tsx")
-
-EXTRACTED_CODE_SUFFIXES = (
-    ".sh", ".bash", ".psm1", ".yml", ".yaml", ".toml",
-    ".js", ".jsx", ".mjs", ".cjs", ".vue", ".css", ".scss",
-)
-
-CODE_SUFFIXES = NATIVE_CODE_SUFFIXES + EXTRACTED_CODE_SUFFIXES
-LINTED_SUFFIXES = PROSE_SUFFIXES + CODE_SUFFIXES + (".env", ".json")
-
-BLOCKING_LEVEL = {"prose": "error", "code": "warning", "published": "warning"}
-PUBLICATION = ".publish.md"
-TEMPLATES = ".harness/templates/"
+BLOCKING_LEVEL = "warning"
 
 COORDINATE_SUFFIXES = (
     "cs|ts|tsx|js|jsx|mjs|cjs|vue|json|yml|yaml|sh|bash|ps1|psm1|py|toml|ini"
@@ -174,16 +162,20 @@ def touches_inputs(paths: list[str]) -> bool:
     return any(path == item or item.endswith("/") and path.startswith(item) for path in paths for item in gate_inputs())
 
 
+def live_doc(path: str) -> bool:
+    return path.startswith(LIVE_DOC_PREFIXES) and path.endswith(".md")
+
+
+def checked(path: str) -> bool:
+    return registry_path(path) or view_path(path) or live_doc(path)
+
+
 def gate_needed(paths: list[str]) -> bool:
-    return touches_inputs(paths) or any(path.endswith(LINTED_SUFFIXES) for path in paths)
+    return touches_inputs(paths) or any(checked(path) for path in paths)
 
 
 def tracked_files() -> list[str]:
-    return [p for p in listed() if p.endswith(LINTED_SUFFIXES)]
-
-
-def live_doc(path: str) -> bool:
-    return path.startswith(LIVE_DOC_PREFIXES)
+    return [p for p in listed() if checked(p)]
 
 
 def lint_coordinates(paths: list[str]) -> list[dict]:
@@ -219,15 +211,17 @@ def registry_path(path: str) -> bool:
     return os.path.basename(path) in REGISTRY_FILES
 
 
+def view_path(path: str) -> bool:
+    return not registry_path(path) and any(viewed_by(path, glob) for glob in view_globs())
+
+
 def selectable(paths: list[str]) -> list[str]:
     picked = []
     vendored = tuple(".agents/skills/" + name + "/" for name in get_list("docs.vendoredSkills", []))
     for path in paths:
-        if not path.endswith(LINTED_SUFFIXES):
+        if not checked(path):
             continue
         if path.startswith(vendored) or (machine_text(path) and not registry_path(path)) or generated(path) or payload(path):
-            continue
-        if path.endswith((".env", ".json")) and not registry_path(path):
             continue
         if not os.path.isfile(os.path.join(ROOT, path)):
             continue
@@ -275,17 +269,8 @@ SCAN_LEVEL = "--minAlertLevel=suggestion"
 VALE_COMMAND_LIMIT = 24_000 if os.name == "nt" else 100_000
 
 
-def file_class(path: str) -> str:
-    if path.endswith(PUBLICATION) or path.endswith(".md") and path.replace(os.sep, "/").startswith(TEMPLATES):
-        return "published"
-    return "prose" if path.endswith(PROSE_SUFFIXES) else "code"
-
-
-def blocking(alert: dict, kind: str) -> bool:
-    level = LEVEL_ORDER.get(alert["Severity"], 2)
-    if kind == "published" and alert["Check"].rpartition(".")[2] in GLOSSARY_RULES:
-        return level >= LEVEL_ORDER["error"]
-    return level >= LEVEL_ORDER[BLOCKING_LEVEL[kind]]
+def blocking(alert: dict) -> bool:
+    return LEVEL_ORDER.get(alert["Severity"], 2) >= LEVEL_ORDER[BLOCKING_LEVEL]
 
 
 def vale_batches(vale: str, options: list[str], paths: list[str]) -> list[list[str]]:
@@ -302,35 +287,6 @@ def vale_batches(vale: str, options: list[str], paths: list[str]) -> list[list[s
     if batch:
         batches.append(batch)
     return batches
-
-
-def lint_extracted(vale: str, paths: list[str]) -> list[dict]:
-    if not paths:
-        return []
-    parser = comment_scan
-    alerts: list[dict] = []
-    for path in paths:
-        full = os.path.join(ROOT, path)
-        with open(full, encoding="utf-8", errors="replace") as handle:
-            text = handle.read()
-        if generated(path, text):
-            continue
-        found = parser.comment_lines(path, text)
-        if not found:
-            continue
-        numbers = [item[0] for item in found]
-        payload = "\n".join(item[1] for item in found)
-        if not payload.strip():
-            continue
-        output = run_vale(
-            vale, ["--ext", ".txt", SCAN_LEVEL, "--output=JSON"], stdin_text=payload
-        )
-        for alert in alerts_from(output):
-            index = alert["Line"] - 1
-            alert["File"] = path
-            alert["Line"] = numbers[index] if 0 <= index < len(numbers) else alert["Line"]
-            alerts.append(alert)
-    return alerts
 
 
 def lint_registries(vale: str, paths: list[str]) -> list[dict]:
@@ -379,7 +335,7 @@ def report(alerts: list[dict], files: list[str]) -> int:
         return 0
 
     alerts.sort(key=lambda a: (a["File"], a["Line"]))
-    blocked = [a for a in alerts if blocking(a, file_class(a["File"]))]
+    blocked = [a for a in alerts if blocking(a)]
     advised = [a for a in alerts if a not in blocked]
 
     def show(items: list[dict]) -> None:
@@ -440,14 +396,11 @@ def expand(glob: str) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help="все отслеживаемые .md и .cs")
-    scope.add_argument("--docs", action="store_true", help="все отслеживаемые документы .md: перенос документации под включенный модуль")
+    scope.add_argument("--all", action="store_true", help="все отслеживаемые реестры текста и живые документы")
+    scope.add_argument("--docs", action="store_true", help="координаты строк всех живых документов: перенос документации под включенный модуль")
     scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список файлов")
-    scope.add_argument("--stdin", action="store_true", help="текст из stdin (сообщение коммита, тело issue)")
     parser.add_argument("--base", help="база сравнения для режима изменений")
     parser.add_argument("--worktree", action="store_true", help="добавить незакоммиченные изменения")
-    parser.add_argument("--ext", default=PUBLICATION, help="расширение для --stdin: профиль .vale.ini и порог; по умолчанию публикация, сообщение коммита - .commit.md, документ - .md")
-    parser.add_argument("--label", default="", help="как называть источник текста в выводе")
     parser.add_argument("--glossary", action="store_true", help="собрать правило Vale из колонки проверки глоссария")
     parser.add_argument(
         "--scope",
@@ -464,32 +417,16 @@ def main() -> int:
         write_glossary_rule()
         return 0
 
-    if not args.stdin and not glossary_rule_current():
+    if not glossary_rule_current():
         print(msg("vale_glossary_stale", ", ".join(GLOSSARY_RULES), GLOSSARY), file=sys.stderr)
         return 1
 
     vale = find_vale()
     if not vale:
         say(msg("vale_no_binary"))
-        if args.stdin:
-            return 0
-
-    if args.stdin:
-        text = sys.stdin.buffer.read().decode("utf-8", errors="replace")
-        if not text.strip():
-            return 0
-        output = run_vale(vale, ["--ext", args.ext, "--minAlertLevel=warning", "--output=JSON"], stdin_text=text)
-        alerts = [alert for alert in alerts_from(output) if blocking(alert, file_class("stdin" + args.ext))]
-        if not alerts:
-            return 0
-        label = args.label or msg("vale_default_label")
-        print(msg("vale_stdin_failed", label, len(alerts)), file=sys.stderr)
-        for alert in alerts:
-            print(msg("vale_stdin_alert", alert['Line'], alert['Message']), file=sys.stderr)
-        return 1
 
     if args.all or args.docs:
-        candidates = [path for path in tracked_files() if args.all or path.endswith(".md")]
+        candidates = [path for path in tracked_files() if args.all or live_doc(path)]
     elif args.files:
         candidates = args.files
     else:
@@ -507,20 +444,15 @@ def main() -> int:
         return 0
 
     values = [p for p in files if registry_path(p)]
-    native = [p for p in files if not registry_path(p) and not p.endswith(EXTRACTED_CODE_SUFFIXES)]
-    extracted = [p for p in files if p.endswith(EXTRACTED_CODE_SUFFIXES)]
+    viewed = [p for p in files if view_path(p)]
 
     alerts: list[dict] = lint_coordinates(files)
     if not vale:
         return report(alerts, files)
 
     options = [SCAN_LEVEL, "--output=JSON"]
-    viewed = [path for path in native if any(viewed_by(path, glob) for glob in view_globs())]
-    for group in ([path for path in native if path not in viewed], viewed):
-        for chunk in vale_batches(vale, options, group):
-            alerts.extend(alerts_from(run_vale(vale, [*options, *chunk])))
-
-    alerts.extend(lint_extracted(vale, extracted))
+    for chunk in vale_batches(vale, options, viewed):
+        alerts.extend(alerts_from(run_vale(vale, [*options, *chunk])))
     alerts.extend(lint_registries(vale, values))
 
     return report(alerts, files)

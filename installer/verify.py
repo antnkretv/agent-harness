@@ -385,6 +385,8 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
         bad_comment.write_text("#!/usr/bin/env bash\n" + msg("probe_history_comment") + "\necho ok\n", encoding="utf-8", newline="\n")
         bad_adr = work / "probe.md"
         bad_adr.write_text(msg("probe_adr_text", "ADR-%04d" % 91) + "\n", encoding="utf-8", newline="\n")
+        bad_registry = work / "messages.env"
+        bad_registry.write_text("MSG_probe='" + msg("probe_prose_text", "\u2014") + "'\n", encoding="utf-8", newline="\n")
         tool = "" if ".harness/hooks/forge-text-lint.py" in absent else run_gate(
             root, [python, ".harness/lib/forge.py", "comment-tool"], check=True).stdout.strip()
         text = " ".join([msg("probe_volume_word")] * PROBE_WORDS)
@@ -405,7 +407,7 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
             cases.append(("forge-text-lint.py", [python, ".harness/hooks/forge-text-lint.py"], {}, overflow, "textlint_words_over"))
         prose = ".harness/scripts/check/vale-lint.py"
         if located("vale"):
-            cases.append(("vale-lint.py", [python, prose, "--stdin", "--ext", ".publish.md"], {}, msg("probe_prose_text"), "vale_stdin_failed"))
+            cases.append(("vale-lint.py", [python, prose, "--files", bad_registry.relative_to(root).as_posix()], {}, None, "vale_failed"))
         elif prose not in absent:
             found.append(Finding("warning", msg("verify_probe_skipped", "vale-lint.py", "vale")))
         env = dict(os.environ, PATH=os.path.expanduser("~/.local/bin") + os.pathsep + os.environ.get("PATH", ""))

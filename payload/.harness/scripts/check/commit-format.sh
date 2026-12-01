@@ -38,15 +38,6 @@ case "$language" in
   *) die @commit_language_unchecked "$language" ;;
 esac
 
-prose_gate="$root/.harness/scripts/check/vale-lint.py"
-if [ -f "$prose_gate" ]; then
-  if ! grep -vE '^[[:space:]]*#' "$msg_file" \
-    | harness_python "$prose_gate" --stdin --ext .commit.md --label "$(msg @commit_prose_label)" >&2; then
-    echo "" >&2
-    die @commit_prose_hint
-  fi
-fi
-
 counted="$(harness_python "$root/.harness/lib/commit_text.py" "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')"
 case "$counted" in
   [0-9]*" "[0-9]*) ;;

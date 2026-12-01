@@ -327,6 +327,7 @@ class Smoke:
         self.expect(msg("smoke_check_all"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base],
                     reason="NONE" if self.adapters else "")
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors", "--kit-files"])
+        self.prose_registries()
         self.write("vendor/src/.gitignore", "Lib\n")
         self.write("docs/vendored.md", "# Внешние исходники\n\n[Код](../vendor/src/Lib/Main.cs), [в скобках](<../vendor/src/Lib/A B.cs>),"
                    " [от корня](vendor/src/Lib/Main.cs) и [битая](../vendor/gone/Main.cs).\n")
@@ -347,6 +348,23 @@ class Smoke:
         self.restore()
         self.change_gates()
         self.kit_weakening()
+
+    def prose_registries(self) -> None:
+        """Vale читает только реестры текста: длинное тире и буква "е" с точками в messages.env отклоняются, тот же
+        текст в документе Markdown гейт prose не проверяет. Символы подставляет код: в текстах комплекта их нет."""
+        lint = [sys.executable, ".harness/scripts/check/vale-lint.py", "--files"]
+        dash, yo = "\u2014", "\u0451"
+        registry, document = "scripts/smoke/messages.env", "docs/features/smoke-prose.md"
+        self.write(registry, f"MSG_smoke_dash='Строка {dash} с тире'\nMSG_smoke_yo='Ещ{yo} строка'\n")
+        self.write(document, f"# Проба\n\nСтрока {dash} с тире. Ещ{yo} строка.\n")
+        done = run(lint + [registry], self.repo)
+        out = done.stdout + done.stderr
+        self.check(msg("smoke_prose_registry"), done.returncode == 1 and "smoke_dash" in out and "smoke_yo" in out)
+        if done.returncode != 1:
+            print(out, flush=True)
+        self.expect(msg("smoke_prose_markdown"), lint + [document])
+        shutil.rmtree(self.repo / "scripts/smoke")
+        (self.repo / document).unlink()
 
     def change_gates(self) -> None:
         """Гейты данных запроса входят в план только с PR_NUMBER: Check в CI его не передает, прогон конвейера передает."""
