@@ -207,6 +207,7 @@ class Installer:
             names = self.handed_over(path, entry, {"servers": []}, servers)
             if names:
                 self.retire(path, entry)
+                self.report[-1] = (path, msg("state_updated"))
                 rest = target.read_text(encoding="utf-8").rstrip("\n") if target.is_file() else ""
                 tables = "\n".join(toml_table(name, unlaunched(servers[name])) for name in names)
                 if not self.dry_run:
