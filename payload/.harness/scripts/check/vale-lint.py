@@ -422,8 +422,6 @@ def main() -> int:
         return 1
 
     vale = find_vale()
-    if not vale:
-        say(msg("vale_no_binary"))
 
     if args.all or args.docs:
         candidates = [path for path in tracked_files() if args.all or live_doc(path)]
@@ -448,6 +446,8 @@ def main() -> int:
 
     alerts: list[dict] = lint_coordinates(files)
     if not vale:
+        if values or viewed:
+            say(msg("vale_no_binary"))
         return report(alerts, files)
 
     options = [SCAN_LEVEL, "--output=JSON"]

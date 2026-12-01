@@ -674,7 +674,7 @@
           "about": "ставит пакет стиля HumanizedText и гейт prose: Vale проверяет только реестры текста",
           "settings": {
             "glossaryLevel": {
-              "shape": "choice", "kind": "decision", "values": {"suggestion": "термин глоссария только подсказывает и ничего не блокирует", "warning": "термин блокирует значения реестров текста", "error": "термин блокирует значения реестров текста с уровнем замечания error"}, "default": "suggestion",
+              "shape": "choice", "kind": "decision", "values": {"suggestion": "термин глоссария только подсказывает и ничего не блокирует", "warning": "термин блокирует значения реестров текста", "error": "то же, что warning: оставлен для совместимости"}, "default": "suggestion",
               "title": "Уровень терминов глоссария"
             },
             "glossaryValueExceptions": {
