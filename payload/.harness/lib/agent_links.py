@@ -68,6 +68,17 @@ def wanted(root: Path) -> dict[Path, Path]:
     return links
 
 
+def placed(path: Path, top: Path) -> bool:
+    if not path.name.startswith(PREFIX):
+        return False
+    if path.parent == top or path.is_symlink():
+        return True
+    try:
+        return path.is_file() and os.stat(path, follow_symlinks=False).st_nlink > 1
+    except OSError:
+        return False
+
+
 def current(link: Path, target: Path) -> bool:
     return link.exists() and os.path.samefile(link, target)
 
@@ -102,8 +113,8 @@ def stale(root: Path, keep: set[Path]) -> list[Path]:
         rules = root / folder / "rules"
         for walked, folders, names in os.walk(rules) if rules.is_dir() and not rules.is_symlink() else ():
             folders[:] = [name for name in folders if not os.path.islink(os.path.join(walked, name))]
-            found += [Path(walked, name) for name in names
-                      if name.startswith(PREFIX) and name.endswith(suffix) and Path(walked, name) not in keep]
+            found += [Path(walked, name) for name in names if name.endswith(suffix)
+                      and placed(Path(walked, name), rules) and Path(walked, name) not in keep]
     return found
 
 

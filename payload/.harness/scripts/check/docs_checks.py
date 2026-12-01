@@ -610,7 +610,7 @@ def check_rules() -> list[str]:
     problems = []
     for directory in RULE_ADAPTER_DIRS:
         for path in own_files(directory):
-            link = posixpath.basename(path).startswith(agent_links.PREFIX)
+            link = agent_links.placed(Path(ROOT, path), Path(ROOT, directory))
             if path.endswith((".md", ".mdc")) and not link:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))
     for path in own_files(agent_links.RULES):

@@ -155,7 +155,7 @@ class Plan:
     def rules(self) -> None:
         for directory in ADAPTER_RULES:
             for path in own_tree(directory):
-                if path.endswith(RULE_SUFFIXES) and not posixpath.basename(path).startswith(agent_links.PREFIX):
+                if path.endswith(RULE_SUFFIXES) and not agent_links.placed(Path(ROOT, path), Path(ROOT, directory)):
                     self.place_rule(path, directory)
         for path in own_tree(agent_links.RULES):
             if path.endswith(".mdc") and path not in self.owned:
