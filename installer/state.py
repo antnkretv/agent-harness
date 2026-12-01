@@ -62,7 +62,7 @@ class Installer:
                 continue
             if handed(path, released):
                 self.report.append((path, msg("state_released")))
-            else:
+            elif not self.keep_servers(path, entry):
                 self.retire(path, entry)
         return files
 
@@ -191,10 +191,39 @@ class Installer:
         if not previous or path not in AGENT_SERVERS or not isinstance(present, dict):
             return []
         written = previous.get("servers", sorted(handed_servers()))
-        names = [name for name in written if name in handed_servers() and name not in entry["servers"]
+        names = [name for name in present if name in written and name in handed_servers() and name not in entry["servers"]
                  and isinstance(present.get(name), dict)]
         self.report += [(f"{path}: {name}", msg("state_released")) for name in names]
         return names
+
+    def keep_servers(self, path: str, entry: dict) -> bool:
+        target = self.root / path
+        if path not in AGENT_SERVERS or not target.is_file():
+            return False
+        text = target.read_text(encoding="utf-8")
+        if entry.get("role") == "block":
+            span = block_of(text, *entry_markers(path, entry))
+            servers = toml_servers(text[span[0]:span[1]]) if span else {}
+            names = self.handed_over(path, entry, {"servers": []}, servers)
+            if names:
+                self.retire(path, entry)
+                rest = target.read_text(encoding="utf-8").rstrip("\n") if target.is_file() else ""
+                tables = "\n".join(toml_table(name, unlaunched(servers[name])) for name in names)
+                if not self.dry_run:
+                    target.write_text((rest + "\n\n" if rest else "") + tables, encoding="utf-8", newline="\n")
+            return bool(names)
+        try:
+            data = json.loads(text)
+            servers = data.get("mcpServers", {})
+        except (ValueError, AttributeError):
+            return False
+        names = self.handed_over(path, entry, {"servers": []}, servers)
+        if names and not self.dry_run:
+            written = set(entry.get("servers", ["lsp"]))
+            data["mcpServers"] = {name: unlaunched(server) if name in names else server
+                                  for name, server in servers.items() if name in names or name not in written}
+            target.write_text(json_text(data, json_indent(text.encode("utf-8"))), encoding="utf-8", newline="\n")
+        return bool(names)
 
     def kept_enabled(self, path: str, lists: dict | None) -> dict | None:
         if path != CLAUDE_SETTINGS or not lists:

@@ -203,7 +203,7 @@ def unlaunched(server: dict) -> dict:
     if at is None:
         return server
     rest = args[at + 1:]
-    rest = rest[1:] if rest[:1] == ["--"] else rest
+    rest = rest[1:] if at and rest[:1] == ["--"] else rest
     command = rest[rest.index("--") + 1:] if "--" in rest else rest
     if not command:
         return server

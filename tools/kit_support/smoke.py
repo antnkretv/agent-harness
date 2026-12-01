@@ -1291,7 +1291,9 @@ class Smoke:
 
     def handover(self) -> None:
         """Каталог скилла, который прежняя версия ставила, а новая передала проекту записью released с "/": обновление
-        оставляет файлы, снимает их из исключений git, называет каталог в выводе и вписывает имя в docs.vendoredSkills."""
+        оставляет файлы, ставит их в индекс, называет каталог в выводе и вписывает имя в docs.vendoredSkills. Затем
+        конфиги агентов прежней версии, которые новая не ставит (нет стека и стендов): сервер снятого модуля mcp
+        остается проекту, сервер комплекта снимается."""
         folder, skill = ".agents/skills/smoke-pack/", ".agents/skills/smoke-pack/SKILL.md"
         older = variant(self.kit, self.work / "handover-older", following(self.kit), lambda text: text)
         (older / "payload" / skill).parent.mkdir(parents=True)
@@ -1312,6 +1314,21 @@ class Smoke:
         self.check(msg("smoke_handover"), placed and done.code == 0 and handed in done.output
                    and f"A  {skill}" in run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
                    and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"])
+        self.commit("chore: обновление комплекта")
+        context7 = {"type": "http", "url": "https://mcp.context7.com/mcp"}
+        self.write_json(".mcp.json", {"mcpServers": {"lsp": {"command": "node", "args": []}, "context7": context7}})
+        self.write(".codex/config.toml", "# harness:begin core\n[mcp_servers.context7]\nurl = \"https://mcp.context7.com/mcp\"\n"
+                   "# harness:end core\n")
+        lock = self.read_json(LOCK)
+        lock["files"][".mcp.json"] = {"role": "json", "module": "stack/dotnet", "lists": {}}
+        lock["files"][".codex/config.toml"] = {"role": "block", "block": "core", "module": "stack/dotnet", "sha256": "0", "created": True}
+        self.write_json(LOCK, lock)
+        kept = run(self.apply(newer), self.repo)
+        codex = tomllib.loads(self.read(".codex/config.toml")) if (self.repo / ".codex/config.toml").is_file() else {}
+        self.check(msg("smoke_server_kept"), kept.returncode == 0 and self.read_json(".mcp.json") == {"mcpServers": {"context7": context7}}
+                   and codex.get("mcp_servers", {}).get("context7", {}).get("url") == context7["url"]
+                   and "harness:begin" not in self.read(".codex/config.toml") and ".mcp.json: context7" in kept.stdout
+                   and ".codex/config.toml: context7" in kept.stdout)
 
     def committed(self) -> None:
         """Установка по коммиту без выпуска: lock закрепляет коммит репозитория комплекта, загрузчик собирает

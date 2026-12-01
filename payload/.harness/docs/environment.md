@@ -186,7 +186,7 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 | `ensure-repo-deps.sh` | `core` | `npm ci` при корневом `package.json`, `dotnet restore` при решении, `core.hooksPath` по модулю `githooks` в `lock.json` | lock-файлы |
 | `toolchain-env.sh` | `core` | PATH и `DOTNET_ROOT` для поставленного тулчейна; `VSTEST_ARTIFACTS_BASE_DIRECTORY` там, где нет `/run/user/<uid>` | - |
 | `ensure-toolchain-profile.sh` | `core` | подключение окружения сессии `session-env.sh` в файлах старта Bash | - |
-| `session-env.sh` | `core` | окружение сессии агента: общий тулчейн и расширение `agents.envScript`; `--export` печатает его, `--exec` запускает в нем команду | - |
+| `session-env.sh` | `core` | окружение сессии агента: общий тулчейн и расширение `agents.envScript`; `--export` печатает его | - |
 
 Раннер GitHub Actions ставит тулчейн действиями `.github/actions/setup-node` и
 `.github/actions/setup-dotnet` из тех же источников версий; Vale, shellcheck и CLI агента - теми же
