@@ -5,7 +5,7 @@
 				"hooks": [
 					{
 						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/ah.py\" hook forge-text-lint claude",
-						"statusMessage": "Проверка текста перед отправкой в GitHub (Vale)...",
+						"statusMessage": "Проверка текста перед отправкой в GitHub...",
 						"timeout": 60,
 						"type": "command"
 					}

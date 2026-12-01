@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -2654,19 +2654,15 @@
       "module": "prose/vale",
       "role": "managed"
     },
+    ".vale/styles/HumanizedText/LetterYo.yml": {
+      "module": "prose/vale",
+      "role": "managed"
+    },
     ".vale/styles/HumanizedText/Typography.yml": {
       "module": "prose/vale",
       "role": "managed"
     },
     ".vale/styles/HumanizedText/Verbosity.yml": {
-      "module": "prose/vale",
-      "role": "managed"
-    },
-    ".vale/styles/Publication/SelfReference.yml": {
-      "module": "prose/vale",
-      "role": "managed"
-    },
-    ".vale/styles/Publication/StubSection.yml": {
       "module": "prose/vale",
       "role": "managed"
     },
@@ -2894,6 +2890,11 @@
     },
     ".harness/docs/ci-cd.md": {
       "module": "core",
+      "role": "managed",
+      "render": true
+    },
+    ".harness/docs/sdd.md": {
+      "module": "sdd/speckit",
       "role": "managed",
       "render": true
     },
