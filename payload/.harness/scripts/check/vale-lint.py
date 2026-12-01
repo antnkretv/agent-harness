@@ -452,7 +452,7 @@ def main() -> int:
     broad = [] if args.docs else broad_sections()
     if broad:
         print(msg("vale_section_broad", ", ".join(f"[{section}]" for section in broad),
-                  ", ".join(("**/*" + VALUES_FORMAT, *REGISTRY_CLASSES))), file=sys.stderr)
+                  "**/*" + VALUES_FORMAT, ", ".join(REGISTRY_CLASSES)), file=sys.stderr)
         return 1
 
     vale = find_vale()
