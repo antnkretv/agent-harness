@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from .catalog import enabled, load_catalog, validate
-from .configure import followed, write_answers
+from .configure import CORE_BEFORE_MODULES, followed, settle, write_answers
 from .documents import json_text
 from .render import absent_paths, plan, remediation
 from .resources import (
@@ -72,6 +72,13 @@ def _apply(args: argparse.Namespace, root: Path) -> int:
     kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
     catalog = load_catalog()
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    if any(key.split(".")[1] not in (project.get("modules") or {}) for key in CORE_BEFORE_MODULES):
+        if args.dry_run:
+            raise Refusal(msg("apply_manifest_older", PROJECT))
+        pending, _ = settle(root)
+        if pending is not None:
+            raise Refusal(msg("apply_manifest_outdated", PROJECT, pending.id))
+        project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     problems = validate(project, root, catalog)
     if problems:
         for line in problems:
