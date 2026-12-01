@@ -294,8 +294,8 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
 
 Обратное слияние в `{{git.baseBranch}}` всегда идет PR из отдельной ветки `back-merge/vX.Y.Z` на SHA выпуска,
 никогда с head `{{git.releaseBranch}}`: площадка с автоудалением веток после мержа удалила бы
-`{{git.releaseBranch}}`. Ветку создает `release.py back-merge`; вручную ее ставят на коммит тега
-выпуска: `git push origin vX.Y.Z^{commit}:refs/heads/back-merge/vX.Y.Z`.
+`{{git.releaseBranch}}`. Ветку и PR создает
+`release.py back-merge --tag vX.Y.Z --ref <SHA коммита тега>` через API поставщика кода на SHA выпуска.
 
 Баг, найденный в release PR, чинится задачей в {{git.baseBranch}} с обычным ревью. После мержа фикса release PR
 закрывается, ветка удаляется, и релиз срезается заново.
