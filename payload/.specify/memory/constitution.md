@@ -44,7 +44,7 @@
 Язык спек и docs - **русский**. Источник архитектурных решений -
 [`docs/platform/adr/`](../../docs/platform/adr/README.md) (решение описывает действующее правило),
 разложенный по областям; ADR цитируется с областью.
-Карта SDD-артефактов - `.agents/rules/specs.md`. Базовая ветка -
+Карта SDD-артефактов - `.harness/docs/sdd.md`. Базовая ветка -
 `{{git.baseBranch}}` (ключ `git.baseBranch` манифеста).
 
 ### Раскладка дерева
@@ -78,11 +78,11 @@ ADR. Конституция держит одно правило: расшире
 ### Runtime-guidance для агентов
 
 [`AGENTS.md`](../../AGENTS.md), [`CLAUDE.md`](../../CLAUDE.md), `.harness/CONTRIBUTING.md` (git-стандарт), [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
-проекта, `.agents/rules/specs.md`.
+проекта, `.harness/docs/sdd.md`.
 
 ## Development Workflow & Quality Gates
 
-Порядок конвейера, артефакты трека, рыночная сверка и трассировка - `.agents/rules/specs.md`;
+Порядок конвейера, артефакты трека, рыночная сверка и трассировка - `.harness/docs/sdd.md`;
 git - `.harness/CONTRIBUTING.md` и [`CONTRIBUTING.md`](../../CONTRIBUTING.md) проекта.
 
 - **Constitution Check** в `plan.md` - обязательный гейт перед дизайном и после него.
