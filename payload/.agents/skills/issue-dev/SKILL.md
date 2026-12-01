@@ -273,7 +273,9 @@ trailer. Заголовок и commits используют Conventional Commits
 шаг называет `--run gates`: локально идут только гейты данных PR (`check-all.py --change`): связь с
 задачей, размер и сверка коммитов с веткой. Агент в CI до `final-gates` не доходит: у него полный прогон с
 номером PR - гейт шага `draft-pr`. Стадию `final-gates` проходят сессия агента и `pipeline-run.py run`
-без `--until`.
+без `--until`.{{#unless module:ci-check}} Проверки Check в CI в проекте нет: шаг `gates` ее не ждет и сразу называет
+`--run gates`, а полные гейты дерева разработчик запускает сам: `check-all.py --base origin/<базовая ветка>`,
+`ah.py verify` и git-хуки.{{/unless}}
 
 ### ready
 

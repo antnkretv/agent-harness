@@ -16,8 +16,8 @@ import sys
 import time
 
 from agent_hook import RELEASE_SKILL, harness_root, session_file, sessions_dir, skill_call
-from ci_common import (BASE_BRANCH, CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, failing, forge,
-                       head_checks, log_tail, moment, msg, opened_into, protected_status, release_branches,
+from ci_common import (BASE_BRANCH, CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, ci_checked,
+                       failing, forge, head_checks, log_tail, moment, msg, opened_into, protected_status, release_branches,
                        runs_finished, threads_resolved)
 from executables import executable
 from manifest import get_record, get_records, module_on, module_paths
@@ -717,6 +717,8 @@ class Flow:
         return None
 
     def verified(self, step: dict) -> Step | None:
+        if not ci_checked():
+            return self.by_actor(step)
         check = head_checks(self.head).get(check_context())
         state = getattr(check, "state", "")
         if state == "success" and getattr(check, "kind", "") == "job":
@@ -926,7 +928,7 @@ class Release:
         state = checks_state(checks, skipped)
         if state == "failure":
             return self.wait(sha, msg("gate_release_red", self.failed(checks)))
-        checked = getattr(check, "state", "") == "success" and green(checks) and not state
+        checked = (not ci_checked() or getattr(check, "state", "") == "success") and green(checks) and not state
         if checked and pull.draft:
             from pipeline_readiness import cut_of
             if not cut_of(sha, self.base):
@@ -1022,7 +1024,7 @@ def skipped(name: str) -> bool:
 
 
 def green(found: dict) -> bool:
-    return getattr(found.get(check_context()), "kind", "") == "job"
+    return not ci_checked() or getattr(found.get(check_context()), "kind", "") == "job"
 
 
 RELEASE_DONE = ("release-cut", "release-accept")
@@ -1364,9 +1366,9 @@ def confirmed(pull, head: str, local: bool) -> None:
         raise RuntimeError(msg("runtime_review_threads_are_unreadable_or_unresolved"))
     checks = head_checks(head)
     check = checks.get(check_context())
-    if getattr(check, "state", "") != "success":
+    if ci_checked() and getattr(check, "state", "") != "success":
         raise RuntimeError(msg("runtime_missing_or_unsuccessful_required_check") + check_context())
-    if getattr(check, "kind", "") != "job":
+    if ci_checked() and getattr(check, "kind", "") != "job":
         raise RuntimeError(msg("runtime_required_ci_job_is_missing_a_same_name_status_is_insufficient") + check_context())
     if checks_state(checks, lambda name: name == agent_context() or local and protected_status(name)):
         raise RuntimeError(msg("runtime_a_pr_check_is_pending_or_failed"))
