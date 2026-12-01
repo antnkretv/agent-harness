@@ -577,6 +577,13 @@ class Smoke:
         self.expect(msg("smoke_push_blank"), push, -1, reason="trailing whitespace")
         run(["git", "reset", "-q", "--hard", "HEAD~2"], self.repo)
         attributes.unlink()
+        project = self.read_json(PROJECT)
+        project["docs"]["vendoredSkills"] = [*project["docs"].get("vendoredSkills", []), "smoke-vendored"]
+        self.write_json(PROJECT, project)
+        self.write(".agents/skills/smoke-vendored/SKILL.md", "# smoke\n\n \tкод поставщика\n")
+        self.commit("chore: поставка скилла с пробелом перед табуляцией")
+        self.expect(msg("smoke_push_vendored"), push)
+        run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
 
     def unquoted_paths(self) -> None:
         """Измененный файл с кириллицей в имени гейты получают именем, а не восьмеричными кодами в кавычках.
@@ -1259,7 +1266,7 @@ class Smoke:
         done = self.init(newer)
         handed = f"{kit_msg('state_released'):<14} {folder}"
         self.check(msg("smoke_handover"), placed and done.code == 0 and handed in done.output
-                   and (self.repo / skill).is_file() and "?? .agents/" in run(["git", "status", "--porcelain"], self.repo).stdout
+                   and f"?? {skill}" in run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
                    and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"])
 
     def committed(self) -> None:

@@ -187,12 +187,6 @@ def handed(path: str, released) -> bool:
     return any(path == entry or entry.endswith("/") and path.startswith(entry) for entry in released)
 
 
-def handed_skills(root: Path | None) -> list[str]:
-    released = json.loads((kit_root() / "kit.json").read_text(encoding="utf-8")).get("released", [])
-    return [entry.split("/")[2] for entry in released
-            if root is not None and entry.startswith(SKILLS + "/") and entry.endswith("/") and (root / entry).is_dir()]
-
-
 def load_json(path: Path, missing: str) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

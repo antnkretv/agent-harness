@@ -20,6 +20,7 @@ from .catalog import (
     validate,
 )
 from .documents import json_text
+from .lock_install import record_path, recorded
 from .questions import (
     MISSING,
     PACKED,
@@ -64,8 +65,9 @@ from .resources import (
     SIDES,
     STACKS_WITH_ADAPTER,
     app_roles,
+    SKILLS,
     git,
-    handed_skills,
+    kit_root,
     load_json,
     msg,
     sha256,
@@ -471,6 +473,13 @@ def stands_of(s: Session) -> None:
 def agent_entries(s: Session) -> dict:
     return {key: s.value(f"agents.{key}", setting_parser("agents", key, meta), meta["default"])
             for key, meta in s.catalog["agents"].items()}
+
+
+def handed_skills(root: Path | None) -> list[str]:
+    placed = recorded(record_path(root)) if root is not None and (root / ".git").exists() else []
+    released = json.loads((kit_root() / "kit.json").read_text(encoding="utf-8")).get("released", [])
+    return [entry.split("/")[2] for entry in released if entry.startswith(SKILLS + "/") and entry.endswith("/")
+            and any(path.startswith(entry) and (root / path).is_file() for path in placed)]
 
 
 def docs_entries(s: Session, modules: dict) -> dict:
