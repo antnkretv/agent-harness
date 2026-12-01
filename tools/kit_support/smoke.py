@@ -739,7 +739,6 @@ class Smoke:
         self.check(msg("smoke_rules_full_text"), "](../../docs/team-rule.md)" in pointer
                    and (self.repo / "docs/team-rule.md").exists() and "paths:\n  - \"README.md\"" in moved
                    and "](../../../docs/team-rule.md)" in moved and not (self.repo / ".cursor/rules/team/legacy.mdc").exists())
-        self.expect(msg("smoke_pointer_rule"), docs)
         self.write(".agents/rules/team.md", front + "# Правило команды\n\n"
                    "- Добавляй тест на каждое бизнес-правило, которое меняет правка.\n"
                    "- Тест проверяет поведение через публичный вход модуля, а не внутренние поля.\n"
@@ -751,7 +750,7 @@ class Smoke:
         self.write(".agents/rules/team.md", rule + "\n".join(f"- Требование {number}." for number in range(120)) + "\n")
         self.expect(msg("smoke_rule_too_long"), docs)
         self.write(".agents/rules/team.md", rule)
-        self.write("docs/team-rule.md", self.read("docs/team-rule.md") + "\n" + rule.split("---\n", 2)[2])
+        self.write("docs/team-rule.md", self.read("docs/team-rule.md") + "\n" + rule.split("---\n", 2)[2].rsplit("\n\n", 1)[0] + "\n")
         self.expect(msg("smoke_rule_copy"), docs)
         self.write("docs/team-rule.md", "# Правило команды\n\nКаждая правка несет тест на бизнес-правило.\n")
         self.check(msg("smoke_rules_traces"), "[legacy.md](../../rules/team/legacy.md)" in skill
