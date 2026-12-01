@@ -1,8 +1,6 @@
 # Agents
 
-Общие правила агентов и конвейера приходят с комплектом harness: до работы прочитай целиком
-`.harness/AGENTS.md`, его ставит `python3 .harness/ah.py install`. Вход в конвейер -
-[`.harness/README.md`](.harness/README.md). Ниже - правила этого проекта.
+Правила комплекта harness - [.harness/AGENTS.md](.harness/AGENTS.md): прочитай целиком до работы.
 
 <!-- project:begin -->
 <!-- project:end -->

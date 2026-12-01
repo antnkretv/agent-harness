@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -1155,16 +1155,18 @@
       "executable": true
     },
     ".github/actions/setup-dotnet/action.yml": {
-      "module": "forge/github",
+      "module": "ci-check",
       "also": [
+        "forge/github",
         "stack/dotnet"
       ],
       "role": "managed",
       "place": "shell"
     },
     ".github/actions/setup-node/action.yml": {
-      "module": "forge/github",
+      "module": "ci-check",
       "also": [
+        "forge/github",
         "stack/node"
       ],
       "role": "managed",
@@ -1180,7 +1182,10 @@
       "place": "shell"
     },
     ".github/workflows/check.yml": {
-      "module": "forge/github",
+      "module": "ci-check",
+      "also": [
+        "forge/github"
+      ],
       "role": "managed",
       "extend": ".harness/project/ci/check/*.sh и .github/workflows/project-check.yml",
       "render": true,
@@ -1213,7 +1218,10 @@
       ]
     },
     ".github/workflows/project-check.yml": {
-      "module": "forge/github",
+      "module": "ci-check",
+      "also": [
+        "forge/github"
+      ],
       "role": "seed",
       "render": true
     },
@@ -1290,12 +1298,21 @@
       "role": "seed"
     },
     ".gitlab/ci/project-check.yml": {
-      "module": "forge/gitlab",
+      "module": "ci-check",
+      "also": [
+        "forge/gitlab"
+      ],
       "role": "seed",
       "render": true
     },
     ".gitlab/ci/events.yml": {
-      "module": "forge/gitlab",
+      "module": [
+        "review",
+        "issue-agent"
+      ],
+      "also": [
+        "forge/gitlab"
+      ],
       "role": "managed",
       "render": true,
       "place": "shell"

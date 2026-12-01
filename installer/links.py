@@ -7,7 +7,7 @@ from collections.abc import Callable
 LINK = re.compile(r"(?<!!)\[([^\]\n]+)\]\(([^)\s#]*)")
 SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 FENCE = re.compile(r"^[ \t]*(```|~~~)")
-ENTRY = ("AGENTS.md", ".harness/README.md")
+ENTRY = ("AGENTS.md", ".harness/AGENTS.md")
 
 
 def target_of(source: str, target: str) -> str | None:

@@ -73,7 +73,8 @@ from .resources import (
     slug,
 )
 
-CORE_BEFORE_MODULES = {"modules.check-text": ["docs", "text-registry", "code-comments"], "modules.test-usefulness": ON}
+CORE_BEFORE_MODULES = {"modules.check-text": ["docs", "text-registry", "code-comments"], "modules.test-usefulness": ON,
+                       "modules.ci-check": ON}
 ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::(?P<port>\d+))?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
 
 
@@ -116,10 +117,14 @@ def configured(s: Session) -> dict:
     origin = origin_parts(s.root)
     identity = identity_of(s)
     forge = forge_of(s, origin)
+    checked = s.ask(yesno("modules.ci-check", s.catalog["modules"]["ci-check"]["question"], ON)) == ON
     tracker_of(s, forge, origin)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
-    review = s.ask(Question("modules.review", "yesno", s.catalog["modules"]["review"]["question"],
-                            [option(ON, msg("option_yes")), option(OFF, msg("option_no"))], OFF, one_of([ON, OFF])))
+    if checked:
+        review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
+    else:
+        review = OFF
+        s.pick("modules.review", OFF)
     mode = "ci" if review == ON else "local"
     if "modules.review" in s.incoming:
         s.pick("modules.agents.settings.review", mode)
@@ -132,6 +137,11 @@ def configured(s: Session) -> dict:
     return {"_": [msg("project_note_1"), msg("project_note_2")], **identity,
             "docs": docs_entries(s, modules), "agents": agent_entries(s), "apps": apps, "modules": modules,
             **{key: value for key, value in own.items() if value}}
+
+
+def yesno(ident: str, text: str, default: str) -> Question:
+    return Question(ident, "yesno", text, [option(ON, msg("option_yes")), option(OFF, msg("option_no"))], default,
+                    one_of([ON, OFF]))
 
 
 def derive(s: Session, key: str, value) -> None:
@@ -374,6 +384,8 @@ def module_on(s: Session, name: str) -> bool | None:
 def extras_of(s: Session, agents: list[str], review: bool) -> list[str]:
     catalog = s.catalog["modules"]
     paths = {"core", "ci-agent", "forge", "tracker"} if module_on(s, "tracker") else {"core", "ci-agent", "forge"}
+    if module_on(s, "ci-check"):
+        paths.add("ci-check")
     for name in ("forge", "tracker"):
         entry = s.answers.get(f"modules.{name}", {})
         value = entry.get("value", entry.get("raw"))

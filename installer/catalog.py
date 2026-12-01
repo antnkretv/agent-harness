@@ -108,9 +108,9 @@ def holds(condition: str, project: dict) -> bool:
     if condition == "always":
         return True
     kind, _, value = condition.partition(":")
-    path = condition_path(kind, value)
-    if path is not None:
-        return path in enabled(project)
+    paths = [condition_path(kind, item) for item in value.split("|")]
+    if None not in paths:
+        return any(path in enabled(project) for path in paths)
     if kind == "setting":
         path, key, expected = setting_condition(value)
         return str(setting_or_default(project, path, key)) == expected

@@ -221,20 +221,29 @@ def check_installed_manifest(problems: list[str]) -> None:
 
 
 def check_gitlab_root(problems: list[str]) -> None:
-    if "forge/gitlab" not in module_paths():
+    paths = module_paths()
+    if "forge/gitlab" not in paths:
         return
     try:
         with open(os.path.join(ROOT, ".gitlab-ci.yml"), encoding="utf-8") as handle:
             text = handle.read()
     except OSError:
         return
-    for key in ROOT_KEY.findall(HARNESS_BLOCK.sub("", text)):
-        problems.append(msg("pipeline_gitlab_own_key", key))
+    import gitlab_workflow
+    events = "review" in paths or "issue-agent" in paths
+    flow = bool(gitlab_workflow.rules(gitlab_workflow.read(ROOT, gitlab_workflow.KIT_FILE) or ""))
     block = HARNESS_BLOCK.search(text)
-    for item in include_items(text[block.end():] if block else ""):
+    kit_keys = {key.strip() for key in ROOT_KEY.findall(block.group(0))} if block else set()
+    for key in ROOT_KEY.findall(HARNESS_BLOCK.sub("", text)):
+        if events:
+            problems.append(msg("pipeline_gitlab_own_key", key))
+        elif flow and key.strip() == "workflow":
+            problems.append(msg("pipeline_gitlab_own_workflow", gitlab_workflow.KIT_FILE))
+        elif key.strip() in kit_keys:
+            problems.append(msg("pipeline_gitlab_kit_key", key))
+    for item in include_items(text[block.end():] if block else "") if events else []:
         if not GITLAB_OWN_RULE.search(item):
             problems.append(msg("pipeline_gitlab_own_include", item.splitlines()[0].strip()))
-    import gitlab_workflow
     for path, kit in gitlab_workflow.missing(ROOT):
         problems.append(msg("pipeline_gitlab_workflow", path, gitlab_workflow.KIT_FILE, "; ".join(" ".join(rule.split()) for rule in kit)))
 

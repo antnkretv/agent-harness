@@ -67,7 +67,7 @@ SIDES = ("backend", "frontend")
 SOURCES = ("literal", "env", "secret")
 ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 PLACEHOLDER = re.compile(r"\{\{([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.-]+)\}\}")
-CONDITION = re.compile(r"\{\{#(if|unless) ([a-z][A-Za-z0-9_.:/=-]*)\}\}(.*?)\{\{/\1\}\}", re.S)
+CONDITION = re.compile(r"\{\{#(if|unless) ([a-z][A-Za-z0-9_.:/=|-]*)\}\}(.*?)\{\{/\1\}\}", re.S)
 LEFTOVER = re.compile(r"\{\{(?:#(?:if|unless)\b[^}]*|/(?:if|unless)|else)\}\}")
 MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s#]+)(#[^)\s]*)?\)")
 BLOCK_MARKERS = {

@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 
 from .archive import pack
@@ -25,15 +24,9 @@ from .catalog import load_catalog
 from .install import apply
 from .lifecycle import change, init, upgrade
 from .lock_install import install
-from .resources import Refusal, kit_root
+from .resources import Refusal
 from .review import providers, review
 from .verify import doctor, status, verify
-
-
-def workspace(args: argparse.Namespace) -> int:
-    script = kit_root() / "payload/.harness/scripts/pipeline/task-worktree.py"
-    command = [sys.executable, str(script), "start", "--root", args.target, "--base", args.base, "--type", "chore", "--key", args.key]
-    return subprocess.run(command, check=False).returncode
 
 
 def parser() -> argparse.ArgumentParser:
@@ -56,10 +49,6 @@ def parser() -> argparse.ArgumentParser:
     packed.add_argument("--config", required=True, help="манифест проекта или config.json с решениями")
     packed.add_argument("--out", default=".", help="каталог архива")
     packed.set_defaults(handler=pack)
-    allocated = commands.add_parser("workspace", help="выделить рабочую копию задачи до установки или обновления")
-    allocated.add_argument("--base", required=True, help="база рабочей копии: origin/<ветка>, без поставщика кода - refs/heads/<ветка>")
-    allocated.add_argument("--key", default="harness-install", help="постоянный ключ задачи установки или обновления: часть имени ветки chore/<ключ>, по умолчанию %(default)s")
-    allocated.set_defaults(handler=workspace)
     reviewed = commands.add_parser("review", help="подготовить или собрать локальный круг ревью PR первой установки доверенным архивом комплекта")
     reviewed.add_argument("--archive", required=True, help="доверенный архив комплекта .tar.gz вне проекта; его контрольную сумму берут не из PR")
     reviewed.add_argument("--sha256", required=True, help="SHA-256 всего доверенного архива, полученный вне PR")

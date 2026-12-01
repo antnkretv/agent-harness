@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path
 
 from .documents import (block_of, compose, converted, entry_markers, json_indent, json_text, kit_lists, layout, markers, merge_json,
-                        overlay_json, seeded, unwired)
+                        overlay_json, refreshed, seeded, unwired, LEGACY_PREAMBLES)
 from .render import AGENT_SERVERS, server_clashes
 from .resources import (
     PROJECT_BLOCK,
@@ -186,6 +186,13 @@ class Installer:
         content = seeded(item.path, template).encode("utf-8") if markers(item.path, PROJECT_BLOCK)[0] in template \
             else item.content
         entry = {"role": "seed", "module": item.module, "edition": sha256(content)}
+        fresh = refreshed(item.path, target.read_text(encoding="utf-8", errors="replace"), template) \
+            if item.path in LEGACY_PREAMBLES and target.is_file() else None
+        if fresh is not None:
+            self.write(item.path, fresh.encode("utf-8"), item.executable)
+            self.report.append((item.path, msg("state_seed_entry")))
+            if previous:
+                return entry
         if target.exists() and not previous and unwired(item.path, target.read_text(encoding="utf-8", errors="replace")):
             text = converted(item.path, target.read_text(encoding="utf-8"), template)
             self.write(item.path, text.encode("utf-8"), item.executable)

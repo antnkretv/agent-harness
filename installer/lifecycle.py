@@ -18,7 +18,6 @@ from .lock_install import archive_build, loader
 from .verify import status
 from .resources import ANSWERS, LOADER, LOCK, PROJECT, Refusal, git, hidden, kit_root, kit_tree, load_json, msg, read_lock, relocated, repository, say, sha256, slug
 
-TASK_WORKTREE = ".harness/scripts/pipeline/task-worktree.py"
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
 UPGRADE_KEY = "harness-update"
 
@@ -80,8 +79,15 @@ def upgrade(args: argparse.Namespace) -> int:
 
 def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Path) -> int:
     sha, shipped, tree = archive_build(archive)
-    previous, version = label(installed), label(shipped)
-    if tree == read_lock(root)["kit"].get("tree"):
+    version = label(shipped)
+    work, branch, base = root, "", ""
+    if not args.no_pr:
+        base = args.base or load_json(root / PROJECT, msg("no_project", root / PROJECT)).get("git", {}).get("baseBranch", "develop")
+        branch = "chore/" + re.sub(r"-+", "-", f"{UPGRADE_KEY}-{slug(version)}").strip("-")
+        if git(root, "branch", "--show-current", check=False) == branch:
+            installed = based(root, base) or installed
+    previous = label(installed)
+    if tree == installed.get("tree"):
         say("upgrade_current", previous, tree[:12])
         return 0
     ah = loader()
@@ -89,16 +95,10 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     if not ah.genuine(home, tree):
         ah.unpacked(archive, home, tree)
     new = [sys.executable, "-B", str(home / "ah.py")]
-    work, branch, base = root, "", ""
-    if not (root / TASK_WORKTREE).is_file():
+    if branch:
+        switched(root, base, branch)
+    if not (root / UPGRADE_CHANGE).is_file():
         run("ah.py install", [sys.executable, str(root / LOADER), "install"], root)
-    if not args.no_pr:
-        base = args.base or load_json(root / PROJECT, msg("no_project", root / PROJECT)).get("git", {}).get("baseBranch", "develop")
-        started = run("task-worktree.py start", [sys.executable, str(root / TASK_WORKTREE), "start", "--root", str(root),
-                                                 "--base", f"origin/{base}", "--type", "chore", "--key",
-                                                 re.sub(r"-+", "-", f"{UPGRADE_KEY}-{slug(version)}").strip("-")], root)
-        found = json.loads(started.stdout)
-        work, branch = Path(found["path"]), found["branch"]
     if read_lock(work)["kit"].get("tree") != tree:
         say("upgrade_overwrites")
         overwritten(work)
@@ -124,8 +124,33 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     opened = run("kit-upgrade.py", [sys.executable, str(work / UPGRADE_CHANGE), "--head", branch, "--base", base,
                                     "--title", title, "--previous", previous, "--version", version, "--sha", sha,
                                     "--files", str(len(files))], work)
-    say("upgrade_opened", opened.stdout.strip(), work)
+    say("upgrade_opened", opened.stdout.strip(), branch)
     return 0
+
+
+def based(root: Path, base: str) -> dict:
+    shown = git(root, "show", f"origin/{base}:{LOCK}", check=False)
+    try:
+        return json.loads(shown).get("kit", {}) if shown else {}
+    except ValueError:
+        return {}
+
+
+def switched(root: Path, base: str, branch: str) -> None:
+    if git(root, "branch", "--show-current", check=False) == branch:
+        return
+    if git(root, "status", "--porcelain", "--untracked-files=normal", check=False):
+        raise Refusal(msg("upgrade_dirty", root, branch))
+    run("git fetch", ["git", "fetch", "-q", "origin", base], root)
+    git(root, "fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}", check=False)
+    if git(root, "rev-parse", "-q", "--verify", f"refs/heads/{branch}", check=False):
+        run("git switch", ["git", "switch", "-q", branch], root)
+        if git(root, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}", check=False):
+            run("git merge", ["git", "merge", "-q", "--ff-only", f"origin/{branch}"], root)
+    elif git(root, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}", check=False):
+        run("git switch", ["git", "switch", "-q", "-c", branch, "--track", f"origin/{branch}"], root)
+    else:
+        run("git switch", ["git", "switch", "-q", "-c", branch, f"origin/{base}"], root)
 
 
 def own_kit() -> dict:
