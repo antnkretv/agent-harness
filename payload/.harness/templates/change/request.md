@@ -46,7 +46,7 @@
 ## Чеклист
 <!-- pick: all -->
 
-- [ ] {{#if setting:agents.findings=same-pr}}Находки по пути починены здесь и перечислены в разделе "Находки"{{else}}Находки разобраны по политике `agents.findings`, дефекты PR починены в нем{{/if}} - `.agents/rules/scope-findings.md`
+- [ ] {{#if setting:agents.findings=same-pr}}Находки по пути починены здесь и перечислены в разделе "Находки"{{else}}Находки разобраны по политике `agents.findings`, дефекты PR починены в нем{{/if}} - `.harness/CONTRIBUTING.md` §10
 - [ ] Для каждой сущности определен свой SoT - `.harness/CONTRIBUTING.md` §13, SoT
 - [ ] Код соответствует принципам DRY и KISS - `.harness/CONTRIBUTING.md` §13, DRY и KISS <!-- when: feat fix refactor chore -->
 - [ ] Новые запросы к данным сверены с запросами модуля - `.harness/review/requirements.md` <!-- when: feat fix refactor -->

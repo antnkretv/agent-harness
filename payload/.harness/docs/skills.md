@@ -14,7 +14,7 @@
 
 ### Spec Kit
 
-Поставка - `specify init --here --integration claude --script sh` на теге первоисточника из `tools/vendor.json` репозитория комплекта, тела скиллов и скрипты - как в рендере. Конвейер и два трека - [`.agents/rules/specs.md`](../../.agents/rules/specs.md). Надстройку `speckit-market` (рыночная сверка перед `clarify`) пишет комплект, а не Spec Kit: она перечислена ниже среди скиллов методологии. Свое комплект держит отдельно от поставки: шаблоны `plan`, `spec` и `tasks` - переопределения в `.specify/templates/overrides/`, которые Spec Kit ставит выше поставочных, а конфигурация установки - нумерация треков по времени в `.specify/init-options.json`, шаг `clarify` в `.specify/workflows/speckit/workflow.yml` и `feature.json` в git (строка `.specify/.gitignore`).
+Поставка - `specify init --here --integration claude --script sh` на теге первоисточника из `tools/vendor.json` репозитория комплекта, тела скиллов и скрипты - как в рендере. Конвейер и два трека - [`.harness/docs/sdd.md`](sdd.md). Надстройка `speckit-market` (рыночная сверка перед `clarify`) вендорной не является и перечислена ниже среди скиллов методологии. Свое комплект держит отдельно от поставки: шаблоны `plan`, `spec` и `tasks` - переопределения в `.specify/templates/overrides/`, которые Spec Kit ставит выше поставочных, а конфигурация установки - нумерация треков по времени в `.specify/init-options.json`, шаг `clarify` в `.specify/workflows/speckit/workflow.yml` и `feature.json` в git (строка `.specify/.gitignore`).
 
 | Скилл | Когда опираться |
 | --- | --- |
@@ -89,5 +89,5 @@
 {{#if module:release/tag-flow}}| [release](../../.agents/skills/release/SKILL.md) | Выпуск релиза по просьбе человека: срез, Ready, ожидание выката, итог и правка сбоя |
 {{/if}}| [speckit-market](../../.agents/skills/speckit-market/SKILL.md) | Рыночная сверка спеки перед `clarify`: что рынок умеет по этой функции, чем заказ расходится с практикой, какие вопросы задать |
 | [log-inventory](../../.agents/skills/log-inventory/SKILL.md) | Инвентаризация реестров сообщений: журналы, ошибки, словари интерфейса и `messages.env` - выгрузка, разбор по группам необходимости и уровню, удаление шума |
-| [docs-text](../../.agents/skills/docs-text/SKILL.md) | Правила письма docs / комментарии / сообщения; механический слой - Vale (`HumanizedText`, [`.vale.ini`](../../.vale.ini)), гейт - [`vale-lint.py`](../scripts/check/vale-lint.py). Скиллы, `.specify/` и `specs/` под правила не попадают - это машинный текст |
-| [code-docs](../../.agents/skills/code-docs/SKILL.md) | XML-doc, JSDoc и TSDoc: контракт, границы и условия результата по коду; механический слой - гейт [`check-comments.py`](../scripts/check/check-comments.py) и Vale |
+| [docs-text](../../.agents/skills/docs-text/SKILL.md) | Правила письма docs / комментарии / сообщения; механический слой реестров текста - Vale (`HumanizedText`, [`.vale.ini`](../../.vale.ini)), гейт - [`vale-lint.py`](../scripts/check/vale-lint.py); документы, коммиты и публикации Vale не читает. Скиллы, `.specify/` и `specs/` под правила не попадают - это машинный текст |
+| [code-docs](../../.agents/skills/code-docs/SKILL.md) | XML-doc, JSDoc и TSDoc: контракт, границы и условия результата по коду; механический слой - гейт [`check-comments.py`](../scripts/check/check-comments.py) |

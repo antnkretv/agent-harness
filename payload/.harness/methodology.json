@@ -44,7 +44,6 @@
       "inputs": [
         ".vale.ini",
         ".vale/",
-        ".harness/scripts/check/comment_scan.py",
         ".harness/scripts/text/code_text.py",
         ".harness/scripts/text/text_primitives.py",
         ".harness/scripts/ci_common.py",
@@ -91,7 +90,7 @@
       "id": "requirements-registry",
       "enabled": true,
       "title": "Запись реестра требований открыта, когда правится ее свидетельство",
-      "doc": ".agents/rules/specs.md#трассируемость-fr-nnn",
+      "doc": ".harness/docs/sdd.md#трассируемость-fr-nnn",
       "gate": ".harness/scripts/check/check-requirements-registry.py"
     },
     {
@@ -141,7 +140,7 @@
       "module": "sdd/speckit",
       "enabled": true,
       "title": "Конвейер Spec Kit",
-      "doc": ".agents/rules/specs.md",
+      "doc": ".harness/docs/sdd.md",
       "gate": null
     },
     {
@@ -585,7 +584,7 @@
       ],
       "_proseExcept": [
         "Шаблон публикуемого текста - часть кода публикатора: PR из одних шаблонов",
-        "проходы кода и архитектуры не снимает. Vale проверяет его как текст."
+        "проходы кода и архитектуры не снимает."
       ],
       "proseExcept": [
         ".harness/templates/"
@@ -693,7 +692,7 @@
               "id": "accepted-advice",
               "title": "Принятый совет исправлен этим же PR",
               "check": "pull_request_read:get_review_comments",
-              "doc": ".agents/rules/scope-findings.md"
+              "doc": ".harness/CONTRIBUTING.md#10-находки-по-пути"
             }
           ]
         },
@@ -947,7 +946,7 @@
       }
     },
     "findings": {
-      "doc": ".agents/rules/scope-findings.md",
+      "doc": ".harness/CONTRIBUTING.md#10-находки-по-пути",
       "waiver": "Отложено по просьбе:",
       "defer": [
         "не чинилось",

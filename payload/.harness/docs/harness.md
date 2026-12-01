@@ -40,7 +40,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | --- | --- | --- |
 | правила агентов | `AGENTS.md`, `.agents/skills/`, `.agents/rules/`; адаптеры `CLAUDE.md`, `.claude/`, `.codex/`, `.cursor/` | ядро; адаптеры - `agents` |
 | процесс | `CONTRIBUTING.md`, `REVIEW.md`, `docs/platform/` | ядро |
-| SDD | [правило SDD](../../.agents/rules/specs.md), `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
+| SDD | [delivery/sdd](sdd.md), правило агентов `.agents/rules/specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
 | манифесты | `.harness/project/manifest.json`, `methodology.json`, `pipelines.json` | ядро |
 | гейты дерева | `.harness/scripts/` | ядро; гейт технологии или поставщика - модуль этой технологии |
 | git-хуки | `.githooks/` | `githooks` |
@@ -327,7 +327,7 @@ python3 .harness/ah.py change                                                   
 8. отрицательные пробы: каждый гейт обязан отказать на заведомо плохом входе - сообщение коммита,
    голый номер ADR, PR без связи с задачей, текст сверх предела слов, комментарий-история, когда
    проект задал `docs.comments` и его слова истории ловят текст пробы, и, если установлен Vale,
-   публикация против правил стиля `Publication`.
+   значение `messages.env` с длинным тире.
 
 В CI файлы комплекта сверяет с `lock.json` гейт `harness-files`, остальное дерево Check проверяет
 гейтами реестра ([ci-cd](ci-cd.md#гейт-проекта)).
