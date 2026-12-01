@@ -10,7 +10,7 @@ runs:
         echo "dir=$(dirname "$solution")" >> "$GITHUB_OUTPUT"
         "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/dotnet_sdk.py "$solution" >> "$GITHUB_OUTPUT"
 
-    - uses: actions/setup-dotnet@v5
+    - uses: actions/setup-dotnet@v6
       with:
         dotnet-version: ${{ steps.solution.outputs.version }}
 

@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -176,7 +176,7 @@
       "name": "csharpier",
       "need": "required",
       "module": "stack/dotnet",
-      "pinned": "1.3.0",
+      "pinned": "1.4.2",
       "pinFile": ".config/dotnet-tools.json",
       "pinPattern": "\"csharpier\": \\{\\s*\"version\": \"([0-9.]+)\"",
       "purpose": "форматтер C#: хук очистки кода перед коммитом, гейт dotnet-format и расширения редакторов"
