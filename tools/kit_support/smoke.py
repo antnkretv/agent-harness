@@ -720,6 +720,11 @@ class Smoke:
                    ".cursor/skills/team-skill/**\nalwaysApply: false\nowner:\n  team: smoke  # владелец\n---\n\n"
                    "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6
                    + "Тесты - по [правилу команды](../../../docs/team-rule.md).\n")
+        (self.repo / ".cursor/rules/team").mkdir(parents=True, exist_ok=True)
+        (self.repo / ".cursor/rules/team/windows.mdc").write_bytes(
+            "---\r\ndescription: smoke\r\nglobs: README.md\r\nalwaysApply: false\r\n---\r\n\r\n# Windows\r\n".encode())
+        self.write(".claude/rules/team/flow.md", "---\npaths: [\"README.md\", \"docs/**\"]\n---\n\n# Поток\n")
+        self.write(".cursor/rules/team/plain.mdc", "---\ndescription: smoke\nalwaysApply: false\n---\n\n# Без матчеров\n")
         self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n"
                    "# smoke\n\nПравило - [legacy.mdc](../../rules/team/legacy.mdc), путь `.cursor/rules/team/legacy.mdc`,"
                    " имя legacy.mdc, скиллы в `.cursor/skills`.\n")
@@ -727,7 +732,10 @@ class Smoke:
         script = [sys.executable, ".harness/scripts/agent/agent-rules.py"]
         self.expect(msg("smoke_rules_dry_run"), script + ["--dry-run"], reason=".agents/rules/team/legacy.md")
         self.check(msg("smoke_rules_dry_run_kept"), (self.repo / ".cursor/rules/team/legacy.mdc").is_file())
-        self.expect(msg("smoke_rules_moved"), script, reason=".agents/rules/team/legacy.md")
+        self.expect(msg("smoke_rules_moved"), script, reason=".agents/rules/team/plain.md: ")
+        windows = (self.repo / ".agents/rules/team/windows.md").read_bytes()
+        self.check(msg("smoke_rules_front_kept"), windows.count(b"---\r\n") == 2 and b'  - "README.md"\r\n' in windows
+                   and '  - "docs/**"\n' in self.read(".agents/rules/team/flow.md"))
         self.check(msg("smoke_rules_manifest"), self.read_json(PROJECT)["rules"]["own"][0]["doc"] == "docs/team-rule.md")
         pointer = self.read(".agents/rules/team.md")
         moved = self.read(".agents/rules/team/legacy.md")

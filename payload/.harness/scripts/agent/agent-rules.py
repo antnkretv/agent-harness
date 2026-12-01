@@ -98,8 +98,7 @@ def chunks(text: str) -> dict[str, list[str]]:
 
 
 def scalar(value: str) -> str:
-    plain = value and not re.search(r":\s|\s#|^[-?:,\[\]{}#&*!|>'\"%@`]", value)
-    return value if plain else '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def unquoted(value: str) -> str:
@@ -111,7 +110,8 @@ def patterns(value: object) -> list[str]:
     items = value if isinstance(value, list) else [value] if value else []
     found = []
     for item in items:
-        found += split_globs(str(item))
+        item = str(item).strip()
+        found += split_globs(item[1:-1] if item.startswith("[") and item.endswith("]") else item)
     return found
 
 
@@ -372,7 +372,7 @@ def compose(plan: Plan) -> dict[str, str]:
         markdown = path.endswith((".md", ".mdc"))
         text = rewrite_links(original, path, final, plan) if markdown else original
         rule = markdown and final.startswith(agent_links.RULES + "/")
-        crlf = rule and "\r\n" in text
+        crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
         if rule:
             text = text.removeprefix("\ufeff").replace("\r\n", "\n")
             keys, _, body = front_matter(text)
@@ -390,6 +390,8 @@ def compose(plan: Plan) -> dict[str, str]:
                 text = text[:len(text) - len(front_matter(text)[2])] + body
             if crlf:
                 text = text.replace("\n", "\r\n")
+            if bom and path == final:
+                text = "\ufeff" + text
         else:
             text = mentions(text)
         if text != original or final != path:
