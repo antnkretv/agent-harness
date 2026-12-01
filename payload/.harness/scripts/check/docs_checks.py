@@ -7,6 +7,7 @@ import posixpath
 import re
 import subprocess
 import sys
+from pathlib import Path
 from urllib.parse import unquote
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -583,7 +584,7 @@ def pointer_sources(relative: str) -> list[str]:
     if len(own) >= POINTER_WORDS:
         return []
     return sorted(path for path in {resolved for _, resolved, _ in resolved_links(relative)}
-                  if path.endswith(".md") and posixpath.dirname(path) != agent_links.RULES)
+                  if path.endswith(".md") and not path.startswith(agent_links.RULES + "/"))
 
 
 def linked(path: str) -> bool:
@@ -609,19 +610,13 @@ def check_rules() -> list[str]:
     problems = []
     for directory in RULE_ADAPTER_DIRS:
         for path in own_files(directory):
-            link = posixpath.dirname(path) == directory and posixpath.basename(path).startswith(agent_links.PREFIX)
+            link = agent_links.placed(Path(ROOT, path), Path(ROOT, directory))
             if path.endswith((".md", ".mdc")) and not link:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))
     for path in own_files(agent_links.RULES):
         if path.endswith(".mdc"):
             problems.append(msg("docs_rule_cursor_format", path, agent_links.RULES))
-        elif posixpath.dirname(path) != agent_links.RULES and path.endswith(".md"):
-            problems.append(msg("docs_rule_nested", path, agent_links.RULES))
-    root = os.path.join(ROOT, agent_links.RULES)
-    for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
-        path = f"{agent_links.RULES}/{name}"
-        if not name.endswith(".md") or not os.path.isfile(os.path.join(ROOT, path)):
-            continue
+    for path in rule_paths():
         matchers = rule_matchers(path)
         if not all(matchers.values()):
             problems.append(msg("docs_rule_no_matcher", path, ", ".join(MATCHER_KEYS)))
@@ -677,11 +672,12 @@ def document_text(path: str) -> str:
         return handle.read()
 
 
+def rule_paths() -> list[str]:
+    return [path.relative_to(ROOT).as_posix() for path in agent_links.rule_files(Path(ROOT))]
+
+
 def rule_copies() -> list[str]:
-    root = os.path.join(ROOT, agent_links.RULES)
-    names = sorted(name for name in os.listdir(root) if name.endswith(".md")
-                   and os.path.isfile(os.path.join(root, name))) if os.path.isdir(root) else []
-    rules_text = {f"{agent_links.RULES}/{name}": shingles(rule_body(f"{agent_links.RULES}/{name}")) for name in names}
+    rules_text = {path: shingles(rule_body(path)) for path in rule_paths()}
     rules_text = {path: found for path, found in rules_text.items() if found}
     if not rules_text:
         return []

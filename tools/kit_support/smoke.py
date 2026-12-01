@@ -666,11 +666,14 @@ class Smoke:
         self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nalwaysApply: true\n---\n\n# smoke\n")
         self.expect(msg("smoke_nested_rule"), docs, -1, reason=".cursor/rules/team/legacy.mdc")
         self.restore()
+        self.write(".cursor/rules/team/harness-own.mdc", "---\ndescription: smoke\nalwaysApply: true\n---\n\n# smoke\n")
+        run([sys.executable, ".harness/lib/agent_links.py", "."], self.repo)
+        self.check(msg("smoke_nested_rule_kept"), (self.repo / ".cursor/rules/team/harness-own.mdc").is_file())
+        self.expect(msg("smoke_nested_rule_prefixed"), docs, -1, reason=".cursor/rules/team/harness-own.mdc")
+        (self.repo / ".cursor/rules/team/harness-own.mdc").unlink()
+        self.restore()
         self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n# smoke\n")
         self.expect(msg("smoke_foreign_skill"), docs, -1, reason=".cursor/skills/team-skill/SKILL.md")
-        self.restore()
-        self.write(".agents/rules/team/legacy.md", "# smoke\n")
-        self.expect(msg("smoke_nested_agents_rule"), docs, -1, reason=".agents/rules/team/legacy.md")
         self.restore()
         self.write(".agents/rules/legacy.mdc", "# smoke\n")
         self.expect(msg("smoke_cursor_agents_rule"), docs, -1, reason=".agents/rules/legacy.mdc")
@@ -695,7 +698,7 @@ class Smoke:
         self.restore()
 
     def rules_moved(self, docs: list[str]) -> None:
-        """Правило из одной ссылки, длинное правило и копия документа - отказ; правило Cursor из подкаталога переносится."""
+        """Правило из одной ссылки, длинное правило и копия документа - отказ; правило Cursor из подкаталога переносится в тот же подкаталог."""
         front = "---\ndescription: smoke\nglobs: \"**/*\"\nalwaysApply: true\npaths:\n  - \"**/*\"\n---\n\n"
         self.write("docs/team-rule.md", "# Правило команды\n\nКаждая правка несет тест на бизнес-правило.\n")
         self.write(".agents/rules/team.md", front + "# Правило команды\n\nПрочитай и соблюдай [правило](../../docs/team-rule.md).\n")
@@ -713,16 +716,20 @@ class Smoke:
                    " имя legacy.mdc, скиллы в `.cursor/skills`.\n")
         self.commit("docs: правило и скилл в каталогах Cursor")
         script = [sys.executable, ".harness/scripts/agent/agent-rules.py"]
-        self.expect(msg("smoke_rules_dry_run"), script + ["--dry-run"], reason=".agents/rules/legacy.md")
+        self.expect(msg("smoke_rules_dry_run"), script + ["--dry-run"], reason=".agents/rules/team/legacy.md")
         self.check(msg("smoke_rules_dry_run_kept"), (self.repo / ".cursor/rules/team/legacy.mdc").is_file())
-        self.expect(msg("smoke_rules_moved"), script, reason=".agents/rules/legacy.md")
+        self.expect(msg("smoke_rules_moved"), script, reason=".agents/rules/team/legacy.md")
         self.check(msg("smoke_rules_manifest"), self.read_json(PROJECT)["rules"]["own"][0]["doc"] == "docs/team-rule.md")
         pointer = self.read(".agents/rules/team.md")
-        moved = self.read(".agents/rules/legacy.md")
+        moved = self.read(".agents/rules/team/legacy.md")
+        self.check(msg("smoke_rules_nested_links"), all(
+            (self.repo / link).is_symlink() and (self.repo / link).resolve() == (self.repo / ".agents/rules/team/legacy.md").resolve()
+            and run(["git", "check-ignore", "-q", link], self.repo).returncode == 0
+            for link in (".claude/rules/team/harness-legacy.md", ".cursor/rules/team/harness-legacy.mdc")))
         skill = self.read(".agents/skills/team-skill/SKILL.md")
         self.check(msg("smoke_rules_full_text"), "](../../docs/team-rule.md)" in pointer
                    and (self.repo / "docs/team-rule.md").exists() and "paths:\n  - \"README.md\"" in moved
-                   and "](../../docs/team-rule.md)" in moved and not (self.repo / ".cursor/rules/team").exists())
+                   and "](../../../docs/team-rule.md)" in moved and not (self.repo / ".cursor/rules/team/legacy.mdc").exists())
         self.expect(msg("smoke_pointer_rule"), docs, -1, reason=".agents/rules/team.md")
         self.write(".agents/rules/team.md", front + "# Правило команды\n\n"
                    "- Добавляй тест на каждое бизнес-правило, которое меняет правка.\n"
@@ -738,10 +745,10 @@ class Smoke:
         self.write("docs/team-rule.md", self.read("docs/team-rule.md") + "\n" + rule.split("---\n", 2)[2])
         self.expect(msg("smoke_rule_copy"), docs, -1, reason="docs/team-rule.md")
         self.write("docs/team-rule.md", "# Правило команды\n\nКаждая правка несет тест на бизнес-правило.\n")
-        self.check(msg("smoke_rules_traces"), "[legacy.md](../../rules/legacy.md)" in skill
-                   and "`.agents/rules/legacy.md`" in skill and "имя legacy.md," in skill and "`.agents/skills`" in skill
+        self.check(msg("smoke_rules_traces"), "[legacy.md](../../rules/team/legacy.md)" in skill
+                   and "`.agents/rules/team/legacy.md`" in skill and "имя legacy.md," in skill and "`.agents/skills`" in skill
                    and "legacy.mdc" not in skill and ".cursor/" not in moved
-                   and '  - "**/legacy*.mdc"' not in moved and '  - ".agents/rules/legacy.md"' in moved
+                   and '  - "**/legacy*.mdc"' not in moved and '  - ".agents/rules/team/legacy.md"' in moved
                    and '  - ".agents/skills/team-skill/**"' in moved)
         self.expect(msg("smoke_rules_moved_check"), docs)
         self.expect(msg("smoke_apply_again"), self.apply())
@@ -756,7 +763,7 @@ class Smoke:
         self.write(".agents/skills/team-skill/SKILL.md", skill.replace("[legacy.md]", "[legacy.mdc]"))
         self.expect(msg("smoke_link_text_other"), docs, -1, reason="[legacy.mdc]")
         self.restore()
-        self.write(".agents/rules/legacy.md", moved.replace('".agents/skills/team-skill/**"', '".cursor/skills/team-skill/**"'))
+        self.write(".agents/rules/team/legacy.md", moved.replace('".agents/skills/team-skill/**"', '".cursor/skills/team-skill/**"'))
         self.expect(msg("smoke_rule_dead_matcher"), docs, -1, reason=".cursor/skills/team-skill/**")
         self.restore()
 
