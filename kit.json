@@ -320,6 +320,7 @@
         "skills/dotnet-docs"
       ],
       "allow": [
+        "README.md",
         "payload/.harness/docs/skills.md"
       ],
       "scope": "kit"
@@ -357,6 +358,9 @@
       "modules": [
         "notifications/slack",
         "skills/grafana"
+      ],
+      "allow": [
+        "README.md"
       ],
       "scope": "kit"
     }
