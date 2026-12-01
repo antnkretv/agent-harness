@@ -66,7 +66,7 @@ flowchart LR
     subgraph repo["В git проекта"]
         project[".harness/project/<br>манифест и ответы"]
         lock[".harness/state/lock.json<br>версия комплекта"]
-        loader[".harness/ah.py,<br>.harness/hooks/python.cmd"]
+        loader["загрузчик .harness/ah.py,<br>.harness/hooks/python.cmd"]
         entry["AGENTS.md, CLAUDE.md"]
         config["настройки агентов и CI"]
         own[".agents/<br>правила и скиллы проекта"]
