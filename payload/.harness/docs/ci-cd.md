@@ -8,11 +8,11 @@
 
 | Конвейер | Модуль | Триггер | Что делает |
 | --- | --- | --- | --- |
-| [`check.yml`](../../.github/workflows/check.yml) | `forge/github` | pull request | ставит toolchain из манифеста, идет шагами фазы проекта и зовет [гейт проекта](#гейт-проекта) |
-| [`harness.yml`](../../.gitlab/ci/harness.yml), задача `harness-check` | `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*`, идет шагами фазы проекта и зовет [гейт проекта](#гейт-проекта) |
-| [`events.yml`](../../.gitlab/ci/events.yml), задача `harness-event` | `forge/gitlab` | вебхук событий MR и комментариев: конвейер источника `trigger` | [событие GitLab](#события-gitlab) поднимает конвейер круга ревью или агента задач |
-| [`project-check.yml`](../../.github/workflows/project-check.yml) | `forge/github` | задание `project` файла `check.yml` | свои задания Check проекта, которым не нужна рабочая копия гейтов; файл принадлежит проекту ([расширения проекта](harness.md#расширения-проекта)) |
-| [`project-check.yml`](../../.gitlab/ci/project-check.yml) | `forge/gitlab` | `include` из `.gitlab-ci.yml` | свои задачи Check проекта от шаблона `.project-check`; файл принадлежит проекту |
+| [`check.yml`](../../.github/workflows/check.yml) | `ci-check` с `forge/github` | pull request | ставит toolchain из манифеста, идет шагами фазы проекта и зовет [гейт проекта](#гейт-проекта) |
+| [`harness.yml`](../../.gitlab/ci/harness.yml), задача `harness-check` | `ci-check` с `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*`, идет шагами фазы проекта и зовет [гейт проекта](#гейт-проекта) |
+| [`events.yml`](../../.gitlab/ci/events.yml), задача `harness-event` | `review` или `issue-agent` с `forge/gitlab` | вебхук событий MR и комментариев: конвейер источника `trigger` | [событие GitLab](#события-gitlab) поднимает конвейер круга ревью или агента задач |
+| [`project-check.yml`](../../.github/workflows/project-check.yml) | `ci-check` с `forge/github` | задание `project` файла `check.yml` | свои задания Check проекта, которым не нужна рабочая копия гейтов; файл принадлежит проекту ([расширения проекта](harness.md#расширения-проекта)) |
+| [`project-check.yml`](../../.gitlab/ci/project-check.yml) | `ci-check` с `forge/gitlab` | `include` из `.gitlab-ci.yml` | свои задачи Check проекта от шаблона `.project-check`; файл принадлежит проекту |
 | [`code-review.yml`](../../.github/workflows/code-review.yml) | `review` | метка `processes.review.label` на PR | [круг ревью](#проходы-ревью), вердикт статусом `review/<проход>`, страж `verdict-guard` |
 | [`review-inputs.yml`](../../.github/workflows/review-inputs.yml) | `review` | построчный комментарий и ревью PR | сигнал без прав: его завершение запускает `code-review` с доверенной ветки ([инвалидация](#проходы-ревью)) |
 | [`review.yml`](../../.gitlab/ci/review.yml), задача `harness-review` | `review` | конвейер с `HARNESS_REVIEW=<iid>` | дочерний конвейер круга `review-round.yml`; круги одного MR идут по одному |
@@ -396,8 +396,11 @@ Comments) на адрес триггера конвейера
 
 Конвейеры событий и работ комплекта несут переменную `HARNESS_PIPELINE`: конвейеры API ставит
 `start_pipeline`, конвейеры вебхука - адрес триггера. Свои задания и `workflow` проекта лежат в файлах `include` с правилом
-`if: $HARNESS_PIPELINE == null` и в эти конвейеры не попадают. С модулем `forge/gitlab` `check-pipeline.py` отклоняет в
-`.gitlab-ci.yml` любой ключ вне блока комплекта и `include` проекта без этого правила. Элементы проекта
+`if: $HARNESS_PIPELINE == null` и в эти конвейеры не попадают. Конвейеры событий и работ есть только с
+модулем `review` или `issue-agent`: с ними `check-pipeline.py` отклоняет в `.gitlab-ci.yml` любой ключ вне блока
+комплекта и `include` проекта без этого правила, а задание событий `harness-event` ставит
+[`events.yml`](../../.gitlab/ci/events.yml). Без них проект держит свои задания где угодно, и
+`check-pipeline.py` отклоняет вне блока только ключ `workflow`, когда `workflow` есть у комплекта. Элементы проекта
 продолжают список `include` после блока комплекта:
 
 ```yaml
@@ -406,7 +409,8 @@ Comments) на адрес триггера конвейера
       - if: $HARNESS_PIPELINE == null
 ```
 
-`workflow` комплекта в `harness.yml` ведет конвейер с `HARNESS_PIPELINE` и ручной релиз с `HARNESS_RELEASE` с
+`workflow` комплекта в `harness.yml` ставится только с модулем `review`, `issue-agent`, `release` или `tracker`: он ведет
+конвейер с `HARNESS_PIPELINE`, ручной релиз с `HARNESS_RELEASE` и push в базовую ветку для закрытия задач с
 `auto_cancel: on_new_commit: none`: работа комплекта ждет группу ресурса или раннер, неначатое задание
 GitLab считает прерываемым, и без правила новый коммит снимал бы ожидающий конвейер. Дочерние конвейеры
 круга и ручного релиза несут такой же свой `workflow`: правило родителя на них не распространяется; у

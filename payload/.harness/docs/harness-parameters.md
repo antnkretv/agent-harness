@@ -235,8 +235,8 @@ C# - .NET SDK проекта.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `forge/github` | GitHub и GitHub Actions: `check.yml`, действия тулчейна, шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py` |
-| `forge/gitlab` | GitLab и GitLab CI/CD: задача `harness-check` в `.gitlab/ci/harness.yml`, задача событий `harness-event` в `.gitlab/ci/events.yml`, блок `include` в `.gitlab-ci.yml`, шаблон MR, адаптер `gitlab_adapter.py` |
+| `forge/github` | GitHub и GitHub Actions: шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py`; `check.yml` и действия тулчейна - с модулем `ci-check` |
+| `forge/gitlab` | GitLab и GitLab CI/CD: шаблоны заданий комплекта `.harness-install` и `.harness-toolchain` в `.gitlab/ci/harness.yml`, блок `include` в `.gitlab-ci.yml`, шаблон MR, адаптер `gitlab_adapter.py`; задача `harness-check` - с модулем `ci-check`, задача событий `harness-event` в `.gitlab/ci/events.yml` - с модулем `review` или `issue-agent` |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -251,6 +251,16 @@ C# - .NET SDK проекта.
 задач; без нее эти операции отказывают. Check (`harness-check`) секретов не требует. Образ задачи `harness-check` задает переменная
 `HARNESS_CI_IMAGE` из `.gitlab/ci/harness.yml`; проект со своим списком `stages` держит в нем
 стадию `test`, с модулем `release` - и стадию `deploy`.
+
+### `ci-check`
+
+Проверка Check в CI на каждом запросе; требует `forge`, вопрос установщика "Проверка в CI?", по умолчанию
+включен. Модуль ставит `check.yml` с действиями тулчейна и заготовкой `project-check.yml` у GitHub, задачу
+`harness-check` в `.gitlab/ci/harness.yml` и заготовку `.gitlab/ci/project-check.yml` у GitLab. Выключен -
+гейты проект запускает сам: `ah.py verify`, `check-all.py` и git-хуки; шаг `gates` конвейера идет локальным
+`check-all.py --change`, а Ready не ждет задания Check. Модули `review` и `issue-agent` требуют `ci-check`: их
+круг и агент ждут Check на голове запроса. У GitLab без `ci-check`, `review`, `issue-agent`, `tracker` и `release`
+блок комплекта не несет видимых заданий: конвейер держат задания проекта, а без них GitLab отклоняет конфиг.
 
 ### `runners`
 
@@ -362,7 +372,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 ### `review`
 
-Круг ревью PR агентами в CI; требует `forge` и `ci-agent`. Модуль ставит круг у площадки - `code-review.yml` у
+Круг ревью PR агентами в CI; требует `forge`, `ci-check` и `ci-agent`. Модуль ставит круг у площадки - `code-review.yml` у
 GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitlab/ci/review-round.yml` у GitLab, - его
 шаги `review-round.py`, запуск сессии агента `agent-run.py`, план и публикатор вердикта, гейт метки
 круга ([ci-cd](ci-cd.md)). Выключен - ревью идет локальным кругом скилла `review`. Исполнителя
@@ -371,9 +381,9 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 ### `issue-agent`
 
 Агент в CI: его будит обращение к агенту в начале комментария или ревью и конец круга ревью на PR
-конвейера; требует `forge`, `tracker` и `ci-agent`. Модуль ставит воркфлоу агента у площадки - `issue-agent.yml`
+конвейера; требует `forge`, `ci-check`, `tracker` и `ci-agent`. Модуль ставит воркфлоу агента у площадки - `issue-agent.yml`
 у GitHub, `.gitlab/ci/agent.yml` у GitLab, - и промпт агента; событие GitLab разбирает задача
-`harness-event` расширения `forge/gitlab`. Выключен - задачу и PR ведет агент разработчика скиллом
+`harness-event` из `.gitlab/ci/events.yml`. Выключен - задачу и PR ведет агент разработчика скиллом
 `issue-dev`. Токен записи агента: секрет `AGENT_GITHUB_TOKEN` у GitHub, переменная
 `AGENT_GITLAB_TOKEN` у GitLab. Исполнителя задает модуль `ci-agent`.
 
@@ -458,8 +468,8 @@ Git-хуки harness. С включенным модулем `apply` стави�
 
 | Расширение | Что ставит |
 | --- | --- |
-| `githooks/commit-msg` | `.githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
-| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора |
+| `githooks/commit-msg` | `.githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, кроме веток установки и обновления комплекта, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
+| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции, кроме веток установки и обновления комплекта, еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора |
 
 ### `sdd`
 
@@ -646,7 +656,7 @@ Vale проверяет только реестры текста, который
 | переменные исполнителя | `CLAUDE_CODE_OAUTH_TOKEN`, `CURSOR_API_KEY` или `CODEX_API_KEY` (у `codex` с `auth` = `api-key`) по расширению модуля `ci-agent` |
 | вебхук событий | события Merge request и Comments на адрес триггера конвейера ветки `git.baseBranch` ([ci-cd](ci-cd.md#события-gitlab)); `forge-setup.py` переносит прежний вебхук комплекта с другой ветки |
 | версия | GitLab 16.10 и новее: `workflow:rules:auto_cancel` |
-| свои задания и `workflow` проекта | в файлах `include` с правилом `if: $HARNESS_PIPELINE == null`, не в `.gitlab-ci.yml` ([ci-cd](ci-cd.md#события-gitlab)) |
+| свои задания и `workflow` проекта | с модулем `review` или `issue-agent` - в файлах `include` с правилом `if: $HARNESS_PIPELINE == null`, не в `.gitlab-ci.yml`; без них в `.gitlab-ci.yml` вне блока комплекта нельзя только `workflow`, когда он есть у комплекта ([ci-cd](ci-cd.md#события-gitlab)) |
 
 Роль Maintainer видит значения переменных CI/CD: учетные записи `AGENT_GITLAB_TOKEN` и `GITLAB_READ_TOKEN`
 ее не получают.
