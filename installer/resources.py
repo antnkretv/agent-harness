@@ -187,6 +187,11 @@ def handed(path: str, released) -> bool:
     return any(path == entry or entry.endswith("/") and path.startswith(entry) for entry in released)
 
 
+@functools.cache
+def handed_servers() -> frozenset[str]:
+    return frozenset(json.loads((kit_root() / "kit.json").read_text(encoding="utf-8")).get("releasedServers", []))
+
+
 def load_json(path: Path, missing: str) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

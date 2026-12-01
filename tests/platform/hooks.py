@@ -710,9 +710,6 @@ def check_session_env() -> None:
         shown = run([bash, script, "--export"], cwd=repo, env=probe_env())
         if shown.returncode != 0 or "export PATH=" not in shown.stdout or "HARNESS_PROBE_ENV=1" not in shown.stdout:
             fail(f"session-env.sh --export must print the toolchain and the project extension: {shown.stdout!r} {shown.stderr!r}")
-        launched = run([bash, script, "--exec", bash, "-c", 'printf %s "$HARNESS_PROBE_ENV"'], cwd=repo, env=probe_env())
-        if launched.returncode != 0 or launched.stdout != "1":
-            fail(f"session-env.sh --exec must run the command with the project extension: {launched.stdout!r} {launched.stderr!r}")
 
         extension(1)
         broken = run([bash, script, "--export"], cwd=repo, env=probe_env())

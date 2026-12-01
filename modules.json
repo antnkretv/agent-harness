@@ -46,7 +46,6 @@
     "shell",
     "release",
     "notifications",
-    "mcp",
     "stands"
   ],
   "order": [
@@ -60,7 +59,6 @@
     "review",
     "issue-agent",
     "stands",
-    "mcp",
     "alert-triage",
     "githooks",
     "sdd",
@@ -293,7 +291,7 @@
         "envScript": {
           "shape": "text", "kind": "fact", "default": "",
           "title": "Скрипт окружения запуска проекта",
-          "rule": "скрипт проекта от корня репозитория, который по --export печатает команды export окружения запуска стека: профиль Bash, файл окружения удаленной сессии и серверы MCP с командой подключают его после общего тулчейна; пусто - только общий тулчейн"
+          "rule": "скрипт проекта от корня репозитория, который по --export печатает команды export окружения запуска стека: профиль Bash и файл окружения удаленной сессии подключают его после общего тулчейна; пусто - только общий тулчейн"
         }
       },
       "extensions": {
@@ -462,51 +460,6 @@
               "rule": "записи с полями: name - имя сервера MCP у агентов, url - адрес <public_url>/mcp экземпляра, token - необязательное имя секрета CI с токеном агентов в CI; например {\"name\": \"app-production\", \"url\": \"https://stand.example.com/mcp\"}; пусто - серверов стендов нет"
             }
           }
-        }
-      }
-    },
-    "mcp": {
-      "title": "Внешние серверы MCP агентов",
-      "question": "Какие серверы MCP?",
-      "item": "MCP",
-      "select": {"min": 1},
-      "off": {
-        "reason": "агенты разработки работают без внешних серверов MCP",
-        "replacement": "документацию и веб агенты ищут встроенными инструментами своего клиента"
-      },
-      "extensions": {
-        "context7": {
-          "title": "Context7",
-          "about": "актуальная документация библиотек по версиям",
-          "server": {"url": "https://mcp.context7.com/mcp"}
-        },
-        "parallel-search": {
-          "title": "Parallel Search",
-          "about": "поиск в вебе",
-          "server": {"url": "https://search-mcp.parallel.ai/mcp"}
-        },
-        "docker": {
-          "title": "Docker MCP Gateway",
-          "about": "шлюз к серверам каталога Docker MCP",
-          "server": {"command": "docker", "args": ["mcp", "gateway", "run"], "ensure": ["ensure-docker-mcp.sh", "--wait", "240"], "timeout": 300}
-        },
-        "refero": {
-          "title": "Refero",
-          "about": "образцы интерфейсов",
-          "requires": ["frontend"],
-          "server": {"url": "https://api.refero.design/mcp"}
-        },
-        "mobbin": {
-          "title": "Mobbin",
-          "about": "образцы интерфейсов приложений",
-          "requires": ["frontend"],
-          "server": {"url": "https://api.mobbin.com/mcp"}
-        },
-        "aspire": {
-          "title": "Aspire",
-          "about": "ресурсы, журналы и трассы AppHost через aspire agent mcp",
-          "requires": ["stack/dotnet"],
-          "server": {"command": "aspire", "args": ["agent", "mcp"]}
         }
       }
     },

@@ -159,15 +159,12 @@ CLAUDE_SETTINGS = ".claude/settings.json"
 TOML_KEY = re.compile(r"[A-Za-z0-9_-]+")
 LSP_BRIDGE = ".harness/provisioning/scripts/lsp-mcp.mjs"
 LSP_SERVER = {"script": LSP_BRIDGE, "timeout": 300}
-COMMAND_LAUNCHER = ".harness/provisioning/scripts/mcp-launch.mjs"
-MCP_MODULE = "mcp"
+LAUNCHER = "mcp-launch.mjs"
 
 
-def agent_servers(kit: dict, catalog: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:
+def agent_servers(kit: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:
     bridge = {**kit.get("absent", {}), **kit["files"]}[LSP_BRIDGE]
     servers = {"lsp": LSP_SERVER} if wanted(bridge, paths) else {}
-    servers.update({extension: meta["server"] for extension, meta in catalog["modules"][MCP_MODULE]["extensions"].items()
-                    if f"{MCP_MODULE}/{extension}" in paths})
     for record in setting_or_default(project, "stands/mcp-stand", "list") or []:
         servers[record["name"]] = {"url": record["url"]}
     return servers
@@ -182,11 +179,8 @@ def script_launcher(script: str) -> str:
 def agent_server(agent: str, server: dict) -> dict:
     if "url" in server:
         return {"type": "http", "url": server["url"]} if agent == "claude-code" else {"url": server["url"]}
-    script, words = server.get("script", COMMAND_LAUNCHER), []
-    if "command" in server:
-        words = [*server.get("ensure", []), "--", server["command"], *server["args"]]
-    args = ["${workspaceFolder}/" + script, *words] if agent == "cursor" \
-        else ["--input-type=module", "-e", script_launcher(script), *(["--", *words] if words else [])]
+    script = server["script"]
+    args = ["${workspaceFolder}/" + script] if agent == "cursor" else ["--input-type=module", "-e", script_launcher(script)]
     found = {"command": "node", "args": args}
     if "timeout" in server and agent == "claude-code":
         found["timeout"] = server["timeout"] * 1000
@@ -201,6 +195,19 @@ def claude_servers(servers: dict[str, dict]) -> dict:
     if timeouts:
         found["env"] = {"MCP_TIMEOUT": str(max(timeouts) * 1000)}
     return found
+
+
+def unlaunched(server: dict) -> dict:
+    args = server.get("args") or []
+    at = next((index for index, arg in enumerate(args) if isinstance(arg, str) and LAUNCHER in arg), None)
+    if at is None:
+        return server
+    rest = args[at + 1:]
+    rest = rest[1:] if at and rest[:1] == ["--"] else rest
+    command = rest[rest.index("--") + 1:] if "--" in rest else rest
+    if not command:
+        return server
+    return {"command": command[0], "args": command[1:], **{key: value for key, value in server.items() if key not in ("command", "args")}}
 
 
 def server_clashes(current: str, block: str) -> list[tuple[str, str]]:
@@ -223,9 +230,8 @@ def server_clashes(current: str, block: str) -> list[tuple[str, str]]:
 def same_server(left: dict, right: dict) -> bool:
     if left.get("url"):
         return left.get("url") == right.get("url")
-    mine = [left.get("command"), *(left.get("args") or [])]
-    theirs = [right.get("command"), *(right.get("args") or [])]
-    return bool(left.get("command")) and (mine == theirs or theirs[-len(mine) - 1:] == ["--", *mine])
+    return bool(left.get("command")) and [left.get("command"), *(left.get("args") or [])] \
+        == [right.get("command"), *(right.get("args") or [])]
 
 
 def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
@@ -330,7 +336,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     absent = absent_paths(kit, paths, catalog)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
     absent |= removed_seeds(kit, lock, root)
-    servers = agent_servers(kit, catalog, project, paths)
+    servers = agent_servers(kit, project, paths)
     items = []
     for path, meta in sorted(kit["files"].items()):
         if not wanted(meta, paths):

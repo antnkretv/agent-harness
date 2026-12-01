@@ -65,11 +65,6 @@ while IFS= read -r step; do
   bash -c "$step" </dev/null || { say_err @check_failed "$step"; failed=1; }
 done <<<"$steps"
 
-if [ -x "$scripts/ensure-docker-mcp.sh" ] && have docker; then
-  say @web_setup_docker_mcp
-  "$scripts/ensure-docker-mcp.sh" >/dev/null || warn @web_setup_optional_failed ensure-docker-mcp.sh
-fi
-
 if [ "$failed" = "1" ]; then
   say_err @web_setup_partial
 fi

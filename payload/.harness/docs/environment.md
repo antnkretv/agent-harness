@@ -32,7 +32,7 @@ Linux и macOS - `python3`. Заглушка WindowsApps берется, тол�
 
 | Фаза | Скрипт | Когда идет | Что делает |
 | --- | --- | --- | --- |
-| снапшот окружения | [`cloud-setup.sh`](../provisioning/scripts/cloud-setup.sh) | один раз при сборке окружения облачного агента, после `install` комплекта по lock | Vale, shellcheck; .NET SDK и PowerShell при решении .NET; Node и npm при `.node-version`; языковые серверы стеков `dotnet` и `node`; затем шаги проекта `setup.snapshot` манифеста и плагин `docker mcp` модуля `mcp/docker`, когда `docker` стоит: шаг проекта ставит Docker раньше плагина |
+| снапшот окружения | [`cloud-setup.sh`](../provisioning/scripts/cloud-setup.sh) | один раз при сборке окружения облачного агента, после `install` комплекта по lock | Vale, shellcheck; .NET SDK и PowerShell при решении .NET; Node и npm при `.node-version`; языковые серверы стеков `dotnet` и `node`; затем шаги проекта `setup.snapshot` манифеста |
 | старт сессии | [`session-start.sh`](../hooks/session-start.sh) | каждый старт сессии: [ссылки агентов](#ссылки-агентов) и уборка задач в фоне; остальное - только удаленной | тулчейн по манифесту, окружение сессии с расширением `agents.envScript`, языковые серверы стеков, зависимости репозитория и `core.hooksPath`, затем шаги проекта `setup.session` манифеста |
 
 `session-start.sh` пишет вывод шагов в журнал `.git/harness/session-start.log`, а в сессию отдает
@@ -41,7 +41,7 @@ Linux и macOS - `python3`. Заглушка WindowsApps берется, тол�
 
 `cloud-setup.sh` называет неудачный шаг вслух. Отказ обязательного шага - Vale, shellcheck, .NET SDK,
 Node, npm или профиля Bash - дает ненулевой код: окружение без инструмента гейтов не считается
-подготовленным. PowerShell, языковые серверы и плагин `docker mcp` необязательны: их отказ называется, а подготовка
+подготовленным. PowerShell и языковые серверы необязательны: их отказ называется, а подготовка
 продолжается. Хук старта сессии синхронный: сборки и гейты не идут, пока подготовка не закончена.
 
 Шаг, который не переживает снапшот окружения, например демон контейнеров, проект вписывает командой в
@@ -64,7 +64,6 @@ Cursor (`start` в `.cursor/environment.json` зовет `.cursor/start.sh --ste
 читает. Поэтому хук старта дописывает то же окружение в файл окружения сессии `AGENT_ENV_FILE`:
 тот же [`session-env.sh --export`](../provisioning/scripts/session-env.sh) печатает общий
 тулчейн и расширение проекта. Отказ расширения хук называет, в сессии остается общий тулчейн.
-Серверы MCP с командой получают это окружение при [запуске](harness-parameters.md#mcp).
 
 ### Ссылки агентов
 
@@ -164,7 +163,7 @@ exit 0
 при правке setup script, при правке списка разрешенных хостов и примерно раз в семь дней.
 
 Список разрешенных хостов окружения включает источники установщиков: `github.com` (Vale,
-shellcheck, gitleaks, PowerShell, плагин `docker mcp`), `nodejs.org` (Node.js), для .NET SDK - `dot.net`
+shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `dot.net`
 (сам `dotnet-install.sh`), `builds.dotnet.microsoft.com` и `ci.dot.net` (ленты SDK) и `aka.ms`
 (ссылка канала, когда версия не задана). Без хоста установщик отказывает, и снапшот собирается без
 инструмента.
@@ -187,8 +186,7 @@ shellcheck, gitleaks, PowerShell, плагин `docker mcp`), `nodejs.org` (Node
 | `ensure-repo-deps.sh` | `core` | `npm ci` при корневом `package.json`, `dotnet restore` при решении, `core.hooksPath` по модулю `githooks` в `lock.json` | lock-файлы |
 | `toolchain-env.sh` | `core` | PATH и `DOTNET_ROOT` для поставленного тулчейна; `VSTEST_ARTIFACTS_BASE_DIRECTORY` там, где нет `/run/user/<uid>` | - |
 | `ensure-toolchain-profile.sh` | `core` | подключение окружения сессии `session-env.sh` в файлах старта Bash | - |
-| `session-env.sh` | `core` | окружение сессии агента: общий тулчейн и расширение `agents.envScript`; `--export` печатает его, `--exec` запускает в нем команду | - |
-| `ensure-docker-mcp.sh` | `mcp/docker` | плагин `docker mcp` в каталоге плагинов Docker CLI, когда он еще не отвечает; `--wait` ждет команду `docker` и ответ демона; каталог серверов, который не загрузился за `DOCKER_MCP_CATALOG_WAIT` секунд (по умолчанию 45), пропускается | `DOCKER_MCP_VERSION` скрипта |
+| `session-env.sh` | `core` | окружение сессии агента: общий тулчейн и расширение `agents.envScript`; `--export` печатает его | - |
 
 Раннер GitHub Actions ставит тулчейн действиями `.github/actions/setup-node` и
 `.github/actions/setup-dotnet` из тех же источников версий; Vale, shellcheck и CLI агента - теми же
@@ -233,9 +231,6 @@ shellcheck, gitleaks, PowerShell, плагин `docker mcp`), `nodejs.org` (Node
 
 ## Разбор отказа
 
-- Сервер MCP с командой не подключился: запуск `mcp-launch.mjs` идет через
-  Node.js, а на Linux и macOS еще и через `bash`; без них на PATH процесса агента сервер не стартует.
-  Причину отказа `ensure-docker-mcp.sh` и расширения окружения запуск пишет в stderr сервера.
 - `vale-lint.py` без Vale печатает, как его поставить. В CI Vale ставит шаг `ensure-vale.sh --ci`
   до гейтов; без Vale гейт `prose` правила письма пропускает.
 - `ensure-dotnet-sdk.sh` при расхождении подписи установщика останавливается; недоступность самой
