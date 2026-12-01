@@ -6,10 +6,13 @@
     ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --docs          # координаты строк живых документов
     ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --files a/messages.env b/ru.json
 
-Vale проверяет только реестры текста, который видит пользователь или оператор: значения
-`messages.env` и словарей интерфейса `prose/vale.localeDictionaries`, а также файлы, которым
-секция `.vale.ini` проекта назначает представление `View` (классы сообщений C#). Документы
-Markdown, сообщения коммитов, тексты для поставщика кода и комментарии кода Vale не читает.
+Vale проверяет только реестры текста, который видит пользователь или оператор, по точным шаблонам
+имен: значения `messages.env` и словарей интерфейса `prose/vale.localeDictionaries`, а также классы
+сообщений C# `*LogMessages.cs`, `*ErrorMessages.cs`, `*UserMessages.cs` и `*MetricMessages.cs`, которым
+секция `.vale.ini` проекта назначает представление `View`. Значения реестров гейт подает Vale на stdin
+с расширением `.messages.txt`: это внутренний формат, файлов с таким именем в дереве нет. Раздел
+`.vale.ini` шире этих шаблонов - отказ гейта. Документы Markdown, сообщения коммитов, тексты для
+поставщика кода, комментарии кода и прочие файлы `.txt` и `.md` Vale не читает.
 Координаты строк в живых документах проверяет скрипт без Vale.
 
 По умолчанию проверяется дифф, а дифф, задевший вход гейта, проверяет все реестры: вход - сам
@@ -29,6 +32,7 @@ import argparse  # noqa: E402
 import fnmatch  # noqa: E402
 import functools  # noqa: E402
 import json  # noqa: E402
+import posixpath  # noqa: E402
 import re  # noqa: E402
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
@@ -73,6 +77,8 @@ GLOSSARY_RULES = {
     "UserGlossary": (False, "warning", "registry"),
 }
 REGISTRY_FILES = ("messages.env", *setting("prose/vale", "localeDictionaries", []))
+REGISTRY_CLASSES = ("*LogMessages.cs", "*ErrorMessages.cs", "*UserMessages.cs", "*MetricMessages.cs")
+VALUES_FORMAT = ".messages.txt"
 
 
 def quoted(text: str) -> str:
@@ -211,8 +217,12 @@ def registry_path(path: str) -> bool:
     return os.path.basename(path) in REGISTRY_FILES
 
 
+def registry_class(path: str) -> bool:
+    return any(fnmatch.fnmatchcase(posixpath.basename(path), pattern) for pattern in REGISTRY_CLASSES)
+
+
 def view_path(path: str) -> bool:
-    return not registry_path(path) and any(viewed_by(path, glob) for glob in view_globs())
+    return registry_class(path) and any(viewed_by(path, glob) for glob in view_globs())
 
 
 def selectable(paths: list[str]) -> list[str]:
@@ -315,7 +325,7 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
                      "Message": msg("vale_registry_unread", error)}]
     if not lines:
         return []
-    output = run_vale(vale, ["--ext", ".messages.txt", SCAN_LEVEL, "--output=JSON"],
+    output = run_vale(vale, ["--ext", VALUES_FORMAT, SCAN_LEVEL, "--output=JSON"],
                          stdin_text="\n".join(lines))
     alerts = []
     for alert in alerts_from(output):
@@ -363,20 +373,38 @@ def report(alerts: list[dict], files: list[str]) -> int:
 
 
 @functools.cache
-def view_globs() -> tuple[str, ...]:
+def config_sections() -> tuple[tuple[str, tuple[str, ...]], ...]:
     try:
         with open(os.path.join(ROOT, ".vale.ini"), encoding="utf-8") as handle:
             text = handle.read()
     except OSError:
         return ()
-    found, section = [], None
+    found: list[tuple[str, list[str]]] = []
     for line in text.splitlines():
         header = re.fullmatch(r"\[(.+)\]", line.strip())
         if header:
-            section = header.group(1)
-        elif section and re.match(r"View\s*=", line.strip()):
-            found += expand(section)
-    return tuple(found)
+            found.append((header.group(1), []))
+        elif found and line.strip() and not line.lstrip().startswith(("#", ";")):
+            found[-1][1].append(line.strip())
+    return tuple((section, tuple(lines)) for section, lines in found)
+
+
+@functools.cache
+def view_globs() -> tuple[str, ...]:
+    return tuple(glob for section, lines in config_sections() if any(re.match(r"View\s*=", line) for line in lines)
+                 for glob in expand(section))
+
+
+def registry_glob(glob: str) -> bool:
+    name = glob.rsplit("/", 1)[-1]
+    if name == "*" + VALUES_FORMAT or name in REGISTRY_FILES:
+        return True
+    return any(name in (pattern, pattern[1:]) for pattern in REGISTRY_CLASSES)
+
+
+def broad_sections() -> list[str]:
+    return [section for section, _ in config_sections()
+            if section != "formats" and not all(registry_glob(glob) for glob in expand(section))]
 
 
 def viewed_by(path: str, glob: str) -> bool:
@@ -419,6 +447,12 @@ def main() -> int:
 
     if not glossary_rule_current():
         print(msg("vale_glossary_stale", ", ".join(GLOSSARY_RULES), GLOSSARY), file=sys.stderr)
+        return 1
+
+    broad = broad_sections()
+    if broad:
+        print(msg("vale_section_broad", ", ".join(f"[{section}]" for section in broad),
+                  ", ".join(("*" + VALUES_FORMAT, *REGISTRY_FILES, *REGISTRY_CLASSES))), file=sys.stderr)
         return 1
 
     vale = find_vale()

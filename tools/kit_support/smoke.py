@@ -363,6 +363,14 @@ class Smoke:
         if done.returncode != 1:
             print(out, flush=True)
         self.expect(msg("smoke_prose_markdown"), lint + [document])
+        config = self.read(".vale.ini")
+        self.write(".vale.ini", config.replace("# project:end", "[*.txt]\nBasedOnStyles = HumanizedText\n# project:end"))
+        self.expect(msg("smoke_prose_broad_section"), lint + [registry], -1, reason="[*.txt]")
+        self.write(".vale.ini", config.replace("# project:end", "[**/*LogMessages.cs]\nBasedOnStyles = HumanizedText\n\n"
+                                                "[*.messages.txt]\nHumanizedText.LockTerm = NO\n# project:end"))
+        done = run(lint + [registry], self.repo)
+        self.check(msg("smoke_prose_registry_sections"), done.returncode == 1 and "smoke_dash" in done.stdout + done.stderr)
+        self.write(".vale.ini", config)
         shutil.rmtree(self.repo / "scripts/smoke")
         (self.repo / document).unlink()
 
