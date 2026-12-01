@@ -114,41 +114,23 @@ rm -rf "$KIT" && mkdir -p "$HOME/.cache/harness" && tar -xzf {{harness.archive}}
 
 ## Ветка установки
 
-До правок проекта выдели рабочую копию установки кодом распакованного комплекта:
+Установка идет в основном клоне проекта, без отдельной рабочей копии. До правок проекта создай в нем
+ветку установки от базы:
 
 ```bash
-"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" workspace --target <repo> --base origin/<base>
-cd <path из JSON результата>
+git fetch origin <base>
+git switch -c chore/harness-install origin/<base>
 ```
 
-Команда работает до появления `.harness` в проекте и создает `chore/harness-install`. Повтор использует ту же копию;
-другую ветку вручную не создавай.
+Клон стоит на `<base>` без своих коммитов поверх `origin/<base>` и без незакоммиченных правок проекта. Ветка
+уже есть - `git switch chore/harness-install`. Установка, конфигурация и PR накатки идут в этом клоне на
+этой ветке: коммит и push - оттуда. Хук `commit-msg` в сессии агента принимает ветку `chore/harness-install`
+без выделенной копии задачи и ставит коммиту трейлер `Task-Branch`.
 
 Если владелец уже поставил harness командой установки выпуска (`install.sh`, `install.ps1`) в этом клоне,
-установка лежит в нем незакоммиченной, а `workspace` отказывает: `.harness` уже есть. Тогда клон должен стоять
-на `<base>` без своих коммитов поверх `origin/<base>`. Ветку выделяет поставленный слой, пока установка
-лежит в клоне, а установка переходит в ее копию через stash: ветка, созданная вручную, в сессии агента не
-пройдет хук `commit-msg`. Блок идет из корня клона:
-
-```bash
-./.harness/hooks/python.cmd .harness/scripts/pipeline/task-worktree.py start --type chore --key harness-install --base origin/<base>
-git stash push --all -m harness-install && stash="$(git rev-parse --verify refs/stash)" && echo "$stash"
-cd <path из JSON результата `start`>
-git stash apply "$stash"
-./.harness/hooks/python.cmd .harness/ah.py install
-git stash drop "$(git stash list --format='%gd %H' | awk -v sha="$stash" '$2 == sha {print $1}')"
-```
-
-- Если `start` отказал, stash еще не сделан и установка лежит в клоне. Повторный `start` возвращает ту
-  же рабочую копию.
-- Запись stash общая для всех рабочих копий клона. Поэтому блок применяет и снимает запись по
-  запомненному SHA, а снимает ее только после успешного `install` в копии.
-- Если блок оборвался после `stash push`, установка лежит в записи stash. Ее SHA печатает вторая строка
-  блока, а `git stash list --format='%gd %H %gs'` находит ее по сообщению `harness-install`. Примени ее в
-  копии командой `git stash apply <SHA>` и продолжи с `install`.
-
-Вопросы `init` в этом случае уже пройдены: раздел "Настройка" начинается со сверки после `init`.
-Конфигурация, установка и PR накатки выполняются в полученном каталоге.
+установка лежит в рабочем дереве незакоммиченной. `git switch -c` ее переносит на новую ветку как есть:
+stash и перенос файлов не нужны. Вопросы `init` в этом случае уже пройдены: раздел "Настройка"
+начинается со сверки после `init`.
 
 ## Зависимости
 
@@ -171,8 +153,7 @@ git stash drop "$(git stash list --format='%gd %H' | awk -v sha="$stash" '$2 == 
 {{/if}}{{#if stack:node}}`ensure-node.sh` по `.node-version` после установки,
 {{/if}}их можно звать до установки.
 
-На Windows путь из JSON результата `workspace` переводит `cygpath -u '<path>'`, а инструменты в
-выделенной копии готовят так:
+На Windows инструменты в клоне готовят так:
 
 ```bash
 {{#if stack:dotnet}}SDK_PROJECT_DIR="$PWD/<каталог решения>"
@@ -192,7 +173,7 @@ export PATH="$DOTNET_ROOT:$PATH"
 
 Вопросы о модулях и настройках установщик задает владельцу в терминале: агент на них не отвечает, их
 не пересказывает и значение по умолчанию за владельца не принимает. Попроси владельца выполнить в
-каталоге ветки установки (путь из JSON результата `workspace`) одну команду:
+корне клона на ветке установки одну команду:
 
 ```bash
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" init --target . --archive <архив>
@@ -210,9 +191,9 @@ export PATH="$DOTNET_ROOT:$PATH"
 ответа `init` сам выполняет `apply` архивом, как раздел "Установка" ниже. Дерево вопросов и решения,
 которые установщик пишет без вопроса, - [настройка](payload/.harness/docs/harness.md#настройка).
 
-Если владелец уже поставил harness скриптом установки выпуска (`install.sh`, `install.ps1`) в другой
-рабочей копии, его решения лежат там в `.harness/project/manifest.json` и `.harness/project/answers.json`.
-Скопируй оба файла в каталог ветки установки и поставь манифест сам:
+Если владелец уже поставил harness скриптом установки выпуска (`install.sh`, `install.ps1`) в другом
+клоне, его решения лежат там в `.harness/project/manifest.json` и `.harness/project/answers.json`.
+Скопируй оба файла в этот клон на ветке установки и поставь манифест сам:
 `"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" apply --target . --archive <архив>` - вопросов `apply` не
 задает. После скрипта установки выпуска архива нет: версия уже лежит в кеше загрузчика, и `--archive` не нужен.
 
@@ -509,8 +490,9 @@ REVIEW.md проекта из базы остаются контекстом п�
 
 ## Обновление и смена настроек
 
-- Новая версия комплекта из выпуска - `python3 .harness/ah.py upgrade` в клоне проекта: ветка, `apply`
-  новой версией, lock и черновой PR ([установка по lock](payload/.harness/docs/harness.md#установка-по-lock)).
+- Новая версия комплекта из выпуска - `python3 .harness/ah.py upgrade` в клоне проекта: ветка
+  `chore/harness-update-<версия>` в этом же клоне (`git switch -c` от базы), `apply` новой версией, lock и
+  черновой PR ([установка по lock](payload/.harness/docs/harness.md#установка-по-lock)).
   Без выпуска, с ветки или коммита репозитория комплекта, - `python3 .harness/ah.py upgrade --commit develop`.
   Из архива новой версии - скилл `harness-sync` этого архива: `init` новой версии с ее новыми вопросами
   владельцу, перенос нужных правок проекта, приемка, PR.

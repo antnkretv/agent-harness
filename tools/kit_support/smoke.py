@@ -633,9 +633,39 @@ class Smoke:
         lines = run([sys.executable, "-c", probe, str(other), str(self.repo)], self.repo).stdout.strip().splitlines()
         self.check(msg("smoke_upgrade_cached_status"), bool(lines) and lines[-1].startswith(summary))
 
+    def upgrade_branch(self) -> None:
+        """upgrade ведет обновление в основном клоне: переключает его на ветку обновления от базы, повтор на той же
+        ветке ничего не переключает, а незакоммиченную правку и неотслеживаемый файл не прячет - отказывает."""
+        work = self.work / "upgrade-branch"
+        origin, clone = work / "origin.git", work / "clone"
+        run(["git", "init", "-q", "--bare", "-b", "develop", str(origin)], self.work)
+        run(["git", "clone", "-q", str(origin), str(clone)], self.work)
+        (clone / "file.txt").write_text("base\n", encoding="utf-8")
+        for command in (["add", "file.txt"], ["commit", "-q", "-m", "chore: база"], ["push", "-q", "origin", "HEAD:develop"]):
+            run(["git", "-c", "core.hooksPath=/dev/null", *command], clone)
+        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                 "from installer import lifecycle; from installer.resources import Refusal\n"
+                 "try:\n lifecycle.switched(Path(sys.argv[2]), 'develop', 'chore/harness-update-9-9-9')\n"
+                 "except Refusal as error:\n print(error)")
+        first = run([sys.executable, "-c", probe, str(self.kit), str(clone)], clone)
+        current = run(["git", "branch", "--show-current"], clone).stdout.strip()
+        again = run([sys.executable, "-c", probe, str(self.kit), str(clone)], clone)
+        run(["git", "switch", "-q", "develop"], clone)
+        (clone / "file.txt").write_text("правка\n", encoding="utf-8")
+        dirty = run([sys.executable, "-c", probe, str(self.kit), str(clone)], clone)
+        run(["git", "checkout", "-q", "--", "file.txt"], clone)
+        (clone / "notes.txt").write_text("заметка\n", encoding="utf-8")
+        loose = run([sys.executable, "-c", probe, str(self.kit), str(clone)], clone)
+        self.check(msg("smoke_upgrade_branch"), first.returncode == 0 and not first.stdout.strip()
+                   and current == "chore/harness-update-9-9-9" and not again.stdout.strip()
+                   and dirty.stdout.strip() == kit_msg("upgrade_dirty", clone, "chore/harness-update-9-9-9")
+                   and loose.stdout.strip() == dirty.stdout.strip()
+                   and run(["git", "branch", "--show-current"], clone).stdout.strip() == "develop")
+
     def violations(self) -> None:
         self.failure_texts()
         self.upgrade_leftover()
+        self.upgrade_branch()
         self.line_endings()
         self.push_line_endings()
         self.unquoted_paths()
