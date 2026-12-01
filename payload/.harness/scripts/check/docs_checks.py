@@ -46,6 +46,7 @@ CURSOR_KEYS = ("description", "alwaysApply")
 POINTER_WORDS = 40
 SHINGLE_WORDS = 8
 COPY_SHARE = 0.3
+COPY_MIN = 10
 CODE_PATH = re.compile(r"^(?!\.{1,2}/)(/?[\w.@+-]+(?:/[\w.@+-]+)+/?)(?:#[^\s]*|:\d+(?:-\d+)?)?$")
 FILE_NAME = re.compile(r"^[\w.@+-]+\.[A-Za-z][\w]*$")
 WORD = re.compile(r"\w+")
@@ -657,23 +658,30 @@ def rule_size(relative: str) -> list[str]:
     return problems
 
 
-def shingles(text: str) -> set[tuple[str, ...]]:
+def shingles(text: str) -> set[int]:
     words = WORD.findall(re.sub(r"\]\([^)]*\)", "]", FENCE.sub("", text)).lower())
-    return {tuple(words[index:index + SHINGLE_WORDS]) for index in range(len(words) - SHINGLE_WORDS + 1)}
+    return {hash(tuple(words[index:index + SHINGLE_WORDS])) for index in range(len(words) - SHINGLE_WORDS + 1)}
 
 
 def documents() -> list[str]:
-    kit = [f"{place}/{name}" for place, _, names in os.walk(os.path.join(ROOT, ".harness/docs"))
-           for name in names] if os.path.isdir(os.path.join(ROOT, ".harness/docs")) else []
-    found = {os.path.relpath(path, ROOT).replace(os.sep, "/") for path in kit} | set(repository_files())
+    found = set(repository_files()) | {path for path in kit_owned() if path.startswith(".harness/")}
     return sorted(path for path in found if path.endswith(".md") and not path.startswith(AGENT_DIRS + (".agents/",))
-                  and not is_vendored(path))
+                  and not is_vendored(path) and os.path.isfile(os.path.join(ROOT, path)))
+
+
+def document_text(path: str) -> str:
+    full = os.path.join(ROOT, path)
+    if os.path.getsize(full) > MAX_BYTES:
+        return ""
+    with open(full, encoding="utf-8") as handle:
+        return handle.read()
 
 
 def rule_copies() -> list[str]:
     root = os.path.join(ROOT, agent_links.RULES)
-    rules_text = {f"{agent_links.RULES}/{name}": shingles(rule_body(f"{agent_links.RULES}/{name}"))
-                  for name in sorted(os.listdir(root)) if name.endswith(".md")} if os.path.isdir(root) else {}
+    names = sorted(name for name in os.listdir(root) if name.endswith(".md")
+                   and os.path.isfile(os.path.join(root, name))) if os.path.isdir(root) else []
+    rules_text = {f"{agent_links.RULES}/{name}": shingles(rule_body(f"{agent_links.RULES}/{name}")) for name in names}
     rules_text = {path: found for path, found in rules_text.items() if found}
     if not rules_text:
         return []
@@ -681,13 +689,13 @@ def rule_copies() -> list[str]:
     problems = []
     for document in documents():
         try:
-            common = shingles(readable(os.path.join(ROOT, document))) & wanted
+            common = shingles(document_text(document)) & wanted
         except (OSError, UnicodeDecodeError):
             continue
         for path, found in rules_text.items():
-            share = len(found & common) / len(found)
-            if share >= COPY_SHARE:
-                problems.append(msg("docs_rule_copy", path, document, round(share * 100)))
+            shared = len(found & common)
+            if shared >= COPY_MIN and shared / len(found) >= COPY_SHARE:
+                problems.append(msg("docs_rule_copy", path, document, round(shared / len(found) * 100)))
     return problems
 
 

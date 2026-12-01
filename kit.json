@@ -384,6 +384,7 @@
     ".agents/rules/specs.md": {
       "module": "sdd/speckit",
       "role": "managed",
+      "render": true,
       "place": "shell"
     },
     ".agents/skills/README.md": {

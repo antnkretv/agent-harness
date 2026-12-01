@@ -185,12 +185,6 @@ class Plan:
                 for path in own_tree(source):
                     self.moves[path] = target + path[len(source):]
 
-    def final_rules(self) -> dict[str, str]:
-        rules = {path: path for path in self.files if posixpath.dirname(path) == agent_links.RULES
-                 and path.endswith(".md") and path not in self.owned and path not in self.moves}
-        rules.update({new: old for old, new in self.moves.items() if posixpath.dirname(new) == agent_links.RULES})
-        return rules
-
     def moved(self, path: str) -> str:
         if path in self.moves:
             return self.moves[path]

@@ -96,7 +96,7 @@ PR без мержа закрывай только командой `./.harness/
 [сессия конвейера](../../../.harness/README.md#сессия-конвейера).
 
 Во время разработки вопросов не задавай: спорное запиши допущением и назови в итоговом отчете и теле
-PR. Находка по ходу работы идет по `CONTRIBUTING` §10{{#if setting:agents.findings=same-pr}} и чинится здесь же{{/if}}.
+PR. Находка по ходу работы идет по `.harness/CONTRIBUTING.md` §10{{#if setting:agents.findings=same-pr}} и чинится здесь же{{/if}}.
 
 ### sync-base
 
@@ -110,7 +110,7 @@ PR. Находка по ходу работы идет по `CONTRIBUTING` §10{
 
 ### implement
 
-- {{#if setting:agents.findings=same-pr}}Реализуй scope issue, согласованные уточнения и находки по пути (§10).{{else}}Реализуй scope issue и согласованные уточнения; с находками по пути поступай по §10.{{/if}}
+- {{#if setting:agents.findings=same-pr}}Реализуй scope issue, согласованные уточнения и находки по пути (`.harness/CONTRIBUTING.md` §10).{{else}}Реализуй scope issue и согласованные уточнения; с находками по пути поступай по `.harness/CONTRIBUTING.md` §10.{{/if}}
 - Следуй корневому [`.harness/AGENTS.md`](../../../.harness/AGENTS.md) и применимым skills.
 - Источник истины и готовое решение для [SoT, DRY и KISS](../../../.harness/CONTRIBUTING.md#13-принципы-кода)
   ищи так: символы и ссылки - через LSP, остальное - поиском по дереву, владельца документа - по
@@ -213,7 +213,7 @@ PR. Находка по ходу работы идет по `CONTRIBUTING` §10{
 ### pre-draft-audit
 
 `./.harness/hooks/python.cmd .harness/scripts/check/check-pipeline.py --emit-prompt pre-draft-audit` выдаёт задание.
-Пройди указанные области; с подтверждёнными находками поступи по §10. Шаг не запускает ревью
+Пройди указанные области; с подтверждёнными находками поступи по `.harness/CONTRIBUTING.md` §10. Шаг не запускает ревью
 или preview.
 
 ### simplify
@@ -352,7 +352,7 @@ Release PR в Ready переводит `pipeline-run.py run release` с `--task`
 
 ## Чего конвейер не делает
 
-- не заводит issue на находку: с ней поступают по §10;
+- не заводит issue на находку: с ней поступают по `.harness/CONTRIBUTING.md` §10;
 - не расширяет scope ради улучшения, которое ничего не чинит;
 - не объявляет checks зелёными без наблюдаемого результата;
 - не переводит PR в Ready и не мержит при незакрытом условии.

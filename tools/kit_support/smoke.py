@@ -713,8 +713,9 @@ class Smoke:
                    "- Не снимай упавший тест, чтобы пройти проверку: чини код или договорись о правке требования.\n\n"
                    "Подробности и примеры - [правило команды](../../docs/team-rule.md).\n")
         rule = self.read(".agents/rules/team.md")
+        self.expect(msg("smoke_rule_requirements"), docs)
         self.write(".agents/rules/team.md", rule + "\n".join(f"- Требование {number}." for number in range(120)) + "\n")
-        self.expect(msg("smoke_rule_too_long"), docs, -1, reason="120")
+        self.expect(msg("smoke_rule_too_long"), docs, -1, reason="при пределе правила 120")
         self.write(".agents/rules/team.md", rule)
         self.write("docs/team-rule.md", self.read("docs/team-rule.md") + "\n" + rule.split("---\n", 2)[2])
         self.expect(msg("smoke_rule_copy"), docs, -1, reason="docs/team-rule.md")
