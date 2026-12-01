@@ -4,8 +4,8 @@
     ./.harness/hooks/python.cmd .harness/scripts/agent/agent-rules.py --dry-run   # план без записи
     ./.harness/hooks/python.cmd .harness/scripts/agent/agent-rules.py
 
-Свое правило проекта из .claude/rules и .cursor/rules, в том числе из подкаталогов и в формате .mdc, ложится
-в корень .agents/rules файлом .md под уникальным именем с фронтматтером обоих агентов; свой скилл из
+Свое правило проекта из .claude/rules и .cursor/rules, в том числе в формате .mdc, ложится в .agents/rules
+в тот же подкаталог файлом .md под уникальным в нем именем с фронтматтером обоих агентов; свой скилл из
 .claude/skills, .cursor/skills и .codex/skills - в .agents/skills, копия скилла установки harness-*
 удаляется. Текст правила скрипт не меняет: правило из одной ссылки и правило длиннее предела называет
 check-agent-files.py, а требования в правиле пишет агент. Ссылки внутри перенесенных файлов и ссылки на них из Markdown проекта
@@ -138,32 +138,28 @@ class Plan:
         self.folders: dict[str, str] = {}
         self.removed: list[str] = []
         self.problems: list[str] = []
-        rules = os.path.join(ROOT, agent_links.RULES)
-        self.taken = {name for name in (os.listdir(rules) if os.path.isdir(rules) else []) if name.endswith(".md")}
+        self.taken = {path for path in own_tree(agent_links.RULES) if path.endswith(".md")}
 
-    def place_rule(self, path: str) -> None:
+    def place_rule(self, path: str, root: str) -> None:
         folder, name = posixpath.split(path)
         stem = posixpath.splitext(name)[0]
-        parent = posixpath.basename(folder)
-        for candidate in (f"{stem}.md", f"{parent}-{stem}.md"):
-            if candidate not in self.taken:
-                self.taken.add(candidate)
-                self.moves[path] = f"{agent_links.RULES}/{candidate}"
+        place = posixpath.join(agent_links.RULES, posixpath.relpath(folder, root)).removesuffix("/.")
+        for candidate in (f"{stem}.md", f"{posixpath.basename(folder)}-{stem}.md"):
+            target = f"{place}/{candidate}"
+            if target not in self.taken:
+                self.taken.add(target)
+                self.moves[path] = target
                 return
-        self.problems.append(msg("agent_rules_name_taken", path, agent_links.RULES, stem))
+        self.problems.append(msg("agent_rules_name_taken", path, place, stem))
 
     def rules(self) -> None:
         for directory in ADAPTER_RULES:
             for path in own_tree(directory):
-                link = posixpath.dirname(path) == directory and posixpath.basename(path).startswith(agent_links.PREFIX)
-                if path.endswith(RULE_SUFFIXES) and not link:
-                    self.place_rule(path)
+                if path.endswith(RULE_SUFFIXES) and not agent_links.placed(Path(ROOT, path), Path(ROOT, directory)):
+                    self.place_rule(path, directory)
         for path in own_tree(agent_links.RULES):
-            nested = posixpath.dirname(path) != agent_links.RULES
-            if path.endswith(RULE_SUFFIXES) and (nested or path.endswith(".mdc")) and path not in self.owned:
-                if not nested:
-                    self.taken.discard(posixpath.basename(path))
-                self.place_rule(path)
+            if path.endswith(".mdc") and path not in self.owned:
+                self.place_rule(path, agent_links.RULES)
 
     def skills(self) -> None:
         for directory in ADAPTER_SKILLS:
@@ -260,7 +256,7 @@ class Mentions:
         self.after = after
         self.olds = dict(plan.moves)
         rules = {old: new for old, new in self.olds.items() if old.startswith(ADAPTER_RULES + (agent_links.RULES,))
-                 and posixpath.dirname(new) == agent_links.RULES}
+                 and new.startswith(agent_links.RULES + "/")}
         names: dict[str, list[str]] = {}
         for old, new in rules.items():
             names.setdefault(posixpath.basename(old), []).append(new)
@@ -290,7 +286,8 @@ class Mentions:
             return (agent_links.RULES if bare.endswith("rules") else agent_links.SKILLS) + place[len(bare):]
         if self.rules_moved and bare.startswith(ADAPTER_RULES):
             if any(char in bare for char in "*?{"):
-                return f"{agent_links.RULES}/*.md"
+                root = next(root for root in ADAPTER_RULES if bare.startswith(root))
+                return agent_links.RULES + re.sub(r"\.mdc\b", ".md", bare[len(root):]) + place[len(bare):]
             named = self.names.get(posixpath.basename(bare))
             if named:
                 return named
@@ -355,7 +352,7 @@ def compose(plan: Plan) -> dict[str, str]:
         final = plan.moved(path)
         markdown = path.endswith((".md", ".mdc"))
         text = rewrite_links(original, path, final, plan) if markdown else original
-        rule = markdown and posixpath.dirname(final) == agent_links.RULES
+        rule = markdown and final.startswith(agent_links.RULES + "/")
         if rule:
             keys, order, body = front_matter(text)
             fallback = posixpath.splitext(posixpath.basename(final))[0]
