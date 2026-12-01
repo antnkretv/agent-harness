@@ -71,12 +71,7 @@ def wanted(root: Path) -> dict[Path, Path]:
 def placed(path: Path, top: Path) -> bool:
     if not path.name.startswith(PREFIX):
         return False
-    if path.parent == top or path.is_symlink():
-        return True
-    try:
-        return path.is_file() and os.stat(path, follow_symlinks=False).st_nlink > 1
-    except OSError:
-        return False
+    return path.parent == top or path.is_symlink() or os.name == "nt"
 
 
 def current(link: Path, target: Path) -> bool:
