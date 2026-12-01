@@ -662,8 +662,24 @@ class Smoke:
                    and loose.stdout.strip() == dirty.stdout.strip()
                    and run(["git", "branch", "--show-current"], clone).stdout.strip() == "develop")
 
+    def entry_refresh(self) -> None:
+        """Прежнюю вводную AGENTS.md проекта apply меняет одной строкой новой версии, а правила проекта оставляет."""
+        from installer.documents import LEGACY_PREAMBLES, seed_parts
+        legacy = LEGACY_PREAMBLES["AGENTS.md"][0]
+        line = seed_parts("AGENTS.md", (self.kit / "payload" / "AGENTS.md").read_text(encoding="utf-8"))[1]
+        words = legacy.split(" ")
+        wrapped = " ".join(words[:12]) + "\n" + " ".join(words[12:])
+        own = "- правило проекта smoke"
+        self.write("AGENTS.md", "# Agents\n\n" + wrapped + "\n\n" + own + "\n")
+        done = run(self.apply(), self.repo)
+        text = self.read("AGENTS.md")
+        self.check(msg("smoke_entry_refresh"), done.returncode == 0 and line in text and own in text
+                   and "ah.py install" not in text and "Ниже - правила" not in text)
+        self.restore()
+
     def violations(self) -> None:
         self.failure_texts()
+        self.entry_refresh()
         self.upgrade_leftover()
         self.upgrade_branch()
         self.line_endings()
