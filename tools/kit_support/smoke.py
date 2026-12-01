@@ -716,8 +716,8 @@ class Smoke:
         self.write_json(PROJECT, manifest)
         self.commit("docs: правило-указатель")
         self.expect(msg("smoke_pointer_rule"), docs)
-        self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nglobs: README.md,**/legacy*.mdc,"
-                   ".cursor/skills/team-skill/**\nalwaysApply: false\n---\n\n"
+        self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: \"smoke: правило\"\nglobs: README.md,**/legacy*.mdc,"
+                   ".cursor/skills/team-skill/**\nalwaysApply: false\nowner:\n  team: smoke  # владелец\n---\n\n"
                    "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6
                    + "Тесты - по [правилу команды](../../../docs/team-rule.md).\n")
         self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n"
@@ -739,7 +739,9 @@ class Smoke:
         self.check(msg("smoke_rules_full_text"), "](../../docs/team-rule.md)" in pointer
                    and (self.repo / "docs/team-rule.md").exists() and "paths:\n  - \"README.md\"" in moved
                    and "](../../../docs/team-rule.md)" in moved and not (self.repo / ".cursor/rules/team/legacy.mdc").exists()
-                   and "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6 in moved)
+                   and "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6 in moved
+                   and 'description: "smoke: правило"\n' in moved and "owner:\n  team: smoke  # владелец\n" in moved
+                   and moved.count("---\n") == 2)
         self.write(".agents/rules/team.md", front + "# Правило команды\n\n"
                    "- Добавляй тест на каждое бизнес-правило, которое меняет правка.\n"
                    "- Тест проверяет поведение через публичный вход модуля, а не внутренние поля.\n"
