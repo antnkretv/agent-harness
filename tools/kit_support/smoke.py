@@ -738,7 +738,8 @@ class Smoke:
         skill = self.read(".agents/skills/team-skill/SKILL.md")
         self.check(msg("smoke_rules_full_text"), "](../../docs/team-rule.md)" in pointer
                    and (self.repo / "docs/team-rule.md").exists() and "paths:\n  - \"README.md\"" in moved
-                   and "](../../../docs/team-rule.md)" in moved and not (self.repo / ".cursor/rules/team/legacy.mdc").exists())
+                   and "](../../../docs/team-rule.md)" in moved and not (self.repo / ".cursor/rules/team/legacy.mdc").exists()
+                   and "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6 in moved)
         self.write(".agents/rules/team.md", front + "# Правило команды\n\n"
                    "- Добавляй тест на каждое бизнес-правило, которое меняет правка.\n"
                    "- Тест проверяет поведение через публичный вход модуля, а не внутренние поля.\n"
