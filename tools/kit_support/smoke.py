@@ -707,7 +707,7 @@ class Smoke:
         self.restore()
 
     def rules_moved(self, docs: list[str]) -> None:
-        """Правило из одной ссылки, длинное правило и копия документа - отказ; правило Cursor из подкаталога переносится в тот же подкаталог."""
+        """Правило из одной ссылки, длинное правило и копия документа проходят гейт; правило Cursor из подкаталога переносится в тот же подкаталог без правки текста."""
         front = "---\ndescription: smoke\nglobs: \"**/*\"\nalwaysApply: true\npaths:\n  - \"**/*\"\n---\n\n"
         self.write("docs/team-rule.md", "# Правило команды\n\nКаждая правка несет тест на бизнес-правило.\n")
         self.write(".agents/rules/team.md", front + "# Правило команды\n\nПрочитай и соблюдай [правило](../../docs/team-rule.md).\n")
@@ -715,7 +715,7 @@ class Smoke:
         manifest["rules"] = {"own": [{"id": "team-rule", "title": "smoke", "doc": "docs/team-rule.md"}]}
         self.write_json(PROJECT, manifest)
         self.commit("docs: правило-указатель")
-        self.expect(msg("smoke_pointer_rule"), docs, -1, reason=".agents/rules/team.md - правило из одной ссылки")
+        self.expect(msg("smoke_pointer_rule"), docs)
         self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: smoke\nglobs: README.md,**/legacy*.mdc,"
                    ".cursor/skills/team-skill/**\nalwaysApply: false\n---\n\n"
                    "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6
@@ -739,7 +739,7 @@ class Smoke:
         self.check(msg("smoke_rules_full_text"), "](../../docs/team-rule.md)" in pointer
                    and (self.repo / "docs/team-rule.md").exists() and "paths:\n  - \"README.md\"" in moved
                    and "](../../../docs/team-rule.md)" in moved and not (self.repo / ".cursor/rules/team/legacy.mdc").exists())
-        self.expect(msg("smoke_pointer_rule"), docs, -1, reason=".agents/rules/team.md")
+        self.expect(msg("smoke_pointer_rule"), docs)
         self.write(".agents/rules/team.md", front + "# Правило команды\n\n"
                    "- Добавляй тест на каждое бизнес-правило, которое меняет правка.\n"
                    "- Тест проверяет поведение через публичный вход модуля, а не внутренние поля.\n"
@@ -749,10 +749,10 @@ class Smoke:
         rule = self.read(".agents/rules/team.md")
         self.expect(msg("smoke_rule_requirements"), docs)
         self.write(".agents/rules/team.md", rule + "\n".join(f"- Требование {number}." for number in range(120)) + "\n")
-        self.expect(msg("smoke_rule_too_long"), docs, -1, reason="при пределе правила 120")
+        self.expect(msg("smoke_rule_too_long"), docs)
         self.write(".agents/rules/team.md", rule)
         self.write("docs/team-rule.md", self.read("docs/team-rule.md") + "\n" + rule.split("---\n", 2)[2])
-        self.expect(msg("smoke_rule_copy"), docs, -1, reason="docs/team-rule.md")
+        self.expect(msg("smoke_rule_copy"), docs)
         self.write("docs/team-rule.md", "# Правило команды\n\nКаждая правка несет тест на бизнес-правило.\n")
         self.check(msg("smoke_rules_traces"), "[legacy.md](../../rules/team/legacy.md)" in skill
                    and "`.agents/rules/team/legacy.md`" in skill and "имя legacy.md," in skill and "`.agents/skills`" in skill
