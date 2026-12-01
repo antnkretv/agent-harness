@@ -188,6 +188,10 @@ def condition_problems(where: str, text: str, paths: frozenset[str]) -> list[str
     problems = []
     for _, condition, _ in CONDITION.findall(text):
         kind, _, value = condition.partition(":")
+        if kind != "setting" and "|" in value:
+            problems += [msg("kit_module_unknown", where, f"{kind}:{item}") for item in value.split("|")
+                         if condition_path(kind, item) not in paths]
+            continue
         path = condition_path(kind, value)
         if kind == "setting":
             path, key, expected = setting_condition(value)

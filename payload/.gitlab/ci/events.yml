@@ -1,5 +1,5 @@
 harness-event:
-  extends: .harness-pipeline-account
+  extends: [.harness-install, .harness-pipeline-account]
   stage: test
   image: $HARNESS_CI_IMAGE
   tags: {{harness.runner.check}}
@@ -13,7 +13,7 @@ harness-event:
       ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py route
 {{#if module:review}}
 harness-invalidate:
-  extends: .harness-pipeline-account
+  extends: [.harness-install, .harness-pipeline-account]
   stage: test
   image: $HARNESS_CI_IMAGE
   tags: {{harness.runner.review}}

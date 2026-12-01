@@ -54,6 +54,7 @@
     "backend",
     "frontend",
     "forge",
+    "ci-check",
     "tracker",
     "agents",
     "ci-agent",
@@ -409,11 +410,21 @@
         "cursor": {"title": "Cursor", "secrets": ["CURSOR_API_KEY"]}
       }
     },
+    "ci-check": {
+      "title": "Проверка в CI",
+      "question": "Проверка в CI?",
+      "requires": ["forge"],
+      "select": {"max": 0},
+      "off": {
+        "reason": "проверка Check в CI не подключена",
+        "replacement": "гейты проект запускает сам: ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/<базовая ветка> и git-хуки; Ready конвейера не ждет задания Check"
+      }
+    },
     "review": {
       "title": "Ревью PR агентами в CI",
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
       "question": "Ревью в CI?",
-      "requires": ["forge", "ci-agent"],
+      "requires": ["forge", "ci-check", "ci-agent"],
       "forgeSecrets": {"gitlab": ["GITLAB_READ_TOKEN"]},
       "select": {"max": 0},
       "off": {
@@ -425,7 +436,7 @@
       "title": "Агент задач в CI",
       "secretsUse": "агент задач в CI; нужны с первого обращения к агенту в задаче или запросе",
       "item": "Агент задач",
-      "requires": ["forge", "tracker", "ci-agent"],
+      "requires": ["forge", "ci-check", "tracker", "ci-agent"],
       "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"], "gitlab": ["AGENT_GITLAB_TOKEN"]},
       "select": {"max": 0},
       "off": {

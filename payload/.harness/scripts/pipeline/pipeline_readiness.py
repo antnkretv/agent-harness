@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 
-from ci_common import checks_state, forge, head_checks, msg, protected_status, release_change, threads_resolved
+from ci_common import checks_state, ci_checked, forge, head_checks, msg, protected_status, release_change, threads_resolved
 from manifest import entry_extensions
 from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest, produced_by
 
@@ -84,6 +84,13 @@ class Readiness:
 
     def ready_checks(self, change) -> None:
         if not self.pipeline.args.required_check:
+            if not ci_checked():
+                state = checks_state(head_checks(change.head_sha), protected_status)
+                if state == 'failure':
+                    raise Blocked(msg('runtime_a_pr_check_is_pending_or_failed'))
+                if state == 'pending':
+                    raise Pending(msg('runtime_a_pr_check_is_pending_or_failed'))
+                return
             raise Blocked(msg('runtime_ready_requires_required_check_for_every_mandatory_ci_context'))
         checks = head_checks(change.head_sha)
         for name in self.pipeline.args.required_check:

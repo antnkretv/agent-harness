@@ -139,6 +139,10 @@ def check_context() -> str:
     return "check" if importlib.import_module("forge").name == "github" else "harness-check"
 
 
+def ci_checked() -> bool:
+    return "ci-check" in module_paths()
+
+
 def agent_context() -> str:
     return "react" if importlib.import_module("forge").name == "github" else "harness-agent"
 

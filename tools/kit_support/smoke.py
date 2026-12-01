@@ -925,6 +925,7 @@ class Smoke:
         project = self.read_json(PROJECT)
         project["modules"]["forge"] = {"off": msg("smoke_no_forge_reason")}
         project["modules"]["runners"] = {"off": kit_msg("off_inapplicable", "forge")}
+        project["modules"]["ci-check"] = {"off": kit_msg("off_inapplicable", "forge")}
         self.write_json(PROJECT, project)
         if self.expect(msg("smoke_no_ci_configure"), self.apply()):
             self.check(msg("smoke_notify_absent"), not (self.repo / ".harness/notify").exists())
@@ -974,6 +975,39 @@ class Smoke:
         plan = run([sys.executable, ".harness/scripts/pipeline/pipeline-run.py", "plan", "release"], self.repo)
         self.check(msg("smoke_gitlab_release_plan"), plan.returncode == 0 and ".gitlab/ci/harness.yml" in plan.stdout
                    and ".gitlab/ci/release.yml" in plan.stdout and ".github/" not in plan.stdout)
+
+    def gitlab_plain(self) -> None:
+        """GitLab без ревью и агента в CI: задания событий и workflow комплекта не ставятся, блок комплекта не несет
+        default, и задание проекта на образе без Python в корне .gitlab-ci.yml гейт принимает."""
+        self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
+        answers = (SMOKE_ANSWERS[0], "modules.forge=gitlab", "modules.forge.extensions.gitlab.project=acme/platform/smoke",
+                   "modules.forge.extensions.gitlab.url=https://gitlab.example.com", "modules.githooks=commit-msg,pre-push")
+        if not self.configure(msg("smoke_gitlab_plain_configure"), *answers):
+            return
+        root, kit = self.read(".gitlab-ci.yml"), self.read(GITLAB_CI)
+        self.check(msg("smoke_gitlab_plain_files"), not (self.repo / ".gitlab/ci/events.yml").exists()
+                   and "events.yml" not in root and "default:" not in root and "before_script" not in root
+                   and "\nworkflow:" not in "\n" + kit and "harness-check:" in kit and ".harness-install:" in kit)
+        self.write(".gitlab-ci.yml", root.replace("# project:begin\n",
+                                                  "# project:begin\nbuild:\n  image: alpine:3.20\n  script:\n    - echo build\n"))
+        self.commit("chore: установка комплекта")
+        self.expect(msg("smoke_gitlab_plain_gate"), [sys.executable, ".harness/scripts/check/check-pipeline.py"])
+        self.expect(msg("smoke_gitlab_plain_verify"), self.harness("verify"))
+
+    def unchecked(self) -> None:
+        """Ответ "нет" на вопрос о проверке в CI: Check и его файлы не ставятся, ревью и агент задач в CI выключены."""
+        self.bootstrap()
+        if not self.configure(msg("smoke_unchecked_configure"), *stack_answers(self.adapters), SMOKE_ANSWERS[0],
+                              *FORGE_ANSWERS, "modules.ci-check=off", "modules.review=on", "modules.githooks=commit-msg,pre-push"):
+            return
+        modules = self.read_json(PROJECT)["modules"]
+        self.check(msg("smoke_unchecked_files"), "off" in modules["ci-check"] and "off" in modules["review"]
+                   and "off" in modules["issue-agent"]
+                   and not any((self.repo / path).exists() for path in (".github/workflows/check.yml",
+                                                                        ".github/workflows/project-check.yml",
+                                                                        ".github/actions")))
+        self.commit("chore: установка комплекта")
+        self.expect(msg("smoke_unchecked_verify"), self.harness("verify", "--no-gates"))
 
     def gitlab_workflow(self) -> None:
         """Свой workflow проекта в файле include перекрывает workflow комплекта: apply называет правила, которые
@@ -1237,7 +1271,7 @@ class Smoke:
             return
         modules = self.read_json(PROJECT)["modules"]
         enabled = {name for name, entry in modules.items() if isinstance(entry, dict) and "off" not in entry}
-        self.check(msg("smoke_bare_core"), enabled == {"agents", "backend", "forge", "runners"}
+        self.check(msg("smoke_bare_core"), enabled == {"agents", "backend", "ci-check", "forge", "runners"}
                    and modules["backend"].get("extensions") == {} and not self.read_json(PROJECT).get("apps")
                    and list(modules["agents"]["extensions"]) == ["claude-code"]
                    and modules["forge"]["extensions"].get("github", {}).get("repo") == "example/smoke")
@@ -1310,7 +1344,7 @@ class Smoke:
         self.bootstrap()
         found = self.init(keys={"modules.review": UP + b"\r"})
         stored = self.read_json(ANSWERS)["answers"] if (self.repo / ANSWERS).is_file() else {}
-        order = ["project.name", "git.baseBranch", "git.releaseBranch", "modules.tracker", "modules.agents", "modules.review",
+        order = ["project.name", "git.baseBranch", "git.releaseBranch", "modules.ci-check", "modules.tracker", "modules.agents", "modules.review",
                  "extras", "modules.ci-agent"]
         self.check(msg("smoke_prompt"), found.code == 0 and (self.repo / PROJECT).is_file()
                    and stored.get("modules.review") == {"value": "on", "by": "owner"}
@@ -1499,10 +1533,14 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         packed.packed(bool(adapters))
         hosted = Smoke(kit_folder, [], root / "gitlab")
         hosted.gitlab_jira()
+        plain = Smoke(kit_folder, [], root / "gitlab-plain")
+        plain.gitlab_plain()
+        unchecked = Smoke(kit_folder, [name for name in adapters if name == "node"], root / "unchecked")
+        unchecked.unchecked()
         sides = []
         for shape, adapter, absent in (("backend", "dotnet", NODE_FILES), ("frontend", "node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [adapter], root / shape))
             sides[-1].sided(shape, absent)
-        return [problem for each in (scenario, locked, initialized, bare, script, terminal, pinned, offline, roles, steps, packed, hosted, *sides) for problem in each.problems]
+        return [problem for each in (scenario, locked, initialized, bare, script, terminal, pinned, offline, roles, steps, packed, hosted, plain, unchecked, *sides) for problem in each.problems]
 
 
