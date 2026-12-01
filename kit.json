@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -2894,6 +2894,11 @@
     },
     ".harness/docs/ci-cd.md": {
       "module": "core",
+      "role": "managed",
+      "render": true
+    },
+    ".harness/docs/sdd.md": {
+      "module": "sdd/speckit",
       "role": "managed",
       "render": true
     },
