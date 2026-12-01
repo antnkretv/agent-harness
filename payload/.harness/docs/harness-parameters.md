@@ -93,13 +93,13 @@ C# - .NET SDK проекта.
 | `docs.instructionRoots` | `[""]` | каталоги с собственными `AGENTS.md` и `CLAUDE.md` |
 | `docs.machineTextPrefixes` | агент-активы, `.specify/`, `specs/`, промпты | машинный текст: правила письма к нему не применяются |
 | `docs.liveDocPrefixes` | `docs/features/` | живые документы фич |
-| `docs.typedPrefixes` | `docs/` | технические документы, которые объявляют тип Diataxis строкой под заголовком H1; ADR, `README.md`, имя с датой на конце, `historicalPrefixes` и машинный текст не проверяются ([`documentation.md`](../../docs/platform/standards/documentation.md#тип-документа)) |
-| `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../docs/platform/standards/documentation.md#живой-документ-и-снимок) |
+| `docs.typedPrefixes` | `docs/` | технические документы, которые объявляют тип Diataxis строкой под заголовком H1; ADR, `README.md`, имя с датой на конце, `historicalPrefixes` и машинный текст не проверяются ([`documentation.md`](../../.agents/rules/documentation.md#тип-документа)) |
+| `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../.agents/rules/documentation.md#живой-документ-и-снимок) |
 | `docs.generatedSegments`, `docs.generatedPrefixes` | `node_modules`, `bin`, `obj`, `dist`, миграции | сгенерированное: гейты автора его не разбирают |
 | `docs.vendoredSkills` | нет | подключенные поставки скиллов, тело которых правится обновлением; скиллы включенных пакетов модуля [`skills`](#skills) настройка вписывает сама, приемка отказывает манифесту без них |
 | `docs.payloadPrefixes` | нет | деревья поставки для других репозиториев: их проверяют гейты того дерева, а не этого |
 | `docs.checks` | нет | проверки документов, которые проект включает в гейте `docs-structure`: `index` - достижимость из `docs.index`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа |
-| `docs.comments` | нет | правила гейта `comment-layer`: пределы `plain` и `doc` (`lines`, `words`, `chars`), `density` (`max`, `floor`), `constantFloor`, шаблоны `history`, `failure`, `moodGuard` и `traceability`. Ключи задаются вместе: неполный набор, в том числе без поля `plain`, `doc` или `density`, - отказ с именами недостающих; без ключа гейт пишет "не настроено" ([стандарт комментариев](../../docs/platform/standards/code-comments.md#8-порог-объема)) |
+| `docs.comments` | нет | правила гейта `comment-layer`: пределы `plain` и `doc` (`lines`, `words`, `chars`), `density` (`max`, `floor`), `constantFloor`, шаблоны `history`, `failure`, `moodGuard` и `traceability`. Ключи задаются вместе: неполный набор, в том числе без поля `plain`, `doc` или `density`, - отказ с именами недостающих; без ключа гейт пишет "не настроено" ([стандарт комментариев](../../.agents/rules/code-comments.md#8-порог-объема)) |
 
 Настройка спрашивает `generatedSegments`, `generatedPrefixes`, `machineTextPrefixes`,
 `liveDocPrefixes`, `historicalPrefixes` и `vendoredSkills` вопросами `docs.<ключ>` со значением по
@@ -322,7 +322,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 | Расширение | Что ставит |
 | --- | --- |
-| `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/<подкаталог>/harness-*.md` на `.agents/` - [ссылки агентов](environment.md#ссылки-агентов); правило в `.agents/rules/` или его подкаталоге - один файл с фронтматтером обоих агентов, обязательными требованиями к путям и ссылками на docs ([роли текста](root-entry-docs.md#роли-текста-для-агента)) |
+| `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/<подкаталог>/harness-*.md` на `.agents/` - [ссылки агентов](environment.md#ссылки-агентов); правило в `.agents/rules/` или его подкаталоге - один файл с фронтматтером обоих агентов и нормой команды для путей под матчером ([роли текста](root-entry-docs.md#роли-текста-для-агента)) |
 | `agents/codex` | `.codex/`: агент упрощения, хуки, в том числе хук запретов `agent-deny.py`; общие запреты команд в `rules/harness.rules`. Скиллы Codex читает из `.agents/skills` сам |
 | `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/<подкаталог>/harness-*.mdc` на правила `.agents/rules/` с теми же подкаталогами - [ссылки агентов](environment.md#ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` с отказом при сбое, запрет чтения `settings.env` хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
 
@@ -451,10 +451,15 @@ Git-хуки harness. С включенным модулем `apply` стави�
 снимает его; на старте сессии то же по `lock.json` делает `ensure-repo-deps.sh`. Формат
 коммитов ветки проверяет и гейт `commit-format` в Check.
 
+Хуки синхронизации ставит сам модуль, при любом выборе расширений: `.githooks/post-checkout` ставит
+версию комплекта из lock после переключения ветки, `.githooks/post-merge` - после мержа и очищает
+завершенные рабочие копии. Отдельного пункта у них нет: без модуля `core.hooksPath` снят, и git их
+не вызвал бы.
+
 | Расширение | Что ставит |
 | --- | --- |
 | `githooks/commit-msg` | `.githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
-| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора; `.githooks/post-merge`: версия комплекта из lock и очистка завершенных рабочих копий; `.githooks/post-checkout`: версия комплекта из lock после переключения ветки |
+| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора |
 
 ### `sdd`
 
@@ -544,7 +549,7 @@ Vale проверяет только реестры текста, который
 ### `test-usefulness`
 
 Бюджет новых тестов PR: `check-test-budget.py` и гейт `test-usefulness` по [критерию полезности
-теста](../../docs/platform/standards/test-usefulness.md). Выключен - полезность новых тестов разбирают ревью и шаг
+теста](../../.agents/rules/test-usefulness.md). Выключен - полезность новых тестов разбирают ревью и шаг
 `test-audit` конвейера.
 
 ### `release`

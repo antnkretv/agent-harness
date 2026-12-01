@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -2723,23 +2723,23 @@
       "role": "seed",
       "listed": "PARAMETERS.md"
     },
-    "docs/platform/standards/code-comments.md": {
+    ".agents/rules/code-comments.md": {
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/standards/documentation.md": {
+    ".agents/rules/documentation.md": {
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/standards/product-terms.md": {
+    ".agents/rules/product-terms.md": {
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/standards/test-usefulness.md": {
+    ".agents/rules/test-usefulness.md": {
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/standards/text.md": {
+    ".agents/rules/text.md": {
       "module": "core",
       "role": "seed"
     },
@@ -2821,12 +2821,12 @@
       "executable": true
     },
     ".githooks/post-merge": {
-      "module": "githooks/pre-push",
+      "module": "githooks",
       "role": "managed",
       "executable": true
     },
     ".githooks/post-checkout": {
-      "module": "githooks/pre-push",
+      "module": "githooks",
       "role": "managed",
       "executable": true
     },

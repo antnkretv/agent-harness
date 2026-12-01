@@ -103,7 +103,7 @@ ESLint у TypeScript, гейт проекта у стека без адапте�
 Требования нумеруются `FR-NNN` (и `NFR-NNN`) в `spec.md`. Связь требования с работой держат
 документы: задача в `tasks.md` ссылается на требование и называет файлы, PR несет закрывающую ссылку на задачу трекера
 ({{#if module:tracker/jira}}`Closes PROJ-N`{{else}}`Closes #N`{{/if}}), сообщение коммита - `[FR-NNN]`. **Пометок `FR-NNN` в комментариях нет** - ни в
-прикладном коде, ни в тестах, ни в скриптах и конвейерах ([standards/code-comments](../../docs/platform/standards/code-comments.md#7-что-не-пишут-в-комментарии) §7).
+прикладном коде, ни в тестах, ни в скриптах и конвейерах ([code-comments](../../.agents/rules/code-comments.md#7-что-не-пишут-в-комментарии) §7).
 
 **Чем требование закрыто - маршрут по документам, не по `grep`.**
 
@@ -112,7 +112,7 @@ ESLint у TypeScript, гейт проекта у стека без адапте�
    заведено. Это живой документ, PR, меняющий поведение, правит запись; повод открыть запись печатает
    [`check-requirements-registry.py`](../scripts/check/check-requirements-registry.py).
 2. `tasks.md` спеки - задачи по этому требованию с путями файлов; строка задачи и есть acceptance
-   ([критерий полезности теста](../../docs/platform/standards/test-usefulness.md)).
+   ([критерий полезности теста](../../.agents/rules/test-usefulness.md)).
 3. Задача GitHub и PR трека - разбор решения и его причина.
 4. `git log -S FR-NNN` и `git blame` по названному файлу - от строки к коммиту, дальше к связанному
    PR или трейлерам `Issue:` и `PR:`.
@@ -126,7 +126,7 @@ ESLint у TypeScript, гейт проекта у стека без адапте�
 Acceptance требования - зеленый тест по критерию полезности и закрытые критерии спеки, а не `grep`
 по комментарию.
 Правило исполняется гейтом `comment-layer` (правило `traceability`), когда проект задал `docs.comments`;
-стандарт слоя - [standards/code-comments](../../docs/platform/standards/code-comments.md) §7.
+стандарт слоя - [code-comments](../../.agents/rules/code-comments.md) §7.
 
 ---
 

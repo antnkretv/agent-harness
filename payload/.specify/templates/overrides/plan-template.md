@@ -85,7 +85,7 @@ specs/[###-feature]/
 ```text
 [apps[].path]/
 ├── [модуль или слой]/   # что меняется
-└── [тесты]/             # acceptance, критерий docs/platform/standards/test-usefulness.md
+└── [тесты]/             # acceptance, критерий .agents/rules/test-usefulness.md
 ```
 
 **Structure Decision**: [какие конкретные модули, проекты и слои затрагиваются; перечислить реальные пути]

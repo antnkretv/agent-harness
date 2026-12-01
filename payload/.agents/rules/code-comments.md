@@ -1,3 +1,11 @@
+---
+description: Комментарии в коде - необходимость, размещение, язык и проверка
+globs: "**/*.{cs,ts,tsx,js,jsx,mjs,cjs,py,sh,ps1,go,java,kt,rs,rb,php,swift}"
+alwaysApply: false
+paths:
+  - "**/*.{cs,ts,tsx,js,jsx,mjs,cjs,py,sh,ps1,go,java,kt,rs,rb,php,swift}"
+---
+
 # Комментарии в коде
 
 > **Тип (Diataxis):** Справочник

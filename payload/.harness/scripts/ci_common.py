@@ -559,7 +559,7 @@ def msg(key: str, *args: object) -> str:
     return platform_messages.format_message(TEMPLATES, key, *args)
 
 
-GLOSSARY = "docs/platform/standards/product-terms.md"
+GLOSSARY = ".agents/rules/product-terms.md"
 GLOSSARY_CELL = re.compile(r"(?<!\\)\|")
 GLOSSARY_PATTERN = re.compile(r"`([^`]+)`(?:\s+([^\s,`]+))?")
 

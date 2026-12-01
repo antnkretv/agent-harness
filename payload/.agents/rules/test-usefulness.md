@@ -1,3 +1,11 @@
+---
+description: Бюджет и критерий полезности теста - когда новый тест нужен и какой
+globs: "**/*.{cs,ts,tsx,js,jsx,mjs,cjs,py,sh,ps1,go,java,kt,rs,rb,php,swift}"
+alwaysApply: false
+paths:
+  - "**/*.{cs,ts,tsx,js,jsx,mjs,cjs,py,sh,ps1,go,java,kt,rs,rb,php,swift}"
+---
+
 # Бюджет и критерий полезности теста
 
 > **Тип (Diataxis):** Справочник - **Аудитория:** разработчики + ИИ-агенты
@@ -88,7 +96,7 @@ smoke. Ради нового правила такой проверяющий с
 
 Тем же путем идет архитектурное правило: граница слоев, место типа, запрет ручного кода, который
 положено генерировать. Его держат архитектурные гейты стека
-([gates.md](../architecture/gates.md)), а не бюджет теста. Гейт заводится вместе с
+([gates.md](../../docs/platform/architecture/gates.md)), а не бюджет теста. Гейт заводится вместе с
 решением, которое он исполняет, и называет его в тексте отказа.
 
 ## Контракты анализаторов
@@ -128,6 +136,6 @@ smoke. Ради нового правила такой проверяющий с
 
 | Тема | Документ |
 | --- | --- |
-| Архитектурные гейты по стекам | [gates.md](../architecture/gates.md) |
+| Архитектурные гейты по стекам | [gates.md](../../docs/platform/architecture/gates.md) |
 | Объем entry-документов и CI docs-гейт | `.harness/docs/root-entry-docs.md`, гейты `agent-files` и `docs-structure` |
-| Verify-гейт области | [`AGENTS.md`](../../../AGENTS.md) |
+| Verify-гейт области | [`AGENTS.md`](../../AGENTS.md) |
