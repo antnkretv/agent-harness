@@ -218,8 +218,8 @@ LEGACY_STEPS = "sessionSteps"
 SEED_RULES = tuple((f"docs/platform/standards/{name}.md", f".agents/rules/{name}.md")
                    for name in ("text", "code-comments", "documentation", "product-terms", "test-usefulness"))
 RULE_FRONT = re.compile(r"\A---\n.*?\n---\n\n?", re.S)
-MD_LINK = re.compile(r"(\]\(<?)([^)\s>]+)")
-MD_FENCE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.S | re.M)
+MD_LINK = re.compile(r"(\]\(<?|^[ \t]*\[[^\]\n]+\]:[ \t]*<?)([^)\s>]+)", re.M)
+MD_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[^\n]*$", re.S | re.M)
 OUTER_LINK = re.compile(r"^(https?:|mailto:|#|[a-z][a-z0-9+.-]*:)", re.I)
 
 
@@ -234,8 +234,10 @@ def relinked(text: str, old: str, new: str, renamed: dict[str, str]) -> str:
     def target(found: re.Match) -> str:
         link = found.group(2)
         path, sign, anchor = link.partition("#")
-        if not path or OUTER_LINK.match(link) or path.startswith("/"):
+        if not path or OUTER_LINK.match(link):
             return found.group(0)
+        if path.startswith("/"):
+            return found.group(1) + "/" + renamed.get(path[1:], path[1:]) + sign + anchor
         resolved = os.path.normpath(os.path.join(os.path.dirname(old), path)).replace(os.sep, "/")
         resolved = renamed.get(resolved, resolved)
         moved = os.path.relpath(resolved, os.path.dirname(new) or ".").replace(os.sep, "/")
@@ -263,12 +265,10 @@ def seeds_moved(root: Path, dry_run: bool = False, temporary: bool = False):
         return
     for old, new in moves:
         if (root / old).exists() and (root / new).exists():
-            raise Refusal(msg("relocate_both", old, new))
+            raise Refusal(msg("seeds_both", old, new))
     shown = ", ".join(f"{old} -> {new}" for old, new in moves)
     if dry_run:
         print(msg("seeds_would_move", shown), file=sys.stderr)
-        yield
-        return
     renamed = dict(moves)
     originals: dict[Path, bytes | None] = {}
     recorded = None
@@ -299,7 +299,7 @@ def seeds_moved(root: Path, dry_run: bool = False, temporary: bool = False):
     except BaseException:
         restore()
         raise
-    if temporary:
+    if temporary or dry_run:
         restore()
         return
     print(msg("seeds_moved", shown), file=sys.stderr)

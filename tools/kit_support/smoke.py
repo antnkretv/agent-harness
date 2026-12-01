@@ -532,15 +532,19 @@ class Smoke:
         for old, new in SEED_RULES:
             fronts[new] = self.read(new).split("\n---\n", 1)[0] + "\n---\n"
             (self.repo / new).unlink()
-            self.write(old, f"# {Path(old).stem}\n\nПравка проекта - [текст](text.md), [гейты](../architecture/gates.md).\n")
+            self.write(old, f"# {Path(old).stem}\n\nПравка проекта - [текст](text.md), [гейты](../architecture/gates.md), "
+                       "[документация](/docs/platform/standards/documentation.md).\n\n[g]: ../architecture/gates.md\n")
         rewrite_lock(self.repo, lambda path: renamed.get(path, path))
         self.commit("chore: стандарты на прежнем месте")
+        self.expect(msg("smoke_seed_rules_dry_run"), self.apply()[:-2] + ["--dry-run"], reason=SEED_RULES[0][1])
+        self.check(msg("smoke_seed_rules_dry_run_kept"), self.clean() and all((self.repo / old).is_file() for old, _ in SEED_RULES))
         self.expect(msg("smoke_seed_rules_apply"), self.apply(), reason=SEED_RULES[0][1])
         moved = self.read_json(LOCK)["files"]
         self.check(msg("smoke_seed_rules_moved"), all(
             not (self.repo / old).exists() and old not in moved and new in moved
             and self.read(new) == fronts[new] + f"\n# {Path(old).stem}\n\nПравка проекта - [текст](text.md), "
-            "[гейты](../../docs/platform/architecture/gates.md).\n" for old, new in SEED_RULES)
+            "[гейты](../../docs/platform/architecture/gates.md), [документация](/.agents/rules/documentation.md).\n\n"
+            "[g]: ../../docs/platform/architecture/gates.md\n" for old, new in SEED_RULES)
             and not (self.repo / "docs/platform/standards").exists())
         self.expect(msg("smoke_seed_rules_check"), [sys.executable, ".harness/scripts/check/check-agent-files.py"])
         self.restore()
