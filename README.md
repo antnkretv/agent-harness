@@ -1,5 +1,7 @@
 # agent-harness
 
+[![Последний выпуск](https://img.shields.io/github/v/release/antnkretv/agent-harness)](https://github.com/antnkretv/agent-harness/releases) ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue) ![Linux, macOS, Windows](https://img.shields.io/badge/platforms-Linux%2C%20macOS%2C%20Windows-lightgrey)
+
 Правила, проверки, хуки и конвейер задачи `issue-dev` для работы ИИ-агентов в репозитории проекта.
 Правила, документы и скрипты комплекта ставятся локально и в git проекта не попадают.
 
@@ -59,16 +61,33 @@ git-хуки, `post-checkout` и `post-merge`.
 
 ## Как это устроено
 
-- **В git проекта:**
-  - настройки `.harness/project/`;
-  - версия комплекта `.harness/state/lock.json`;
-  - загрузчик `.harness/ah.py` и `.harness/hooks/python.cmd`;
-  - `AGENTS.md` и `CLAUDE.md`;
-  - настройки агентов и workflow CI;
-  - правила и скиллы проекта в `.agents/`.
-- **Локально, без git:** правила, скиллы, документы и скрипты комплекта. Их ставит `ah install` по версии
-  из `lock.json`.
-- **`AGENTS.md` проекта** подключает правила комплекта одной строкой.
+```mermaid
+flowchart LR
+    subgraph repo["В git проекта"]
+        project[".harness/project/<br>манифест и ответы"]
+        lock[".harness/state/lock.json"]
+        loader[".harness/ah.py,<br>.harness/hooks/python.cmd"]
+        entry["AGENTS.md, CLAUDE.md"]
+        config["настройки агентов и CI"]
+        own[".agents/<br>правила и скиллы проекта"]
+    end
+    subgraph local["Локально, без git"]
+        kit["правила, скиллы, промпты,<br>документы, скрипты"]
+        run["конвейер issue-dev,<br>гейты, хуки"]
+    end
+    subgraph tools["С чем работает"]
+        direction LR
+        agents["Claude Code, Codex, Cursor"]
+        forges["GitHub, GitLab"]
+        trackers["GitHub Issues, Jira"]
+        stacks[".NET, TypeScript/npm,<br>другие через check"]
+    end
+    lock -- ah install --> local
+    entry -. подключает .-> kit
+    local --> tools
+```
+
+Что поддерживается и где граница поддержки - [PARAMETERS.md](PARAMETERS.md#границы-внедрения).
 
 ## Документация
 
