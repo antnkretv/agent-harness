@@ -67,7 +67,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.workflow_sha }}
           fetch-depth: 0
@@ -116,7 +116,7 @@ jobs:
       run_architecture: ${{ steps.prepare.outputs.run_architecture }}
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
@@ -141,7 +141,7 @@ jobs:
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/review/review-round.py prepare --change "$PR" --outputs --plan .review-round/plan.json
 
       - name: upload-plan
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-plan
           path: .review-round/plan.json
@@ -159,7 +159,7 @@ jobs:
       failure_stage_code: ${{ steps.pass.outputs.failure_stage_code }}
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
@@ -171,7 +171,7 @@ jobs:
 
       - &download-plan
         name: download-plan
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: review-plan
           path: .review-round
@@ -198,7 +198,7 @@ jobs:
 
       - name: upload-code-result
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-result-code
           path: |
@@ -220,7 +220,7 @@ jobs:
       failure_stage_requirements: ${{ steps.pass.outputs.failure_stage_requirements }}
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
@@ -242,7 +242,7 @@ jobs:
 
       - name: upload-requirements-result
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-result-requirements
           path: |
@@ -264,7 +264,7 @@ jobs:
       failure_stage_architecture: ${{ steps.pass.outputs.failure_stage_architecture }}
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
@@ -286,7 +286,7 @@ jobs:
 
       - name: upload-architecture-result
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-result-architecture
           path: |
@@ -313,7 +313,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
@@ -341,7 +341,7 @@ jobs:
 
       - name: upload-process-audit
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-pipeline-audit
           path: .review-round/pipeline-audit*
@@ -363,7 +363,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
@@ -374,7 +374,7 @@ jobs:
       - *secret-slots
 
       - name: download-review-artifacts
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: review-*
           path: .review-round
@@ -408,7 +408,7 @@ jobs:
     timeout-minutes: 65
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
@@ -418,7 +418,7 @@ jobs:
         run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
 
       - name: download-process-audit
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: review-pipeline-audit
           path: .review-round

@@ -3,7 +3,7 @@ description: Node из .node-version и npm из devEngines корневого p
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v6
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .node-version
         cache: ''
@@ -13,7 +13,7 @@ runs:
       run: bash "$GITHUB_WORKSPACE/.harness/provisioning/scripts/ensure-npm.sh"
 
     - if: runner.environment == 'github-hosted'
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.npm
         key: ${{ runner.os }}-npm-${{ hashFiles('package-lock.json') }}

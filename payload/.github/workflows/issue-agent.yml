@@ -34,7 +34,7 @@ jobs:
       publisher_login: ${{ steps.publisher.outputs.publisher_login }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: {{git.baseBranch}}
           persist-credentials: false
@@ -84,7 +84,7 @@ jobs:
       GITHUB_CHECKS_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: {{git.baseBranch}}
           fetch-depth: 0
