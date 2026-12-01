@@ -1,13 +1,30 @@
 # agent-harness
 
-Правила, проверки, хуки и конвейер задачи `issue-dev` для работы ИИ-агентов в репозитории проекта.
-Правила, документы и скрипты комплекта ставятся локально и в git проекта не попадают.
+Оснастка и конвейер `issue-dev` для автономной разработки ИИ-агентами локально, в облаке и в CI.
+Проводит задачу от планирования по спецификации до релиза и разбора алертов продакшена,
+а правила, промпты и скрипты комплекта ставит локально, не засоряя git проекта.
 
 ## Требования
 
 - `git`
 - Python 3.11+ и `pip`
 - Настроенный `origin` (`git remote get-url origin`)
+
+## Что поддерживается
+
+- **Агенты:** Claude Code, Codex, Cursor - локально, в облаке и в CI.
+- **Площадки и CI:** GitHub и GitHub Actions, GitLab и GitLab Runner.
+- **Задачи и уведомления:** GitHub Issues, Jira; Slack и комментарии в PR.
+- **Процесс:** планирование через Spec Kit, конвейер `issue-dev` с многопроходным ревью агентами,
+  Conventional Commits, gitflow, релизы по тегу.
+- **Стек:** .NET (SARIF, CSharpier), Node.js и TypeScript (npm, ESLint);
+  другой стек - своей командой проверки.
+- **Хуки и гейты:** архитектурные гейты стеков, документы, ссылки и ADR, комментарии кода, полезность
+  тестов, gitleaks, shellcheck, vale, git hooks.
+- **MCP и LSP:** Context7, Parallel Search, Docker MCP Gateway, Refero, Mobbin, Aspire; диагностика стендов
+  через mcp-stand; LSP (`csharp-ls` для .NET, TypeScript для Node.js).
+- **Скиллы и наблюдаемость:** скиллы Aspire, Grafana LGTM, документация .NET, draw.io; разбор алертов
+  через Grafana (Prometheus, Loki, Tempo) и Alertmanager.
 
 ## Быстрый старт
 
