@@ -158,7 +158,7 @@ PR, открытого вне конвейера, записывает `git conf
   выбранной композиции печатает `pipeline-run.py plan <имя>`.
 - Способ мержа задает направление: задача в `{{git.baseBranch}}` и хотфикс в `{{git.releaseBranch}}` вливаются
   способом шага `merge` процесса `processes.merge`, выпуск `{{git.baseBranch}}` или `release/*` в
-  `{{git.releaseBranch}}` - способом `processes.release-merge`, обратное слияние `{{git.releaseBranch}}` или
+  `{{git.releaseBranch}}` - способом `processes.release-merge`, обратное слияние
   `back-merge/*` в `{{git.baseBranch}}` - способом `processes.release-back-merge`. PR вливается одной простой
   командой - инструментом мержа площадки или `gh pr merge` с флагом способа; `git merge` с пушем в базовую
   ветку или в ветку релиза, обертки и вложенные оболочки для мержа не используются. Неверный способ у
@@ -294,8 +294,8 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
 
 Обратное слияние в `{{git.baseBranch}}` всегда идет PR из отдельной ветки `back-merge/vX.Y.Z` на SHA выпуска,
 никогда с head `{{git.releaseBranch}}`: площадка с автоудалением веток после мержа удалила бы
-`{{git.releaseBranch}}`. Ветку создает `release.py back-merge`; вручную ее ставят так же, от
-`origin/{{git.releaseBranch}}`.
+`{{git.releaseBranch}}`. Ветку создает `release.py back-merge`; вручную ее ставят на коммит тега
+выпуска: `git push origin vX.Y.Z^{commit}:refs/heads/back-merge/vX.Y.Z`.
 
 Баг, найденный в release PR, чинится задачей в {{git.baseBranch}} с обычным ревью. После мержа фикса release PR
 закрывается, ветка удаляется, и релиз срезается заново.
