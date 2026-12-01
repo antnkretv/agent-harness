@@ -20,8 +20,8 @@ description: "Task list template for feature implementation"
 - **⭐ (critical)**: задача из MVP-критического пути (must-have); остальное — nice-to-have
 - **(размер)**: оценка диапазоном - S~0.5-1д, M~1-3д, L~3-5д
 - Include exact file paths in descriptions
-- **[FR-NNN]**: каждая задача ссылается на требование из `spec.md`; трассировка идет через задачу и сообщение коммита (`[FR-NNN]`). Пометок `// FR-NNN` и `// NFR-NNN` в комментариях кода нет нигде, включая тесты ([code-comments §7](/docs/platform/standards/code-comments.md#7-что-не-пишут-в-комментарии)).
-- **Acceptance задачи** - зеленая команда `check` затронутого приложения из манифеста (`.harness/project/manifest.json`) и, для структурной задачи, добавленное или прошедшее правило архитектурного гейта стека ([gates.md](/docs/platform/architecture/gates.md)). Задача, вводящая нетривиальную бизнес-логику, несет тест по [критерию полезности](/docs/platform/standards/test-usefulness.md). Задача интерфейса добавляет проверяемый шаг ручного смоука.
+- **[FR-NNN]**: каждая задача ссылается на требование из `spec.md`; трассировка идет через задачу и сообщение коммита (`[FR-NNN]`). Пометок `// FR-NNN` и `// NFR-NNN` в комментариях кода нет нигде, включая тесты ([code-comments §7](/.agents/rules/code-comments.md#7-что-не-пишут-в-комментарии)).
+- **Acceptance задачи** - зеленая команда `check` затронутого приложения из манифеста (`.harness/project/manifest.json`) и, для структурной задачи, добавленное или прошедшее правило архитектурного гейта стека ([gates.md](/docs/platform/architecture/gates.md)). Задача, вводящая нетривиальную бизнес-логику, несет тест по [критерию полезности](/.agents/rules/test-usefulness.md). Задача интерфейса добавляет проверяемый шаг ручного смоука.
 
 ## Path Conventions - приложения
 

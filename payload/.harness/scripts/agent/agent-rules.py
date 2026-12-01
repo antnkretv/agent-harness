@@ -7,8 +7,8 @@
 Свое правило проекта из .claude/rules и .cursor/rules, в том числе в формате .mdc, ложится в .agents/rules
 в тот же подкаталог файлом .md под уникальным в нем именем с фронтматтером обоих агентов; свой скилл из
 .claude/skills, .cursor/skills и .codex/skills - в .agents/skills, копия скилла установки harness-*
-удаляется. Текст правила скрипт не меняет: правило из одной ссылки и правило длиннее предела называет
-check-agent-files.py, а требования в правиле пишет агент. Ссылки внутри перенесенных файлов и ссылки на них из Markdown проекта
+удаляется. Перенос - только перемещение: текст правила не меняется, в docs не выносится и не
+сокращается. Ссылки внутри перенесенных файлов и ссылки на них из Markdown проекта
 пересчитываются, текст ссылки со старым именем или путем файла называет новое. В текстовых файлах проекта
 путь к перенесенному файлу или каталогу скилла, освобожденный каталог агента (.cursor/skills), шаблон
 путей правил агента и имя перенесенного правила, если
@@ -45,6 +45,7 @@ LINK = re.compile(r"(\[[^\]]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 FENCE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.S | re.M)
 EXTERNAL = re.compile(r"^(https?:|mailto:|#|[a-z][a-z0-9+.-]*:)", re.I)
 H1 = re.compile(r"^# (.+)$", re.M)
+UNMATCHED: list[str] = []
 
 
 def linked(path: str) -> bool:
@@ -84,6 +85,22 @@ def front_matter(text: str) -> tuple[dict[str, object], list[str], str]:
     return keys, order, text[block.end():]
 
 
+def chunks(text: str) -> dict[str, list[str]]:
+    block = FRONT_MATTER.match(text)
+    found: dict[str, list[str]] = {}
+    key = ""
+    for line in block.group(1).splitlines() if block else []:
+        name, separator, _ = line.partition(":")
+        if separator and line[:1] not in (" ", "\t", "#", "-"):
+            key = name.strip()
+        found.setdefault(key, []).append(line)
+    return found
+
+
+def scalar(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def unquoted(value: str) -> str:
     value = value.strip()
     return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
@@ -93,7 +110,8 @@ def patterns(value: object) -> list[str]:
     items = value if isinstance(value, list) else [value] if value else []
     found = []
     for item in items:
-        found += split_globs(str(item))
+        item = str(item).strip()
+        found += split_globs(item[1:-1] if item.startswith("[") and item.endswith("]") else item)
     return found
 
 
@@ -110,18 +128,19 @@ def split_globs(value: str) -> list[str]:
     return [unquoted(part) for part in parts if part.strip()]
 
 
-def rule_text(keys: dict[str, object], order: list[str], body: str, fallback: str) -> str:
+def rule_text(keys: dict[str, object], raw: dict[str, list[str]], body: str, fallback: str) -> str:
     matchers = list(dict.fromkeys(patterns(keys.get("globs")) + patterns(keys.get("paths")))) or ["**/*"]
     always = str(keys.get("alwaysApply", "false")).lower() == "true"
-    description = str(keys.get("description") or "").strip() or fallback
-    lines = ["---", f"description: {description}", f"globs: \"{','.join(matchers)}\"",
+    described = keys.get("description") or ""
+    description = raw.get("description") if "description" in raw and str(described).strip() else \
+        [f"description: {scalar(str(described).strip() or fallback)}"]
+    notes = [line for key in ("globs", "alwaysApply", "paths") for line in raw.get(key, []) if line.lstrip().startswith("#")]
+    lines = ["---", *raw.get("", []), *description, *notes, f"globs: \"{','.join(matchers)}\"",
              f"alwaysApply: {'true' if always else 'false'}", "paths:"]
     lines += [f"  - \"{pattern}\"" for pattern in matchers]
-    for key in order:
-        if key in ("description", "globs", "alwaysApply", "paths"):
-            continue
-        value = keys[key]
-        lines += [f"{key}:", *(f"  - {item}" for item in value)] if isinstance(value, list) else [f"{key}: {value}"]
+    for key, kept in raw.items():
+        if key not in ("", "description", "globs", "alwaysApply", "paths"):
+            lines += kept
     return "\n".join(lines) + "\n---\n\n" + body.lstrip("\n")
 
 
@@ -353,18 +372,26 @@ def compose(plan: Plan) -> dict[str, str]:
         markdown = path.endswith((".md", ".mdc"))
         text = rewrite_links(original, path, final, plan) if markdown else original
         rule = markdown and final.startswith(agent_links.RULES + "/")
+        crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
         if rule:
-            keys, order, body = front_matter(text)
+            text = text.removeprefix("\ufeff").replace("\r\n", "\n")
+            keys, _, body = front_matter(text)
             fallback = posixpath.splitext(posixpath.basename(final))[0]
             body = mentions(body)
             before = list(dict.fromkeys(patterns(keys.get("globs")) + patterns(keys.get("paths"))))
             matchers = mentions.matchers(before)
             if path != final or matchers != before:
+                if not before and path != final and str(keys.get("alwaysApply", "false")).lower() != "true":
+                    UNMATCHED.append(final)
                 keys["globs"], keys["paths"] = matchers, matchers
                 keys.setdefault("description", heading(body, fallback))
-                text = rule_text(keys, order, body, fallback)
+                text = rule_text(keys, chunks(text), body, fallback)
             else:
                 text = text[:len(text) - len(front_matter(text)[2])] + body
+            if crlf:
+                text = text.replace("\n", "\r\n")
+            if bom and path == final:
+                text = "\ufeff" + text
         else:
             text = mentions(text)
         if text != original or final != path:
@@ -412,6 +439,8 @@ def main() -> int:
         print(msg("agent_rules_stopped", len(plan.problems)), file=sys.stderr)
         return 1
     written = compose(plan)
+    for path in UNMATCHED:
+        print(msg("agent_rules_all_paths", path))
     for old, new in sorted(plan.moves.items()):
         print(msg("agent_rules_moved", old, new))
     for path in plan.removed:

@@ -61,8 +61,8 @@ irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.
 python3 .harness/ah.py install   # Windows: py -3 .harness/ah.py install
 ```
 В свежем клоне выполните ее один раз вручную, если работаете без агента. Дальше ее вызывают сами:
-хуки агентов при старте сессии, шаг CI `Install harness kit` и, если при установке выбраны
-git-хуки, `post-checkout` и `post-merge`.
+хуки агентов при старте сессии, шаг CI `Install harness kit` и, если при установке включен модуль
+"Git-хуки" с любым набором хуков, `post-checkout` и `post-merge`.
 
 ## Управление и обновление
 

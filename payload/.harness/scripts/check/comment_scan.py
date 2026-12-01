@@ -1,6 +1,6 @@
 """Слой комментариев: история - в git, трассировка - в спеке, длинный разбор - в runbook.
 
-Стандарт - docs/platform/standards/code-comments.md.
+Стандарт - .agents/rules/code-comments.md.
 
     ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py                  # изменения против базы
     ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --all            # все отслеживаемое дерево
@@ -16,7 +16,7 @@ import re
 import sys
 from ci_common import ROOT, TEST_PATH, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, tracked
 
-STANDARD = modules().get("comment-layer", {}).get("doc") or "docs/platform/standards/code-comments.md"
+STANDARD = modules().get("comment-layer", {}).get("doc") or ".agents/rules/code-comments.md"
 
 RULES = get_record("docs.comments", {})
 RULE_KEYS = ("plain", "doc", "density", "constantFloor", "traceability", "moodGuard", "history", "failure")
