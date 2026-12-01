@@ -12,7 +12,7 @@ from pathlib import Path
 from .catalog import enabled, load_catalog
 from .documents import json_text
 from .render import plan
-from .resources import POSIX_MODES, PROJECT, Refusal, read_lock, git, kit_root, load_json, loader, msg, repository, say, sha256
+from .resources import POSIX_MODES, PROJECT, Refusal, read_lock, git, handed, kit_root, load_json, loader, msg, repository, say, sha256
 from .state import Installer
 from .verify import installed_kit
 
@@ -125,7 +125,7 @@ def recorded(record: Path) -> list[str]:
 
 
 def place_files(root: Path, kit: dict, every: list) -> Installer:
-    kept = {item.path for item in every} | set(kit.get("released", []))
+    kept, released = {item.path for item in every}, kit.get("released", [])
     record = record_path(root)
     previous = recorded(record)
     installer, files = Installer(root, False), {}
@@ -143,8 +143,11 @@ def place_files(root: Path, kit: dict, every: list) -> Installer:
             wanted = mode | 0o111 if item.executable else mode & ~0o111
             if wanted != mode:
                 (root / item.path).chmod(wanted)
+    for entry in sorted({next(entry for entry in released if handed(path, [entry])) for path in previous
+                         if path not in kept and handed(path, released) and (root / path).is_file()}):
+        installer.report.append((entry, msg("state_released")))
     for path in sorted(previous):
-        if path not in kept and (root / path).is_file():
+        if path not in kept and not handed(path, released) and (root / path).is_file():
             installer.remove(root / path)
             installer.report.append((path, msg("state_retired")))
     text = json_text({"kit": read_lock(root).get("kit", {}).get("tree", ""), "files": dict(sorted(files.items()))})

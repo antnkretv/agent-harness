@@ -11,7 +11,6 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from installer.catalog import pack_skills
 from installer.archive import archive
 from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, AREA_MAP, CONFIG, GUIDES, LEGACY_MANIFEST, LEGACY_PROJECT, LEGACY_SEEDS, LOCK, SEED_RULES, METHODOLOGY, POSIX_MODES,
@@ -30,7 +29,6 @@ from .fixtures import (
     TOOL_ANSWERS,
     stack_answers,
     DOTNET_FILES,
-    DOTNET_PACKS,
     EDITED,
     HOOK_CALL,
     HOOKED,
@@ -41,7 +39,6 @@ from .fixtures import (
     LSP_CONFIG,
     NODE_FILES,
     SIDE_LSP,
-    SKILL_PACKS,
     SMOKE_ANSWERS,
     SMOKE_APP_PATHS,
     SMOKE_MCP_URL,
@@ -160,12 +157,7 @@ class Smoke:
 
     def answers(self) -> list[str]:
         """Ответы сценария: форма, стек и приложения фикстур, без них - бэкенд стека без адаптера."""
-        found = stack_answers(self.adapters) + list(FORGE_ANSWERS) + list(TOOL_ANSWERS) + list(SMOKE_ANSWERS)
-        found.append("modules.skills=" + ",".join(self.packs()))
-        return found
-
-    def packs(self) -> tuple[str, ...]:
-        return SKILL_PACKS + DOTNET_PACKS * ("dotnet" in self.adapters)
+        return stack_answers(self.adapters) + list(FORGE_ANSWERS) + list(TOOL_ANSWERS) + list(SMOKE_ANSWERS)
 
     def configure(self, title: str, *answers: str, kit: Path | None = None) -> bool:
         """Установка, как у владельца: ответы сценария в answers.json, затем ah init в терминале с ответом по
@@ -297,9 +289,6 @@ class Smoke:
         project = self.read_json(PROJECT)
         self.check(msg("smoke_apps_detected"), sorted(app["path"] for app in project["apps"])
                    == sorted(SMOKE_APP_PATHS[name] for name in self.adapters))
-        shipped = pack_skills(catalog())
-        self.check(msg("smoke_vendored_packs"), {name for pack in self.packs() for name in shipped[f"skills/{pack}"]}
-                   <= set(project["docs"]["vendoredSkills"]))
         broken = json.loads(json.dumps(project))
         broken["modules"]["forge"]["extensions"]["github"]["repo"] = ""
         self.write_json(PROJECT, broken)
@@ -1249,6 +1238,30 @@ class Smoke:
                                                                           "--new-archive", str(self.archive_of(newer)), "--no-pr"],
                     reason=kit_msg("upgrade_current", version, "\0").split("\0")[0])
 
+    def handover(self) -> None:
+        """Каталог скилла, который прежняя версия ставила, а новая передала проекту записью released с "/": обновление
+        оставляет файлы, снимает их из исключений git, называет каталог в выводе и вписывает имя в docs.vendoredSkills."""
+        folder, skill = ".agents/skills/smoke-pack/", ".agents/skills/smoke-pack/SKILL.md"
+        older = variant(self.kit, self.work / "handover-older", following(self.kit), lambda text: text)
+        (older / "payload" / skill).parent.mkdir(parents=True)
+        (older / "payload" / skill).write_text("---\nname: smoke-pack\ndescription: smoke\n---\n\n# smoke\n", encoding="utf-8")
+        newer = variant(self.kit, self.work / "handover-newer", following(older), lambda text: text)
+        for kit, edit in ((older, lambda shipped: shipped["files"].update({skill: {"module": "core", "role": "managed"}})),
+                          (newer, lambda shipped: shipped["released"].append(folder))):
+            shipped = json.loads((kit / "kit.json").read_text(encoding="utf-8"))
+            edit(shipped)
+            (kit / "kit.json").write_text(json_text(shipped), encoding="utf-8", newline="\n")
+        self.bootstrap()
+        if not self.configure(msg("smoke_configure"), *self.answers(), kit=older):
+            return
+        self.commit("chore: установка комплекта")
+        placed = (self.repo / skill).is_file() and self.clean()
+        done = self.init(newer)
+        handed = f"{kit_msg('state_released'):<14} {folder}"
+        self.check(msg("smoke_handover"), placed and done.code == 0 and handed in done.output
+                   and (self.repo / skill).is_file() and "?? .agents/" in run(["git", "status", "--porcelain"], self.repo).stdout
+                   and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"])
+
     def committed(self) -> None:
         """Установка по коммиту без выпуска: lock закрепляет коммит репозитория комплекта, загрузчик собирает
         комплект из его исходника в пустой кеш, а upgrade --commit ставит следующий коммит ветки."""
@@ -1569,6 +1582,8 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         terminal.prompted()
         pinned = Smoke(kit_folder, [], root / "commit")
         pinned.committed()
+        handover = Smoke(kit_folder, [], root / "handover")
+        handover.handover()
         offline = Smoke(kit_folder, [], root / "no-ci")
         offline.without_ci()
         roles = Smoke(kit_folder, [], root / "roles")
@@ -1587,6 +1602,6 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for shape, adapter, absent in (("backend", "dotnet", NODE_FILES), ("frontend", "node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [adapter], root / shape))
             sides[-1].sided(shape, absent)
-        return [problem for each in (scenario, locked, initialized, bare, script, terminal, pinned, offline, roles, steps, packed, hosted, plain, unchecked, *sides) for problem in each.problems]
+        return [problem for each in (scenario, locked, initialized, bare, script, terminal, pinned, handover, offline, roles, steps, packed, hosted, plain, unchecked, *sides) for problem in each.problems]
 
 

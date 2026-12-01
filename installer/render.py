@@ -445,6 +445,6 @@ def remediation(root: Path, project: dict) -> list[str]:
         if NODE_ADAPTER not in text and not layerless(app):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
         lines += [msg("remediation_released", app["id"], path) for path in released
-                  if posixpath.basename(path) in text and (root / path).is_file()
+                  if not path.endswith("/") and posixpath.basename(path) in text and (root / path).is_file()
                   and "export const required" not in (root / path).read_text(encoding="utf-8")]
     return lines

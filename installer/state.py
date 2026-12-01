@@ -18,6 +18,7 @@ from .resources import (
     POSIX_MODES,
     Refusal,
     git,
+    handed,
     index_modes,
     msg,
     prune,
@@ -58,7 +59,7 @@ class Installer:
         for path, entry in lock.get("files", {}).items():
             if path in files or path in kept or entry.get("role") == "seed":
                 continue
-            if path in released:
+            if handed(path, released):
                 self.report.append((path, msg("state_released")))
             else:
                 self.retire(path, entry)

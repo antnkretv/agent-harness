@@ -16,8 +16,6 @@ from .catalog import (
     modules_of,
     own_reason,
     package_scripts,
-    pack_skills,
-    shipped_skills,
     unmet,
     validate,
 )
@@ -67,6 +65,7 @@ from .resources import (
     STACKS_WITH_ADAPTER,
     app_roles,
     git,
+    handed_skills,
     load_json,
     msg,
     sha256,
@@ -476,18 +475,11 @@ def agent_entries(s: Session) -> dict:
 
 def docs_entries(s: Session, modules: dict) -> dict:
     docs = {**json.loads(json.dumps(DOCS)), **s.value("docs", object_parser, {}, decision=False)}
-    shipped = shipped_skills(s.catalog)
     for key in DOCS_KEYS:
-        current = own_skills(docs.get(key, []), shipped) if key == "vendoredSkills" else docs.get(key, [])
+        current = docs.get(key, [])
         docs[key] = s.value(f"docs.{key}", docs_list, list(current) if isinstance(current, list) else [], decision=False)
-    paths = enabled({"modules": modules})
-    docs["vendoredSkills"] = own_skills(docs["vendoredSkills"], shipped) + sorted(
-        name for path, names in pack_skills(s.catalog).items() if path in paths for name in names)
+    docs["vendoredSkills"] += [name for name in handed_skills(s.root) if name not in docs["vendoredSkills"]]
     return docs
-
-
-def own_skills(names, shipped: frozenset[str]):
-    return [name for name in names if name not in shipped] if isinstance(names, list) else names
 
 
 def choice_values(name: str, spec: dict, paths: frozenset[str]) -> tuple[list[str], bool, dict]:
@@ -578,8 +570,6 @@ def answers_from(project: dict, catalog: dict) -> dict:
                   if isinstance(project.get("agents"), dict) and key in project["agents"]})
     docs = project.get("docs") if isinstance(project.get("docs"), dict) else {}
     found.update({f"docs.{key}": docs[key] for key in DOCS_KEYS if key in docs})
-    if "docs.vendoredSkills" in found:
-        found["docs.vendoredSkills"] = own_skills(found["docs.vendoredSkills"], shipped_skills(catalog))
     if changed := {key: value for key, value in docs.items() if key not in DOCS_KEYS and DOCS.get(key) != value}:
         found["docs"] = changed
     found.update({key: project[key] for key in OWN_SECTIONS if isinstance(project.get(key), dict) and project[key]})

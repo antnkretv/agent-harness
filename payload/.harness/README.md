@@ -463,7 +463,7 @@ change/description --session <id>`, а маркер описания храни�
 `python3 .harness/ah.py upgrade`: ветка задачи, `apply` новой версией и PR, который открывает
 `scripts/pipeline/kit-upgrade.py` с описанием по шаблону `change/kit-upgrade`.
 
-Скиллы `.agents/skills/` делятся на вендорные - поставка Spec Kit и пакеты модуля `skills`, которые обновляются своей поставкой, - и проектные; скиллы комплекта перечисляет [индекс комплекта](docs/skills.md), скиллы проекта - [индекс проекта](../.agents/skills/README.md).
+Скиллы `.agents/skills/` делятся на вендорные - поставка Spec Kit и подключенные проектом поставки из `docs.vendoredSkills`, которые обновляются своей поставкой, - и проектные; скиллы комплекта перечисляет [индекс комплекта](docs/skills.md), скиллы проекта - [индекс проекта](../.agents/skills/README.md).
 
 Разбор Markdown использует закрепленные pure-Python архивы из `.harness/vendor/libraries.json`. Они загружаются без pip; перед импортом сверяется SHA-256. Лицензии поставлены рядом с архивами.
 
