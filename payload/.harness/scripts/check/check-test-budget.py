@@ -35,7 +35,7 @@ xUnit и NUnit, ряд и ожидания у promtool. Подряд идущи�
 Строки динамических источников `[MemberData]` и `[TestCaseSource]`, таблицы
 `each` и несколько кейсов внутри одного метода добирает аудит
 тестов - стадия test-audit скилла issue-dev, и правило потолка считает их наравне
-(`docs/platform/standards/test-usefulness.md`).
+(`.agents/rules/test-usefulness.md`).
 
 Границей число не объявляется ни снизу, ни сверху: неперечислимый остаток его
 занижает, а перенос с правкой внутри блока не гасится и завышает. Это счет
@@ -50,7 +50,7 @@ xUnit и NUnit, ряд и ожидания у promtool. Подряд идущи�
 
 `Architecture.Tests` не считаются: это исполняемые правила архитектуры, а не
 сценарии бизнес-логики, и бюджет теста их не касается
-(`docs/platform/standards/test-usefulness.md`).
+(`.agents/rules/test-usefulness.md`).
 
     ./.harness/hooks/python.cmd .harness/scripts/check/check-test-budget.py --base origin/develop
     ./.harness/hooks/python.cmd .harness/scripts/check/check-test-budget.py --range <sha>~1 <sha>

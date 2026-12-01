@@ -162,7 +162,7 @@ Ready композиции с процессом `review`, как `change`, тр
 
 ## Роли документов комплекта
 
-Документы, которые ставятся в проект, - [карта ролей](payload/docs/platform/standards/documentation.md#карта-ролей).
+Документы, которые ставятся в проект, - [карта ролей](payload/.agents/rules/documentation.md#карта-ролей).
 Документы самого комплекта в проект не ставятся, их роли - в этой таблице.
 
 | Документ | Роль |
@@ -186,7 +186,7 @@ Ready композиции с процессом `review`, как `change`, тр
 
 | Вид | Документы `payload/` |
 | --- | --- |
-| планка | `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/README.md`, `.harness/docs/adr.md`, `.harness/docs/skills.md`, `.harness/docs/root-entry-docs.md`, заготовки `docs/README.md`, `docs/features/README.md`, `docs/platform/adr/README.md`, `docs/platform/standards/` (`text.md`, `code-comments.md`, `test-usefulness.md`, `documentation.md`, `product-terms.md`), `.harness/docs/terms.md`, `.harness/docs/delegated-task.md`, `.harness/docs/templates.md`, `docs/platform/architecture/gates.md`, `docs/platform/architecture/area-map.md`, `.harness/docs/ci-cd.md`, правила агентов `.agents/rules/specs.md` и `.agents/rules/scope-findings.md`, `docs/platform/operations/alerting.md`, `.harness/README.md` |
+| планка | `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/README.md`, `.harness/docs/adr.md`, `.harness/docs/skills.md`, `.harness/docs/root-entry-docs.md`, заготовки `docs/README.md`, `docs/features/README.md`, `docs/platform/adr/README.md`, `.agents/rules/` (`text.md`, `code-comments.md`, `test-usefulness.md`, `documentation.md`, `product-terms.md`), `.harness/docs/terms.md`, `.harness/docs/delegated-task.md`, `.harness/docs/templates.md`, `docs/platform/architecture/gates.md`, `docs/platform/architecture/area-map.md`, `.harness/docs/ci-cd.md`, правила агентов `.agents/rules/specs.md` и `.agents/rules/scope-findings.md`, `docs/platform/operations/alerting.md`, `.harness/README.md` |
 | справочник | `.harness/docs/harness.md`, `.harness/docs/harness-parameters.md`, `.harness/docs/environment.md`, `.harness/docs/prompts.md`, `docs/platform/delivery/deploy.md`, `docs/platform/operations/dashboards.md`, `docs/platform/operations/local-stack.md` |
 
 - `ci-cd.md`, правило `specs.md`, `templates.md` и `gates.md` - планки, хотя описывают устройство: скиллы
@@ -307,9 +307,9 @@ SHA-256 сжатого gzip также зависит от реализации 
 ## Комментарии
 
 Требования к комментариям поставляемой методологии и исключения -
-[стандарт комментариев](payload/docs/platform/standards/code-comments.md#9-исключения),
+[стандарт комментариев](payload/.agents/rules/code-comments.md#9-исключения),
 к сообщениям установщика, инструментов и установленного слоя -
-[стандарт текста](payload/docs/platform/standards/text.md). Проверка `kit.py check` использует
+[стандарт текста](payload/.agents/rules/text.md). Проверка `kit.py check` использует
 разбор комментариев из `check-comments.py`, токены и дерево Python. Пояснения сопровождающим
 хранятся ниже, в заметках к файлам.
 
@@ -366,6 +366,16 @@ SHA-256 сжатого gzip также зависит от реализации 
   оболочки нормализуется `shlex`, а команда с операторами, перенаправлением, подстановкой или шаблоном
   переносится как есть: разбор на слова сделал бы их литералами. Отказ `apply` возвращает обертки с битом
   исполнения, манифест и ответы. `apply --dry-run` перенос печатает, настройка и `verify` обертки не трогают.
+- Стандарты `text.md`, `code-comments.md`, `documentation.md`, `product-terms.md` и `test-usefulness.md` из
+  `docs/platform/standards/` переводит в `.agents/rules/` `seeds_moved` в `resources.py` при каждом `apply`, если
+  lock называет прежний путь заготовкой: стандарт - норма для агента, а не описание системы, и до агента он
+  доходит только правилом. Заготовка принадлежит проекту, поэтому ее текст сохраняется: добавляется только
+  фронтматтер обоих агентов из файла комплекта, а относительные ссылки пересчитываются на новое место.
+  Запись lock переходит на новый путь, и `apply` не кладет рядом вторую заготовку; удаленную проектом
+  заготовку он так же не возвращает. Занятый новый путь - отказ до записи. Ссылки на прежний путь из
+  других файлов проекта переводит PR обновления: их называет гейт ссылок. Отказ `apply` и выход
+  настройки возвращают файл и lock. `apply --dry-run` переносит на время плана и возвращает: план показывает
+  заготовку на новом месте, а не новую заготовку комплекта.
 - Шаги - список команд в манифесте, а не каталог скриптов: проекту не нужна обертка ради шага, который
   зовет свой скрипт, а порядок задает список, а не имя файла. Новый шаг идет правкой манифеста, которую
   следующая настройка принимает ответом владельца.
@@ -2785,7 +2795,7 @@ Workflow репозитория комплекта, в архив не вход�
   подъема стека нет. Проект без стека удаляет заготовку; ссылку индекса снимает рендер. `stands/mcp-stand` дает
   диагностику, но стек не поднимает.
 
-### `payload/docs/platform/standards/product-terms.md`
+### `payload/.agents/rules/product-terms.md`
 
 - Строка-пример с `юзер` безвредна для проекта на русском и проверяет разбор глоссария в smoke;
   терминов проекта заготовка не несет.
