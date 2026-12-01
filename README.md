@@ -1,73 +1,77 @@
 # agent-harness
 
-Комплект ставит в репозиторий проекта правила, гейты и конвейер задачи `issue-dev` для работы ИИ-агентов.
-В git проекта лежат только его файлы, настройки и тонкая оболочка: `.harness/project/`, `.harness/state/lock.json`,
-загрузчик `.harness/ah.py`, workflow CI и настройки агентов. Остальное, в том числе правила агентов
-`.harness/AGENTS.md` и документы комплекта `.harness/docs/`, `ah install` ставит по закрепленной в lock версии
-в неотслеживаемые пути; `AGENTS.md` проекта подключает их одной строкой.
+Правила, проверки, хуки и конвейер задачи `issue-dev` для работы ИИ-агентов в репозитории проекта.
+Правила, документы и скрипты комплекта ставятся локально и в git проекта не попадают.
+
+## Требования
+
+- `git`
+- Python 3.11+ и `pip`
+- Настроенный `origin` (`git remote get-url origin`)
 
 ## Быстрый старт
 
-Подключить проект, один раз: в корне клона проекта выполнить команду установки последнего выпуска.
+### 1. Инициализация в проекте
 
+В корне репозитория проекта, в интерактивном терминале:
+
+**Linux / macOS:**
 ```bash
 curl -fsSL https://github.com/antnkretv/agent-harness/releases/latest/download/install.sh | bash
 ```
 
-На Windows - в PowerShell:
-
+**Windows (PowerShell):**
 ```powershell
 irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.ps1 | iex
 ```
 
-Скрипт скачивает архив выпуска, сверяет его sha256 с опубликованным и запускает `ah init`: вопросы о
-модулях и настройках идут подряд в терминале с вариантами и значениями по умолчанию из каталога, а после
-последнего ответа установщик ставит комплект. По умолчанию ставится ядро - конвейер, хуки и
-автоматизация - и поставщик кода с owner/name из `git remote get-url origin`: без origin `ah init` отказывает; остальные модули владелец включает сам в `ah init` или позже командой `ah change`. Ответы остаются в `.harness/project/answers.json`: повторный запуск берет их и
-спрашивает только новое. Вопросы идут только в терминале: без него скрипт отказывает до загрузки. Нужны
-git, Python 3.11+ и pip.
+Установщик проверяет контрольную сумму архива, задает вопросы по конфигурации (ответы сохраняются
+в `.harness/project/answers.json`) и ставит комплект.
 
-Установка лежит в клоне незакоммиченной. Ветку установки, поставщика кода и PR накатки дальше ведет агент:
-в сессии агента в том же клоне попросить выполнить `.harness/kit/skills/harness-init/SKILL.md` - скилл
-поставленной версии в кеше. Скилл переносит установку в ветку `chore/harness-install` и ведет установку по
-[INSTALL.md](INSTALL.md); без чата те же шаги человек выполняет по нему же командами.
+### 2. Ветка и PR установки через агента
 
-Архив из `develop` вместо выпуска собирает `tools/kit.py`:
-
-```bash
-git clone -b develop https://github.com/antnkretv/agent-harness "$HOME/src/agent-harness"
-python3 "$HOME/src/agent-harness/tools/kit.py" build --commit --out "$HOME/.cache/harness"   # архив и sha256
-python3 "$HOME/.cache/harness/agent-harness-<версия>/ah.py" init --target . --archive "$HOME/.cache/harness/agent-harness-<версия>.tar.gz"
+После инициализации файлы остаются незакоммиченными. Чтобы перенести их в ветку `chore/harness-install`
+и открыть PR, попросите агента в сессии:
+```text
+Выполни инструкцию из .harness/kit/skills/harness-init/SKILL.md
 ```
+Без агента - те же шаги вручную по [INSTALL.md](INSTALL.md).
 
-Поставить у разработчика, в CI и в облачной сессии; хуки `post-checkout`, `post-merge` и каждый хук агента
-(`.harness/ah.py hook`) зовут ее сами:
+### 3. Установка в рабочем окружении
 
+Разворачивает комплект по `lock.json` у разработчика, в CI и в облачной сессии:
 ```bash
 python3 .harness/ah.py install   # Windows: py -3 .harness/ah.py install
 ```
+В свежем клоне выполните ее один раз вручную, если работаете без агента. Дальше ее вызывают сами:
+хуки агентов при старте сессии, шаг CI `Install harness kit` и, если при установке выбраны
+git-хуки, `post-checkout` и `post-merge`.
 
-## Обновление и смена настроек
+## Управление и обновление
 
-```bash
-python3 .harness/ah.py upgrade --commit develop   # или --version <версия>: ветка, новая версия, lock и черновой PR
-```
+| Задача | Команда |
+| :--- | :--- |
+| Обновить до новой версии (ветка и PR) | `python3 .harness/ah.py upgrade --version <версия>` |
+| Изменить модули и настройки (интерактивно) | `python3 .harness/ah.py change` |
+| Применить ручные правки манифеста | `python3 .harness/ah.py apply` |
 
-Смена модулей и настроек - `python3 .harness/ah.py change` в терминале: все вопросы с прежними ответами,
-затем установка. Правку манифеста руками ставит `python3 .harness/ah.py apply` без вопросов. Обновление из архива - скилл `harness-sync` архива
-([INSTALL.md](INSTALL.md#обновление-и-смена-настроек)).
+Обновление из локального архива - скилл `harness-sync`, см. [INSTALL.md](INSTALL.md).
 
-## Выпуск
+## Как это устроено
 
-```bash
-git switch master && git merge --ff-only origin/develop   # version в kit.json поднята в develop
-git push origin master                                    # release.yml ставит тег v<версия>, публикует архив и sha256
-```
+- **В git проекта:**
+  - настройки `.harness/project/`;
+  - версия комплекта `.harness/state/lock.json`;
+  - загрузчик `.harness/ah.py` и `.harness/hooks/python.cmd`;
+  - `AGENTS.md` и `CLAUDE.md`;
+  - настройки агентов и workflow CI;
+  - правила и скиллы проекта в `.agents/`.
+- **Локально, без git:** правила, скиллы, документы и скрипты комплекта. Их ставит `ah install` по версии
+  из `lock.json`.
+- **`AGENTS.md` проекта** подключает правила комплекта одной строкой.
 
-Пуш в интеграционную ветку `integration/<тема>` публикует предвыпуск `v<версия>-rc.<N>`.
+## Документация
 
-## Подробнее
-
-- Установленный слой, установка по lock и обновление - [harness.md](payload/.harness/docs/harness.md).
-- Модули, архив под решения, манифест и коды установщика - [PARAMETERS.md](PARAMETERS.md).
-- Сборка, проверка, выпуск и устройство комплекта - [MAINTAINING.md](MAINTAINING.md).
+- [INSTALL.md](INSTALL.md) - ручная установка, офлайн-режим, скиллы установки и обновления.
+- [PARAMETERS.md](PARAMETERS.md) - модули, манифест и коды установщика.
+- [MAINTAINING.md](MAINTAINING.md) - сборка архива из `develop`, проверка и выпуск.
