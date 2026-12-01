@@ -146,6 +146,23 @@ def compose(path: str, current: str, template: str, kit: str) -> str:
 ENTRY_LINES = {"AGENTS.md": (".harness/AGENTS.md",), "CLAUDE.md": ("@.harness/AGENTS.md", "@.harness/CLAUDE.md")}
 
 
+LEGACY_PREAMBLES = {"AGENTS.md": (
+    "Общие правила агентов и конвейера приходят с комплектом harness: до работы прочитай целиком "
+    "`.harness/AGENTS.md`, его ставит `python3 .harness/ah.py install`. Вход в конвейер - "
+    "[`.harness/README.md`](.harness/README.md). Ниже - правила этого проекта.",
+)}
+
+
+def refreshed(path: str, text: str, template: str) -> str | None:
+    preamble = seed_parts(path, template)[1]
+    for legacy in LEGACY_PREAMBLES.get(path, ()):
+        pattern = r"\s+".join(re.escape(word) for word in legacy.split())
+        found = re.search(pattern, text)
+        if found and preamble:
+            return text[:found.start()] + preamble + text[found.end():]
+    return None
+
+
 def seed_parts(path: str, template: str) -> tuple[str, str, str]:
     found = layout(path, template, "core")
     begin = markers(path, PROJECT_BLOCK)[0]
