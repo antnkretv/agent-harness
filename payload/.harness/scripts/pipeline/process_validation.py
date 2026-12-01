@@ -244,6 +244,9 @@ def check_gitlab_root(problems: list[str]) -> None:
     for item in include_items(text[block.end():] if block else "") if events else []:
         if not GITLAB_OWN_RULE.search(item):
             problems.append(msg("pipeline_gitlab_own_include", item.splitlines()[0].strip()))
+    lost = gitlab_workflow.missing_stages(ROOT)
+    if lost:
+        problems.append(msg("pipeline_gitlab_stages", lost[0], ", ".join(lost[1])))
     for path, kit in gitlab_workflow.missing(ROOT):
         problems.append(msg("pipeline_gitlab_workflow", path, gitlab_workflow.KIT_FILE, "; ".join(" ".join(rule.split()) for rule in kit)))
 
