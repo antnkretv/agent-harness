@@ -65,7 +65,7 @@ git-хуки, `post-checkout` и `post-merge`.
 flowchart LR
     subgraph repo["В git проекта"]
         project[".harness/project/<br>манифест и ответы"]
-        lock[".harness/state/lock.json"]
+        lock[".harness/state/lock.json<br>версия комплекта"]
         loader[".harness/ah.py,<br>.harness/hooks/python.cmd"]
         entry["AGENTS.md, CLAUDE.md"]
         config["настройки агентов и CI"]
