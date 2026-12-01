@@ -96,15 +96,14 @@ C# - .NET SDK проекта.
 | `docs.typedPrefixes` | `docs/` | технические документы, которые объявляют тип Diataxis строкой под заголовком H1; ADR, `README.md`, имя с датой на конце, `historicalPrefixes` и машинный текст не проверяются ([`documentation.md`](../../.agents/rules/documentation.md#тип-документа)) |
 | `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../.agents/rules/documentation.md#живой-документ-и-снимок) |
 | `docs.generatedSegments`, `docs.generatedPrefixes` | `node_modules`, `bin`, `obj`, `dist`, миграции | сгенерированное: гейты автора его не разбирают |
-| `docs.vendoredSkills` | нет | подключенные поставки скиллов, тело которых правится обновлением; скиллы включенных пакетов модуля [`skills`](#skills) настройка вписывает сама, приемка отказывает манифесту без них |
+| `docs.vendoredSkills` | нет | подключенные поставки скиллов, тело которых правится обновлением; каталоги скиллов, которые комплект передал проекту, обновление вписывает само |
 | `docs.payloadPrefixes` | нет | деревья поставки для других репозиториев: их проверяют гейты того дерева, а не этого |
 | `docs.checks` | нет | проверки документов, которые проект включает в гейте `docs-structure`: `index` - достижимость из `docs.index`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа |
 | `docs.comments` | нет | правила гейта `comment-layer`: пределы `plain` и `doc` (`lines`, `words`, `chars`), `density` (`max`, `floor`), `constantFloor`, шаблоны `history`, `failure`, `moodGuard` и `traceability`. Ключи задаются вместе: неполный набор, в том числе без поля `plain`, `doc` или `density`, - отказ с именами недостающих; без ключа гейт пишет "не настроено" ([стандарт комментариев](../../.agents/rules/code-comments.md#8-порог-объема)) |
 
 Настройка спрашивает `generatedSegments`, `generatedPrefixes`, `machineTextPrefixes`,
 `liveDocPrefixes`, `historicalPrefixes` и `vendoredSkills` вопросами `docs.<ключ>` со значением по
-умолчанию из комплекта или прежнего ответа; скиллы пакетов `skills` настройка вписывает в `vendoredSkills`
-сама. Остальные ключи задает ответ `docs` - объект JSON.
+умолчанию из комплекта или прежнего ответа. Остальные ключи задает ответ `docs` - объект JSON.
 
 ## Настройки окружения
 
@@ -514,19 +513,6 @@ Vale проверяет только реестры текста, который
 Исключение значения срабатывает при точном совпадении пути, полного ключа и всей исходной строки
 до нормализации пробелов. Остальные правила Vale продолжают проверять это значение. Изменение
 пути, ключа или значения возвращает проверку глоссария; причина объясняет, почему термин допустим.
-
-### `skills`
-
-Вендорные скиллы стека и инструментов в `.agents/skills/`: файлы идут как у поставщика, а имена
-скиллов включенных пакетов настройка пишет в `docs.vendoredSkills`, поэтому гейты не требуют от них
-правил проекта. Выключен - скилл вне пакетов проект подключает сам через `docs.vendoredSkills`.
-
-| Расширение | Что ставит |
-| --- | --- |
-| `skills/aspire` | скиллы Aspire: роутер `aspire`, `aspire-init`, `aspireify`, `aspire-orchestration`, `aspire-deployment`, `aspire-monitoring`; требует `stack/dotnet` |
-| `skills/grafana` | скиллы Grafana LGTM: `opentelemetry`, `prometheus`, `promql`, `loki`, `tempo`, `grafana-oss`, `dashboarding`, `alerting-irm` |
-| `skills/dotnet-docs` | `microsoft-docs` и `dotnet-inspect`; требует `stack/dotnet` |
-| `skills/drawio` | `drawio-skill`: скрипты Python, данные и стили диаграмм |
 
 ### `secrets`
 

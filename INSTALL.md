@@ -208,7 +208,6 @@ export PATH="$DOTNET_ROOT:$PATH"
   `vendoredSkills` - скиллы чужой поставки. Сверь записанное
   с деревом по обследованию: пропущенный каталог дает находки гейтов на чужом тексте. Его добавляет
   правка `docs` в манифесте и `python3 .harness/ah.py apply`.
-  Скиллы пакетов модуля `skills` настройка вписывает в `vendoredSkills` сама.
 - Приложение `node` без слоев - сквозные тесты, плоский пакет - получает причину в
   `apps.<id>.architectureWaiver`: гейт `node-adapter` тогда не ждет `layerBoundaries`.
 

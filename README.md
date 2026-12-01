@@ -23,8 +23,7 @@
   тестов, gitleaks, shellcheck, vale, git hooks.
 - **MCP и LSP:** Context7, Parallel Search, Docker MCP Gateway, Refero, Mobbin, Aspire; диагностика стендов
   через mcp-stand; LSP (`csharp-ls` для .NET, TypeScript для Node.js).
-- **Скиллы и наблюдаемость:** скиллы Aspire, Grafana LGTM, документация .NET, draw.io; разбор алертов
-  через Grafana (Prometheus, Loki, Tempo) и Alertmanager.
+- **Наблюдаемость:** разбор алертов через Grafana (Prometheus, Loki, Tempo) и Alertmanager.
 
 ## Быстрый старт
 

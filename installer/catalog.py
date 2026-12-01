@@ -65,15 +65,6 @@ def enabled(project: dict) -> frozenset[str]:
     return frozenset(paths)
 
 
-def pack_skills(catalog: dict) -> dict[str, list[str]]:
-    return {f"{name}/{extension}": meta["skills"] for name, spec in catalog["modules"].items()
-            for extension, meta in spec.get("extensions", {}).items() if meta.get("skills")}
-
-
-def shipped_skills(catalog: dict) -> frozenset[str]:
-    return frozenset(name for names in pack_skills(catalog).values() for name in names)
-
-
 def setting(project: dict, path: str, key: str, missing=None):
     name, _, extension = path.partition("/")
     entry = modules_of(project).get(name)
@@ -371,11 +362,6 @@ def validate(project: dict, root: Path, catalog: dict) -> list[str]:
     problems += module_problems(project, catalog)
     problems += setting_problems("agents", catalog["agents"], project.get("agents"))
     paths = enabled(project)
-    named = lookup(project, "docs.vendoredSkills", [])
-    for path, names in sorted(pack_skills(catalog).items()):
-        missing = [name for name in names if name not in named] if path in paths and isinstance(named, list) else []
-        if missing:
-            problems.append(msg("param_vendored_skills", path, ", ".join(missing)))
     solution = setting(project, "backend/dotnet", "solution")
     if isinstance(solution, str) and solution and not (root / solution).is_file():
         problems.append(msg("param_solution", solution))

@@ -47,7 +47,6 @@
     "release",
     "notifications",
     "mcp",
-    "skills",
     "stands"
   ],
   "order": [
@@ -66,7 +65,6 @@
     "githooks",
     "sdd",
     "prose",
-    "skills",
     "secrets",
     "shell",
     "check-text",
@@ -699,40 +697,6 @@
               "rule": "имена файлов словарей интерфейса, значения которых Vale проверяет наравне с messages.env; например ru.json; пусто - проверяются только messages.env"
             }
           }
-        }
-      }
-    },
-    "skills": {
-      "title": "Вендорные скиллы стека и инструментов",
-      "question": "Какие SKILLS?",
-      "item": "SKILLS",
-      "select": {"min": 1},
-      "off": {
-        "reason": "вендорные скиллы стека и инструментов не ставятся",
-        "replacement": "агент работает проектными скиллами и документацией; скилл вне пакетов проект подключает сам через docs.vendoredSkills"
-      },
-      "extensions": {
-        "aspire": {
-          "title": "Aspire",
-          "about": "скиллы AppHost, оркестрации, деплоя и мониторинга; источник microsoft/aspire-skills, лицензия MIT",
-          "requires": ["stack/dotnet"],
-          "skills": ["aspire", "aspire-deployment", "aspire-init", "aspire-monitoring", "aspire-orchestration", "aspireify"]
-        },
-        "grafana": {
-          "title": "Grafana LGTM",
-          "about": "скиллы OpenTelemetry, Prometheus, PromQL, Loki, Tempo, Grafana OSS, дашбордов, алертов и SLO; источник grafana/skills, лицензия Apache-2.0",
-          "skills": ["alerting-irm", "dashboarding", "grafana-oss", "loki", "opentelemetry", "prometheus", "promql", "tempo"]
-        },
-        "dotnet-docs": {
-          "title": "Документация и API .NET",
-          "about": "скиллы microsoft-docs из github/awesome-copilot и dotnet-inspect из richlander/dotnet-inspect; лицензия MIT",
-          "requires": ["stack/dotnet"],
-          "skills": ["dotnet-inspect", "microsoft-docs"]
-        },
-        "drawio": {
-          "title": "draw.io",
-          "about": "скилл редактируемых диаграмм drawio-skill; источник Agents365-ai/drawio-skill, лицензия MIT, индекс фигур - Apache-2.0",
-          "skills": ["drawio-skill"]
         }
       }
     },

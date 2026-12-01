@@ -183,6 +183,10 @@ def loader():
     return module
 
 
+def handed(path: str, released) -> bool:
+    return any(path == entry or entry.endswith("/") and path.startswith(entry) for entry in released)
+
+
 def load_json(path: Path, missing: str) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
