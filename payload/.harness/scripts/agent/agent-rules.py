@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перенос правил и скиллов агентов в .agents и сборка правила-указателя в один файл с текстом.
+"""Перенос правил и скиллов агентов из каталогов агентов в .agents.
 
     ./.harness/hooks/python.cmd .harness/scripts/agent/agent-rules.py --dry-run   # план без записи
     ./.harness/hooks/python.cmd .harness/scripts/agent/agent-rules.py
@@ -7,18 +7,18 @@
 Свое правило проекта из .claude/rules и .cursor/rules, в том числе из подкаталогов и в формате .mdc, ложится
 в корень .agents/rules файлом .md под уникальным именем с фронтматтером обоих агентов; свой скилл из
 .claude/skills, .cursor/skills и .codex/skills - в .agents/skills, копия скилла установки harness-*
-удаляется. Правило-указатель проекта, чей текст лежит в одном документе или скилле проекта, получает этот
-текст, а документ удаляется. Ссылки внутри перенесенных файлов и ссылки на них из Markdown проекта
+удаляется. Текст правила скрипт не меняет: правило из одной ссылки и правило длиннее предела называет
+check-agent-files.py, а требования в правиле пишет агент. Ссылки внутри перенесенных файлов и ссылки на них из Markdown проекта
 пересчитываются, текст ссылки со старым именем или путем файла называет новое. В текстовых файлах проекта
 путь к перенесенному файлу или каталогу скилла, освобожденный каталог агента (.cursor/skills), шаблон
-путей правил агента, путь собранного в правило документа или скилла и имя перенесенного правила, если
+путей правил агента и имя перенесенного правила, если
 другого файла с таким именем нет, указывают на новое место. Матчер правила, под который попадал перенесенный файл, получает его новый путь; матчер, который
 держал только старые пути, снимается. Файлы комплекта по lock.json и .harness/state скрипт не трогает.
 
 Правку пути в манифесте проекта ставит apply: скрипт называет его следующим шагом.
 
-Коды возврата: 0 - перенесено или переносить нечего, 1 - конфликт имен или указатель, который скрипт не
-собирает: вывод называет файл, а дерево не меняется.
+Коды возврата: 0 - перенесено или переносить нечего, 1 - конфликт имен: вывод называет файл, а дерево не
+меняется.
 """
 from __future__ import annotations
 
@@ -39,21 +39,12 @@ from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg  # noqa: E402
 ADAPTER_RULES = (".claude/rules", ".cursor/rules")
 ADAPTER_SKILLS = (".claude/skills", ".cursor/skills", ".codex/skills")
 RULE_SUFFIXES = (".md", ".mdc")
-ROOT_INSTRUCTIONS = ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
-POINTER_WORDS = 40
 MANIFEST = ".harness/project/manifest.json"
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 LINK = re.compile(r"(\[[^\]]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 FENCE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.S | re.M)
 EXTERNAL = re.compile(r"^(https?:|mailto:|#|[a-z][a-z0-9+.-]*:)", re.I)
-WORD = re.compile(r"\w+")
-HEADING_LINE = re.compile(r"^#.*$", re.M)
 H1 = re.compile(r"^# (.+)$", re.M)
-
-
-def read(path: str) -> str:
-    with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
-        return handle.read()
 
 
 def linked(path: str) -> bool:
@@ -145,7 +136,6 @@ class Plan:
         self.owned = owned
         self.moves: dict[str, str] = {}
         self.folders: dict[str, str] = {}
-        self.merged: dict[str, str] = {}
         self.removed: list[str] = []
         self.problems: list[str] = []
         rules = os.path.join(ROOT, agent_links.RULES)
@@ -201,32 +191,6 @@ class Plan:
         rules.update({new: old for old, new in self.moves.items() if posixpath.dirname(new) == agent_links.RULES})
         return rules
 
-    def pointers(self) -> None:
-        claimed: dict[str, str] = {}
-        for rule, origin in sorted(self.final_rules().items()):
-            sources = pointer_sources(read(origin), posixpath.dirname(origin))
-            if sources is None:
-                continue
-            documents = [source for source in sources if os.path.isfile(os.path.join(ROOT, source))]
-            document = documents[0] if len(documents) == 1 and len(sources) == 1 else ""
-            if not document or not self.mergeable(document) or document in claimed:
-                self.problems.append(msg("agent_rules_pointer_manual", origin, ", ".join(sources) or "-"))
-                continue
-            claimed[document] = rule
-            self.merged[rule] = document
-            self.moves.setdefault(document, rule)
-            if posixpath.basename(document) == "SKILL.md":
-                self.folders[posixpath.dirname(document)] = rule
-
-    def mergeable(self, document: str) -> bool:
-        if not document.endswith(".md") or document in self.owned or posixpath.dirname(document) == agent_links.RULES:
-            return False
-        if "/" not in document and document in ROOT_INSTRUCTIONS:
-            return False
-        if posixpath.basename(document) == "SKILL.md":
-            return own_tree(posixpath.dirname(document)) == [document]
-        return True
-
     def moved(self, path: str) -> str:
         if path in self.moves:
             return self.moves[path]
@@ -236,21 +200,6 @@ class Plan:
             if path.startswith(old + "/") and not new.endswith(".md"):
                 return new + path[len(old):]
         return path
-
-
-def pointer_sources(text: str, folder: str) -> list[str] | None:
-    _, _, body = front_matter(text)
-    plain = FENCE.sub("", body)
-    own = WORD.findall(LINK.sub("", CODE_SPAN.sub("", HEADING_LINE.sub("", plain))))
-    if len(own) >= POINTER_WORDS:
-        return None
-    found = []
-    for _, target, _ in LINK.findall(CODE_SPAN.sub("", plain)):
-        target = unquote(target)
-        if EXTERNAL.match(target) or not target.partition("#")[0]:
-            continue
-        found.append(resolve(folder, target.partition("#")[0]))
-    return sorted({path for path in found if path.endswith(".md") and posixpath.dirname(path) != agent_links.RULES}) or None
 
 
 def resolve(folder: str, target: str) -> str:
@@ -315,7 +264,7 @@ class Mentions:
     def __init__(self, plan: Plan, after: set[str]) -> None:
         self.plan = plan
         self.after = after
-        self.olds = {old: new for old, new in plan.moves.items() if old not in plan.merged.values()}
+        self.olds = dict(plan.moves)
         rules = {old: new for old, new in self.olds.items() if old.startswith(ADAPTER_RULES + (agent_links.RULES,))
                  and posixpath.dirname(new) == agent_links.RULES}
         names: dict[str, list[str]] = {}
@@ -403,7 +352,7 @@ def compose(plan: Plan) -> dict[str, str]:
     mentions = Mentions(plan, after)
     written: dict[str, str] = {}
     for path in sorted(set(plan.files) | set(plan.moves)):
-        if (path in plan.owned or path in plan.merged.values() or path.startswith(".harness/state/")
+        if (path in plan.owned or path.startswith(".harness/state/")
                 or posixpath.basename(path).endswith("ignore")):
             continue
         original = textual(path)
@@ -416,14 +365,10 @@ def compose(plan: Plan) -> dict[str, str]:
         if rule:
             keys, order, body = front_matter(text)
             fallback = posixpath.splitext(posixpath.basename(final))[0]
-            if final in plan.merged:
-                document = plan.merged[final]
-                _, _, body = front_matter(read(document))
-                body = rewrite_links(body, document, final, plan)
             body = mentions(body)
             before = list(dict.fromkeys(patterns(keys.get("globs")) + patterns(keys.get("paths"))))
             matchers = mentions.matchers(before)
-            if final in plan.merged or path != final or matchers != before:
+            if path != final or matchers != before:
                 keys["globs"], keys["paths"] = matchers, matchers
                 keys.setdefault("description", heading(body, fallback))
                 text = rule_text(keys, order, body, fallback)
@@ -438,7 +383,7 @@ def compose(plan: Plan) -> dict[str, str]:
 
 def apply(plan: Plan, written: dict[str, str]) -> None:
     for old, new in plan.moves.items():
-        if new not in written and old not in plan.merged.values():
+        if new not in written:
             os.makedirs(os.path.dirname(os.path.join(ROOT, new)), exist_ok=True)
             shutil.copy2(os.path.join(ROOT, old), os.path.join(ROOT, new))
     for path, text in written.items():
@@ -470,7 +415,6 @@ def main() -> int:
     plan = Plan(files, kit_owned())
     plan.rules()
     plan.skills()
-    plan.pointers()
     for problem in plan.problems:
         print(problem, file=sys.stderr)
     if plan.problems:
@@ -478,10 +422,7 @@ def main() -> int:
         return 1
     written = compose(plan)
     for old, new in sorted(plan.moves.items()):
-        if old not in plan.merged.values():
-            print(msg("agent_rules_moved", old, new))
-    for rule, document in sorted(plan.merged.items()):
-        print(msg("agent_rules_merged", document, rule))
+        print(msg("agent_rules_moved", old, new))
     for path in plan.removed:
         print(msg("agent_rules_removed", path))
     changed = sorted(path for path in written if path not in plan.moves.values())
