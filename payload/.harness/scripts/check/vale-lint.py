@@ -397,9 +397,9 @@ def view_globs() -> tuple[str, ...]:
 
 def registry_glob(glob: str) -> bool:
     name = glob.rsplit("/", 1)[-1]
-    if name == "*" + VALUES_FORMAT or name in REGISTRY_FILES:
+    if name == "*" + VALUES_FORMAT or name in REGISTRY_CLASSES:
         return True
-    return any(name in (pattern, pattern[1:]) for pattern in REGISTRY_CLASSES)
+    return not any(char in name for char in "*?[") and registry_class(name)
 
 
 def broad_sections() -> list[str]:
@@ -449,10 +449,10 @@ def main() -> int:
         print(msg("vale_glossary_stale", ", ".join(GLOSSARY_RULES), GLOSSARY), file=sys.stderr)
         return 1
 
-    broad = broad_sections()
+    broad = [] if args.docs else broad_sections()
     if broad:
         print(msg("vale_section_broad", ", ".join(f"[{section}]" for section in broad),
-                  ", ".join(("*" + VALUES_FORMAT, *REGISTRY_FILES, *REGISTRY_CLASSES))), file=sys.stderr)
+                  ", ".join(("**/*" + VALUES_FORMAT, *REGISTRY_CLASSES))), file=sys.stderr)
         return 1
 
     vale = find_vale()
