@@ -39,7 +39,7 @@
       "id": "prose",
       "enabled": true,
       "title": "Правила письма человеческого текста",
-      "doc": "docs/platform/standards/text.md",
+      "doc": ".agents/rules/text.md",
       "gate": ".harness/scripts/check/vale-lint.py",
       "inputs": [
         ".vale.ini",
@@ -55,7 +55,7 @@
       "id": "comment-layer",
       "enabled": true,
       "title": "Слой комментариев в коде",
-      "doc": "docs/platform/standards/code-comments.md",
+      "doc": ".agents/rules/code-comments.md",
       "gate": ".harness/scripts/check/check-comments.py"
     },
     {
@@ -97,7 +97,7 @@
       "id": "docs-structure",
       "enabled": true,
       "title": "Ссылки, якоря и соглашения документов проекта",
-      "doc": "docs/platform/standards/documentation.md",
+      "doc": ".agents/rules/documentation.md",
       "gate": ".harness/scripts/check/check-docs.py"
     },
     {
@@ -111,14 +111,14 @@
       "id": "doc-symbols",
       "enabled": true,
       "title": "Имена из документов фич существуют в коде",
-      "doc": "docs/platform/standards/documentation.md",
+      "doc": ".agents/rules/documentation.md",
       "gate": ".harness/scripts/check/check-doc-symbols.py"
     },
     {
       "id": "test-usefulness",
       "enabled": true,
       "title": "Бюджет и критерий полезности теста",
-      "doc": "docs/platform/standards/test-usefulness.md",
+      "doc": ".agents/rules/test-usefulness.md",
       "gate": ".harness/scripts/check/check-test-budget.py"
     },
     {

@@ -1,9 +1,18 @@
+---
+description: Документация - карта ролей, тип документа, структура, размещение и имена
+globs: "docs/**,*.md"
+alwaysApply: false
+paths:
+  - "docs/**"
+  - "*.md"
+---
+
 # Стандарты документации
 
 > **Тип (Diataxis):** Справочник
 
 Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок находятся в [стандарте текста](text.md), порядок вычитки - в скилле
-`docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/CONTRIBUTING.md` и [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) проекта.
+`docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/CONTRIBUTING.md` и [`CONTRIBUTING.md`](../../CONTRIBUTING.md) проекта.
 
 ## Карта ролей
 
@@ -13,15 +22,15 @@
 | Документ | Роль |
 | --- | --- |
 | корневые `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `REVIEW.md` | вход и правила проекта; роли файлов - `.harness/docs/root-entry-docs.md` |
-| [`docs/README.md`](../../README.md) | индекс документации, стек и команды |
-| документ архитектуры проекта, на который ведет [индекс](../../README.md) | архитектура и карта модулей |
+| [`docs/README.md`](../../docs/README.md) | индекс документации, стек и команды |
+| документ архитектуры проекта, на который ведет [индекс](../../docs/README.md) | архитектура и карта модулей |
 | `docs/features/README.md` | индекс feature |
 | `docs/features/<feature>/` | устройство feature |
 | раздел продукта проекта, если он есть | продукт и рынок |
 | `docs/platform/adr/<area>/` | принятое решение и его причины |
-| [`docs/platform/adr/README.md`](../adr/README.md) | реестр ADR проекта; нумерация и жизненный цикл - `.harness/docs/adr.md` |
+| [`docs/platform/adr/README.md`](../../docs/platform/adr/README.md) | реестр ADR проекта; нумерация и жизненный цикл - `.harness/docs/adr.md` |
 | `specs/<track>/` | активное требование и plan |
-| [`specs/README.md`](../../../specs/README.md) | статусы SDD |
+| [`specs/README.md`](../../specs/README.md) | статусы SDD |
 | `.specify/memory/constitution.md` | принципы проекта |
 | `.specify/templates/` | шаблоны артефактов Spec Kit |
 | `.harness/README.md` | устройство скриптов и хуков платформы |
@@ -29,15 +38,15 @@
 | `.harness/project/manifest.json`, `.harness/methodology.json`, `.harness/pipelines.json` | исполняемые величины конвейера |
 | `.harness/templates/` (форма описания PR - `changeTemplate` поставщика кода, форма задачи - `issueTemplate` трекера) | шаблоны публикуемых текстов, формы тела PR и задачи и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
 | `.harness/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
-| [`.agents/skills/README.md`](../../../.agents/skills/README.md) | индекс skills и подключение поставки |
+| [`.agents/skills/README.md`](../skills/README.md) | индекс skills и подключение поставки |
 | `.agents/skills/<имя>/SKILL.md` и его `references/` | шаги агента в своей задаче: команда и ссылка на документ механизма, без объяснения механизма |
 | `.claude/`, `.cursor/`, `.codex/`, `.harness/prompts/`, `.harness/review/`, `.harness/hooks/` | роли корневых каталогов агентских активов (`.harness/docs/root-entry-docs.md`) |
-| [`architecture/gates.md`](../architecture/gates.md) | архитектурные гейты |
-| [`architecture/area-map.md`](../architecture/area-map.md) | карта областей |
+| [`architecture/gates.md`](../../docs/platform/architecture/gates.md) | архитектурные гейты |
+| [`architecture/area-map.md`](../../docs/platform/architecture/area-map.md) | карта областей |
 | `architecture/<стек>-rules.md` | правила кода, архитектуры и сборки стека, которые задает проект |
 | `AnalyzerReleases.*.md` проекта анализаторов | машинный реестр правил анализаторов |
 | `delivery/deploy.md`, `operations/` | выкладка и эксплуатация проекта |
-| `standards/` | стандарт своей темы: текст, документация, комментарии, тесты, корневые инструкции, глоссарий |
+| `.agents/rules/` | нормы, которые агент соблюдает при правке путей под матчером: текст, документация, комментарии, тесты, глоссарий и правила проекта |
 
 Требования к содержанию и терминологии - [стандарт текста](text.md).
 
@@ -67,7 +76,7 @@
   и машинный текст (`docs.machineTextPrefixes`). `README.md` с собственным содержанием тип объявляет.
 - ADR фиксирует действующее архитектурное решение; правку и удаление задает жизненный цикл, номер - правило нумерации из `.harness/docs/adr.md`.
 - Область, где строка обязательна, задает ключ `docs.typedPrefixes` манифеста
-  [`project/manifest.json`](../../../.harness/project/manifest.json), по умолчанию `docs/`; строку и значение проверяет гейт `docs-structure` (область `docs`), если проект включил проверку `types` в `docs.checks`.
+  [`project/manifest.json`](../../.harness/project/manifest.json), по умолчанию `docs/`; строку и значение проверяет гейт `docs-structure` (область `docs`), если проект включил проверку `types` в `docs.checks`.
 
 ## Живой документ и снимок
 
@@ -129,7 +138,6 @@ docs/features/
 | `architecture/` | устройство системы, границы и гейты архитектуры |
 | `delivery/` | путь изменения: SDD, CI/CD, выкладка |
 | `operations/` | эксплуатация: подъем стека, алерты, дашборды |
-| `standards/` | правила кода, тестов и текстов |
 | `requirements/` | реестр требований и его покрытие |
 
 Имя документа в любой папке `docs/` - английская фраза kebab-case о предмете документа: строчные
@@ -137,7 +145,7 @@ docs/features/
 
 - Слова типа документа (`standard`, `guide`, `runbook`, `spec`, `checklist`, `catalog`, `analysis`
   и другие из `DOC_TYPE_WORDS` гейта) в имя не входят: тип виден из содержания.
-- Имя не повторяет свою папку: `standards/code-comments.md`, а не `standards/code-comments-standard.md`.
+- Имя не повторяет свою папку: `architecture/gates.md`, а не `architecture/architecture-gates.md`.
 - Датированный снимок оканчивается датой: `load-test-2026-10-05.md`.
 - Имя ADR - `NNNN-<предмет решения>.md`: предмет, а не формулировка решения.
 - `README.md`, корневые инструкции и артефакты Spec Kit в `specs/` следуют своим соглашениям.

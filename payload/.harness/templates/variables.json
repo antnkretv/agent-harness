@@ -1,9 +1,9 @@
 {
-  "style": "docs/platform/standards/text.md#язык-описаний-задач-и-комментариев",
+  "style": ".agents/rules/text.md#язык-описаний-задач-и-комментариев",
   "variables": {
     "AgentReply": {
       "about": "текст комментария агента: ответ на событие (последнее сообщение сессии в режиме reply), комментарий по ходу работы, разбор ревью или алерта",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента"
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента"
     },
     "AlertComponent": {
       "about": "значение метки компонента алерта, настройка alert-triage.component; нет метки - дефис"
@@ -86,27 +86,27 @@
     },
     "CloseKept": {
       "about": "что из сделанного в запросе сохранено и где, что потеряно",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CloseReason": {
       "about": "почему запрос закрыт без мержа",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CloseRemaining": {
       "about": "что осталось сделать по задаче запроса",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CloseSuccessor": {
       "about": "куда переехала работа: запрос, ветка или фраза \"работа не продолжается\"",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CommitBody": {
       "about": "тело коммита; не нужно - пусто",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента"
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента"
     },
     "CommitCount": {
       "about": "число коммитов, которых нет в базовой ветке"
@@ -410,7 +410,7 @@
     },
     "SessionSummary": {
       "about": "итог сессии агента",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента"
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента"
     },
     "SessionTime": {
       "about": "время сессии агента от запуска до конца: до часа в минутах, дальше в часах и минутах; неизвестно - пусто"

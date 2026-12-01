@@ -215,12 +215,94 @@ LEGACY_PROJECT = ((LEGACY_MANIFEST, PROJECT),
 LEGACY_SEEDS = ((".github/workflows/deploy.yml", ".github/workflows/project-deploy.yml"),
                 (".gitlab/ci/deploy.yml", ".gitlab/ci/project-deploy.yml"))
 LEGACY_STEPS = "sessionSteps"
+SEED_RULES = tuple((f"docs/platform/standards/{name}.md", f".agents/rules/{name}.md")
+                   for name in ("text", "code-comments", "documentation", "product-terms", "test-usefulness"))
+RULE_FRONT = re.compile(r"\A---\n.*?\n---\n\n?", re.S)
+MD_LINK = re.compile(r"(\]\(<?)([^)\s>]+)")
+MD_FENCE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.S | re.M)
+OUTER_LINK = re.compile(r"^(https?:|mailto:|#|[a-z][a-z0-9+.-]*:)", re.I)
 
 
 @contextmanager
 def relocated(root: Path, dry_run: bool = False, temporary: bool = False):
-    with moved_layer(root, dry_run, temporary), extended(root, dry_run, temporary), setup_moved(root, dry_run, temporary):
+    with moved_layer(root, dry_run, temporary), extended(root, dry_run, temporary), setup_moved(root, dry_run, temporary), \
+            seeds_moved(root, dry_run, temporary):
         yield
+
+
+def relinked(text: str, old: str, new: str, renamed: dict[str, str]) -> str:
+    def target(found: re.Match) -> str:
+        link = found.group(2)
+        path, sign, anchor = link.partition("#")
+        if not path or OUTER_LINK.match(link) or path.startswith("/"):
+            return found.group(0)
+        resolved = os.path.normpath(os.path.join(os.path.dirname(old), path)).replace(os.sep, "/")
+        resolved = renamed.get(resolved, resolved)
+        moved = os.path.relpath(resolved, os.path.dirname(new) or ".").replace(os.sep, "/")
+        return found.group(1) + moved + sign + anchor
+
+    parts, last = [], 0
+    for fence in MD_FENCE.finditer(text):
+        parts += [MD_LINK.sub(target, text[last:fence.start()]), fence.group(0)]
+        last = fence.end()
+    return "".join(parts) + MD_LINK.sub(target, text[last:])
+
+
+def seed_rule(old: str, new: str, text: str, renamed: dict[str, str]) -> str:
+    shipped = (kit_root() / "payload" / new).read_text(encoding="utf-8")
+    front = RULE_FRONT.match(shipped)
+    return (front.group(0) if front and not RULE_FRONT.match(text) else "") + relinked(text, old, new, renamed)
+
+
+@contextmanager
+def seeds_moved(root: Path, dry_run: bool = False, temporary: bool = False):
+    listed = load_json(root / LOCK, msg("lock_broken", root / LOCK)).get("files", {}) if (root / LOCK).is_file() else {}
+    moves = [(old, new) for old, new in SEED_RULES if listed.get(old, {}).get("role") == "seed"]
+    if not moves:
+        yield
+        return
+    for old, new in moves:
+        if (root / old).exists() and (root / new).exists():
+            raise Refusal(msg("relocate_both", old, new))
+    shown = ", ".join(f"{old} -> {new}" for old, new in moves)
+    if dry_run:
+        print(msg("seeds_would_move", shown), file=sys.stderr)
+        yield
+        return
+    renamed = dict(moves)
+    originals: dict[Path, bytes | None] = {}
+    recorded = None
+
+    def restore() -> None:
+        for path, content in originals.items():
+            if content is None:
+                path.unlink(missing_ok=True)
+                prune(root, path)
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+        if recorded is not None:
+            (root / LOCK).write_bytes(recorded)
+
+    try:
+        for old, new in moves:
+            if not (root / old).is_file():
+                continue
+            raw = (root / old).read_bytes()
+            originals[root / old], originals[root / new] = raw, None
+            (root / new).parent.mkdir(parents=True, exist_ok=True)
+            (root / new).write_bytes(seed_rule(old, new, raw.decode("utf-8"), renamed).encode("utf-8"))
+            (root / old).unlink()
+            prune(root, root / old)
+        recorded = rewrite_lock(root, lambda path: renamed.get(path, path))
+        yield
+    except BaseException:
+        restore()
+        raise
+    if temporary:
+        restore()
+        return
+    print(msg("seeds_moved", shown), file=sys.stderr)
 
 
 def prune(root: Path, path: Path) -> None:

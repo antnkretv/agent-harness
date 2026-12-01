@@ -12,9 +12,9 @@
 
 - архитектурный контроль и гейт у конвенции - [gates.md](../../docs/platform/architecture/gates.md);
 - SoT, DRY, KISS, безопасность и приватность - `.harness/CONTRIBUTING.md` §13;
-- полезность теста - [standards/test-usefulness](../../docs/platform/standards/test-usefulness.md);
-- комментарии и запрет пометок `FR-NNN` в них - [standards/code-comments](../../docs/platform/standards/code-comments.md);
-- документ фичи и роли документов - [standards/documentation](../../docs/platform/standards/documentation.md).
+- полезность теста - [test-usefulness](../../.agents/rules/test-usefulness.md);
+- комментарии и запрет пометок `FR-NNN` в них - [code-comments](../../.agents/rules/code-comments.md);
+- документ фичи и роли документов - [documentation](../../.agents/rules/documentation.md).
 
 ## Core Principles
 

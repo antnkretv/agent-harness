@@ -2723,23 +2723,23 @@
       "role": "seed",
       "listed": "PARAMETERS.md"
     },
-    "docs/platform/standards/code-comments.md": {
+    ".agents/rules/code-comments.md": {
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/standards/documentation.md": {
+    ".agents/rules/documentation.md": {
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/standards/product-terms.md": {
+    ".agents/rules/product-terms.md": {
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/standards/test-usefulness.md": {
+    ".agents/rules/test-usefulness.md": {
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/standards/text.md": {
+    ".agents/rules/text.md": {
       "module": "core",
       "role": "seed"
     },

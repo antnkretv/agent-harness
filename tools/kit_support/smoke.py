@@ -14,7 +14,7 @@ from pathlib import Path
 from installer.catalog import pack_skills
 from installer.archive import archive
 from installer.documents import block_of, compose, json_text, markers
-from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, AREA_MAP, CONFIG, GUIDES, LEGACY_MANIFEST, LEGACY_PROJECT, LEGACY_SEEDS, LOCK, METHODOLOGY, POSIX_MODES,
+from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, AREA_MAP, CONFIG, GUIDES, LEGACY_MANIFEST, LEGACY_PROJECT, LEGACY_SEEDS, LOCK, SEED_RULES, METHODOLOGY, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETUP_WRAPPERS, SETTINGS, SETTINGS_DEFAULTS, index_modes,
                                  rewrite_lock, sha256)
 from installer.resources import msg as kit_msg
@@ -522,6 +522,27 @@ class Smoke:
                    and (self.repo / SETUP_WRAPPERS / "session/01-one.sh").is_file())
         self.expect(msg("smoke_wrappers_verify"), self.harness("verify", "--no-gates"), 1, reason=kept)
         self.check(msg("smoke_wrappers_synced"), self.read_json(ANSWERS)["manifest"] == sha256((self.repo / PROJECT).read_bytes()))
+        self.restore()
+
+    def seed_rules(self) -> None:
+        """Стандарт проекта на прежнем месте docs/platform/standards переходит в .agents/rules: текст проекта
+        остается, добавляется фронтматтер обоих агентов, ссылки пересчитываются на новый путь."""
+        renamed = {new: old for old, new in SEED_RULES}
+        fronts = {}
+        for old, new in SEED_RULES:
+            fronts[new] = self.read(new).split("\n---\n", 1)[0] + "\n---\n"
+            (self.repo / new).unlink()
+            self.write(old, f"# {Path(old).stem}\n\nПравка проекта - [текст](text.md), [гейты](../architecture/gates.md).\n")
+        rewrite_lock(self.repo, lambda path: renamed.get(path, path))
+        self.commit("chore: стандарты на прежнем месте")
+        self.expect(msg("smoke_seed_rules_apply"), self.apply(), reason=SEED_RULES[0][1])
+        moved = self.read_json(LOCK)["files"]
+        self.check(msg("smoke_seed_rules_moved"), all(
+            not (self.repo / old).exists() and old not in moved and new in moved
+            and self.read(new) == fronts[new] + f"\n# {Path(old).stem}\n\nПравка проекта - [текст](text.md), "
+            "[гейты](../../docs/platform/architecture/gates.md).\n" for old, new in SEED_RULES)
+            and not (self.repo / "docs/platform/standards").exists())
+        self.expect(msg("smoke_seed_rules_check"), [sys.executable, ".harness/scripts/check/check-agent-files.py"])
         self.restore()
 
     def line_endings(self) -> None:
@@ -1444,6 +1465,7 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
             scenario.preservation()
             scenario.extensions()
             scenario.legacy()
+            scenario.seed_rules()
             scenario.violations()
             scenario.update()
             for adapter in adapters:

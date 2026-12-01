@@ -20,7 +20,7 @@
 - `scope`: область, модуль или ADR. Он нужен, если без него заголовок неоднозначен.
 - `!` или футер `BREAKING CHANGE:` отмечает несовместимое изменение.
 - Описание пишется по-русски, по существу; заголовок целиком не длиннее 72 символов.
-- Содержание и объем тела - по [стандарту текста](../docs/platform/standards/text.md).
+- Содержание и объем тела - по [стандарту текста](../.agents/rules/text.md).
 - Агент собирает сообщение командой
   `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
@@ -118,7 +118,7 @@ PR, открытого вне конвейера, записывает `git conf
 - PR открывается черновиком. Заголовок - одна строка по правилу заголовка коммита из §1: он станет
   заголовком коммита слияния, и проверка текста агента отклоняет другой. Разделы тела задает форма
   описания площадки ([где лежит](docs/templates.md#где-лежат)), текст пишется по
-  [стандарту текста](../docs/platform/standards/text.md#задачи-изменения-и-ответы-агента). Агент
+  [стандарту текста](../.agents/rules/text.md#задачи-изменения-и-ответы-агента). Агент
   берет заготовку формы командой `text_templates.py form ChangeBody`, заполняет ее слоты и собирает
   описание командой
   `text_templates.py render change/description`: она сверяет заполнение с формой, а строки связи с
@@ -228,7 +228,7 @@ workflow; перечислять шаги в документации не ну�
 - Не переименовывать термины, заголовки и имена без функциональной необходимости.
 
 Требования к смыслу, адресату, ошибкам, оформлению и объему задает
-[стандарт текста](../docs/platform/standards/text.md). Он применяется к коду, скриптам и публикациям.
+[стандарт текста](../.agents/rules/text.md). Он применяется к коду, скриптам и публикациям.
 Порядок вычитки - скилл [docs-text](../.agents/skills/docs-text/SKILL.md).
 Машинные файлы задаются `docs.machineTextPrefixes` в [манифесте](project/manifest.json).
 
@@ -236,7 +236,7 @@ workflow; перечислять шаги в документации не ну�
 
 Бюджет и критерий новых тестов, включая исключения для корпуса контрактов анализаторов и
 самопроверок поставки, -
-[standards/test-usefulness](../docs/platform/standards/test-usefulness.md); способ аудита -
+[test-usefulness](../.agents/rules/test-usefulness.md); способ аудита -
 [`test-audit`](../.agents/skills/issue-dev/SKILL.md#test-audit).
 
 ## 9. Верификация: чем она меряется
@@ -320,7 +320,7 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
   `policies.issues.priorities`, когда приоритет известен. Там же значение каждой метки; в GitHub Issues
   метки создает `forge-setup.py`.
 - Разделы тела задает форма задачи ([где лежит](docs/templates.md#где-лежат)), текст
-  пишется по [стандарту текста](../docs/platform/standards/text.md#задачи-изменения-и-ответы-агента).
+  пишется по [стандарту текста](../.agents/rules/text.md#задачи-изменения-и-ответы-агента).
   Агент берет заготовку командой `text_templates.py form IssueText`, заполняет ее слоты и собирает
   тело командой
   `text_templates.py render issue/task`. Что пишется в разделах:
@@ -347,7 +347,7 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
 До создания или правки сущности автор находит ее источник; если его нет, источником становится
 новая сущность. Граница областей проходит по пути в дереве
 ([area-map](../docs/platform/architecture/area-map.md)), факт документа живет у владельца по
-[карте ролей](../docs/platform/standards/documentation.md#карта-ролей), ADR правится на месте по
+[карте ролей](../.agents/rules/documentation.md#карта-ролей), ADR правится на месте по
 [жизненному циклу](docs/adr.md#жизненный-цикл).
 
 ### DRY
