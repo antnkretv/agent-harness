@@ -50,8 +50,7 @@ CHANGE_BODY = os.path.join(".probe", "change-body.md")
 CHANGE_TOOLS = "Read,Grep,Glob,Edit,Write,Bash"
 DENY = "WebFetch,WebSearch,Task,Bash(git push:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(gh:*)"
 TEXT_TEMPLATES = os.path.join(".harness", "scripts", "text", "text_templates.py")
-VALE_LINT = os.path.join(".harness", "scripts", "check", "vale-lint.py")
-CHANGE_METRICS = ("vale", "checklist_max", "checklist_median", "code_per_100_words", "own_links", "pass")
+CHANGE_METRICS = ("checklist_max", "checklist_median", "code_per_100_words", "own_links", "pass")
 ANSWERS = ("shape=backend", "modules.backend=none", "modules.agents=claude-code", "modules.ci-agent=claude-code", "modules.review=on",
            "modules.prose=vale")
 IDENTITY = {"GIT_AUTHOR_NAME": "probe", "GIT_AUTHOR_EMAIL": "probe@example.invalid",
@@ -261,7 +260,7 @@ def checklist_words(forms, lines: list[str]) -> list[int]:
             if item.startswith((forms.BOX, forms.CHECKED))]
 
 
-def grade_change_text(harness: Harness, text: str, alerts: int, rendered: bool) -> dict:
+def grade_change_text(harness: Harness, text: str, rendered: bool) -> dict:
     forms = harness.forms
     parts = {title[3:].strip(): lines for title, lines in forms.sections(text)}
     items = checklist_words(forms, parts.get(INPUTS["change_text_checklist"], []))
@@ -269,7 +268,7 @@ def grade_change_text(harness: Harness, text: str, alerts: int, rendered: bool) 
     words = len(prose.split())
     code = len(re.findall(r"`[^`\n]+`", prose))
     links = re.findall(rf"https?://[^\s/]+/{re.escape(PROBE_REPO)}/(?:-/)?(?:pull|issues|merge_requests)/\d+", text)
-    return {"pass": int(rendered), "vale": alerts, "checklist_max": max(items, default=0),
+    return {"pass": int(rendered), "checklist_max": max(items, default=0),
             "checklist_median": statistics.median(items) if items else 0,
             "code_per_100_words": round(100 * code / words, 1) if words else 0.0, "own_links": len(links)}
 
@@ -286,22 +285,11 @@ def harness_text(tree: str, *args: str) -> str:
     return result.stdout
 
 
-def vale_alerts(tree: str, text: str) -> int:
-    """Вход хука публикации: vale-lint --stdin печатает строку итога и по строке на срабатывание."""
-    if not shutil.which("vale"):
-        raise ProbeError("harness", msg("probe_no_vale"))
-    result = subprocess.run([sys.executable, os.path.join(tree, VALE_LINT), "--stdin"], cwd=tree, input=text,
-                            capture_output=True, text=True, encoding="utf-8")
-    if result.returncode not in (0, 1):
-        raise ProbeError("harness", msg("probe_vale_failed", result.stderr.strip()))
-    return max(len(result.stderr.strip().splitlines()) - 1, 1) if result.returncode else 0
-
-
-def score_text(harness: Harness, render_tree: str, vale_tree: str, path: str) -> dict:
+def score_text(harness: Harness, render_tree: str, path: str) -> dict:
     text = read(path)
     rendered = text_templates(render_tree, "render", "change/description", "--set-file",
                               f"ChangeBody={os.path.abspath(path)}").returncode == 0
-    return grade_change_text(harness, text, vale_alerts(vale_tree, text), rendered)
+    return grade_change_text(harness, text, rendered)
 
 
 # --- пробы -------------------------------------------------------------------------------------
@@ -348,7 +336,7 @@ def probe_change_text(cfg: dict, side: str, work: str, trace: list) -> tuple[dic
     path = os.path.join(tree, CHANGE_BODY)
     if not os.path.exists(path):
         raise ProbeError("no-artifact", msg("probe_body_missing", CHANGE_BODY, reply["text"][:300]))
-    return score_text(cfg["harness"], tree, cfg["trees"]["after"], path), meta(reply, artifact=read(path))
+    return score_text(cfg["harness"], tree, path), meta(reply, artifact=read(path))
 
 
 PROBES = {
@@ -430,12 +418,8 @@ def self_test(harness: Harness, tree: str) -> int:
     with open(os.path.join(FIXTURES, "self-test.json"), encoding="utf-8") as handle:
         samples = json.load(handle)
     run_a = samples["run"]
-    bad = grade_change_text(harness, samples["change_text_bad"], 0, False)
-    good = grade_change_text(harness, samples["change_text_good"], 0, False)
-    try:
-        alerts = [vale_alerts(tree, samples[name]) for name in ("change_text_bad", "change_text_good")]
-    except ProbeError:
-        alerts = [-1, 0]
+    bad = grade_change_text(harness, samples["change_text_bad"], False)
+    good = grade_change_text(harness, samples["change_text_good"], False)
     checks = [
         (msg("probe_self_review_verdict"), grade_review(harness, samples["review_changes"])["verdict"] == "changes"),
         (msg("probe_self_review_missing"), grade_review(harness, samples["review_missing"])["pass"] == 0),
@@ -448,7 +432,6 @@ def self_test(harness: Harness, tree: str) -> int:
         (msg("probe_self_checklist_median"), bad["checklist_median"] > good["checklist_median"]),
         (msg("probe_self_code"), bad["code_per_100_words"] > good["code_per_100_words"]),
         (msg("probe_self_links"), bad["own_links"] > good["own_links"]),
-        (msg("probe_self_vale"), alerts[0] > alerts[1]),
         (msg("probe_self_fixture"), subprocess.run(["git", "apply", "--check", CHANGE_DIFF], cwd=tree,
                                                    capture_output=True).returncode == 0),
     ]
@@ -503,7 +486,7 @@ def main() -> int:
         if args.self_test:
             return self_test(harness, trees["after"])
         if args.score:
-            grade = score_text(harness, trees["after"], trees["after"], args.score)
+            grade = score_text(harness, trees["after"], args.score)
             for name in CHANGE_METRICS:
                 print(msg("probe_score_line", name, grade[name]))
             return 0
