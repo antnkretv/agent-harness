@@ -664,7 +664,7 @@ def shingles(text: str) -> set[int]:
 
 
 def documents() -> list[str]:
-    found = set(repository_files()) | {path for path in kit_owned() if path.startswith(".harness/")}
+    found = set(repository_files()) | kit_owned()
     return sorted(path for path in found if path.endswith(".md") and not path.startswith(AGENT_DIRS + (".agents/",))
                   and not is_vendored(path) and os.path.isfile(os.path.join(ROOT, path)))
 
