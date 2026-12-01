@@ -359,6 +359,33 @@ def instruction(name: str) -> re.Pattern[str]:
     return shape(path.read_text(encoding="utf-8").rstrip("\n"), text_templates.Prompt.pattern)
 
 
+def check_kit_branch() -> None:
+    """Ветку установки и обновления комплекта сессия агента ведет в основном клоне без выделенной копии: хук
+    commit-msg ставит ей Task-Branch, а ветку задачи без копии по-прежнему отклоняет."""
+    if not shutil.which("git"):
+        print("SKIP kit branch: git is unavailable")
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+        repo = platform_copy(work)
+        (repo / "file.txt").write_text("probe\n", encoding="utf-8")
+        for command in (["init", "-q", "-b", "develop"], ["add", "file.txt"],
+                        ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
+                         "commit", "-q", "-m", "chore: probe"]):
+            if run(["git", *command], cwd=repo, env=probe_env()).returncode != 0:
+                fail(f"kit branch probe repository: git {command[0]} failed")
+        message = repo / ".git" / "probe-message"
+        for branch, allowed in (("chore/harness-install", True), ("chore/harness-update-1-0-11", True),
+                                ("chore/probe-task", False)):
+            run(["git", "switch", "-q", "-c", branch], cwd=repo, env=probe_env())
+            message.write_text("chore: probe\n", encoding="utf-8")
+            done = run([sys.executable, str(repo / ".harness/scripts/pipeline/task-worktree.py"), "check", "--message",
+                        str(message)], cwd=repo, env=probe_env(AGENT_RUN, CLAUDECODE="1", PYTHONIOENCODING="utf-8"))
+            if allowed and (done.returncode != 0 or f"Task-Branch: {branch}" not in message.read_text(encoding="utf-8")):
+                fail(f"commit-msg must take kit branch {branch} without a task copy: {done.stderr.strip()}")
+            if not allowed and done.returncode == 0:
+                fail(f"commit-msg must refuse task branch {branch} without a task copy")
+
+
 def check_session_gate() -> None:
     """Гейт сессии на настоящих входах: каждый отказ идет парой с чистым входом, сбой движка сессию не отпускает."""
     if not shutil.which("git"):
@@ -750,6 +777,7 @@ def main() -> int:
         check_close_gate()
         check_merge_gate()
         check_marker_gate()
+        check_kit_branch()
         check_session_gate()
         check_hook_faults()
         check_session_start()

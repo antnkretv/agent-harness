@@ -468,8 +468,8 @@ Git-хуки harness. С включенным модулем `apply` стави�
 
 | Расширение | Что ставит |
 | --- | --- |
-| `githooks/commit-msg` | `.githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
-| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора |
+| `githooks/commit-msg` | `.githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, кроме веток установки и обновления комплекта, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
+| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции, кроме веток установки и обновления комплекта, еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора |
 
 ### `sdd`
 

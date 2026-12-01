@@ -40,6 +40,7 @@ def hooked() -> bool:
     return "commit-msg" in extensions("githooks")
 
 
+KIT_INSTALL, KIT_UPDATE = "harness-install", "harness-update"
 REMOTE = frozenset({"fetch", "push", "ls-remote", "worktree", "merge", "merge-tree", "bundle"})
 MOUNT_POINT = 0xA0000003
 
@@ -88,6 +89,12 @@ def commits(root: Path, revisions: str) -> list[tuple[str, int, str, list[str]]]
 
 def canonical(branch: str) -> bool:
     return tracker.branch_parts(branch) is not None
+
+
+def kit_branch(branch: str) -> bool:
+    parts = tracker.branch_parts(branch)
+    return parts is not None and not parts[0] and branch.startswith("chore/") \
+        and (parts[1] == KIT_INSTALL or parts[1].startswith(KIT_UPDATE + "-"))
 
 
 def named(branch: str, issue: str = "", key: str = "", kind: str = "", base: str = "") -> bool:
@@ -820,6 +827,10 @@ def check_local(root: Path, message: str = "") -> dict | None:
         return
     workspace = Workspace(root)
     if branch and not workspace.paths(branch)[0].is_file():
+        if not runner and kit_branch(branch):
+            if message:
+                git(root, "interpret-trailers", "--in-place", "--if-exists", "replace", "--trailer", "Task-Branch: " + branch, message)
+            return None
         if runner or canonical(branch):
             raise Blocked(msg("workspace_unassigned", branch))
         if release_flow(branch):

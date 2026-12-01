@@ -36,15 +36,17 @@ rm -rf "$KIT" && mkdir -p "$HOME/.cache/harness" && tar -xzf <архив> -C "$H
 
 ## 2. Ветка
 
-Из распакованного нового комплекта выдели рабочую копию до обновления:
-`"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" workspace --target <repo> --base origin/<base> --key harness-update`.
-`<base>` - `git.baseBranch` манифеста `.harness/project/manifest.json`.
-Продолжи в `path` из JSON результата; вторую ветку вручную не создавай.
+Обновление идет в основном клоне проекта, без отдельной рабочей копии. Клон без незакоммиченных правок
+проекта переключи на ветку обновления от базы:
+`git fetch origin <base> && git switch -c chore/harness-update-<версия> origin/<base>`, где `<base>` -
+`git.baseBranch` манифеста `.harness/project/manifest.json`, а `<версия>` - новая версия через дефисы, например
+`1-0-11`. Ветка уже есть после остановленного `upgrade` - `git switch chore/harness-update-<версия>`, есть только на
+origin - `git switch -c chore/harness-update-<версия> --track origin/chore/harness-update-<версия>`. Коммит и push идут из этого клона; хук `commit-msg` принимает ветку обновления без выделенной копии.
 
 ## 3. Новые вопросы и установка
 
 Вопросы новой версии задает установщик владельцу в терминале: агент на них не отвечает. Попроси владельца
-выполнить в каталоге ветки (на Windows - в PowerShell, `py -3` вместо `python.cmd`):
+выполнить в корне клона на ветке обновления (на Windows - в PowerShell, `py -3` вместо `python.cmd`):
 
 ```bash
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" init --target . --archive <архив>
