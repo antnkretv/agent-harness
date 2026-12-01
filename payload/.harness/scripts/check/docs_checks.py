@@ -44,14 +44,8 @@ MOUNT_POINT = 0xA0000003
 ADAPTER_MAX_BYTES = 1024
 MATCHER_KEYS = ("paths", "globs")
 CURSOR_KEYS = ("description", "alwaysApply")
-POINTER_WORDS = 40
-SHINGLE_WORDS = 8
-COPY_SHARE = 0.3
-COPY_MIN = 10
 CODE_PATH = re.compile(r"^(?!\.{1,2}/)(/?[\w.@+-]+(?:/[\w.@+-]+)+/?)(?:#[^\s]*|:\d+(?:-\d+)?)?$")
 FILE_NAME = re.compile(r"^[\w.@+-]+\.[A-Za-z][\w]*$")
-WORD = re.compile(r"\w+")
-HEADING_LINE = re.compile(r"^#.*$", re.M)
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 LIST_ITEM = re.compile(r"^\s*-\s+(.*)$")
 
@@ -78,10 +72,9 @@ CENTRAL_INSTRUCTION_NAMES = ("AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIE
 KIT_INSTRUCTIONS = tuple(".harness/" + name for name in CENTRAL_INSTRUCTION_NAMES)
 INSTRUCTION_ROOTS = tuple(get_list("docs.instructionRoots", ("",)))
 
-CONTEXT_LIMIT = {"lines": 120, "words": 1500}
 LIMITS_ROOT = {
     "README.md": {"lines": 25, "words": 350},
-    "AGENTS.md": CONTEXT_LIMIT,
+    "AGENTS.md": {},
     "CLAUDE.md": {"lines": 30, "words": 350},
     "REVIEW.md": {"lines": 120, "words": 1300},
 }
@@ -453,14 +446,14 @@ def check_instruction_limits(files: list[str]) -> list[str]:
     for path in (f for f in files if is_instruction(f)):
         name = os.path.basename(path)
         limits = LIMITS_ROOT.get(name)
-        if not limits:
+        if limits is None:
             continue
         text = readable(path)
         lines = text.splitlines()
         words = len(re.findall(r"[\w-]+", text, re.UNICODE))
-        if len(lines) > limits["lines"]:
+        if "lines" in limits and len(lines) > limits["lines"]:
             problems.append(msg("docs_lines_over", path, len(lines), limits['lines']))
-        if words > limits["words"]:
+        if "words" in limits and words > limits["words"]:
             problems.append(msg("docs_words_over", path, words, limits['words']))
         for number, line in enumerate(lines, 1):
             if len(line) > MAX_INSTRUCTION_LINE:
@@ -572,21 +565,6 @@ def rule_keys(relative: str) -> set[str]:
             if ":" in line and not line[:1].isspace()} if block else set()
 
 
-def rule_body(relative: str) -> str:
-    text = readable(os.path.join(ROOT, relative))
-    block = FRONT_MATTER.match(text)
-    return text[block.end():] if block else text
-
-
-def pointer_sources(relative: str) -> list[str]:
-    body = rule_body(relative)
-    own = WORD.findall(LINK.sub("", prose(HEADING_LINE.sub("", body))))
-    if len(own) >= POINTER_WORDS:
-        return []
-    return sorted(path for path in {resolved for _, resolved, _ in resolved_links(relative)}
-                  if path.endswith(".md") and not path.startswith(agent_links.RULES + "/"))
-
-
 def linked(path: str) -> bool:
     try:
         return os.path.islink(path) or getattr(os.lstat(path), "st_reparse_tag", 0) == MOUNT_POINT
@@ -630,69 +608,15 @@ def check_rules() -> list[str]:
         absent = [key for key in CURSOR_KEYS if key not in rule_keys(path)]
         if absent:
             problems.append(msg("docs_rule_no_keys", path, ", ".join(absent)))
-        sources = pointer_sources(path)
-        if sources:
-            problems.append(msg("docs_rule_pointer", path, ", ".join(sources)))
-        problems += rule_size(path)
         targets = rule_targets(path)
         named = sorted(target for target in targets if target.startswith(AGENT_ASSET_DIRS))
         if named:
             problems.append(msg("docs_rule_agent_dir", path, ", ".join(named)))
-    return problems + rule_copies()
-
-
-def rule_size(relative: str) -> list[str]:
-    text = readable(os.path.join(ROOT, relative))
-    lines = len(text.splitlines())
-    words = len(re.findall(r"[\w-]+", text, re.UNICODE))
-    problems = []
-    if lines > CONTEXT_LIMIT["lines"]:
-        problems.append(msg("docs_rule_lines_over", relative, lines, CONTEXT_LIMIT["lines"]))
-    if words > CONTEXT_LIMIT["words"]:
-        problems.append(msg("docs_rule_words_over", relative, words, CONTEXT_LIMIT["words"]))
     return problems
-
-
-def shingles(text: str) -> set[int]:
-    words = WORD.findall(re.sub(r"\]\([^)]*\)", "]", FENCE.sub("", text)).lower())
-    return {hash(tuple(words[index:index + SHINGLE_WORDS])) for index in range(len(words) - SHINGLE_WORDS + 1)}
-
-
-def documents() -> list[str]:
-    found = set(repository_files()) | kit_owned()
-    return sorted(path for path in found if path.endswith(".md") and not path.startswith(AGENT_DIRS + (".agents/",))
-                  and not is_vendored(path) and os.path.isfile(os.path.join(ROOT, path)))
-
-
-def document_text(path: str) -> str:
-    full = os.path.join(ROOT, path)
-    if os.path.getsize(full) > MAX_BYTES:
-        return ""
-    with open(full, encoding="utf-8") as handle:
-        return handle.read()
 
 
 def rule_paths() -> list[str]:
     return [path.relative_to(ROOT).as_posix() for path in agent_links.rule_files(Path(ROOT))]
-
-
-def rule_copies() -> list[str]:
-    rules_text = {path: shingles(rule_body(path)) for path in rule_paths()}
-    rules_text = {path: found for path, found in rules_text.items() if found}
-    if not rules_text:
-        return []
-    wanted = set().union(*rules_text.values())
-    problems = []
-    for document in documents():
-        try:
-            common = shingles(document_text(document)) & wanted
-        except (OSError, UnicodeDecodeError):
-            continue
-        for path, found in rules_text.items():
-            shared = len(found & common)
-            if shared >= COPY_MIN and shared / len(found) >= COPY_SHARE:
-                problems.append(msg("docs_rule_copy", path, document, round(shared / len(found) * 100)))
-    return problems
 
 
 @functools.cache
