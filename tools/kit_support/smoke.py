@@ -1039,6 +1039,20 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_plain_gate"), [sys.executable, ".harness/scripts/check/check-pipeline.py"])
         self.expect(msg("smoke_gitlab_plain_verify"), self.harness("verify"))
+        gate = [sys.executable, ".harness/scripts/check/check-pipeline.py"]
+        own = self.read(".gitlab-ci.yml")
+        self.write(".gitlab-ci.yml", own.replace("# project:begin\n", "# project:begin\nstages: [build]\n\n"))
+        self.expect(msg("smoke_gitlab_stages_lost"), gate, -1, reason="test")
+        self.write(".gitlab-ci.yml", own.replace("# project:begin\n", "# project:begin\nstages:  # свои\n- build\n- test  # гейты\n\n"))
+        self.expect(msg("smoke_gitlab_stages_kept"), gate)
+        self.restore()
+        project = self.read_json(PROJECT)
+        del project["modules"]["ci-check"]
+        self.write_json(PROJECT, project)
+        self.expect(msg("smoke_apply_new_module"), self.apply())
+        entry = self.read_json(PROJECT)["modules"].get("ci-check")
+        self.check(msg("smoke_apply_new_module_kept"), entry == {"extensions": {}} and "harness-check:" in self.read(GITLAB_CI))
+        self.restore()
 
     def unchecked(self) -> None:
         """Ответ "нет" на вопрос о проверке в CI: Check и его файлы не ставятся, ревью и агент задач в CI выключены."""

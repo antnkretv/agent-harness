@@ -61,6 +61,65 @@ def shown(item: list[str]) -> str:
     return "\n".join(line[cut:] for line in item)
 
 
+STAGE = re.compile(r"^\s+stage:\s*['\"]?([\w-]+)", re.M)
+
+
+def uncommented(line: str) -> str:
+    quote = ""
+    for index, char in enumerate(line):
+        if char in "'\"" and quote in ("", char):
+            quote = "" if quote else char
+        elif char == "#" and not quote and (index == 0 or line[index - 1] in " \t"):
+            return line[:index].rstrip()
+    return line.rstrip()
+
+
+def unquoted(item: str) -> str:
+    return item.strip().strip("'\"")
+
+
+def stages(text: str) -> list[str] | None:
+    lines = text.split("\n")
+    for index, line in enumerate(lines):
+        if not line.startswith("stages:"):
+            continue
+        rest = uncommented(line[len("stages:"):]).strip()
+        if rest:
+            if not (rest.startswith("[") and rest.endswith("]")):
+                return None
+            items = [unquoted(item) for item in rest[1:-1].split(",") if item.strip()]
+            return items or None
+        items = []
+        for following in lines[index + 1:]:
+            body = uncommented(following)
+            if not body.strip():
+                continue
+            if body.lstrip().startswith("-"):
+                items.append(unquoted(body.lstrip()[1:]))
+            elif body[:1] in (" ", "\t"):
+                return None
+            else:
+                break
+        return items or None
+    return None
+
+
+def kit_files(root: str) -> list[str]:
+    block = BLOCK.search(read(root, ENTRY) or "")
+    return [path.lstrip("/") for path in LOCAL.findall(block.group(0))] if block else []
+
+
+def missing_stages(root: str) -> tuple[str, list[str]] | None:
+    needed = {stage for path in kit_files(root) for stage in STAGE.findall(read(root, path) or "")}
+    for path in [ENTRY, *reversed([path.lstrip("/") for path in project_files(root)])]:
+        text = read(root, path) or ""
+        listed = stages(BLOCK.sub("", text) if path == ENTRY else text)
+        if listed is not None:
+            lost = sorted(needed - set(listed))
+            return (path, lost) if lost else None
+    return None
+
+
 def project_files(root: str) -> list[str]:
     text = read(root, ENTRY) or ""
     return [path for path in LOCAL.findall(BLOCK.sub("", text)) if path.lstrip("/") != KIT_FILE]
