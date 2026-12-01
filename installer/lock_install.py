@@ -93,7 +93,7 @@ def claimed(lock: Path) -> int:
     raise Refusal(msg("install_exclude_busy", lock))
 
 
-def exclude(root: Path, paths: list[str], released: list[str] = ()) -> None:
+def exclude(root: Path, paths: list[str]) -> None:
     target = git_file(root, EXCLUDE)
     key = git(root, "rev-parse", "--absolute-git-dir")
     common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
@@ -105,7 +105,7 @@ def exclude(root: Path, paths: list[str], released: list[str] = ()) -> None:
         with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
             text = target.read_text(encoding="utf-8") if target.is_file() else ""
             own, sections = exclude_sections(text)
-            sections = {name: [line for line in lines if not handed(line[1:], released)] for name, lines in sections.items()
+            sections = {name: lines for name, lines in sections.items()
                         if name != key and listed(name, common, live)}
             sections[key] = ["/" + path for path in sorted(paths)]
             lines = own + [line for name, found in sections.items() for line in (SECTION[0] + name, *found, SECTION[1] + name)]
@@ -129,7 +129,7 @@ def place_files(root: Path, kit: dict, every: list) -> Installer:
     record = record_path(root)
     previous = recorded(record)
     installer, files = Installer(root, False), {}
-    exclude(root, [item.path for item in every if item.place == "lock"], released)
+    exclude(root, [item.path for item in every if item.place == "lock"])
     for item in every:
         if item.place != "lock":
             continue
@@ -143,8 +143,10 @@ def place_files(root: Path, kit: dict, every: list) -> Installer:
             wanted = mode | 0o111 if item.executable else mode & ~0o111
             if wanted != mode:
                 (root / item.path).chmod(wanted)
-    for entry in sorted({next(entry for entry in released if handed(path, [entry])) for path in previous
-                         if path not in kept and handed(path, released) and (root / path).is_file()}):
+    given = sorted(path for path in previous if path not in kept and handed(path, released) and (root / path).is_file())
+    if given:
+        git(root, "add", "-f", "--", *given)
+    for entry in sorted({next(entry for entry in released if handed(path, [entry])) for path in given}):
         installer.report.append((entry, msg("state_released")))
     for path in sorted(previous):
         if path not in kept and not handed(path, released) and (root / path).is_file():

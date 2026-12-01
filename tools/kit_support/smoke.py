@@ -1266,7 +1266,7 @@ class Smoke:
         done = self.init(newer)
         handed = f"{kit_msg('state_released'):<14} {folder}"
         self.check(msg("smoke_handover"), placed and done.code == 0 and handed in done.output
-                   and f"?? {skill}" in run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
+                   and f"A  {skill}" in run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
                    and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"])
 
     def committed(self) -> None:
