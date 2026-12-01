@@ -45,8 +45,17 @@ def glob_matches(pattern: str, path: str) -> bool:
     return bool(expression.fullmatch(path) or ("/" not in pattern and expression.fullmatch(path.rsplit("/", 1)[-1])))
 
 
+def rule_files(root: Path) -> list[Path]:
+    found = []
+    for walked, folders, names in os.walk(root / RULES) if (root / RULES).is_dir() else ():
+        folders[:] = sorted(name for name in folders if not os.path.islink(os.path.join(walked, name)))
+        found += [Path(walked, name) for name in sorted(names) if name.endswith(".md")
+                  and os.path.isfile(os.path.join(walked, name))]
+    return found
+
+
 def wanted(root: Path) -> dict[Path, Path]:
-    rules = sorted((root / RULES).glob("*.md")) if (root / RULES).is_dir() else []
+    rules = rule_files(root)
     links = {}
     for folder, suffix, skills in ADAPTERS:
         if not (root / folder).is_dir():
@@ -54,7 +63,8 @@ def wanted(root: Path) -> dict[Path, Path]:
         if skills and (root / SKILLS).is_dir():
             links[root / folder / "skills"] = root / SKILLS
         for rule in rules:
-            links[root / folder / "rules" / (PREFIX + rule.stem + suffix)] = rule
+            place = rule.parent.relative_to(root / RULES)
+            links[root / folder / "rules" / place / (PREFIX + rule.stem + suffix)] = rule
     return links
 
 
@@ -90,15 +100,22 @@ def stale(root: Path, keep: set[Path]) -> list[Path]:
     found = []
     for folder, suffix, _ in ADAPTERS:
         rules = root / folder / "rules"
-        if rules.is_dir():
-            found += [path for path in rules.glob(PREFIX + "*" + suffix) if path not in keep]
+        for walked, folders, names in os.walk(rules) if rules.is_dir() and not rules.is_symlink() else ():
+            folders[:] = [name for name in folders if not os.path.islink(os.path.join(walked, name))]
+            found += [Path(walked, name) for name in names
+                      if name.startswith(PREFIX) and name.endswith(suffix) and Path(walked, name) not in keep]
     return found
 
 
 def ensure(root: Path) -> None:
     links = wanted(root)
+    tops = {root / folder / "rules" for folder, _, _ in ADAPTERS}
     for path in stale(root, set(links)):
         path.unlink(missing_ok=True)
+        folder = path.parent
+        while folder not in tops and not any(folder.iterdir()):
+            folder.rmdir()
+            folder = folder.parent
     for link, target in links.items():
         if link.exists() or link.is_symlink():
             if current(link, target):

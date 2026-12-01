@@ -756,7 +756,7 @@ SHA-256 сжатого gzip также зависит от реализации 
 
 ### `payload/.gitignore`
 
-- `/.claude/skills`, `/.claude/rules/harness-*.md` и `/.cursor/rules/harness-*.mdc` игнорируются, потому что
+- `/.claude/skills`, `/.claude/rules/**/harness-*.md` и `/.cursor/rules/**/harness-*.mdc` игнорируются на любой глубине, потому что
   ссылки скиллов и правил на `.agents/` создает `.harness/lib/agent_links.py` на старте сессии.
 - `/.harness/settings.env` игнорируется в блоке комплекта, а не проекта: файл держит токены, и правка блока
   project не должна выпускать его в git.
@@ -1851,9 +1851,10 @@ Workflow репозитория комплекта, в архив не вход�
   он. Вне проверки остаются только ссылки `harness-*` верхнего уровня и каталоги-ссылки: их ставит
   `agent_links.py`, и `.claude/skills` - ссылка на `.agents/skills`. Ссылкой считается и symlink, и
   junction (`st_reparse_tag` точки монтирования): на Windows без права на symlink `agent_links.py` ставит
-  junction, и `os.path.islink` его не видит. `.agents/rules/` плоский, потому что `agent_links.wanted`
-  ставит ссылки только на файлы `.md` его корня: правило в подкаталоге и `.mdc` на любой глубине не видел
-  бы ни один агент, и гейт их отклоняет.
+  junction, и `os.path.islink` его не видит. Ссылки `harness-*` правил лежат в тех же подкаталогах, что и
+  правила в `.agents/rules/`: Claude Code и Cursor читают правила из подкаталогов, и перенос сохраняет
+  раскладку проекта по подкаталогам. `.mdc` на любой глубине `.agents/rules/` гейт отклоняет:
+  `agent_links.wanted` ставит ссылки только на файлы `.md`.
 - Матчер правила у Claude - список `paths`, у Cursor - строка `globs`, где запятая разделяет
   шаблоны, но стоит и внутри фигурных скобок вроде `{ts,tsx}`.
 - Ссылку на путь, который игнорирует git (`git check-ignore`), гейт не проверяет: такой путь в
