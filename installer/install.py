@@ -115,6 +115,7 @@ def _apply(args: argparse.Namespace, root: Path) -> int:
             git(root, "rm", "-q", "--cached", "--", *untracked)
         moved = place_files(root, kit, planned, upgrade=installed.get("tree") != tree)
         installer.report += moved.report
+        installer.warnings += moved.warnings
         installer.unchanged += moved.unchanged
         write_lock(root, kit, catalog, enabled(project), files, tree)
         if answers is not None:

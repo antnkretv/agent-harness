@@ -146,7 +146,9 @@ def place_files(root: Path, kit: dict, every: list, upgrade: bool = False) -> In
     given = sorted(path for path in previous if path not in kept and handed(path, released) and (root / path).is_file())
     tracked = set(git(root, "ls-files", "-z", "--", *given).split("\0")) if given and upgrade else set()
     if upgrade and (fresh := [path for path in given if path not in tracked]):
-        git(root, "add", "-f", "--", *fresh, check=False)
+        added = subprocess.run(["git", "add", "-f", "--", *fresh], cwd=root, capture_output=True, text=True, encoding="utf-8")
+        if added.returncode:
+            installer.warnings.append(msg("apply_released_unstaged", added.stderr.strip(), " ".join(fresh)))
     for entry in sorted({next(entry for entry in released if handed(path, [entry])) for path in given}):
         installer.report.append((entry, msg("state_released")))
     for path in sorted(previous):
