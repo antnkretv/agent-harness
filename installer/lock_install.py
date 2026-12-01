@@ -124,7 +124,7 @@ def recorded(record: Path) -> list[str]:
     return list(json.loads(record.read_text(encoding="utf-8")).get("files", {})) if record.is_file() else []
 
 
-def place_files(root: Path, kit: dict, every: list) -> Installer:
+def place_files(root: Path, kit: dict, every: list, upgrade: bool = False) -> Installer:
     kept, released = {item.path for item in every}, kit.get("released", [])
     record = record_path(root)
     previous = recorded(record)
@@ -144,8 +144,9 @@ def place_files(root: Path, kit: dict, every: list) -> Installer:
             if wanted != mode:
                 (root / item.path).chmod(wanted)
     given = sorted(path for path in previous if path not in kept and handed(path, released) and (root / path).is_file())
-    if given:
-        git(root, "add", "-f", "--", *given)
+    tracked = set(git(root, "ls-files", "-z", "--", *given).split("\0")) if given and upgrade else set()
+    if upgrade and (fresh := [path for path in given if path not in tracked]):
+        git(root, "add", "-f", "--", *fresh, check=False)
     for entry in sorted({next(entry for entry in released if handed(path, [entry])) for path in given}):
         installer.report.append((entry, msg("state_released")))
     for path in sorted(previous):

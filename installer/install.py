@@ -113,7 +113,7 @@ def _apply(args: argparse.Namespace, root: Path) -> int:
         untracked = sorted(path for path in index_modes(root) if path in outside)
         if untracked:
             git(root, "rm", "-q", "--cached", "--", *untracked)
-        moved = place_files(root, kit, planned)
+        moved = place_files(root, kit, planned, upgrade=installed.get("tree") != tree)
         installer.report += moved.report
         installer.unchanged += moved.unchanged
         write_lock(root, kit, catalog, enabled(project), files, tree)
