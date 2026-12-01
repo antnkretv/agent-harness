@@ -613,7 +613,7 @@
       },
       "extensions": {
         "commit-msg": {"title": "commit-msg", "about": "проверяет формат сообщения и выделенную копию агента в ветках конвенции, дописывает трейлеры Issue, PR, Agent, Task-Branch"},
-        "pre-push": {"title": "pre-push", "about": "проверяет git diff --check, отправляемые refs сессии агента и ее копию в конвейере; добавляет хуки reference-transaction и post-merge"}
+        "pre-push": {"title": "pre-push", "about": "проверяет git diff --check, отправляемые refs сессии агента и ее копию в конвейере; добавляет хук reference-transaction"}
       }
     },
     "sdd": {

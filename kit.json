@@ -2821,12 +2821,12 @@
       "executable": true
     },
     ".githooks/post-merge": {
-      "module": "githooks/pre-push",
+      "module": "githooks",
       "role": "managed",
       "executable": true
     },
     ".githooks/post-checkout": {
-      "module": "githooks/pre-push",
+      "module": "githooks",
       "role": "managed",
       "executable": true
     },

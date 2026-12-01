@@ -451,10 +451,15 @@ Git-хуки harness. С включенным модулем `apply` стави�
 снимает его; на старте сессии то же по `lock.json` делает `ensure-repo-deps.sh`. Формат
 коммитов ветки проверяет и гейт `commit-format` в Check.
 
+Хуки синхронизации ставит сам модуль, при любом выборе расширений: `.githooks/post-checkout` ставит
+версию комплекта из lock после переключения ветки, `.githooks/post-merge` - после мержа и очищает
+завершенные рабочие копии. Отдельного пункта у них нет: без модуля `core.hooksPath` снят, и git их
+не вызвал бы.
+
 | Расширение | Что ставит |
 | --- | --- |
 | `githooks/commit-msg` | `.githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
-| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора; `.githooks/post-merge`: версия комплекта из lock и очистка завершенных рабочих копий; `.githooks/post-checkout`: версия комплекта из lock после переключения ветки |
+| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора |
 
 ### `sdd`
 
