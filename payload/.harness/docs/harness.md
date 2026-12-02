@@ -192,7 +192,7 @@ lock, `install` не ставит. С включенным модулем `githo
 
 Хуки Claude Code, Cursor и Codex в `.claude/settings.json`, `.cursor/hooks.json` и `.codex/hooks.json`
 зовут только отслеживаемые файлы: запускатель `.harness/hooks/python.cmd` и вход хуков командой
-`.harness/hooks/dispatch.py [--fetch] <хук> [аргументы]`. Вход по входу хука решает, вошла ли сессия в
+`.harness/hooks/dispatch.py [--fetch] <хук> [аргументы]`. Вход хуков по данным хука решает, вошла ли сессия в
 [конвейер](../README.md#сессия-конвейера). Хватает любого признака: промпт начинается с вызова скилла
 процесса разработки или выпуска (`/issue-dev`, `$issue-dev`, `/release`), инструмент запускает
 `pipeline-run.py`, у сессии есть файл состояния в `.git/harness/sessions/` или сессию запустил

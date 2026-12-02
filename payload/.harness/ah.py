@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -27,21 +28,25 @@ OWN_ARCHIVE = ("init", "apply", "review")
 CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache" / "agent-harness")
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
 LOCK = ".harness/state/lock.json"
-MSG_unpinned = 'ah: в .harness/state/lock.json нет kit.tree: комплект ставится командой apply --archive'
-MSG_no_archive = 'ah: после --archive нужен путь к архиву'
-MSG_shape = 'ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
-MSG_built = 'ah: файлы архива %s не сходятся с kit.tree %s из lock.json'
-MSG_uncached = 'ah: версии %s нет в кеше %s или ее файлы там изменены: передайте архив флагом --archive'
-MSG_download = 'ah: архив выпуска %s не скачан: %s. Передайте архив флагом --archive'
-MSG_offline = 'версии %s нет в кеше %s, а этот хук сеть не использует'
-MSG_lock_unread = 'ah: .harness/state/lock.json не прочитан: %s'
-MSG_lock_bom = 'ah: .harness/state/lock.json начинается с BOM: сохраните без BOM'
-MSG_lock_broken = 'ah: .harness/state/lock.json - не JSON в UTF-8: %s'
-MSG_lock_kit = 'ah: в .harness/state/lock.json поле kit - не объект'
-MSG_old_python = 'ah: Python %s не распаковывает архив безопасно: нужен Python 3.11.4 или новее'
-MSG_junction = 'ah: ссылка %s на версию в кеше не создана: %s'
-MSG_link_busy = 'ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
-MSG_failed = 'ah: %s'
+MSG_unpinned='ah: в .harness/state/lock.json нет kit.tree: комплект ставится командой apply --archive'
+MSG_no_archive='ah: после --archive нужен путь к архиву'
+MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
+MSG_built='ah: файлы архива %s не сходятся с kit.tree %s из lock.json'
+MSG_uncached='ah: версии %s нет в кеше %s или ее файлы там изменены: передайте архив флагом --archive'
+MSG_download='ah: архив выпуска %s не скачан: %s. Передайте архив флагом --archive'
+MSG_offline='версии %s нет в кеше %s, а этот хук сеть не использует'
+MSG_lock_unread='ah: .harness/state/lock.json не прочитан: %s'
+MSG_lock_bom='ah: .harness/state/lock.json начинается с BOM: сохраните без BOM'
+MSG_lock_broken='ah: .harness/state/lock.json - не JSON в UTF-8: %s'
+MSG_lock_kit='ah: в .harness/state/lock.json поле kit - не объект'
+MSG_old_python='ah: Python %s не распаковывает архив безопасно: нужен Python 3.11.4 или новее'
+MSG_junction='ah: ссылка %s на версию в кеше не создана: %s'
+MSG_link_busy='ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
+MSG_failed='ah: %s'
+
+
+def msg(key: str, *args: object) -> str:
+    return globals()["MSG_" + key] % args
 
 
 def tree_digest(files) -> str:
@@ -59,7 +64,7 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
     import tarfile
 
     if not hasattr(tarfile, "data_filter"):
-        sys.exit(MSG_old_python % ".".join(map(str, sys.version_info[:3])))
+        sys.exit(msg("old_python", ".".join(map(str, sys.version_info[:3]))))
     CACHE.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".unpack-", dir=CACHE))
     try:
@@ -67,9 +72,9 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
             tar.extractall(work, filter="data")
         tops = [path for path in work.iterdir() if (path / "ah.py").is_file()]
         if len(tops) != 1:
-            sys.exit(MSG_shape % archive)
+            sys.exit(msg("shape", archive))
         if not genuine(tops[0], tree):
-            sys.exit(MSG_built % (archive, tree))
+            sys.exit(msg("built", archive, tree))
         try:
             os.replace(tops[0], home)
         except OSError:
@@ -111,31 +116,33 @@ def locked() -> dict:
     try:
         raw = (ROOT / LOCK).read_bytes()
     except OSError as error:
-        sys.exit(MSG_lock_unread % error)
+        sys.exit(msg("lock_unread", error))
     if raw.startswith(b"\xef\xbb\xbf"):
-        sys.exit(MSG_lock_bom)
+        sys.exit(msg("lock_bom"))
     try:
         lock = json.loads(raw.decode("utf-8"))
     except ValueError as error:
-        sys.exit(MSG_lock_broken % error)
+        sys.exit(msg("lock_broken", error))
     kit = lock.get("kit") if isinstance(lock, dict) else None
     if not isinstance(kit, dict):
-        sys.exit(MSG_lock_kit)
+        sys.exit(msg("lock_kit"))
     return kit
 
 
 def prepared(archive: "Path | None", network: bool = True) -> Path:
     kit = locked()
-    tree = kit.get("tree") or sys.exit(MSG_unpinned)
+    tree = kit.get("tree") or sys.exit(msg("unpinned"))
     home = CACHE / tree
     if not genuine(home, tree):
         if archive is None:
-            if not network or not kit.get("repository"):
-                sys.exit((MSG_offline if not network else MSG_uncached) % (tree[:12], CACHE))
+            if not network:
+                sys.exit(msg("offline", tree[:12], CACHE))
+            if not all(kit.get(key) for key in ("repository", "name", "version")):
+                sys.exit(msg("uncached", tree[:12], CACHE))
             try:
                 archive = downloaded(kit)
             except OSError as error:
-                sys.exit(MSG_download % (release(kit), error))
+                sys.exit(msg("download", release(kit), error))
             try:
                 unpacked(archive, home, tree)
             finally:
@@ -168,7 +175,7 @@ def claimed(guard: Path) -> Path:
             except FileNotFoundError:
                 pass
             if time.monotonic() > deadline:
-                sys.exit(MSG_link_busy % guard)
+                sys.exit(msg("link_busy", guard))
             time.sleep(0.05)
 
 
@@ -180,7 +187,7 @@ def relinked(link: Path, home: Path) -> None:
             os.rmdir(link)
         done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(home)], capture_output=True, text=True)
         if done.returncode:
-            sys.exit(MSG_junction % (link, (done.stderr or done.stdout).strip() or done.returncode))
+            sys.exit(msg("junction", link, (done.stderr or done.stdout).strip() or done.returncode))
         return
     if os.path.lexists(link) and not link.is_symlink():
         os.rmdir(link) if link.is_dir() else link.unlink()
@@ -199,17 +206,21 @@ def main(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
+    if args[0] == "hook":
+        sys.argv = [str(ROOT / ".harness" / "hooks" / "dispatch.py"), *args[1:]]
+        runpy.run_path(sys.argv[0], run_name="__main__")
+        return 0
     archive = None
     if "--archive" in args and args[0] not in OWN_ARCHIVE:
         at = args.index("--archive")
         if at + 1 == len(args):
-            sys.exit(MSG_no_archive)
+            sys.exit(msg("no_archive"))
         archive = Path(args.pop(at + 1))
         del args[at]
     try:
         return utility(prepared(archive), args).returncode
     except FAULTS as error:
-        sys.exit(MSG_failed % (str(error) or type(error).__name__))
+        sys.exit(msg("failed", str(error) or type(error).__name__))
 
 
 if __name__ == "__main__":

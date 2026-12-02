@@ -20,13 +20,17 @@ PIPELINE_RUN = "pipeline-run.py"
 AGENT_RUN = "HARNESS_AGENT_RUN"
 EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
 SETTINGS = re.compile(r"\.harness[/\\\\]+settings\.env\b")
-MSG_usage = 'ah: после dispatch.py нужно имя хука из .harness/hooks'
-MSG_unknown = 'в .harness/hooks нет хука %s'
-MSG_refused = 'выполните python3 .harness/ah.py install: %s'
-MSG_runner = 'ah: хук %s не запущен: %s'
-MSG_unplaced = 'ah: слой комплекта не поставлен, сессия идет без него: %s'
-MSG_settings_read = 'Чтение .harness/settings.env закрыто агентам: файл держит токены и личные настройки человека. Нужную настройку назовите человеку, значение он задает сам.'
-MSG_no_git_dir = 'ah: в %s нет каталога .git'
+MSG_hook_usage='ah: после dispatch.py нужно имя хука из .harness/hooks'
+MSG_hook_unknown='в .harness/hooks нет хука %s'
+MSG_hook_refused='выполните python3 .harness/ah.py install: %s'
+MSG_hook_runner='ah: хук %s не запущен: %s'
+MSG_start_unplaced='ah: слой комплекта не поставлен, сессия идет без него: %s'
+MSG_settings_read='Чтение .harness/settings.env закрыто агентам: файл держит токены и личные настройки человека. Нужную настройку назовите человеку, значение он задает сам.'
+MSG_no_git_dir='ah: в %s нет каталога .git'
+
+
+def msg(key: str, *args: object) -> str:
+    return globals()["MSG_" + key] % args
 
 
 def git_dir(root: Path) -> Path:
@@ -34,7 +38,7 @@ def git_dir(root: Path) -> Path:
     if folder.is_file():
         folder = root / folder.read_text(encoding="utf-8").partition(":")[2].strip()
     if not folder.is_dir():
-        raise FileNotFoundError(MSG_no_git_dir % root)
+        raise FileNotFoundError(msg("no_git_dir", root))
     return folder
 
 
@@ -117,7 +121,7 @@ def ready(name: str, network: bool) -> Path:
         if done.returncode:
             sys.exit(said[-1] if said else str(done.returncode))
         script = script_of(name)
-    return script or sys.exit(MSG_unknown % name)
+    return script or sys.exit(msg("hook_unknown", name))
 
 
 def refused(said: str, name: str, rest: list[str]) -> int:
@@ -134,7 +138,8 @@ def run(script: Path, name: str, rest: list[str], given: "bytes | None") -> int:
     os.environ["AGENT_PROJECT_DIR"] = ROOT.as_posix()
     if script.suffix == ".py":
         if given is not None:
-            sys.stdin = io.TextIOWrapper(io.BytesIO(given), encoding=sys.stdin.encoding, errors=sys.stdin.errors)
+            sys.stdin = io.TextIOWrapper(io.BytesIO(given), encoding=getattr(sys.stdin, "encoding", None) or "utf-8",
+                                         errors=getattr(sys.stdin, "errors", None) or "replace")
         sys.argv, sys.path[0] = [str(script), *rest], str(script.parent)
         runpy.run_path(str(script), run_name="__main__")
         return 0
@@ -147,7 +152,7 @@ def run(script: Path, name: str, rest: list[str], given: "bytes | None") -> int:
     try:
         return subprocess.run(command, cwd=ROOT, input=given).returncode
     except OSError as error:
-        print(MSG_runner % (name, error), file=sys.stderr)
+        print(msg("hook_runner", name, error), file=sys.stderr)
         return 1
 
 
@@ -155,7 +160,7 @@ def main(args: list[str]) -> int:
     network = args[:1] == ["--fetch"]
     args = args[network:]
     if not args or not args[0].replace("-", "").isalnum():
-        sys.exit(MSG_usage)
+        sys.exit(msg("hook_usage"))
     name, rest, given = args[0], args[1:], None
     if name != START:
         given = sys.stdin.buffer.read() if sys.stdin else b""
@@ -165,7 +170,7 @@ def main(args: list[str]) -> int:
             payload = {}
         payload = payload if isinstance(payload, dict) else {}
         if secret_read(payload):
-            return refused(MSG_settings_read, name, rest)
+            return refused(msg("settings_read"), name, rest)
         if not piped(payload):
             return 0
     try:
@@ -173,11 +178,11 @@ def main(args: list[str]) -> int:
     except (SystemExit, Exception) as error:
         reason = str(error.code) if isinstance(error, SystemExit) else "ah: " + (str(error) or type(error).__name__)
         if name != START:
-            return refused(MSG_refused % reason, name, rest)
+            return refused(msg("hook_refused", reason), name, rest)
         if rest[:1] == ["claude"]:
-            print(json.dumps({"systemMessage": MSG_unplaced % reason}, ensure_ascii=False))
+            print(json.dumps({"systemMessage": msg("start_unplaced", reason)}, ensure_ascii=False))
         else:
-            print(MSG_unplaced % reason, file=sys.stderr)
+            print(msg("start_unplaced", reason), file=sys.stderr)
         return 0
     return run(script, name, rest, given)
 

@@ -148,9 +148,9 @@ def variant(kit_folder: Path, out: Path, version: str, edit) -> Path:
     return folder
 
 
-
 def dispatcher():
     return payload_module("harness_dispatch", ".harness/hooks/dispatch.py")
+
 
 class Smoke:
     """Установка в пустой репозиторий без файлов источника и сценарии против нее: каждый печатает итог."""

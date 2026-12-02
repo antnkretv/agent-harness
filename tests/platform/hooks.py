@@ -855,7 +855,7 @@ def pipeline_modes() -> None:
             if (root / ".harness" / "kit").exists() or ah.CACHE.exists():
                 fail(f"{agent}: loader must not place the layer outside the pipeline")
 
-            refusal = entry.MSG_refused.split(":")[0]
+            refusal = entry.MSG_hook_refused.split(":")[0]
             denied(call("prompt", {key: "probe-entry", "prompt": "/issue-dev task"}, "--fetch"), refusal,
                    "an entry prompt when the layer cannot be placed")
             denied(call("tool", {**free, key: led}), refusal, "a pipeline session when the layer cannot be placed")
@@ -880,7 +880,7 @@ def pipeline_modes() -> None:
 
             code, stdout, stderr = loader_call(entry, "--fetch", "session-start", agent)
             shown = json.loads(stdout).get("systemMessage", "") if agent == "claude" and stdout else stderr
-            if code != 0 or entry.MSG_unplaced.split(":")[0] not in shown or agent != "claude" and stdout:
+            if code != 0 or entry.MSG_start_unplaced.split(":")[0] not in shown or agent != "claude" and stdout:
                 fail(f"{agent}: session start must warn and go on when the layer cannot be placed: {code!r} {stdout!r} {stderr!r}")
 
         lock.write_text(json.dumps({"kit": {"name": "agent-harness"}}), encoding="utf-8")
