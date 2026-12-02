@@ -399,7 +399,8 @@ TEST_PATH = re.compile(
 )
 
 PAYLOAD_PREFIXES = tuple(get_list("docs.payloadPrefixes", ())) + (".harness/state/",)
-SHELL_EXCLUDED = (".specify/",)
+SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")
+SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
 
 
 def git(*args: str) -> str:
@@ -505,6 +506,10 @@ def record_files(tree: str) -> dict:
     except (OSError, ValueError, AttributeError):
         return {}
     return found if isinstance(found, dict) else {}
+
+
+def skill_path(path: str) -> bool:
+    return path.startswith(SKILL_DIRS)
 
 
 def machine_text(path: str) -> bool:

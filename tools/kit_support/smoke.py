@@ -277,22 +277,22 @@ class Smoke:
         run(["git", "update-ref", "refs/remotes/origin/develop", self.base], self.repo)
 
     def install(self) -> bool:
-        """Первый ah init отказывает в apply из-за чужого файла в каталоге скилла комплекта, а манифест уже
-        записан: на нем идут проверки до установки."""
+        """Первый ah init ставит комплект рядом с чужим файлом в каталоге скилла комплекта и оставляет его на месте.
+        Отказ apply на испорченном манифесте ничего не пишет."""
         self.bootstrap()
         self.write(TEAM_NOTES, "# smoke-team-skill\n")
         self.seed(dict(pair.split("=", 1) for pair in self.answers()))
-        if not self.answered(msg("smoke_skill_taken"), self.init(), 2, ".agents/skills/review/"):
+        if not self.answered(msg("smoke_configure"), self.init()):
             return False
-        self.check(msg("smoke_configure"), (self.repo / PROJECT).is_file() and not (self.repo / LOCK).exists())
-        project = self.read_json(PROJECT)
+        self.check(msg("smoke_skill_kept"), (self.repo / TEAM_NOTES).is_file() and (self.repo / LOCK).is_file())
+        project, lock = self.read_json(PROJECT), self.read(LOCK)
         self.check(msg("smoke_apps_detected"), sorted(app["path"] for app in project["apps"])
                    == sorted(SMOKE_APP_PATHS[name] for name in self.adapters))
         broken = json.loads(json.dumps(project))
         broken["modules"]["forge"]["extensions"]["github"]["repo"] = ""
         self.write_json(PROJECT, broken)
         self.expect(msg("smoke_bad_manifest"), self.apply(), 2, reason="forge/github.repo")
-        self.check(msg("smoke_bad_manifest_untouched"), not (self.repo / LOCK).exists())
+        self.check(msg("smoke_bad_manifest_untouched"), self.read(LOCK) == lock)
         self.write_json(PROJECT, project)
         (self.repo / TEAM_NOTES).unlink()
         if not self.expect(msg("smoke_apply"), self.apply()):
@@ -576,12 +576,9 @@ class Smoke:
         self.expect(msg("smoke_push_blank"), push, -1, reason="trailing whitespace")
         run(["git", "reset", "-q", "--hard", "HEAD~2"], self.repo)
         attributes.unlink()
-        project = self.read_json(PROJECT)
-        project["docs"]["vendoredSkills"] = [*project["docs"].get("vendoredSkills", []), "smoke-vendored"]
-        self.write_json(PROJECT, project)
         self.write(".agents/skills/smoke-vendored/SKILL.md", "# smoke\n\n \tкод поставщика\n")
-        self.commit("chore: поставка скилла с пробелом перед табуляцией")
-        self.expect(msg("smoke_push_vendored"), push)
+        self.commit("chore: скилл с пробелом перед табуляцией")
+        self.expect(msg("smoke_push_skills"), push)
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
 
     def unquoted_paths(self) -> None:
@@ -747,9 +744,6 @@ class Smoke:
         self.expect(msg("smoke_nested_rule_prefixed"), docs, -1, reason=".cursor/rules/team/harness-own.mdc")
         (self.repo / ".cursor/rules/team/harness-own.mdc").unlink()
         self.restore()
-        self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n# smoke\n")
-        self.expect(msg("smoke_foreign_skill"), docs, -1, reason=".cursor/skills/team-skill/SKILL.md")
-        self.restore()
         self.write(".agents/rules/legacy.mdc", "# smoke\n")
         self.expect(msg("smoke_cursor_agents_rule"), docs, -1, reason=".agents/rules/legacy.mdc")
         self.restore()
@@ -840,13 +834,24 @@ class Smoke:
         self.commit("docs: правила и скиллы перенесены в .agents")
         self.write(".gitignore", self.read(".gitignore") + "/vendor-src/\n")
         self.write("vendor-src/lib/b.cs", "// smoke\n")
-        self.write(".agents/skills/team-skill/SKILL.md", skill + "\nСм. `.cursor/rules/team/legacy.mdc`, `vendor-src/lib/a.cs`.\n")
-        self.expect(msg("smoke_code_path_dead"), docs, -1, reason="`.cursor/rules/team/legacy.mdc`")
+        self.write(".agents/rules/team/legacy.md", moved + "\nСм. `.cursor/rules/team/gone.mdc`, `vendor-src/lib/a.cs`.\n")
+        self.expect(msg("smoke_code_path_dead"), docs, -1, reason="`.cursor/rules/team/gone.mdc`")
         done = run(docs, self.repo)
         self.check(msg("smoke_code_path_ignored"), "vendor-src" not in done.stdout)
         self.restore()
-        self.write(".agents/skills/team-skill/SKILL.md", skill.replace("[legacy.md]", "[legacy.mdc]"))
-        self.expect(msg("smoke_link_text_other"), docs, -1, reason="[legacy.mdc]")
+        self.write(".agents/rules/team/legacy.md", moved + "\nСм. [other.md](../../../docs/team-rule.md).\n")
+        self.expect(msg("smoke_link_text_other"), docs, -1, reason="[other.md]")
+        self.restore()
+        self.write(".agents/skills/team-skill/SKILL.md", skill + "\nСм. `.cursor/rules/team/gone.mdc`, [other.md](gone.md),"
+                   " `SmokeGoneType.SmokeGoneMethod()`.\n")
+        live = self.read_json(PROJECT)
+        live["docs"]["liveDocPrefixes"] = [*live["docs"].get("liveDocPrefixes", []), ".agents/skills/"]
+        self.write_json(PROJECT, live)
+        gates = [docs, [sys.executable, ".harness/scripts/check/check-docs.py", "--area", "docs", "--retired-specs"],
+                 [sys.executable, ".harness/scripts/check/check-doc-symbols.py", "--all"],
+                 [sys.executable, ".harness/scripts/check/check-adr-refs.py"]]
+        for gate in gates:
+            self.expect(msg("smoke_skills_unchecked"), gate)
         self.restore()
         self.write(".agents/rules/team/legacy.md", moved.replace('".agents/skills/team-skill/**"', '".cursor/skills/team-skill/**"'))
         self.expect(msg("smoke_rule_dead_matcher"), docs, -1, reason=".cursor/skills/team-skill/**")
@@ -1306,8 +1311,8 @@ class Smoke:
 
     def handover(self) -> None:
         """Каталог скилла, который прежняя версия ставила, а новая передала проекту записью released с "/": обновление
-        оставляет файлы, ставит их в индекс, называет каталог в выводе и вписывает имя в docs.vendoredSkills; повторная
-        настройка с ответом default, как у проекта после 1.0.13, берет имя из манифеста и закрепляет ответом. Затем
+        оставляет файлы, ставит их в индекс и называет каталог в выводе. Прежний параметр docs.vendoredSkills манифеста и
+        ответов настройка снимает. Затем
         конфиги агентов прежней версии, которые новая не ставит (нет стека и стендов): сервер снятого модуля mcp
         остается проекту, сервер комплекта снимается."""
         folder, skill = ".agents/skills/smoke-pack/", ".agents/skills/smoke-pack/SKILL.md"
@@ -1328,16 +1333,16 @@ class Smoke:
         done = self.init(newer)
         handed = f"{kit_msg('state_released'):<14} {folder}"
         self.check(msg("smoke_handover"), placed and done.code == 0 and handed in done.output
-                   and f"A  {skill}" in run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
-                   and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"])
+                   and f"A  {skill}" in run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines())
         self.commit("chore: обновление комплекта")
-        state = self.read_json(ANSWERS)
-        state["answers"]["docs.vendoredSkills"] = {"value": [], "by": "default"}
+        project, state = self.read_json(PROJECT), self.read_json(ANSWERS)
+        project["docs"]["vendoredSkills"] = ["smoke-pack"]
+        state["answers"]["docs.vendoredSkills"] = {"value": ["smoke-pack"], "by": "owner"}
+        self.write_json(PROJECT, project)
         self.write_json(ANSWERS, state)
         again = self.init(newer)
-        self.check(msg("smoke_handover_kept"), again.code == 0
-                   and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"]
-                   and "smoke-pack" in self.read_json(ANSWERS)["answers"]["docs.vendoredSkills"]["value"])
+        self.check(msg("smoke_vendored_retired"), again.code == 0 and "vendoredSkills" not in self.read_json(PROJECT)["docs"]
+                   and "docs.vendoredSkills" not in self.read_json(ANSWERS)["answers"])
         self.commit("chore: повторная настройка комплекта")
         context7 = {"type": "http", "url": "https://mcp.context7.com/mcp"}
         self.write_json(".mcp.json", {"mcpServers": {"lsp": {"command": "node", "args": []}, "context7": context7}})

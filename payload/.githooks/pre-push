@@ -13,9 +13,5 @@ if [ -z "$base" ]; then
 fi
 if git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
   whitespace="$(git config core.whitespace || true)"
-  vendored=()
-  while IFS= read -r name; do
-    [ -n "$name" ] && vendored+=(":(exclude).agents/skills/$name/")
-  done < <(manifest_list '.docs.vendoredSkills' '' | tr -d '\r')
-  git -c core.whitespace="${whitespace:+$whitespace,}cr-at-eol" diff --check "$base"...HEAD -- . ${vendored[@]+"${vendored[@]}"}
+  git -c core.whitespace="${whitespace:+$whitespace,}cr-at-eol" diff --check "$base"...HEAD -- . ':(exclude).agents/skills/'
 fi

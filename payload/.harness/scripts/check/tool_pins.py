@@ -269,7 +269,8 @@ def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pat
     locations = []
     owned = ci_common.kit_owned()
     for path in tracked():
-        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path) or path in owned:
+        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path) or path in owned \
+                or ci_common.skill_path(path):
             continue
         if path != "README.md" and not path.startswith(scopes):
             continue

@@ -53,6 +53,7 @@ from ci_common import (  # noqa: E402
     msg,
     payload,
     setting,
+    skill_path,
 )
 
 BLOCKING_LEVEL = "warning"
@@ -227,11 +228,10 @@ def view_path(path: str) -> bool:
 
 def selectable(paths: list[str]) -> list[str]:
     picked = []
-    vendored = tuple(".agents/skills/" + name + "/" for name in get_list("docs.vendoredSkills", []))
     for path in paths:
         if not checked(path):
             continue
-        if path.startswith(vendored) or (machine_text(path) and not registry_path(path)) or generated(path) or payload(path):
+        if skill_path(path) or (machine_text(path) and not registry_path(path)) or generated(path) or payload(path):
             continue
         if not os.path.isfile(os.path.join(ROOT, path)):
             continue
