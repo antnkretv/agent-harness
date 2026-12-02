@@ -99,9 +99,11 @@ Cursor (`start` в `.cursor/environment.json` зовет `.cursor/start.sh --ste
 | Cursor Cloud, `agents/cursor` | `install` в [`.cursor/environment.json`](../../.cursor/environment.json) | `start` - [`.cursor/start.sh`](../../.cursor/start.sh); хуки `sessionStart` и `workspaceOpen` в [`.cursor/hooks.json`](../../.cursor/hooks.json) |
 | Codex, `agents/codex` | поле setup script облачного окружения Codex: тот же [сниппет](#setup-script-облачного-окружения) | хука старта сессии нет: слой ставит хук промпта в [`.codex/hooks.json`](../../.codex/hooks.json) |
 
-Каждый хук агента зовет `.harness/hooks/python.cmd .harness/ah.py hook <хук>`: загрузчик ставит слой
-версии lock, если его нет или он устарел, и запускает установленный хук
-([установка по lock](harness.md#установка-по-lock)). Старт сессии - хук `session-start` с именем агента.
+Каждый хук агента зовет `.harness/hooks/python.cmd .harness/ah.py hook <хук>`. В сессии конвейера загрузчик
+ставит слой версии lock, если его нет или он устарел, и запускает установленный хук; сессии вне конвейера он
+отвечает пусто и закрывает ей только чтение `.harness/settings.env`
+([установка по lock](harness.md#установка-по-lock)). Старт сессии - хук `session-start` с именем агента: он
+ставит слой в любой сессии, а при сбое установки предупреждает и старт не останавливает.
 
 Codex исполняет хуки проекта, в том числе [сессии конвейера](../README.md#сессия-конвейера),
 только из доверенного слоя `.codex/` и после одобрения их определения командой `/hooks`.
