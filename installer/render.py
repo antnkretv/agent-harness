@@ -43,6 +43,7 @@ from .resources import (
     METHODOLOGY,
     PLACEHOLDER,
     Refusal,
+    docs_url,
     kit_root,
     layer_manifest,
     msg,
@@ -90,6 +91,7 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
             f"`{markdown_cell(app.get('check', ''))}` |" for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
+        "harness.docs": docs_url(kit),
         "harness.areasTable": "\n".join(areas),
         "harness.profileRows": "\n".join(profiles),
         "harness.entryRows": "\n".join(entries),

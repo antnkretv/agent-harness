@@ -179,6 +179,13 @@ def payload_module(name: str, path: str):
     return module
 
 
+DOCS_TOKEN = "{{harness.docs}}"
+
+
+def docs_url(kit: dict) -> str:
+    return f"{kit['repository']}/blob/v{kit['version']}/docs/reference"
+
+
 def loader():
     return payload_module("ah_loader", LOADER)
 

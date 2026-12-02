@@ -9,7 +9,7 @@ description: Выпуск релиза от среза release PR до итог�
 Релиз выпускает сессия релиза по просьбе человека: вызов `/ah-release` или просьба словами. Начни с
 `./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py next release` и выполняй шаги, которые
 он называет: срез, Ready release PR по зеленому Check, ожидание мержа и прогона релиза, итог в release PR.
-Устройство - [сессия релиза](../../../.harness/docs/ci-cd.md#сессия-релиза), правила веток -
+Правила веток -
 [`.harness/CONTRIBUTING.md` §11](../../../.harness/CONTRIBUTING.md#11-релиз-и-хотфикс).
 
 Сбой правишь сам, без конвейера `ah-issue-dev`. Упал Check release PR - PR правки в базовую ветку с

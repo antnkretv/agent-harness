@@ -25,7 +25,7 @@ description: Независимое архитектурное ревью PR, AD
 [`.harness/review/architecture.md`](../../../.harness/review/architecture.md). Затем используй:
 
 - корневой [`.harness/AGENTS.md`](../../../.harness/AGENTS.md) и применимый skill области;
-- карту системы из индекса [`docs/README.md`](../../../.harness/docs/README.md) и релевантные Accepted ADR;
+- карту системы из индекса [`docs/README.md`]({{harness.docs}}/README.md) и релевантные Accepted ADR;
 - рассматриваемый артефакт, затронутых потребителей и исполняемую конфигурацию.
 
 Гарантию платформы или библиотеки проверяй по первичному источнику через профильный vendor skill,

@@ -186,7 +186,7 @@
 3. Вызов `text_templates.render` в публикаторе или команда `text_templates.py render <шаблон>` в
    skill или промпте агента. Ключи `messages.env`, которые заменил шаблон, удаляют тем же изменением.
 
-Гейт `text-registry` ([`check-text-registry.py`](../scripts/check/check-text-registry.py))
+Гейт `text-registry` ([`check-text-registry.py`](../../payload/.harness/scripts/check/check-text-registry.py))
 отклоняет вызов несуществующего шаблона, шаблон без вызова кодом или `render`, часть без составной
 переменной, форму комплекта без переменной, переменную без записи, запись без использования или без
 `about`, `values` не непустым словарем ключ - текст, `part` на несуществующую

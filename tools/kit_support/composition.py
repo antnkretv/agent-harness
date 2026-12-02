@@ -22,6 +22,7 @@ from installer.cli import archive_commands
 from installer.render import fragment_folder
 from installer.verify import twice
 from installer.resources import (
+    DOCS_TOKEN,
     loader,
     PROJECT_BLOCK,
     AREA_MAP,
@@ -43,6 +44,20 @@ from .context import KIT, REFERENCE, SHIPPED, catalog, msg
 from .source import git, tree_files
 
 
+INTERNAL_DOCS = ("docs/maintainers/", ".harness/docs/")
+
+
+def internal_docs(shipped: list[str]) -> list[str]:
+    problems = [msg("kit_internal_shipped", path) for path in shipped if path.startswith("docs/")]
+    for path in shipped:
+        try:
+            text = (KIT / path).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        problems += [msg("kit_internal_link", path, name) for name in INTERNAL_DOCS if name in text]
+    return problems
+
+
 def composition(kit: dict) -> list[str]:
     problems = []
     files = tree_files()
@@ -52,6 +67,7 @@ def composition(kit: dict) -> list[str]:
     problems += [msg("kit_compiled_shipped", path) for path in sorted(present & compiled)]
     problems += [msg("kit_undeclared", path) for path in sorted(present - declared - compiled)]
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
+    problems += internal_docs([*files, *SHIPPED])
     modules = catalog()
     problems += catalog_problems(modules)
     kept, flagged = set(loader().OWN_ARCHIVE), archive_commands()
@@ -107,7 +123,7 @@ def composition(kit: dict) -> list[str]:
         executable = staged.get(path, os.access(source, os.X_OK) if POSIX_MODES else bool(meta.get("executable")))
         if bool(meta.get("executable")) != executable:
             problems.append(msg("kit_exec_flag", path, bool(meta.get("executable")), executable))
-        text = source.read_text(encoding="utf-8", errors="replace")
+        text = source.read_text(encoding="utf-8", errors="replace").replace(DOCS_TOKEN, "")
         templated = bool(PLACEHOLDER.search(text) or CONDITION.search(text))
         if templated != bool(meta.get("render")):
             problems.append(msg("kit_render_flag", path, templated))
@@ -293,7 +309,7 @@ def reference_problems(kit: dict, modules: dict) -> list[str]:
     expected = catalog_items(modules)
     documented: dict[str, tuple[str, tuple[str, ...]]] = {}
     problems, section = [], None
-    for line in (KIT / "payload" / REFERENCE).read_text(encoding="utf-8").splitlines():
+    for line in (KIT / REFERENCE).read_text(encoding="utf-8").splitlines():
         if line.startswith(("## ", "### ")):
             heading = REFERENCE_MODULE.match(line)
             section = heading.group(1) if heading else None
@@ -324,7 +340,7 @@ SETTING_ROW = re.compile(r"^\| `([A-Z][A-Z0-9_]*)` \| `?([^`|]+?)`? \|", re.M)
 def settings_problems() -> list[str]:
     shipped = {name: module or msg("kit_settings_core") for module, name in SETTING_LINE.findall(
         (KIT / "payload" / SETTINGS_DEFAULTS).read_text(encoding="utf-8").replace("{{/if}}", ""))}
-    text = (KIT / "payload" / REFERENCE).read_text(encoding="utf-8")
+    text = (KIT / REFERENCE).read_text(encoding="utf-8")
     section = text.split(msg("kit_settings_section"), 1)[-1].split("\n## ", 1)[0]
     documented = dict(SETTING_ROW.findall(section))
     if documented == shipped:

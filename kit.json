@@ -310,8 +310,7 @@
     {
       "pattern": "(?i)\\baspire\\b",
       "allow": [
-        "README.md",
-        "payload/.harness/docs/skills.md"
+        "README.md"
       ],
       "scope": "kit"
     },
@@ -399,6 +398,10 @@
       "role": "managed"
     },
     ".agents/skills/ah-log-inventory/SKILL.md": {
+      "module": "core",
+      "role": "managed"
+    },
+    ".agents/skills/ah-issue-dev/delegated-task.md": {
       "module": "core",
       "role": "managed"
     },
@@ -2099,30 +2102,10 @@
       "module": "core",
       "role": "seed"
     },
-    ".harness/docs/area-map.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/gates.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/templates/deploy.md": {
-      "module": "release/tag-flow",
-      "role": "managed"
-    },
     "docs/platform/operations/alerting.md": {
       "module": "alert-triage",
       "role": "seed",
       "listed": "PARAMETERS.md"
-    },
-    ".harness/docs/templates/dashboards.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/templates/local-stack.md": {
-      "module": "core",
-      "role": "managed"
     },
     ".agents/rules/code-comments.md": {
       "module": "core",
@@ -2280,49 +2263,6 @@
       "module": "core",
       "role": "managed"
     },
-    ".harness/docs/ci-cd.md": {
-      "module": "core",
-      "role": "managed",
-      "render": true
-    },
-    ".harness/docs/sdd.md": {
-      "module": "sdd/speckit",
-      "role": "managed",
-      "render": true
-    },
-    ".harness/docs/prompts.md": {
-      "module": "core",
-      "role": "managed",
-      "render": true
-    },
-    ".harness/docs/templates.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/delegated-task.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/terms.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/root-entry-docs.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/harness.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/harness-parameters.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/environment.md": {
-      "module": "core",
-      "role": "managed"
-    },
     ".harness/AGENTS.md": {
       "module": "core",
       "role": "managed",
@@ -2340,19 +2280,6 @@
     ".harness/REVIEW.md": {
       "module": "core",
       "role": "managed"
-    },
-    ".harness/docs/README.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/adr.md": {
-      "module": "core",
-      "role": "managed"
-    },
-    ".harness/docs/skills.md": {
-      "module": "core",
-      "role": "managed",
-      "render": true
     }
   }
 }

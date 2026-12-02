@@ -127,7 +127,7 @@ public bool IsWithinWindow(DateOnly date, DateOnly start) => date.DayNumber - st
 долю (`density`) и значения констант (`constant`) по правилам `docs.comments` проекта: словам истории и
 сбоя (`history`, `failure`, `moodGuard`), шаблону пометки (`traceability`) и пределам.
 
-Ключи задаются вместе (параметры: `.harness/docs/harness-parameters.md`). При неполном наборе гейт
+Ключи задаются вместе (параметры: `{{harness.docs}}/harness-parameters.md`). При неполном наборе гейт
 отказывает с именами недостающих, без `docs.comments` - пишет "не настроено".
 
 Правило `constant` отклоняет в комментарии число, равное значению числовой константы: в C# -

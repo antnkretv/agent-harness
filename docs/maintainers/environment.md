@@ -3,17 +3,17 @@
 > **Тип (Diataxis):** Справочник
 
 Как облачная сессия агента и раннер CI получают тулчейн проекта. Набор шагов задает манифест
-[`.harness/project/manifest.json`](../project/manifest.json): решение .NET
+`.harness/project/manifest.json`: решение .NET
 `backend/dotnet.solution` и `.node-version` в корне. Установщики инструментов приходят с модулями,
 которым инструмент нужен. Версии инструментов хранятся в машинных источниках, установщики -
 официальные.
 
 ## Python
 
-Интерпретатор выбирает [python.sh](../lib/python.sh). В Bash подключи библиотеку и вызови
-`harness_python`. Из CI, хуков и терминала вызывай [python.cmd](../hooks/python.cmd): в Bash
+Интерпретатор выбирает [python.sh](../../payload/.harness/lib/python.sh). В Bash подключи библиотеку и вызови
+`harness_python`. Из CI, хуков и терминала вызывай [python.cmd](../../payload/.harness/hooks/python.cmd): в Bash
 адаптер использует ту же библиотеку, в Windows CMD передает аргументы выбранному интерпретатору.
-Из PowerShell вызывай [python.ps1](../hooks/python.ps1): он передает аргументы тому же launcher
+Из PowerShell вызывай [python.ps1](../../payload/.harness/hooks/python.ps1): он передает аргументы тому же launcher
 без потерь, включая кавычки, пустые строки и кириллицу, и возвращает код завершения Python.
 
 `HARNESS_PYTHON` задает явный путь к интерпретатору, например к Python виртуального окружения.
@@ -36,8 +36,8 @@ WindowsApps; Linux и macOS берут `python3`. Заглушку WindowsApps W
 
 | Фаза | Скрипт | Когда идет | Что делает |
 | --- | --- | --- | --- |
-| снапшот окружения | [`cloud-setup.sh`](../provisioning/scripts/cloud-setup.sh) | один раз при сборке окружения облачного агента, после `install` комплекта по lock | Vale, shellcheck; .NET SDK и PowerShell при решении .NET; Node и npm при `.node-version`; языковые серверы стеков `dotnet` и `node`; затем шаги проекта `setup.snapshot` манифеста |
-| старт сессии | [`session-start.sh`](../hooks/session-start.sh) | каждый старт сессии: [ссылки агентов](#ссылки-агентов) и уборка задач в фоне; остальное - только удаленной | тулчейн по манифесту, окружение сессии с расширением `agents.envScript`, языковые серверы стеков, зависимости репозитория и `core.hooksPath`, затем шаги проекта `setup.session` манифеста |
+| снапшот окружения | [`cloud-setup.sh`](../../payload/.harness/provisioning/scripts/cloud-setup.sh) | один раз при сборке окружения облачного агента, после `install` комплекта по lock | Vale, shellcheck; .NET SDK и PowerShell при решении .NET; Node и npm при `.node-version`; языковые серверы стеков `dotnet` и `node`; затем шаги проекта `setup.snapshot` манифеста |
+| старт сессии | [`session-start.sh`](../../payload/.harness/hooks/session-start.sh) | каждый старт сессии: [ссылки агентов](#ссылки-агентов) и уборка задач в фоне; остальное - только удаленной | тулчейн по манифесту, окружение сессии с расширением `agents.envScript`, языковые серверы стеков, зависимости репозитория и `core.hooksPath`, затем шаги проекта `setup.session` манифеста |
 
 `session-start.sh` пишет вывод шагов в журнал `.git/harness/session-start.log`, а в сессию отдает
 одну строку итога. При отказе шага подготовки или шага проекта он называет шаг и последние строки
@@ -49,7 +49,7 @@ Node, npm или профиля Bash - дает ненулевой код: ок�
 продолжается. Хук старта сессии синхронный: сборки и гейты ждут конца подготовки.
 
 Шаг, который не переживает снапшот окружения, например демон контейнеров, впиши командой в список
-`setup.session` [манифеста](harness-parameters.md#манифест-проекта). Хук старта удаленной сессии и
+`setup.session` [манифеста](../reference/harness-parameters.md#манифест-проекта). Хук старта удаленной сессии и
 старт машины Cursor (`start` в `.cursor/environment.json` зовет `.cursor/start.sh --steps`)
 запускают эти команды из корня репозитория по порядку списка после общего тулчейна. Отказ шага
 называется, но старт не останавливает. Без флага, например из локальной настройки worktree,
@@ -65,13 +65,13 @@ Cursor Cloud. Повторная установка заменяет свой б
 Запускай установку от пользователя сессии: установка от root меняет файлы старта и каталоги
 тулчейна root.
 
-Проект добавляет свои переменные скриптом [`agents.envScript`](harness-parameters.md#agents).
+Проект добавляет свои переменные скриптом [`agents.envScript`](../reference/harness-parameters.md#agents).
 Скрипт вызывается с `--export`, печатает команды `export` и подключается после общего окружения.
 Без файла расширения остается общий тулчейн.
 
 Команды агента удаленной сессии идут в неинтерактивной оболочке, которая не читает файлы старта
 Bash. Поэтому хук старта дописывает то же окружение в файл окружения сессии `AGENT_ENV_FILE`: тот
-же [`session-env.sh --export`](../provisioning/scripts/session-env.sh) печатает общий тулчейн и
+же [`session-env.sh --export`](../../payload/.harness/provisioning/scripts/session-env.sh) печатает общий тулчейн и
 расширение проекта. При отказе расширения хук называет его, в сессии остается общий тулчейн.
 
 ### Ссылки агентов
@@ -81,7 +81,7 @@ Bash. Поэтому хук старта дописывает то же окру
 соблюдает при правке своих путей ([роли текста](root-entry-docs.md#роли-текста-для-агента)).
 
 Ссылки на них - `.claude/skills`, `.claude/rules/<подкаталог>/harness-<имя>.md` и
-`.cursor/rules/<подкаталог>/harness-<имя>.mdc` - создает [`agent_links.py`](../lib/agent_links.py).
+`.cursor/rules/<подкаталог>/harness-<имя>.mdc` - создает [`agent_links.py`](../../payload/.harness/lib/agent_links.py).
 Ссылка правила лежит в том же подкаталоге, что и правило в `.agents/rules/`. Неверную ссылку скрипт
 заменяет, ссылку на исчезнувшее правило удаляет вместе с опустевшим подкаталогом. На Windows, если
 символическую ссылку создать нельзя, он ставит junction для каталога и жесткую ссылку для файла.
@@ -109,9 +109,9 @@ Bash. Поэтому хук старта дописывает то же окру
 
 | Агент | Снапшот | Старт сессии |
 | --- | --- | --- |
-| Claude Code (web), `agents/claude-code` | поле setup script окружения на claude.ai/code: [сниппет](#setup-script-облачного-окружения) | хук `SessionStart` в [`.claude/settings.json`](../../.claude/settings.json) |
-| Cursor Cloud, `agents/cursor` | `install` в [`.cursor/environment.json`](../../.cursor/environment.json) | `start` - [`.cursor/start.sh`](../../.cursor/start.sh); хуки `sessionStart` и `workspaceOpen` в [`.cursor/hooks.json`](../../.cursor/hooks.json) |
-| Codex, `agents/codex` | поле setup script облачного окружения Codex: тот же [сниппет](#setup-script-облачного-окружения) | хука старта сессии нет: слой ставит хук промпта в [`.codex/hooks.json`](../../.codex/hooks.json) |
+| Claude Code (web), `agents/claude-code` | поле setup script окружения на claude.ai/code: [сниппет](#setup-script-облачного-окружения) | хук `SessionStart` в [`.claude/settings.json`](../../payload/.claude/settings.json) |
+| Cursor Cloud, `agents/cursor` | `install` в [`.cursor/environment.json`](../../payload/.cursor/environment.json) | `start` - [`.cursor/start.sh`](../../payload/.cursor/start.sh); хуки `sessionStart` и `workspaceOpen` в [`.cursor/hooks.json`](../../payload/.cursor/hooks.json) |
+| Codex, `agents/codex` | поле setup script облачного окружения Codex: тот же [сниппет](#setup-script-облачного-окружения) | хука старта сессии нет: слой ставит хук промпта в [`.codex/hooks.json`](../../payload/.codex/hooks.json) |
 
 Каждый хук агента вызывает `.harness/hooks/python.cmd .harness/hooks/dispatch.py <хук>`. В сессии
 конвейера вход хуков ставит слой версии lock загрузчиком, если слоя нет или он устарел, и запускает
@@ -120,7 +120,7 @@ Bash. Поэтому хук старта дописывает то же окру
 `session-start` с именем агента: он ставит слой в любой сессии, а при сбое установки предупреждает
 и старт не останавливает.
 
-Codex исполняет хуки проекта, в том числе [сессии конвейера](../README.md#сессия-конвейера),
+Codex исполняет хуки проекта, в том числе [сессии конвейера](../../payload/.harness/README.md#сессия-конвейера),
 только из доверенного слоя `.codex/` и после одобрения их определения командой `/hooks`.
 
 Загрузчик передает хуку корень проекта в `AGENT_PROJECT_DIR`. `session-start.sh` по имени агента
@@ -171,7 +171,7 @@ Codex слой ставит первый хук, а тулчейн, зависи
 
 | | Setup script окружения | Хук `SessionStart` |
 | --- | --- | --- |
-| Где настроен | диалог окружения на claude.ai/code | [`.claude/settings.json`](../../.claude/settings.json) репозитория |
+| Где настроен | диалог окружения на claude.ai/code | [`.claude/settings.json`](../../payload/.claude/settings.json) репозитория |
 | Когда идет | до запуска Claude Code, только при промахе кеша окружения | после запуска Claude Code, на каждой сессии, включая resume |
 | Где идет | только облачные сессии | облачные и локальные сессии |
 | Ненулевой код | создание сессии отказывает | сессия стартует, ошибка видна в stderr |
@@ -190,7 +190,7 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 
 ## Установщики
 
-Каталог [`.harness/provisioning/scripts/`](../provisioning/scripts/cloud-setup.sh):
+Каталог [`.harness/provisioning/scripts/`](../../payload/.harness/provisioning/scripts/cloud-setup.sh):
 
 | Скрипт | Путь | Что ставит | Источник версии |
 | --- | --- | --- | --- |
@@ -224,7 +224,7 @@ CLI агента ставит `ensure-agent-cli.sh <исполнитель>` в 
 ## Источники версий
 
 Версия живет в одном машинном источнике своего стека. Машинные контракты и версии в документации
-сверяет гейт `tool-pins` ([`check-tool-pins.py`](../scripts/check/check-tool-pins.py)).
+сверяет гейт `tool-pins` ([`check-tool-pins.py`](../../payload/.harness/scripts/check/check-tool-pins.py)).
 Проверка версий в Markdown пропускает `docs.historicalPrefixes`: это граница охвата гейта, а не
 разрешение копировать версии в датированные снимки. Текстовое правило в этих снимках
 проверяет ревью. ADR гейт проверяет как живой документ.

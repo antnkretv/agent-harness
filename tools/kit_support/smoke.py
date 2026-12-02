@@ -471,9 +471,9 @@ class Smoke:
 
     def project_files(self) -> None:
         """Отслеживаемый файл не ссылается на установленный, а AGENTS.md подключает правила комплекта."""
-        self.write("docs/own.md", "# own\n\nГейты - [ci-cd](../.harness/docs/ci-cd.md).\n")
+        self.write("docs/own.md", "# own\n\nГейты - [конвейер](../.harness/README.md).\n")
         self.expect(msg("smoke_installed_link"), self.harness("verify", "--no-gates"), -1, reason="docs/own.md:3")
-        self.write("docs/own.md", "# own\n\nГейты - `.harness/docs/ci-cd.md`.\n")
+        self.write("docs/own.md", "# own\n\nГейты - `.harness/README.md`.\n")
         self.write("AGENTS.md", "# Agents\n")
         self.expect(msg("smoke_entry_line"), self.harness("verify", "--no-gates"), -1, reason=".harness/AGENTS.md")
         self.restore()
@@ -849,7 +849,7 @@ class Smoke:
         self.check(msg("smoke_answers_broken_untouched"), self.read(LOCK) == lock)
         self.write(ANSWERS, answers)
         self.expect(msg("smoke_apply_again"), self.apply(self.installed))
-        self.check(msg("smoke_reconfigure"), "smoke-release" in self.read(".harness/docs/ci-cd.md"))
+        self.check(msg("smoke_reconfigure"), "smoke-release" in self.read(".harness/CONTRIBUTING.md"))
         state = self.read_json(ANSWERS)
         self.check(msg("smoke_reconfigure_answers"), state["manifest"] == sha256((self.repo / PROJECT).read_bytes())
                    and state["answers"].get("git.releaseBranch") == {"value": "smoke-release", "by": "owner"})

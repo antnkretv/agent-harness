@@ -1,12 +1,10 @@
 # Параметры, модули и зависимости
 
-Справочник параметров проекта ставится вместе со слоем:
-[`payload/.harness/docs/harness-parameters.md`](payload/.harness/docs/harness-parameters.md), в
-проекте это `.harness/docs/harness-parameters.md`. В нем описаны манифест `.harness/project/manifest.json`,
+Справочник параметров проекта публикуется в репозитории комплекта по тегу версии:
+[`docs/reference/harness-parameters.md`](docs/reference/harness-parameters.md). В нем описаны манифест `.harness/project/manifest.json`,
 модули каталога с расширениями и настройками, стеки приложений, внешние зависимости и настройки GitHub
 для конвейера ah-issue-dev. Архитектурные гейты по стекам и модулям -
-[`gates.md`](payload/.harness/docs/gates.md), устройство и обновление слоя -
-[`harness.md`](payload/.harness/docs/harness.md), формат каталога `modules.json` -
+[`gates.md`](docs/reference/gates.md), формат каталога `modules.json` -
 [ниже](#каталог-modulesjson).
 
 Этот документ описывает только сам комплект: границы внедрения, архив, каталог модулей, манифест
@@ -20,8 +18,7 @@
 - настройки машины `.harness/settings.env`; перечень настроек со значениями по умолчанию -
   [`payload/.harness/settings.defaults.env`](payload/.harness/settings.defaults.env).
 
-Перечень и порядок их чтения - [расширения проекта](payload/.harness/docs/harness.md#расширения-проекта) и
-[настройки окружения](payload/.harness/docs/harness-parameters.md#настройки-окружения).
+Перечень и порядок их чтения - [настройки окружения](docs/reference/harness-parameters.md#настройки-окружения).
 
 Параметры выбирают реализованные модули и адаптеры из [границ внедрения](#границы-внедрения).
 Новое имя стека, CLI или площадки интеграцию не создает. Стеку без адаптера нужны собственные `check`
@@ -42,7 +39,7 @@ payload и build-конфигах.
 | Node | Корневой npm workspace, один lock-файл, flat ESLint и исходники TypeScript. Чистый JavaScript, pnpm, yarn и Bun требуют отдельного адаптера или миграции; замены имени команды недостаточно. |
 | .NET | Импортируется журнал диагностик SARIF: гейт `build-diagnostics` требует ноль диагностик сборки, `dotnet-format` - раскладку CSharpier. Анализаторы, арх-тесты и политику сборки проект подключает сам точками входа `analyze` и `architecture`. |
 | Код, задачи и CI | Адаптеры GitHub/GitLab и GitHub Issues/Jira, либо работа без forge. Другой поставщик требует реализации адаптера и CI. |
-| Агент | Claude Code, Codex и Cursor CLI; установщик Cursor CLI поддерживает Linux/macOS, на native Windows Cursor CLI ставит его собственный установщик ([окружение агентов](payload/.harness/docs/environment.md)). Версии, модели и effort настраиваются. Произвольный CLI или OpenAI-compatible endpoint требует новой интеграции запуска, учетных данных и разбора результата. |
+| Агент | Claude Code, Codex и Cursor CLI; установщик Cursor CLI поддерживает Linux/macOS, на native Windows Cursor CLI ставит его собственный установщик. Версии, модели и effort настраиваются. Произвольный CLI или OpenAI-compatible endpoint требует новой интеграции запуска, учетных данных и разбора результата. |
 | Машина | Linux/macOS и native Windows x64. На Windows нужны Git for Windows с Bash, Python 3.11.4+ (Python Launcher или `python` в PATH), Docker Desktop и PowerShell; интерпретатор Python выбирает `.harness/hooks/python.cmd`, скрипты `.sh` идут через Git Bash. |
 
 `doctor` проверяет зависимости машины в пределах выбранных модулей; до `ah init` выбор еще
@@ -102,13 +99,13 @@ sha256 config.json>.tar.gz` несет файлы только включенн�
 
 Что хранят `pipelines.json`, `methodology.json` и `project/manifest.json` - [что объявляет
 конвейер](payload/.harness/README.md#что-объявляет-конвейер). Корневые объекты `agents.cli` и
-`agents.tools` - [модуль `agents`](payload/.harness/docs/harness-parameters.md#agents).
+`agents.tools` - [модуль `agents`](docs/reference/harness-parameters.md#agents).
 
 ## Каталог `modules.json`
 
 `order` - порядок разбора модулей и их порядок в манифесте: каждый модуль ровно один раз. `extras` -
 пункты вопроса "Что еще включить?" по порядку: у модуля из списка есть `item`, у модуля вне списка нет.
-Дерево вопросов `ah init` - [настройка](payload/.harness/docs/harness.md#настройка). Поля модуля `modules.<модуль>`:
+Поля модуля `modules.<модуль>`:
 
 | Поле | Что задает |
 | --- | --- |
@@ -219,7 +216,7 @@ prose
 
 Заготовки заполняет проект. Установка не перезаписывает существующие документы. Удаленную
 заготовку установка не возвращает, а ссылку на нее убирает из индекса документов. Формы выкладки,
-дашбордов и локального стека лежат в [`.harness/docs/templates/`](payload/.harness/docs/templates/): проект
+дашбордов и локального стека лежат в [`docs/reference/doc-templates/`](docs/reference/doc-templates/): проект
 копирует нужную в `docs/platform/`.
 
 ## Манифест комплекта `kit.json`
