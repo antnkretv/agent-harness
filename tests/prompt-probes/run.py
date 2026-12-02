@@ -46,10 +46,12 @@ def msg(key: str, *args: object) -> str:
 VARIANTS = {"before": "baseline", "after": "v1"}
 PROBE_REPO = "example/probe"
 CHANGE_DIFF = os.path.join(FIXTURES, "change.diff")
+# Изменение фикстуры правит код проекта: файлы комплекта лежат по ссылке .harness/kit вне git.
+CHANGE_BASE = os.path.join(FIXTURES, "change-base")
 CHANGE_BODY = os.path.join(".probe", "change-body.md")
 CHANGE_TOOLS = "Read,Grep,Glob,Edit,Write,Bash"
 DENY = "WebFetch,WebSearch,Task,Bash(git push:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(gh:*)"
-TEXT_TEMPLATES = os.path.join(".harness", "scripts", "text", "text_templates.py")
+TEXT_TEMPLATES = os.path.join(".harness", "kit", "scripts", "text", "text_templates.py")
 CHANGE_METRICS = ("checklist_max", "checklist_median", "code_per_100_words", "own_links", "pass")
 ANSWERS = ("shape=backend", "modules.backend=none", "modules.agents=claude-code", "modules.ci-agent=claude-code", "modules.review=on",
            "modules.prose=vale")
@@ -91,7 +93,7 @@ class Harness:
     """Модули слоя harness из пробного дерева версии "после": оценка читает форму и вердикт так же, как поставка."""
 
     def __init__(self, tree: str):
-        scripts = os.path.join(tree, ".harness", "scripts")
+        scripts = os.path.join(tree, ".harness", "kit", "scripts")
         sys.path.insert(0, scripts)
         importlib.import_module("script_paths")
         self.forms = importlib.import_module("text_forms")
@@ -169,6 +171,7 @@ def install(kit: str, tree: str) -> None:
     if done.code != 0:
         raise ProbeError("harness", msg("probe_configure_failed", done.output.strip()[-1500:]))
     sanitize(tree)
+    shutil.copytree(CHANGE_BASE, os.path.join(tree, "src", "platform"))
     commit(tree, INPUTS["install_commit"])
 
 
@@ -454,7 +457,7 @@ def positive(cast, wanted: str):
 
 def review_model(tree: str) -> str:
     """Модель проб - модель комплекта для Claude Code в пробном проекте: та, что ведет ревью у поставки."""
-    source = read(os.path.join(tree, ".harness", "scripts", "agent", "agent_provider.py"))
+    source = read(os.path.join(tree, ".harness", "kit", "scripts", "agent", "agent_provider.py"))
     kinds = next((node.value for node in ast.parse(source).body if isinstance(node, ast.Assign)
                   and any(isinstance(target, ast.Name) and target.id == "KINDS" for target in node.targets)), None)
     model = ast.literal_eval(kinds).get("claude-code", {}).get("model") if kinds is not None else None
