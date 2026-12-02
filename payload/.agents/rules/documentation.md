@@ -12,7 +12,7 @@ paths:
 > **Тип (Diataxis):** Справочник
 
 Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок находятся в [стандарте текста](text.md), порядок вычитки - в скилле
-`docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/CONTRIBUTING.md` и [`CONTRIBUTING.md`](../../CONTRIBUTING.md) проекта.
+`docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
 
 ## Карта ролей
 
@@ -21,7 +21,7 @@ paths:
 
 | Документ | Роль |
 | --- | --- |
-| корневые `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `REVIEW.md` | вход и правила проекта; роли файлов - `.harness/docs/root-entry-docs.md` |
+| корневые `README.md`, `AGENTS.md`, `CLAUDE.md`; `CONTRIBUTING.md` и `REVIEW.md`, если они есть | вход и правила проекта; роли файлов - `.harness/docs/root-entry-docs.md` |
 | [`docs/README.md`](../../docs/README.md) | индекс документации, стек и команды |
 | документ архитектуры проекта, на который ведет [индекс](../../docs/README.md) | архитектура и карта модулей |
 | `docs/features/README.md` | индекс feature |

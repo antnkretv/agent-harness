@@ -119,7 +119,7 @@ def overlay(kit: Path, target: Path, config: dict) -> None:
     (target / PROJECT).write_text(json_text(config), encoding="utf-8", newline="\n")
 
 
-POLICY_FILES = ("AGENTS.md", "REVIEW.md", "CONTRIBUTING.md", "specs/README.md", "docs/README.md", ".specify/memory/constitution.md",
+POLICY_FILES = ("AGENTS.md", "specs/README.md", "docs/README.md", ".specify/memory/constitution.md",
                 ".harness/AGENTS.md", ".harness/REVIEW.md", ".harness/CONTRIBUTING.md", ".harness/README.md")
 POLICY_PREFIXES = ("docs/platform/", ".harness/docs/", ".agents/skills/")
 

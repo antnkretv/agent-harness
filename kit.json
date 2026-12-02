@@ -2111,14 +2111,6 @@
       "module": "agents/claude-code",
       "role": "seed"
     },
-    "CONTRIBUTING.md": {
-      "module": "core",
-      "role": "seed"
-    },
-    "REVIEW.md": {
-      "module": "core",
-      "role": "seed"
-    },
     "docs/README.md": {
       "module": "core",
       "role": "seed",

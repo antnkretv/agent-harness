@@ -20,6 +20,6 @@
 | [шаблоны публикуемых текстов](templates.md) | где лежат шаблоны, как они рендерятся и как добавить новый |
 | [термины harness](terms.md) | значения понятий, которыми пользуются правила, промпты и сообщения harness |
 | [SDD workflow](sdd.md) | конвейер Spec Kit, артефакты трека, verify |
-| [корневые документы](root-entry-docs.md) | `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` |
+| [корневые документы](root-entry-docs.md) | `README.md`, `AGENTS.md`, `CLAUDE.md`; `CONTRIBUTING.md` и `REVIEW.md`, если они есть |
 | [архитектурные решения](adr.md) | нумерация, порог и жизненный цикл ADR |
 | [скиллы](skills.md) | скиллы комплекта, пакеты и вендорные поставки |

@@ -150,12 +150,6 @@ LEGACY_PREAMBLES = {"AGENTS.md": (
     "Общие правила агентов и конвейера приходят с комплектом harness: до работы прочитай целиком "
     "`.harness/AGENTS.md`, его ставит `python3 .harness/ah.py install`. Вход в конвейер - "
     "[`.harness/README.md`](.harness/README.md). Ниже - правила этого проекта.",
-), "CONTRIBUTING.md": (
-    "Общие правила коммитов, веток, PR, задач и релиза - `.harness/CONTRIBUTING.md`, его ставит "
-    "`python3 .harness/ah.py install`. Ниже - правила этого проекта.",
-), "REVIEW.md": (
-    "Стандарт ревью и веса находок - `.harness/REVIEW.md`, его ставит `python3 .harness/ah.py install`. "
-    "Ниже - правила ревью этого проекта.",
 ), "docs/README.md": (
     "Документы методологии harness - конвейеры, SDD, шаблоны, промпты, окружение и параметры - перечисляет "
     "`.harness/docs/README.md`, их ставит `python3 .harness/ah.py install`. Ниже - документы проекта.",
@@ -166,6 +160,25 @@ LEGACY_PREAMBLES = {"AGENTS.md": (
     "Скиллы комплекта harness перечисляет `.harness/docs/skills.md`, их ставит "
     "`python3 .harness/ah.py install`. Здесь - скиллы проекта. ## Проектные скиллы",
 )}
+
+
+LEGACY_PROXIES = {
+    "CONTRIBUTING.md": ("# Contributing", "Общие правила коммитов, веток, PR, задач и релиза - `.harness/CONTRIBUTING.md`, "
+                        "его ставит `python3 .harness/ah.py install`. Ниже - правила этого проекта."),
+    "REVIEW.md": ("# Review", "Стандарт ревью и веса находок - `.harness/REVIEW.md`, его ставит "
+                  "`python3 .harness/ah.py install`. Ниже - правила ревью этого проекта."),
+}
+PROJECT_MARKER_LINE = re.compile(r"^<!-- project:(?:begin|end) -->[ \t]*(?:\r?\n|$)", re.M)
+
+
+def unproxied(path: str, data: bytes) -> bytes | None:
+    title, legacy = LEGACY_PROXIES[path]
+    text = data.decode("utf-8", "surrogateescape")
+    found = re.search(r"\s+".join(re.escape(word) for word in legacy.split()) + r"\s*", text)
+    if found is None:
+        return None
+    rest = PROJECT_MARKER_LINE.sub("", text[:found.start()] + text[found.end():])
+    return b"" if rest.strip() in ("", title) else rest.encode("utf-8", "surrogateescape")
 
 
 def refreshed(path: str, text: str, template: str) -> str | None:

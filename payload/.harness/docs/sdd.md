@@ -42,7 +42,7 @@ module-first layout), порядок шагов - `.specify/workflows/speckit/wo
 - **`/speckit-analyze` - обязательный шаг перед `implement`.** Кросс-сверка spec<=>plan<=>tasks ловит
   конфликты и пропуски до кода. После правок - прогнать повторно.
 - **`/speckit-implement` - по фазам, не все разом.** Одна фаза => verify-гейт области => коммит (один
-  задание ≈ один коммит, Conventional Commits, CONTRIBUTING.md) => при необходимости новая сессия/`/clear`.
+  задание ≈ один коммит, Conventional Commits, `.harness/CONTRIBUTING.md`) => при необходимости новая сессия/`/clear`.
 - **`/speckit-converge` - после `implement`, если фича делалась в несколько сессий или частично вручную.**
   Добор остатка обязателен.
 - **Preview - не `after_implement` hook и не условие готовности.** Стенд preview, если он есть,
@@ -154,5 +154,5 @@ Acceptance требования - зеленый тест по критерию 
 Что в поставке сливается, а не накатывается, перечислено в
 [индексе скиллов](skills.md#spec-kit). Там же перечислены исключенные скиллы.
 **Git-расширения Spec Kit в поставке нет.** Git-стандарт проекта -
-[CONTRIBUTING.md](../CONTRIBUTING.md), а единственный норматив имен веток - его
+[`.harness/CONTRIBUTING.md`](../CONTRIBUTING.md), а единственный норматив имен веток - его
 [§2](../CONTRIBUTING.md#2-ветки).
