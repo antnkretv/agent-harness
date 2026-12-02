@@ -297,11 +297,11 @@ class Installer:
             named = ", ".join(msg("state_server_same", name) if not other else msg("state_server_second", name, other)
                               for name, other in clashes)
             raise Refusal(msg("apply_servers_clash", item.path, named))
-        joined = compose(item.path, current, text, item.block)
         if found is not None and item.path in AGENT_SERVERS:
             servers = toml_servers(current[found[0]:found[1]])
             tables = [toml_table(name, unlaunched(servers[name])) for name in self.handed_over(item.path, previous, entry, servers)]
-            joined = joined.rstrip("\n") + "\n\n" + "\n".join(tables) if tables else joined
+            current = current.rstrip("\n") + "\n\n" + "\n".join(tables) if tables else current
+        joined = compose(item.path, current, text, item.block)
         if item.path.endswith(".toml"):
             try:
                 tomllib.loads(joined)

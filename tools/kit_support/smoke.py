@@ -1053,7 +1053,8 @@ class Smoke:
         if codex:
             text = self.read(".codex/config.toml")
             servers.append(tomllib.loads(text)["mcp_servers"]["docker"])
-            codex = text.index("[mcp_servers.docker]") > text.index("# harness:end core")
+            codex = text.index("# project:begin") < text.index("[mcp_servers.docker]") < text.index("# project:end") \
+                and self.expect(msg("smoke_server_handover_verify"), self.harness("verify", "--no-gates"))
         again = run(self.apply(), self.repo)
         self.check(msg("smoke_server_handover"), done.returncode == 0 and all(
             {key: server.get(key) for key in plain} == plain for server in servers)
