@@ -476,10 +476,18 @@ def agent_entries(s: Session) -> dict:
 
 
 def handed_skills(root: Path | None) -> list[str]:
-    placed = recorded(record_path(root)) if root is not None and (root / ".git").exists() else []
+    if root is None:
+        return []
+    placed = recorded(record_path(root)) if (root / ".git").exists() else []
+    try:
+        named = json.loads((root / PROJECT).read_text(encoding="utf-8")).get("docs", {}).get("vendoredSkills", [])
+    except (OSError, ValueError, AttributeError):
+        named = []
+    named = named if isinstance(named, list) else []
     released = json.loads((kit_root() / "kit.json").read_text(encoding="utf-8")).get("released", [])
     return [entry.split("/")[2] for entry in released if entry.startswith(SKILLS + "/") and entry.endswith("/")
-            and any(path.startswith(entry) and (root / path).is_file() for path in placed)]
+            and (root / entry).is_dir() and (entry.split("/")[2] in named or any(
+                path.startswith(entry) and (root / path).is_file() for path in placed))]
 
 
 def docs_entries(s: Session, modules: dict) -> dict:
@@ -487,7 +495,10 @@ def docs_entries(s: Session, modules: dict) -> dict:
     for key in DOCS_KEYS:
         current = docs.get(key, [])
         docs[key] = s.value(f"docs.{key}", docs_list, list(current) if isinstance(current, list) else [], decision=False)
-    docs["vendoredSkills"] += [name for name in handed_skills(s.root) if name not in docs["vendoredSkills"]]
+    handed = [name for name in handed_skills(s.root) if name not in docs["vendoredSkills"]]
+    if handed:
+        docs["vendoredSkills"] += handed
+        s.pick("docs.vendoredSkills", docs["vendoredSkills"])
     return docs
 
 

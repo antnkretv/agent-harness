@@ -1330,6 +1330,11 @@ class Smoke:
                    and f"A  {skill}" in run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
                    and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"])
         self.commit("chore: обновление комплекта")
+        again = self.init(newer)
+        self.check(msg("smoke_handover_kept"), again.code == 0
+                   and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"]
+                   and "smoke-pack" in self.read_json(ANSWERS)["answers"]["docs.vendoredSkills"]["value"])
+        self.commit("chore: повторная настройка комплекта")
         context7 = {"type": "http", "url": "https://mcp.context7.com/mcp"}
         self.write_json(".mcp.json", {"mcpServers": {"lsp": {"command": "node", "args": []}, "context7": context7}})
         self.write(".codex/config.toml", "# harness:begin core\n[mcp_servers.context7]\nurl = \"https://mcp.context7.com/mcp\"\n"
