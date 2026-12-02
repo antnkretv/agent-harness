@@ -8,7 +8,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { lspCommandMissing, lspDotnetMissing, lspInstallFailed, lspReady, lspUsage, lspWaiting } from "./messages.mjs";
 
 const script = fileURLToPath(import.meta.url);
-const root = path.resolve(path.dirname(script), "../../..");
+const root = projectRoot();
+
+function projectRoot() {
+  for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, ".git"))) return dir;
+    if (path.dirname(dir) === dir) break;
+  }
+  return process.env.AGENT_PROJECT_DIR || path.resolve(path.dirname(script), "../../..");
+}
 const config = JSON.parse(fs.readFileSync(path.join(root, ".lsp-mcp.json"), "utf8"));
 const exe = name => process.platform === "win32" ? `${name}.exe` : name;
 const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData/Local");

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 
-_toolchain_root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../.." && pwd)"
+_toolchain_root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -L)"
+case "$_toolchain_root" in
+  */.harness/kit/provisioning/scripts) _toolchain_root="${_toolchain_root%/.harness/kit/provisioning/scripts}" ;;
+  *) _toolchain_root="$(cd "$_toolchain_root/../../.." && pwd)" ;;
+esac
 
 harness_npm_bin() {
   local prefix="$1"

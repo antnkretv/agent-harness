@@ -6,7 +6,10 @@
 set -uo pipefail
 
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$SCRIPTS/../../.." && pwd)"
+case "$SCRIPTS" in
+  */.harness/kit/provisioning/scripts) ROOT="${SCRIPTS%/.harness/kit/provisioning/scripts}" ;;
+  *) ROOT="$(cd "$SCRIPTS/../../.." && pwd)" ;;
+esac
 HARNESS_SAY_PREFIX="session-env: "
 # shellcheck source=../lib/shell-common.sh
 . "$SCRIPTS/../lib/shell-common.sh"

@@ -47,6 +47,7 @@ from .resources import (
     kit_path,
     kit_root,
     source_of,
+    visible_path,
     layer_manifest,
     msg,
 )
@@ -280,7 +281,7 @@ def payload_scripts(kit_dir: Path):
 def absent_only(kit_dir: Path, kit: dict, paths: frozenset[str], read) -> set[str]:
     present, absent = set(), set()
     for path, meta in kit["files"].items():
-        found = read(path, lambda: shipped_bytes(kit_dir, path, meta).decode("utf-8", errors="replace"))
+        found = read(visible_path(path), lambda: shipped_bytes(kit_dir, path, meta).decode("utf-8", errors="replace"))
         (present if wanted(meta, paths) else absent).update(found)
     return absent - present
 
@@ -305,7 +306,7 @@ def registry_pruner(kit_dir: Path, kit: dict, paths: frozenset[str]):
     def prune(path: str, data: bytes) -> bytes:
         if keys and os.path.basename(path) == "messages.env":
             return drop_keys(data.decode("utf-8"), keys).encode("utf-8")
-        if variables and path == templates.REGISTRY:
+        if variables and path == source_of(templates.REGISTRY):
             return drop_variables(data.decode("utf-8"), variables).encode("utf-8")
         return data
 
