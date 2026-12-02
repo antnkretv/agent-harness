@@ -733,9 +733,39 @@ class Smoke:
                    and "ah.py install" not in text and "Ниже - правила" not in text)
         self.restore()
 
+    def root_docs_released(self) -> None:
+        """Прежние заготовки CONTRIBUTING.md и REVIEW.md из lock.json apply разбирает один раз: пустую удаляет,
+        у текста команды снимает только вводную и маркеры, файл без вводной не трогает."""
+        from installer.documents import LEGACY_PROXIES
+        own = "## Правила smoke\n\nПравило команды.\n"
+
+        def legacy(path: str, body: str) -> str:
+            title, proxy = LEGACY_PROXIES[path]
+            words = proxy.split(" ")
+            return title + "\n\n" + " ".join(words[:10]) + "\n" + " ".join(words[10:]) + "\n\n" + body
+
+        def applied(files: dict[str, str]) -> bool:
+            lock = self.read_json(LOCK)
+            lock["files"].update({path: {"role": "seed", "module": "core"} for path in LEGACY_PROXIES})
+            self.write_json(LOCK, lock)
+            for path, text in files.items():
+                self.write(path, text)
+            return run(self.apply(), self.repo).returncode == 0 and not set(LEGACY_PROXIES) & set(self.read_json(LOCK)["files"])
+
+        bare = "# Contributing\n\n" + own
+        first = applied({"CONTRIBUTING.md": bare, "REVIEW.md": legacy("REVIEW.md", own)})
+        first = first and self.read("CONTRIBUTING.md") == bare and self.read("REVIEW.md") == "# Review\n\n" + own
+        self.restore()
+        second = applied({"CONTRIBUTING.md": legacy("CONTRIBUTING.md", "<!-- project:begin -->\n<!-- project:end -->\n"),
+                          "REVIEW.md": legacy("REVIEW.md", "<!-- project:begin -->\n" + own + "<!-- project:end -->\n")})
+        second = second and not (self.repo / "CONTRIBUTING.md").exists() and self.read("REVIEW.md") == "# Review\n\n" + own
+        self.check(msg("smoke_root_docs_released"), first and second)
+        self.restore()
+
     def violations(self) -> None:
         self.failure_texts()
         self.entry_refresh()
+        self.root_docs_released()
         self.upgrade_leftover()
         self.upgrade_branch()
         self.line_endings()
