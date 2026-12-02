@@ -333,6 +333,10 @@ class Smoke:
         self.check(msg("smoke_idempotent"), self.clean())
         self.expect(msg("smoke_check_all"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base])
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors", "--kit-files"])
+        self.write(".agents/skills/demo/SKILL.md", "token = ghp_" + "Zx8Kq2Lm4Np6Rs8Tv0Wy2Ab4Cd6Ef8Gh0Ij2\n")
+        self.expect(msg("smoke_skill_secret"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base, "--tree"],
+                    1, reason="FAIL secret-scan")
+        shutil.rmtree(self.repo / ".agents/skills/demo")
         self.prose_registries()
         self.write("vendor/src/.gitignore", "Lib\n")
         self.write("docs/vendored.md", "# Внешние исходники\n\n[Код](../vendor/src/Lib/Main.cs), [в скобках](<../vendor/src/Lib/A B.cs>),"
