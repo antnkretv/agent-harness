@@ -10,7 +10,8 @@ import tomllib
 from pathlib import Path
 
 from .documents import (block_of, compose, converted, entry_markers, json_indent, json_text, kit_lists, layout, markers, merge_json,
-                        overlay_json, refreshed, seeded, unproxied, unwired, LEGACY_PREAMBLES, LEGACY_PROXIES)
+                        overlay_json, refreshed, relinked, seeded, unproxied, untouched, unwired, LEGACY_LINES, LEGACY_PREAMBLES,
+                        LEGACY_PROXIES, RETIRED_SEEDS)
 from .render import AGENT_SERVERS, CLAUDE_SETTINGS, TOML_KEY, server_clashes, unlaunched
 from .resources import (
     PROJECT_BLOCK,
@@ -43,6 +44,7 @@ class Installer:
         self.unchanged = 0
         self.moded: set[str] = set()
         self.placed: set[str] = set()
+        self.dropped: set[str] = set()
 
     def shell(self, every: list[Item], lock: dict, released: frozenset[str]) -> dict:
         return self.run([item for item in every if item.place == "shell"], lock, released,
@@ -51,6 +53,10 @@ class Installer:
     def run(self, planned: list[Item], lock: dict, released: frozenset[str], kept: frozenset[str] = frozenset()) -> dict:
         files = {}
         handlers = {"managed": self.managed, "json": self.managed, "seed": self.seed, "block": self.block}
+        paths = {item.path for item in planned} | kept
+        for path, entry in lock.get("files", {}).items():
+            if entry.get("role") == "seed" and path in RETIRED_SEEDS and path not in paths:
+                self.unseed(path)
         for item in planned:
             files[item.path] = handlers[item.role](item, lock.get("files", {}).get(item.path, {}))
             if item.role in ("managed", "json"):
@@ -151,6 +157,21 @@ class Installer:
                 self.remove(target)
         self.report.append((path, msg("state_seed_unproxied" if rest else "state_seed_unproxied_empty")))
 
+    def unseed(self, path: str) -> None:
+        target = self.root / path
+        if not target.is_file():
+            return
+        if not untouched(path, target.read_bytes()):
+            self.notes.append((path, msg("state_seed_left")))
+            return
+        self.dropped.add(path)
+        if not self.dry_run:
+            self.remove(target)
+        self.report.append((path, msg("state_seed_dropped")))
+
+    def present(self, path: str) -> bool:
+        return path not in self.dropped and (self.root / path).exists()
+
     def remove(self, target: Path) -> None:
         target.unlink(missing_ok=True)
         prune(self.root, target)
@@ -244,6 +265,12 @@ class Installer:
         content = seeded(item.path, template).encode("utf-8") if markers(item.path, PROJECT_BLOCK)[0] in template \
             else item.content
         entry = {"role": "seed", "module": item.module, "edition": sha256(content)}
+        if item.path in LEGACY_LINES and target.is_file():
+            text = target.read_bytes().decode("utf-8", "surrogateescape")
+            newer = relinked(item.path, text, self.present)
+            if newer != text:
+                self.write(item.path, newer.encode("utf-8", "surrogateescape"), item.executable)
+                self.report.append((item.path, msg("state_seed_relinked")))
         fresh = refreshed(item.path, target.read_text(encoding="utf-8", errors="replace"), template) \
             if item.path in LEGACY_PREAMBLES and target.is_file() else None
         if fresh is not None:

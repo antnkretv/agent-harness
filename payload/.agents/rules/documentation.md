@@ -41,11 +41,9 @@ paths:
 | [`.agents/skills/README.md`](../skills/README.md) | индекс skills и подключение поставки |
 | `.agents/skills/<имя>/SKILL.md` и его `references/` | шаги агента в своей задаче: команда и ссылка на документ механизма, без объяснения механизма |
 | `.claude/`, `.cursor/`, `.codex/`, `.harness/prompts/`, `.harness/review/`, `.harness/hooks/` | роли корневых каталогов агентских активов (`.harness/docs/root-entry-docs.md`) |
-| [`architecture/gates.md`](../../docs/platform/architecture/gates.md) | архитектурные гейты |
-| [`architecture/area-map.md`](../../docs/platform/architecture/area-map.md) | карта областей |
 | `architecture/<стек>-rules.md` | правила кода, архитектуры и сборки стека, которые задает проект |
 | `AnalyzerReleases.*.md` проекта анализаторов | машинный реестр правил анализаторов |
-| `delivery/deploy.md`, `operations/` | выкладка и эксплуатация проекта |
+| `delivery/`, `operations/` | выкладка и эксплуатация проекта |
 | `.agents/rules/` | нормы, которые агент соблюдает при правке путей под матчером: текст, документация, комментарии, тесты, глоссарий и правила проекта |
 
 Требования к содержанию и терминологии - [стандарт текста](text.md).

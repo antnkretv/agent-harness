@@ -15,7 +15,7 @@
 | [lib/forge.py](lib/forge.py), [lib/tracker.py](lib/tracker.py) | Интерфейсы поставщика кода и трекера задач для python, обертка `forge.sh` - для shell; реализацию дает адаптер включенного расширения ([harness.md](docs/harness.md#поставщик-кода-и-трекер)) |
 | [state/](state/lock.json) | Запись установки harness: `lock.json` с версией комплекта, манифестом установки, включенными путями модулей и ролями файлов, каталог модулей `modules.json`. Установщик в проект не ставится и запускается из архива комплекта ([harness.md](docs/harness.md)) |
 | [provisioning/](provisioning/scripts/cloud-setup.sh) | Подготовка окружения сессии агента и раннера: установщики тулчейна и их реестр сообщений ([environment.md](docs/environment.md)) |
-| [dotnet/](dotnet/Harness.Build.targets) | Адаптер стека .NET: журнал диагностик SARIF для гейта `build-diagnostics` ([gates.md](../docs/platform/architecture/gates.md#net)); ставится с расширением `backend/dotnet` |
+| [dotnet/](dotnet/Harness.Build.targets) | Адаптер стека .NET: журнал диагностик SARIF для гейта `build-diagnostics` ([gates.md](docs/gates.md#net)); ставится с расширением `backend/dotnet` |
 
 В `project/manifest.json` поле `apps[].check` задает полный гейт приложения для CI и ручного локального
 запуска. `pre-push` проверяет у сессии агента отправляемые refs и SHA, а в ветке конвейера и регистрацию рабочей копии, у всех -

@@ -5,7 +5,7 @@
 проекте это `.harness/docs/harness-parameters.md`. Там манифест `.harness/project/manifest.json`, модули
 каталога с расширениями и настройками, стеки приложений, внешние зависимости и настройки GitHub для
 конвейера issue-dev. Архитектурные гейты по стекам и модулям -
-[`gates.md`](payload/docs/platform/architecture/gates.md), устройство слоя и
+[`gates.md`](payload/.harness/docs/gates.md), устройство слоя и
 обновление - [`harness.md`](payload/.harness/docs/harness.md), формат каталога `modules.json` -
 [ниже](#каталог-modulesjson).
 
@@ -207,13 +207,12 @@ prose
 
 | Заготовка | Модуль |
 | --- | --- |
-| [Выкладка](payload/docs/platform/delivery/deploy.md) | `release/tag-flow` |
 | [Алерты](payload/docs/platform/operations/alerting.md) | `alert-triage` |
-| [Дашборды](payload/docs/platform/operations/dashboards.md) | `core` |
-| [Локальный стек](payload/docs/platform/operations/local-stack.md) | `core` |
 
 Заготовки заполняет проект; существующие документы установка не перезаписывает. Удаленную
-заготовку установка не возвращает, а ссылку на нее снимает из индекса документов.
+заготовку установка не возвращает, а ссылку на нее снимает из индекса документов. Формы выкладки,
+дашбордов и локального стека лежат в [`.harness/docs/templates/`](payload/.harness/docs/templates/): проект
+копирует нужную в `docs/platform/`.
 
 ## Манифест комплекта `kit.json`
 

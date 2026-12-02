@@ -165,6 +165,9 @@ Ready композиции с процессом `review`, как `change`, тр
 Документы, которые ставятся в проект, - [карта ролей](payload/.agents/rules/documentation.md#карта-ролей).
 Документы самого комплекта в проект не ставятся, их роли - в этой таблице.
 
+Документ-заготовка есть, только если его читает гейт, агент или скрипт и в нем нужны факты проекта.
+Документ о самом комплекте живет в месте lock (`.harness/docs/`) и обновляется вместе с комплектом.
+
 | Документ | Роль |
 | --- | --- |
 | [`README.md`](README.md) | вход человека в комплект: что лежит в проекте и что ставится, команды подключения, установки, обновления и выпуска |
@@ -187,8 +190,8 @@ Ready композиции с процессом `review`, как `change`, тр
 
 | Вид | Документы `payload/` |
 | --- | --- |
-| планка | `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/README.md`, `.harness/docs/adr.md`, `.harness/docs/skills.md`, `.harness/docs/root-entry-docs.md`, заготовки `docs/README.md`, `docs/features/README.md`, `docs/platform/adr/README.md`, `.agents/rules/` (`text.md`, `code-comments.md`, `test-usefulness.md`, `documentation.md`, `product-terms.md`), `.harness/docs/terms.md`, `.harness/docs/delegated-task.md`, `.harness/docs/templates.md`, `docs/platform/architecture/gates.md`, `docs/platform/architecture/area-map.md`, `.harness/docs/ci-cd.md`, правила агентов `.agents/rules/specs.md` и `.agents/rules/scope-findings.md`, `docs/platform/operations/alerting.md`, `.harness/README.md` |
-| справочник | `.harness/docs/harness.md`, `.harness/docs/harness-parameters.md`, `.harness/docs/environment.md`, `.harness/docs/prompts.md`, `docs/platform/delivery/deploy.md`, `docs/platform/operations/dashboards.md`, `docs/platform/operations/local-stack.md` |
+| планка | `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/README.md`, `.harness/docs/adr.md`, `.harness/docs/skills.md`, `.harness/docs/root-entry-docs.md`, заготовки `docs/README.md`, `docs/features/README.md`, `docs/platform/adr/README.md`, `.agents/rules/` (`text.md`, `code-comments.md`, `test-usefulness.md`, `documentation.md`, `product-terms.md`), `.harness/docs/terms.md`, `.harness/docs/delegated-task.md`, `.harness/docs/templates.md`, `.harness/docs/gates.md`, `.harness/docs/area-map.md`, `.harness/docs/ci-cd.md`, правила агентов `.agents/rules/specs.md` и `.agents/rules/scope-findings.md`, `docs/platform/operations/alerting.md`, `.harness/README.md` |
+| справочник | `.harness/docs/harness.md`, `.harness/docs/harness-parameters.md`, `.harness/docs/environment.md`, `.harness/docs/prompts.md`, формы `.harness/docs/templates/` |
 
 - `ci-cd.md`, правило `specs.md`, `templates.md` и `gates.md` - планки, хотя описывают устройство: скиллы
   `issue-dev`, `review` и `release`, `.harness/REVIEW.md` и сообщения гейтов исполняют их контракты (локальный
@@ -328,6 +331,12 @@ SHA-256 сжатого gzip также зависит от реализации 
   конвейер, и вводная его не повторяет. Заготовку проекта `apply` не переписывает, поэтому прежнюю
   вводную ее и других заготовок он находит по тексту `LEGACY_PREAMBLES` (`installer/documents.py`) без учета переносов строк и
   меняет только ее: правка проекта вокруг остается.
+- Заготовку, которую комплект больше не ставит, `apply` сверяет с прежними редакциями по `RETIRED_SEEDS`
+  (`installer/documents.py`, sha из истории файла в payload): совпавшую удаляет, правленную оставляет проекту и
+  называет в выводе. Строки комплекта со ссылкой на такую заготовку или на файл вне git проекта он находит по
+  тексту `LEGACY_LINES` и переписывает, если удаленной заготовки, на которую ссылается строка, нет в дереве;
+  текст команды не трогает. `gates.md` и `area-map.md` описывают комплект и живут в `.harness/docs/`, у форм
+  выкладки, дашбордов и локального стека нет читателя, и они лежат в `.harness/docs/templates/`.
 - Корневые `CONTRIBUTING.md` и `REVIEW.md` ведет команда: правила комплекта приходят через `.harness/AGENTS.md`,
   а ссылка корневого файла на исключенный из git `.harness/` на площадке не открывается. Прежнюю заготовку `apply`
   разбирает один раз, пока она есть в `lock.json` (`LEGACY_PROXIES`, `installer/documents.py`): снимает вводную и
@@ -1018,7 +1027,7 @@ sha256 архива `upgrade` сверяет с файлом `.sha256` того 
   ставит install и в git ее нет ни файлом, ни каталогом с файлами. Единственное исключение - вводная
   `AGENTS.md` -> `.harness/AGENTS.md`: правила комплекта агент читает целиком до работы. Упоминание пути
   в коде правилом не считается: оно не ведет читателя в никуда.
-- Стандарты `text`, `code-comments`, `test-usefulness`, `documentation`, `gates` и `area-map` -
+- Стандарты `text`, `code-comments`, `test-usefulness` и `documentation` -
   заготовки: на них ведут ссылки проекта и сообщения его анализаторов, и файл нужен в git. Редакцию
   комплекта заготовка хранит в `lock.json` полем `edition`, а не `sha256`: гейт `harness-files` сверяет
   `sha256` с файлом, а заготовку проект правит.
@@ -2798,32 +2807,11 @@ Workflow репозитория комплекта, в архив не вход�
   связанных документах, правило - строкой со ссылкой.
 - На заголовок `## Области` ведет ссылка `AGENTS.md#области` из конституции, поэтому его не переименовывают.
 
-### `payload/docs/platform/delivery/deploy.md`
-
-- `seed`: проект заполняет контракт своей выкладки, существующий документ установщик
-  не перезаписывает. Комплект несет только форму документа.
-- `release/tag-flow` ставит заготовку вместе с точкой подключения выкладки к релизу.
-
 ### `payload/docs/platform/operations/alerting.md`
 
 - `seed`: маршруты, пороги и цели доступности заполняет проект, существующий документ
   установщик не перезаписывает. Комплект несет только форму документа.
 - `alert-triage` ставит заготовку правил и маршрутизации алертов, которые разбирает агент.
-
-### `payload/docs/platform/operations/dashboards.md`
-
-- `seed`: каталог дашбордов и источники данных заполняет проект, существующий документ
-  установщик не перезаписывает. Комплект несет только форму документа.
-- Заготовка входит в ядро: панели и источники данных не зависят от стека.
-  Проект без дашбордов удаляет заготовку; ссылку индекса снимает рендер.
-
-### `payload/docs/platform/operations/local-stack.md`
-
-- `seed`: команды подъема и проверки стека заполняет проект, существующий документ
-  установщик не перезаписывает. Комплект несет только форму документа.
-- Заготовка входит в ядро рядом с подготовкой среды `.harness/provisioning/`: отдельного модуля
-  подъема стека нет. Проект без стека удаляет заготовку; ссылку индекса снимает рендер. `stands/mcp-stand` дает
-  диагностику, но стек не поднимает.
 
 ### `payload/.agents/rules/product-terms.md`
 

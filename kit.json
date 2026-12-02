@@ -2124,33 +2124,30 @@
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/architecture/area-map.md": {
+    ".harness/docs/area-map.md": {
       "module": "core",
-      "role": "seed"
+      "role": "managed"
     },
-    "docs/platform/architecture/gates.md": {
+    ".harness/docs/gates.md": {
       "module": "core",
-      "role": "seed"
+      "role": "managed"
     },
-    "docs/platform/delivery/deploy.md": {
+    ".harness/docs/templates/deploy.md": {
       "module": "release/tag-flow",
-      "role": "seed",
-      "listed": "PARAMETERS.md"
+      "role": "managed"
     },
     "docs/platform/operations/alerting.md": {
       "module": "alert-triage",
       "role": "seed",
       "listed": "PARAMETERS.md"
     },
-    "docs/platform/operations/dashboards.md": {
+    ".harness/docs/templates/dashboards.md": {
       "module": "core",
-      "role": "seed",
-      "listed": "PARAMETERS.md"
+      "role": "managed"
     },
-    "docs/platform/operations/local-stack.md": {
+    ".harness/docs/templates/local-stack.md": {
       "module": "core",
-      "role": "seed",
-      "listed": "PARAMETERS.md"
+      "role": "managed"
     },
     ".agents/rules/code-comments.md": {
       "module": "core",

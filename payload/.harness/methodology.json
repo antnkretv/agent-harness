@@ -11,7 +11,7 @@
       "id": "diagnostic-integrity",
       "enabled": true,
       "title": "Диагностика исправляется без ручного подавления",
-      "doc": "docs/platform/architecture/gates.md#целостность-диагностики",
+      "doc": ".harness/docs/gates.md#целостность-диагностики",
       "gate": ".harness/scripts/check/check-diagnostic-integrity.py"
     },
     {
@@ -69,7 +69,7 @@
       "id": "text-registry",
       "enabled": true,
       "title": "Текст для людей живет в реестре своего корня",
-      "doc": "docs/platform/architecture/gates.md#реестры-текста",
+      "doc": ".harness/docs/gates.md#реестры-текста",
       "gate": ".harness/scripts/check/check-text-registry.py"
     },
     {
@@ -288,14 +288,14 @@
       "id": "architecture-node",
       "enabled": true,
       "title": "Границы слоев приложения держит ESLint",
-      "doc": "docs/platform/architecture/gates.md",
+      "doc": ".harness/docs/gates.md",
       "gate": ".config/eslint-boundaries.js"
     },
     {
       "id": "node-adapter",
       "enabled": true,
       "title": "ESLint каждого приложения node подключает адаптер комплекта",
-      "doc": "docs/platform/architecture/gates.md",
+      "doc": ".harness/docs/gates.md",
       "gate": ".harness/scripts/check/check-node-adapter.py"
     },
     {
