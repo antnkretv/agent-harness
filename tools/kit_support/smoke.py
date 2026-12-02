@@ -628,6 +628,8 @@ class Smoke:
         tree = self.work / "trusted-tree"
         run(["git", "worktree", "add", "-q", "--detach", str(tree), "HEAD"], self.repo)
         try:
+            if (tree / ".harness/kit").is_symlink():
+                (tree / ".harness/kit").unlink()
             (tree / ".harness/kit").mkdir(parents=True, exist_ok=True)
             (tree / ".harness/kit/planted.txt").write_text("голова\n", encoding="utf-8")
             probe = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import ci_common; "
