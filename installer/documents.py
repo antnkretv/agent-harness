@@ -150,12 +150,6 @@ LEGACY_PREAMBLES = {"AGENTS.md": (
     "Общие правила агентов и конвейера приходят с комплектом harness: до работы прочитай целиком "
     "`.harness/AGENTS.md`, его ставит `python3 .harness/ah.py install`. Вход в конвейер - "
     "[`.harness/README.md`](.harness/README.md). Ниже - правила этого проекта.",
-), "CONTRIBUTING.md": (
-    "Общие правила коммитов, веток, PR, задач и релиза - `.harness/CONTRIBUTING.md`, его ставит "
-    "`python3 .harness/ah.py install`. Ниже - правила этого проекта.",
-), "REVIEW.md": (
-    "Стандарт ревью и веса находок - `.harness/REVIEW.md`, его ставит `python3 .harness/ah.py install`. "
-    "Ниже - правила ревью этого проекта.",
 ), "docs/README.md": (
     "Документы методологии harness - конвейеры, SDD, шаблоны, промпты, окружение и параметры - перечисляет "
     "`.harness/docs/README.md`, их ставит `python3 .harness/ah.py install`. Ниже - документы проекта.",
