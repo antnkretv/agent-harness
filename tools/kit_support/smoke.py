@@ -11,7 +11,6 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from installer.catalog import pack_skills
 from installer.archive import archive
 from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, AREA_MAP, CONFIG, GUIDES, LEGACY_MANIFEST, LEGACY_PROJECT, LEGACY_SEEDS, LOCK, SEED_RULES, METHODOLOGY, POSIX_MODES,
@@ -30,7 +29,6 @@ from .fixtures import (
     TOOL_ANSWERS,
     stack_answers,
     DOTNET_FILES,
-    DOTNET_PACKS,
     EDITED,
     HOOK_CALL,
     HOOKED,
@@ -41,10 +39,8 @@ from .fixtures import (
     LSP_CONFIG,
     NODE_FILES,
     SIDE_LSP,
-    SKILL_PACKS,
     SMOKE_ANSWERS,
     SMOKE_APP_PATHS,
-    SMOKE_MCP_URL,
     SMOKE_STAND_URL,
 )
 from .source import leak_rules, leaks
@@ -160,12 +156,7 @@ class Smoke:
 
     def answers(self) -> list[str]:
         """Ответы сценария: форма, стек и приложения фикстур, без них - бэкенд стека без адаптера."""
-        found = stack_answers(self.adapters) + list(FORGE_ANSWERS) + list(TOOL_ANSWERS) + list(SMOKE_ANSWERS)
-        found.append("modules.skills=" + ",".join(self.packs()))
-        return found
-
-    def packs(self) -> tuple[str, ...]:
-        return SKILL_PACKS + DOTNET_PACKS * ("dotnet" in self.adapters)
+        return stack_answers(self.adapters) + list(FORGE_ANSWERS) + list(TOOL_ANSWERS) + list(SMOKE_ANSWERS)
 
     def configure(self, title: str, *answers: str, kit: Path | None = None) -> bool:
         """Установка, как у владельца: ответы сценария в answers.json, затем ah init в терминале с ответом по
@@ -297,9 +288,6 @@ class Smoke:
         project = self.read_json(PROJECT)
         self.check(msg("smoke_apps_detected"), sorted(app["path"] for app in project["apps"])
                    == sorted(SMOKE_APP_PATHS[name] for name in self.adapters))
-        shipped = pack_skills(catalog())
-        self.check(msg("smoke_vendored_packs"), {name for pack in self.packs() for name in shipped[f"skills/{pack}"]}
-                   <= set(project["docs"]["vendoredSkills"]))
         broken = json.loads(json.dumps(project))
         broken["modules"]["forge"]["extensions"]["github"]["repo"] = ""
         self.write_json(PROJECT, broken)
@@ -588,6 +576,13 @@ class Smoke:
         self.expect(msg("smoke_push_blank"), push, -1, reason="trailing whitespace")
         run(["git", "reset", "-q", "--hard", "HEAD~2"], self.repo)
         attributes.unlink()
+        project = self.read_json(PROJECT)
+        project["docs"]["vendoredSkills"] = [*project["docs"].get("vendoredSkills", []), "smoke-vendored"]
+        self.write_json(PROJECT, project)
+        self.write(".agents/skills/smoke-vendored/SKILL.md", "# smoke\n\n \tкод поставщика\n")
+        self.commit("chore: поставка скилла с пробелом перед табуляцией")
+        self.expect(msg("smoke_push_vendored"), push)
+        run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
 
     def unquoted_paths(self) -> None:
         """Измененный файл с кириллицей в имени гейты получают именем, а не восьмеричными кодами в кавычках.
@@ -995,12 +990,12 @@ class Smoke:
         self.check(msg("smoke_gitlab_runners"), 'tags: ["docker"]' in self.read(".gitlab/ci/review-round.yml")
                    and "tags: []" in self.read(GITLAB_CI))
         self.check(msg("smoke_stand_servers"), self.agent_mcp("production", url=SMOKE_STAND_URL))
-        self.check(msg("smoke_mcp_servers"), self.agent_mcp("context7", url=SMOKE_MCP_URL))
         self.check(msg("smoke_lsp_absent"), not self.agent_mcp("lsp", every=False)
                    and "lsp" not in self.read_json(".mcp.json").get("mcpServers", {})
                    and not (self.repo / LSP_CONFIG).exists())
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
+        self.server_handover()
         self.gitlab_workflow()
         link = [sys.executable, ".harness/scripts/check/check-pr-issue-link.py"]
         branch = {"PR_BRANCH": "feat/PROJ-12-login", "PR_NUMBER": ""}
@@ -1021,6 +1016,52 @@ class Smoke:
         plan = run([sys.executable, ".harness/scripts/pipeline/pipeline-run.py", "plan", "release"], self.repo)
         self.check(msg("smoke_gitlab_release_plan"), plan.returncode == 0 and ".gitlab/ci/harness.yml" in plan.stdout
                    and ".gitlab/ci/release.yml" in plan.stdout and ".github/" not in plan.stdout)
+
+    def server_handover(self) -> None:
+        """Сервер снятого модуля mcp, который прежняя версия писала в конфиги агентов через свой запускатель: apply
+        оставляет его проекту прямой командой, Claude Code по-прежнему включает его, вывод его называет, а повтор
+        apply не называет снова."""
+        from installer.render import script_launcher
+        launcher = ".harness/provisioning/scripts/mcp-launch.mjs"
+        words = ["ensure-docker-mcp.sh", "--wait", "240", "--", "docker", "mcp", "gateway", "run"]
+        node = ["--input-type=module", "-e", script_launcher(launcher), "--", *words]
+        lock = self.read_json(LOCK)
+        for path in (".mcp.json", ".cursor/mcp.json", ".codex/config.toml"):
+            lock["files"].get(path, {}).pop("servers", None)
+        config = self.read_json(".mcp.json")
+        config["mcpServers"]["docker"] = {"command": "node", "args": node, "timeout": 300000}
+        self.write_json(".mcp.json", config)
+        settings = self.read_json(".claude/settings.json")
+        settings["enabledMcpjsonServers"].append("docker")
+        self.write_json(".claude/settings.json", settings)
+        lock["files"][".claude/settings.json"]["lists"]["/enabledMcpjsonServers"].append("docker")
+        if (self.repo / ".cursor/mcp.json").is_file():
+            cursor = self.read_json(".cursor/mcp.json")
+            cursor["mcpServers"]["docker"] = {"command": "node", "args": ["${workspaceFolder}/" + launcher, *words]}
+            self.write_json(".cursor/mcp.json", cursor)
+        codex = (self.repo / ".codex/config.toml").is_file()
+        if codex:
+            end = "# harness:end core"
+            table = f"[mcp_servers.docker]\ncommand = \"node\"\nargs = {json.dumps(node)}\nstartup_timeout_sec = 300\n\n"
+            self.write(".codex/config.toml", self.read(".codex/config.toml").replace(end, table + end, 1))
+        self.write_json(LOCK, lock)
+        done = run(self.apply(), self.repo)
+        plain = {"command": "docker", "args": ["mcp", "gateway", "run"]}
+        servers = [self.read_json(".mcp.json")["mcpServers"]["docker"]]
+        if (self.repo / ".cursor/mcp.json").is_file():
+            servers.append(self.read_json(".cursor/mcp.json")["mcpServers"]["docker"])
+        if codex:
+            text = self.read(".codex/config.toml")
+            servers.append(tomllib.loads(text)["mcp_servers"]["docker"])
+            codex = text.index("# project:begin") < text.index("[mcp_servers.docker]") < text.index("# project:end") \
+                and self.expect(msg("smoke_server_handover_verify"), self.harness("verify", "--no-gates"))
+        again = run(self.apply(), self.repo)
+        self.check(msg("smoke_server_handover"), done.returncode == 0 and all(
+            {key: server.get(key) for key in plain} == plain for server in servers)
+            and "docker" in self.read_json(".claude/settings.json")["enabledMcpjsonServers"]
+            and ".mcp.json: docker" in done.stdout and codex is not False
+            and again.returncode == 0 and ".mcp.json: docker" not in again.stdout)
+        self.restore()
 
     def gitlab_plain(self) -> None:
         """GitLab без ревью и агента в CI: задания событий и workflow комплекта не ставятся, блок комплекта не несет
@@ -1262,6 +1303,47 @@ class Smoke:
         self.expect(msg("smoke_upgrade_current"), self.installer(newer) + ["upgrade", "--target", str(self.repo),
                                                                           "--new-archive", str(self.archive_of(newer)), "--no-pr"],
                     reason=kit_msg("upgrade_current", version, "\0").split("\0")[0])
+
+    def handover(self) -> None:
+        """Каталог скилла, который прежняя версия ставила, а новая передала проекту записью released с "/": обновление
+        оставляет файлы, ставит их в индекс, называет каталог в выводе и вписывает имя в docs.vendoredSkills. Затем
+        конфиги агентов прежней версии, которые новая не ставит (нет стека и стендов): сервер снятого модуля mcp
+        остается проекту, сервер комплекта снимается."""
+        folder, skill = ".agents/skills/smoke-pack/", ".agents/skills/smoke-pack/SKILL.md"
+        older = variant(self.kit, self.work / "handover-older", following(self.kit), lambda text: text)
+        (older / "payload" / skill).parent.mkdir(parents=True)
+        (older / "payload" / skill).write_text("---\nname: smoke-pack\ndescription: smoke\n---\n\n# smoke\n", encoding="utf-8")
+        newer = variant(self.kit, self.work / "handover-newer", following(older), lambda text: text)
+        for kit, edit in ((older, lambda shipped: shipped["files"].update({skill: {"module": "core", "role": "managed"}})),
+                          (newer, lambda shipped: shipped["released"].append(folder))):
+            shipped = json.loads((kit / "kit.json").read_text(encoding="utf-8"))
+            edit(shipped)
+            (kit / "kit.json").write_text(json_text(shipped), encoding="utf-8", newline="\n")
+        self.bootstrap()
+        if not self.configure(msg("smoke_configure"), *self.answers(), kit=older):
+            return
+        self.commit("chore: установка комплекта")
+        placed = (self.repo / skill).is_file() and self.clean()
+        done = self.init(newer)
+        handed = f"{kit_msg('state_released'):<14} {folder}"
+        self.check(msg("smoke_handover"), placed and done.code == 0 and handed in done.output
+                   and f"A  {skill}" in run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
+                   and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"])
+        self.commit("chore: обновление комплекта")
+        context7 = {"type": "http", "url": "https://mcp.context7.com/mcp"}
+        self.write_json(".mcp.json", {"mcpServers": {"lsp": {"command": "node", "args": []}, "context7": context7}})
+        self.write(".codex/config.toml", "# harness:begin core\n[mcp_servers.context7]\nurl = \"https://mcp.context7.com/mcp\"\n"
+                   "# harness:end core\n")
+        lock = self.read_json(LOCK)
+        lock["files"][".mcp.json"] = {"role": "json", "module": "stack/dotnet", "lists": {}}
+        lock["files"][".codex/config.toml"] = {"role": "block", "block": "core", "module": "stack/dotnet", "sha256": "0", "created": True}
+        self.write_json(LOCK, lock)
+        kept = run(self.apply(newer), self.repo)
+        codex = tomllib.loads(self.read(".codex/config.toml")) if (self.repo / ".codex/config.toml").is_file() else {}
+        self.check(msg("smoke_server_kept"), kept.returncode == 0 and self.read_json(".mcp.json") == {"mcpServers": {"context7": context7}}
+                   and codex.get("mcp_servers", {}).get("context7", {}).get("url") == context7["url"]
+                   and "harness:begin" not in self.read(".codex/config.toml") and ".mcp.json: context7" in kept.stdout
+                   and ".codex/config.toml: context7" in kept.stdout)
 
     def committed(self) -> None:
         """Установка по коммиту без выпуска: lock закрепляет коммит репозитория комплекта, загрузчик собирает
@@ -1583,6 +1665,8 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         terminal.prompted()
         pinned = Smoke(kit_folder, [], root / "commit")
         pinned.committed()
+        handover = Smoke(kit_folder, [], root / "handover")
+        handover.handover()
         offline = Smoke(kit_folder, [], root / "no-ci")
         offline.without_ci()
         roles = Smoke(kit_folder, [], root / "roles")
@@ -1601,6 +1685,6 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for shape, adapter, absent in (("backend", "dotnet", NODE_FILES), ("frontend", "node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [adapter], root / shape))
             sides[-1].sided(shape, absent)
-        return [problem for each in (scenario, locked, initialized, bare, script, terminal, pinned, offline, roles, steps, packed, hosted, plain, unchecked, *sides) for problem in each.problems]
+        return [problem for each in (scenario, locked, initialized, bare, script, terminal, pinned, handover, offline, roles, steps, packed, hosted, plain, unchecked, *sides) for problem in each.problems]
 
 

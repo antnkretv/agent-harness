@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Окружение сессии агента: общий тулчейн, затем расширение проекта agents.envScript.
-#   session-env.sh --export                      напечатать команды export
-#   session-env.sh --exec <команда> [аргументы]  запустить команду в этом окружении
+#   session-env.sh --export  напечатать команды export
 #
-# Отказ расширения называется в stderr: --export печатает общий тулчейн и дает код 1,
-# --exec запускает команду с общим тулчейном.
+# Отказ расширения называется в stderr: --export печатает общий тулчейн и дает код 1.
 set -uo pipefail
 
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,7 +17,6 @@ mode="${1:-}"
 case "$mode" in
   -h|--help) print_header_help "$0"; exit 0 ;;
   --export) [ $# -eq 1 ] || reject_arg "$2" ;;
-  --exec) [ $# -gt 1 ] || usage_die @session_env_no_command ;;
   *) reject_arg "$mode" ;;
 esac
 
@@ -34,12 +31,6 @@ if [ -n "$extension" ] && ! extra="$(bash "$ROOT/$extension" --export)"; then
   extra=""
   status=1
 fi
-eval "$extra"
-
-if [ "$mode" = --export ]; then
-  printf '%s\n' "$base"
-  [ -z "$extra" ] || printf '%s\n' "$extra"
-  exit "$status"
-fi
-shift
-exec "$@"
+printf '%s\n' "$base"
+[ -z "$extra" ] || printf '%s\n' "$extra"
+exit "$status"

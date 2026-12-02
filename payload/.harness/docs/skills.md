@@ -31,51 +31,8 @@
 `speckit-taskstoissues` исключен из поставки.
 При обновлении не восстанавливать скилл и его запись в манифесте интеграции.
 
-Вендорные скиллы стека и инструментов (документация платформы, наблюдаемость, диаграммы) комплект ставит необязательными пакетами модуля `skills`: пакет выбирается при настройке harness, его разделы ниже. Скилл вне пакетов проект подключает сам: каталог копией поставки в `.agents/skills/<имя>/`, строка в раздел "Подключенные поставки" [индекса проекта](../../.agents/skills/README.md) (раздела нет - проект заводит его с первой такой поставкой) и имя в `docs.vendoredSkills` манифеста - тогда гейты не требуют от них правил проекта.
-{{#if module:skills/aspire}}
-### Aspire
+Скилл чужой поставки проект подключает сам: каталог копией поставки в `.agents/skills/<имя>/`, строка в раздел "Подключенные поставки" [индекса проекта](../../.agents/skills/README.md) (раздела нет - проект заводит его с первой такой поставкой) и имя в `docs.vendoredSkills` манифеста - тогда гейты не требуют от них правил проекта.
 
-Поставка - каталоги `skills/*` в microsoft/aspire-skills без `evals`, лицензия MIT.
-
-| Скилл | Когда опираться |
-| --- | --- |
-| [aspire](../../.agents/skills/aspire/SKILL.md) | **Роутер** Aspire: детект AppHost => нужный подскилл |
-| [aspire-init](../../.agents/skills/aspire-init/SKILL.md) | Первый Aspire в репо без AppHost (`aspire init` / `new`) |
-| [aspireify](../../.agents/skills/aspireify/SKILL.md) | Проводка ресурсов в существующий AppHost после init |
-| [aspire-orchestration](../../.agents/skills/aspire-orchestration/SKILL.md) | `aspire start/stop/wait`, file locks, порты, hot reload |
-| [aspire-deployment](../../.agents/skills/aspire-deployment/SKILL.md) | Publish / deploy / destroy (Compose, K8s, Azure, AWS) |
-| [aspire-monitoring](../../.agents/skills/aspire-monitoring/SKILL.md) | Локальные логи / otel / `describe` / dashboard |
-{{/if}}{{#if module:skills/grafana}}
-### Наблюдаемость
-
-Поставка - `skills/grafana-core` и `skills/grafana-lgtm` в grafana/skills, лицензия Apache-2.0.
-
-| Скилл | Когда опираться |
-| --- | --- |
-| [opentelemetry](../../.agents/skills/opentelemetry/SKILL.md) | Инструментирование сервиса, экспорт метрик / логов / трасс по OTLP |
-| [prometheus](../../.agents/skills/prometheus/SKILL.md) - [promql](../../.agents/skills/promql/SKILL.md) | Метрики и запросы PromQL: rate, гистограммы, кардинальность |
-| [loki](../../.agents/skills/loki/SKILL.md) | Логи и LogQL |
-| [tempo](../../.agents/skills/tempo/SKILL.md) | Трассы и TraceQL |
-| [grafana-oss](../../.agents/skills/grafana-oss/SKILL.md) - [dashboarding](../../.agents/skills/dashboarding/SKILL.md) | Настройка Grafana OSS, провижининг источников и дашбордов |
-| [alerting-irm](../../.agents/skills/alerting-irm/SKILL.md) | Алерты, маршрутизация уведомлений, дежурства, SLO |
-{{/if}}{{#if module:skills/dotnet-docs}}
-### Документация .NET
-
-Поставка: `microsoft-docs` - `skills/microsoft-docs` в github/awesome-copilot, `dotnet-inspect` - `skills/dotnet-inspect` в richlander/dotnet-inspect; лицензия обоих - MIT.
-
-| Скилл | Когда опираться |
-| --- | --- |
-| [microsoft-docs](../../.agents/skills/microsoft-docs/SKILL.md) | Актуальная документация .NET / Aspire / Azure / Agent Framework |
-| [dotnet-inspect](../../.agents/skills/dotnet-inspect/SKILL.md) | Поверхность .NET API в NuGet / diff версий пакетов |
-{{/if}}{{#if module:skills/drawio}}
-### Диаграммы draw.io
-
-Поставка - `skills/drawio-skill` в Agents365-ai/drawio-skill, лицензия MIT (`LICENSE` в каталоге скилла; индекс фигур - Apache-2.0, `data/SHAPE-INDEX-NOTICE.md`). Из фронтматтера снят `allowed-tools`: права агента задают его настройки, а не скилл.
-
-| Скилл | Когда опираться |
-| --- | --- |
-| [drawio-skill](../../.agents/skills/drawio-skill/SKILL.md) | Редактируемые диаграммы `.drawio`: C4, BPMN, UML, ERD, импорт из кода и IaC, сверка и ревью диаграмм |
-{{/if}}
 ## Скиллы методологии
 
 ### Методология
