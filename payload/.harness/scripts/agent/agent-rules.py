@@ -153,14 +153,16 @@ def heading(body: str, fallback: str) -> str:
 
 
 class Plan:
-    def __init__(self, files: list[str], owned: set[str]) -> None:
+    def __init__(self, files: list[str], owned: set[str], layer: set[str]) -> None:
         self.files = files
         self.owned = owned
+        self.layer = layer
         self.moves: dict[str, str] = {}
         self.folders: dict[str, str] = {}
         self.removed: list[str] = []
         self.problems: list[str] = []
-        self.taken = {path for path in own_tree(agent_links.RULES) if path.endswith(".md")}
+        self.taken = {path for path in own_tree(agent_links.RULES) + sorted(layer)
+                      if path.startswith(agent_links.RULES + "/") and path.endswith(".md")}
 
     def place_rule(self, path: str, root: str) -> None:
         folder, name = posixpath.split(path)
@@ -196,7 +198,8 @@ class Plan:
                     self.removed.append(source)
                     continue
                 target = f"{agent_links.SKILLS}/{name}"
-                if os.path.exists(os.path.join(ROOT, target)) or target in self.folders.values():
+                if (os.path.exists(os.path.join(ROOT, target)) or target in self.folders.values()
+                        or any(path.startswith(target + "/") for path in self.layer)):
                     self.problems.append(msg("agent_rules_skill_taken", source, target))
                     continue
                 self.folders[source] = target
@@ -428,9 +431,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="напечатать план и ничего не писать")
     parser.add_argument("--root", help="корень проекта, если скрипт лежит вне него")
+    parser.add_argument("--layer", action="store_true", help="пути слоя, который поставит установка, построчно из stdin: они заняты")
     args = parser.parse_args()
     files = listed()
-    plan = Plan(files, kit_owned())
+    plan = Plan(files, kit_owned(), set(sys.stdin.read().splitlines()) if args.layer else set())
     plan.rules()
     plan.skills()
     for problem in plan.problems:
