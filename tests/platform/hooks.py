@@ -123,7 +123,7 @@ def run_python(path: str, payload: str, *args: str, root: Path = ROOT,
 
 
 def find_shell() -> str | None:
-    sys.path.insert(0, str(ROOT / ".harness" / "lib"))
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
     from executables import bash as find_bash
 
     return shutil.which(find_bash())
@@ -227,7 +227,7 @@ def check_close_gate() -> None:
 
 def check_merge_gate() -> None:
     """Способ мержа по направлению: отказ на неверный способ у инструмента площадки и gh pr merge в каждом направлении."""
-    sys.path.insert(0, str(ROOT / ".harness" / "scripts"))
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
     import script_paths  # noqa: F401
     import merge_policy
 
@@ -271,7 +271,7 @@ def check_findings_gate() -> None:
     shared = SHARED_LINT
     if not (ROOT / shared).exists():
         return
-    findings = read_json(ROOT / ".harness" / "methodology.json").get("policies", {}).get("findings", {})
+    findings = read_json(ROOT / ".harness" / "kit" / "methodology.json").get("policies", {}).get("findings", {})
     waiver = findings.get("waiver", "")
     phrase = "отдельной задачей"
     if not waiver or phrase not in findings.get("defer", []):
@@ -301,7 +301,7 @@ def check_findings_gate() -> None:
     expect_silent(shared, payload(announced, tools.prefix + tools.documents[0]))
 
     # Вердикт круга пишет ревьюер: отказ от совета его словами автору не переписать.
-    methodology = read_json(ROOT / ".harness" / "methodology.json")
+    methodology = read_json(ROOT / ".harness" / "kit" / "methodology.json")
     review = methodology.get("processes", {}).get("review", {})
     signature = (methodology.get("policies", {}).get("authorship", {}).get("signatures") or [""])[0]
     mark = (review.get("fallback") or {}).get("mark", "")
@@ -343,7 +343,7 @@ def shape(text: str, placeholder: re.Pattern[str]) -> re.Pattern[str]:
 
 def registry(path: str, key: str) -> re.Pattern[str]:
     """Сообщение реестра как шаблон: отказ сверяется с ключом."""
-    sys.path.insert(0, str(ROOT / ".harness" / "lib"))
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
     from platform_messages import load
 
     template = load(str(ROOT / path)).get(key)
@@ -354,7 +354,7 @@ def registry(path: str, key: str) -> re.Pattern[str]:
 
 def instruction(name: str) -> re.Pattern[str]:
     """Промпт как шаблон: отказ сверяется с файлом промпта, подстановка - в форме движка text_templates."""
-    sys.path.insert(0, str(ROOT / ".harness" / "scripts"))
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
     import script_paths  # noqa: F401
     import text_templates
 
@@ -447,7 +447,7 @@ def check_session_gate() -> None:
 
         # Условия входа задает сообщение человека, которое начинается с вызова скилла: остальное их не меняет.
         asked = "probe-entry-session"
-        call = "/" + Path(read_json(repo / ".harness" / "methodology.json")["processes"]["develop"]["doc"]).parent.name
+        call = "/" + Path(read_json(repo / ".harness" / "kit" / "methodology.json")["processes"]["develop"]["doc"]).parent.name
         flags = " --base probe-base --review local --rounds 1 --merge agent"
 
         def conditions() -> str:
@@ -479,7 +479,7 @@ def check_session_gate() -> None:
         hook("prompt", {"session_id": ended, "prompt": inherited + " task"})
         hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}})
         tool("pipeline-run.py", "next", "change", "--session", ended)
-        sys.path.insert(0, str(repo / ".harness" / "lib"))
+        sys.path.insert(0, str(repo / ".harness" / "kit" / "lib"))
         from agent_hook import session_file
         tombstone = session_file(repo, ended)
         tombstone.write_text(json.dumps({**read_json(tombstone), "done": "probe"}), encoding="utf-8")
@@ -582,7 +582,7 @@ def check_session_gate() -> None:
             fail("session gate must lead to the step once the background gates have finished")
 
         fault = registry(".harness/kit/messages.env", "gate_fault")
-        engine = repo / ".harness" / "scripts" / "pipeline" / "pipeline_next.py"
+        engine = repo / ".harness" / "kit" / "scripts" / "pipeline" / "pipeline_next.py"
         working = engine.read_text(encoding="utf-8")
 
         # Падает только оценка шага на остановке: успешная правка не возвращает уже показанную ошибку.
@@ -617,7 +617,7 @@ def check_hook_faults() -> None:
     """Сбой внутри проверки - объясненный отказ, а не трассировка с пропуском инструмента."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         repo = platform_copy(work)
-        (repo / ".harness" / "scripts" / "agent" / "permission_policy.py").write_text(
+        (repo / ".harness" / "kit" / "scripts" / "agent" / "permission_policy.py").write_text(
             "raise KeyError('probe-fault')\n", encoding="utf-8")
         shell = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}})
         code, stdout, stderr = run_python(".harness/kit/hooks/agent-deny.py", shell, "claude", root=repo)
@@ -629,7 +629,7 @@ def check_hook_faults() -> None:
         if not (ROOT / SHARED_LINT).exists():
             return
         tools = load_shared(SHARED_LINT).forge.tools
-        (repo / ".harness" / "lib" / "authorship.py").write_text(
+        (repo / ".harness" / "kit" / "lib" / "authorship.py").write_text(
             "def signatures():\n    raise RuntimeError('probe-fault')\n\n\ndef signed(*_):\n    return True\n",
             encoding="utf-8")
         comment = json.dumps({"tool_name": tools.prefix + tools.comments[0], "tool_input": {"body": "Проба сбоя."}})
@@ -662,9 +662,9 @@ def load_loader(root: Path):
     ah = load_file("harness_loader_probe", ROOT / ".harness" / "ah.py")
     entry = load_file("harness_dispatch_probe", ROOT / DISPATCH)
     ah.ROOT, ah.CACHE = root, root / "cache"
-    entry.ROOT, entry.HOOKS, entry.loader = root, root / ".harness" / "hooks", lambda: ah
-    (root / ".harness" / "hooks").mkdir(parents=True, exist_ok=True)
-    (root / ".harness" / "hooks" / "probe.py").write_text("", encoding="utf-8")
+    entry.ROOT, entry.HOOKS, entry.loader = root, root / ".harness" / "kit" / "hooks", lambda: ah
+    (root / ".harness" / "kit" / "hooks").mkdir(parents=True, exist_ok=True)
+    (root / ".harness" / "kit" / "hooks" / "probe.py").write_text("", encoding="utf-8")
     (root / ".harness" / "state").mkdir(parents=True, exist_ok=True)
     return ah, entry
 
@@ -823,7 +823,7 @@ def pipeline_modes() -> None:
         root = Path(work).resolve()
         ah, entry = load_loader(root)
         (root / ".git").mkdir()
-        (root / ".harness" / "methodology.json").write_text(json.dumps(
+        (root / ".harness" / "kit" / "methodology.json").write_text(json.dumps(
             {"processes": {"develop": {"doc": ".agents/skills/ah-issue-dev/SKILL.md"}}}), encoding="utf-8")
         lock = root / ".harness" / "state" / "lock.json"
         lock.write_text(json.dumps({"kit": {"name": "agent-harness", "tree": "0" * 64,
@@ -889,7 +889,7 @@ def pipeline_modes() -> None:
                 fail(f"{agent}: session start must warn and go on when the layer cannot be placed: {code!r} {stdout!r} {stderr!r}")
 
         lock.write_text(json.dumps({"kit": {"name": "agent-harness"}}), encoding="utf-8")
-        (root / ".harness" / "hooks" / "probe.py").write_text(
+        (root / ".harness" / "kit" / "hooks" / "probe.py").write_text(
             "import sys\nprint(sys.stdin.read())\n", encoding="utf-8")
         code, stdout, _ = loader_call(entry, "probe", "claude", payload={"session_id": led, "probe": "passed"})
         if code != 0 or json.loads(stdout).get("probe") != "passed":
@@ -904,7 +904,7 @@ def check_session_start() -> None:
         return
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         project = Path(work).resolve() / "project"
-        scripts = project / ".harness" / "provisioning" / "scripts"
+        scripts = project / ".harness" / "kit" / "provisioning" / "scripts"
         scripts.mkdir(parents=True)
         if run(["git", "init", "-q", str(project)], env=probe_env()).returncode != 0:
             fail("session start probe repository was not created")
@@ -1011,12 +1011,12 @@ def check_shell_adapters() -> None:
 
 def check_powershell_hook() -> None:
     powershell = shutil.which("pwsh")
-    if not (ROOT / ".harness" / "hooks" / "code-cleanup.ps1").exists():
+    if not (ROOT / ".harness" / "kit" / "hooks" / "code-cleanup.ps1").exists():
         return
     if not powershell:
         print("SKIP PowerShell hook syntax: PowerShell is unavailable")
         return
-    script = str(ROOT / ".harness" / "hooks" / "code-cleanup.ps1").replace("'", "''")
+    script = str(ROOT / ".harness" / "kit" / "hooks" / "code-cleanup.ps1").replace("'", "''")
     command = f"$errors=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('{script}', [ref]$null, [ref]$errors); if ($errors) {{ exit 1 }}"
     result = run([powershell, "-NoProfile", "-Command", command])
     if result.returncode != 0:

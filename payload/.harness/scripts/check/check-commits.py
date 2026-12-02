@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import BASE_BRANCH, ROOT, base_ref, bash, git, msg, run_strict  # noqa: E402
 
-CHECK = os.path.join(ROOT, ".harness", "scripts", "check", "commit-format.sh")
+CHECK = os.path.join(ROOT, ".harness", "kit", "scripts", "check", "commit-format.sh")
 EXEMPT = 3
 
 

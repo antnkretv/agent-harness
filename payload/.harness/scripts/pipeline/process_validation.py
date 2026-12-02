@@ -16,7 +16,7 @@ from agent_provider import KINDS
 from process_config import METHODOLOGY, RUNNER_KINDS, agent_prompts, fallback, passes, phrase, phrases, pass_values, process_entries, prompt_text, tools
 from text_templates import fill
 
-MANIFEST = os.path.join(ROOT, ".harness", "pipelines.json")
+MANIFEST = os.path.join(ROOT, ".harness", "kit", "pipelines.json")
 PIPELINES = "pipelines.json"
 
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")

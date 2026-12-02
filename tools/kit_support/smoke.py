@@ -14,7 +14,7 @@ from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, CONFIG, GUIDES, LOCK, METHODOLOGY, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
-from installer.resources import payload_module, source_of, unpack
+from installer.resources import kit_path, payload_module, source_of, unpack
 from installer.lock_install import archive_build, git_file, loader
 from installer.verify import run_gate
 
@@ -553,7 +553,7 @@ class Smoke:
         Проба включает экранирование явно: глобальная настройка сопровождающего его могла выключить."""
         self.write("docs/кириллица.md", "# Кириллица\n")
         self.commit("docs: путь с кириллицей")
-        probe = ("import sys; sys.path.insert(0, '.harness/scripts'); import script_paths, ci_common; "
+        probe = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import script_paths, ci_common; "
                  f"print(*ci_common.changed_files('{self.base}', False), sep='\\n')")
         quoted = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.quotepath", "GIT_CONFIG_VALUE_0": "true"}
         done = run([sys.executable, "-c", probe], self.repo, quoted)
@@ -944,7 +944,7 @@ class Smoke:
         project["modules"]["ci-check"] = {"off": kit_msg("off_inapplicable", "forge")}
         self.write_json(PROJECT, project)
         if self.expect(msg("smoke_no_ci_configure"), self.apply()):
-            self.check(msg("smoke_notify_absent"), not (self.repo / ".harness/notify").exists())
+            self.check(msg("smoke_notify_absent"), not (self.repo / ".harness/kit/notify").exists())
             self.commit("chore: установка комплекта")
             self.expect(msg("smoke_no_ci_verify"), self.harness("verify"))
 
@@ -1102,7 +1102,7 @@ class Smoke:
         self.expect(msg("smoke_lock_branch"), ["git", "switch", "-q", "newer"])
         self.check(msg("smoke_lock_versions"), older and self.read(EDITED).endswith("smoke-kit-line\n") and self.linked()
                    and self.clean())
-        read = run([sys.executable, "-c", "import sys; sys.path.insert(0, '.harness/scripts'); import ci_common; "
+        read = run([sys.executable, "-c", "import sys; sys.path.insert(0, '.harness/kit/scripts'); import ci_common; "
                     f"sys.stdout.write(ci_common.base_read('develop', {EDITED!r}).decode())"], self.repo)
         self.check(msg("smoke_base_reader"), read.returncode == 0 and bool(read.stdout)
                    and "smoke-kit-line" not in read.stdout)
@@ -1315,12 +1315,12 @@ class Smoke:
         self.commit("chore: установка комплекта")
         if self.answered(msg("smoke_init_again"), self.init()):
             self.check(msg("smoke_init_idempotent"), self.clean())
-        state, installed = self.read_json(ANSWERS), self.read_json(INSTALLED_CATALOG)
+        state, installed = self.read_json(ANSWERS), self.read_json(kit_path(INSTALLED_CATALOG))
         for name in ("check-text", "test-usefulness"):
             state["answers"].pop(f"modules.{name}", None)
             installed["modules"].pop(name, None)
         self.write_json(ANSWERS, state)
-        self.write_json(INSTALLED_CATALOG, installed)
+        self.write_json(kit_path(INSTALLED_CATALOG), installed)
         if self.answered(msg("smoke_init_checks_kept"), self.init()):
             modules = self.read_json(PROJECT)["modules"]
             self.check(msg("smoke_init_checks_kept"), sorted(modules.get("check-text", {}).get("extensions", {}))

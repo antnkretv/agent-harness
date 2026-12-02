@@ -162,6 +162,10 @@ def kit_path(path: str) -> str:
     return f"{KIT_LINK}/{kit_place(path)}"
 
 
+def visible_path(path: str) -> str:
+    return kit_path(path) if any(path.startswith(prefix) for prefix, _ in KIT_PLACES) else path
+
+
 GITHOOKS = ".harness/kit/githooks"
 
 

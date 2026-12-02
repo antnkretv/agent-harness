@@ -12,6 +12,9 @@ _CACHE: dict[str, dict] = {}
 
 
 def project_root() -> str:
+    layer = os.path.normpath(os.path.join(KIT, "..", ".."))
+    if os.path.basename(KIT) == "kit" and os.path.basename(os.path.dirname(KIT)) == ".harness":
+        return layer
     folder = os.path.abspath(os.getcwd())
     while True:
         if os.path.exists(os.path.join(folder, ".git")):
@@ -21,7 +24,7 @@ def project_root() -> str:
             break
         folder = parent
     given = os.environ.get("AGENT_PROJECT_DIR")
-    return os.path.abspath(given) if given else os.path.normpath(os.path.join(KIT, "..", ".."))
+    return os.path.abspath(given) if given else layer
 
 
 _ROOT = project_root()

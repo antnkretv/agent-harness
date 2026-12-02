@@ -39,7 +39,7 @@ from .resources import (
     GITHOOKS,
     kit_path,
     link_of,
-    source_of,
+    visible_path,
     read_lock,
     repository,
     say,
@@ -504,7 +504,7 @@ def verify(args: argparse.Namespace) -> int:
     if HARNESS_FILES not in off:
         findings += edited(root, kit, catalog, project, lock)
     findings += project_files(root, kit, catalog, project, lock)
-    absent = frozenset(kit_path(path) for path in lock.get("absent", []) if source_of(kit_path(path)) == path)
+    absent = frozenset(visible_path(path) for path in lock.get("absent", []))
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:

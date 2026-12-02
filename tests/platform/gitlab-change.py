@@ -22,7 +22,7 @@ for _stream in (sys.stdout, sys.stderr):
 _root = Path(__file__).resolve().parents[2]
 if not (_root / ".harness").is_dir():
     _root = _root.parent
-LIB = _root / ".harness" / "lib"
+LIB = _root / ".harness" / "kit" / "lib"
 if not (LIB / "gitlab_adapter.py").is_file():
     print("gitlab-change: SKIP - адаптер GitLab не установлен")
     sys.exit(0)

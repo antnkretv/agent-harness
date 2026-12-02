@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 
 harness_project_root() {
-  local dir="$PWD"
+  local dir lib
+  lib="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null && pwd -L)" || lib=""
+  case "$lib" in
+    */.harness/kit/lib) printf '%s\n' "${lib%/.harness/kit/lib}"; return 0 ;;
+  esac
+  dir="$PWD"
   while :; do
     if [ -e "$dir/.git" ]; then printf '%s\n' "$dir"; return 0; fi
     [ -n "$dir" ] && [ "$dir" != / ] || break

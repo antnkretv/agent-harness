@@ -10,7 +10,7 @@ import script_paths  # noqa: E402,F401
 from ci_common import ROOT, forge, module_paths, msg, release_branches, secrets, setting  # noqa: E402
 from manifest import secrets_use  # noqa: E402
 
-METHODOLOGY = os.path.join(ROOT, ".harness", "methodology.json")
+METHODOLOGY = os.path.join(ROOT, ".harness", "kit", "methodology.json")
 EVENT_READERS = {"review", "issue-agent"}
 
 

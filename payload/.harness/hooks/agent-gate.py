@@ -72,7 +72,7 @@ def fault(event: str, edit: bool, state: Path, error: Exception) -> str:
 
 
 def lead(agent: str, event: str, payload: dict, session: str, tool: dict, starting: bool) -> str:
-    sys.path[:0] = [str(ROOT / ".harness" / "scripts")]
+    sys.path[:0] = [str(ROOT / ".harness" / "kit" / "scripts")]
     import script_paths  # noqa: F401
     import pipeline_next as pipeline
 

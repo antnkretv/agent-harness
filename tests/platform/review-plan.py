@@ -32,7 +32,7 @@ for _path in (".harness/project/manifest.json", ".harness/kit/methodology.json",
     if not (_root / _path).is_file():
         raise SystemExit(f"Installed harness file is missing: {_root / _path}")
 ROOT = str(_root)
-runpy.run_path(os.path.join(ROOT, ".harness", "scripts", "script_paths.py"))
+runpy.run_path(os.path.join(ROOT, ".harness", "kit", "scripts", "script_paths.py"))
 from ci_common import get
 import review_policy as plan
 import review_verdict as verdict
