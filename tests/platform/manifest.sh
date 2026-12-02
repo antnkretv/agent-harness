@@ -53,7 +53,7 @@ live_apps="$(live '" ".join(a["id"] for a in data["apps"])')"
 live_apps="${live_apps:-ЗАПАСНОЕ}"
 live_name="$(live 'data["project"]["name"]')"
 live_prefixes="$(live '" ".join(data["docs"]["machineTextPrefixes"])')"
-live_passes="$(live '" ".join(step["id"] for step in data["processes"]["review"]["steps"])' methodology.json)"
+live_passes="$(live '" ".join(step["id"] for step in data["processes"]["review"]["steps"])' kit/methodology.json)"
 
 echo "manifest.sh - манифест на месте:"
 eq "скаляр читается" "$live_name" "$(manifest_get '.project.name' 'ЗАПАСНОЕ')"

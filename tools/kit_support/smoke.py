@@ -471,7 +471,7 @@ class Smoke:
 
     def project_files(self) -> None:
         """Отслеживаемый файл не ссылается на установленный, а AGENTS.md подключает правила комплекта."""
-        self.write("docs/own.md", "# own\n\nГейты - [конвейер](../.harness/README.md).\n")
+        self.write("docs/own.md", "# own\n\nГейты - [конвейер](../.harness/kit/README.md).\n")
         self.expect(msg("smoke_installed_link"), self.harness("verify", "--no-gates"), -1, reason="docs/own.md:3")
         self.write("docs/own.md", "# own\n\nГейты - `.harness/kit/README.md`.\n")
         self.write("AGENTS.md", "# Agents\n")
@@ -481,14 +481,15 @@ class Smoke:
     def extensions(self) -> None:
         ignored = run(["git", "check-ignore", "-q", "--", SETTINGS], self.repo).returncode == 0
         self.check(msg("smoke_settings_ignored"), (self.repo / SETTINGS).is_file() and ignored
-                   and (self.repo / SETTINGS).read_text(encoding="utf-8") == self.read(SETTINGS_DEFAULTS))
-        defaults = self.read(SETTINGS_DEFAULTS)
+                   and (self.repo / SETTINGS).read_text(encoding="utf-8") == self.read(kit_path(SETTINGS_DEFAULTS)))
+        defaults = self.read(kit_path(SETTINGS_DEFAULTS))
         self.write(SETTINGS, "SMOKE_ENV=settings\nSMOKE_SETTINGS=settings\nSMOKE_DEFAULTS=\n")
-        self.write(SETTINGS_DEFAULTS, defaults + "SMOKE_SETTINGS=defaults\nSMOKE_DEFAULTS=defaults\n")
+        self.write(kit_path(SETTINGS_DEFAULTS), defaults + "SMOKE_SETTINGS=defaults\nSMOKE_DEFAULTS=defaults\n")
         probe = "import os; print(*(os.environ.get(name) for name in ('SMOKE_ENV', 'SMOKE_SETTINGS', 'SMOKE_DEFAULTS')))"
         done = run(["bash", ".harness/hooks/python.cmd", "-c", probe], self.repo, {"SMOKE_ENV": "env"})
         self.check(msg("smoke_settings_order"), done.stdout.split() == ["env", "settings", "defaults"])
         (self.repo / SETTINGS).write_text(defaults, encoding="utf-8", newline="\n")
+        self.write(kit_path(SETTINGS_DEFAULTS), defaults)
         check, release = self.read(".github/workflows/check.yml"), self.read(".github/workflows/release.yml")
         self.check(msg("smoke_ci_seeds"), "uses: ./.github/workflows/project-check.yml" in check
                    and "uses: ./.github/workflows/project-deploy.yml" in release

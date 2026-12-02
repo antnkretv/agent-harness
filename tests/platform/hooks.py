@@ -758,7 +758,7 @@ def check_loader() -> None:
             if "probe-access-denied" not in str(stop.code):
                 fail(f"loader must name the junction failure: {stop.code!r}")
 
-        link, old = root / ".harness" / "kit", root / "old"
+        link, old = root / "linked", root / "old"
         old.mkdir()
         link.symlink_to(old, target_is_directory=True)
 
