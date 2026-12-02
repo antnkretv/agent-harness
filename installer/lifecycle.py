@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import urllib.parse
@@ -61,31 +60,24 @@ def upgrade(args: argparse.Namespace) -> int:
         raise Refusal(msg("upgrade_unpinned", LOCK))
     kit = {**own_kit(), **{key: installed[key] for key in ("name", "repository") if installed.get(key)}}
     given = args.new_archive
-    if given:
-        archive = Path(given).resolve()
-    elif args.commit:
-        archive = committed(kit["repository"], args.commit)
-    else:
-        archive = released(kit, args.version or latest(kit["repository"]))
+    archive = Path(given).resolve() if given else released(kit, args.version or latest(kit["repository"]))
     try:
         return upgraded(args, root, installed, archive)
     finally:
-        if args.commit:
-            shutil.rmtree(archive.parent, ignore_errors=True)
-        elif not given:
+        if not given:
             archive.unlink(missing_ok=True)
 
 
 def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Path) -> int:
     sha, shipped, tree = archive_build(archive)
-    version = label(shipped)
+    version = shipped.get("version", "")
     work, branch, base = root, "", ""
     if not args.no_pr:
         base = args.base or load_json(root / PROJECT, msg("no_project", root / PROJECT)).get("git", {}).get("baseBranch", "develop")
         branch = "chore/" + re.sub(r"-+", "-", f"{UPGRADE_KEY}-{slug(version)}").strip("-")
         if git(root, "branch", "--show-current", check=False) == branch:
             installed = based(root, base) or installed
-    previous = label(installed)
+    previous = installed.get("version", "")
     if tree == installed.get("tree"):
         say("upgrade_current", previous, tree[:12])
         return 0
@@ -188,22 +180,6 @@ def released(kit: dict, version: str) -> Path:
         archive.unlink()
         raise Refusal(msg("upgrade_sha_mismatch", ah.release(pinned), published))
     return archive
-
-
-def label(kit: dict) -> str:
-    return f"{kit.get('version', '')}@{kit['commit'][:12]}" if kit.get("commit") else kit.get("version", "")
-
-
-def committed(repository: str, ref: str) -> Path:
-    ah = loader()
-    try:
-        source = ah.fetched(repository, ref)
-    except OSError as error:
-        raise Refusal(msg("upgrade_fetch_failed", ref, repository, error)) from None
-    try:
-        return ah.built(source, True)
-    finally:
-        shutil.rmtree(source, ignore_errors=True)
 
 
 def overwritten(work: Path) -> None:

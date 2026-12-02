@@ -35,7 +35,7 @@ from .lock_install import archive_build, place_files, record_path, recorded
 from .state import Installer
 from .verify import run_gate
 
-KIT_FIELDS = ("name", "version", "repository", "commit", "tree")
+KIT_FIELDS = ("name", "version", "repository", "tree")
 CHECK_ALL = ".harness/scripts/check/check-all.py"
 
 

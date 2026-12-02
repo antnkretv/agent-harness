@@ -1,0 +1,186 @@
+from __future__ import annotations
+
+from functools import lru_cache
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import re
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HOOKS = ROOT / ".harness" / "hooks"
+START = "session-start"
+RELEASE_SKILL = "release"
+PIPELINE_RUN = "pipeline-run.py"
+AGENT_RUN = "HARNESS_AGENT_RUN"
+EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
+SETTINGS = re.compile(r"\.harness[/\\\\]+settings\.env\b")
+MSG_usage = 'ah: после dispatch.py нужно имя хука из .harness/hooks'
+MSG_unknown = 'в .harness/hooks нет хука %s'
+MSG_refused = 'выполните python3 .harness/ah.py install: %s'
+MSG_runner = 'ah: хук %s не запущен: %s'
+MSG_unplaced = 'ah: слой комплекта не поставлен, сессия идет без него: %s'
+MSG_settings_read = 'Чтение .harness/settings.env закрыто агентам: файл держит токены и личные настройки человека. Нужную настройку назовите человеку, значение он задает сам.'
+MSG_no_git_dir = 'ah: в %s нет каталога .git'
+
+
+def git_dir(root: Path) -> Path:
+    folder = root / ".git"
+    if folder.is_file():
+        folder = root / folder.read_text(encoding="utf-8").partition(":")[2].strip()
+    if not folder.is_dir():
+        raise FileNotFoundError(MSG_no_git_dir % root)
+    return folder
+
+
+@lru_cache(maxsize=None)
+def harness_root(root: Path) -> Path:
+    folder = git_dir(root)
+    common = folder / "commondir"
+    if common.is_file():
+        folder = folder / common.read_text(encoding="utf-8").strip()
+    return folder.resolve() / "harness"
+
+
+def sessions_dir(root: Path) -> Path:
+    return harness_root(root) / "sessions"
+
+
+def session_file(root: Path, session: str) -> Path:
+    name = hashlib.sha256(json.dumps(session, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return sessions_dir(root) / (name[:32] + ".json")
+
+
+def skill_call(prompt: str, root: Path) -> "re.Match | None":
+    try:
+        doc = json.loads((root / ".harness" / "methodology.json").read_text(encoding="utf-8"))["processes"]["develop"]["doc"]
+    except (OSError, ValueError, LookupError, TypeError):
+        return None
+    names = "|".join(re.escape(name) for name in (Path(str(doc)).parent.name, RELEASE_SKILL) if name)
+    return re.match(rf"\s*[/$](?P<skill>{names})(?=\s|$)", prompt) if doc else None
+
+
+def tool(payload: dict) -> str:
+    return re.sub(r"[^a-z]", "", str(payload.get("tool_name") or "").lower())
+
+
+def secret_read(payload: dict) -> bool:
+    inputs = payload.get("tool_input")
+    if not isinstance(inputs, dict):
+        inputs = {key: payload[key] for key in ("file_path", "command") if key in payload}
+    return tool(payload) not in EDITS and bool(SETTINGS.search(json.dumps(inputs)))
+
+
+def piped(payload: dict) -> bool:
+    if os.environ.get(AGENT_RUN) or payload.get("prompt") and skill_call(str(payload["prompt"]), ROOT):
+        return True
+    if PIPELINE_RUN in json.dumps(payload.get("tool_input")):
+        return True
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    try:
+        return bool(session) and session_file(ROOT, session).is_file()
+    except OSError:
+        return False
+
+
+@lru_cache(maxsize=None)
+def loader():
+    spec = importlib.util.spec_from_file_location("harness_loader", ROOT / ".harness" / "ah.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def placed_tree() -> str:
+    try:
+        return json.loads((git_dir(ROOT) / "harness" / "installed.json").read_text(encoding="utf-8")).get("kit", "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def script_of(name: str) -> "Path | None":
+    return next((HOOKS / (name + suffix) for suffix in (".py", ".sh", ".ps1") if (HOOKS / (name + suffix)).is_file()), None)
+
+
+def ready(name: str, network: bool) -> Path:
+    script, tree = script_of(name), loader().locked().get("tree")
+    if script is None or tree and placed_tree() != tree:
+        ah = loader()
+        done = ah.utility(ah.prepared(None, network), ["install"], stdout=sys.stderr, stderr=subprocess.PIPE, text=True)
+        sys.stderr.write(done.stderr)
+        said = [line for line in done.stderr.splitlines() if line.strip()]
+        if done.returncode:
+            sys.exit(said[-1] if said else str(done.returncode))
+        script = script_of(name)
+    return script or sys.exit(MSG_unknown % name)
+
+
+def refused(said: str, name: str, rest: list[str]) -> int:
+    if name == "cursor-relay" or rest[:1] == ["cursor"]:
+        answer = {"continue": False, "user_message": said} if rest[1:2] == ["prompt"] else \
+            {"permission": "deny", "user_message": said, "agent_message": said}
+        print(json.dumps(answer, ensure_ascii=False))
+        return 0
+    print(said, file=sys.stderr)
+    return 0 if "stop" in rest else 2
+
+
+def run(script: Path, name: str, rest: list[str], given: "bytes | None") -> int:
+    os.environ["AGENT_PROJECT_DIR"] = ROOT.as_posix()
+    if script.suffix == ".py":
+        if given is not None:
+            sys.stdin = io.TextIOWrapper(io.BytesIO(given), encoding=sys.stdin.encoding, errors=sys.stdin.errors)
+        sys.argv, sys.path[0] = [str(script), *rest], str(script.parent)
+        runpy.run_path(str(script), run_name="__main__")
+        return 0
+    if script.suffix == ".sh":
+        sys.path.insert(0, str(ROOT / ".harness" / "lib"))
+        from executables import bash
+        command = [bash(), str(script), *rest]
+    else:
+        command = ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), *rest]
+    try:
+        return subprocess.run(command, cwd=ROOT, input=given).returncode
+    except OSError as error:
+        print(MSG_runner % (name, error), file=sys.stderr)
+        return 1
+
+
+def main(args: list[str]) -> int:
+    network = args[:1] == ["--fetch"]
+    args = args[network:]
+    if not args or not args[0].replace("-", "").isalnum():
+        sys.exit(MSG_usage)
+    name, rest, given = args[0], args[1:], None
+    if name != START:
+        given = sys.stdin.buffer.read() if sys.stdin else b""
+        try:
+            payload = json.loads(given.decode("utf-8", "replace") or "{}")
+        except ValueError:
+            payload = {}
+        payload = payload if isinstance(payload, dict) else {}
+        if secret_read(payload):
+            return refused(MSG_settings_read, name, rest)
+        if not piped(payload):
+            return 0
+    try:
+        script = ready(name, network)
+    except (SystemExit, Exception) as error:
+        reason = str(error.code) if isinstance(error, SystemExit) else "ah: " + (str(error) or type(error).__name__)
+        if name != START:
+            return refused(MSG_refused % reason, name, rest)
+        if rest[:1] == ["claude"]:
+            print(json.dumps({"systemMessage": MSG_unplaced % reason}, ensure_ascii=False))
+        else:
+            print(MSG_unplaced % reason, file=sys.stderr)
+        return 0
+    return run(script, name, rest, given)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

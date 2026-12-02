@@ -7,12 +7,12 @@ import os
 from pathlib import Path
 import re
 
-LOADER_SPEC = importlib.util.spec_from_file_location("harness_loader", Path(__file__).resolve().parents[1] / "ah.py")
-LOADER = importlib.util.module_from_spec(LOADER_SPEC)
-LOADER_SPEC.loader.exec_module(LOADER)
-RELEASE_SKILL, PIPELINE_RUN, EDITS = LOADER.RELEASE_SKILL, LOADER.PIPELINE_RUN, LOADER.EDITS
-harness_root, sessions_dir, session_file = LOADER.harness_root, LOADER.sessions_dir, LOADER.session_file
-skill_call, tool = LOADER.skill_call, LOADER.tool
+DISPATCH_SPEC = importlib.util.spec_from_file_location("harness_dispatch", Path(__file__).resolve().parents[1] / "hooks" / "dispatch.py")
+DISPATCH = importlib.util.module_from_spec(DISPATCH_SPEC)
+DISPATCH_SPEC.loader.exec_module(DISPATCH)
+RELEASE_SKILL, PIPELINE_RUN, EDITS = DISPATCH.RELEASE_SKILL, DISPATCH.PIPELINE_RUN, DISPATCH.EDITS
+harness_root, sessions_dir, session_file = DISPATCH.harness_root, DISPATCH.sessions_dir, DISPATCH.session_file
+skill_call, tool = DISPATCH.skill_call, DISPATCH.tool
 
 DENIALS_ENV = "AGENT_DENIALS"
 
