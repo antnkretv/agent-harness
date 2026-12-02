@@ -67,7 +67,7 @@
   запушь одним пушем и запроси круг (`request-review`). Условия `processes.merge.steps[ready].readiness` выполнены - переведи запрос в Ready (`ready`);
   идущие проверки дождись, повторяя `checks <SHA головы>` с паузой
   `./.harness/hooks/python.cmd -c "import time; time.sleep(60)"`. Круг без вердикта -
-  локальный резерв по skill review. Бюджет состоявшихся кругов исчерпан - напиши
+  локальный резерв по skill ah-review. Бюджет состоявшихся кругов исчерпан - напиши
   в запросе, что нужен человек, и остановись;
 - код правишь только на событиях `review` и `round`;
 - запрос не мержи и метку `processes.merge.steps[merge].handoff.label` не ставь. В Ready переводи

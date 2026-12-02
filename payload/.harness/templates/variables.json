@@ -314,7 +314,7 @@
       "about": "причины, по которым круг ревью не завершен: строка на проход или наблюдение"
     },
     "ReviewReport": {
-      "about": "итог skill review",
+      "about": "итог skill ah-review",
       "form": "forms/review",
       "prompt": ".agents/skills/ah-review/SKILL.md#ответ"
     },
