@@ -586,7 +586,7 @@ GUIDE_TEMPLATES = "templates"
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
-APP_FIELDS = ("path", "side", "stack", "check", "entries", "configs", "architectureWaiver", "doc", "skill")
+APP_FIELDS = ("path", "side", "stack", "check", "entries", "configs", "waivers", "doc", "skill")
 
 
 @functools.cache

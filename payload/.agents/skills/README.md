@@ -1,7 +1,6 @@
 # Индекс скиллов
 
-Скиллы комплекта harness перечисляет `.harness/docs/skills.md`, их ставит `python3 .harness/ah.py install`.
-Здесь - скиллы проекта.
+Скиллы комплекта harness перечисляет `.harness/docs/skills.md`. Здесь - скиллы проекта.
 
 ## Проектные скиллы
 

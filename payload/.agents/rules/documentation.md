@@ -34,7 +34,7 @@ paths:
 | `.specify/memory/constitution.md` | принципы проекта |
 | `.specify/templates/` | шаблоны артефактов Spec Kit |
 | `.harness/README.md` | устройство скриптов и хуков платформы |
-| `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/` | правила и справочники комплекта harness: их ставит `ah install`, проект их не правит; индекс - `.harness/docs/README.md` |
+| `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/` | правила и справочники комплекта harness: проект их не правит, обновление комплекта их перезаписывает; индекс - `.harness/docs/README.md` |
 | `.harness/project/manifest.json`, `.harness/methodology.json`, `.harness/pipelines.json` | исполняемые величины конвейера |
 | `.harness/templates/` (форма описания PR - `changeTemplate` поставщика кода, форма задачи - `issueTemplate` трекера) | шаблоны публикуемых текстов, формы тела PR и задачи и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
 | `.harness/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
