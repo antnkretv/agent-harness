@@ -51,6 +51,7 @@ import { layerBoundaries } from "../../.config/eslint-boundaries.js";
 
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
+import { applicationImport, domainImport } from "./messages.mjs";
 
 export const required = {
   "@typescript-eslint/no-floating-promises": "error",
@@ -66,15 +67,15 @@ export default defineConfig(
   ...layerBoundaries({
     source: "src",
     layers: [
-      { name: "domain", forbidden: ["application", "ui"] },
-      { name: "application", forbidden: ["ui"] },
+      { name: "domain", patterns: [{ regex: "(^|[/@])(application|ui)(/|$)", message: domainImport }] },
+      { name: "application", patterns: [{ regex: "(^|[/@])ui(/|$)", message: applicationImport }] },
     ],
   }),
 );
 ```
 
-- `layerBoundaries` - слой перечисляет слои, из которых ему импортировать нельзя; шаблон ловит и
-  алиас, и относительный путь.
+- `layerBoundaries` - слой перечисляет шаблоны `no-restricted-imports` (`regex` или `group` и
+  `message`) для импортов, которые ему запрещены; текст запрета пишет проект.
 - `required` - правила, которые проект не дает ослабить ни одному исходнику. Состав и смысл правил
   задает проект; комплект своих правил ESLint не несет.
 
