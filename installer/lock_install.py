@@ -184,10 +184,17 @@ def build_key(items: list) -> str:
                           for item in sorted(items, key=lambda item: item.path)).encode("utf-8"))[:24]
 
 
+def intact(path: Path, content: bytes) -> bool:
+    try:
+        return path.read_bytes() == content
+    except OSError:
+        return False
+
+
 def built(items: list, kit: dict) -> Path:
     builds = loader().home_of(kit).parent / "builds"
     target = builds / build_key(items)
-    if (target / BUILT).is_file():
+    if (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item.content) for item in items):
         return target
     builds.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".build-", dir=builds))
@@ -199,11 +206,14 @@ def built(items: list, kit: dict) -> Path:
             if POSIX_MODES:
                 path.chmod(0o755 if item.executable else 0o644)
         (work / BUILT).write_text("", encoding="utf-8")
+        if target.exists():
+            os.replace(target, work.with_name(work.name + "-stale"))
         try:
             os.replace(work, target)
         except OSError:
             if not (target / BUILT).is_file():
                 raise
+        shutil.rmtree(work.with_name(work.name + "-stale"), ignore_errors=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return target
@@ -232,10 +242,16 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
     record = record_path(root)
     previous = recorded(record)
     installer = Installer(root, False)
-    links = sorted({link_of(item.path) for item in items} - {""})
-    exclude(root, links)
-    for path in retired(root, [*previous.get("files", {}), *previous.get("links", [])], set(links)):
+    keep = {link_of(item.path) for item in items} | {item.path for item in items if link_of(item.path)}
+    for path in retired(root, previous.get("files", {}), set()) + retired(root, previous.get("links", {}), keep):
         installer.report.append((path, msg("state_retired")))
+    links = []
+    for link in sorted({link_of(item.path) for item in items} - {""}):
+        if (root / link).is_dir() and not linked(root / link):
+            links += [item.path for item in items if item.path.startswith(link + "/")]
+        else:
+            links.append(link)
+    exclude(root, links)
     build = built(items, kit)
     loader().linked(root / KIT_LINK, build)
     for link in links:
@@ -243,9 +259,6 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
         if linked(root / link) and os.path.realpath(root / link) == os.path.realpath(target):
             installer.unchanged += 1
             continue
-        if (root / link).is_dir() and not linked(root / link):
-            leftover = [str(path.relative_to(root)) for path in (root / link).rglob("*") if path.is_file()]
-            raise Refusal(msg("install_link_occupied", link, ", ".join(leftover[:5])))
         if linked(root / link) or (root / link).is_file():
             (root / link).unlink()
         make_link(root / link, target)

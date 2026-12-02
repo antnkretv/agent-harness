@@ -1092,7 +1092,7 @@ class Smoke:
                    and set(self.read_json(LOCK)["kit"]) <= {"name", "version", "repository", "tree"})
         (self.repo / EDITED).unlink()
         self.expect(msg("smoke_lock_cache"), loader)
-        self.check(msg("smoke_lock_restored"), self.clean() and (self.repo / ".harness/kit/ah.py").is_file())
+        self.check(msg("smoke_lock_restored"), self.clean() and (self.repo / EDITED).is_file() and self.linked())
         newer = variant(self.kit, self.work, following(self.kit), lambda text: text + "\nsmoke-kit-line\n")
         run(["git", "switch", "-qc", "newer"], self.repo)
         self.expect(msg("smoke_apply"), self.apply(newer))
