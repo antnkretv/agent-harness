@@ -842,8 +842,16 @@ class Smoke:
         self.write(".agents/rules/team/legacy.md", moved + "\nСм. [other.md](../../../docs/team-rule.md).\n")
         self.expect(msg("smoke_link_text_other"), docs, -1, reason="[other.md]")
         self.restore()
-        self.write(".agents/skills/team-skill/SKILL.md", skill + "\nСм. `.cursor/rules/team/gone.mdc`, [other.md](gone.md).\n")
-        self.expect(msg("smoke_skills_unchecked"), docs)
+        self.write(".agents/skills/team-skill/SKILL.md", skill + "\nСм. `.cursor/rules/team/gone.mdc`, [other.md](gone.md),"
+                   " `SmokeGoneType.SmokeGoneMethod()`.\n")
+        live = self.read_json(PROJECT)
+        live["docs"]["liveDocPrefixes"] = [*live["docs"].get("liveDocPrefixes", []), ".agents/skills/"]
+        self.write_json(PROJECT, live)
+        gates = [docs, [sys.executable, ".harness/scripts/check/check-docs.py", "--area", "docs", "--retired-specs"],
+                 [sys.executable, ".harness/scripts/check/check-doc-symbols.py", "--all"],
+                 [sys.executable, ".harness/scripts/check/check-adr-refs.py"]]
+        for gate in gates:
+            self.expect(msg("smoke_skills_unchecked"), gate)
         self.restore()
         self.write(".agents/rules/team/legacy.md", moved.replace('".agents/skills/team-skill/**"', '".cursor/skills/team-skill/**"'))
         self.expect(msg("smoke_rule_dead_matcher"), docs, -1, reason=".cursor/skills/team-skill/**")

@@ -5,7 +5,6 @@ import re
 from ci_common import GENERATED_PREFIXES, GENERATED_SEGMENTS, PAYLOAD_PREFIXES, ROOT, generated_path
 
 VENDORED = (".specify/",)
-SKILLS = ".agents/skills/"
 
 
 def installed(path: str) -> str:

@@ -27,6 +27,7 @@ from ci_common import (  # noqa: E402
     kit_owned,
     msg,
     tracked as listed,
+    skill_path,
 )
 
 HOOK_IMPLEMENTATIONS_DIR = ".harness/hooks"
@@ -35,7 +36,6 @@ HOOK_ADAPTER_DIRS = tuple(directory + "hooks" for directory in AGENT_DIRS)
 RULE_ADAPTER_DIRS = tuple(directory + "rules" for directory in AGENT_DIRS)
 SKILL_ADAPTER_DIRS = tuple(directory + "skills" for directory in AGENT_DIRS)
 AGENT_ASSET_DIRS = tuple(directory + "/" for directory in HOOK_ADAPTER_DIRS + RULE_ADAPTER_DIRS + SKILL_ADAPTER_DIRS)
-SKILL_DIRS = (".agents/skills/",) + tuple(directory + "/" for directory in SKILL_ADAPTER_DIRS)
 MOUNT_POINT = 0xA0000003
 ADAPTER_MAX_BYTES = 1024
 MATCHER_KEYS = ("paths", "globs")
@@ -102,14 +102,12 @@ def is_instruction(path: str) -> bool:
     return False
 
 
-def skill_file(path: str) -> bool:
-    return path.startswith(SKILL_DIRS)
-
-
 APP_ROOTS = tuple(prefix for prefix in map(app_prefix, get_list("apps[].path", [])) if prefix)
 
 
 def in_docs_area(path: str) -> bool:
+    if skill_path(path):
+        return False
     if path.startswith(("docs/", "specs/") + LIVE_DOC_PREFIXES):
         return True
     if "/" not in path and path.endswith(".md"):
@@ -182,7 +180,7 @@ SCANNED_SUFFIXES = (".md", ".py", ".sh", ".json", ".yml", ".yaml", ".cs", ".ts",
 def check_retired_specs(files: list[str]) -> list[str]:
     problems = []
     for path in files:
-        if skill_file(path) or not path.endswith(SCANNED_SUFFIXES):
+        if skill_path(path) or not path.endswith(SCANNED_SUFFIXES):
             continue
         try:
             text = readable(path)
@@ -216,7 +214,7 @@ def mermaid_documents(every: list[str]) -> list[str]:
 def anchor_documents(every: list[str], kit: bool = False) -> list[str]:
     owned = set() if kit else kit_owned()
     return [f for f in every if (f.endswith((".md", ".mdc")) or f in ROOT_ENTRY_DOCS)
-            and (kit or not skill_file(f)) and not generated_path(f) and f not in owned]
+            and (kit or not skill_path(f)) and not generated_path(f) and f not in owned]
 
 
 def strip_fences(text: str) -> list[str]:
@@ -670,7 +668,7 @@ def report(title: str, problems: list[str], hint: str) -> bool:
 def agents() -> int:
     every = tracked()
     passed = []
-    files = [f for f in every if in_agents_area(f) and not skill_file(f)]
+    files = [f for f in every if in_agents_area(f) and not skill_path(f)]
     print(msg("docs_area_agents", len(files)) + "\n")
     passed += [
         report(msg("docs_title_adapters"), check_hook_adapters(),

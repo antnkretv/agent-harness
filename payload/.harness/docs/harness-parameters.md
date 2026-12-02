@@ -102,8 +102,7 @@ C# - .NET SDK проекта.
 
 Настройка спрашивает `generatedSegments`, `generatedPrefixes`, `machineTextPrefixes`,
 `liveDocPrefixes` и `historicalPrefixes` вопросами `docs.<ключ>` со значением по умолчанию из комплекта
-или прежнего ответа. Прежний ключ `vendoredSkills` настройка снимает: скиллы `.agents/skills/` гейты не
-проверяют. Остальные ключи задает ответ `docs` - объект JSON.
+или прежнего ответа. Остальные ключи задает ответ `docs` - объект JSON.
 
 ## Настройки окружения
 

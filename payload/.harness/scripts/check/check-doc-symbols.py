@@ -38,7 +38,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import LIVE_DOC_PREFIXES, ROOT, generated, get_list, kit_owned, msg, tracked  # noqa: E402
+from ci_common import LIVE_DOC_PREFIXES, ROOT, generated, get_list, kit_owned, msg, skill_path, tracked  # noqa: E402
 from generated_sources import authored  # noqa: E402
 
 SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/docs/" for path in get_list("apps[].path", [])
@@ -112,7 +112,7 @@ def main() -> int:
     files = tracked()
     owned = kit_owned()
     docs = [path for path in (args.files or files)
-            if path.startswith(SCOPE) and path.endswith(".md") and authored(path, owned)]
+            if path.startswith(SCOPE) and path.endswith(".md") and not skill_path(path) and authored(path, owned)]
     if not docs:
         if args.files:
             print(msg("symbols_nothing"))

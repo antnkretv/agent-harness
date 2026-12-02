@@ -53,8 +53,8 @@ from ci_common import (  # noqa: E402
     msg,
     payload,
     setting,
+    skill_path,
 )
-from generated_sources import SKILLS  # noqa: E402
 
 BLOCKING_LEVEL = "warning"
 
@@ -231,7 +231,7 @@ def selectable(paths: list[str]) -> list[str]:
     for path in paths:
         if not checked(path):
             continue
-        if path.startswith(SKILLS) or (machine_text(path) and not registry_path(path)) or generated(path) or payload(path):
+        if skill_path(path) or (machine_text(path) and not registry_path(path)) or generated(path) or payload(path):
             continue
         if not os.path.isfile(os.path.join(ROOT, path)):
             continue
