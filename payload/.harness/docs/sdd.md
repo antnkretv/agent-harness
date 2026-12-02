@@ -47,7 +47,7 @@ module-first layout), порядок шагов - `.specify/workflows/speckit/wo
   Доделать остаток обязательно.
 - **Preview - не `after_implement` hook и не условие готовности.** Стенд preview, если он есть,
   поднимается только по прямому запросу человека; контракт шага описан в
-  [`issue-dev`](../../.agents/skills/issue-dev/SKILL.md#ready) и здесь не дублируется.
+  [`ah-issue-dev`](../../.agents/skills/ah-issue-dev/SKILL.md#ready) и здесь не дублируется.
 
 **Следующий шаг конвейера называет агент.** Завершив любую `speckit`-команду, агент заканчивает ответ
 рекомендацией следующей: `specify` => `/speckit-market` => `/speckit-clarify` => `plan` => `/speckit-tasks` (опционально `/speckit-analyze` после) =>

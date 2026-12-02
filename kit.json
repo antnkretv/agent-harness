@@ -382,36 +382,36 @@
       "module": "core",
       "role": "seed"
     },
-    ".agents/skills/architecture-review/SKILL.md": {
+    ".agents/skills/ah-architecture-review/SKILL.md": {
       "module": "core",
       "role": "managed"
     },
-    ".agents/skills/code-simplifier/SKILL.md": {
+    ".agents/skills/ah-code-simplifier/SKILL.md": {
       "module": "core",
       "role": "managed"
     },
-    ".agents/skills/docs-text/SKILL.md": {
+    ".agents/skills/ah-docs-text/SKILL.md": {
       "module": "core",
       "role": "managed"
     },
-    ".agents/skills/code-docs/SKILL.md": {
+    ".agents/skills/ah-code-docs/SKILL.md": {
       "module": "core",
       "role": "managed"
     },
-    ".agents/skills/log-inventory/SKILL.md": {
+    ".agents/skills/ah-log-inventory/SKILL.md": {
       "module": "core",
       "role": "managed"
     },
-    ".agents/skills/issue-dev/SKILL.md": {
+    ".agents/skills/ah-issue-dev/SKILL.md": {
       "module": "core",
       "role": "managed",
       "render": true
     },
-    ".agents/skills/release/SKILL.md": {
+    ".agents/skills/ah-release/SKILL.md": {
       "module": "release/tag-flow",
       "role": "managed"
     },
-    ".agents/skills/review/SKILL.md": {
+    ".agents/skills/ah-review/SKILL.md": {
       "module": "core",
       "role": "managed"
     },

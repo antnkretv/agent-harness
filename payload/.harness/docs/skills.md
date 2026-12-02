@@ -46,12 +46,12 @@
 
 | Скилл | Когда опираться |
 | --- | --- |
-| [architecture-review](../../.agents/skills/architecture-review/SKILL.md) | Независимое сценарное ревью PR, ADR, RFC, спецификации или существующей архитектуры |
-| [review](../../.agents/skills/review/SKILL.md) | Ревью PR на шаге review issue-dev: удаленный круг и локальный fallback |
-| [code-simplifier](../../.agents/skills/code-simplifier/SKILL.md) | Упрощение диффа перед кругом ревью (issue-dev, стадия simplify) |
-| [issue-dev](../../.agents/skills/issue-dev/SKILL.md) | Конвейер через issues репозитория: захват задачи, рабочая ветка, черновой PR со связью с задачей, ревью меткой, Draft и Ready |
-{{#if module:release/tag-flow}}| [release](../../.agents/skills/release/SKILL.md) | Выпуск релиза по просьбе человека: срез, Ready, ожидание выката, итог и правка сбоя |
+| [ah-architecture-review](../../.agents/skills/ah-architecture-review/SKILL.md) | Независимое сценарное ревью PR, ADR, RFC, спецификации или существующей архитектуры |
+| [ah-review](../../.agents/skills/ah-review/SKILL.md) | Ревью PR на шаге review ah-issue-dev: удаленный круг и локальный fallback |
+| [ah-code-simplifier](../../.agents/skills/ah-code-simplifier/SKILL.md) | Упрощение диффа перед кругом ревью (ah-issue-dev, стадия simplify) |
+| [ah-issue-dev](../../.agents/skills/ah-issue-dev/SKILL.md) | Конвейер через issues репозитория: захват задачи, рабочая ветка, черновой PR со связью с задачей, ревью меткой, Draft и Ready |
+{{#if module:release/tag-flow}}| [release](../../.agents/skills/ah-release/SKILL.md) | Выпуск релиза по просьбе человека: срез, Ready, ожидание выката, итог и правка сбоя |
 {{/if}}| [speckit-market](../../.agents/skills/speckit-market/SKILL.md) | Рыночная сверка спеки перед `clarify`: что рынок умеет по этой функции, чем заказ расходится с практикой, какие вопросы задать |
-| [log-inventory](../../.agents/skills/log-inventory/SKILL.md) | Инвентаризация реестров сообщений: журналы, ошибки, словари интерфейса и `messages.env` - выгрузка, разбор по группам необходимости и уровню, удаление шума |
-| [docs-text](../../.agents/skills/docs-text/SKILL.md) | Правила письма docs / комментарии / сообщения; механический слой реестров текста - Vale (`HumanizedText`, [`.vale.ini`](../../.vale.ini)), гейт - [`vale-lint.py`](../scripts/check/vale-lint.py); документы, коммиты и публикации Vale не читает. Скиллы, `.specify/` и `specs/` под правила не попадают - это машинный текст |
-| [code-docs](../../.agents/skills/code-docs/SKILL.md) | XML-doc, JSDoc и TSDoc: контракт, границы и условия результата по коду; механический слой - гейт [`check-comments.py`](../scripts/check/check-comments.py) |
+| [ah-log-inventory](../../.agents/skills/ah-log-inventory/SKILL.md) | Инвентаризация реестров сообщений: журналы, ошибки, словари интерфейса и `messages.env` - выгрузка, разбор по группам необходимости и уровню, удаление шума |
+| [ah-docs-text](../../.agents/skills/ah-docs-text/SKILL.md) | Правила письма docs / комментарии / сообщения; механический слой реестров текста - Vale (`HumanizedText`, [`.vale.ini`](../../.vale.ini)), гейт - [`vale-lint.py`](../scripts/check/vale-lint.py); документы, коммиты и публикации Vale не читает. Скиллы, `.specify/` и `specs/` под правила не попадают - это машинный текст |
+| [ah-code-docs](../../.agents/skills/ah-code-docs/SKILL.md) | XML-doc, JSDoc и TSDoc: контракт, границы и условия результата по коду; механический слой - гейт [`check-comments.py`](../scripts/check/check-comments.py) |

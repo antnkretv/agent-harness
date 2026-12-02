@@ -819,7 +819,7 @@ def pipeline_modes() -> None:
         ah, entry = load_loader(root)
         (root / ".git").mkdir()
         (root / ".harness" / "methodology.json").write_text(json.dumps(
-            {"processes": {"develop": {"doc": ".agents/skills/issue-dev/SKILL.md"}}}), encoding="utf-8")
+            {"processes": {"develop": {"doc": ".agents/skills/ah-issue-dev/SKILL.md"}}}), encoding="utf-8")
         lock = root / ".harness" / "state" / "lock.json"
         lock.write_text(json.dumps({"kit": {"name": "agent-harness", "tree": "0" * 64,
                                             "repository": (root / "missing").as_uri()}}), encoding="utf-8")
@@ -856,7 +856,7 @@ def pipeline_modes() -> None:
                 fail(f"{agent}: loader must not place the layer outside the pipeline")
 
             refusal = entry.MSG_hook_refused.split(":")[0]
-            denied(call("prompt", {key: "probe-entry", "prompt": "/issue-dev task"}, "--fetch"), refusal,
+            denied(call("prompt", {key: "probe-entry", "prompt": "/ah-issue-dev task"}, "--fetch"), refusal,
                    "an entry prompt when the layer cannot be placed")
             denied(call("tool", {**free, key: led}), refusal, "a pipeline session when the layer cannot be placed")
             denied(call("tool", {**free, key: "probe-run", "tool_input": {"command": NEXT_STEP}}), refusal,
