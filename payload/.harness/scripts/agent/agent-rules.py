@@ -34,6 +34,9 @@ from urllib.parse import quote, unquote
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import agent_links  # noqa: E402
+import manifest  # noqa: E402
+if "--root" in sys.argv[:-1]:
+    manifest.set_root(sys.argv[sys.argv.index("--root") + 1])
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg  # noqa: E402
 
 ADAPTER_RULES = (".claude/rules", ".cursor/rules")
@@ -424,6 +427,7 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="напечатать план и ничего не писать")
+    parser.add_argument("--root", help="корень проекта, если скрипт лежит вне него")
     args = parser.parse_args()
     files = listed()
     plan = Plan(files, kit_owned())

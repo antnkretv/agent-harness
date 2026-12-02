@@ -169,6 +169,10 @@ def install(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    planned = subprocess.run([sys.executable, "-B", str(kit_root() / "payload" / AGENT_RULES), "--root", str(root), "--dry-run"],
+                             cwd=root, capture_output=True, text=True, encoding="utf-8")
+    if planned.returncode:
+        raise Refusal(planned.stderr.strip())
     installer = place_files(root, kit, plan(kit_root(), kit, load_catalog(), project, root, lock))
     if "githooks" in enabled(project) and git(root, "config", "--get", "core.hooksPath", check=False) != ".githooks":
         git(root, "config", "core.hooksPath", ".githooks", check=False)
