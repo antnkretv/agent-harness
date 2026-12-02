@@ -34,6 +34,9 @@ from urllib.parse import quote, unquote
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import agent_links  # noqa: E402
+import manifest  # noqa: E402
+if "--root" in sys.argv[:-1]:
+    manifest.set_root(sys.argv[sys.argv.index("--root") + 1])
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg  # noqa: E402
 
 ADAPTER_RULES = (".claude/rules", ".cursor/rules")
@@ -49,7 +52,7 @@ UNMATCHED: list[str] = []
 
 
 def linked(path: str) -> bool:
-    return os.path.islink(os.path.join(ROOT, path))
+    return agent_links.linked(os.path.join(ROOT, path))
 
 
 def own_tree(directory: str) -> list[str]:
@@ -58,9 +61,9 @@ def own_tree(directory: str) -> list[str]:
         return []
     found = []
     for current, folders, names in os.walk(root):
-        folders[:] = sorted(name for name in folders if not os.path.islink(os.path.join(current, name)))
+        folders[:] = sorted(name for name in folders if not agent_links.linked(os.path.join(current, name)))
         place = os.path.relpath(current, ROOT).replace(os.sep, "/")
-        found += [f"{place}/{name}" for name in sorted(names) if not os.path.islink(os.path.join(current, name))]
+        found += [f"{place}/{name}" for name in sorted(names) if not agent_links.linked(os.path.join(current, name))]
     return found
 
 
@@ -150,14 +153,16 @@ def heading(body: str, fallback: str) -> str:
 
 
 class Plan:
-    def __init__(self, files: list[str], owned: set[str]) -> None:
+    def __init__(self, files: list[str], owned: set[str], layer: set[str]) -> None:
         self.files = files
         self.owned = owned
+        self.layer = layer
         self.moves: dict[str, str] = {}
         self.folders: dict[str, str] = {}
         self.removed: list[str] = []
         self.problems: list[str] = []
-        self.taken = {path for path in own_tree(agent_links.RULES) if path.endswith(".md")}
+        self.taken = {path for path in own_tree(agent_links.RULES) + sorted(layer)
+                      if path.startswith(agent_links.RULES + "/") and path.endswith(".md")}
 
     def place_rule(self, path: str, root: str) -> None:
         folder, name = posixpath.split(path)
@@ -193,7 +198,8 @@ class Plan:
                     self.removed.append(source)
                     continue
                 target = f"{agent_links.SKILLS}/{name}"
-                if os.path.exists(os.path.join(ROOT, target)) or target in self.folders.values():
+                if (os.path.exists(os.path.join(ROOT, target)) or target in self.folders.values()
+                        or any(path.startswith(target + "/") for path in self.layer)):
                     self.problems.append(msg("agent_rules_skill_taken", source, target))
                     continue
                 self.folders[source] = target
@@ -411,7 +417,7 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
     gone = [old for old, new in plan.moves.items() if old != new] + plan.removed
     for path in gone:
         target = os.path.join(ROOT, path)
-        if os.path.isdir(target) and not os.path.islink(target):
+        if os.path.isdir(target) and not agent_links.linked(target):
             shutil.rmtree(target)
         elif os.path.lexists(target):
             os.remove(target)
@@ -419,18 +425,16 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
         while folder != ROOT and os.path.isdir(folder) and not os.listdir(folder):
             os.rmdir(folder)
             folder = os.path.dirname(folder)
-    try:
-        agent_links.ensure(Path(ROOT))
-    except OSError as error:
-        print(msg("agent_links_failed", error), file=sys.stderr)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="напечатать план и ничего не писать")
+    parser.add_argument("--root", help="корень проекта, если скрипт лежит вне него")
+    parser.add_argument("--layer", action="store_true", help="пути слоя, который поставит установка, построчно из stdin: они заняты")
     args = parser.parse_args()
     files = listed()
-    plan = Plan(files, kit_owned())
+    plan = Plan(files, kit_owned(), set(sys.stdin.read().splitlines()) if args.layer else set())
     plan.rules()
     plan.skills()
     for problem in plan.problems:
@@ -438,6 +442,8 @@ def main() -> int:
     if plan.problems:
         print(msg("agent_rules_stopped", len(plan.problems)), file=sys.stderr)
         return 1
+    if not (plan.moves or plan.removed):
+        return 0
     written = compose(plan)
     for path in UNMATCHED:
         print(msg("agent_rules_all_paths", path))
@@ -448,9 +454,6 @@ def main() -> int:
     changed = sorted(path for path in written if path not in plan.moves.values())
     for path in changed:
         print(msg("agent_rules_links", path))
-    if not (plan.moves or plan.removed or changed):
-        print(msg("agent_rules_nothing"))
-        return 0
     if args.dry_run:
         print(msg("agent_rules_dry_run"))
         return 0

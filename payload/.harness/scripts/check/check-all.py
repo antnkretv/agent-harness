@@ -32,7 +32,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, annotation, bash, changed_since, executable, forge, get_record, get_records, git, modules, msg, setting, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, SKILL_DIRS, annotation, bash, changed_since, executable, forge, get_record, get_records, git, modules, msg, setting, shell_scripts  # noqa: E402
 from manifest import own_entries, unset_roles  # noqa: E402
 
 
@@ -115,26 +115,28 @@ def gitleaks() -> list[str] | None:
         subprocess.run(["docker", "rm", container], capture_output=True)
 
 
-def secret_scan(*arguments: str, config: str = ".gitleaks.toml") -> list[str]:
+def secret_scan(*arguments: str, config: str) -> list[str]:
     command = gitleaks()
     return [*command, *arguments, f"--config={config}", "--redact=100", "--no-banner"] if command else []
 
 
-def write_ignored(path: str) -> None:
-    names = [name for name in git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z").split("\0") if name]
+def write_config(path: str, ignored: bool) -> None:
+    names = list(SKILL_DIRS)
+    if ignored:
+        names += [name for name in git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z").split("\0") if name]
     pattern = "|".join(re.escape(name).replace("/", r"[/\\]") + ("" if name.endswith("/") else "$") for name in names)
-    allowed = f"\n[[allowlists]]\npaths = ['''^(?:{pattern})''']\n" if names else ""
+    allowed = f"\n[[allowlists]]\npaths = ['''^(?:{pattern})''']\n"
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write('[extend]\npath = ".gitleaks.toml"\n' + allowed)
 
 
-def tree_scan() -> Gate:
+def kit_scan(name: str, *arguments: str, ignored: bool = False, docs: bool = False) -> Gate:
     command, dirs = gitleaks(), git_dirs()
     if not command or not dirs:
-        return Gate("secret-scan", [])
-    path = os.path.join(dirs[0], "harness-gitleaks-tree.toml")
+        return Gate("secret-scan", [], docs=docs)
+    path = os.path.join(dirs[0], f"harness-gitleaks-{name}.toml")
     seen = "/git/" + os.path.relpath(path, dirs[1]).replace(os.sep, "/") if command[0] == "docker" else path
-    return Gate("secret-scan", secret_scan("dir", ".", config=seen), prepare=lambda: write_ignored(path))
+    return Gate("secret-scan", secret_scan(*arguments, config=seen), prepare=lambda: write_config(path, ignored), docs=docs)
 
 
 FORMATTER_INPUTS = (".csharpierignore", ".editorconfig", "dotnet-tools.json")
@@ -152,8 +154,8 @@ def plan(base: str, changed: list[str], docs: bool = False,
     python = sys.executable
     scripts = ".harness/scripts/check/"
     gates = [
-        Gate("secret-scan", secret_scan("git", ".", f"--log-opts={base}..HEAD"), docs=True),
-        tree_scan(),
+        kit_scan("history", "git", ".", f"--log-opts={base}..HEAD", docs=True),
+        kit_scan("tree", "dir", ".", ignored=True),
         Gate("commit-format", [python, scripts + "check-commits.py", "--base", base], docs=True),
         Gate("diagnostic-integrity", [python, scripts + "check-diagnostic-integrity.py", "--base", base]),
         Gate("text-registry", [python, scripts + "check-text-registry.py"]),

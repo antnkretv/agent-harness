@@ -12,7 +12,7 @@ paths:
 > **Тип (Diataxis):** Справочник
 
 Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок находятся в [стандарте текста](text.md), порядок вычитки - в скилле
-`docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/CONTRIBUTING.md` и [`CONTRIBUTING.md`](../../CONTRIBUTING.md) проекта.
+`docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
 
 ## Карта ролей
 
@@ -21,7 +21,7 @@ paths:
 
 | Документ | Роль |
 | --- | --- |
-| корневые `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `REVIEW.md` | вход и правила проекта; роли файлов - `.harness/docs/root-entry-docs.md` |
+| корневые `README.md`, `AGENTS.md`, `CLAUDE.md`; `CONTRIBUTING.md` и `REVIEW.md`, если они есть | вход и правила проекта; роли файлов - `.harness/docs/root-entry-docs.md` |
 | [`docs/README.md`](../../docs/README.md) | индекс документации, стек и команды |
 | документ архитектуры проекта, на который ведет [индекс](../../docs/README.md) | архитектура и карта модулей |
 | `docs/features/README.md` | индекс feature |
@@ -34,7 +34,7 @@ paths:
 | `.specify/memory/constitution.md` | принципы проекта |
 | `.specify/templates/` | шаблоны артефактов Spec Kit |
 | `.harness/README.md` | устройство скриптов и хуков платформы |
-| `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/` | правила и справочники комплекта harness: их ставит `ah install`, проект их не правит; индекс - `.harness/docs/README.md` |
+| `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/` | правила и справочники комплекта harness: проект их не правит, обновление комплекта их перезаписывает; индекс - `.harness/docs/README.md` |
 | `.harness/project/manifest.json`, `.harness/methodology.json`, `.harness/pipelines.json` | исполняемые величины конвейера |
 | `.harness/templates/` (форма описания PR - `changeTemplate` поставщика кода, форма задачи - `issueTemplate` трекера) | шаблоны публикуемых текстов, формы тела PR и задачи и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
 | `.harness/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |

@@ -62,6 +62,18 @@ BARE_ABSENT = tuple(".harness/scripts/check/" + name for name in (
     "check-docs.py", "check-doc-symbols.py", "check-adr-refs.py", "check-text-registry.py", "check-comments.py",
     "check-test-budget.py")) + (".harness/hooks/comments-file.sh",)
 TEAM_NOTES = ".agents/skills/review/smoke-team-notes.md"
+JUNCTION = """import os, runpy, stat, sys
+real, junction = os.lstat, os.path.abspath(sys.argv[1])
+class Reparse:
+    st_file_attributes = stat.FILE_ATTRIBUTE_REPARSE_POINT
+    def __init__(self, found):
+        self.found = found
+    def __getattr__(self, name):
+        return getattr(self.found, name)
+os.lstat = lambda path, *args, **kwargs: (Reparse if os.path.abspath(path) == junction else lambda found: found)(real(path, *args, **kwargs))
+sys.argv = sys.argv[2:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
 UP = b"\x1b[A"
 TREE_QUESTIONS = {"project.name": "q_project_name", "git.baseBranch": "q_base_branch", "git.releaseBranch": "q_release_branch",
                   "extras": "q_extras", "solutions": "q_solutions", "packages": "q_packages"}
@@ -300,8 +312,15 @@ class Smoke:
         self.check(msg("smoke_no_installer"), not any((self.repo / path).exists() for path in INSTALLER_PATHS))
         self.commit("chore: установка комплекта")
         self.installed_head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
-        unset = kit_msg("verify_entries_unset", "\0", "\0").split("\0")[1] if self.adapters else ""
-        return self.expect(msg("smoke_verify"), self.harness("verify"), reason=unset)
+        if self.adapters:
+            saved = self.read(PROJECT)
+            bare = json.loads(saved)
+            bare["apps"][0]["entries"].pop("test")
+            self.write_json(PROJECT, bare)
+            self.expect(msg("smoke_entries_unset"), self.harness("verify", "--no-gates"), 1,
+                        reason=kit_msg("verify_entries_unset", bare["apps"][0]["id"], "test"))
+            self.write(PROJECT, saved)
+        return self.expect(msg("smoke_verify"), self.harness("verify"))
 
     def isolated(self, kit: dict) -> None:
         """Установленное дерево не знает каталога комплекта на машине сборки и следов проектов."""
@@ -312,8 +331,7 @@ class Smoke:
     def gates(self) -> None:
         self.expect(msg("smoke_apply_again"), self.apply())
         self.check(msg("smoke_idempotent"), self.clean())
-        self.expect(msg("smoke_check_all"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base],
-                    reason="NONE" if self.adapters else "")
+        self.expect(msg("smoke_check_all"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base])
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors", "--kit-files"])
         self.prose_registries()
         self.write("vendor/src/.gitignore", "Lib\n")
@@ -336,6 +354,7 @@ class Smoke:
         self.restore()
         self.change_gates()
         self.kit_weakening()
+        self.integrity_rename()
 
     def prose_registries(self) -> None:
         """Vale читает только реестры текста: длинное тире и буква "е" с точками в messages.env отклоняются, тот же
@@ -369,11 +388,21 @@ class Smoke:
         project, state = self.read_json(PROJECT), self.read_json(ANSWERS)
         project["modules"]["prose"]["extensions"]["vale"]["glossaryLevel"] = "error"
         state["answers"]["modules.prose.extensions.vale.glossaryLevel"] = {"value": "error", "by": "owner"}
+        waived = [app for app in project["apps"] if app.get("waivers")]
+        for app in waived:
+            app["architectureWaiver"] = app.pop("waivers")["architecture"]
+            state["answers"][f"apps.{app['id']}.architectureWaiver"] = {
+                "value": state["answers"].pop(f"apps.{app['id']}.waivers")["value"]["architecture"], "by": "owner"}
+            state["manifestKeys"] = [key.replace(f"apps.{app['id']}.waivers", f"apps.{app['id']}.architectureWaiver")
+                                     for key in state.get("manifestKeys", [])]
         self.write_json(PROJECT, project)
         self.write_json(ANSWERS, state)
         done = self.init(self.installed)
         cleaned = self.read(".vale.ini")
+        apps = {app["id"]: app for app in self.read_json(PROJECT)["apps"]}
         self.check(msg("smoke_prose_retired"), done.code == 0 and "LockTerm" not in cleaned
+                   and all(apps[app["id"]].get("waivers") == {"architecture": app["architectureWaiver"]}
+                           and "architectureWaiver" not in apps[app["id"]] for app in waived)
                    and "[**/*.messages.txt]" not in cleaned.split("# project:begin")[1]
                    and "[**/*LogMessages.cs]\nBasedOnStyles = HumanizedText\nHumanizedText.Typography = NO\n" in cleaned
                    and "# smoke: заметка проекта" in cleaned
@@ -400,6 +429,24 @@ class Smoke:
         self.write(".editorconfig", text[:stop] + "dotnet_diagnostic.CA1000.severity = none\n" + text[stop:])
         self.expect(msg("smoke_kit_weakening"), [sys.executable, ".harness/scripts/check/check-diagnostic-integrity.py",
                                                  "--base", self.installed_head], -1, reason="CA1000")
+        self.restore()
+
+    def integrity_rename(self) -> None:
+        """Исключение под новым именем правила с тем же уровнем и охватом - переименование, а не ослабление."""
+        gate = [sys.executable, ".harness/scripts/check/check-diagnostic-integrity.py", "--base", "HEAD"]
+        eslint = ('export default [\n  { plugins: { "bee-ui": ui }, rules: { "bee-ui/no-raw": "error" } },\n'
+                  '  { files: ["src/legacy/**/*.ts"], rules: { "bee-ui/no-raw": "off" } },\n];\n')
+        editorconfig = self.read(".editorconfig")
+        analyzer = editorconfig.replace("# project:end", "[*.cs]\ndotnet_diagnostic.BEE0001.severity = none\n# project:end")
+        self.write("eslint.config.js", eslint)
+        self.write(".editorconfig", analyzer)
+        self.commit("chore: исключения правил проекта")
+        self.write("eslint.config.js", eslint.replace("bee-ui", "ui"))
+        self.write(".editorconfig", analyzer.replace("BEE0001", "UI0001"))
+        self.expect(msg("smoke_integrity_rename"), gate)
+        self.write("eslint.config.js", eslint.replace("bee-ui", "ui").replace("src/legacy/**/*.ts", "src/**/*.ts"))
+        self.expect(msg("smoke_integrity_rename_wider"), gate, -1, reason="ui/no-raw")
+        run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
         self.restore()
 
     def preservation(self) -> None:
@@ -686,9 +733,39 @@ class Smoke:
                    and "ah.py install" not in text and "Ниже - правила" not in text)
         self.restore()
 
+    def root_docs_released(self) -> None:
+        """Прежние заготовки CONTRIBUTING.md и REVIEW.md из lock.json apply разбирает один раз: пустую удаляет,
+        у текста команды снимает только вводную и маркеры, файл без вводной не трогает."""
+        from installer.documents import LEGACY_PROXIES
+        own = "## Правила smoke\n\nПравило команды.\n"
+
+        def legacy(path: str, body: str) -> str:
+            title, proxy = LEGACY_PROXIES[path]
+            words = proxy.split(" ")
+            return title + "\n\n" + " ".join(words[:10]) + "\n" + " ".join(words[10:]) + "\n\n" + body
+
+        def applied(files: dict[str, str]) -> bool:
+            lock = self.read_json(LOCK)
+            lock["files"].update({path: {"role": "seed", "module": "core"} for path in LEGACY_PROXIES})
+            self.write_json(LOCK, lock)
+            for path, text in files.items():
+                self.write(path, text)
+            return run(self.apply(), self.repo).returncode == 0 and not set(LEGACY_PROXIES) & set(self.read_json(LOCK)["files"])
+
+        bare = "# Contributing\n\n" + own
+        first = applied({"CONTRIBUTING.md": bare, "REVIEW.md": legacy("REVIEW.md", own)})
+        first = first and self.read("CONTRIBUTING.md") == bare and self.read("REVIEW.md") == "# Review\n\n" + own
+        self.restore()
+        second = applied({"CONTRIBUTING.md": legacy("CONTRIBUTING.md", "<!-- project:begin -->\n<!-- project:end -->\n"),
+                          "REVIEW.md": legacy("REVIEW.md", "<!-- project:begin -->\n" + own + "<!-- project:end -->\n")})
+        second = second and not (self.repo / "CONTRIBUTING.md").exists() and self.read("REVIEW.md") == "# Review\n\n" + own
+        self.check(msg("smoke_root_docs_released"), first and second)
+        self.restore()
+
     def violations(self) -> None:
         self.failure_texts()
         self.entry_refresh()
+        self.root_docs_released()
         self.upgrade_leftover()
         self.upgrade_branch()
         self.line_endings()
@@ -806,10 +883,15 @@ class Smoke:
                    "# smoke\n\nПравило - [legacy.mdc](../../rules/team/legacy.mdc), путь `.cursor/rules/team/legacy.mdc`,"
                    " имя legacy.mdc, скиллы в `.cursor/skills`.\n")
         self.commit("docs: правило и скилл в каталогах Cursor")
-        script = [sys.executable, ".harness/scripts/agent/agent-rules.py"]
-        self.expect(msg("smoke_rules_dry_run"), script + ["--dry-run"], reason=".agents/rules/team/legacy.md")
+        junction = self.repo / ".claude/skills"
+        if os.path.lexists(junction):
+            junction.unlink()
+        shutil.copytree(self.repo / ".agents/skills", junction)
+        self.expect(msg("smoke_rules_junction"), [sys.executable, "-c", JUNCTION, str(junction),
+                    ".harness/scripts/agent/agent-rules.py", "--dry-run"], reason=".agents/rules/team/legacy.md")
+        shutil.rmtree(junction)
         self.check(msg("smoke_rules_dry_run_kept"), (self.repo / ".cursor/rules/team/legacy.mdc").is_file())
-        self.expect(msg("smoke_rules_moved"), script, reason=".agents/rules/team/plain.md: ")
+        self.expect(msg("smoke_rules_moved"), self.harness("install"), reason=".agents/rules/team/plain.md: ")
         windows = (self.repo / ".agents/rules/team/windows.md").read_bytes()
         self.check(msg("smoke_rules_front_kept"), windows.count(b"---\r\n") == 2 and b'  - "README.md"\r\n' in windows
                    and '  - "docs/**"\n' in self.read(".agents/rules/team/flow.md"))
@@ -1264,7 +1346,9 @@ class Smoke:
         lock["kit"].pop("commit", None)
         (clone / LOCK).write_text(json_text(lock), encoding="utf-8", newline="\n")
         done = run(self.agent_hook("cursor", clone), clone)
-        self.check(msg("smoke_hook_refused"), done.returncode == 2 and "ah.py install" in done.stderr and not done.stdout.strip())
+        answer = json.loads(done.stdout) if done.stdout.strip().startswith("{") else {}
+        self.check(msg("smoke_hook_refused"), done.returncode == 0 and answer.get("permission") == "deny"
+                   and "ah.py install" in answer.get("user_message", "") and answer.get("agent_message") == answer["user_message"])
         self.parallel()
 
     def parallel(self) -> None:

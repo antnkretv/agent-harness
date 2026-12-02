@@ -18,6 +18,7 @@ from .catalog import (
     package_scripts,
     unmet,
     validate,
+    waivers_shape,
 )
 from .documents import json_text
 from .questions import (
@@ -557,9 +558,18 @@ def entries_parser(roles: tuple[str, ...]):
     return parse
 
 
+def waivers_parser(roles: tuple[str, ...]):
+    def parse(raw) -> dict:
+        value = {} if raw in ("", None) else object_parser(raw)
+        if not waivers_shape(value, roles):
+            raise ValueError(msg("answer_waivers", ", ".join(roles)))
+        return value
+    return parse
+
+
 APP_PARSERS = {"path": matching(r"[^\s/][^\s]*"), "stack": one_of(list(KNOWN_STACKS)), "side": one_of(list(SIDES)),
                "check": present, "entries": entries_parser(app_roles()), "configs": docs_list,
-               "architectureWaiver": optional_text}
+               "waivers": waivers_parser(app_roles())}
 
 
 def answers_from(project: dict, catalog: dict) -> dict:
@@ -696,6 +706,13 @@ def migrate(answers: dict, reopened: dict, catalog: dict) -> None:
     for entry in answers.values():
         if entry.get("by") == "detected":
             entry["by"] = "owner"
+    for key in [key for key in answers if key.startswith("apps.") and key.endswith(".architectureWaiver")]:
+        entry = answers.pop(key)
+        reason = entry.get("value", entry.get("raw"))
+        waivers = answers.setdefault(key.removesuffix("architectureWaiver") + "waivers",
+                                     {"value": {}, "by": entry.get("by", "owner")})
+        if isinstance(reason, str) and reason.strip() and isinstance(waivers.get("value"), dict):
+            waivers["value"].setdefault("architecture", reason)
     retired_level(answers)
     runners = answers.get("agents.runners", {})
     if isinstance(runners.get("value"), dict) and "agents.tools" not in answers:

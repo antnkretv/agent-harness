@@ -25,6 +25,7 @@ from ci_common import (  # noqa: E402
     get_records,
     heading_anchor,
     kit_owned,
+    linked,
     msg,
     tracked as listed,
     skill_path,
@@ -36,7 +37,6 @@ HOOK_ADAPTER_DIRS = tuple(directory + "hooks" for directory in AGENT_DIRS)
 RULE_ADAPTER_DIRS = tuple(directory + "rules" for directory in AGENT_DIRS)
 SKILL_ADAPTER_DIRS = tuple(directory + "skills" for directory in AGENT_DIRS)
 AGENT_ASSET_DIRS = tuple(directory + "/" for directory in HOOK_ADAPTER_DIRS + RULE_ADAPTER_DIRS + SKILL_ADAPTER_DIRS)
-MOUNT_POINT = 0xA0000003
 ADAPTER_MAX_BYTES = 1024
 MATCHER_KEYS = ("paths", "globs")
 CURSOR_KEYS = ("description", "alwaysApply")
@@ -539,13 +539,6 @@ def rule_keys(relative: str) -> set[str]:
     block = FRONT_MATTER.match(readable(os.path.join(ROOT, relative)))
     return {line.partition(":")[0].strip() for line in block.group(1).splitlines()
             if ":" in line and not line[:1].isspace()} if block else set()
-
-
-def linked(path: str) -> bool:
-    try:
-        return os.path.islink(path) or getattr(os.lstat(path), "st_reparse_tag", 0) == MOUNT_POINT
-    except OSError:
-        return False
 
 
 def own_files(directory: str) -> list[str]:

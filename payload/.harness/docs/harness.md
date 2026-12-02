@@ -39,7 +39,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | Часть | Где | Модуль |
 | --- | --- | --- |
 | правила агентов | `AGENTS.md`, `.agents/skills/`, `.agents/rules/`; адаптеры `CLAUDE.md`, `.claude/`, `.codex/`, `.cursor/` | ядро; адаптеры - `agents` |
-| процесс | `CONTRIBUTING.md`, `REVIEW.md`, `docs/platform/` | ядро |
+| процесс | `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `docs/platform/` | ядро |
 | SDD | [delivery/sdd](sdd.md), правило агентов `.agents/rules/specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
 | манифесты | `.harness/project/manifest.json`, `methodology.json`, `pipelines.json` | ядро |
 | гейты дерева | `.harness/scripts/` | ядро; гейт технологии или поставщика - модуль этой технологии |
@@ -65,8 +65,9 @@ Git проекта хранит только то, чем владеет про�
 проекта не пишет: правила агентов лежат в установленном `.harness/AGENTS.md`, а `AGENTS.md` проекта
 называет его строкой, `CLAUDE.md` подключает его и `.harness/CLAUDE.md` строками `@.harness/AGENTS.md` и
 `@.harness/CLAUDE.md`. Общие правила git, ревью, документов, ADR и скиллов - `.harness/CONTRIBUTING.md`,
-`.harness/REVIEW.md` и `.harness/docs/`, а `CONTRIBUTING.md`, `REVIEW.md`, `docs/README.md`, реестр ADR и
-индекс скиллов проекта - заготовки, которые дальше ведет проект. Отслеживаемый файл не ссылается на
+`.harness/REVIEW.md` и `.harness/docs/`, а `docs/README.md`, реестр ADR и индекс скиллов проекта - заготовки,
+которые дальше ведет проект. Корневые `CONTRIBUTING.md` и `REVIEW.md` ведет только команда: комплект их не
+создает и не меняет. Отслеживаемый файл не ссылается на
 установленный: файл комплекта он называет путем в коде, скилл - именем, скрипт - гейтом. Единственная
 ссылка на установленный файл - вводная `AGENTS.md` -> `.harness/AGENTS.md`. `verify` отклоняет нарушение, а
 `kit.py check` - такую ссылку в заготовке и файле оболочки комплекта.
@@ -174,8 +175,8 @@ API GitHub и передает `GITHUB_TOKEN` или `GH_TOKEN`, если он �
 ручного `install`. За версией, которой нет в кеше, в сеть ходят только хуки с флагом `--fetch` и таймаутом
 старта сессии: старт сессии Claude Code и Cursor и промпт Codex. Хуки инструментов ставят слой только из
 кеша. Без `kit.tree` в lock (установка `apply` из checkout комплекта) хук идет на стоящем слое без установки. Если поставить слой нельзя, хук отказывает строкой "выполните python3 .harness/ah.py install:
-<причина>" с кодом 2, и запрет `agent-deny` у Cursor остается закрытым (`failClosed`); хук остановки печатает отказ,
-но остановку не держит.
+<причина>" с кодом 2, а у Cursor - ответом `{"permission": "deny"}` с этой строкой в `user_message` и
+`agent_message`, на промпт - `{"continue": false}` с ней в `user_message`; хук остановки печатает отказ, но остановку не держит.
 
 Хук старта ставит комплект, только если агент стартует в клоне проекта: окружение облачного агента
 держит один репозиторий ([окружение агента](environment.md#setup-script-облачного-окружения)).

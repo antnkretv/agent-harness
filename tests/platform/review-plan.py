@@ -48,7 +48,7 @@ CASES = [
     ("проза круг не поднимает", [], ["docs/features/orders/README.md"], False),
     ("проза и код - поднимает", [], ["docs/README.md", "src/App/Foo.cs"], True),
     ("машинный текст прозой не считается", [], [".agents/skills/issue-dev/SKILL.md"], True),
-    ("файл круга прозой не считается", [], ["REVIEW.md"], True),
+    ("файл круга прозой не считается", [], [".harness/REVIEW.md"], True),
     ("свое исключение прохода", [], ["AGENTS.md"], True),
     ("пустой список файлов - диф непрозаический", [], [], True),
     ("удержание сильнее отбора", [(BLOCK, "aaa1111")], ["docs/README.md"], True),

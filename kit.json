@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -2109,14 +2109,6 @@
     },
     "CLAUDE.md": {
       "module": "agents/claude-code",
-      "role": "seed"
-    },
-    "CONTRIBUTING.md": {
-      "module": "core",
-      "role": "seed"
-    },
-    "REVIEW.md": {
-      "module": "core",
       "role": "seed"
     },
     "docs/README.md": {
