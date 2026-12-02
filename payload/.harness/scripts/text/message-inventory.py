@@ -4,7 +4,7 @@
 Строка таблицы - одно сообщение: реестр, ключ, объявленный уровень, места
 вызова, признаки и предложенная группа необходимости. Группы, уровни и смысл
 признаков задает раздел "Необходимость и уровень сообщения" стандарта текста
-(.agents/rules/text.md); порядок разбора - скилл log-inventory.
+(.agents/rules/text.md); порядок разбора - скилл ah-log-inventory.
 
 Реестры:
 
@@ -19,7 +19,7 @@
 Признак - кандидат на разбор, а не вердикт: таблица ничего не правит и не
 блокирует.
 
-    ./.harness/hooks/python.cmd .harness/scripts/text/message-inventory.py [--path <префикс>...] [--summary]
+    ./.harness/hooks/python.cmd .harness/kit/scripts/text/message-inventory.py [--path <префикс>...] [--summary]
 """
 
 from __future__ import annotations

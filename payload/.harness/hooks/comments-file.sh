@@ -13,7 +13,7 @@ PARSE=$?
 ROOT="$(hook_root)"
 [ -n "$ROOT" ] || hook_skip @hook_no_root
 
-GATE="$ROOT/.harness/scripts/check/check-comments.py"
+GATE="$ROOT/.harness/kit/scripts/check/check-comments.py"
 [ -f "$GATE" ] || hook_skip @hook_no_gate "$GATE"
 [ -f "$FILE" ] || hook_skip @hook_no_file "$FILE"
 

@@ -86,7 +86,7 @@ def node_contracts() -> tuple[list[str], str]:
         action = read(SETUP_NODE_ACTION)
         if "node-version-file: .node-version" not in action:
             findings.append(msg("pins_setup_node"))
-        if ".harness/provisioning/scripts/ensure-npm.sh" not in action:
+        if ".harness/kit/provisioning/scripts/ensure-npm.sh" not in action:
             findings.append(msg("pins_setup_npm"))
         for workflow in map(Path, workflow_files()):
             if "actions/setup-node@" in read(workflow):

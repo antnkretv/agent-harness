@@ -14,7 +14,7 @@ import change_cost
 from markdown_text import without_code
 from review_policy import Mark, OK, PIPELINE, counts, headline, mine, passes, prose_only, round_paths
 
-KIT = ".harness/scripts/agent/agent_provider.py"
+KIT = ".harness/kit/scripts/agent/agent_provider.py"
 PINNED = (SCHEMA, KIT)
 TRUSTED = "trusted"
 APPROVED_STEP = "approved"
@@ -98,12 +98,12 @@ def policy_hash(base: str = "") -> str:
             return b""
         with open(full, "rb") as handle:
             return handle.read()
-    paths = {".harness/methodology.json", ".harness/project/manifest.json", LOCK, *PINNED}
+    paths = {".harness/kit/methodology.json", ".harness/project/manifest.json", LOCK, *PINNED}
     if base:
         tree = base_paths(base)
-        paths = {".harness/methodology.json", ".harness/project/manifest.json", LOCK,
+        paths = {".harness/kit/methodology.json", ".harness/project/manifest.json", LOCK,
                  *(found for path in PINNED for found in named_scripts(tree, os.path.basename(path)) or [path])}
-        raw = read(".harness/methodology.json")
+        raw = read(".harness/kit/methodology.json")
         if not raw:
             raise RuntimeError(msg('runtime_trusted_base_methodology_is_unavailable'))
         review = json.loads(raw).get("processes", {}).get("review", {})

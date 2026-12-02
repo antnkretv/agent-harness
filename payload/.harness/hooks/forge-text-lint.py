@@ -11,8 +11,9 @@ TEXT_FIELDS = ("body", "title", "message", "commit_message", "description")
 BODY_FIELDS = ("body", "description")
 COMMIT_FIELDS = ("message", "commit_message")
 
-ROOT = str(Path(__file__).resolve().parents[2])
-sys.path.insert(0, os.path.join(ROOT, ".harness", "lib"))
+sys.path.insert(0, str(Path(__file__).parents[1] / "lib"))
+from manifest import root as project_root  # noqa: E402
+ROOT = project_root()
 import agent_hook
 import forge
 from authorship import signatures, signed

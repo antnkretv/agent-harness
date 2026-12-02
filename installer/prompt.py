@@ -21,7 +21,7 @@ def terminal() -> bool:
 
 
 def questionary():
-    folder = loader().CACHE / "deps" / sha256(REQUIREMENTS.read_bytes())[:16]
+    folder = loader().CACHE / "agent-harness-deps" / sha256(REQUIREMENTS.read_bytes())[:16]
     if not folder.is_dir():
         fresh = folder.with_name(f"{folder.name}.{os.getpid()}.tmp")
         shutil.rmtree(fresh, ignore_errors=True)

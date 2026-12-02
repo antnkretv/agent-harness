@@ -3,7 +3,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/messages.sh"
 
 _manifest_root() {
-  cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd
+  harness_project_root
 }
 
 _manifest_raw() {
@@ -16,7 +16,7 @@ _manifest_raw() {
   if command -v jq >/dev/null 2>&1; then
     out="$(jq -r "$expr | if type == \"array\" then .[] else . end // empty" "$file" 2>/dev/null | tr -d '\r')" || out=""
   else
-    out="$(harness_python "$root/.harness/lib/manifest.py" "${2:-project/manifest.json}" "$expr" 2>/dev/null | tr -d '\r')" || out=""
+    out="$(harness_python "$root/.harness/kit/lib/manifest.py" "${2:-project/manifest.json}" "$expr" 2>/dev/null | tr -d '\r')" || out=""
   fi
 
   [ -n "$out" ] || return 1
@@ -30,7 +30,7 @@ manifest_get() {
 }
 
 manifest_installed() {
-  harness_python "$(_manifest_root)/.harness/lib/manifest.py" state/lock.json modules 2>/dev/null | tr -d '\r' | grep -qxF "$1"
+  harness_python "$(_manifest_root)/.harness/kit/lib/manifest.py" state/lock.json modules 2>/dev/null | tr -d '\r' | grep -qxF "$1"
 }
 
 manifest_list() {

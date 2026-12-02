@@ -5,7 +5,7 @@
 
 hook_root() {
   local root="${AGENT_PROJECT_DIR:-${CLAUDE_PROJECT_DIR:-}}"
-  [ -n "$root" ] || root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)"
+  [ -n "$root" ] || root="$(harness_project_root)"
   printf '%s' "$root"
 }
 

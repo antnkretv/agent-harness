@@ -30,8 +30,8 @@ import text_data
 import text_templates
 from task_workspace import Workspace, dirty, git
 
-NEXT = "./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py next change --session {}"
-RELEASE_NEXT = "./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py next release --session {}"
+NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change --session {}"
+RELEASE_NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next release --session {}"
 WATCH_SECONDS = 300
 WATCH_DAYS = 14
 WAIT_SECONDS = 100
@@ -43,7 +43,7 @@ WAITS = ("review-wait", "gates-wait", "gates-missing", "release-wait")
 RELEASE_START_MINUTES = 180
 BACKGROUND_HOURS = 2
 PIPELINE_COMMANDS = ("pipeline-run.py", "review-local.py")
-DELEGATED_DOC = ".harness/docs/delegated-task.md"
+DELEGATED_DOC = ".agents/skills/ah-issue-dev/delegated-task.md"
 NOTIFIED = re.compile(r"<tool-use-id>([^<\\]+)</tool-use-id>")
 
 
@@ -338,7 +338,7 @@ def enter(root: Path, state: dict) -> dict:
             raise RuntimeError(msg("gate_release_module"))
         if known and bool(known.get("release")) != bool(heard.get("release")):
             leave = (RELEASE_NEXT if known.get("release") else NEXT).format(state["session"]) + " --leave"
-            raise RuntimeError(msg("gate_entry_pipeline", RELEASE_SKILL if heard.get("release") else "issue-dev", leave))
+            raise RuntimeError(msg("gate_entry_pipeline", RELEASE_SKILL if heard.get("release") else Path(develop_doc()).parent.name, leave))
         entry = {**known, **heard}
         pin(root, state, heard=heard)
         if entry != known:
@@ -1056,7 +1056,7 @@ def release_act(root: Path, state: dict, args: argparse.Namespace) -> None:
         if head != fix.head_sha:
             raise RuntimeError(msg("gate_release_fix_head", args.fix, head, fix.head_sha))
         env = {**os.environ, **change_env(fix)}
-        if subprocess.run([executable("python3"), ".harness/scripts/check/check-all.py", "--tree", "--base",
+        if subprocess.run([executable("python3"), ".harness/kit/scripts/check/check-all.py", "--tree", "--base",
                            "origin/" + target], cwd=root, env=env, check=False).returncode:
             raise RuntimeError(msg("gate_release_fix_gates", args.fix))
 
@@ -1343,7 +1343,7 @@ def resolve(root: Path, session: str) -> dict:
 def run_command(step: dict, data: dict, log: Path, green: str = "") -> dict:
     command = [executable(part) if part == "python3" else part for part in step["command"]]
     env = dict(os.environ)
-    if ".harness/scripts/check/check-all.py" in command:
+    if ".harness/kit/scripts/check/check-all.py" in command:
         command += ["--base", data["base"], *(["--since", green] if green else [])]
         change = forge.change(int(data["change"])) if data.get("change") else None
         if change is not None:

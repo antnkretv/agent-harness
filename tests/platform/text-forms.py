@@ -26,9 +26,9 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS = ROOT / ".harness" / "scripts"
+SCRIPTS = ROOT / ".harness" / "kit" / "scripts"
 TEXT = SCRIPTS / "text" / "text_templates.py"
-TEMPLATES = ROOT / ".harness" / "templates"
+TEMPLATES = ROOT / ".harness" / "kit" / "templates"
 sys.path[:0] = [str(SCRIPTS), str(SCRIPTS / "text")]
 import script_paths  # noqa: E402,F401
 from text_forms import FILL, WHEN  # noqa: E402

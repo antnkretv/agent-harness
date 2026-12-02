@@ -2,7 +2,7 @@
 """Счет новых тестовых сценариев в диффе.
 
 Потолок бюджета - один сценарий на несводимое правило, и правила перечисляются
-в PR по строке на сценарий (.harness/CONTRIBUTING.md §8). До этого гейта у правила не
+в PR по строке на сценарий (.harness/kit/CONTRIBUTING.md §8). До этого гейта у правила не
 было механической проверки вовсе: правило с потолком держалось одним суждением,
 и строки набора уходили сверх бюджета по доводу об имени теста.
 
@@ -34,7 +34,7 @@ xUnit и NUnit, ряд и ожидания у promtool. Подряд идущи�
 
 Строки динамических источников `[MemberData]` и `[TestCaseSource]`, таблицы
 `each` и несколько кейсов внутри одного метода добирает аудит
-тестов - стадия test-audit скилла issue-dev, и правило потолка считает их наравне
+тестов - стадия test-audit скилла ah-issue-dev, и правило потолка считает их наравне
 (`.agents/rules/test-usefulness.md`).
 
 Границей число не объявляется ни снизу, ни сверху: неперечислимый остаток его
@@ -52,8 +52,8 @@ xUnit и NUnit, ряд и ожидания у promtool. Подряд идущи�
 сценарии бизнес-логики, и бюджет теста их не касается
 (`.agents/rules/test-usefulness.md`).
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-test-budget.py --base origin/develop
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-test-budget.py --range <sha>~1 <sha>
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-test-budget.py --base origin/develop
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-test-budget.py --range <sha>~1 <sha>
 """
 
 from __future__ import annotations

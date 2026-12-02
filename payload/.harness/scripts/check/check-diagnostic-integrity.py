@@ -57,7 +57,7 @@ def policy_file(path: str) -> bool:
     name = Path(path).name
     return path in app_configs() or name in {".editorconfig", "tsconfig.base.json"} or name.endswith(".globalconfig") or (
         name.startswith(("eslint", "tsconfig")) and name.endswith((".js", ".mjs", ".json"))) or (
-        path.startswith((".config/", ".harness/scripts/", ".github/workflows/", ".githooks/", ".harness/"))) or (
+        path.startswith((".config/", ".harness/kit/scripts/", ".github/workflows/", ".harness/kit/githooks/", ".harness/"))) or (
         path.endswith((".props", ".targets", ".csproj", ".ruleset", ".runsettings")))
 
 
@@ -194,7 +194,7 @@ def main() -> int:
     groups = {os.path.join(ROOT, app): group for app, group in source_groups(sources).items()}
     unread: list[tuple[str, int, str]] = []
     try:
-        parsed = json.loads(subprocess.run(["node", ".harness/scripts/check/diagnostic-comments.mjs"], cwd=ROOT,
+        parsed = json.loads(subprocess.run(["node", ".harness/kit/scripts/check/diagnostic-comments.mjs"], cwd=ROOT,
                                            input=json.dumps(groups), text=True, encoding="utf-8", capture_output=True,
                                            check=True).stdout) if groups else {"findings": [], "unresolved": []}
         failures += [(finding["path"], finding["line"], msg("integrity_source_directive")) for finding in parsed["findings"]]

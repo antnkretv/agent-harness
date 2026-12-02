@@ -27,7 +27,7 @@ import text_templates  # noqa: E402
 from ci_common import ROOT, forge, git, module_paths, msg, release_branches, setting, tracker  # noqa: E402
 
 MODULE = "alert-triage"
-NOTIFY = os.path.join(".harness", "notify", "notify.sh")
+NOTIFY = os.path.join(".harness", "kit", "notify", "notify.sh")
 PATHS = "GRAFANA_OPS_PATHS"
 
 MIN_STEP = 60

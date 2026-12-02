@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Setup script окружения облачного агента: ставит toolchain в снапшот окружения.
-# Набор шагов задает манифест .harness/project/manifest.json; разделение с SessionStart-хуком
-# и сниппет для поля в UI - справочник .harness/docs/environment.md в репозитории комплекта.
+# Набор шагов задает манифест .harness/project/manifest.json.
 set -uo pipefail
 
 HARNESS_SAY_PREFIX="web-setup: "
@@ -12,16 +11,16 @@ case "${1:-}" in
   -h|--help) print_header_help "$0"; exit 0 ;;
 esac
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+REPO_ROOT="$(harness_project_root)"
 cd "$REPO_ROOT" || { say_err @cd_failed "$REPO_ROOT"; exit 1; }
 say @web_setup_repo "$REPO_ROOT"
 
-scripts=.harness/provisioning/scripts
+scripts=.harness/kit/provisioning/scripts
 solution=""
 steps=""
-if [ -r .harness/lib/manifest.sh ]; then
+if [ -r .harness/kit/lib/manifest.sh ]; then
   # shellcheck source=../../lib/manifest.sh
-  . .harness/lib/manifest.sh
+  . .harness/kit/lib/manifest.sh
   solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
   steps="$(manifest_list '.setup.snapshot' '')"
 fi

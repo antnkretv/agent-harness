@@ -2,9 +2,9 @@
 
 Стандарт - .agents/rules/code-comments.md.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py                  # изменения против базы
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --all            # все отслеживаемое дерево
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --files a.sh b.cs
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py                  # изменения против базы
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py --all            # все отслеживаемое дерево
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py --files a.sh b.cs
 """
 
 from __future__ import annotations

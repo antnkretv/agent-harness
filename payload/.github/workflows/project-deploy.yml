@@ -30,12 +30,12 @@ jobs:
           ref: ${{ inputs.sha }}
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
 
       - name: Deploy
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          . .harness/scripts/ci-common.sh
+          . .harness/kit/scripts/ci-common.sh
           annotate error @deploy_wf_not_connected "$VERSION"
           exit 1

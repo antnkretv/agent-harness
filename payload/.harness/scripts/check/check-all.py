@@ -2,19 +2,18 @@
 """Все гейты проекта одним прогоном: реестр правил, области диффа и проверки приложений.
 
 Провайдер CI зовет только этот вход, поэтому состав проверок у всех провайдеров один.
-Порядок, условия и отказы - .harness/docs/ci-cd.md, раздел "Гейт проекта".
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/develop
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --list             # план без запуска
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --since <ревизия>  # приложения - по диффу от прошлого зеленого прогона
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --gates-only       # приложения уже проверил CI
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --tree             # гейты дерева без сборки и тестов приложений
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --docs             # гейты документации по всему дереву
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --change           # только гейты данных PR при PR_NUMBER: шаг gates сессии
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --stage <файл>     # все приложения, итог по гейтам в файл: первая установка
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/develop
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --list             # план без запуска
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --since <ревизия>  # приложения - по диффу от прошлого зеленого прогона
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --gates-only       # приложения уже проверил CI
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --tree             # гейты дерева без сборки и тестов приложений
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --docs             # гейты документации по всему дереву
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --change           # только гейты данных PR при PR_NUMBER: шаг gates сессии
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --stage <файл>     # все приложения, итог по гейтам в файл: первая установка
 
 В CI поставщика кода журнал идет группами и аннотациями его разметки, итог ложится
-на страницу прогона; разметку дает .harness/lib/forge.py, флага у нее нет.
+на страницу прогона; разметку дает .harness/kit/lib/forge.py, флага у нее нет.
 """
 
 from __future__ import annotations
@@ -68,7 +67,7 @@ CODE_GATES = ("secret-scan", "diagnostic-integrity", "tool-pins", "shell-scripts
 def prose_needed(changed: list[str]) -> bool:
     if modules().get("prose", {}).get("enabled", True) is False:
         return True
-    return bool(subprocess.run([sys.executable, ".harness/scripts/check/vale-lint.py", "--scope"], cwd=ROOT, input="\n".join(changed),
+    return bool(subprocess.run([sys.executable, ".harness/kit/scripts/check/vale-lint.py", "--scope"], cwd=ROOT, input="\n".join(changed),
                           capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip())
 
 
@@ -155,7 +154,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
     code_changed = changed if code_changed is None else code_changed
     code_raised = raised if code_changed is changed else resolve(code_changed, load_map())[0]
     python = sys.executable
-    scripts = ".harness/scripts/check/"
+    scripts = ".harness/kit/scripts/check/"
     gates = [
         Gate("secret-scan", secret_scan("git", ".", f"--log-opts={base}..HEAD"), docs=True),
         tree_scan(),
@@ -188,7 +187,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
     elif prose_needed(changed):
         gates.append(Gate("prose", [python, scripts + "vale-lint.py", "--base", base]))
     if os.environ.get("PR_NUMBER"):
-        gates.append(Gate(CHANGE_GATES[0], [python, ".harness/scripts/pipeline/task-worktree.py", "ci", "--base", base]))
+        gates.append(Gate(CHANGE_GATES[0], [python, ".harness/kit/scripts/pipeline/task-worktree.py", "ci", "--base", base]))
         gates.append(Gate(CHANGE_GATES[1], [python, scripts + "check-pr-issue-link.py"]))
         gates.append(Gate(CHANGE_GATES[2], [python, scripts + "check-pr-size.py", "--base", base]))
     gates += [Gate(module, record["command"] if isinstance(record["command"], list) else [])

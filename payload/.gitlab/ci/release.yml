@@ -29,4 +29,4 @@ harness-release-cut:
   variables:
     GIT_DEPTH: "0"
   script:
-    - ./.harness/hooks/python.cmd .harness/scripts/release/release.py cut --push --release-token
+    - ./.harness/hooks/python.cmd .harness/kit/scripts/release/release.py cut --push --release-token

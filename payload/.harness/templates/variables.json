@@ -44,7 +44,7 @@
     "AuditReport": {
       "about": "итог аудита перед PR",
       "form": "forms/pre-draft-audit",
-      "prompt": ".harness/prompts/stage/pre-draft-audit.md#итог"
+      "prompt": ".harness/kit/prompts/stage/pre-draft-audit.md#итог"
     },
     "BackMergeChange": {
       "about": "PR обратного слияния: ссылка Markdown, а если PR не найден или список PR не прочитан - пометка из реестра сообщений; обратное слияние не нужно - строки нет"
@@ -61,7 +61,7 @@
     "ChangeBody": {
       "about": "описание PR по разделам формы площадки",
       "form": "forge.changeTemplate",
-      "prompt": ".harness/CONTRIBUTING.md#3-pull-requests"
+      "prompt": ".harness/kit/CONTRIBUTING.md#3-pull-requests"
     },
     "ChangeCount": {
       "about": "число PR в релизе"
@@ -113,7 +113,7 @@
     },
     "CommitSubject": {
       "about": "заголовок коммита",
-      "prompt": ".harness/CONTRIBUTING.md#1-сообщения-коммитов"
+      "prompt": ".harness/kit/CONTRIBUTING.md#1-сообщения-коммитов"
     },
     "CompareLink": {
       "about": "ссылка Markdown на сравнение прошлого и нового тега"
@@ -121,7 +121,7 @@
     "DelegatedReport": {
       "about": "ответ исполнителя постановки",
       "form": "forms/delegated",
-      "prompt": ".harness/docs/delegated-task.md#ответ"
+      "prompt": ".agents/skills/ah-issue-dev/delegated-task.md#ответ"
     },
     "ChangeStats": {
       "about": "раскрываемый блок статистики сессии в описании PR: ссылка на сессию и затраты разработки; без записи затрат блока нет",
@@ -183,7 +183,7 @@
     "IssueText": {
       "about": "тело задачи, которую заводит агент, по разделам формы задачи",
       "form": "tracker.issueTemplate",
-      "prompt": ".harness/CONTRIBUTING.md#12-задачи"
+      "prompt": ".harness/kit/CONTRIBUTING.md#12-задачи"
     },
     "Issues": {
       "about": "задачи, которые закрыли PR релиза, через запятую"
@@ -231,7 +231,7 @@
     },
     "MergeNote": {
       "about": "заметка агента в задаче после мержа промежуточного PR",
-      "prompt": ".agents/skills/issue-dev/SKILL.md#after-merge"
+      "prompt": ".agents/skills/ah-issue-dev/SKILL.md#after-merge"
     },
     "NoteType": {
       "about": "тип комментария агента: агент передает ключ, render ставит название из values; неизвестный ключ render отклоняет",
@@ -314,13 +314,13 @@
       "about": "причины, по которым круг ревью не завершен: строка на проход или наблюдение"
     },
     "ReviewReport": {
-      "about": "итог skill review",
+      "about": "итог skill ah-review",
       "form": "forms/review",
-      "prompt": ".agents/skills/review/SKILL.md#ответ"
+      "prompt": ".agents/skills/ah-review/SKILL.md#ответ"
     },
     "ReviewResult": {
       "about": "суждение прохода: поле body ответа ревьюера с построчными находками, которые площадка не приняла",
-      "prompt": ".harness/prompts/review/common.md#ответ"
+      "prompt": ".harness/kit/prompts/review/common.md#ответ"
     },
     "ReviewRounds": {
       "about": "число кругов ревью: разные SHA среди опубликованных вердиктов PR"
@@ -418,7 +418,7 @@
     "SimplifyReport": {
       "about": "итог упрощения",
       "form": "forms/simplify",
-      "prompt": ".agents/skills/code-simplifier/SKILL.md#3-правки"
+      "prompt": ".agents/skills/ah-code-simplifier/SKILL.md#3-правки"
     },
     "StageDefinition": {
       "about": "объявленное определение процесса для аудита процесса, JSON"
@@ -452,7 +452,7 @@
     },
     "ThreadReply": {
       "about": "ответ агента в треде ревью",
-      "prompt": ".agents/skills/issue-dev/SKILL.md#review-comments"
+      "prompt": ".agents/skills/ah-issue-dev/SKILL.md#review-comments"
     },
     "TriageDecision": {
       "about": "решение отбора по срабатыванию: разбор запрошен, очередь или отказ"

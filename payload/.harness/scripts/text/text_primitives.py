@@ -27,7 +27,7 @@ def shebang(text: str) -> str:
 
 
 def is_shell(path: str, text: str) -> bool:
-    if path.endswith((".sh", ".bash")) or path.startswith(".githooks/"):
+    if path.endswith((".sh", ".bash")) or path.startswith(".harness/kit/githooks/"):
         return True
     if "." in os.path.basename(path):
         return False

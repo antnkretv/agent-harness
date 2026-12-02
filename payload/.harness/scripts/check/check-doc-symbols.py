@@ -24,8 +24,8 @@
 Прогон идет по всему охвату: диффового режима у гейта нет - имя пропадает из
 кода правкой кода, а не правкой документа, и обход дерева стоит секунды.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-doc-symbols.py --all
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-doc-symbols.py --files docs/features/<фича>/README.md
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-doc-symbols.py --all
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-doc-symbols.py --files docs/features/<фича>/README.md
 """
 
 from __future__ import annotations

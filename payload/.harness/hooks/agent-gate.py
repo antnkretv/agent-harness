@@ -8,8 +8,9 @@ from pathlib import Path
 import re
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / ".harness" / "lib")]
+sys.path[:0] = [str(Path(__file__).parents[1] / "lib")]
+from manifest import root as project_root  # noqa: E402
+ROOT = Path(project_root())
 from agent_hook import EDITS, PIPELINE_RUN, SHELLS, answer, session_file, skill_call, tool as tool_name
 FAULT = ".fault"
 PATCH = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
@@ -71,7 +72,7 @@ def fault(event: str, edit: bool, state: Path, error: Exception) -> str:
 
 
 def lead(agent: str, event: str, payload: dict, session: str, tool: dict, starting: bool) -> str:
-    sys.path[:0] = [str(ROOT / ".harness" / "scripts")]
+    sys.path[:0] = [str(ROOT / ".harness" / "kit" / "scripts")]
     import script_paths  # noqa: F401
     import pipeline_next as pipeline
 

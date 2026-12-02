@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Событие агента задач: будить ли агента, куда направить событие GitLab, рабочая копия и сессия.
 
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py gate [--agent LOGIN]
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py duplicate
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py account
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py route
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py invalidate --change 12
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py invalidate --source-run 123
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py after-round --change 12
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py workdir <каталог>
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py session --workdir <каталог> --log <файл> --reviewer <публикатор>
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py gate [--agent LOGIN]
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py duplicate
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py account
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py route
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py invalidate --change 12
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py invalidate --source-run 123
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py after-round --change 12
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py workdir <каталог>
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py session --workdir <каталог> --log <файл> --reviewer <публикатор>
 
 Событие прогона дает forge.event(). Агента зовет комментарий или ревью участника проекта, не бота,
 с обращением `@claude`, `@codex` или `@cursor` в начале текста; исполнителя задает модуль ci-agent,
@@ -23,7 +23,7 @@ gate пишет выходы джоба enabled и number; учетную зап
 GitLab: добавленная метка круга ревью поднимает прогон ревью, обращение к агенту - прогон агента с
 событием, прочее печатает строку. after-round зовет конец круга ревью GitLab. workdir клонирует
 репозиторий токеном площадки без содержимого истории; открытый запрос читается на его head.
-Ответ на note идет без авторской ветки, итог публикует обвязка после текстового гейта. session пишет промпт записи issue-agent из .harness/methodology.json рядом с логом и зовет
+Ответ на note идет без авторской ветки, итог публикует обвязка после текстового гейта. session пишет промпт записи issue-agent из .harness/kit/methodology.json рядом с логом и зовет
 pipeline-run.py run change в рабочей копии; ожидание ревью возобновляется после круга.
 
 Коды возврата: 0 - решено, 1 - отказ площадки, git, манифеста конвейера или сессии.

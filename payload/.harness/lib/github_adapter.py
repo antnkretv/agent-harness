@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 import forge
 import rest
 import tracker
-from manifest import get
+from manifest import get, root
 from platform_messages import msg
 
 MAX_DESCRIPTION = 140
@@ -517,7 +517,7 @@ class GitHubForge(forge.Forge):
                 stamp = os.environ.get("GITHUB_WORKFLOW_SHA", "")
                 default = self.default_branch()
                 workflow = get("processes.review.workflow", "", file="methodology.json")
-                checkout = subprocess.run(["git", "-C", os.path.join(os.path.dirname(__file__), "..", ".."),
+                checkout = subprocess.run(["git", "-C", root(),
                                            "rev-parse", "HEAD"], capture_output=True, text=True, check=False, timeout=10)
                 if not (event.get("action") in ("labeled", "edited")
                         and bool(head and base)

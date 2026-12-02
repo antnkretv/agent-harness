@@ -17,7 +17,7 @@
 доказательство, что она разошлась. Правка комментария и рефакторинг без смены
 поведения запись не трогают. Удаление и переименование - трогают всегда: путь в
 колонке свидетельства после них оборван. Решение остается за автором, и
-разбирается оно стадией finding-audit скилла issue-dev.
+разбирается оно стадией finding-audit скилла ah-issue-dev.
 
 Пути свидетельства пишутся от разных корней - от корня репозитория, решения или
 приложения, - поэтому путь резолвится суффиксом по
@@ -26,8 +26,8 @@
 файла. Имя, которому в дереве отвечает больше одного файла, пропускается:
 назвать запись по нему нельзя, и гейт называет такие записи отдельно.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-requirements-registry.py --base origin/develop
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-requirements-registry.py --changed src/App/X.cs
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-requirements-registry.py --base origin/develop
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-requirements-registry.py --changed src/App/X.cs
 """
 
 from __future__ import annotations

@@ -110,7 +110,7 @@ rm -rf "$KIT" && mkdir -p "$HOME/.cache/harness" && tar -xzf {{harness.archive}}
 Обследование нужно, чтобы назвать владельцу факты, о которых спросит установщик, и чтобы собственные
 правила проекта остались в файлах проекта и блоках project конфигов, а собственные проверки - в `check`
 приложений. Текст комплекта в файлы проекта не пишется: `AGENTS.md` и `CLAUDE.md` проекта получают при
-первом `apply` вводную, которая подключает установленные `.harness/AGENTS.md` и `.harness/CLAUDE.md`.
+первом `apply` вводную, которая подключает установленные `.harness/kit/AGENTS.md` и `.harness/kit/CLAUDE.md`.
 
 ## Ветка установки
 
@@ -189,7 +189,7 @@ export PATH="$DOTNET_ROOT:$PATH"
 вопросов. По умолчанию модули списка "Что еще включить?" выключены и ставится ядро - конвейер и
 автоматизация; модуль владелец включает своим ответом или позже командой `ah change`. После последнего
 ответа `init` сам выполняет `apply` архивом, как раздел "Установка" ниже. Дерево вопросов и решения,
-которые установщик пишет без вопроса, - [настройка](payload/.harness/docs/harness.md#настройка).
+которые установщик пишет без вопроса, - [параметры]({{harness.docs}}/harness-parameters.md).
 
 Если владелец уже поставил harness скриптом установки выпуска (`install.sh`, `install.ps1`) в другом
 клоне, его решения лежат там в `.harness/project/manifest.json` и `.harness/project/answers.json`.
@@ -210,11 +210,11 @@ export PATH="$DOTNET_ROOT:$PATH"
 - Точки входа `apps.<id>.entries` каждого приложения - роли `format`, `lint`, `analyze`, `architecture` и
   `test` из `scripts` в `package.json` приложения и из решения .NET. `entries` - факт манифеста, модуль для
   него не нужен; пустую роль без причины в `apps.<id>.waivers` `verify` отклоняет. Приложение `node` подключает `layerBoundaries` в своем
-  `eslint.config` ([гейты](payload/.harness/docs/gates.md#node)), а без слоев - сквозные
+  `eslint.config` ([гейты]({{harness.docs}}/gates.md#node)), а без слоев - сквозные
   тесты, плоский пакет - получает причину в `apps.<id>.waivers.architecture`.
 
 Итог - `.harness/project/manifest.json` и `.harness/project/answers.json`. Второй файл хранит каждый ответ
-и его происхождение ([настройка](payload/.harness/docs/harness.md#настройка)). Оба коммитятся.
+и его происхождение ([параметры]({{harness.docs}}/harness-parameters.md)). Оба коммитятся.
 Проблемы манифеста `init` печатает списком и отказывает с кодом 2: решение исправляет владелец той же
 командой в терминале, факт - правка манифеста и `python3 .harness/ah.py apply`. После `init` повтори `doctor`.
 
@@ -240,7 +240,7 @@ export PATH="$DOTNET_ROOT:$PATH"
 `lock.json` записывает версию комплекта, объект git манифеста, включенные пути и роли файлов.
 
 Скиллы проекта живут в `.agents/skills/`: Codex и Cursor читают этот каталог сами, Claude Code - через
-`.claude/skills`. Роли текста ([корневые инструкции](payload/.harness/docs/root-entry-docs.md#роли-текста-для-агента)):
+`.claude/skills`. Роли текста:
 правило в `.agents/rules/` - норма, которую агент обязан соблюдать при правке путей под матчером: делай и
 не делай, форматы, запреты; `docs/` - описание системы: архитектура, ADR, продукт, процессы, справочники;
 пошаговые сценарии - в скиллах. Правила пишет команда проекта: их размер, текст и `alwaysApply` - ее
@@ -248,8 +248,7 @@ export PATH="$DOTNET_ROOT:$PATH"
 подкаталоге с фронтматтером обоих агентов (`paths` для Claude Code; `description`, `globs`, `alwaysApply`
 для Cursor), матчеры задевают файлы репозитория, ссылки и пути ведут на существующие файлы.
 Ссылки `.claude/skills`, `.claude/rules/<подкаталог>/harness-<имя>.md` и
-`.cursor/rules/<подкаталог>/harness-<имя>.mdc` на них ставит `ah install`, повторяя подкаталог правила:
-[ссылки агентов](payload/.harness/docs/environment.md#ссылки-агентов).
+`.cursor/rules/<подкаталог>/harness-<имя>.mdc` на них ставит `ah install`, повторяя подкаталог правила.
 
 Свои скиллы из прежних каталогов `.claude/skills/`, `.cursor/skills/` и `.codex/skills/` и свои правила из
 `.claude/rules/` и `.cursor/rules/` проекта, в том числе из их подкаталогов, `ah install` переносит в
@@ -278,7 +277,7 @@ export PATH="$DOTNET_ROOT:$PATH"
 ## Поставщик кода
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/release/forge-setup.py
+./.harness/hooks/python.cmd .harness/kit/scripts/release/forge-setup.py
 ```
 
 Что делает скрипт:
@@ -309,7 +308,7 @@ export PATH="$DOTNET_ROOT:$PATH"
 ## Поставщик кода
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/release/forge-setup.py
+./.harness/hooks/python.cmd .harness/kit/scripts/release/forge-setup.py
 ```
 
 Что делает скрипт:
@@ -353,8 +352,20 @@ GitLab оставляет одно определение `workflow:rules`. То
 ## Окружение облачного агента
 
 Владелец указывает в настройках окружения облачного агента (Claude Code web, облачный агент Cursor)
-скриптом установки `.harness/provisioning/scripts/cloud-setup.sh`: сниппет для поля - в
-`.harness/docs/environment.md`. Прежний скрипт проекта, если был, заменяется этим: он ставит
+скриптом установки `.harness/kit/provisioning/scripts/cloud-setup.sh`. Поле setup script получает сниппет: он находит
+checkout, ставит комплект по lock и передает управление `cloud-setup.sh`.
+
+```bash
+#!/bin/bash
+for d in "$PWD" /home/user/* /workspace/* "$HOME"/*; do
+  [ -f "$d/.harness/ah.py" ] || continue
+  cd "$d" && python3 .harness/ah.py install && exec .harness/kit/provisioning/scripts/cloud-setup.sh
+  exit 0
+done
+exit 0
+```
+
+Прежний скрипт проекта, если был, заменяется этим: он ставит
 инструменты гейтов harness и языковые серверы стеков `dotnet` и `node` для агентов. Пока скрипт не перенастроен, это действие владельца в отчете.
 
 ## PR накатки
@@ -365,7 +376,7 @@ GitLab оставляет одно определение `workflow:rules`. То
 git status --short
 git add -- <проверенные пути установки>         # явные пути, без -A и .; global.json решения, если его завели
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" verify --target . --no-gates
-./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set CommitBody= --out <файл сообщения>
+./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set CommitBody= --out <файл сообщения>
 git commit -F <файл сообщения>
 git push -u origin chore/harness-install
 ```
@@ -373,7 +384,7 @@ git push -u origin chore/harness-install
 Заголовок `chore: установка harness {{harness.kitVersion}}` записывается в файл инструментом записи файла, а не
 аргументом командной строки: в PowerShell кавычки и кириллица в `git commit -m` обрезают сообщение. Формат
 до коммита проверяет хук `commit-msg` модуля `githooks`, без модуля - команда
-`bash .harness/scripts/check/commit-format.sh <файл сообщения>`; `--no-verify` не используется. После
+`bash .harness/kit/scripts/check/commit-format.sh <файл сообщения>`; `--no-verify` не используется. После
 повторного `apply` пути установки добавляются в индекс заново.
 
 `verify --no-gates` - параметры, совпадение манифеста с ответами настройки, реестр правил, области и
@@ -392,11 +403,11 @@ PR открывается черновиком в `<base>`; номер PR за �
 Открывает его команда, а не страница площадки:
 
 ```bash
-./.harness/hooks/python.cmd .harness/lib/forge.py open-change --head chore/harness-install --base <base> \
+./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head chore/harness-install --base <base> \
   --title "chore: установка harness {{harness.kitVersion}}" --body-file <собранное тело> --draft
 ```
 
-Заголовок - по `.harness/CONTRIBUTING.md` §3, тело - файл из `render`: без описания и с другим
+Заголовок - по `.harness/kit/CONTRIBUTING.md` §3, тело - файл из `render`: без описания и с другим
 заголовком команда отказывает. {{/if}}{{#unless module:forge}}
 Без поставщика кода PR нет: установка заканчивается push ветки `chore/harness-install`, локальный круг
 ревью ниже требует PR и не выполняется, ветку проверяет владелец.
@@ -486,9 +497,9 @@ REVIEW.md проекта из базы остаются контекстом п�
 
 Один PR - один гейт:
 
-1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/scripts/pipeline/task-worktree.py start --type chore --key harness-<гейт> --base origin/<base>`.
+1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type chore --key harness-<гейт> --base origin/<base>`.
 2. Из `rules.disabled` в `.harness/project/manifest.json` удаляется запись гейта.
-3. Код чинится по рецепту ниже, пока `./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/<base>`
+3. Код чинится по рецепту ниже, пока `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<base>`
    не станет зеленым.
 4. PR в `<base>` с манифестом и правками кода готов, когда Check зеленый; после мержа - следующий гейт.
 
@@ -508,13 +519,13 @@ REVIEW.md проекта из базы остаются контекстом п�
 
 ### Проверки текстов и бюджет тестов
 
-Модули [`check-text` и `test-usefulness`](payload/.harness/docs/harness-parameters.md#check-text) установка
+Модули [`check-text` и `test-usefulness`]({{harness.docs}}/harness-parameters.md#check-text) установка
 не включает: на существующем проекте они сразу находят нарушения.
 
-1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/scripts/pipeline/task-worktree.py start --type chore --key harness-checks --base origin/<base>`.
+1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type chore --key harness-checks --base origin/<base>`.
 2. Владелец в терминале включает модули: `python3 .harness/ah.py change`, пункты "Проверка текстов" и
    "Полезность тестов" вопроса "Что еще включить?"; `change` сам выполняет `apply`.
-3. `python3 .harness/ah.py verify` и `./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/<base>`
+3. `python3 .harness/ah.py verify` и `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<base>`
    называют нарушения. Их чинят по рецепту гейта в том же PR: ссылки и якоря, перенос сообщений в
    реестр корня, комментарии. Правило, которое к проекту не применимо, выключает запись
    `rules.disabled` с `reason` и `replacement` ([как снять правило](payload/.harness/README.md#как-снять-правило)).
@@ -525,8 +536,8 @@ REVIEW.md проекта из базы остаются контекстом п�
 
 - Новая версия комплекта из выпуска - `python3 .harness/ah.py upgrade` в клоне проекта: ветка
   `chore/harness-update-<версия>` в этом же клоне (`git switch -c` от базы), `apply` новой версией, lock и
-  черновой PR ([установка по lock](payload/.harness/docs/harness.md#установка-по-lock)).
-  Без выпуска, с ветки или коммита репозитория комплекта, - `python3 .harness/ah.py upgrade --commit develop`.
+  черновой PR.
+  Предвыпуск или отладочная сборка - архивом: `python3 .harness/ah.py upgrade --new-archive <архив>`.
   Из архива новой версии - скилл `harness-sync` этого архива: `init` новой версии с ее новыми вопросами
   владельцу, перенос нужных правок проекта, приемка, PR.
 - Смена модулей и настроек - `python3 .harness/ah.py change` владельца в терминале: все вопросы с
@@ -541,8 +552,7 @@ REVIEW.md проекта из базы остаются контекстом п�
 Повторный `apply` того же архива дерево, которое проект не правил, не меняет. Каждый `apply` пишет
 файлы managed, блоки конфигов и ключи комплекта в json версией комплекта, даже если проект их правил, добавляет
 новые файлы и снимает файлы и блоки снятых модулей; блок project, ключи проекта в json и заготовки -
-в том числе `AGENTS.md`, `CLAUDE.md` и `docs/README.md` - не трогает, а текст вне блоков конфига переносит в блок project
-([обновление](payload/.harness/docs/harness.md#обновление)).
+в том числе `AGENTS.md`, `CLAUDE.md` и `docs/README.md` - не трогает, а текст вне блоков конфига переносит в блок project.
 
 - Правку проекта, которую `apply` переписал в файлах оболочки, показывает `git diff`.
 - Файлы, которые ставит `install`, при обновлении перезаписываются без следа в git. Если проект их правил,

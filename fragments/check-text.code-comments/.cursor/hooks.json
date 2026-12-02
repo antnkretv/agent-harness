@@ -2,7 +2,7 @@
   "hooks": {
     "postToolUse": [
       {
-        "command": "./.harness/hooks/python.cmd .harness/ah.py hook cursor-relay edit comments-file",
+        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py cursor-relay edit comments-file",
         "matcher": "Write",
         "timeout": 120
       }

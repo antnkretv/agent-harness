@@ -1,7 +1,7 @@
 """Установка, обновление и проверка harness в репозитории проекта.
 
 Установщик живет только в архиве комплекта и в проект не ставится. Порядок действий и критерии
-готовности - INSTALL.md комплекта, устройство установленного слоя - .harness/docs/harness.md.
+готовности - INSTALL.md комплекта.
 
     ./payload/.harness/hooks/python.cmd ah.py init --target <repo>      # подключение проекта в терминале: вопросы настройки, затем apply
     python3 .harness/ah.py change                                       # смена настроек в терминале: все вопросы с прежними ответами, затем apply
@@ -9,7 +9,7 @@
     ./payload/.harness/hooks/python.cmd ah.py apply --target <repo> [--archive <архив этой сборки>]  # слой и ответы по манифесту, без вопросов
     ./payload/.harness/hooks/python.cmd ah.py apply --target <repo> --stage-gates  # и новые красные гейты - в rules.disabled
     ./payload/.harness/hooks/python.cmd ah.py install --target <repo>   # файлы комплекта версии из lock.json; обычно через .harness/ah.py
-    python3 .harness/ah.py upgrade [--version <версия>]                 # новая версия: ветка, apply, lock, PR
+    python3 .harness/ah.py upgrade [--version <версия> | --new-archive <архив>]  # новая версия: ветка, apply, lock, PR
     ./payload/.harness/hooks/python.cmd ah.py verify --target <repo>    # приемка: параметры, реестр, гейты, пробы
     ./payload/.harness/hooks/python.cmd ah.py status --target <repo>    # файлы комплекта, которые apply перезапишет
     ./payload/.harness/hooks/python.cmd ah.py doctor --target <repo>    # зависимости комплекта против машины
@@ -40,8 +40,7 @@ def parser() -> argparse.ArgumentParser:
     changed.set_defaults(handler=change)
     upgraded = commands.add_parser("upgrade", help="новая версия комплекта: ветка задачи, apply новой версией, lock и PR")
     chosen = upgraded.add_mutually_exclusive_group()
-    chosen.add_argument("--version", help="версия выпуска; без нее и без --commit - последний выпуск")
-    chosen.add_argument("--commit", help="ветка или коммит репозитория комплекта: архив собирается из исходника этого коммита")
+    chosen.add_argument("--version", help="версия выпуска; без нее - последний выпуск")
     chosen.add_argument("--new-archive", help="архив новой версии вместо скачивания выпуска; --archive забирает загрузчик")
     upgraded.add_argument("--base", help="база ветки и PR; без нее - git.baseBranch манифеста")
     upgraded.add_argument("--no-pr", action="store_true", help="обновить рабочую копию на месте, без ветки и PR")

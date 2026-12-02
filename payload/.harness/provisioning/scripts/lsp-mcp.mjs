@@ -8,7 +8,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { lspCommandMissing, lspDotnetMissing, lspInstallFailed, lspReady, lspUsage, lspWaiting } from "./messages.mjs";
 
 const script = fileURLToPath(import.meta.url);
-const root = path.resolve(path.dirname(script), "../../..");
+const root = projectRoot();
+
+function projectRoot() {
+  for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, ".git"))) return dir;
+    if (path.dirname(dir) === dir) break;
+  }
+  return process.env.AGENT_PROJECT_DIR || path.resolve(path.dirname(script), "../../..");
+}
 const config = JSON.parse(fs.readFileSync(path.join(root, ".lsp-mcp.json"), "utf8"));
 const exe = name => process.platform === "win32" ? `${name}.exe` : name;
 const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData/Local");
@@ -74,7 +82,7 @@ function install(force) {
       path.resolve(gitDirectory, "../../bin/bash.exe")].find(candidate => fs.existsSync(candidate)) : "bash";
   if (!bash) throw new Error(lspCommandMissing("bash"));
   const launcher = path.join(root, ".harness/hooks/python.cmd").replaceAll("\\", "/");
-  const args = [launcher, path.join(root, ".harness/scripts/with-file-lock.py"),
+  const args = [launcher, path.join(root, ".harness/kit/scripts/with-file-lock.py"),
     "--message", lspWaiting(), path.join(home, "install.lock"),
     process.execPath, script, "--install-locked", ...(force ? ["--force"] : [])];
   const result = spawnSync(bash, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", 2], windowsHide: true });

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Валит сборку .NET, после которой в журнале компилятора осталась хоть одна
-диагностика: ошибка, предупреждение или сообщение уровня info. Правило и его
-причина - .harness/docs/ci-cd.md.
+диагностика: ошибка, предупреждение или сообщение уровня info.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-build-diagnostics.py --configuration <Debug|Release> [--project <csproj>]
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-build-diagnostics.py --configuration <Debug|Release> [--project <csproj>]
 
 Журналы SARIF пишет компилятор по ErrorLog из .harness/dotnet/Harness.Build.targets.
 Сообщения info консоль dotnet build не печатает вовсе, а Visual Studio

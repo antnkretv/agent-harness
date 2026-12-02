@@ -1,6 +1,6 @@
-diff --git a/.harness/lib/file_lock.py b/.harness/lib/file_lock.py
---- a/.harness/lib/file_lock.py
-+++ b/.harness/lib/file_lock.py
+diff --git a/src/platform/lib/file_lock.py b/src/platform/lib/file_lock.py
+--- a/src/platform/lib/file_lock.py
++++ b/src/platform/lib/file_lock.py
 @@ -7,7 +7,16 @@
 
 
@@ -33,9 +33,9 @@ diff --git a/.harness/lib/file_lock.py b/.harness/lib/file_lock.py
              raise
          try:
              yield
-diff --git a/.harness/scripts/with-file-lock.py b/.harness/scripts/with-file-lock.py
---- a/.harness/scripts/with-file-lock.py
-+++ b/.harness/scripts/with-file-lock.py
+diff --git a/src/platform/scripts/with-file-lock.py b/src/platform/scripts/with-file-lock.py
+--- a/src/platform/scripts/with-file-lock.py
++++ b/src/platform/scripts/with-file-lock.py
 @@ -10,25 +10,37 @@
 
  sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
@@ -76,12 +76,12 @@ diff --git a/.harness/scripts/with-file-lock.py b/.harness/scripts/with-file-loc
              time.sleep(0.2)
 
 
-diff --git a/.harness/messages.env b/.harness/messages.env
---- a/.harness/messages.env
-+++ b/.harness/messages.env
-@@ -213,3 +213,5 @@
+diff --git a/src/platform/messages.env b/src/platform/messages.env
+--- a/src/platform/messages.env
++++ b/src/platform/messages.env
+@@ -1,3 +1,5 @@
  MSG_perms_ledger_unwritten='решение хука запретов не записано в журнал сессии: %s'
- MSG_gate_close_bypass='Запрос на слияние закрывается только командой ./.harness/hooks/python.cmd .harness/lib/forge.py close-change <номер> --body-file <файл>: она публикует комментарий с причиной закрытия, продолжением работы, сохраненным и оставшимся и только потом закрывает запрос. Комментарий собери командой %s.'
+ MSG_gate_close_bypass='Запрос на слияние закрывается только командой ./.harness/hooks/python.cmd .harness/kit/lib/forge.py close-change <номер> --body-file <файл>: она публикует комментарий с причиной закрытия, продолжением работы, сохраненным и оставшимся и только потом закрывает запрос. Комментарий собери командой %s.'
  MSG_workspace_settings_copied='ссылку %s на settings.env основного клона создать нельзя (%s): лежит копия, и правку настроек основного клона копия задачи не увидит'
 +MSG_lock_timeout='блокировка %s занята процессом %s дольше %s с'
 +MSG_lock_holder_unknown='неизвестным'

@@ -29,6 +29,6 @@ def manifest() -> dict:
 
 catalog = load_catalog
 
-REFERENCE = ".harness/docs/harness-parameters.md"
+REFERENCE = "docs/reference/harness-parameters.md"
 
 

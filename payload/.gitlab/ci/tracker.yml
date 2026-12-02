@@ -11,4 +11,4 @@ harness-close-issues:
   variables:
     GIT_DEPTH: "0"
   script:
-    - ./.harness/hooks/python.cmd .harness/lib/tracker.py close-merged --sha "$CI_COMMIT_SHA" --before "$CI_COMMIT_BEFORE_SHA"
+    - ./.harness/hooks/python.cmd .harness/kit/lib/tracker.py close-merged --sha "$CI_COMMIT_SHA" --before "$CI_COMMIT_BEFORE_SHA"

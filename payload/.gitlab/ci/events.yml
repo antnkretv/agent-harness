@@ -10,7 +10,7 @@ harness-event:
     GIT_DEPTH: "1"
   script:
     - >-
-      ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py route
+      ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py route
 {{#if module:review}}
 harness-invalidate:
   extends: [.harness-install, .harness-pipeline-account]
@@ -26,5 +26,5 @@ harness-invalidate:
     REVIEW_TRUSTED_PUBLISHER: "true"
   script:
     - >-
-      ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py invalidate --change "$HARNESS_INVALIDATE"
+      ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py invalidate --change "$HARNESS_INVALIDATE"
 {{/if}}

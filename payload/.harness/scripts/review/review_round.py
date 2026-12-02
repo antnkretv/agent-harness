@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 PLAN_VERSION = 2
 
-PROVISIONING = os.path.join(ROOT, ".harness", "provisioning", "scripts")
+PROVISIONING = os.path.join(ROOT, ".harness", "kit", "provisioning", "scripts")
 
 TRIES = 3
 

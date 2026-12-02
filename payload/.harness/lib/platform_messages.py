@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from manifest import harness_file  # noqa: E402
 
 REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "messages.env")
-PROJECT_REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "project", "messages.env")
+PROJECT_REGISTRY = harness_file("project/messages.env")
 LINE = re.compile(r"^MSG_([a-z][a-z0-9_]*)='([^']*)'", re.MULTILINE)
 
 

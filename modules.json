@@ -25,7 +25,7 @@
         },
         "alert-triage": {
           "allowedTools": "Read,Grep,Glob,TodoWrite,Task,Skill,Edit,Write,Bash(git:*),Bash(npm:*),Bash(dotnet:*),Bash(./.harness/hooks/python.cmd:*),Bash(.harness/hooks/python.cmd:*)",
-          "disallowedTools": "Bash(git push --force:*),Bash(git push -f:*),Bash(gh pr merge:*),Bash(gh issue close:*),Bash(./.harness/hooks/python.cmd .harness/lib/tracker.py update:*),Bash(.harness/hooks/python.cmd .harness/lib/tracker.py update:*),Bash(./.harness/hooks/python.cmd .harness/lib/forge.py ready:*),Bash(.harness/hooks/python.cmd .harness/lib/forge.py ready:*),Bash(./.harness/hooks/python.cmd .harness/lib/forge.py tag:*),Bash(.harness/hooks/python.cmd .harness/lib/forge.py tag:*),Bash(python3 .harness/lib/tracker.py update:*),Bash(python3 .harness/lib/forge.py ready:*),Bash(python3 .harness/lib/forge.py tag:*)"
+          "disallowedTools": "Bash(git push --force:*),Bash(git push -f:*),Bash(gh pr merge:*),Bash(gh issue close:*),Bash(./.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*),Bash(.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*),Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*),Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*),Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*),Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*),Bash(python3 .harness/kit/lib/tracker.py update:*),Bash(python3 .harness/kit/lib/forge.py ready:*),Bash(python3 .harness/kit/lib/forge.py tag:*)"
         }
       },
       "title": "Инструменты агентов в CI",
@@ -138,7 +138,7 @@
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "репозиторий без поставщика кода: нет CI, PR и меток",
-        "replacement": "гейты дерева запускаются вручную: ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/<базовая ветка>; круг ревью - локальный, скилл review"
+        "replacement": "гейты дерева запускаются вручную: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<базовая ветка>; круг ревью - локальный, скилл review"
       },
       "extensions": {
         "github": {
@@ -413,7 +413,7 @@
       "select": {"max": 0},
       "off": {
         "reason": "проверка Check в CI не подключена",
-        "replacement": "гейты проект запускает сам: ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/<базовая ветка> и git-хуки; Ready конвейера не ждет задания Check"
+        "replacement": "гейты проект запускает сам: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<базовая ветка> и git-хуки; Ready конвейера не ждет задания Check"
       }
     },
     "review": {
@@ -437,7 +437,7 @@
       "select": {"max": 0},
       "off": {
         "reason": "агент задач в CI не подключен",
-        "replacement": "задачу и PR ведет агент разработчика скиллом issue-dev"
+        "replacement": "задачу и PR ведет агент разработчика скиллом ah-issue-dev"
       }
     },
     "stands": {
@@ -571,7 +571,7 @@
       "default": ["commit-msg", "pre-push"],
       "off": {
         "reason": "git-хуки harness не ставятся",
-        "replacement": "формат коммитов PR и гейты дерева проверяет Check: ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py; привязку Task-Branch без хука commit-msg Check не проверяет"
+        "replacement": "формат коммитов PR и гейты дерева проверяет Check: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py; привязку Task-Branch без хука commit-msg Check не проверяет"
       },
       "extensions": {
         "commit-msg": {"title": "commit-msg", "about": "проверяет формат сообщения и выделенную копию агента в ветках конвенции, дописывает трейлеры Issue, PR, Agent, Task-Branch"},

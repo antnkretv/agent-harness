@@ -5,7 +5,7 @@
 
 Правила действуют во всем репозитории. Изменчивые детали остаются в исполняемых конфигурациях,
 а этот файл задает порядок работы и критерии готовности. Документы проекта перечисляет
-[`docs/README.md`](../docs/README.md), документы комплекта - [`.harness/docs/README.md`](docs/README.md), SDD - [`.harness/docs/sdd.md`](docs/sdd.md).
+[`docs/README.md`](../docs/README.md), справка комплекта - [`README.md`]({{harness.docs}}/README.md), SDD - [`specs.md`](../.agents/rules/specs.md).
 
 ## 1. Сообщения коммитов
 
@@ -22,7 +22,7 @@
 - Описание пишется по-русски, по существу; заголовок целиком не длиннее 72 символов.
 - Содержание и объем тела - по [стандарту текста](../.agents/rules/text.md).
 - Агент собирает сообщение командой
-  `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text
@@ -43,8 +43,8 @@ arch(storage): отделить контракт хранилища от EF Core
 PR только называет предупреждением: историю базовой ветки не переписывают.
 {{#if module:githooks/commit-msg}}
 Хук `commit-msg` проверяет то же до коммита и добавляет трейлеры, в том числе коммиту слияния (`Merge ...`):
-`Issue` с включенным трекером, `PR` с включенным поставщиком кода, а коммиту агента - `Agent` для замера автономии
-([ci-cd](docs/ci-cd.md#замер-автономии)). Хуки включает установщик harness и хук начала
+`Issue` с включенным трекером, `PR` с включенным поставщиком кода, а коммиту агента - `Agent` для замера автономии.
+Хуки включает установщик harness и хук начала
 сессии агента; вручную - `git config core.hooksPath .githooks`. Номер issue выводится из имени ветки
 или берется из рабочей копии задачи (`task-worktree.py start --issue`). Номер PR за веткой записывает
 конвейер, когда узнает PR: `task-worktree.py`, шаги `pipeline-run.py` и `forge.py open-change`; номер
@@ -91,12 +91,12 @@ PR, открытого вне конвейера, записывает `git conf
   закрывает задачу. Если PR уже открыт из ветки задачи, имя ветки сохраняется, а связь становится
   промежуточной.
 - Трек SDD своей ветки не заводит: его ведут в копии, которую выделил `task-worktree.py start`
-  ([нумерация SDD](docs/sdd.md#правило-нумерации)).
+  ([нумерация SDD](../.agents/rules/specs.md#правило-нумерации)).
 - Работу с базой задает стадия `sync-base` выбранного плана.
 
 Связь ветки с задачей, привязку к сессии, уборку, хуки и гейты строит та же конвенция
 ([`tracker.py`](lib/tracker.py)). Полный поток задачи описан в
-[`issue-dev`](../.agents/skills/issue-dev/SKILL.md).
+[`ah-issue-dev`](../.agents/skills/ah-issue-dev/SKILL.md).
 
 ## 3. Pull Requests
 
@@ -117,7 +117,7 @@ PR, открытого вне конвейера, записывает `git conf
   слияние несут уже проверенные PR и не считаются.
 - PR открывается черновиком. Заголовок - одна строка по правилу заголовка коммита из §1: он станет
   заголовком коммита слияния, и проверка текста агента отклоняет другой. Разделы тела задает форма
-  описания площадки ([где лежит](docs/templates.md#где-лежат)), текст пишется по
+  описания площадки ([где лежит]({{harness.docs}}/templates.md#где-лежат)), текст пишется по
   [стандарту текста](../.agents/rules/text.md#задачи-изменения-и-ответы-агента). Агент
   берет заготовку формы командой `text_templates.py form ChangeBody`, заполняет ее слоты и собирает
   описание командой
@@ -138,13 +138,13 @@ PR, открытого вне конвейера, записывает `git conf
     незакрытый пункт называется незакрытым, а не обосновывается.
   - "Находки" - {{#if setting:agents.findings=ignore}}строка на дефект, внесенный этим PR и починенный в нем; находки вне
     постановки здесь не называются{{else}}находки по пути по §10{{/if}}; без них раздел удаляется.
-  - "Чеклист" - по [разметке формы](docs/templates.md#где-лежат): набор пунктов задают
+  - "Чеклист" - по [разметке формы]({{harness.docs}}/templates.md#где-лежат): набор пунктов задают
     отмеченные типы изменения, правило пункта - источник, который пункт называет. Неприменимый к
     изменению пункт удаляется. `[x]` ставится, только когда изменение выполнило правило; применимый
     пункт, который изменение выполнить не может, не отмечается и называет причину.
 - Тело коммита, которым вливается PR, не пустое: оно повторяет итог PR - что изменено, зачем, что снято и чем
   заменено. Агент собирает его той же командой `render commit/message` (§1) с `--change <PR>`
-  ([тексты агента](docs/templates.md#тексты-агента)). {{#if module:forge/gitlab}}Сообщение при мерже GitLab
+  ([тексты агента]({{harness.docs}}/templates.md#тексты-агента)). {{#if module:forge/gitlab}}Сообщение при мерже GitLab
   заменяет шаблон проекта целиком, поэтому агент передает вывод целиком, а заголовок заканчивает номером
   запроса `(!N)`.{{else}}При мерже агент передает только тело - строки вывода после заголовка: заголовок
   коммита слияния с номером запроса `(#N)` ставит площадка.{{/if}} По этому номеру релиз находит влитые PR.
@@ -164,9 +164,8 @@ PR, открытого вне конвейера, записывает `git conf
   ветку или в ветку релиза, обертки и вложенные оболочки для мержа не используются. Неверный способ у
   инструмента мержа и у `gh pr merge` хук запретов агента отклоняет и вне конвейера.
 
-Критерии code review задает [`.harness/REVIEW.md`](REVIEW.md), устройство CI и кругов ревью -
-[`.harness/docs/ci-cd.md`](docs/ci-cd.md). Исполняемый состав проверок находится в
-workflow, `.harness/methodology.json`, композициях `.harness/pipelines.json` и конфигурации
+Критерии code review задает [`.harness/kit/REVIEW.md`](REVIEW.md). Исполняемый состав проверок находится в
+workflow, `.harness/kit/methodology.json`, композициях `.harness/kit/pipelines.json` и конфигурации
 затронутой области.
 
 ## 4. Коммиты ИИ-агентов
@@ -181,7 +180,7 @@ Push, создание PR и другие внешние изменения вы
 Пуш агента - завершенный этап, а не сохранение: промежуточные коммиты остаются локальными.
 
 Порядок один и с issue, и без нее - его способы выполнения описывает
-[`issue-dev`](../.agents/skills/issue-dev/SKILL.md).
+[`ah-issue-dev`](../.agents/skills/ah-issue-dev/SKILL.md).
 
 ## 5. Локальные hooks
 
@@ -199,24 +198,23 @@ Git-хуки - модуль `githooks` harness, каждый хук - его р�
   команды из §6.
 {{/if}}{{#if module:githooks}}- `--no-verify` допустим только по явной причине; CI остается обязательным.
 
-Реализация находится в [`.githooks/`](../.githooks), разбор проверок - в
-[`.harness/docs/ci-cd.md`](docs/ci-cd.md).
+Реализация находится в [`.harness/kit/githooks/`](../.githooks).
 
 {{/if}}## 6. Профили областей
 
 Таблица называет стабильные точки входа. Их внутренний состав задают `package.json`, solution и
 workflow; перечислять шаги в документации не нужно. Проверку одной роли - линтер, анализ, архитектуру,
 тесты - агент зовет ее точкой входа из `apps[].entries`
-([роли](docs/harness-parameters.md#точки-входа-приложения)); роли без точки входа в
+([роли]({{harness.docs}}/harness-parameters.md#точки-входа-приложения)); роли без точки входа в
 проекте нет.
 
 | Область | Локальный verify-гейт | Точки входа ролей |
 | --- | --- | --- |
 {{harness.entryRows}}
-| `agents` | `./.harness/hooks/python.cmd .harness/scripts/check/check-agent-files.py` | - |
-{{#if module:check-text/docs}}| `docs/` | `./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area docs --anchors` | - |
+| `agents` | `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-agent-files.py` | - |
+{{#if module:check-text/docs}}| `docs/` | `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-docs.py --area docs --anchors` | - |
 {{/if}}
-| весь проект | `./.harness/hooks/python.cmd .harness/scripts/check/check-all.py` | - |
+| весь проект | `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py` | - |
 
 Состав гейтов CI задает [`check-all.py`](scripts/check/check-all.py), маршрутизацию областей -
 [`.harness/project/area-map.json`](project/area-map.json).
@@ -229,7 +227,7 @@ workflow; перечислять шаги в документации не ну�
 
 Требования к смыслу, адресату, ошибкам, оформлению и объему задает
 [стандарт текста](../.agents/rules/text.md). Он применяется к коду, скриптам и публикациям.
-Порядок вычитки - скилл [docs-text](../.agents/skills/docs-text/SKILL.md).
+Порядок вычитки - скилл [docs-text](../.agents/skills/ah-docs-text/SKILL.md).
 Машинные файлы задаются `docs.machineTextPrefixes` в [манифесте](project/manifest.json).
 
 ## 8. Тесты: бюджет и критерий полезности
@@ -237,7 +235,7 @@ workflow; перечислять шаги в документации не ну�
 Бюджет и критерий новых тестов, включая исключения для корпуса контрактов анализаторов и
 самопроверок поставки, -
 [test-usefulness](../.agents/rules/test-usefulness.md); способ аудита -
-[`test-audit`](../.agents/skills/issue-dev/SKILL.md#test-audit).
+[`test-audit`](../.agents/skills/ah-issue-dev/SKILL.md#test-audit).
 
 ## 9. Верификация: чем она меряется
 
@@ -289,8 +287,8 @@ PR открывается в той же работе, его тело назы�
 
 {{#if module:release/tag-flow}}
 Релиз запускает push в `{{git.releaseBranch}}`, а код попадает туда только через PR. Срез, обратное
-слияние, версия, major и откат - [ci-cd.md](docs/ci-cd.md#релиз); состав и условия
-Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py plan release`.
+слияние, версия, major и откат ведет `release.py`; состав и условия
+Ready печатает `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan release`.
 
 Обратное слияние в `{{git.baseBranch}}` всегда идет PR из отдельной ветки `back-merge/vX.Y.Z` на SHA выпуска,
 никогда с head `{{git.releaseBranch}}`: площадка с автоудалением веток после мержа удалила бы
@@ -302,9 +300,9 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
 
 Хотфикс - ветка `fix` по конвенции (§2) от `origin/{{git.releaseBranch}}` и PR в `{{git.releaseBranch}}` с обычным ревью. Его мерж
 запускает релиз хотфикса. Задача хотфикса закрывается после обратного слияния в
-`{{git.baseBranch}}` ([закрытие задач](docs/ci-cd.md#закрытие-задач)): PR в `{{git.releaseBranch}}` ее не закрывает.
+`{{git.baseBranch}}`: PR в `{{git.releaseBranch}}` ее не закрывает.
 
-[Сессия релиза](docs/ci-cd.md#сессия-релиза) (`/release`) ведет обе правки сама, без
+Сессия релиза (`/ah-release`) ведет обе правки сама, без
 задачи, из ветки без задачи по конвенции (§2): фикс в {{git.baseBranch}} проходит обычный круг ревью, а хотфикс упавшего релиза в
 `{{git.releaseBranch}}` идет без кругов ревью. Гейты PR, в том числе размер, держат обе.
 {{else}}
@@ -319,7 +317,7 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
 - Метка типа - ровно одна из `policies.issues.types` методологии, метка приоритета - из
   `policies.issues.priorities`, когда приоритет известен. Там же значение каждой метки; в GitHub Issues
   метки создает `forge-setup.py`.
-- Разделы тела задает форма задачи ([где лежит](docs/templates.md#где-лежат)), текст
+- Разделы тела задает форма задачи ([где лежит]({{harness.docs}}/templates.md#где-лежат)), текст
   пишется по [стандарту текста](../.agents/rules/text.md#задачи-изменения-и-ответы-агента).
   Агент берет заготовку командой `text_templates.py form IssueText`, заполняет ее слоты и собирает
   тело командой
@@ -338,7 +336,7 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
 ## 13. Принципы кода
 
 Принципы действуют в любой задаче, не только в треке SDD. Вес нарушения задает
-[`.harness/REVIEW.md`](REVIEW.md#вес).
+[`.harness/kit/REVIEW.md`](REVIEW.md#вес).
 
 ### SoT
 
@@ -346,9 +344,9 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
 значения, списка, ключа конфигурации, сообщения, спеки, документа, раздела, правила и формулировки.
 До создания или правки сущности автор находит ее источник; если его нет, источником становится
 новая сущность. Граница областей проходит по пути в дереве
-([area-map](docs/area-map.md)), факт документа живет у владельца по
+([area-map]({{harness.docs}}/area-map.md)), факт документа живет у владельца по
 [карте ролей](../.agents/rules/documentation.md#карта-ролей), ADR правится на месте по
-[жизненному циклу](docs/adr.md#жизненный-цикл).
+[жизненному циклу](../.agents/rules/documentation.md#жизненный-цикл).
 
 ### DRY
 

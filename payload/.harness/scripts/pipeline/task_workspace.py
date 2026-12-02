@@ -872,7 +872,7 @@ def check_ci(root: Path, base: str, branch: str) -> None:
     cutoff, agent, legacy = 0, set(), ""
     convention = canonical(branch)
     if convention:
-        introduced = first_change(root, base, ("--diff-filter=A",), ".harness/scripts/pipeline/task_workspace.py")
+        introduced = first_change(root, base, ("--diff-filter=A",), ".harness/kit/scripts/pipeline/task_workspace.py")
         adopted = first_change(root, base, ("-S", '"branchConvention"'), ".harness/project/manifest.json")
         cutoff = introduced and max(introduced, adopted)
         people = dict(line.split("\0", 1) for line in git(root, "log", "--no-merges", "--format=%H%x00%ae%x00%ce",
