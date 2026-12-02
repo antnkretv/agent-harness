@@ -38,7 +38,7 @@
 
 На Windows:
 
-- Процедура идет из Git Bash в Git for Windows с Windows Python 3.11+. Все команды этой инструкции
+- Процедура идет из Git Bash в Git for Windows с Windows Python 3.11.4+. Все команды этой инструкции
   используют поставляемый `python.cmd`. WSL для установки не нужен.
 - На вопросы `ah init` и `ah change` владелец отвечает в PowerShell или Windows Terminal: в Git Bash
   консоль для них недоступна.
@@ -72,7 +72,7 @@
   человек, который выставит их по списку из отчета;
 {{/if}}{{#if module:forge/gitlab}}- токен GitLab с ролью Maintainer в переменной среды `GITLAB_TOKEN` - в окружении оболочки или IDE,
   где идет установка;
-{{/if}}- Python 3.11+: на Windows - Python Launcher или `python` в PATH;
+{{/if}}- Python 3.11.4+: на Windows - Python Launcher или `python` в PATH;
 - для исполнителя Cursor в локальном круге и агентах - `cursor-agent` и `CURSOR_API_KEY` в переменных среды;
 - владелец проекта у терминала: на вопросы о модулях и настройках он отвечает установщику сам.
 

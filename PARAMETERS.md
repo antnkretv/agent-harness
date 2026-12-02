@@ -43,7 +43,7 @@
 | .NET | Импортируется журнал диагностик SARIF: гейт `build-diagnostics` требует ноль диагностик сборки, `dotnet-format` - раскладку CSharpier. Анализаторы, арх-тесты и политику сборки проект подключает сам точками входа `analyze` и `architecture`. |
 | Код, задачи и CI | Адаптеры GitHub/GitLab и GitHub Issues/Jira, либо работа без forge. Другой поставщик требует реализации адаптера и CI. |
 | Агент | Claude Code, Codex и Cursor CLI; установщик Cursor CLI поддерживает Linux/macOS, на native Windows Cursor CLI ставит его собственный установщик ([окружение агентов](payload/.harness/docs/environment.md)). Версии, модели и effort настраиваются. Произвольный CLI или OpenAI-compatible endpoint требует новой интеграции запуска, учетных данных и разбора результата. |
-| Машина | Linux/macOS и native Windows x64. На Windows нужны Git for Windows с Bash, Python 3.11+ (Python Launcher или `python` в PATH), Docker Desktop и PowerShell; интерпретатор Python выбирает `.harness/hooks/python.cmd`, скрипты `.sh` идут через Git Bash. |
+| Машина | Linux/macOS и native Windows x64. На Windows нужны Git for Windows с Bash, Python 3.11.4+ (Python Launcher или `python` в PATH), Docker Desktop и PowerShell; интерпретатор Python выбирает `.harness/hooks/python.cmd`, скрипты `.sh` идут через Git Bash. |
 
 `doctor` проверяет зависимости машины в пределах выбранных модулей; до `ah init` выбор еще
 неизвестен. Записи без проверки (`probe`, `status`, `env`) и отсутствующие optional-инструменты не подтверждают

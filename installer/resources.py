@@ -214,7 +214,7 @@ def load_json(path: Path, missing: str) -> dict:
 
 def unpack(archive: Path, into: Path) -> None:
     with tarfile.open(archive) as tar:
-        tar.extractall(into, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+        tar.extractall(into, filter="data")
 
 
 def manifest_moved(root: Path, lock: dict) -> bool:

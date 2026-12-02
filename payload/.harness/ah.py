@@ -25,6 +25,7 @@ HOOKS = ROOT / ".harness" / "hooks"
 RECORD = "harness/installed.json"
 OWN_ARCHIVE = ("init", "apply", "review")
 CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache" / "agent-harness")
+FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
 MSG_unpinned='ah: в .harness/state/lock.json нет kit.tree: комплект ставится командой apply --archive'
 MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
 MSG_no_archive='ah: после --archive нужен путь к архиву'
@@ -38,6 +39,15 @@ MSG_hook_usage='ah: после hook нужно имя хука из .harness/hoo
 MSG_hook_unknown='в .harness/hooks нет хука %s'
 MSG_hook_refused='выполните python3 .harness/ah.py install: %s'
 MSG_hook_runner='ah: хук %s не запущен: %s'
+MSG_lock_unread='ah: .harness/state/lock.json не прочитан: %s'
+MSG_lock_bom='ah: .harness/state/lock.json начинается с BOM: сохраните без BOM'
+MSG_lock_broken='ah: .harness/state/lock.json - не JSON в UTF-8: %s'
+MSG_lock_kit='ah: в .harness/state/lock.json поле kit - не объект'
+MSG_no_git='ah: git не найден в PATH: установите Git'
+MSG_old_python='ah: Python %s не распаковывает архив безопасно: нужен Python 3.11.4 или новее'
+MSG_junction='ah: ссылка %s на версию в кеше не создана: %s'
+MSG_link_busy='ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
+MSG_failed='ah: %s'
 
 
 def msg(key: str, *args: object) -> str:
@@ -62,11 +72,13 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
     import tarfile
     import tempfile
 
+    if not hasattr(tarfile, "data_filter"):
+        sys.exit(msg("old_python", ".".join(map(str, sys.version_info[:3]))))
     CACHE.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".unpack-", dir=CACHE))
     try:
         with tarfile.open(archive) as tar:
-            tar.extractall(work, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+            tar.extractall(work, filter="data")
         tops = [path for path in work.iterdir() if (path / "ah.py").is_file()]
         if len(tops) != 1:
             sys.exit(msg("shape", archive))
@@ -90,8 +102,15 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
     return home
 
 
+def git(*args: str, **options) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(["git", *args], capture_output=True, text=True, **options)
+    except FileNotFoundError:
+        sys.exit(msg("no_git"))
+
+
 def isolated() -> dict:
-    local = set(subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True).stdout.split())
+    local = set(git("rev-parse", "--local-env-vars").stdout.split())
     local -= {"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"}
     return {key: value for key, value in os.environ.items() if key not in local}
 
@@ -118,7 +137,7 @@ def fetched(repository: str, ref: str) -> Path:
     work, env = Path(tempfile.mkdtemp(prefix=".fetch-", dir=CACHE)), isolated()
     for command in (["init", "-q"], ["fetch", "-q", "--depth", "1", repository, ref], ["checkout", "-q", "--detach", "FETCH_HEAD"]):
         try:
-            done = subprocess.run(["git", "-C", str(work), *command], capture_output=True, text=True, timeout=300, env=env)
+            done = git("-C", str(work), *command, timeout=300, env=env)
         except subprocess.TimeoutExpired as error:
             shutil.rmtree(work, ignore_errors=True)
             raise OSError(str(error)) from None
@@ -189,8 +208,25 @@ def place(kit: dict, archive: "Path | None", home: Path, tree: str, network: boo
         sys.exit(msg("uncached", tree[:12], CACHE))
 
 
+def locked() -> dict:
+    try:
+        raw = (ROOT / ".harness/state/lock.json").read_bytes()
+    except OSError as error:
+        sys.exit(msg("lock_unread", error))
+    if raw.startswith(b"\xef\xbb\xbf"):
+        sys.exit(msg("lock_bom"))
+    try:
+        lock = json.loads(raw.decode("utf-8"))
+    except ValueError as error:
+        sys.exit(msg("lock_broken", error))
+    kit = lock.get("kit") if isinstance(lock, dict) else None
+    if not isinstance(kit, dict):
+        sys.exit(msg("lock_kit"))
+    return kit
+
+
 def pinned() -> dict:
-    kit = json.loads((ROOT / ".harness/state/lock.json").read_text(encoding="utf-8"))["kit"]
+    kit = locked()
     if not kit.get("tree"):
         sys.exit(msg("unpinned"))
     return kit
@@ -203,20 +239,51 @@ def prepared(archive: "Path | None", network: bool = True) -> Path:
     if not genuine(home, tree):
         place(kit, archive, home, tree, network)
     link = ROOT / ".harness" / "kit"
-    if os.path.realpath(link) != os.path.realpath(home) and os.name == "nt":
+    if os.path.realpath(link) != os.path.realpath(home):
+        guard = claimed(CACHE / ".link.lock")
+        try:
+            if os.path.realpath(link) != os.path.realpath(home):
+                relinked(link, home)
+        finally:
+            guard.unlink(missing_ok=True)
+    return link
+
+
+def claimed(guard: Path) -> Path:
+    import time
+
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            os.close(os.open(guard, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644))
+            return guard
+        except (FileExistsError, PermissionError):
+            try:
+                if time.time() - guard.stat().st_mtime > 10:
+                    guard.unlink()
+            except FileNotFoundError:
+                pass
+            if time.monotonic() > deadline:
+                sys.exit(msg("link_busy", guard))
+            time.sleep(0.05)
+
+
+def relinked(link: Path, home: Path) -> None:
+    if os.name == "nt":
         if link.is_symlink() or link.is_file():
             link.unlink()
         elif os.path.lexists(link):
             os.rmdir(link)
-        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(home)], check=True, capture_output=True)
-    elif os.path.realpath(link) != os.path.realpath(home):
-        if os.path.lexists(link) and not link.is_symlink():
-            os.rmdir(link) if link.is_dir() else link.unlink()
-        fresh = link.with_name(f".kit.{os.getpid()}.harness-new")
-        fresh.unlink(missing_ok=True)
-        fresh.symlink_to(home, target_is_directory=True)
-        os.replace(fresh, link)
-    return link
+        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(home)], capture_output=True, text=True)
+        if done.returncode:
+            sys.exit(msg("junction", link, (done.stderr or done.stdout).strip() or done.returncode))
+        return
+    if os.path.lexists(link) and not link.is_symlink():
+        os.rmdir(link) if link.is_dir() else link.unlink()
+    fresh = link.with_name(f".kit.{os.getpid()}.harness-new")
+    fresh.unlink(missing_ok=True)
+    fresh.symlink_to(home, target_is_directory=True)
+    os.replace(fresh, link)
 
 
 def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProcess:
@@ -225,10 +292,11 @@ def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProce
 
 
 def placed_tree() -> str:
-    done = subprocess.run(["git", "rev-parse", "--git-path", RECORD], cwd=ROOT, capture_output=True, text=True)
-    record = Path(done.stdout.strip())
+    folder = ROOT / ".git"
     try:
-        return json.loads((record if record.is_absolute() else ROOT / record).read_text(encoding="utf-8")).get("kit", "")
+        if folder.is_file():
+            folder = ROOT / folder.read_text(encoding="utf-8").partition(":")[2].strip()
+        return json.loads((folder / RECORD).read_text(encoding="utf-8")).get("kit", "")
     except (OSError, ValueError, AttributeError):
         return ""
 
@@ -238,12 +306,7 @@ def hook_script(name: str) -> "Path | None":
 
 
 def installed(network: bool) -> str:
-    try:
-        done = utility(prepared(None, network), ["install"], stdout=sys.stderr, stderr=subprocess.PIPE, text=True)
-    except SystemExit as stop:
-        return str(stop.code)
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
-        return str(error) or type(error).__name__
+    done = utility(prepared(None, network), ["install"], stdout=sys.stderr, stderr=subprocess.PIPE, text=True)
     sys.stderr.write(done.stderr)
     said = [line for line in done.stderr.splitlines() if line.strip()]
     return "" if done.returncode == 0 else said[-1] if said else str(done.returncode)
@@ -260,22 +323,18 @@ def refused(reason: str, name: str, rest: list[str]) -> int:
     return 0 if "stop" in rest else 2
 
 
-def hook(args: list[str]) -> int:
-    network = args[:1] == ["--fetch"]
-    args = args[network:]
-    if not args or not args[0].replace("-", "").isalnum():
-        sys.exit(msg("hook_usage"))
-    name, rest = args[0], args[1:]
+def hook_ready(name: str, network: bool) -> Path:
     script = hook_script(name)
-    try:
-        tree = json.loads((ROOT / ".harness/state/lock.json").read_text(encoding="utf-8"))["kit"].get("tree")
-    except (OSError, ValueError, KeyError):
-        tree = None
-    if script is None or tree and placed_tree() != tree:
+    tree = locked().get("tree")
+    if script is None or (tree and placed_tree() != tree):
         reason = installed(network)
         script = hook_script(name)
         if reason or script is None:
-            return refused(reason or msg("hook_unknown", name), name, rest)
+            sys.exit(reason or msg("hook_unknown", name))
+    return script
+
+
+def hook(script: Path, name: str, rest: list[str]) -> int:
     os.environ["AGENT_PROJECT_DIR"] = ROOT.as_posix()
     if script.suffix == ".py":
         sys.argv, sys.path[0] = [str(script), *rest], str(script.parent)
@@ -298,16 +357,27 @@ def main(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
-    if args[0] == "hook":
-        return hook(args[1:])
-    archive = None
-    if "--archive" in args and args[0] not in OWN_ARCHIVE:
+    hooked, archive = args[0] == "hook", None
+    if hooked:
+        network = args[1:2] == ["--fetch"]
+        at = 2 if network else 1
+        if at == len(args) or not args[at].replace("-", "").isalnum():
+            sys.exit(msg("hook_usage"))
+        name, rest = args[at], args[at + 1:]
+    elif "--archive" in args and args[0] not in OWN_ARCHIVE:
         at = args.index("--archive")
         if at + 1 == len(args):
             sys.exit(msg("no_archive"))
         archive = Path(args[at + 1])
         del args[at:at + 2]
-    return utility(prepared(archive), args).returncode
+    try:
+        found = hook_ready(name, network) if hooked else prepared(archive)
+    except (SystemExit, *FAULTS) as error:
+        reason = str(error.code) if isinstance(error, SystemExit) else msg("failed", str(error) or type(error).__name__)
+        if hooked:
+            return refused(reason, name, rest)
+        sys.exit(reason)
+    return hook(found, name, rest) if hooked else utility(found, args).returncode
 
 
 if __name__ == "__main__":

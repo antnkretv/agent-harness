@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -40,13 +40,13 @@
     {
       "name": "python",
       "need": "required",
-      "minimum": "3.11",
+      "minimum": "3.11.4",
       "probe": [
         "bash",
         "{platform}/hooks/python.cmd",
         "--version"
       ],
-      "purpose": "установщик и гейты - от 3.11, тот интерпретатор, который выбирает .harness/hooks/python.cmd; хуки агента (.harness/hooks/*.py и импортируемые ими модули .harness/lib) совместимы с 3.8: python машины агента не провизионируется"
+      "purpose": "установщик и гейты - от 3.11.4: до нее tarfile не фильтрует распаковку архива, тот интерпретатор, который выбирает .harness/hooks/python.cmd; хуки агента (.harness/hooks/*.py и импортируемые ими модули .harness/lib) совместимы с 3.8: python машины агента не провизионируется"
     },
     {
       "name": "pip",
