@@ -276,7 +276,7 @@ class Installer:
             self.write(item.path, compose(item.path, text, text, item.block).encode("utf-8"), item.executable)
             self.report.append((item.path, msg("state_created")))
             return {**entry, "created": True}
-        current = target.read_text(encoding="utf-8")
+        current = original = target.read_text(encoding="utf-8")
         found = block_of(current, begin, end)
         clashes = server_clashes(current, new_block) if found is None and AGENT_SERVERS.get(item.path) == "codex" else []
         if clashes:
@@ -287,13 +287,15 @@ class Installer:
             servers = toml_servers(current[found[0]:found[1]])
             tables = [toml_table(name, unlaunched(servers[name])) for name in self.handed_over(item.path, previous, entry, servers)]
             current = current.rstrip("\n") + "\n\n" + "\n".join(tables) if tables else current
+        if item.path == VALE_INI:
+            current = without_retired_rules(current)
         joined = compose(item.path, current, text, item.block)
         if item.path.endswith(".toml"):
             try:
                 tomllib.loads(joined)
             except tomllib.TOMLDecodeError as error:
                 raise Refusal(msg("block_toml_clash", item.path, error)) from None
-        if joined == current:
+        if joined == original:
             self.unchanged += 1
             return entry
         self.write(item.path, joined.encode("utf-8"), item.executable)
@@ -312,3 +314,30 @@ def toml_servers(text: str) -> dict:
 def toml_table(name: str, server: dict) -> str:
     key = name if TOML_KEY.fullmatch(name) else json.dumps(name)
     return "\n".join([f"[mcp_servers.{key}]", *(f"{field} = {json.dumps(value, ensure_ascii=False)}" for field, value in server.items())]) + "\n"
+
+
+VALE_INI = ".vale.ini"
+RETIRED_RULE = re.compile(r"^\s*HumanizedText\.LockTerm\s*=")
+SECTION = re.compile(r"^\s*\[[^\]]+\]\s*$")
+INI_NOTE = re.compile(r"^\s*(?:[#;].*)?$")
+
+
+def without_retired_rules(text: str) -> str:
+    lines = text.splitlines(keepends=True)
+    if not any(RETIRED_RULE.match(line) for line in lines):
+        return text
+    kept, header, emptied = [], None, []
+    for line in lines:
+        if SECTION.match(line):
+            header = [len(kept), False, False]
+            emptied.append(header)
+            kept.append(line)
+        elif RETIRED_RULE.match(line):
+            if header is not None:
+                header[1] = True
+        else:
+            if header is not None and not INI_NOTE.match(line):
+                header[2] = True
+            kept.append(line)
+    dropped = {index for index, removed, keyed in emptied if removed and not keyed}
+    return re.sub(r"(\r?\n){3,}", r"\1\1", "".join(line for index, line in enumerate(kept) if index not in dropped))

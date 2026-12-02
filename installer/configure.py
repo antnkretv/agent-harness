@@ -683,10 +683,20 @@ def packed_decisions() -> dict:
     return load_json(path, msg("json_broken", path, "-")).get("decisions", {}) if path.is_file() else {}
 
 
+GLOSSARY_LEVEL = "modules.prose.extensions.vale.glossaryLevel"
+
+
+def retired_level(answers: dict) -> None:
+    level = answers.get(GLOSSARY_LEVEL, {})
+    if level.get("value") == "error":
+        level["value"] = "warning"
+
+
 def migrate(answers: dict, reopened: dict, catalog: dict) -> None:
     for entry in answers.values():
         if entry.get("by") == "detected":
             entry["by"] = "owner"
+    retired_level(answers)
     runners = answers.get("agents.runners", {})
     if isinstance(runners.get("value"), dict) and "agents.tools" not in answers:
         answers["agents.tools"] = {"by": runners.get("by", "owner"), "value": {
@@ -745,6 +755,7 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
                 del entries[key]
     if manifest_stale(root, state):
         imported(root, state, catalog)
+        retired_level(answers)
     installed = load_json(root / INSTALLED_CATALOG, "") if (root / INSTALLED_CATALOG).is_file() else {}
     manifest = modules_of(load_json(root / PROJECT, "")) if existing else {}
     for key, value in CORE_BEFORE_MODULES.items():
