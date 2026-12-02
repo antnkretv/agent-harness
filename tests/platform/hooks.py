@@ -660,13 +660,21 @@ def load_loader(root: Path):
     return module
 
 
-def loader_call(module, *args: str) -> tuple[object, str, str]:
-    out, err = io.StringIO(), io.StringIO()
+# Вызов pipeline-run.py вводит сессию в конвейер: загрузчик ставит слой и передает хук.
+PIPED = {"session_id": "probe-piped", "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}
+
+
+def loader_call(module, *args: str, payload: dict | None = None) -> tuple[object, str, str]:
+    out, err, given = io.StringIO(), io.StringIO(), sys.stdin
+    sys.stdin = io.TextIOWrapper(io.BytesIO(json.dumps(PIPED if payload is None else payload).encode("utf-8")),
+                                 encoding="utf-8")
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
             code = module.main(list(args))
         except SystemExit as stop:
             code = stop.code
+        finally:
+            sys.stdin = given
     return code, out.getvalue(), err.getvalue()
 
 
@@ -790,6 +798,78 @@ def check_loader() -> None:
                 fail(f"loader must name the Python version it needs: {stop.code!r}")
         finally:
             tarfile.data_filter = guard
+
+
+def check_pipeline_modes() -> None:
+    """Сессия вне конвейера без слоя и сети получает пустой ответ, сессия конвейера - установку и отказ с
+    причиной, чтение settings.env закрыто в обоих режимах у Claude Code, Codex и Cursor."""
+    if not (ROOT / ".harness" / "ah.py").is_file():
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+        root = Path(work).resolve()
+        module = load_loader(root)
+        (root / ".git").mkdir()
+        (root / ".harness" / "methodology.json").write_text(json.dumps(
+            {"processes": {"develop": {"doc": ".agents/skills/issue-dev/SKILL.md"}}}), encoding="utf-8")
+        lock = root / ".harness" / "state" / "lock.json"
+        lock.write_text(json.dumps({"kit": {"name": "agent-harness", "tree": "0" * 64,
+                                            "repository": (root / "missing").as_uri()}}), encoding="utf-8")
+        led = "probe-led"
+        module.session_file(root, led).parent.mkdir(parents=True)
+        module.session_file(root, led).write_text("{}", encoding="utf-8")
+        secret = root / ".harness" / "settings.env"
+        for agent in ("claude", "codex", "cursor"):
+            key = "conversation_id" if agent == "cursor" else "session_id"
+
+            def call(event: str, payload: dict, *fetch: str) -> tuple[object, str, str]:
+                return loader_call(module, "hook", *fetch, "agent-gate", agent, event, payload=payload)
+
+            def neutral(result: tuple[object, str, str], case: str) -> None:
+                if result != (0, "", ""):
+                    fail(f"{agent}: loader must answer nothing outside the pipeline: {case}: {result!r}")
+
+            def denied(result: tuple[object, str, str], reason: str, case: str) -> None:
+                code, stdout, stderr = result
+                answer = json.loads(stdout) if stdout.startswith("{") else {}
+                said = answer.get("user_message", "") if agent == "cursor" else stderr
+                blocked = answer.get("permission") == "deny" or answer.get("continue") is False \
+                    if agent == "cursor" else code == 2 and not stdout
+                if not blocked or reason not in said or "allow" in stdout:
+                    fail(f"{agent}: loader must refuse {case}: {result!r}")
+
+            free = {key: "probe-free", "tool_name": "Bash", "tool_input": {"command": "git status"}}
+            neutral(call("tool", free), "a tool call")
+            neutral(call("prompt", {key: "probe-free", "prompt": "fix the build"}, "--fetch"), "a prompt")
+            neutral(call("stop", {key: "probe-free"}), "a stop")
+            neutral(call("tool", {key: "probe-free", "tool_name": "Edit", "tool_input": {"file_path": str(secret)}}),
+                    "an edit of settings.env")
+            if (root / ".harness" / "kit").exists() or module.CACHE.exists():
+                fail(f"{agent}: loader must not place the layer outside the pipeline")
+
+            refusal = module.MSG_hook_refused.split(":")[0]
+            denied(call("prompt", {key: "probe-entry", "prompt": "/issue-dev task"}, "--fetch"), refusal,
+                   "an entry prompt when the layer cannot be placed")
+            denied(call("tool", {**free, key: led}), refusal, "a pipeline session when the layer cannot be placed")
+            denied(call("tool", {**free, key: "probe-run", "tool_input": {"command": NEXT_STEP}}), refusal,
+                   "a pipeline-run.py call when the layer cannot be placed")
+
+            reads = [{"tool_name": "Read", "tool_input": {"file_path": str(secret)}},
+                     {"tool_name": "Bash", "tool_input": {"command": "cat .harness/settings.env"}}]
+            for session in ("probe-free", led):
+                for payload in reads:
+                    denied(call("tool", {key: session, **payload}), module.MSG_settings_read, f"{payload} in {session}")
+                if agent == "cursor":
+                    denied(call("read", {key: session, "file_path": str(secret)}), module.MSG_settings_read,
+                           f"beforeReadFile of settings.env in {session}")
+            if agent == "cursor":
+                neutral(call("read", {key: "probe-free", "file_path": str(root / "README.md")}), "beforeReadFile")
+
+        lock.write_text(json.dumps({"kit": {"name": "agent-harness"}}), encoding="utf-8")
+        (root / ".harness" / "hooks" / "probe.py").write_text(
+            "import sys\nprint(sys.stdin.read())\n", encoding="utf-8")
+        code, stdout, _ = loader_call(module, "hook", "probe", "claude", payload={"session_id": led, "probe": "passed"})
+        if code != 0 or json.loads(stdout).get("probe") != "passed":
+            fail(f"loader must run the hook of a pipeline session with its input: {code!r} {stdout!r}")
 
 
 def check_session_start() -> None:
@@ -935,6 +1015,7 @@ def main() -> int:
         check_session_gate()
         check_hook_faults()
         check_loader()
+        check_pipeline_modes()
         check_session_start()
         check_session_env()
         check_shell_adapters()

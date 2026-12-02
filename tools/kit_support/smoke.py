@@ -31,6 +31,7 @@ from .fixtures import (
     DOTNET_FILES,
     EDITED,
     HOOK_CALL,
+    SMOKE_SESSION,
     HOOKED,
     GITLAB_ANSWERS,
     GITLAB_CI,
@@ -515,11 +516,10 @@ class Smoke:
         self.check(msg("smoke_ci_seeds"), "uses: ./.github/workflows/project-check.yml" in check
                    and "uses: ./.github/workflows/project-deploy.yml" in release
                    and (self.repo / ".github/workflows/project-check.yml").is_file())
-        self.write(".harness/project/messages.env", "MSG_gate_settings_read='smoke-project-message'\n")
         payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "cat " + SETTINGS}})
-        done = run(["bash", "-c", f"printf '%s' '{payload}' | .harness/hooks/python.cmd .harness/hooks/agent-gate.py claude tool"],
+        done = run(["bash", "-c", f"printf '%s' '{payload}' | .harness/hooks/python.cmd .harness/ah.py hook agent-gate claude tool"],
                    self.repo)
-        self.check(msg("smoke_settings_denied"), "smoke-project-message" in done.stdout and '"deny"' in done.stdout
+        self.check(msg("smoke_settings_denied"), done.returncode == 2 and loader().MSG_settings_read in done.stderr
                    and "Read(./" + SETTINGS + ")" in self.read(".claude/settings.json"))
         project = self.read_json(PROJECT)
         self.write_json(PROJECT, {**project, "setup": {"session": ["touch smoke-session-first", "test -f smoke-session-first && touch smoke-session-step"]}})
@@ -1323,8 +1323,14 @@ class Smoke:
         self.expect(msg("smoke_lock_branch"), ["git", "switch", "-q", "develop"])
         self.released(newer)
 
-    def agent_hook(self, agent: str, root: Path) -> list[str]:
-        """Команда хука инструмента агента из его настройки в рабочей копии, как ее запускает агент."""
+    def agent_hook(self, agent: str, root: Path, session: str = SMOKE_SESSION) -> list[str]:
+        """Команда хука инструмента агента из его настройки в рабочей копии, как ее запускает агент. Сессия
+        конвейера - сессия с файлом состояния: хук сессии вне конвейера загрузчик не передает."""
+        if session == SMOKE_SESSION:
+            state = loader().session_file(root, session)
+            state.parent.mkdir(parents=True, exist_ok=True)
+            state.write_text("{}", encoding="utf-8")
+        call = {"conversation_id" if agent == "cursor" else "session_id": session, **HOOK_CALL}
         if agent == "claude":
             groups = json.loads((root / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
             command = groups[0]["hooks"][0]["command"].replace("$CLAUDE_PROJECT_DIR", root.as_posix())
@@ -1332,7 +1338,7 @@ class Smoke:
             command = json.loads((root / ".codex/hooks.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         else:
             command = json.loads((root / ".cursor/hooks.json").read_text(encoding="utf-8"))["hooks"]["preToolUse"][0]["command"]
-        return ["bash", "-c", f"printf '%s' '{json.dumps(HOOK_CALL)}' | {command}"]
+        return ["bash", "-c", f"printf '%s' '{json.dumps(call)}' | {command}"]
 
     def hooked(self) -> None:
         """Хуки агентов зовут только файлы git: свежий клон и новая рабочая копия получают слой на первом
@@ -1351,6 +1357,9 @@ class Smoke:
             tree = self.work / f"tree-{agent}"
             run(["git", "-c", "core.hooksPath=/dev/null", "worktree", "add", "-q", "-b", f"smoke-{agent}", str(tree)], self.repo)
             for root in (clone, tree):
+                outside = run(self.agent_hook(agent, root, "smoke-outside"), root)
+                self.check(msg("smoke_hook_outside", agent, root.name), outside.returncode == 0
+                           and not outside.stdout.strip() and not (root / HOOKED).exists())
                 bare = not (root / HOOKED).exists()
                 done = run(self.agent_hook(agent, root), root)
                 self.check(msg("smoke_hook_installs", agent, root.name), bare and done.returncode == 0

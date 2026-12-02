@@ -9,12 +9,17 @@
 
 Кеш хранит версию под ее kit.tree. Версии нет в кеше - загрузчик собирает комплект из kit.commit репозитория
 kit.repository, а без kit.commit скачивает архив выпуска; файлы любого источника сверяются с kit.tree.
+
+Хук сессии вне конвейера загрузчик не передает и слой не ставит: ответ пустой, кроме отказа чтения
+.harness/settings.env.
 """
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -26,6 +31,11 @@ RECORD = "harness/installed.json"
 OWN_ARCHIVE = ("init", "apply", "review")
 CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache" / "agent-harness")
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
+START_HOOK = "session-start"
+RELEASE_SKILL = "release"
+PIPELINE_RUN = "pipeline-run.py"
+EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
+SETTINGS = re.compile(r"\.harness[/\\\\]+settings\.env\b")
 MSG_unpinned='ah: в .harness/state/lock.json нет kit.tree: комплект ставится командой apply --archive'
 MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
 MSG_no_archive='ah: после --archive нужен путь к архиву'
@@ -39,6 +49,9 @@ MSG_hook_usage='ah: после hook нужно имя хука из .harness/hoo
 MSG_hook_unknown='в .harness/hooks нет хука %s'
 MSG_hook_refused='выполните python3 .harness/ah.py install: %s'
 MSG_hook_runner='ah: хук %s не запущен: %s'
+MSG_start_unplaced='ah: слой комплекта не поставлен, сессия идет без него: %s'
+MSG_settings_read='Чтение .harness/settings.env закрыто агентам: файл держит токены и личные настройки человека. Нужную настройку назовите человеку, значение он задает сам.'
+MSG_no_git_dir='ah: в %s нет каталога .git'
 MSG_lock_unread='ah: .harness/state/lock.json не прочитан: %s'
 MSG_lock_bom='ah: .harness/state/lock.json начинается с BOM: сохраните без BOM'
 MSG_lock_broken='ah: .harness/state/lock.json - не JSON в UTF-8: %s'
@@ -291,12 +304,78 @@ def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProce
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, **streams)
 
 
-def placed_tree() -> str:
-    folder = ROOT / ".git"
+def git_dir(root: Path) -> Path:
+    folder = root / ".git"
+    if folder.is_file():
+        folder = root / folder.read_text(encoding="utf-8").partition(":")[2].strip()
+    if not folder.is_dir():
+        raise FileNotFoundError(msg("no_git_dir", root))
+    return folder
+
+
+@lru_cache(maxsize=None)
+def harness_root(root: Path) -> Path:
+    folder = git_dir(root)
+    common = folder / "commondir"
+    if common.is_file():
+        folder = folder / common.read_text(encoding="utf-8").strip()
+    return folder.resolve() / "harness"
+
+
+def sessions_dir(root: Path) -> Path:
+    return harness_root(root) / "sessions"
+
+
+def session_file(root: Path, session: str) -> Path:
+    import hashlib
+
+    name = hashlib.sha256(json.dumps(session, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return sessions_dir(root) / (name[:32] + ".json")
+
+
+def skill_call(prompt: str, root: Path) -> "re.Match | None":
     try:
-        if folder.is_file():
-            folder = ROOT / folder.read_text(encoding="utf-8").partition(":")[2].strip()
-        return json.loads((folder / RECORD).read_text(encoding="utf-8")).get("kit", "")
+        doc = json.loads((root / ".harness" / "methodology.json").read_text(encoding="utf-8"))["processes"]["develop"]["doc"]
+    except (OSError, ValueError, LookupError, TypeError):
+        return None
+    names = "|".join(re.escape(name) for name in (Path(str(doc)).parent.name, RELEASE_SKILL) if name)
+    return re.match(rf"\s*[/$](?P<skill>{names})(?=\s|$)", prompt) if doc else None
+
+
+def tool(payload: dict) -> str:
+    return re.sub(r"[^a-z]", "", str(payload.get("tool_name") or "").lower())
+
+
+def secret_read(payload: dict) -> bool:
+    inputs = payload.get("tool_input")
+    if not isinstance(inputs, dict):
+        inputs = {key: payload[key] for key in ("file_path", "command") if key in payload}
+    return tool(payload) not in EDITS and bool(SETTINGS.search(json.dumps(inputs)))
+
+
+def parsed(given: bytes) -> dict:
+    try:
+        payload = json.loads(given.decode("utf-8", "replace") or "{}")
+    except ValueError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def piped(payload: dict) -> bool:
+    if payload.get("prompt") and skill_call(str(payload["prompt"]), ROOT):
+        return True
+    if PIPELINE_RUN in json.dumps(payload.get("tool_input")):
+        return True
+    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    try:
+        return bool(session) and session_file(ROOT, session).is_file()
+    except OSError:
+        return False
+
+
+def placed_tree() -> str:
+    try:
+        return json.loads((git_dir(ROOT) / RECORD).read_text(encoding="utf-8")).get("kit", "")
     except (OSError, ValueError, AttributeError):
         return ""
 
@@ -312,8 +391,7 @@ def installed(network: bool) -> str:
     return "" if done.returncode == 0 else said[-1] if said else str(done.returncode)
 
 
-def refused(reason: str, name: str, rest: list[str]) -> int:
-    said = msg("hook_refused", reason)
+def refused(said: str, name: str, rest: list[str]) -> int:
     if name == "cursor-relay" or rest[:1] == ["cursor"]:
         answer = {"continue": False, "user_message": said} if rest[1:2] == ["prompt"] else \
             {"permission": "deny", "user_message": said, "agent_message": said}
@@ -334,9 +412,13 @@ def hook_ready(name: str, network: bool) -> Path:
     return script
 
 
-def hook(script: Path, name: str, rest: list[str]) -> int:
+def hook(script: Path, name: str, rest: list[str], given: "bytes | None") -> int:
+    import io
+
     os.environ["AGENT_PROJECT_DIR"] = ROOT.as_posix()
     if script.suffix == ".py":
+        if given is not None:
+            sys.stdin = io.TextIOWrapper(io.BytesIO(given), encoding=sys.stdin.encoding, errors=sys.stdin.errors)
         sys.argv, sys.path[0] = [str(script), *rest], str(script.parent)
         runpy.run_path(str(script), run_name="__main__")
         return 0
@@ -347,7 +429,7 @@ def hook(script: Path, name: str, rest: list[str]) -> int:
     else:
         command = ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), *rest]
     try:
-        return subprocess.call(command, cwd=ROOT)
+        return subprocess.run(command, cwd=ROOT, input=given).returncode
     except OSError as error:
         print(msg("hook_runner", name, error), file=sys.stderr)
         return 1
@@ -357,13 +439,20 @@ def main(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
-    hooked, archive = args[0] == "hook", None
+    hooked, archive, given = args[0] == "hook", None, None
     if hooked:
         network = args[1:2] == ["--fetch"]
         at = 2 if network else 1
         if at == len(args) or not args[at].replace("-", "").isalnum():
             sys.exit(msg("hook_usage"))
         name, rest = args[at], args[at + 1:]
+        if name != START_HOOK:
+            given = sys.stdin.buffer.read() if sys.stdin else b""
+            payload = parsed(given)
+            if secret_read(payload):
+                return refused(msg("settings_read"), name, rest)
+            if not piped(payload):
+                return 0
     elif "--archive" in args and args[0] not in OWN_ARCHIVE:
         at = args.index("--archive")
         if at + 1 == len(args):
@@ -374,10 +463,13 @@ def main(args: list[str]) -> int:
         found = hook_ready(name, network) if hooked else prepared(archive)
     except (SystemExit, *FAULTS) as error:
         reason = str(error.code) if isinstance(error, SystemExit) else msg("failed", str(error) or type(error).__name__)
+        if hooked and name == START_HOOK:
+            print(msg("start_unplaced", reason), file=sys.stderr)
+            return 0
         if hooked:
-            return refused(reason, name, rest)
+            return refused(msg("hook_refused", reason), name, rest)
         sys.exit(reason)
-    return hook(found, name, rest) if hooked else utility(found, args).returncode
+    return hook(found, name, rest, given) if hooked else utility(found, args).returncode
 
 
 if __name__ == "__main__":

@@ -303,8 +303,8 @@ def bound(workspace: Workspace, state: dict) -> dict | None:
     return data
 
 
-def spoken(prompt: str) -> dict | None:
-    called = skill_call(prompt)
+def spoken(root: Path, prompt: str) -> dict | None:
+    called = skill_call(prompt, root)
     if not called:
         return None
     release = called.group("skill") == RELEASE_SKILL
@@ -1162,7 +1162,7 @@ def delegation(state: dict) -> str:
 
 def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", mode: str = "") -> str:
     human = not prompt.lstrip().startswith(NOTIFICATION)
-    entry = spoken(prompt)
+    entry = spoken(root, prompt)
     ended = closed(root, session)
     if ended and human:
         if entry and "error" in entry:

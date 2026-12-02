@@ -53,5 +53,6 @@ IDENTITY = {"GIT_AUTHOR_NAME": "smoke", "GIT_AUTHOR_EMAIL": "smoke@example.inval
 EDITED = ".harness/docs/delegated-task.md"
 HOOKED = ".harness/hooks/agent-gate.py"
 HOOK_CALL = {"tool_name": "Read", "tool_input": {"file_path": "README.md", "path": "README.md"}}
+SMOKE_SESSION = "smoke-pipeline"
 
 
