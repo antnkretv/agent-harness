@@ -210,7 +210,7 @@ export PATH="$DOTNET_ROOT:$PATH"
 - Точки входа `apps.<id>.entries` каждого приложения - роли `format`, `lint`, `analyze`, `architecture` и
   `test` из `scripts` в `package.json` приложения и из решения .NET. `entries` - факт манифеста, модуль для
   него не нужен; пустую роль без причины в `apps.<id>.waivers` `verify` отклоняет. Приложение `node` подключает `layerBoundaries` в своем
-  `eslint.config` ([гейты](payload/docs/platform/architecture/gates.md#node)), а без слоев - сквозные
+  `eslint.config` ([гейты](payload/.harness/docs/gates.md#node)), а без слоев - сквозные
   тесты, плоский пакет - получает причину в `apps.<id>.waivers.architecture`.
 
 Итог - `.harness/project/manifest.json` и `.harness/project/answers.json`. Второй файл хранит каждый ответ

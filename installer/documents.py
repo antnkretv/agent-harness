@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Callable
 from typing import NamedTuple
 
-from .resources import BLOCK_MARKERS, HASH_MARKERS, PROJECT_BLOCK
+from .links import LINK, target_of
+from .resources import BLOCK_MARKERS, HASH_MARKERS, PROJECT_BLOCK, sha256
 
 
 def merge_json(base, extra):
@@ -212,6 +214,82 @@ def converted(path: str, current: str, template: str) -> str:
            for part in [found.mine] + [part.strip() for part in found.outside if part.strip()]]
     parts = [found.title or title, preamble, *[part for part in own if part]]
     return "\n\n".join(part for part in parts if part) + "\n"
+
+
+RETIRED_SEEDS = {
+    "docs/platform/architecture/gates.md": (
+        "04ac5920ffe900cc8e5c3ad6387d7ffffd9ecc491319a949bff0ddd4df11c885",
+        "40ca68dc36a26aed9fd05ccaf0459572656307056d6085a3c5dca7e86166eeed",
+        "42d001a7380233adc3f88d30c31e353808d6529e7df8f2359b4c56c3d706685c",
+        "6d178634a672347ab59103f1e0cdf8bd95edaff75a2b2336e73a902ffe42f297",
+        "9f4c762608fed8a2514fea1e1e5bdee507653af16594f6ed2887943d8916aedc",
+        "be15a420513d19ecbbd4a54a0aa821462d6b460175999e1368fb2ea1f217e0db",
+        "d7a8c9b55386990ffc6e2422695ae602c1f1e0abb8cbb14c0d5304b34644b894",
+        "e81671d418b8e904bd3cfb9884d502425a867b6495f4e29f94be87a771b96327",
+    ),
+    "docs/platform/architecture/area-map.md": (
+        "4c9e70ab16aad2b416f625d13eeb3ef35294524b2476cfe169d896e71e337a67",
+        "8e4d31ec78f22bcdc58ca769d75364b8e1ff32c547ffe0274491678ec2a53b04",
+        "b748c24b786cf88211cd838f7b126b0f02a83082c5f31e40bd96ddf3ab39668b",
+    ),
+    "docs/platform/delivery/deploy.md": (
+        "5c5bede94d6b8681286a0f480805a25b412c132b408f605a03fb30b647e859ef",
+        "b0ac1ef709197059e8766e07808f7eee6b299549206923cc54b02e1ef82ec0ea",
+    ),
+    "docs/platform/operations/dashboards.md": (
+        "2ff9006a8e9b28611019544cece196d8302b6f1fdbb187bc9e59fb0d2462d6e8",
+        "8aabbb0e8343f3015f8a5f639d5a60b4ce9de511600e9854abb347a707d64685",
+    ),
+    "docs/platform/operations/local-stack.md": (
+        "62db5241ba00fc460190acf953a093d4960df57bca7402ac5a89fcceaddd3c29",
+        "9af363186fb50c2f12f16d9399f4995f47763ca2b0cf582b4a428ea17f2763e0",
+    ),
+}
+
+
+LEGACY_LINES = {
+    ".agents/rules/documentation.md": (
+        ("| [`architecture/gates.md`](../../docs/platform/architecture/gates.md) | архитектурные гейты |", ""),
+        ("| [`architecture/area-map.md`](../../docs/platform/architecture/area-map.md) | карта областей |", ""),
+    ),
+    ".agents/rules/test-usefulness.md": (
+        ("([gates.md](../../docs/platform/architecture/gates.md)), а не бюджет теста.", "(`.harness/docs/gates.md`), а не бюджет теста."),
+        ("| Архитектурные гейты по стекам | [gates.md](../../docs/platform/architecture/gates.md) |",
+         "| Архитектурные гейты по стекам | `.harness/docs/gates.md` |"),
+    ),
+    ".agents/rules/text.md": (
+        ("задают [реестры текста](../../docs/platform/architecture/gates.md#реестры-текста).",
+         "задают реестры текста (`.harness/docs/gates.md#реестры-текста`)."),
+    ),
+    ".specify/memory/constitution.md": (
+        ("- архитектурный контроль и гейт у конвенции - [gates.md](../../docs/platform/architecture/gates.md);",
+         "- архитектурный контроль и гейт у конвенции - `.harness/docs/gates.md`;"),
+    ),
+    "docs/README.md": (
+        ("| [архитектурные гейты](platform/architecture/gates.md) | границы слоев и проверки по стекам |", ""),
+        ("| [карта областей](platform/architecture/area-map.md) | сопоставление пути с областью и потребители общего слоя |", ""),
+        ("| [выкладка](platform/delivery/deploy.md) | контракт сборки и выкладки проекта |", ""),
+        ("| [дашборды](platform/operations/dashboards.md) | панели и источники данных проекта |", ""),
+        ("| [локальный стек](platform/operations/local-stack.md) | подготовка, запуск и проверка окружения проекта |", ""),
+    ),
+}
+
+
+def untouched(path: str, data: bytes) -> bool:
+    return sha256(data.replace(b"\r\n", b"\n")) in RETIRED_SEEDS[path]
+
+
+def relinked(path: str, text: str, present: Callable[[str], bool]) -> str:
+    for old, new in LEGACY_LINES.get(path, ()):
+        if any(target in RETIRED_SEEDS and present(target)
+               for target in (target_of(path, found.group(2)) for found in LINK.finditer(old))):
+            continue
+        words = r"\s+".join(re.escape(word) for word in old.split())
+        if new:
+            text = re.sub(words, lambda _: new, text)
+        else:
+            text = re.sub(r"^[ \t]*" + words + r"[ \t]*(?:\r?\n|\Z)", "", text, flags=re.M)
+    return text
 
 
 def unwired(path: str, text: str) -> list[str]:

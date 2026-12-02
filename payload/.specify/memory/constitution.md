@@ -10,7 +10,7 @@
 
 Требования к коду и документам живут у своих владельцев:
 
-- архитектурный контроль и гейт у конвенции - [gates.md](../../docs/platform/architecture/gates.md);
+- архитектурный контроль и гейт у конвенции - `.harness/docs/gates.md`;
 - SoT, DRY, KISS, безопасность и приватность - `.harness/CONTRIBUTING.md` §13;
 - полезность теста - [test-usefulness](../../.agents/rules/test-usefulness.md);
 - комментарии и запрет пометок `FR-NNN` в них - [code-comments](../../.agents/rules/code-comments.md);

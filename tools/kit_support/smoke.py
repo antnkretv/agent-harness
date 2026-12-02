@@ -588,8 +588,8 @@ class Smoke:
         for old, new in SEED_RULES:
             fronts[new] = self.read(new).split("\n---\n", 1)[0] + "\n---\n"
             (self.repo / new).unlink()
-            self.write(old, f"# {Path(old).stem}\n\nПравка проекта - [текст](text.md), [гейты](../architecture/gates.md), "
-                       "[документация](/docs/platform/standards/documentation.md).\n\n[g]: ../architecture/gates.md\n[^1]: Сноска.\n")
+            self.write(old, f"# {Path(old).stem}\n\nПравка проекта - [текст](text.md), [решения](../adr/README.md), "
+                       "[документация](/docs/platform/standards/documentation.md).\n\n[g]: ../adr/README.md\n[^1]: Сноска.\n")
         rewrite_lock(self.repo, lambda path: renamed.get(path, path))
         self.commit("chore: стандарты на прежнем месте")
         self.expect(msg("smoke_seed_rules_dry_run"), self.apply()[:-2] + ["--dry-run"], reason=SEED_RULES[0][1])
@@ -599,8 +599,8 @@ class Smoke:
         self.check(msg("smoke_seed_rules_moved"), all(
             not (self.repo / old).exists() and old not in moved and new in moved
             and self.read(new) == fronts[new] + f"\n# {Path(old).stem}\n\nПравка проекта - [текст](text.md), "
-            "[гейты](../../docs/platform/architecture/gates.md), [документация](/.agents/rules/documentation.md).\n\n"
-            "[g]: ../../docs/platform/architecture/gates.md\n[^1]: Сноска.\n" for old, new in SEED_RULES)
+            "[решения](../../docs/platform/adr/README.md), [документация](/.agents/rules/documentation.md).\n\n"
+            "[g]: ../../docs/platform/adr/README.md\n[^1]: Сноска.\n" for old, new in SEED_RULES)
             and not (self.repo / "docs/platform/standards").exists())
         self.expect(msg("smoke_seed_rules_check"), [sys.executable, ".harness/scripts/check/check-agent-files.py"])
         self.restore()
@@ -766,10 +766,37 @@ class Smoke:
         self.check(msg("smoke_root_docs_released"), first and second)
         self.restore()
 
+    def seeds_retired(self) -> None:
+        """Снятую заготовку без правок проекта apply удаляет, а правленную оставляет и называет; строки комплекта со
+        ссылкой на удаленную заготовку он переписывает, а на оставшуюся - нет."""
+        gates, areas = "docs/platform/architecture/gates.md", "docs/platform/architecture/area-map.md"
+        own = "# Карта проекта\n\nПравка команды.\n"
+        legacy = "задают [реестры текста](../../docs/platform/architecture/gates.md#реестры-текста)."
+        lock = self.read_json(LOCK)
+        lock["files"].update({path: {"role": "seed", "module": "core"} for path in (gates, areas)})
+        self.write_json(LOCK, lock)
+        self.write(gates, (KIT / "tools/fixtures/retired/gates.md").read_text(encoding="utf-8"))
+        self.write(areas, own)
+        self.write("docs/README.md", self.read("docs/README.md") + "\n"
+                   "| [архитектурные гейты](platform/architecture/gates.md) | границы слоев и проверки по стекам |\n"
+                   "| [карта областей](platform/architecture/area-map.md) | сопоставление пути с областью и потребители общего слоя |\n")
+        if ".agents/rules/text.md" in lock["files"]:
+            self.write(".agents/rules/text.md", "# Текст\n\n" + legacy + "\n")
+        else:
+            self.write("docs/platform/standards/text.md", "# Текст\n\n" + legacy.replace("../../docs/platform/", "../") + "\n")
+        done = run(self.apply(), self.repo)
+        index, rule = self.read("docs/README.md"), self.read(".agents/rules/text.md")
+        self.check(msg("smoke_seeds_retired"), done.returncode == 0 and not (self.repo / gates).exists() and self.read(areas) == own
+                   and "platform/architecture/gates.md" not in index and "platform/architecture/area-map.md" in index
+                   and legacy not in rule and "(`.harness/docs/gates.md#реестры-текста`)" in rule and areas in done.stdout
+                   and not {gates, areas} & set(self.read_json(LOCK)["files"]))
+        self.restore()
+
     def violations(self) -> None:
         self.failure_texts()
         self.entry_refresh()
         self.root_docs_released()
+        self.seeds_retired()
         self.upgrade_leftover()
         self.upgrade_branch()
         self.line_endings()
