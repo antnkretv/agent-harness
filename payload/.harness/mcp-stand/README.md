@@ -141,7 +141,7 @@ visudo -cf "/etc/sudoers.d/$ACCOUNT"
 только без аргументов. Диспетчер читает `stand.json` и `stand.env` своего каталога, исполняет команды без
 shell и отвергает операции вне списка.
 
-Закрытие доступа: удалить `/etc/sudoers.d/$ACCOUNT`, пользователя `$ACCOUNT` и каталог `$DIR`.
+Закрытие доступа: удали `/etc/sudoers.d/$ACCOUNT`, пользователя `$ACCOUNT` и каталог `$DIR`.
 
 ## OAuth для облачных агентов
 
@@ -223,16 +223,16 @@ Cursor, `.cursor/mcp.json`:
 ../hooks/python.cmd stand.py token          # {"token": ..., "sha256": ...}
 ```
 
-1. `sha256` добавить в переменную `static_tokens_env` экземпляра через запятую и перезапустить экземпляр.
-2. `token` положить в секрет CI, например `STAND_APP_PRODUCTION_TOKEN`.
+1. `sha256` добавь в переменную `static_tokens_env` экземпляра через запятую и перезапусти экземпляр.
+2. `token` положи в секрет CI, например `STAND_APP_PRODUCTION_TOKEN`.
 3. Агент CI получает сервер файлом `--mcp-config` скрипта `.harness/scripts/agent/agent-run.py`:
 
 ```json
 {"mcpServers": {"app-production": {"url": "https://mcp.example.com/mcp", "bearerTokenEnv": "STAND_APP_PRODUCTION_TOKEN"}}}
 ```
 
-Токен CI дает scope `stand:read` без срока действия. Отзыв - удалить его `sha256` из переменной и
-перезапустить экземпляр.
+Токен CI дает scope `stand:read` без срока действия. Отзыв - удали его `sha256` из переменной и
+перезапусти экземпляр.
 
 ## Проверка
 
