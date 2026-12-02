@@ -162,6 +162,9 @@ def kit_path(path: str) -> str:
     return f"{KIT_LINK}/{kit_place(path)}"
 
 
+GITHOOKS = ".harness/kit/githooks"
+
+
 def source_of(path: str) -> str:
     if not path.startswith(KIT_LINK + "/"):
         return path

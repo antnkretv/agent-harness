@@ -17,7 +17,7 @@ from pathlib import Path
 from .catalog import enabled, load_catalog
 from .documents import json_text
 from .render import plan
-from .resources import (KIT_LINK, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
+from .resources import (GITHOOKS, KIT_LINK, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
                         msg, prefixes, read_lock, repository, say, sha256)
 from .state import Installer
 from .verify import installed_kit
@@ -26,7 +26,6 @@ RECORD = "harness/installed.json"
 BUILT = ".built"
 AGENT_LINKS = ".harness/lib/agent_links.py"
 AGENT_RULES = ".harness/scripts/agent/agent-rules.py"
-GITHOOKS = kit_path(".githooks/x").rsplit("/", 1)[0]
 EXCLUDE = "info/exclude"
 SECTION = "# harness:begin ", "# harness:end "
 LOCK_TRIES, LOCK_PAUSE, LOCK_STALE = 300, 0.05, 10

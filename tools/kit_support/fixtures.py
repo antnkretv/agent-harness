@@ -44,14 +44,14 @@ GITLAB_ANSWERS = ("modules.githooks=commit-msg,pre-push", "modules.ci-agent=curs
 LSP_CONFIG = ".lsp-mcp.json"
 SIDE_LSP = {"backend": ["csharp"], "frontend": ["typescript"]}
 GITLAB_PIPELINES = ("harness", "events", "review", "agent", "tracker", "release")
-NODE_FILES = (".config/eslint-boundaries.js", ".harness/scripts/check/check-node-adapter.py")
-DOTNET_FILES = (".harness/dotnet/Harness.Build.targets", ".harness/scripts/check/check-build-diagnostics.py")
+NODE_FILES = (".config/eslint-boundaries.js", ".harness/kit/scripts/check/check-node-adapter.py")
+DOTNET_FILES = (".harness/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
 BACKEND_DECISIONS = {"modules.backend": ["dotnet"], "modules.agents": ["claude-code"],
                      "modules.forge": "github", "modules.tracker": "github-issues"}
 IDENTITY = {"GIT_AUTHOR_NAME": "smoke", "GIT_AUTHOR_EMAIL": "smoke@example.invalid",
             "GIT_COMMITTER_NAME": "smoke", "GIT_COMMITTER_EMAIL": "smoke@example.invalid"}
 EDITED = ".agents/skills/ah-issue-dev/delegated-task.md"
-HOOKED = ".harness/hooks/agent-gate.py"
+HOOKED = ".harness/kit/hooks/agent-gate.py"
 HOOK_CALL = {"tool_name": "Read", "tool_input": {"file_path": "README.md", "path": "README.md"}}
 SMOKE_SESSION = "smoke-pipeline"
 

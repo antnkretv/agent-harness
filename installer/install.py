@@ -22,6 +22,7 @@ from .resources import (
     SETTINGS_DEFAULTS,
     git,
     index_modes,
+    GITHOOKS,
     kit_path,
     kit_tree,
     prefixes,
@@ -33,7 +34,7 @@ from .resources import (
     repository,
     say,
 )
-from .lock_install import GITHOOKS, archive_build, place_files, record_path, recorded
+from .lock_install import archive_build, place_files, record_path, recorded
 from .state import Installer
 from .verify import run_gate
 

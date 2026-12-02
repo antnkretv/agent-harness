@@ -36,8 +36,10 @@ from .resources import (
     load_json,
     manifest_moved,
     msg,
+    GITHOOKS,
     kit_path,
     link_of,
+    source_of,
     read_lock,
     repository,
     say,
@@ -336,7 +338,7 @@ def run_gate(root: Path, command: list[str], **extra) -> subprocess.CompletedPro
 def gates(root: Path, off: dict[str, str], absent: frozenset[str]) -> list[Finding]:
     found = []
     python = sys.executable
-    scripts = ".harness/scripts/check/"
+    scripts = ".harness/kit/scripts/check/"
     checks = [
         [python, scripts + "check-pipeline.py"],
         [python, scripts + "check-agent-permissions.py"],
@@ -368,7 +370,7 @@ PROBE_WORDS = 1000
 def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str]) -> list[Finding]:
     found = []
     python = sys.executable
-    templates = {key: value for path in (".harness/scripts/messages.env", ".harness/messages.env", ".harness/project/messages.env") if (root / path).is_file()
+    templates = {key: value for path in (".harness/kit/scripts/messages.env", ".harness/kit/messages.env", ".harness/project/messages.env") if (root / path).is_file()
                  for key, value in LINE.findall((root / path).read_text(encoding="utf-8"))}
     with tempfile.TemporaryDirectory(dir=root) as folder:
         work = Path(folder)
@@ -380,25 +382,25 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
         bad_adr.write_text(msg("probe_adr_text", "ADR-%04d" % 91) + "\n", encoding="utf-8", newline="\n")
         bad_registry = work / "messages.env"
         bad_registry.write_text("MSG_probe='" + msg("probe_prose_text", "\u2014") + "'\n", encoding="utf-8", newline="\n")
-        tool = "" if ".harness/hooks/forge-text-lint.py" in absent else run_gate(
-            root, [python, ".harness/lib/forge.py", "comment-tool"], check=True).stdout.strip()
+        tool = "" if ".harness/kit/hooks/forge-text-lint.py" in absent else run_gate(
+            root, [python, ".harness/kit/lib/forge.py", "comment-tool"], check=True).stdout.strip()
         text = " ".join([msg("probe_volume_word")] * PROBE_WORDS)
         overflow = json.dumps({"tool_name": tool, "tool_input": {"body": text}}, ensure_ascii=False)
-        branch = "" if ".harness/scripts/check/check-pr-issue-link.py" in absent else run_gate(
-            root, [python, ".harness/lib/tracker.py", "probe-branch"], check=True).stdout.strip()
+        branch = "" if ".harness/kit/scripts/check/check-pr-issue-link.py" in absent else run_gate(
+            root, [python, ".harness/kit/lib/tracker.py", "probe-branch"], check=True).stdout.strip()
         cases = [
-            ("commit-format.sh", ["bash", ".harness/scripts/check/commit-format.sh", bad_commit.relative_to(root).as_posix()], {}, None, "commit_bad_header"),
-            ("check-adr-refs.py", [python, ".harness/scripts/check/check-adr-refs.py", "--files", str(bad_adr)], {}, None, "adr_no_area"),
-            ("check-pr-issue-link.py", [python, ".harness/scripts/check/check-pr-issue-link.py"],
+            ("commit-format.sh", ["bash", ".harness/kit/scripts/check/commit-format.sh", bad_commit.relative_to(root).as_posix()], {}, None, "commit_bad_header"),
+            ("check-adr-refs.py", [python, ".harness/kit/scripts/check/check-adr-refs.py", "--files", str(bad_adr)], {}, None, "adr_no_area"),
+            ("check-pr-issue-link.py", [python, ".harness/kit/scripts/check/check-pr-issue-link.py"],
              {"PR_BRANCH": branch, "PR_NUMBER": "", "PR_BODY": msg("probe_pr_body")}, None, "pr_issue_missing"),
         ]
         history = project.get("docs", {}).get("comments", {}).get("history", [])
         if any(re.search(pattern, msg("probe_history_comment"), re.IGNORECASE) for pattern in history):
-            cases.append(("check-comments.py", [python, ".harness/scripts/check/check-comments.py", "--files", str(bad_comment)],
+            cases.append(("check-comments.py", [python, ".harness/kit/scripts/check/check-comments.py", "--files", str(bad_comment)],
                           {}, None, "comments_failed"))
         if tool:
-            cases.append(("forge-text-lint.py", [python, ".harness/hooks/forge-text-lint.py"], {}, overflow, "textlint_words_over"))
-        prose = ".harness/scripts/check/vale-lint.py"
+            cases.append(("forge-text-lint.py", [python, ".harness/kit/hooks/forge-text-lint.py"], {}, overflow, "textlint_words_over"))
+        prose = ".harness/kit/scripts/check/vale-lint.py"
         if located("vale"):
             cases.append(("vale-lint.py", [python, prose, "--files", bad_registry.relative_to(root).as_posix()], {}, None, "vale_failed"))
         elif prose not in absent:
@@ -424,7 +426,7 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
     return found
 
 
-HARNESS_FILES = ".harness/scripts/check/check-harness-files.py"
+HARNESS_FILES = ".harness/kit/scripts/check/check-harness-files.py"
 
 
 def edited(root: Path, kit: dict, catalog: dict, project: dict, lock: dict) -> list[Finding]:
@@ -488,7 +490,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += integrity(root, lock)
     findings += modes(root, lock, kit)
     findings += outside_blocks(root, lock)
-    methodology = load_json(root / METHODOLOGY, msg("no_methodology", root))
+    methodology = load_json(root / kit_path(METHODOLOGY), msg("no_methodology", root))
     rules = rule_registry(methodology, project)
     findings += registry(root, methodology, project, rules)
     findings += area_map(root, project)
@@ -496,13 +498,13 @@ def verify(args: argparse.Namespace) -> int:
     findings += stack_files(root, project)
     findings += tools(kit, project)
     hooks = git(root, "config", "--get", "core.hooksPath", check=False)
-    if "githooks" in enabled(project) and hooks != ".githooks":
+    if "githooks" in enabled(project) and hooks != GITHOOKS:
         findings.append(Finding("error", msg("verify_hooks_path", hooks or "-")))
     off = disabled_gates(rules)
     if HARNESS_FILES not in off:
         findings += edited(root, kit, catalog, project, lock)
     findings += project_files(root, kit, catalog, project, lock)
-    absent = frozenset(lock.get("absent", []))
+    absent = frozenset(kit_path(path) for path in lock.get("absent", []) if source_of(kit_path(path)) == path)
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:
