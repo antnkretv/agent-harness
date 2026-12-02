@@ -4,7 +4,7 @@
 
 Документ описывает слой правил, процессов и проверок, который ставит комплект harness: из чего он
 собран, как настраивается и обновляется, чем проверяется и как проект правит его под себя. Манифест,
-модули и их настройки, внешние зависимости - [harness-parameters.md](harness-parameters.md).
+модули и их настройки, внешние зависимости - [harness-parameters.md](../reference/harness-parameters.md).
 
 ## Ядро и модули
 
@@ -33,7 +33,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 
 Условия задачи человек задает флагами вызова `/ah-issue-dev`: `--base`, `--review ci|local`,
 `--rounds <N>|max` (предел кругов ревью, `0` - без ревью) и `--merge human|agent`
-([сессия конвейера](../README.md#сессия-конвейера)). Строка "Условия задачи" стоит в
+([сессия конвейера](../../payload/.harness/README.md#сессия-конвейера)). Строка "Условия задачи" стоит в
 шаге выделения ветки, итоге сессии и блоке "Статистика сессии" описания PR.
 
 ## Состав
@@ -42,7 +42,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | --- | --- | --- |
 | правила агентов | `AGENTS.md`, `.agents/skills/`, `.agents/rules/`; адаптеры `CLAUDE.md`, `.claude/`, `.codex/`, `.cursor/` | ядро; адаптеры - `agents` |
 | процесс | `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `docs/platform/` | ядро |
-| SDD | [delivery/sdd](sdd.md), правило агентов `.agents/rules/specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
+| SDD | [delivery/sdd](../../payload/.agents/rules/specs.md), правило агентов `.agents/rules/specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
 | манифесты | `.harness/project/manifest.json`, `methodology.json`, `pipelines.json` | ядро |
 | гейты дерева | `.harness/scripts/` | ядро; гейт технологии или поставщика - модуль этой технологии |
 | git-хуки | `.githooks/` | `githooks` |
@@ -55,7 +55,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 
 ## Роли файлов
 
-[`.harness/state/lock.json`](../state/lock.json) называет в `kit` сборку комплекта: `name`, `version`,
+`.harness/state/lock.json` называет в `kit` сборку комплекта: `name`, `version`,
 `repository` и `tree` - отпечаток файлов сборки
 ([установка по lock](#установка-по-lock)). Sha256 архива и `digest` выводятся из сборки и в lock не
 пишутся. В `manifest` - объект git манифеста, по которому поставлен слой, у каждого файла оболочки -
@@ -70,8 +70,9 @@ Git проекта хранит только то, чем владеет про�
 называет его строкой, `CLAUDE.md` подключает его и `.harness/CLAUDE.md` строками `@.harness/AGENTS.md`
 и `@.harness/CLAUDE.md`.
 
-Общие правила git, ревью, документов, ADR и скиллов - `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`
-и `.harness/docs/`. `docs/README.md`, реестр ADR и индекс скиллов проекта - заготовки, которые дальше
+Общие правила git, ревью, документов, ADR и скиллов - `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`,
+`.agents/rules/` и скиллы комплекта; справка команды публикуется в `docs/reference/` репозитория
+комплекта по тегу версии, документы сопровождающих - только в `docs/maintainers/`. `docs/README.md`, реестр ADR и индекс скиллов проекта - заготовки, которые дальше
 ведет проект. Корневые `CONTRIBUTING.md` и `REVIEW.md` ведет только команда: комплект их не создает и
 не меняет.
 
@@ -141,7 +142,7 @@ Git проекта хранит только то, чем владеет про�
 Код и скрипты слоя приходят без комментариев, кроме вендорного кода: файлы Spec Kit в
 `.specify/` несут комментарии поставщика. В остальном коде остается то, что читает инструмент или
 выводит скрипт: shebang, директивы `shellcheck`, `noqa` и `eslint`, маркеры блоков и справка `--help`.
-Правило комментариев проекта ([code-comments.md](../../.agents/rules/code-comments.md)) относится к коду
+Правило комментариев проекта ([code-comments.md](../../payload/.agents/rules/code-comments.md)) относится к коду
 проекта.
 
 ## Установка по lock
@@ -193,7 +194,7 @@ lock, `install` не ставит. С включенным модулем `githo
 Хуки Claude Code, Cursor и Codex в `.claude/settings.json`, `.cursor/hooks.json` и `.codex/hooks.json`
 зовут только отслеживаемые файлы: запускатель `.harness/hooks/python.cmd` и вход хуков командой
 `.harness/hooks/dispatch.py [--fetch] <хук> [аргументы]`. Вход хуков по данным хука решает, вошла ли сессия в
-[конвейер](../README.md#сессия-конвейера). Хватает любого признака: промпт начинается с вызова скилла
+[конвейер](../../payload/.harness/README.md#сессия-конвейера). Хватает любого признака: промпт начинается с вызова скилла
 процесса разработки или выпуска (`/ah-issue-dev`, `$ah-issue-dev`, `/ah-release`), инструмент запускает
 `pipeline-run.py`, у сессии есть файл состояния в `.git/harness/sessions/` или сессию запустил
 `agent-run.py` (переменная `HARNESS_AGENT_RUN`). Ключ сессии - `session_id` Claude Code и Codex,
@@ -359,7 +360,7 @@ PR накатки ведет агент по `INSTALL.md` комплекта: в
 коммитов, метки и секреты. Трекер (модуль `tracker`) - задачи: адрес задачи, ссылки на нее в
 тексте, связь ветки с задачей. Это разные модули.
 
-Ядро несет интерфейсы [`forge.py`](../lib/forge.py) и [`tracker.py`](../lib/tracker.py), у поставщика -
+Ядро несет интерфейсы [`forge.py`](../../payload/.harness/lib/forge.py) и [`tracker.py`](../../payload/.harness/lib/tracker.py), у поставщика -
 с оберткой для shell. Реализацию дает адаптер включенного расширения - класс, который называет поле
 `adapter` расширения в каталоге: `github_adapter.py` у GitHub и GitHub Issues, `gitlab_adapter.py` у
 GitLab, `jira_adapter.py` у Jira. Выключенный модуль оставляет интерфейс пустым: адресов нет, операции
@@ -368,7 +369,7 @@ GitLab, `jira_adapter.py` у Jira. Выключенный модуль оста�
 Исполнителя круга ревью, агента задач и разбора алертов установщик пишет в файлы CI из расширения
 модуля `ci-agent`, пулы раннеров - из настроек модуля `runners`
 ([ci-cd](ci-cd.md#переключатели-раннеров)). Метки и секреты у поставщика сверяет
-[`forge-setup.py`](../scripts/release/forge-setup.py); у GitLab он же заводит вебхук событий
+[`forge-setup.py`](../../payload/.harness/scripts/release/forge-setup.py); у GitLab он же заводит вебхук событий
 ([ci-cd](ci-cd.md#события-gitlab)).
 
 ## Приемка
@@ -451,15 +452,15 @@ git add -- <проверенные пути>
 
 | Место | Что держит | Кто создает |
 | --- | --- | --- |
-| `.harness/project/manifest.json` | манифест проекта ([параметры](harness-parameters.md#манифест-проекта)), в том числе шаги подготовки окружения `setup.snapshot` и `setup.session`: команды из корня репозитория по порядку списка | `init`, `change` |
+| `.harness/project/manifest.json` | манифест проекта ([параметры](../reference/harness-parameters.md#манифест-проекта)), в том числе шаги подготовки окружения `setup.snapshot` и `setup.session`: команды из корня репозитория по порядку списка | `init`, `change` |
 | `.harness/project/answers.json` | ответы настройки: значение, автор решения, хэш манифеста | `init`, `change`; правку манифеста переносит `apply` |
-| `.harness/project/area-map.json` | карта областей ([area-map](area-map.md)) | `apply`, заготовкой |
+| `.harness/project/area-map.json` | карта областей ([area-map](../reference/area-map.md)) | `apply`, заготовкой |
 | `.harness/project/messages.env` | сообщения проекта в форме `MSG_<ключ>='<текст>'`; читатели реестров берут их после реестров комплекта, и сообщение проекта перекрывает сообщение комплекта с тем же ключом. Гейт реестра текста принимает ключ проекта в файлах проекта внутри каталогов слоя `.harness/`, `.github/`, `.githooks/` и `.gitlab*`: их читатели этот реестр загружают; файлу комплекта и скрипту вне этих каталогов ключ проекта чужой | проект |
-| `.harness/project/checks/` | скрипты гейтов своих правил `rules.own`: путь называют поля `gate` и `command` записи ([как снять правило](../README.md#как-снять-правило)) | проект |
+| `.harness/project/checks/` | скрипты гейтов своих правил `rules.own`: путь называют поля `gate` и `command` записи ([как снять правило](../../payload/.harness/README.md#как-снять-правило)) | проект |
 | `.harness/project/ci/check/*.sh` | шаги фазы приложений проекта в задании Check: `check.yml` и задача `harness-check` GitLab запускают их через `bash` по имени перед гейтами в той же рабочей копии, и гейт диагностик читает журналы их сборки; при хотя бы одном шаге `check-all.py` идет с `--gates-only`, команды `apps[].check` выполняет фаза, а отказ шага роняет Check | проект |
 | `.github/workflows/project-check.yml`, `.gitlab/ci/project-check.yml` | свои задания Check, которым не нужна рабочая копия гейтов: GitHub зовет reusable workflow заданием `project` файла `check.yml`, GitLab подключает файл из `.gitlab-ci.yml` и дает шаблон `.project-check` | `apply`, заготовкой |
 | `.github/workflows/project-deploy.yml`, `.gitlab/ci/project-deploy.yml` | выкладка релиза ([ci-cd](ci-cd.md#релиз)) | `apply`, заготовкой с модулем `release` |
-| `.harness/settings.env` | настройки и секреты машины человека вне git ([настройки окружения](harness-parameters.md#настройки-окружения)) | `apply`, один раз копией `settings.defaults.env` |
+| `.harness/settings.env` | настройки и секреты машины человека вне git ([настройки окружения](../reference/harness-parameters.md#настройки-окружения)) | `apply`, один раз копией `settings.defaults.env` |
 
 Записи установщика остаются в `.harness/state/`: `lock.json` и каталог `modules.json`. Композиции
 `pipelines.json` и методология `methodology.json` принадлежат комплекту. Состояние сессий агентов лежит в
@@ -483,4 +484,4 @@ git add -- <проверенные пути>
 
 Файл места `lock` правкой в проекте не исправить: git его не видит, а следующий `install` пишет его
 версией из lock. Правило методологии не удаляют, а выключают записью `rules.disabled` с причиной и
-заменой ([`.harness/README.md`](../README.md#как-снять-правило)).
+заменой ([`.harness/README.md`](../../payload/.harness/README.md#как-снять-правило)).

@@ -1,6 +1,6 @@
 # Индекс скиллов
 
-Скиллы комплекта harness перечисляет `.harness/docs/skills.md`. Здесь - скиллы проекта.
+Скиллы комплекта harness лежат в `.agents/skills/ah-*`, поставка Spec Kit - в `.agents/skills/speckit-*`. Здесь - скиллы проекта.
 
 ## Проектные скиллы
 

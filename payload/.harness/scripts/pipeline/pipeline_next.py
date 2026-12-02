@@ -43,7 +43,7 @@ WAITS = ("review-wait", "gates-wait", "gates-missing", "release-wait")
 RELEASE_START_MINUTES = 180
 BACKGROUND_HOURS = 2
 PIPELINE_COMMANDS = ("pipeline-run.py", "review-local.py")
-DELEGATED_DOC = ".harness/docs/delegated-task.md"
+DELEGATED_DOC = ".agents/skills/ah-issue-dev/delegated-task.md"
 NOTIFIED = re.compile(r"<tool-use-id>([^<\\]+)</tool-use-id>")
 
 

@@ -121,7 +121,7 @@
     "DelegatedReport": {
       "about": "ответ исполнителя постановки",
       "form": "forms/delegated",
-      "prompt": ".harness/docs/delegated-task.md#ответ"
+      "prompt": ".agents/skills/ah-issue-dev/delegated-task.md#ответ"
     },
     "ChangeStats": {
       "about": "раскрываемый блок статистики сессии в описании PR: ссылка на сессию и затраты разработки; без записи затрат блока нет",

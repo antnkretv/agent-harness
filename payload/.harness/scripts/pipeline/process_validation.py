@@ -96,6 +96,8 @@ def check_target(target: str, where: str, problems: list[str]) -> None:
     if not path:
         problems.append(msg("pipeline_path_unset", where))
         return
+    if path.startswith("https://"):
+        return
     if path in absent():
         return
     if not os.path.exists(os.path.join(ROOT, path)):

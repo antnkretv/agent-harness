@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .resources import (
     BRANCH,
+    DOCS_TOKEN,
     BRANCH_CONVENTIONS,
     CATALOG,
     ENV_NAME,
@@ -26,6 +27,7 @@ from .resources import (
     layer_manifest,
     load_json,
     msg,
+    docs_url,
 )
 
 
@@ -124,7 +126,13 @@ EXPLICIT_PLACES = ("shell",)
 
 
 def shipped_bytes(kit_dir: Path, path: str, meta: dict) -> bytes:
-    return b"" if meta.get("compiled") else (kit_dir / "payload" / path).read_bytes()
+    if meta.get("compiled"):
+        return b""
+    data = (kit_dir / "payload" / path).read_bytes()
+    if DOCS_TOKEN.encode() in data:
+        kit = json.loads((kit_dir / "kit.json").read_text(encoding="utf-8"))
+        data = data.replace(DOCS_TOKEN.encode(), docs_url(kit).encode())
+    return data
 
 
 def at_targets(meta: dict, catalog: dict) -> dict[str, str]:

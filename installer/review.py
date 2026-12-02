@@ -121,7 +121,7 @@ def overlay(kit: Path, target: Path, config: dict) -> None:
 
 POLICY_FILES = ("AGENTS.md", "specs/README.md", "docs/README.md", ".specify/memory/constitution.md",
                 ".harness/AGENTS.md", ".harness/REVIEW.md", ".harness/CONTRIBUTING.md", ".harness/README.md")
-POLICY_PREFIXES = ("docs/platform/", ".harness/docs/", ".agents/skills/")
+POLICY_PREFIXES = ("docs/platform/", ".agents/skills/")
 
 
 def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str, bytes]:

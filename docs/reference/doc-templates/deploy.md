@@ -5,8 +5,8 @@
 Заполните контракт фактическими именами, путями и правилами проекта до первой выкладки.
 Примерные строки таблиц замените данными проекта.
 
-Конвейер релиза описан в `.harness/docs/ci-cd.md`, состав модуля `release/tag-flow` - в
-параметрах harness (`.harness/docs/harness-parameters.md`).
+Конвейер релиза описан в [`ci-cd.md`](../../maintainers/ci-cd.md), состав модуля `release/tag-flow` - в
+параметрах harness ([`harness-parameters.md`](../harness-parameters.md)).
 
 ## Сборка и адресация образов
 

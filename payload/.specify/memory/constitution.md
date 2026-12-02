@@ -10,7 +10,7 @@
 
 Требования к коду и документам ведут их владельцы:
 
-- архитектурный контроль и гейт у конвенции - `.harness/docs/gates.md`;
+- архитектурный контроль и гейт у конвенции - `{{harness.docs}}/gates.md`;
 - SoT, DRY, KISS, безопасность и приватность - `.harness/CONTRIBUTING.md` §13;
 - полезность теста - [test-usefulness](../../.agents/rules/test-usefulness.md);
 - комментарии и запрет пометок `FR-NNN` в них - [code-comments](../../.agents/rules/code-comments.md);
@@ -44,7 +44,7 @@
 Язык спек и docs - **русский**. Источник архитектурных решений -
 [`docs/platform/adr/`](../../docs/platform/adr/README.md) (решение описывает действующее правило),
 разложенный по областям; ADR цитируй с областью.
-Карта SDD-артефактов - `.harness/docs/sdd.md`. Базовая ветка -
+Карта SDD-артефактов - `.agents/rules/specs.md`. Базовая ветка -
 `{{git.baseBranch}}` (ключ `git.baseBranch` манифеста).
 
 ### Раскладка дерева
@@ -78,11 +78,11 @@
 ### Runtime-guidance для агентов
 
 [`AGENTS.md`](../../AGENTS.md), [`CLAUDE.md`](../../CLAUDE.md), `.harness/CONTRIBUTING.md` (git-стандарт), корневой `CONTRIBUTING.md`
-проекта, если он есть, `.harness/docs/sdd.md`.
+проекта, если он есть, `.agents/rules/specs.md`.
 
 ## Development Workflow & Quality Gates
 
-Порядок конвейера, артефакты трека, рыночная сверка и трассировка - `.harness/docs/sdd.md`;
+Порядок конвейера, артефакты трека, рыночная сверка и трассировка - `.agents/rules/specs.md`;
 git - `.harness/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` проекта, если он есть.
 
 - **Constitution Check** в `plan.md` - обязательный гейт перед дизайном и после него.

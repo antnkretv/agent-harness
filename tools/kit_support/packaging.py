@@ -7,7 +7,7 @@ from pathlib import Path
 
 from installer.archive import agent_guide, archive, pack_kit
 from installer.documents import json_text
-from installer.resources import GUIDE_TEMPLATES, GUIDES, Refusal, sha256
+from installer.resources import DOCS_TOKEN, GUIDE_TEMPLATES, GUIDES, Refusal, docs_url, sha256
 
 from .catalog_checks import every_module
 from .composition import composition
@@ -35,8 +35,9 @@ def stage(kit: dict, out: Path) -> Path:
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
+    docs = docs_url(kit)
     for item in SHIPPED:
-        ship(item, folder)
+        ship(item, folder, docs)
     for guide_path in GUIDES:
         template, target = folder / GUIDE_TEMPLATES / guide_path, folder / guide_path
         template.parent.mkdir(parents=True, exist_ok=True)
@@ -45,7 +46,7 @@ def stage(kit: dict, out: Path) -> Path:
         guide = agent_guide(template.read_text(encoding="utf-8"), every_module(catalog()), kit, name + ".tar.gz", guide_path)
         target.write_text(guide, encoding="utf-8", newline="\n")
     for path in tree_files():
-        ship(path, folder)
+        ship(path, folder, docs)
     (folder / "kit.json").write_text(json_text(shipped_manifest(kit, folder)), encoding="utf-8", newline="\n")
     return folder
 
@@ -73,9 +74,13 @@ def build(args: argparse.Namespace) -> int:
     return 0
 
 
-def ship(path: str, folder: Path) -> None:
+def ship(path: str, folder: Path, docs: str) -> None:
     target = folder / path
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(KIT / path, target)
+    data = target.read_bytes()
+    linked = data.replace(DOCS_TOKEN.encode(), docs.encode()).replace(b"](docs/reference/", f"]({docs}/".encode())
+    if linked != data:
+        target.write_bytes(linked)
 
 

@@ -50,7 +50,7 @@ BACKEND_DECISIONS = {"modules.backend": ["dotnet"], "modules.agents": ["claude-c
                      "modules.forge": "github", "modules.tracker": "github-issues"}
 IDENTITY = {"GIT_AUTHOR_NAME": "smoke", "GIT_AUTHOR_EMAIL": "smoke@example.invalid",
             "GIT_COMMITTER_NAME": "smoke", "GIT_COMMITTER_EMAIL": "smoke@example.invalid"}
-EDITED = ".harness/docs/delegated-task.md"
+EDITED = ".agents/skills/ah-issue-dev/delegated-task.md"
 HOOKED = ".harness/hooks/agent-gate.py"
 HOOK_CALL = {"tool_name": "Read", "tool_input": {"file_path": "README.md", "path": "README.md"}}
 SMOKE_SESSION = "smoke-pipeline"
