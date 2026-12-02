@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Документы проекта: область docs, ссылки и якоря Markdown по всему дереву, пути снятых спек.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area docs
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --anchors
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-docs.py --area docs
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-docs.py --anchors
 """
 
 import os

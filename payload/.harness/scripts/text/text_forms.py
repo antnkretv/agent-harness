@@ -15,7 +15,7 @@ FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 BOX = "- [ ] "
 CHECKED = "- [x] "
 UNMET = msg("template_form_unmet")
-FOLDER = ".harness/templates/"
+FOLDER = ".harness/kit/templates/"
 FORMS = "forms/"
 TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "templates")
 

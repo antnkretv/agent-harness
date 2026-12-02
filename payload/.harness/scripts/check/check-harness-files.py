@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Файлы и блоки комплекта harness совпадают с текстом, который записал apply: sha256 из .harness/state/lock.json.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-harness-files.py
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-harness-files.py
 """
 
 from __future__ import annotations

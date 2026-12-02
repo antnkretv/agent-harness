@@ -13,8 +13,8 @@ description: Инвентаризация реестров сообщений - 
 ## Выгрузка
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/text/message-inventory.py --path <корень> --summary
-./.harness/hooks/python.cmd .harness/scripts/text/message-inventory.py --path <корень> > <таблица>.tsv
+./.harness/hooks/python.cmd .harness/kit/scripts/text/message-inventory.py --path <корень> --summary
+./.harness/hooks/python.cmd .harness/kit/scripts/text/message-inventory.py --path <корень> > <таблица>.tsv
 ```
 
 Строка таблицы - одно сообщение. `level` - объявленный уровень: у журнала его дает `[LoggerMessage]`,
@@ -63,8 +63,8 @@ description: Инвентаризация реестров сообщений - 
 6. Запусти гейты реестров и области скриптов:
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/check/check-text-registry.py
-./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --worktree
+./.harness/hooks/python.cmd .harness/kit/scripts/check/check-text-registry.py
+./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py --worktree
 ```
 
 PR перечисляет снятые и измененные сообщения по признакам и называет причину каждой группы правок.

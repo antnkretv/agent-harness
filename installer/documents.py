@@ -143,7 +143,7 @@ def compose(path: str, current: str, template: str, kit: str) -> str:
     return (found.title + "\n\n" if found.title else "") + first + "\n\n" + second + "\n"
 
 
-ENTRY_LINES = {"AGENTS.md": (".harness/AGENTS.md",), "CLAUDE.md": ("@.harness/AGENTS.md", "@.harness/CLAUDE.md")}
+ENTRY_LINES = {"AGENTS.md": (".harness/kit/AGENTS.md",), "CLAUDE.md": ("@.harness/kit/AGENTS.md", "@.harness/kit/CLAUDE.md")}
 
 
 def seed_parts(path: str, template: str) -> tuple[str, str, str]:

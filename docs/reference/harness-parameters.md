@@ -5,7 +5,7 @@
 Справочник манифеста `.harness/project/manifest.json` и модулей harness.
 Устройство слоя, настройка и обновление - [harness.md](../maintainers/harness.md). Манифест собирает
 настройка установщика комплекта (`ah init`, `ah change`) по ответам владельца. `apply` и `verify` сверяют его с каталогом модулей
-`.harness/state/modules.json` и отказывают с перечнем ошибок до записи первого файла.
+`.harness/kit/state/modules.json` и отказывают с перечнем ошибок до записи первого файла.
 
 ## Манифест проекта
 
@@ -15,7 +15,7 @@
 | `project.gitConfigPrefix` | префикс ключей `branch.<ветка>.<префикс>-pr` и `-issue` в git config | конвейер (`task-worktree.py`, `pipeline-run.py`, `forge.py open-change`), PR обновления комплекта (`kit-upgrade.py`), `review-local.py`, `commit-msg`, `pre-push` |
 | `git.baseBranch` | ветка разработки: база PR, сравнения гейтов и ревью | гейты, ревью, `ah-issue-dev` |
 | `git.releaseBranch` | ветка релиза, отличная от базовой | модуль `release`, `ah-issue-dev`, `forge-setup.py` |
-| `git.branchConvention` | конвенция имен веток агента и человека, вопрос настройки: `conventional` (`{тип}/{задача}-{слаг}`) или `gitflow` (`{поток}/{задача}-{слаг}`) - [`.harness/CONTRIBUTING.md` §2](../../payload/.harness/CONTRIBUTING.md#2-ветки) | выделение копии, `commit-msg`, `pre-push`, связь PR с задачей, привязка ветки |
+| `git.branchConvention` | конвенция имен веток агента и человека, вопрос настройки: `conventional` (`{тип}/{задача}-{слаг}`) или `gitflow` (`{поток}/{задача}-{слаг}`) - [`.harness/kit/CONTRIBUTING.md` §2](../../payload/.harness/CONTRIBUTING.md#2-ветки) | выделение копии, `commit-msg`, `pre-push`, связь PR с задачей, привязка ветки |
 | `docs` | пути документации и классы текста ([раздел](#раздел-docs)) | гейты документов, текста и комментариев |
 | `apps[]` | приложения ([раздел](#приложение-apps)); пустой список допустим | гейты, области, хуки |
 | `modules` | модули, их расширения и настройки ([раздел](#модули)) | установщик, гейты, хуки, воркфлоу |
@@ -26,7 +26,7 @@
 
 Обязательны все ключи, кроме `docs`, `rules` и `setup`. Без `docs` читатель берет значение по умолчанию, которое пишет и
 настройка. У идентичности запасных значений нет
-([`.harness/README.md`](../../payload/.harness/README.md#два-разных-отказа)).
+([`.harness/kit/README.md`](../../payload/.harness/README.md#два-разных-отказа)).
 
 ### Приложение `apps[]`
 
@@ -115,7 +115,7 @@ C# - .NET SDK проекта.
 Настройки окружения - переменные, которые человек задает своей машине: токены поставщика кода и трекера,
 выбор исполнителя и интерпретатора. Их значения не входят в манифест и в git.
 
-- **Файл комплекта:** [`.harness/settings.defaults.env`](../../payload/.harness/settings.defaults.env) - все
+- **Файл комплекта:** [`.harness/kit/settings.defaults.env`](../../payload/.harness/settings.defaults.env) - все
   настройки со значениями по умолчанию, строка `ИМЯ=значение`. `apply` пишет его версией комплекта.
 - **Файл человека:** `.harness/settings.env` вне git: строку `/.harness/settings.env` держит блок комплекта
   `.gitignore`. `apply` один раз создает его копией значений по умолчанию и дальше не трогает. Рабочая
@@ -142,7 +142,7 @@ C# - .NET SDK проекта.
 
 ## Модули
 
-Каталог `.harness/state/modules.json` объявляет модули, их расширения, схему настроек и тексты
+Каталог `.harness/kit/state/modules.json` объявляет модули, их расширения, схему настроек и тексты
 выключения ([ядро и модули](../maintainers/harness.md#ядро-и-модули)); раздел `modules` манифеста хранит выбор
 проекта:
 
@@ -400,7 +400,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 ### `stands`
 
 Стенды проекта: агенты читают диагностику стенда через MCP. Расширение ставит инструмент
-`.harness/mcp-stand/` - экземпляр на стенд со своим конфигом, учетными данными и сетью
+`.harness/kit/mcp-stand/` - экземпляр на стенд со своим конфигом, учетными данными и сетью
 ([README](../../payload/.harness/mcp-stand/README.md)) - и сервер MCP каждого стенда у агентов разработки:
 `.mcp.json` у Claude Code, `.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Вход агента
 разработки - OAuth экземпляра. Выключен - агенты не читают стенды через MCP.
@@ -445,7 +445,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 | `alert-triage.label` | `decision` | `text` | метка issue алертов; по умолчанию `alert` |
 | `alert-triage.cooldownHours` | `decision` | `text` | часы после завершенного разбора, в которые новое срабатывание открытого issue ждет в очереди; по умолчанию `24` |
 | `alert-triage.limit` | `decision` | `text` | разборов на прогон отбора; по умолчанию `3`, остальные ждут в очереди |
-| `alert-triage.notify` | `decision` | `text` | скрипт рассылки с контрактом `.harness/notify/notify.sh` для ссылки на issue; пусто - рассылка модуля `notifications`, без модуля ссылки нет |
+| `alert-triage.notify` | `decision` | `text` | скрипт рассылки с контрактом `.harness/kit/notify/notify.sh` для ссылки на issue; пусто - рассылка модуля `notifications`, без модуля ссылки нет |
 | `alert-triage.notifyToken` | `decision` | `text` | секрет токена канала, который шаг `link` передает рассылке переменной с именем секрета; по умолчанию `SLACK_BOT_TOKEN` |
 | `alert-triage.notifyChannel` | `decision` | `text` | канал ссылки, переменная `NOTIFY_SLACK_CHANNEL` рассылки; пусто - канал настроек рассылки |
 | `alert-triage.notifyThread` | `decision` | `text` | регулярное выражение, по которому рассылка ищет сообщение алерта для треда ссылки, `{}` - имя алерта с группой ошибки; пусто - отдельное сообщение |
@@ -456,15 +456,15 @@ Git-хуки harness. С включенным модулем `apply` стави�
 снимает его; на старте сессии то же по `lock.json` делает `ensure-repo-deps.sh`. Формат
 коммитов ветки проверяет и гейт `commit-format` в Check.
 
-Хуки синхронизации ставит сам модуль, при любом выборе расширений: `.githooks/post-checkout` ставит
-версию комплекта из lock после переключения ветки, `.githooks/post-merge` - после мержа и очищает
+Хуки синхронизации ставит сам модуль, при любом выборе расширений: `.harness/kit/githooks/post-checkout` ставит
+версию комплекта из lock после переключения ветки, `.harness/kit/githooks/post-merge` - после мержа и очищает
 завершенные рабочие копии. Отдельного пункта у них нет: без модуля `core.hooksPath` снят, и git их
 не вызвал бы.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `githooks/commit-msg` | `.githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, кроме веток установки и обновления комплекта, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
-| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции, кроме веток установки и обновления комплекта, еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора |
+| `githooks/commit-msg` | `.harness/kit/githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, кроме веток установки и обновления комплекта, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
+| `githooks/pre-push` | `.harness/kit/githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции, кроме веток установки и обновления комплекта, еще регистрация рабочей копии, у всех `git diff --check`; `.harness/kit/githooks/reference-transaction`: refs автора |
 
 ### `sdd`
 
@@ -558,7 +558,7 @@ Vale проверяет только реестры текста, который
 
 ### `notifications`
 
-Уведомления конвейера: каналы - расширения модуля, рассылку ставит `.harness/notify/`
+Уведомления конвейера: каналы - расширения модуля, рассылку ставит `.harness/kit/notify/`
 ([ci-cd](../maintainers/ci-cd.md#уведомления)). Выключен - итог релиза остается в сводке прогона CI.
 
 | Расширение | Что ставит |
@@ -597,13 +597,13 @@ Vale проверяет только реестры текста, который
 | csharp-ls | `stack/dotnet` | `installation.csharp` в `.lsp-mcp.json` |
 | typescript-language-server, TypeScript | `stack/node` | `installation.npm` в `.lsp-mcp.json` |
 | lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`; Node.js моста - с PATH |
-| пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/mcp-stand/requirements.txt`, digest образа в `.harness/mcp-stand/Dockerfile` |
+| пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/kit/mcp-stand/requirements.txt`, digest образа в `.harness/kit/mcp-stand/Dockerfile` |
 
 ## Конвейер ah-issue-dev
 
-Композиции объявлены в [`.harness/pipelines.json`](../../payload/.harness/pipelines.json): только ссылки
+Композиции объявлены в [`.harness/kit/pipelines.json`](../../payload/.harness/pipelines.json): только ссылки
 на процессы, зависимости и переходы. Определения процессов, промпты и политики лежат в
-[`.harness/methodology.json`](../../payload/.harness/methodology.json); исполнители и версии CLI - в
+[`.harness/kit/methodology.json`](../../payload/.harness/methodology.json); исполнители и версии CLI - в
 `agents` манифеста проекта. Связи сверяет
 [`check-pipeline.py`](../../payload/.harness/scripts/check/check-pipeline.py), исполнение и подтверждения стадий -
 [`pipeline-run.py`](../../payload/.harness/scripts/pipeline/pipeline-run.py), инструкции агента -

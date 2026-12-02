@@ -3,8 +3,8 @@
 
 Правило - реестр docs/platform/adr/README.md.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-adr-refs.py                 # все отслеживаемое дерево
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-adr-refs.py --files a.cs b.md
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-adr-refs.py                 # все отслеживаемое дерево
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-adr-refs.py --files a.cs b.md
 
 Номер без области указывает на два разных решения, если один номер занят в
 двух областях. Область снимает догадку, а гейт не дает правилу остаться без

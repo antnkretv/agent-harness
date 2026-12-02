@@ -148,6 +148,10 @@ class Item:
         self.place = place_of(self.role, self.place)
 
 
+def kit_paths():
+    return payload_module("kit_paths", ".harness/lib/kit_paths.py")
+
+
 def place_of(role: str, place: str = "") -> str:
     return place or ("lock" if role == "managed" else "shell")
 
@@ -182,8 +186,12 @@ def payload_module(name: str, path: str):
 DOCS_TOKEN = "{{harness.docs}}"
 
 
-def docs_url(kit: dict) -> str:
-    return f"{kit['repository']}/blob/v{kit['version']}/docs/reference"
+def docs_url(kit: dict, tracked: bool = False) -> str:
+    return f"{kit['repository']}/blob/{'master' if tracked else 'v' + kit['version']}/docs/reference"
+
+
+def tracked_meta(meta: dict) -> bool:
+    return meta.get("role") == "seed" or place_of(meta.get("role", "managed"), meta.get("place", "")) == "shell"
 
 
 def loader():
@@ -281,7 +289,7 @@ def app_roles() -> tuple[str, ...]:
 
 DOCS = {"index": "docs/README.md", "instructionRoots": [""],
         "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/",
-                                ".harness/hooks/", ".harness/prompts/", ".harness/review/"],
+                                ".harness/hooks/", ".harness/kit/"],
         "liveDocPrefixes": ["docs/features/"], "typedPrefixes": ["docs/"],
         "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
         "historicalPrefixes": [], "generatedPrefixes": [], "comments": {}, "checks": []}
@@ -293,3 +301,9 @@ def runtime_files(root: Path) -> tuple[str, ...]:
     return ("ah.py", "messages.env", CATALOG, "installer/requirements.txt", *(
         path.relative_to(root).as_posix() for path in sorted(package.rglob("*.py"))
         if "__pycache__" not in path.parts))
+
+
+_KIT_PATHS = kit_paths()
+KIT_LINK, KIT_PLACES, GITHOOKS = _KIT_PATHS.KIT_LINK, _KIT_PATHS.KIT_PLACES, _KIT_PATHS.GITHOOKS
+kit_place, kit_path, link_of = _KIT_PATHS.kit_place, _KIT_PATHS.kit_path, _KIT_PATHS.link_of
+visible_path, source_of = _KIT_PATHS.visible_path, _KIT_PATHS.source_of

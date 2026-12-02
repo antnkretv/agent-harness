@@ -49,7 +49,7 @@ def install_kit(tree: str | Path) -> None:
 
 
 def current_base(base: str) -> bool:
-    raw = (base_read(base, ".harness/methodology.json") or b"").decode("utf-8", "replace")
+    raw = (base_read(base, ".harness/kit/methodology.json") or b"").decode("utf-8", "replace")
     return bool(raw) and isinstance(json.loads(raw).get("processes"), dict)
 
 

@@ -44,7 +44,10 @@ from .resources import (
     PLACEHOLDER,
     Refusal,
     docs_url,
+    kit_path,
     kit_root,
+    source_of,
+    visible_path,
     layer_manifest,
     msg,
 )
@@ -124,7 +127,7 @@ def render(text: str, project: dict, extra: dict[str, str], where: str) -> str:
 
 
 def rule_condition(record: dict, files: dict) -> dict:
-    return files.get(record.get("gate"), record)
+    return files.get(source_of(record.get("gate") or ""), record)
 
 
 def disabled_modules(text: str, kit: dict, catalog: dict, project: dict) -> str:
@@ -160,7 +163,7 @@ AGENT_SERVERS = {".mcp.json": "claude-code", ".cursor/mcp.json": "cursor", ".cod
 CLAUDE_SETTINGS = ".claude/settings.json"
 TOML_KEY = re.compile(r"[A-Za-z0-9_-]+")
 LSP_BRIDGE = ".harness/provisioning/scripts/lsp-mcp.mjs"
-LSP_SERVER = {"script": LSP_BRIDGE, "timeout": 300}
+LSP_SERVER = {"script": kit_path(LSP_BRIDGE), "timeout": 300}
 
 
 def agent_servers(kit: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:
@@ -278,7 +281,7 @@ def payload_scripts(kit_dir: Path):
 def absent_only(kit_dir: Path, kit: dict, paths: frozenset[str], read) -> set[str]:
     present, absent = set(), set()
     for path, meta in kit["files"].items():
-        found = read(path, lambda: shipped_bytes(kit_dir, path, meta).decode("utf-8", errors="replace"))
+        found = read(visible_path(path), lambda: shipped_bytes(kit_dir, path, meta).decode("utf-8", errors="replace"))
         (present if wanted(meta, paths) else absent).update(found)
     return absent - present
 
@@ -303,7 +306,7 @@ def registry_pruner(kit_dir: Path, kit: dict, paths: frozenset[str]):
     def prune(path: str, data: bytes) -> bytes:
         if keys and os.path.basename(path) == "messages.env":
             return drop_keys(data.decode("utf-8"), keys).encode("utf-8")
-        if variables and path == templates.REGISTRY:
+        if variables and path == source_of(templates.REGISTRY):
             return drop_variables(data.decode("utf-8"), variables).encode("utf-8")
         return data
 

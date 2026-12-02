@@ -13,8 +13,8 @@ rollback, rollback-failure - по нему адаптер ставит знач�
 Иной код - отказ доставки. Свои настройки адаптер читает через manifest.setting: ссылку на секрет
 раскрывает переменная окружения с именем секрета, и значение секрета не печатается.
 
-    ./.harness/hooks/python.cmd .harness/notify/notify.py channels release   # план рассылки: <канал> <политика> на строку
-    ./.harness/hooks/python.cmd .harness/notify/notify.py secrets            # секреты включенных каналов для CI: secret-<n>=<имя>
+    ./.harness/hooks/python.cmd .harness/kit/notify/notify.py channels release   # план рассылки: <канал> <политика> на строку
+    ./.harness/hooks/python.cmd .harness/kit/notify/notify.py secrets            # секреты включенных каналов для CI: secret-<n>=<имя>
 """
 
 from __future__ import annotations

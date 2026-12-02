@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SELF_DIR/../../.." && pwd)"
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -L)"
+case "$SELF_DIR" in
+  */.harness/kit/scripts/check) REPO_ROOT="${SELF_DIR%/.harness/kit/scripts/check}" ;;
+  *) REPO_ROOT="$(cd "$SELF_DIR/../../.." && pwd)" ;;
+esac
 # shellcheck source=../ci-common.sh
 . "$SELF_DIR/../ci-common.sh"
 
@@ -16,7 +19,7 @@ for script in "$@"; do
 done
 [ "$status" -eq 0 ] && say @shell_check_syntax_ok
 
-if ! sc="$("$REPO_ROOT/.harness/provisioning/scripts/ensure-shellcheck.sh" | tail -1)"; then
+if ! sc="$("$REPO_ROOT/.harness/kit/provisioning/scripts/ensure-shellcheck.sh" | tail -1)"; then
   annotate warning @shell_check_no_shellcheck
   exit "$status"
 fi

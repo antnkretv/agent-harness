@@ -23,7 +23,7 @@ description: Написание и вычитка документирующих
 7. Запусти гейт комментариев по измененным файлам.
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --files <пути>
+./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py --files <пути>
 ```
 
 Объем выше порога - не сжимай текст в намек. Удали пункты, которые не помогают вызывающему,

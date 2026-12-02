@@ -5,10 +5,10 @@
 Переменная - ${Name} с записью в templates/variables.json. Устройство и порядок
 добавления шаблона - {{harness.docs}}/templates.md.
 
-    ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py list
-    ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py show <шаблон>
-    ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render <шаблон> --set Имя=текст --set-file Имя=файл [--change N] [--commit SHA] [--issue задача] [--refs задача] [--session id] [--out файл]
-    ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py form <ИМЯ> [--out файл]
+    ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py list
+    ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py show <шаблон>
+    ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render <шаблон> --set Имя=текст --set-file Имя=файл [--change N] [--commit SHA] [--issue задача] [--refs задача] [--session id] [--out файл]
+    ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form <ИМЯ> [--out файл]
 """
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ from text_primitives import Violation, line_of  # noqa: E402
 
 FOLDER = text_forms.FOLDER
 REGISTRY = FOLDER + "variables.json"
-PROMPTS = ".harness/prompts/"
-METHODOLOGY = ".harness/methodology.json"
+PROMPTS = ".harness/kit/prompts/"
+METHODOLOGY = ".harness/kit/methodology.json"
 OLD = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 PRINTF = re.compile(r"%s")
 INLINE = re.compile(r"`[^`\n]*`")

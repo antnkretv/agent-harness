@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from .catalog import enabled, load_catalog, validate
 from .configure import followed, write_answers
-from .documents import json_text
+from .documents import ENTRY_LINES, json_text
 from .render import absent_paths, plan, remediation
 from .resources import (
     GLOSSARY_RULE_TOOL,
@@ -21,6 +22,8 @@ from .resources import (
     SETTINGS_DEFAULTS,
     git,
     index_modes,
+    GITHOOKS,
+    kit_path,
     kit_tree,
     prefixes,
     kit_root,
@@ -64,13 +67,30 @@ def case_collisions(root: Path, paths: list[str]) -> list[str]:
     return sorted(found)
 
 
+KIT_ENTRY = re.compile(r"(?<![\w/.-])(@?)\.harness/(AGENTS|CLAUDE)\.md")
+
+
+def entries_moved(root: Path) -> list[str]:
+    moved = []
+    for path in ENTRY_LINES:
+        target = root / path
+        if not target.is_file():
+            continue
+        text = target.read_bytes().decode("utf-8")
+        fresh = KIT_ENTRY.sub(lambda found: f"{found.group(1)}.harness/kit/{found.group(2)}.md", text)
+        if fresh != text:
+            target.write_bytes(fresh.encode("utf-8"))
+            moved.append(path)
+    return moved
+
+
 def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
     base = "origin/" + str(project.get("git", {}).get("baseBranch") or "develop")
     if not git(root, "rev-parse", "--verify", "--quiet", base, check=False):
         base = "HEAD"
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "stage.json"
-        done = run_gate(root, [sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
+        done = run_gate(root, [sys.executable, kit_path(CHECK_ALL), "--base", base, "--stage", str(out)])
         if not out.is_file():
             return [], [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]
         result = json.loads(out.read_text(encoding="utf-8"))
@@ -123,7 +143,8 @@ def apply(args: argparse.Namespace) -> int:
         for line in collisions:
             print("  - " + line)
         raise Refusal(msg("apply_case_collision"))
-    placed = set(recorded(record_path(root)))
+    placed = set(recorded(record_path(root)).get("files", {}))
+    entries = [] if args.dry_run else entries_moved(root)
     installer = Installer(root, True)
     installer.placed = placed
     files = installer.shell(planned, lock)
@@ -135,22 +156,22 @@ def apply(args: argparse.Namespace) -> int:
         untracked = sorted(path for path in index_modes(root) if path in outside)
         if untracked:
             git(root, "rm", "-q", "--cached", "--", *untracked)
-        moved = place_files(root, planned)
-        installer.report += moved.report
+        moved = place_files(root, planned, kit)
+        installer.report += moved.report + [(path, msg("state_updated")) for path in entries]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, catalog, enabled(project), files, tree)
         if answers is not None:
             write_answers(root, answers)
-        if not (root / SETTINGS).exists() and (root / SETTINGS_DEFAULTS).is_file():
-            shutil.copyfile(root / SETTINGS_DEFAULTS, root / SETTINGS)
+        if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
+            shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
         if "prose/vale" in enabled(project):
-            built = run_gate(root, [sys.executable, GLOSSARY_RULE_TOOL, "--glossary"])
+            built = run_gate(root, [sys.executable, kit_path(GLOSSARY_RULE_TOOL), "--glossary"])
             if built.returncode:
                 installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE_TOOL, (built.stderr or built.stdout).strip()))
         if "githooks" in enabled(project):
-            git(root, "config", "core.hooksPath", ".githooks", check=False)
-        elif git(root, "config", "--get", "core.hooksPath", check=False) == ".githooks":
+            git(root, "config", "core.hooksPath", GITHOOKS, check=False)
+        elif git(root, "config", "--get", "core.hooksPath", check=False) in (GITHOOKS, ".githooks"):
             git(root, "config", "--unset", "core.hooksPath", check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])

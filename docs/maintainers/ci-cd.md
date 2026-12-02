@@ -2,7 +2,7 @@
 
 > **Тип (Diataxis):** Справочник - **Аудитория:** разработчики и ИИ-агенты, правящие файлы CI (`.github/workflows`, `.gitlab/ci`) и гейты
 
-> **SoT устройства конвейеров** - этот файл. Гейты перед мержем и локальные хуки - [`.harness/CONTRIBUTING.md`](../../payload/.harness/CONTRIBUTING.md) §5-6; карта областей - [`.harness/project/area-map.json`](../../payload/.harness/project/area-map.json); факты проекта - `.harness/project/manifest.json`; установленный слой - [harness.md](harness.md).
+> **SoT устройства конвейеров** - этот файл. Гейты перед мержем и локальные хуки - [`.harness/kit/CONTRIBUTING.md`](../../payload/.harness/CONTRIBUTING.md) §5-6; карта областей - [`.harness/project/area-map.json`](../../payload/.harness/project/area-map.json); факты проекта - `.harness/project/manifest.json`; установленный слой - [harness.md](harness.md).
 
 ## Карта конвейеров
 
@@ -334,7 +334,7 @@ OAuth экземпляра ([mcp-stand](../../payload/.harness/mcp-stand/README.
 стенда.
 {{#if module:forge/github}}
 Секреты, которые называют настройки манифеста (`{"secret": ИМЯ}`, `{"env": ИМЯ}`, поля
-`fields.secrets` записей), шаг GitHub Actions получает слотами: `./.harness/hooks/python.cmd .harness/lib/manifest.py
+`fields.secrets` записей), шаг GitHub Actions получает слотами: `./.harness/hooks/python.cmd .harness/kit/lib/manifest.py
 --secret-slots <путь>[:<имя записи>]... [--slots N]` печатает `secret-<n>=ИМЯ` и `var-<n>=ИМЯ`, шаг
 берет пары `SECRET_NAME_<n>`/`SECRET_VALUE_<n>` из `secrets[...]` и `VAR_NAME_<n>`/`VAR_VALUE_<n>` из
 `vars[...]`. Если переменной с именем ссылки нет, значение ссылки настройки читается из пары слота.
@@ -440,7 +440,7 @@ Pipelines must succeed.
 
 ## Круг ревью
 
-План без выполнения: `./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py plan change` (для релиза -
+План без выполнения: `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan change` (для релиза -
 `plan release`). JSON раскрывает ссылки шагов, сортирует зависимости и показывает определения
 процессов вместе с исполнителями, гейтами, готовностью, передачей мержа и параметрами ревью.
 Команде не нужны задача, PR, учетные данные и локальный журнал.
@@ -449,7 +449,7 @@ Pipelines must succeed.
 в файлах, которые называют поля `copies` записей реестра правил - `methodology.json` и раздела
 `rules.own` манифеста: тексты процесса, подсказки и строковые литералы кода. Метки и названия условий готовности
 ищутся как литералы. Способ слияния, бюджеты кругов и переходов, повторы и минуты запасного круга ищутся
-только в контексте своего поля из `.harness/messages.env`: слов поля, id прохода или шага, у
+только в контексте своего поля из `.harness/kit/messages.env`: слов поля, id прохода или шага, у
 параметров запасного круга - слов этого круга. Общее слово или число вне такого контекста копией
 не считается. Прежние номера шагов - `3c` и `4a-4d` рядом с `ah-issue-dev` или `SKILL.md` - тоже
 отклоняются.
@@ -473,7 +473,7 @@ Pipelines must succeed.
 [`review-round.py`](../../payload/.harness/scripts/review/review-round.py): `prepare`, `pass <id>`, `guard` и у
 GitLab `yielded`, который отвечает, уступил ли круг и нужен ли аудит.
 Бюджет кругов, маркер вердикта, наборы инструментов и путь промпта каждого прохода объявлены
-записью `processes.review` в [`.harness/methodology.json`](../../payload/.harness/methodology.json),
+записью `processes.review` в [`.harness/kit/methodology.json`](../../payload/.harness/methodology.json),
 а усилие - ссылкой `runner` на `efforts` методологии; копий
 в файлах CI нет, сверку держит [`check-pipeline.py`](../../payload/.harness/scripts/check/check-pipeline.py).
 
@@ -657,10 +657,10 @@ origin и при ушедшей вперед базе отказывает.
 тот же `--work`, исходный файл `--context` и неподвижные ветки PR и базы в origin.
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/review/review-local.py --pr <номер> --reason <ключ> --provider <провайдер> --context TestResults/review-context.md
-./.harness/hooks/python.cmd .harness/scripts/review/review-local.py --pr <номер> --collect --work <каталог круга из вывода подготовки>
-./.harness/hooks/python.cmd .harness/scripts/review/review-local.py --pr <номер> --collect --work <каталог круга из вывода подготовки> --publish
-./.harness/hooks/python.cmd .harness/scripts/review/review-local.py --pr <номер> --reason <ключ> --execute --publish --context TestResults/review-context.md
+./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --provider <провайдер> --context TestResults/review-context.md
+./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --collect --work <каталог круга из вывода подготовки>
+./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --collect --work <каталог круга из вывода подготовки> --publish
+./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --execute --publish --context TestResults/review-context.md
 ```
 
 `--reason` - ключ причины из записи `LocalReason` реестра
@@ -762,7 +762,7 @@ Ready не получает метку мержа без зеленых пров
 
 Комментарий, событие закрытого PR и PR из другого репозитория получают ответ без правок. `workdir` ставит клон на head открытого PR без ветки, в остальных случаях оставляет ветку по умолчанию. Сессия идет в режиме `reply`, ответ публикует обвязка. Ответ, отклоненный проверкой текста, сессия переписывает один раз по причине отказа; после второго отказа в обсуждении появляется уведомление.
 
-Ревью и конец круга на открытом PR своего репозитория, как и событие задачи, ведут авторскую сессию в выделенном worktree ветки PR или ветки задачи по конвенции `git.branchConvention`: тип и слаг - по задаче ([`.harness/CONTRIBUTING.md` §2](../../payload/.harness/CONTRIBUTING.md#2-ветки)). Наборы инструментов агентов живут в `agents.tools` манифеста проекта; `agent-event.py session` и `check-pipeline.py --emit-agent <id>` собирают сессию одной функцией.
+Ревью и конец круга на открытом PR своего репозитория, как и событие задачи, ведут авторскую сессию в выделенном worktree ветки PR или ветки задачи по конвенции `git.branchConvention`: тип и слаг - по задаче ([`.harness/kit/CONTRIBUTING.md` §2](../../payload/.harness/CONTRIBUTING.md#2-ветки)). Наборы инструментов агентов живут в `agents.tools` манифеста проекта; `agent-event.py session` и `check-pipeline.py --emit-agent <id>` собирают сессию одной функцией.
 
 Оснастка и промпт идут с `{{git.baseBranch}}` у GitHub, а у GitLab - с целевой ветки MR для события запроса и с `git.baseBranch` для события задачи; агент работает в своем клоне. У GitLab двойника события ищет отдельная задача `duplicate`, `harness-agent` получает ее выход через dotenv и ведет `gate` и сессию в группе ресурса. Новое событие той же задачи или PR у GitHub снимает идущую сессию (группа `concurrency`), у GitLab ждет ее конца (`resource_group` задачи `harness-agent`).
 
@@ -778,7 +778,7 @@ Ready не получает метку мержа без зеленых пров
 ([справочник шаблонов](../reference/templates.md#тексты-агента)). Тело без маркера данных с суммой и тело,
 правленое после сборки, проверка отклоняет. Запрос на слияние без описания она не открывает, а
 заголовок запроса при открытии и переименовании сверяет с правилом
-[`.harness/CONTRIBUTING.md` §3](../../payload/.harness/CONTRIBUTING.md#3-pull-requests).
+[`.harness/kit/CONTRIBUTING.md` §3](../../payload/.harness/CONTRIBUTING.md#3-pull-requests).
 
 ### Где смотреть работу агента
 

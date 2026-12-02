@@ -15,7 +15,7 @@ from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
-from .resources import ANSWERS, LOADER, LOCK, PROJECT, Refusal, git, hidden, kit_root, kit_tree, load_json, msg, read_lock, repository, say, sha256, slug
+from .resources import ANSWERS, LOADER, LOCK, PROJECT, Refusal, git, hidden, kit_path, kit_root, kit_tree, load_json, msg, read_lock, repository, say, sha256, slug
 
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
 UPGRADE_KEY = "harness-update"
@@ -82,13 +82,13 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
         say("upgrade_current", previous, tree[:12])
         return 0
     ah = loader()
-    home = ah.CACHE / tree
-    if not ah.genuine(home, tree):
+    home = ah.home_of({**shipped, "tree": tree})
+    if not ah.cached(home, tree):
         ah.unpacked(archive, home, tree)
     new = [sys.executable, "-B", str(home / "ah.py")]
     if branch:
         switched(root, base, branch)
-    if not (root / UPGRADE_CHANGE).is_file():
+    if not (root / kit_path(UPGRADE_CHANGE)).is_file():
         run("ah.py install", [sys.executable, str(root / LOADER), "install"], root)
     if read_lock(work)["kit"].get("tree") != tree:
         say("upgrade_overwrites")
@@ -114,7 +114,7 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
     if git(work, "rev-parse", "HEAD") != git(work, "rev-parse", f"origin/{branch}", check=False):
         git(work, "push", "-q", "-u", "origin", branch)
     files = git(work, "diff", "--name-only", f"origin/{base}...HEAD").splitlines()
-    opened = run("kit-upgrade.py", [sys.executable, str(work / UPGRADE_CHANGE), "--head", branch, "--base", base,
+    opened = run("kit-upgrade.py", [sys.executable, str(work / kit_path(UPGRADE_CHANGE)), "--head", branch, "--base", base,
                                     "--title", title, "--previous", previous, "--version", version, "--sha", sha,
                                     "--files", str(len(files))], work)
     say("upgrade_opened", opened.stdout.strip(), branch)
@@ -194,11 +194,11 @@ def overwritten(work: Path) -> None:
     if built == kit_tree():
         status(argparse.Namespace(target=str(work)))
         return
-    ah = loader()
-    if not ah.genuine(ah.CACHE / built, built):
+    home = loader().home_of(read_lock(work)["kit"]) if read_lock(work)["kit"].get("version") else None
+    if home is None or not (home / "ah.py").is_file():
         say("upgrade_overwrites_unknown", built[:12] or "-")
         return
-    done = subprocess.run([sys.executable, "-B", str(ah.CACHE / built / "ah.py"), "status", "--target", str(work)],
+    done = subprocess.run([sys.executable, "-B", str(home / "ah.py"), "status", "--target", str(work)],
                           cwd=work, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     if done.returncode > 1:
         raise Refusal(msg("upgrade_step_failed", "ah.py status", msg("upgrade_step_above")))

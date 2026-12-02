@@ -442,7 +442,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
     values = fallback_reader(reader, base)
     mark = setting(values, "mark", "")
     missing = phrase(reader, "local-context-missing")
-    prompt_path = setting(values, "prompt", ".harness/prompts/review/local.md")
+    prompt_path = setting(values, "prompt", ".harness/kit/prompts/review/local.md")
     allowed = setting(values, "allowedTools", "Read,Grep,Glob")
     disallowed = denies(values)
     minutes = setting(values, "timeoutMinutes", 30)

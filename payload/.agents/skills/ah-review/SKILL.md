@@ -17,7 +17,7 @@ description: Ревью PR проекта на шаге review ah-issue-dev. У�
    завершись. Статусов нет - запроси круг: он перенесет апрувы на голову, не исполняя проходов.
    Апрув локального круга удаленный план не засчитывает.
    Круг уже идет на этих входах - наблюдай его.
-4. **План:** запусти `./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py plan change`.
+4. **План:** запусти `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan change`.
    Выполни нужные стадии по ссылкам `doc` из плана.
 
 Перед запуском круга сверь с текущим diff заголовок и тело PR, комментарии, которые PR добавил
@@ -41,7 +41,7 @@ description: Ревью PR проекта на шаге review ah-issue-dev. У�
 не дает одобрения. Исчерпанный бюджет и `blocked` не считаются одобрением.
 
 **Порядок при круге без вердикта.** Величины печатает
-`./.harness/hooks/python.cmd .harness/scripts/check/check-pipeline.py --emit-fallback`, в skill они не повторяются.
+`./.harness/hooks/python.cmd .harness/kit/scripts/check/check-pipeline.py --emit-fallback`, в skill они не повторяются.
 
 1. **Ожидание:** жди вердиктов не дольше `waitMinutes`, как называет шаг
    ([сессия конвейера](../../../.harness/README.md#сессия-конвейера)). Молчание сверх срока
@@ -86,5 +86,5 @@ origin. Скрипт отказывает, если рабочая копия н
 ## Ответ
 
 В ответе укажи PR, тип круга, итоги проходов и незакрытые блокировки. Заполни слоты заготовки
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py form ReviewReport --out <файл>` и собери ответ командой
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render report/review --set-file ReviewReport=<файл> --change <PR>`. Сам вызов ревью не переводит PR в Ready.
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form ReviewReport --out <файл>` и собери ответ командой
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render report/review --set-file ReviewReport=<файл> --change <PR>`. Сам вызов ревью не переводит PR в Ready.

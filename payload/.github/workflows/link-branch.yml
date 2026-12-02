@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
 
       - name: Link branch to issue
         timeout-minutes: 6
@@ -42,7 +42,7 @@ jobs:
           BRANCH: ${{ github.event_name == 'create' && github.event.ref || github.ref_name }}
           LINK_RECOVERY: ${{ runner.temp }}/link-branch-recovery.json
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/pipeline/link-branch.py
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/link-branch.py
 
       - name: Restore branch
         if: ${{ always() && steps.checkout.outcome == 'success' }}
@@ -51,4 +51,4 @@ jobs:
           GH_TOKEN: ${{ secrets.ISSUE_LINK_TOKEN || secrets.GITHUB_TOKEN }}
           LINK_RECOVERY: ${{ runner.temp }}/link-branch-recovery.json
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/pipeline/link-branch.py --restore
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/link-branch.py --restore

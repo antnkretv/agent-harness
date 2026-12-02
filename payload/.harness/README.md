@@ -68,7 +68,7 @@
 
 [pipelines.json](pipelines.json) содержит только композиции: каждый шаг ссылается на процесс из
 `methodology.json`. Порядок задает `requires`, а не позиция в массиве. Состав и переходы выбранной композиции
-печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py plan <имя>`.
+печатает `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan <имя>`.
 
 [methodology.json](methodology.json) хранит определения процессов в `processes`. Ссылка шага `ref: "процесс/шаг"` использует единственное определение; локальное `requires`
 задает зависимости в вызывающем процессе. Проходы ревью объявляй прямо в
@@ -123,7 +123,7 @@
 объявляет подписи агента для замера автономии.
 `policies.issues` - метки типа задачи с описанием и типом ветки (`about`, `commit`) и метки приоритета
 с описаниями. Правило задает
-[`.harness/CONTRIBUTING.md` §12](CONTRIBUTING.md#12-задачи), метки в GitHub Issues создает `forge-setup.py`.
+[`.harness/kit/CONTRIBUTING.md` §12](CONTRIBUTING.md#12-задачи), метки в GitHub Issues создает `forge-setup.py`.
 
 Процессы и промпты ссылаются полем `runner` на исполнителя. По нему усилие задает `efforts`
 методологии, инструменты агентов в CI - `agents.tools` файла [project/manifest.json](project/manifest.json), модель -
@@ -148,7 +148,7 @@
 `task-worktree.py start --type <тип> --key <слаг>` (с задачей еще `--issue <ключ>`) до запуска модели
 создает одну ветку конвенции и worktree. Тип - тип Conventional Commits будущего заголовка PR. Без
 задачи и `--change` тип и слаг обязательны. С задачей их без флагов дают метка типа и заголовок задачи
-([`.harness/CONTRIBUTING.md` §2](CONTRIBUTING.md#2-ветки)). Ветку задачи, уже выделенную или существующую
+([`.harness/kit/CONTRIBUTING.md` §2](CONTRIBUTING.md#2-ветки)). Ветку задачи, уже выделенную или существующую
 на origin, выделение переиспользует при любых `--type` и `--key`. Без задачи копию находит только точное
 имя `{тип}/{слаг}`. `--base origin/<ветка>` задает базу стека, `--change <номер>` продолжает
 открытый PR. JSON результата содержит путь рабочей копии.
@@ -182,7 +182,7 @@
 на эту ветку и выполните:
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/pipeline/task-worktree.py handoff
+./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py handoff
 ```
 
 Команда сверяет HEAD, реестр задачи и чистоту прежней копии. Основная рабочая копия тоже
@@ -263,8 +263,8 @@ bundle, удаляет игнорируемые файлы копии и уби�
 Сохрани постановку в файл вне конфигурации, затем запусти конвейер с обязательными именами проверок CI:
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py run change --task <файл> --change <номер> --base origin/<базовая-ветка> --required-check check --reviewer <логин-публикатора>
-./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py verify change --task <файл> --change <номер> --base origin/<базовая-ветка> --required-check check --reviewer <логин-публикатора>
+./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py run change --task <файл> --change <номер> --base origin/<базовая-ветка> --required-check check --reviewer <логин-публикатора>
+./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py verify change --task <файл> --change <номер> --base origin/<базовая-ветка> --required-check check --reviewer <логин-публикатора>
 ```
 
 Без проверки в CI (модуль `ci-check` выключен) задания `check` нет. Тогда `--required-check check`
@@ -483,7 +483,7 @@ change/description --session <id>`, а маркер описания храни�
 
 ## Как снять правило
 
-Реестр правил складывается из двух файлов. `.harness/methodology.json` целиком принадлежит комплекту:
+Реестр правил складывается из двух файлов. `.harness/kit/methodology.json` целиком принадлежит комплекту:
 `apply` пишет его версией комплекта, и правка проекта в нем до следующей установки не доживает. Решения
 проекта о правилах живут в разделе `rules` манифеста `.harness/project/manifest.json`; `check-all.py`, `verify`
 установщика и гейты, которые читают реестр, применяют их поверх записей комплекта.
@@ -531,7 +531,7 @@ change/description --session <id>`, а маркер описания храни�
 
 Скиллы `.agents/skills/` - комплекта и проекта; скиллы комплекта перечисляет индекс комплекта, скиллы проекта - [индекс проекта](../.agents/skills/README.md).
 
-Разбор Markdown использует закрепленные pure-Python архивы из `.harness/vendor/libraries.json`. Они загружаются без pip; перед импортом сверяется SHA-256. Лицензии лежат рядом с архивами.
+Разбор Markdown использует закрепленные pure-Python архивы из `.harness/kit/vendor/libraries.json`. Они загружаются без pip; перед импортом сверяется SHA-256. Лицензии лежат рядом с архивами.
 
 При достижении штатного предела вложенности Markdown разбор отклоняется целиком. Ошибка чтения
 входов снимает прежние статусы ревью и Ready через доверенного публикатора после сверки открытого

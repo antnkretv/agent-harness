@@ -28,7 +28,7 @@ for _stream in (sys.stdout, sys.stderr):
 _root = Path(__file__).resolve().parents[2]
 if not (_root / ".harness").is_dir():
     _root = _root.parent
-LIB = _root / ".harness" / "lib"
+LIB = _root / ".harness" / "kit" / "lib"
 for _path in ("tracker.py", "forge.py", "manifest.py"):
     if not (LIB / _path).is_file():
         raise SystemExit(f"Installed harness file is missing: {LIB / _path}")

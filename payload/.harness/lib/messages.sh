@@ -2,13 +2,13 @@
 
 # shellcheck source=../messages.env
 . "$(dirname "${BASH_SOURCE[0]}")/../messages.env"
-if [ -r "${BASH_SOURCE[0]%/*}/../project/messages.env" ]; then
-  # shellcheck source=/dev/null
-  . "${BASH_SOURCE[0]%/*}/../project/messages.env"
-fi
-
 # shellcheck source=python.sh
 . "$(dirname "${BASH_SOURCE[0]}")/python.sh"
+_HARNESS_ROOT="$(harness_project_root)" || _HARNESS_ROOT=""
+if [ -n "$_HARNESS_ROOT" ] && [ -r "$_HARNESS_ROOT/.harness/project/messages.env" ]; then
+  # shellcheck source=/dev/null
+  . "$_HARNESS_ROOT/.harness/project/messages.env"
+fi
 
 platform_msg() {
   local key="${1#@}" ref

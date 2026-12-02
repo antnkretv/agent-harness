@@ -7,7 +7,11 @@ import os
 from pathlib import Path
 import re
 
-DISPATCH_SPEC = importlib.util.spec_from_file_location("harness_dispatch", Path(__file__).resolve().parents[1] / "hooks" / "dispatch.py")
+from manifest import root as project_root  # noqa: E402
+
+SIBLING = Path(__file__).parents[1] / "hooks" / "dispatch.py"
+DISPATCH_FILE = SIBLING if SIBLING.is_file() else Path(project_root()) / ".harness" / "hooks" / "dispatch.py"
+DISPATCH_SPEC = importlib.util.spec_from_file_location("harness_dispatch", DISPATCH_FILE)
 DISPATCH = importlib.util.module_from_spec(DISPATCH_SPEC)
 DISPATCH_SPEC.loader.exec_module(DISPATCH)
 RELEASE_SKILL, PIPELINE_RUN, EDITS = DISPATCH.RELEASE_SKILL, DISPATCH.PIPELINE_RUN, DISPATCH.EDITS

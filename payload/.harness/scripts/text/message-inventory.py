@@ -19,7 +19,7 @@
 Признак - кандидат на разбор, а не вердикт: таблица ничего не правит и не
 блокирует.
 
-    ./.harness/hooks/python.cmd .harness/scripts/text/message-inventory.py [--path <префикс>...] [--summary]
+    ./.harness/hooks/python.cmd .harness/kit/scripts/text/message-inventory.py [--path <префикс>...] [--summary]
 """
 
 from __future__ import annotations

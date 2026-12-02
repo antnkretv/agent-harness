@@ -6,12 +6,12 @@ msg_file="$1"
 root="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
 
 # shellcheck source=../.harness/scripts/ci-common.sh
-. "$root/.harness/scripts/ci-common.sh"
+. "$root/.harness/kit/scripts/ci-common.sh"
 
-harness_python "$root/.harness/scripts/pipeline/task-worktree.py" check --message "$msg_file" || exit 1
+harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --message "$msg_file" || exit 1
 
 status=0
-"$root/.harness/scripts/check/commit-format.sh" "$msg_file" || status=$?
+"$root/.harness/kit/scripts/check/commit-format.sh" "$msg_file" || status=$?
 merge=
 case "$status" in
   0) ;;
@@ -30,7 +30,7 @@ pr="$(git config --get "branch.$branch.$cfg_prefix-pr" 2>/dev/null || true)"
 
 trailers="$(harness_python - "$root" "$issue" "$pr" "$branch" 2>/dev/null <<'PY' | tr -d '\r'
 import os, sys
-sys.path.insert(0, os.path.join(sys.argv[1], ".harness", "lib"))
+sys.path.insert(0, os.path.join(sys.argv[1], ".harness", "kit", "lib"))
 import authorship, forge, tracker
 issue, pr, branch = sys.argv[2:5]
 issue = issue or tracker.branch_issue(branch) or ""

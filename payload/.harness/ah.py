@@ -6,9 +6,9 @@
     python3 .harness/ah.py apply                          # правка манифеста: слой и ответы по манифесту, без вопросов
     python3 .harness/ah.py doctor                         # зависимости комплекта против машины
 
-Кеш хранит версию под ее kit.tree. Версии нет в кеше - загрузчик скачивает архив выпуска kit.version из
-kit.repository или берет архив флагом --archive; файлы архива сверяются с kit.tree. Хуки агентов
-вызывают .harness/hooks/dispatch.py.
+Комплект версии лежит в кеше <имя>-<версия>/kit. Его нет - загрузчик скачивает архив выпуска kit.version
+из kit.repository или берет архив флагом --archive и сверяет файлы с kit.tree. Сборку под манифест и
+ссылку .harness/kit ставит install. Хуки агентов вызывают .harness/hooks/dispatch.py.
 """
 
 from __future__ import annotations
@@ -25,14 +25,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OWN_ARCHIVE = ("init", "apply", "review")
-CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache" / "agent-harness")
+CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache")
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
 LOCK = ".harness/state/lock.json"
 MSG_unpinned='ah: в .harness/state/lock.json нет kit.tree: комплект ставится командой apply --archive'
 MSG_no_archive='ah: после --archive нужен путь к архиву'
 MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
 MSG_built='ah: файлы архива %s не сходятся с kit.tree %s из lock.json'
-MSG_uncached='ah: версии %s нет в кеше %s или ее файлы там изменены: передайте архив флагом --archive'
+MSG_uncached='ah: версии %s нет в кеше %s, а адреса выпуска в lock.json нет: передайте архив флагом --archive'
 MSG_download='ah: архив выпуска %s не скачан: %s. Передайте архив флагом --archive'
 MSG_offline='версии %s нет в кеше %s, а этот хук сеть не использует'
 MSG_lock_unread='ah: .harness/state/lock.json не прочитан: %s'
@@ -65,8 +65,8 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
 
     if not hasattr(tarfile, "data_filter"):
         sys.exit(msg("old_python", ".".join(map(str, sys.version_info[:3]))))
-    CACHE.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix=".unpack-", dir=CACHE))
+    home.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=".unpack-", dir=home.parent))
     try:
         with tarfile.open(archive) as tar:
             tar.extractall(work, filter="data")
@@ -88,9 +88,30 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
                 except OSError:
                     if not genuine(home, tree):
                         raise
+        marked(home, tree)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return home
+
+
+def marked(home: Path, tree: str) -> None:
+    fresh = home.parent / f".kit.tree.{os.getpid()}"
+    fresh.write_text(tree, encoding="utf-8")
+    os.replace(fresh, home.parent / "kit.tree")
+
+
+def cached(home: Path, tree: str) -> bool:
+    if not (home / "ah.py").is_file():
+        return False
+    try:
+        if (home.parent / "kit.tree").read_text(encoding="utf-8").strip() == tree:
+            return True
+    except OSError:
+        pass
+    if not genuine(home, tree):
+        return False
+    marked(home, tree)
+    return True
 
 
 def release(kit: dict) -> str:
@@ -129,16 +150,27 @@ def locked() -> dict:
     return kit
 
 
+def home_of(kit: dict) -> Path:
+    base = CACHE / f"{kit.get('name') or 'agent-harness'}-{kit['version']}"
+    try:
+        other = (base / "kit.tree").read_text(encoding="utf-8").strip() not in ("", kit.get("tree") or "")
+    except OSError:
+        other = False
+    return (base.with_name(f"{base.name}-{kit['tree'][:12]}") if other and kit.get("tree") else base) / "kit"
+
+
 def prepared(archive: "Path | None", network: bool = True) -> Path:
     kit = locked()
     tree = kit.get("tree") or sys.exit(msg("unpinned"))
-    home = CACHE / tree
-    if not genuine(home, tree):
+    if not kit.get("version"):
+        sys.exit(msg("uncached", tree[:12], CACHE))
+    home = home_of(kit)
+    if not cached(home, tree):
         if archive is None:
             if not network:
-                sys.exit(msg("offline", tree[:12], CACHE))
-            if not all(kit.get(key) for key in ("repository", "name", "version")):
-                sys.exit(msg("uncached", tree[:12], CACHE))
+                sys.exit(msg("offline", kit["version"], home))
+            if not all(kit.get(key) for key in ("repository", "name")):
+                sys.exit(msg("uncached", kit["version"], home))
             try:
                 archive = downloaded(kit)
             except OSError as error:
@@ -149,15 +181,17 @@ def prepared(archive: "Path | None", network: bool = True) -> Path:
                 archive.unlink(missing_ok=True)
         else:
             unpacked(archive, home, tree)
-    link = ROOT / ".harness" / "kit"
-    if os.path.realpath(link) != os.path.realpath(home):
-        guard = claimed(CACHE / ".link.lock")
+    return home
+
+
+def linked(link: Path, target: Path) -> None:
+    if os.path.realpath(link) != os.path.realpath(target):
+        guard = claimed(target.parent / ".link.lock")
         try:
-            if os.path.realpath(link) != os.path.realpath(home):
-                relinked(link, home)
+            if os.path.realpath(link) != os.path.realpath(target):
+                relinked(link, target)
         finally:
             guard.unlink(missing_ok=True)
-    return link
 
 
 def claimed(guard: Path) -> Path:

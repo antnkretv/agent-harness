@@ -5,14 +5,15 @@ import json
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / ".harness" / "lib")]
+sys.path[:0] = [str(Path(__file__).parents[1] / "lib")]
+from manifest import root as project_root  # noqa: E402
+ROOT = Path(project_root())
 import agent_hook
 from platform_messages import msg
 
 
 def declared() -> list[str]:
-    sys.path[:0] = [str(ROOT / ".harness" / "scripts")]
+    sys.path[:0] = [str(Path(__file__).parents[1] / "scripts")]
     import script_paths  # noqa: F401
     from manifest import get_records
     from permission_policy import declared_denies
@@ -20,7 +21,7 @@ def declared() -> list[str]:
 
 
 def merge_refusal(payload: dict, name: str, inputs: dict) -> str:
-    sys.path[:0] = [str(ROOT / ".harness" / "scripts")]
+    sys.path[:0] = [str(Path(__file__).parents[1] / "scripts")]
     import script_paths  # noqa: F401
     import merge_policy
     return merge_policy.refusal(name, inputs, Path(str(payload.get("cwd") or ROOT)), name in agent_hook.SHELLS)

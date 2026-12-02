@@ -11,7 +11,7 @@
 Требования к коду и документам ведут их владельцы:
 
 - архитектурный контроль и гейт у конвенции - `{{harness.docs}}/gates.md`;
-- SoT, DRY, KISS, безопасность и приватность - `.harness/CONTRIBUTING.md` §13;
+- SoT, DRY, KISS, безопасность и приватность - `.harness/kit/CONTRIBUTING.md` §13;
 - полезность теста - [test-usefulness](../../.agents/rules/test-usefulness.md);
 - комментарии и запрет пометок `FR-NNN` в них - [code-comments](../../.agents/rules/code-comments.md);
 - документ фичи и роли документов - [documentation](../../.agents/rules/documentation.md).
@@ -28,15 +28,15 @@
 после. Пробел вне трека, который мешает пользователю работать, оформи задачей, а не
 дописывай втихую сверх объема.
 **Гейт:** проход требований ревью - сделано не шире и не уже постановки
-(`.harness/review/requirements.md`).
+(`.harness/kit/review/requirements.md`).
 
 ## Дельта проекта
 
 Проект - **{{project.name}}**. Идентичность (репозиторий, ветки, состав приложений, пути
 инструментария) объявлена в [`.harness/project/manifest.json`](../../.harness/project/manifest.json), реестр
 правил разработки и их гейтов - в
-`.harness/methodology.json` комплекта и в разделе `rules` манифеста
-(как снять правило: `.harness/README.md`). При переносе конституции в другой
+`.harness/kit/methodology.json` комплекта и в разделе `rules` манифеста
+(как снять правило: `.harness/kit/README.md`). При переносе конституции в другой
 проект переписывают дельту, а не принципы.
 
 ### Язык, источники истины, базовая ветка
@@ -50,7 +50,7 @@
 ### Раскладка дерева
 
 Приложения и их каталоги перечислены в `apps[]` манифеста и в
-`.harness/AGENTS.md`; общий слой (документация, спеки, агент-активы, конвейер) -
+`.harness/kit/AGENTS.md`; общий слой (документация, спеки, агент-активы, конвейер) -
 в корне.
 
 ### Ограничения стека
@@ -61,7 +61,7 @@
 
 ### Гейты и эталоны конвейера
 
-- **Гейт проекта:** `./.harness/hooks/python.cmd .harness/scripts/check/check-all.py` зеленый.
+- **Гейт проекта:** `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py` зеленый.
 - **Приложение:** команда `check` приложения из манифеста зеленая в его каталоге плюс смоук по
   `quickstart.md`:
 
@@ -77,13 +77,13 @@
 
 ### Runtime-guidance для агентов
 
-[`AGENTS.md`](../../AGENTS.md), [`CLAUDE.md`](../../CLAUDE.md), `.harness/CONTRIBUTING.md` (git-стандарт), корневой `CONTRIBUTING.md`
+[`AGENTS.md`](../../AGENTS.md), [`CLAUDE.md`](../../CLAUDE.md), `.harness/kit/CONTRIBUTING.md` (git-стандарт), корневой `CONTRIBUTING.md`
 проекта, если он есть, `.agents/rules/specs.md`.
 
 ## Development Workflow & Quality Gates
 
 Порядок конвейера, артефакты трека, рыночная сверка и трассировка - `.agents/rules/specs.md`;
-git - `.harness/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` проекта, если он есть.
+git - `.harness/kit/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` проекта, если он есть.
 
 - **Constitution Check** в `plan.md` - обязательный гейт перед дизайном и после него.
 - **Verify-гейт:** зеленый перед мержем; команды - в [Дельте проекта](#дельта-проекта).

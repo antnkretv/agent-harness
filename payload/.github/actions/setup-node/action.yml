@@ -10,7 +10,7 @@ runs:
         package-manager-cache: false
 
     - shell: bash
-      run: bash "$GITHUB_WORKSPACE/.harness/provisioning/scripts/ensure-npm.sh"
+      run: bash "$GITHUB_WORKSPACE/.harness/kit/provisioning/scripts/ensure-npm.sh"
 
     - if: runner.environment == 'github-hosted'
       uses: actions/cache@v6

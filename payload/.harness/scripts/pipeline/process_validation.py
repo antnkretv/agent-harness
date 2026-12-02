@@ -10,13 +10,14 @@ import subprocess
 import sys
 import tomllib
 from ci_common import HARNESS_BLOCK, ROOT, forge, heading_anchor, get, get_list, msg, process_definitions, platform_messages, workflow_files
-from manifest import get_record, module_paths, rule_records
+from kit_paths import visible_path
+from manifest import get_record, harness_file, module_paths, rule_records
 from pipeline_state import MERGE_FACTS
 from agent_provider import KINDS
 from process_config import METHODOLOGY, RUNNER_KINDS, agent_prompts, fallback, passes, phrase, phrases, pass_values, process_entries, prompt_text, tools
 from text_templates import fill
 
-MANIFEST = os.path.join(ROOT, ".harness", "pipelines.json")
+MANIFEST = os.path.join(ROOT, ".harness", "kit", "pipelines.json")
 PIPELINES = "pipelines.json"
 
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
@@ -25,12 +26,12 @@ GITLAB_JOB_LINE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*):\s*$")
 GITLAB_KEYS = {"default", "include", "stages", "variables", "workflow", "image", "services", "cache",
                "before_script", "after_script"}
 
-ROUND_CALL = re.compile(r"\.harness/scripts/review/review-round\.py[ \t]+(prepare|pass|guard)\b(?:[ \t]+([A-Za-z0-9_-]+))?")
+ROUND_CALL = re.compile(r"\.harness/kit/scripts/review/review-round\.py[ \t]+(prepare|pass|guard)\b(?:[ \t]+([A-Za-z0-9_-]+))?")
 
 PIPELINE_CALL = re.compile(r'^[ \t]+(?:run:[ \t]+|-[ \t]+)?'
                            r'(?:python3|(?:\./)?\.harness/hooks/python\.cmd|'
                            r'"\$(?:GITHUB_WORKSPACE|CI_PROJECT_DIR)/\.harness/hooks/python\.cmd")[ \t]+'
-                           r"\.harness/scripts/pipeline/pipeline-run\.py[ \t]+(audit|check-ready)\b([^\n]*)", re.M)
+                           r"\.harness/kit/scripts/pipeline/pipeline-run\.py[ \t]+(audit|check-ready)\b([^\n]*)", re.M)
 
 DEFER = re.compile(r"review-round\.py[ \t]+pass\b[^\n]*--defer-publish\b")
 COLLECT = re.compile(r"review-round\.py[ \t]+guard\b[^\n]*--publish-deferred\b")
@@ -83,7 +84,7 @@ def anchors_of(path: str) -> set[str]:
 def absent() -> frozenset[str]:
     try:
         with open(os.path.join(ROOT, ".harness", "state", "lock.json"), encoding="utf-8") as handle:
-            return frozenset(json.load(handle).get("absent", []))
+            return frozenset(visible_path(path) for path in json.load(handle).get("absent", []))
     except (OSError, ValueError):
         return frozenset()
 
@@ -294,10 +295,10 @@ def check_fact_copies(problems: list[str]) -> None:
     compiled: dict[tuple[str, object], re.Pattern[str] | None] = {}
     marks = frozenset(mark.lower() for mark in platform_messages.msg("pipeline_step_marks").split(";"))
     try:
-        with open(os.path.join(ROOT, ".harness", METHODOLOGY), encoding="utf-8") as handle:
+        with open(harness_file(METHODOLOGY), encoding="utf-8") as handle:
             methodology = json.load(handle)
         declared = process_definitions(methodology["processes"])
-        with open(os.path.join(ROOT, ".harness", PIPELINES), encoding="utf-8") as handle:
+        with open(harness_file(PIPELINES), encoding="utf-8") as handle:
             compositions = json.load(handle)
         facts = process_facts(declared, compositions)
         manifest_path = os.path.join(ROOT, ".harness", "project/manifest.json")
@@ -584,7 +585,7 @@ def check_contract(problems: list[str]) -> None:
     documents = {}
     for name in (PIPELINES, METHODOLOGY, "project/manifest.json"):
         try:
-            with open(os.path.join(ROOT, ".harness", name), encoding="utf-8") as handle:
+            with open(harness_file(name), encoding="utf-8") as handle:
                 document = json.load(handle)
             if not isinstance(document, dict) or not document:
                 raise ValueError(name)

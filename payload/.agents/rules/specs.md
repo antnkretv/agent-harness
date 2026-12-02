@@ -66,7 +66,7 @@ module-first layout), порядок шагов - `.specify/workflows/speckit/wo
 - **`/speckit-analyze` - обязательный шаг перед `implement`.** Сверка spec<=>plan<=>tasks ловит
   конфликты и пропуски до кода. После правок прогони повторно.
 - **`/speckit-implement` - по фазам, не все разом.** Одна фаза => verify-гейт области => коммит (одна
-  задача ≈ один коммит, Conventional Commits, `.harness/CONTRIBUTING.md`) => при необходимости новая сессия/`/clear`.
+  задача ≈ один коммит, Conventional Commits, `.harness/kit/CONTRIBUTING.md`) => при необходимости новая сессия/`/clear`.
 - **`/speckit-converge` - после `implement`, если фича делалась в несколько сессий или частично вручную.**
   Доделать остаток обязательно.
 - **Preview - не `after_implement` hook и не условие готовности.** Стенд preview, если он есть,
@@ -91,7 +91,7 @@ module-first layout), порядок шагов - `.specify/workflows/speckit/wo
 | **implement** | код по плану | код по плану |
 | **verify** | тесты фичи по критерию полезности + архитектурный гейт стека | архитектурный гейт стека + тесты затронутого модуля |
 
-Гейт и смоук каждой области - `.harness/CONTRIBUTING.md` §6. Арх-контроль исполняется везде,
+Гейт и смоук каждой области - `.harness/kit/CONTRIBUTING.md` §6. Арх-контроль исполняется везде,
 но инструментом стека ([gates.md]({{harness.docs}}/gates.md)): точки входа `analyze` и `architecture` у .NET,
 ESLint у TypeScript, гейт проекта у стека без адаптера. Спека интерфейса описывает поведение экрана, а не
 верстку; приемка UI - смоук по `quickstart.md`.
@@ -167,5 +167,5 @@ Acceptance требования - зеленый тест по критерию 
 обновления поставки, конвейер без него работает.
 
 **Git-расширения Spec Kit в поставке нет.** Git-стандарт проекта -
-`.harness/CONTRIBUTING.md`, а единственный норматив имен веток - его
+`.harness/kit/CONTRIBUTING.md`, а единственный норматив имен веток - его
 §2.

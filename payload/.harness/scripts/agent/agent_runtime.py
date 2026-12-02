@@ -1,6 +1,6 @@
 """Сессия агента CI одним входом для claude-code, codex и cursor.
 
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-run.py --provider {claude-code,codex,cursor} --mode {review,agent,reply}
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-run.py --provider {claude-code,codex,cursor} --mode {review,agent,reply}
         --model M [--effort E] --prompt-file F --log L [--workdir D] [--add-dir D]...
         [--review-purpose {review,process-audit}] [--inputs D] [--allowed-tools T] [--disallowed-tools T]
         [--mcp-config F] [--timeout-minutes N]
@@ -14,7 +14,7 @@ review берет из журнала инструментов сессии: с�
 agent - правка, коммит и push: окружение задания CI целиком и forge.git_env().
 --disallowed-tools вида Bash(<команда>:*) и Bash(<команда>) codex получает правилами execpolicy,
 cursor - запретами Shell(<команда>) своей конфигурации; все три исполнителя - общим хуком запретов
-.harness/hooks/agent-deny.py, который дописывает отказы в файл AGENT_DENIALS.
+.harness/kit/hooks/agent-deny.py, который дописывает отказы в файл AGENT_DENIALS.
 
 Лог --log - родной JSONL исполнителя, последней строкой - итоговая запись
 {"type": "result", "subtype": "success"|"error", "is_error", "result", "comments", "coverage",

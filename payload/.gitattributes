@@ -7,7 +7,7 @@
 .codex/** text=auto eol=lf
 .config/** text=auto eol=lf
 .cursor/** text=auto eol=lf
-.githooks/** text=auto eol=lf
+.harness/kit/githooks/** text=auto eol=lf
 .github/** text=auto eol=lf
 .gitlab/** text=auto eol=lf
 .gitlab-ci.yml text=auto eol=lf

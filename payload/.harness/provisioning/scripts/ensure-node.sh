@@ -18,12 +18,12 @@ HARNESS_SAY_PREFIX="node: "
 case "${1:-}" in -h|--help) print_header_help "$0"; exit 0 ;; esac
 [ $# -eq 0 ] || reject_arg "$1"
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT="$(harness_project_root)"
 if [ -f "$ROOT/.node-version" ]; then
   VERSION="$(tr -d '[:space:]' < "$ROOT/.node-version")"
 else
   # shellcheck source=../../lib/manifest.sh
-  . "$ROOT/.harness/lib/manifest.sh"
+  . "$ROOT/.harness/kit/lib/manifest.sh"
   VERSION="$(manifest_get '.agents.cli.nodeVersion' '')"
 fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die @node_bad_version "$VERSION"

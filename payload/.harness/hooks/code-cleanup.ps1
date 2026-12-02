@@ -5,7 +5,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $root) { exit 0 }
 
 $messages = @{}
-foreach ($registry in @((Join-Path $root '.harness/messages.env'), (Join-Path $root '.harness/project/messages.env'))) {
+foreach ($registry in @((Join-Path $root '.harness/kit/messages.env'), (Join-Path $root '.harness/project/messages.env'))) {
   if (-not (Test-Path $registry)) { continue }
   foreach ($match in [regex]::Matches((Get-Content -Raw -LiteralPath $registry), "(?m)^MSG_([a-z][a-z0-9_]*)='([^']*)'")) {
     $messages[$match.Groups[1].Value] = $match.Groups[2].Value

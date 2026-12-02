@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-HOOKS = ROOT / ".harness" / "hooks"
+HOOKS = ROOT / ".harness" / "kit" / "hooks"
 START = "session-start"
 RELEASE_SKILL = "ah-release"
 PIPELINE_RUN = "pipeline-run.py"
@@ -62,7 +62,7 @@ def session_file(root: Path, session: str) -> Path:
 
 def skill_call(prompt: str, root: Path) -> "re.Match | None":
     try:
-        doc = json.loads((root / ".harness" / "methodology.json").read_text(encoding="utf-8"))["processes"]["develop"]["doc"]
+        doc = json.loads((root / ".harness" / "kit" / "methodology.json").read_text(encoding="utf-8"))["processes"]["develop"]["doc"]
     except (OSError, ValueError, LookupError, TypeError):
         return None
     names = "|".join(re.escape(name) for name in (Path(str(doc)).parent.name, RELEASE_SKILL) if name)
@@ -144,7 +144,7 @@ def run(script: Path, name: str, rest: list[str], given: "bytes | None") -> int:
         runpy.run_path(str(script), run_name="__main__")
         return 0
     if script.suffix == ".sh":
-        sys.path.insert(0, str(ROOT / ".harness" / "lib"))
+        sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
         from executables import bash
         command = [bash(), str(script), *rest]
     else:

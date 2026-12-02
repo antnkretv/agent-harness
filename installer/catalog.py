@@ -28,6 +28,7 @@ from .resources import (
     load_json,
     msg,
     docs_url,
+    tracked_meta,
 )
 
 
@@ -131,7 +132,7 @@ def shipped_bytes(kit_dir: Path, path: str, meta: dict) -> bytes:
     data = (kit_dir / "payload" / path).read_bytes()
     if DOCS_TOKEN.encode() in data:
         kit = json.loads((kit_dir / "kit.json").read_text(encoding="utf-8"))
-        data = data.replace(DOCS_TOKEN.encode(), docs_url(kit).encode())
+        data = data.replace(DOCS_TOKEN.encode(), docs_url(kit, tracked_meta(meta)).encode())
     return data
 
 

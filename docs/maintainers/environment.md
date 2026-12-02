@@ -149,7 +149,7 @@ Cursor CLI ставит и обновляет собственный устан�
 #!/bin/bash
 for d in "$PWD" /home/user/* /workspace/* "$HOME"/*; do
   [ -f "$d/.harness/ah.py" ] || continue
-  python3 "$d/.harness/ah.py" install && exec "$d/.harness/provisioning/scripts/cloud-setup.sh"
+  cd "$d" && python3 .harness/ah.py install && exec .harness/kit/provisioning/scripts/cloud-setup.sh
   exit 0
 done
 exit 0
@@ -190,7 +190,7 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 
 ## Установщики
 
-Каталог [`.harness/provisioning/scripts/`](../../payload/.harness/provisioning/scripts/cloud-setup.sh):
+Каталог [`.harness/kit/provisioning/scripts/`](../../payload/.harness/provisioning/scripts/cloud-setup.sh):
 
 | Скрипт | Путь | Что ставит | Источник версии |
 | --- | --- | --- | --- |

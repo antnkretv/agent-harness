@@ -2230,6 +2230,10 @@
       "module": "agents/codex",
       "role": "json"
     },
+    ".harness/lib/kit_paths.py": {
+      "module": "core",
+      "role": "managed"
+    },
     ".harness/lib/agent_hook.py": {
       "module": "core",
       "role": "managed"

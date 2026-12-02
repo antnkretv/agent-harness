@@ -119,8 +119,8 @@ public bool IsWithinWindow(DateOnly date, DateOnly start) => date.DayNumber - st
 ## 10. Механический слой
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --all
-./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --files <пути>
+./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py --all
+./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py --files <пути>
 ```
 
 Гейт проверяет историю (`history`), пометки требований (`traceability`), объем (`volume`),

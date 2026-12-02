@@ -24,8 +24,8 @@ description: Вычитка документации, сообщений, issue,
    публикации Vale не читает: их сверь со стандартом вручную.
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --worktree
-./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area docs --anchors
+./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py --worktree
+./.harness/hooks/python.cmd .harness/kit/scripts/check/check-docs.py --area docs --anchors
 ```
 
 Исключения для машинных и вендорных файлов задает манифест проекта. Текст для человека проверяй,

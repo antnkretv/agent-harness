@@ -81,7 +81,7 @@ pod и логи Kubernetes читаются только из пространс
 
 Каталог стенда, например `/etc/mcp-stand/app-production/`, держит `stand.json`, `stand.env`, для `ssh` -
 `id_ed25519` и `known_hosts`, для `repository_read` - `repository.zip`. Подготовка и запуск из каталога
-`.harness/mcp-stand`:
+`.harness/kit/mcp-stand`:
 
 ```bash
 ../hooks/python.cmd stand.py password       # {"password": ..., "oauth": {...}}: пароль владельцу, oauth - в stand.json
@@ -113,7 +113,7 @@ ssh-keygen -q -t ed25519 -N "" -C mcp-stand-app-production -f /etc/mcp-stand/app
 printf '192.0.2.10 %s\n' "$(ssh root@192.0.2.10 cat /etc/ssh/ssh_host_ed25519_key.pub)" > /etc/mcp-stand/app-production/known_hosts
 ```
 
-На хосте стенда от root, из копии каталога `.harness/mcp-stand` с `stand.json`, `stand.env` и
+На хосте стенда от root, из копии каталога `.harness/kit/mcp-stand` с `stand.json`, `stand.env` и
 `id_ed25519.pub` стенда. Нужны `python3`, `sudo` и программы включенных разделов: `docker`, команда
 `workloads.kubernetes.command`, `systemctl`.
 
@@ -211,7 +211,7 @@ Cursor, `.cursor/mcp.json`:
   "mcpServers": {
     "app-production": {
       "command": "python3",
-      "args": [".harness/mcp-stand/server.py", "--config", "/etc/mcp-stand/app-production/stand.json", "--transport", "stdio"]
+      "args": [".harness/kit/mcp-stand/server.py", "--config", "/etc/mcp-stand/app-production/stand.json", "--transport", "stdio"]
     }
   }
 }
@@ -225,7 +225,7 @@ Cursor, `.cursor/mcp.json`:
 
 1. `sha256` добавь в переменную `static_tokens_env` экземпляра через запятую и перезапусти экземпляр.
 2. `token` положи в секрет CI, например `STAND_APP_PRODUCTION_TOKEN`.
-3. Агент CI получает сервер файлом `--mcp-config` скрипта `.harness/scripts/agent/agent-run.py`:
+3. Агент CI получает сервер файлом `--mcp-config` скрипта `.harness/kit/scripts/agent/agent-run.py`:
 
 ```json
 {"mcpServers": {"app-production": {"url": "https://mcp.example.com/mcp", "bearerTokenEnv": "STAND_APP_PRODUCTION_TOKEN"}}}
