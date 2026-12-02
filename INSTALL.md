@@ -209,9 +209,9 @@ export PATH="$DOTNET_ROOT:$PATH"
   правка `docs` в манифесте и `python3 .harness/ah.py apply`.
 - Точки входа `apps.<id>.entries` каждого приложения - роли `format`, `lint`, `analyze`, `architecture` и
   `test` из `scripts` в `package.json` приложения и из решения .NET. `entries` - факт манифеста, модуль для
-  него не нужен; пустую роль `verify` отклоняет. Приложение `node` подключает `layerBoundaries` в своем
+  него не нужен; пустую роль без причины в `apps.<id>.waivers` `verify` отклоняет. Приложение `node` подключает `layerBoundaries` в своем
   `eslint.config` ([гейты](payload/docs/platform/architecture/gates.md#node)), а без слоев - сквозные
-  тесты, плоский пакет - получает причину в `apps.<id>.architectureWaiver`.
+  тесты, плоский пакет - получает причину в `apps.<id>.waivers.architecture`.
 
 Итог - `.harness/project/manifest.json` и `.harness/project/answers.json`. Второй файл хранит каждый ответ
 и его происхождение ([настройка](payload/.harness/docs/harness.md#настройка)). Оба коммитятся.

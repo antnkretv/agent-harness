@@ -41,7 +41,7 @@
 | `skill` | нет | скилл приложения для таблицы областей |
 | `entries` | нет | точки входа проверок приложения по ролям ([раздел](#точки-входа-приложения)); у стека без адаптера роль `architecture` - гейт его границ |
 | `configs` | нет | пути файлов конфигурации проверок от корня: их правку `diagnostic-integrity` сверяет с базой наравне с конфигами, которые узнает по имени |
-| `architectureWaiver` | вместо `entries.architecture`; у стека `node` - вместо слоев `layerBoundaries` | причина, по которой архитектурного гейта или слоев у приложения нет; означает пустую роль `architecture` |
+| `waivers` | вместо точки входа роли; у стека `node` `waivers.architecture` - вместо слоев `layerBoundaries` | объект `{<роль>: <причина>}`: почему у приложения нет проверки этой роли; роль с причиной пуста, точки входа у нее нет |
 
 ### Точки входа приложения
 
@@ -59,7 +59,7 @@
 
 `check-all.py` передает каждой точке входа базу сравнения в `HARNESS_BASE`, как и `check`. Роль,
 команда которой входит звеном `&&` в `check` и идет в каталоге приложения, уже выполнена командой
-`check` и второй раз не запускается. Пустая роль, кроме `architecture` с `architectureWaiver`, - отказ
+`check` и второй раз не запускается. Пустая роль без причины в `waivers` - отказ
 `verify` и строка отчета `apply`; `check-all.py` пишет о ней "не настроено", а не "прошло". Настройка предлагает точки входа по `scripts` в `package.json`
 приложения (`format:check`, `lint`, `typecheck`, `lint:architecture`, `test` или `test:unit`) и по решению .NET
 (`analyze` - сборка, `test` - тесты), а `configs` - по файлам `Directory.Build.*`, `.editorconfig`,
@@ -73,7 +73,7 @@
 | --- | --- | --- |
 | `node` | расширение `node` модуля стороны | корневые `package.json` с workspaces и lock-файл, `.node-version`, `eslint.config` приложения подключает конфиги `.config/`, ESLint и `@typescript-eslint/parser` в devDependencies |
 | `dotnet` | расширение `dotnet` модуля `backend` | `global.json` и `Directory.Packages.props` у решения, журнал диагностик сборки в SARIF; C# в раскладке CSharpier - манифест `.config/dotnet-tools.json` и настройки `.vscode` ставит комплект, раскладку держит гейт `dotnet-format` ([ci-cd](ci-cd.md#форматирование-c)) |
-| `python`, `go`, `jvm`, `other` | нет | `entries.architecture` или `architectureWaiver` ([гейт стека](../../docs/platform/architecture/gates.md#стек-без-адаптера)) |
+| `python`, `go`, `jvm`, `other` | нет | `entries.architecture` или `waivers.architecture` ([гейт стека](../../docs/platform/architecture/gates.md#стек-без-адаптера)) |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
 [`lsp-mcp.mjs`](../provisioning/scripts/lsp-mcp.mjs), установщик

@@ -252,7 +252,9 @@ def installed(network: bool) -> str:
 def refused(reason: str, name: str, rest: list[str]) -> int:
     said = msg("hook_refused", reason)
     if name == "cursor-relay" or rest[:1] == ["cursor"]:
-        print(json.dumps({"permission": "deny", "user_message": said, "agent_message": said}, ensure_ascii=False))
+        answer = {"continue": False, "user_message": said} if rest[1:2] == ["prompt"] else \
+            {"permission": "deny", "user_message": said, "agent_message": said}
+        print(json.dumps(answer, ensure_ascii=False))
         return 0
     print(said, file=sys.stderr)
     return 0 if "stop" in rest else 2

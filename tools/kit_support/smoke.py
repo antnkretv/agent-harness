@@ -388,11 +388,21 @@ class Smoke:
         project, state = self.read_json(PROJECT), self.read_json(ANSWERS)
         project["modules"]["prose"]["extensions"]["vale"]["glossaryLevel"] = "error"
         state["answers"]["modules.prose.extensions.vale.glossaryLevel"] = {"value": "error", "by": "owner"}
+        waived = [app for app in project["apps"] if app.get("waivers")]
+        for app in waived:
+            app["architectureWaiver"] = app.pop("waivers")["architecture"]
+            state["answers"][f"apps.{app['id']}.architectureWaiver"] = {
+                "value": state["answers"].pop(f"apps.{app['id']}.waivers")["value"]["architecture"], "by": "owner"}
+            state["manifestKeys"] = [key.replace(f"apps.{app['id']}.waivers", f"apps.{app['id']}.architectureWaiver")
+                                     for key in state.get("manifestKeys", [])]
         self.write_json(PROJECT, project)
         self.write_json(ANSWERS, state)
         done = self.init(self.installed)
         cleaned = self.read(".vale.ini")
+        apps = {app["id"]: app for app in self.read_json(PROJECT)["apps"]}
         self.check(msg("smoke_prose_retired"), done.code == 0 and "LockTerm" not in cleaned
+                   and all(apps[app["id"]].get("waivers") == {"architecture": app["architectureWaiver"]}
+                           and "architectureWaiver" not in apps[app["id"]] for app in waived)
                    and "[**/*.messages.txt]" not in cleaned.split("# project:begin")[1]
                    and "[**/*LogMessages.cs]\nBasedOnStyles = HumanizedText\nHumanizedText.Typography = NO\n" in cleaned
                    and "# smoke: заметка проекта" in cleaned

@@ -16,7 +16,6 @@ from .catalog import (
     holds,
     installed_path,
     is_on,
-    layerless,
     load_catalog,
     lookup,
     missing_path,
@@ -26,6 +25,7 @@ from .catalog import (
     setting,
     setting_or_default,
     shipped_bytes,
+    waived,
     wanted,
 )
 from .documents import json_indent, json_text, markers, merge_json
@@ -450,7 +450,7 @@ def remediation(root: Path, project: dict) -> list[str]:
         if app.get("stack") != "node":
             continue
         text = "".join(wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*")))
-        if NODE_ADAPTER not in text and not layerless(app):
+        if NODE_ADAPTER not in text and not waived(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
         lines += [msg("remediation_released", app["id"], path) for path in released
                   if not path.endswith("/") and posixpath.basename(path) in text and (root / path).is_file()

@@ -16,7 +16,7 @@ STACK_ANSWERS = {
                '"lint": {"command": "dotnet build Sample.slnx -c Release"}, '
                '"analyze": {"command": "dotnet build Sample.slnx -c Release"}, '
                '"test": {"command": "dotnet test Sample.slnx -c Release --no-build"}}',
-               "apps.dotnet.architectureWaiver=в образце нет архитектурных тестов"),
+               'apps.dotnet.waivers={"architecture": "в образце нет архитектурных тестов"}'),
     "node": ("apps.web.path=apps/web", "apps.web.stack=node", "apps.web.side=frontend", "apps.web.check=npm run check",
              'apps.web.entries={"format": {"command": "npm run lint"}, "lint": {"command": "npm run lint"}, '
              '"analyze": {"command": "npm run typecheck"}, "architecture": {"command": "npm run lint"}, '
