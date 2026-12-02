@@ -18,8 +18,8 @@ export default defineConfig(
   ...layerBoundaries({
     source: "src",
     layers: [
-      { name: "domain", forbidden: ["application", "ui"] },
-      { name: "application", forbidden: ["ui"] },
+      { name: "domain", patterns: [{ regex: "(^|[/@])(application|ui)(/|$)" }] },
+      { name: "application", patterns: [{ regex: "(^|[/@])ui(/|$)" }] },
     ],
   }),
 );

@@ -477,7 +477,7 @@ Git-хуки harness. С включенным модулем `apply` стави�
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `prose/vale.glossaryLevel` | `decision` | `choice` | уровень `HumanizedText.Glossary`: `suggestion` - подсказка без блокировки (по умолчанию), `warning` - блокирует значения реестров текста, `error` - блокирует так же, как `warning`, и оставлен для совместимости; после изменения пересоберите правило `vale-lint.py --glossary` |
+| `prose/vale.glossaryLevel` | `decision` | `choice` | уровень `HumanizedText.Glossary`: `suggestion` - подсказка без блокировки (по умолчанию), `warning` - блокирует значения реестров текста; после изменения пересоберите правило `vale-lint.py --glossary` |
 | `prose/vale.localeDictionaries` | `decision` | `texts` | имена файлов словарей интерфейса, значения которых проверяет Vale наравне с `messages.env`; по умолчанию `ru.json` |
 | `prose/vale.glossaryValueExceptions` | `decision` | `records` | исключения только `HumanizedText.Glossary` для значений реестров; обязательны `path` - путь от корня проекта, `key` - полный ключ, `value` - полное исходное значение и `reason` - причина; по умолчанию пустой список |
 

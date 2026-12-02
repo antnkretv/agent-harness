@@ -287,6 +287,8 @@ class Installer:
             servers = toml_servers(current[found[0]:found[1]])
             tables = [toml_table(name, unlaunched(servers[name])) for name in self.handed_over(item.path, previous, entry, servers)]
             current = current.rstrip("\n") + "\n\n" + "\n".join(tables) if tables else current
+        if item.path == VALE_INI:
+            current = without_retired_rules(current)
         joined = compose(item.path, current, text, item.block)
         if item.path.endswith(".toml"):
             try:
@@ -312,3 +314,13 @@ def toml_servers(text: str) -> dict:
 def toml_table(name: str, server: dict) -> str:
     key = name if TOML_KEY.fullmatch(name) else json.dumps(name)
     return "\n".join([f"[mcp_servers.{key}]", *(f"{field} = {json.dumps(value, ensure_ascii=False)}" for field, value in server.items())]) + "\n"
+
+
+VALE_INI = ".vale.ini"
+RETIRED_RULES = re.compile(r"^HumanizedText\.(?:LockTerm)\s*=.*\n?", re.M)
+EMPTY_SECTION = re.compile(r"^\[[^\]\n]+\][ \t]*\n(?=[ \t]*(?:\n|\[|#|$))", re.M)
+
+
+def without_retired_rules(text: str) -> str:
+    cleaned = RETIRED_RULES.sub("", text)
+    return re.sub(r"\n{3,}", "\n\n", EMPTY_SECTION.sub("", cleaned)) if cleaned != text else text

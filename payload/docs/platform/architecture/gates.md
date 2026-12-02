@@ -66,15 +66,15 @@ export default defineConfig(
   ...layerBoundaries({
     source: "src",
     layers: [
-      { name: "domain", forbidden: ["application", "ui"] },
-      { name: "application", forbidden: ["ui"] },
+      { name: "domain", patterns: [{ regex: "(^|[/@])(application|ui)(/|$)" }] },
+      { name: "application", patterns: [{ regex: "(^|[/@])ui(/|$)" }] },
     ],
   }),
 );
 ```
 
-- `layerBoundaries` - слой перечисляет слои, из которых ему импортировать нельзя; шаблон ловит и
-  алиас, и относительный путь.
+- `layerBoundaries` - слой перечисляет шаблоны `no-restricted-imports` (`regex` или `group` и
+  `message`) для импортов, которые ему запрещены; текст запрета пишет проект.
 - `required` - правила, которые проект не дает ослабить ни одному исходнику. Состав и смысл правил
   задает проект; комплект своих правил ESLint не несет.
 
