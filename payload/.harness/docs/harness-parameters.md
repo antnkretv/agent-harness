@@ -80,7 +80,7 @@
 [`ensure-lsp.sh`](../provisioning/scripts/ensure-lsp.sh) и
 [`.lsp-mcp.json`](../../.lsp-mcp.json) с серверами включенных стеков: `csharp-ls` у `dotnet`,
 `typescript-language-server` у `node`. Сервер `lsp` попадает в конфиг MCP каждого включенного агента
-([`mcp`](#mcp)), а серверы ставят старт сессии и setup script облачного агента. Первый запуск моста
+([серверы MCP агентов](#серверы-mcp-агентов)), а серверы ставят старт сессии и setup script облачного агента. Первый запуск моста
 доставляет недостающее сам, поэтому подключение сервера ждет до пяти минут: `MCP_TIMEOUT` в
 `.claude/settings.json`, `startup_timeout_sec` в `.codex/config.toml`. Мосту нужен Node.js, серверу
 C# - .NET SDK проекта.
@@ -96,15 +96,14 @@ C# - .NET SDK проекта.
 | `docs.typedPrefixes` | `docs/` | технические документы, которые объявляют тип Diataxis строкой под заголовком H1; ADR, `README.md`, имя с датой на конце, `historicalPrefixes` и машинный текст не проверяются ([`documentation.md`](../../.agents/rules/documentation.md#тип-документа)) |
 | `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../.agents/rules/documentation.md#живой-документ-и-снимок) |
 | `docs.generatedSegments`, `docs.generatedPrefixes` | `node_modules`, `bin`, `obj`, `dist`, миграции | сгенерированное: гейты автора его не разбирают |
-| `docs.vendoredSkills` | нет | подключенные поставки скиллов, тело которых правится обновлением; скиллы включенных пакетов модуля [`skills`](#skills) настройка вписывает сама, приемка отказывает манифесту без них |
+| `docs.vendoredSkills` | нет | подключенные поставки скиллов, тело которых правится обновлением; каталоги скиллов, которые комплект передал проекту, обновление вписывает само |
 | `docs.payloadPrefixes` | нет | деревья поставки для других репозиториев: их проверяют гейты того дерева, а не этого |
 | `docs.checks` | нет | проверки документов, которые проект включает в гейте `docs-structure`: `index` - достижимость из `docs.index`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа |
 | `docs.comments` | нет | правила гейта `comment-layer`: пределы `plain` и `doc` (`lines`, `words`, `chars`), `density` (`max`, `floor`), `constantFloor`, шаблоны `history`, `failure`, `moodGuard` и `traceability`. Ключи задаются вместе: неполный набор, в том числе без поля `plain`, `doc` или `density`, - отказ с именами недостающих; без ключа гейт пишет "не настроено" ([стандарт комментариев](../../.agents/rules/code-comments.md#8-порог-объема)) |
 
 Настройка спрашивает `generatedSegments`, `generatedPrefixes`, `machineTextPrefixes`,
 `liveDocPrefixes`, `historicalPrefixes` и `vendoredSkills` вопросами `docs.<ключ>` со значением по
-умолчанию из комплекта или прежнего ответа; скиллы пакетов `skills` настройка вписывает в `vendoredSkills`
-сама. Остальные ключи задает ответ `docs` - объект JSON.
+умолчанию из комплекта или прежнего ответа. Остальные ключи задает ответ `docs` - объект JSON.
 
 ## Настройки окружения
 
@@ -343,7 +342,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([CONTRIBUTING §10](../CONTRIBUTING.md#10-находки-по-пути)) |
 | `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
 | `agents.pushback` | `decision` | `choice` | спор агента с постановщиком задачи: `full` (по умолчанию) - каждое утверждение проверяется, агент называет пробелы и спорные места в архитектуре, требованиях, производительности и сложности кода и предлагает лучшее решение; `critical` - оспариваются только отклонения от архитектуры, требований и логики; `none` - агент не спорит. Тем же значением шаг `speckit-market` решает, оспаривать ли ответы `clarify`. Уточнение по вопросу запрашивается один раз: выбор человека закрывает вопрос |
-| `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../provisioning/scripts/session-env.sh): в файлах старта Bash, в файле окружения удаленной сессии и при запуске серверов MCP с командой; пусто - только общий тулчейн |
+| `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../provisioning/scripts/session-env.sh): в файлах старта Bash и в файле окружения удаленной сессии; пусто - только общий тулчейн |
 
 `agents.cli` и `agents.tools` - решения `static` ([настройка](harness.md#настройка)): их
 меняет правка манифеста и `apply`, `pack` переносит их в архив под решения. Они лежат в корне манифеста; выбор агента остается
@@ -403,28 +402,18 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 | --- | --- | --- | --- |
 | `stands/mcp-stand.list` | `decision` | `records` | стенды: `name` - имя сервера MCP у агентов, `url` - адрес `<public_url>/mcp` экземпляра, `token` - имя секрета CI с токеном для агентов в CI; обязательны `name` и `url` |
 
-### `mcp`
+### Серверы MCP агентов
 
-Внешние серверы MCP агентов разработки. Комплект пишет выбранные серверы в конфиг MCP каждого
-включенного агента: `.mcp.json` и `enabledMcpjsonServers` в `.claude/settings.json` у Claude Code,
-`.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Имя сервера - имя расширения. Туда же
-идут сервер `lsp` стеков `dotnet` и `node` и серверы стендов `stands/mcp-stand`. Выключен - агенты
-работают без внешних серверов.
-
-| Расширение | Что ставит |
-| --- | --- |
-| `mcp/context7` | документация библиотек по версиям, `https://mcp.context7.com/mcp` |
-| `mcp/parallel-search` | поиск в вебе, `https://search-mcp.parallel.ai/mcp` |
-| `mcp/docker` | шлюз `docker mcp gateway run` к серверам каталога Docker; настройка предлагает его, когда в дереве есть `Dockerfile` или файл compose. Плагин `docker mcp` там, где его нет, ставит [`ensure-docker-mcp.sh`](../provisioning/scripts/ensure-docker-mcp.sh); запуск шлюза ждет команду `docker` и ответ демона, а при пустом списке каталогов загружает каталог серверов `mcp/docker-mcp-catalog` из реестра Docker Hub, без доступа к реестру или после 45 секунд загрузки шлюз стартует без серверов |
-| `mcp/refero` | образцы интерфейсов, `https://api.refero.design/mcp`; требует `frontend` |
-| `mcp/mobbin` | образцы интерфейсов приложений, `https://api.mobbin.com/mcp`; требует `frontend` |
-| `mcp/aspire` | сервер `aspire agent mcp` для AppHost Aspire; требует `stack/dotnet`, настройка предлагает его по SDK `Aspire.AppHost.Sdk` в дереве. Aspire CLI без команды `aspire agent` сервер не запускает |
-
-Сервер с командой, `mcp/docker` и `mcp/aspire`, запускает
-[`mcp-launch.mjs`](../provisioning/scripts/mcp-launch.mjs): клиент MCP стартует серверы
-раньше хука старта сессии и окружение сессии не наследует. На Linux и macOS запуск идет в окружении
-[`session-env.sh`](../provisioning/scripts/session-env.sh): общий тулчейн и скрипт
-[`agents.envScript`](#agents); на Windows команда берется из PATH пользователя.
+Комплект пишет в конфиг MCP каждого включенного агента только свои серверы: `.mcp.json` и
+`enabledMcpjsonServers` в `.claude/settings.json` у Claude Code, `.cursor/mcp.json` у Cursor,
+`.codex/config.toml` у Codex. Это сервер `lsp` стеков `dotnet` и `node` и серверы стендов
+`stands/mcp-stand`. Внешние серверы (документация, поиск, образцы интерфейсов) команда добавляет в эти
+конфиги сама своими ключами: комплект их не снимает. Серверы снятого модуля `mcp` обновление
+оставляет проекту: в `.codex/config.toml` они переходят из блока комплекта в блок project, сервер с
+командой получает прямой запуск команды вместо запускателя комплекта, а `apply` называет каждый
+строкой "передан проекту".
+Такой сервер клиент MCP запускает с окружением процесса агента: команда, которую ставит тулчейн
+сессии или `agents.envScript`, должна быть на его PATH.
 
 ### `alert-triage`
 
@@ -515,19 +504,6 @@ Vale проверяет только реестры текста, который
 до нормализации пробелов. Остальные правила Vale продолжают проверять это значение. Изменение
 пути, ключа или значения возвращает проверку глоссария; причина объясняет, почему термин допустим.
 
-### `skills`
-
-Вендорные скиллы стека и инструментов в `.agents/skills/`: файлы идут как у поставщика, а имена
-скиллов включенных пакетов настройка пишет в `docs.vendoredSkills`, поэтому гейты не требуют от них
-правил проекта. Выключен - скилл вне пакетов проект подключает сам через `docs.vendoredSkills`.
-
-| Расширение | Что ставит |
-| --- | --- |
-| `skills/aspire` | скиллы Aspire: роутер `aspire`, `aspire-init`, `aspireify`, `aspire-orchestration`, `aspire-deployment`, `aspire-monitoring`; требует `stack/dotnet` |
-| `skills/grafana` | скиллы Grafana LGTM: `opentelemetry`, `prometheus`, `promql`, `loki`, `tempo`, `grafana-oss`, `dashboarding`, `alerting-irm` |
-| `skills/dotnet-docs` | `microsoft-docs` и `dotnet-inspect`; требует `stack/dotnet` |
-| `skills/drawio` | `drawio-skill`: скрипты Python, данные и стили диаграмм |
-
 ### `secrets`
 
 Поиск секретов в дереве и истории ветки. Выключен - секреты в дереве ищут только ревью и защита push у
@@ -615,8 +591,6 @@ Vale проверяет только реестры текста, который
 | csharp-ls | `stack/dotnet` | `installation.csharp` в `.lsp-mcp.json` |
 | typescript-language-server, TypeScript | `stack/node` | `installation.npm` в `.lsp-mcp.json` |
 | lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`; Node.js моста - с PATH |
-| Docker с плагином `docker mcp`, Node.js | `mcp/docker` | `docker` и Node.js запуска `mcp-launch.mjs` - с PATH; плагин, который уже отвечает, остается, иначе ставится версия `DOCKER_MCP_VERSION` из `ensure-docker-mcp.sh` |
-| Aspire CLI, Node.js | `mcp/aspire` | не закреплены: сервер берет `aspire` с PATH окружения сессии (`agents.envScript`), Node.js запуска `mcp-launch.mjs` - с PATH |
 | пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/mcp-stand/requirements.txt`, digest образа в `.harness/mcp-stand/Dockerfile` |
 
 ## Конвейер issue-dev

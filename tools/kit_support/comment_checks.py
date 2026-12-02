@@ -7,9 +7,7 @@ import re
 import runpy
 import tokenize
 
-from installer.catalog import owner, pack_skills
-
-from .context import KIT, SHIPPED, catalog, msg
+from .context import KIT, SHIPPED, msg
 from .source import tree_files
 
 TOOL_COMMENT = re.compile(r"(?:harness|project):(?:begin|end)\b|^(?:-\*-|pragma|ruff:|fmt:|isort:|mypy:|pyright:|requires\s|"
@@ -63,10 +61,8 @@ def comments(path: str, text: str) -> list[int]:
 
 def comment_problems(kit: dict) -> list[str]:
     problems = []
-    packs = pack_skills(catalog())
-    vendored = {f"payload/{path}" for path, meta in kit["files"].items() if owner(meta) in packs}
     for path in [*SHIPPED, *tree_files()]:
-        if path.startswith("payload/.specify/") or path in vendored:
+        if path.startswith("payload/.specify/"):
             continue
         try:
             text = (KIT / path).read_text(encoding="utf-8")

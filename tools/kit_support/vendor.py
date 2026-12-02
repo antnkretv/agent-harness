@@ -38,16 +38,6 @@ def fetch(source: dict, folder: Path) -> None:
     git(folder, "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD")
 
 
-def strip(text: str, keys: list[str]) -> str:
-    """Ключи убираются только из фронтматтера: тело скилла остается словом первоисточника."""
-    lines = text.split("\n")
-    if not keys or lines[0] != "---":
-        return text
-    end = lines.index("---", 1)
-    kept = [line for line in lines[1:end] if line.split(":", 1)[0].strip() not in keys]
-    return "\n".join([lines[0], *kept, *lines[end:]])
-
-
 def owned(path: str, keep: list[str]) -> bool:
     return any(path == item or path.startswith(item.rstrip("/") + "/") for item in keep)
 
@@ -63,14 +53,11 @@ def ship(source: dict, target: str, origin: Path) -> dict[str, dict]:
     for path in sorted(item for item in origin.rglob("*") if item.is_file()):
         relative = path.relative_to(origin)
         published = f"{target}/{relative.as_posix()}"
-        if set(relative.parts) & set(source.get("exclude", [])) or owned(published, keep):
+        if owned(published, keep):
             continue
         copy = folder / relative
         copy.parent.mkdir(parents=True, exist_ok=True)
-        if relative.as_posix() == "SKILL.md":
-            copy.write_text(strip(path.read_text(encoding="utf-8"), source.get("strip", [])), encoding="utf-8", newline="\n")
-        else:
-            shutil.copyfile(path, copy)
+        shutil.copyfile(path, copy)
         record = {"module": source["module"], "role": "managed"}
         if os.access(path, os.X_OK):
             copy.chmod(0o755)
