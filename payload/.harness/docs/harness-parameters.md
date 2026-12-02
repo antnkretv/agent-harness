@@ -120,8 +120,8 @@ C# - .NET SDK проекта.
   [`python.cmd`](../hooks/python.cmd): настройки получают все скрипты комплекта на Python и
   скрипты bash, которые подключают его реестр сообщений.
 - Агентам чтение `settings.env` закрыто: правило `deny` в `.claude/settings.json` и `.cursor/cli.json` и
-  отказ хука [`agent-gate.py`](../hooks/agent-gate.py) на команду оболочки с путем файла, а у Cursor - и на
-  чтение файла и вложение `@` хуком `beforeReadFile`.
+  отказ загрузчика `.harness/ah.py` в хуке агента на команду оболочки с путем файла, а у Cursor - и на
+  чтение файла и вложение `@` хуком `beforeReadFile`, в любой сессии и без установленного слоя.
 
 | Настройка | Модуль | Что задает |
 | --- | --- | --- |
@@ -332,7 +332,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | --- | --- |
 | `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/<подкаталог>/harness-*.md` на `.agents/` - [ссылки агентов](environment.md#ссылки-агентов); правило в `.agents/rules/` или его подкаталоге - один файл с фронтматтером обоих агентов и нормой команды для путей под матчером ([роли текста](root-entry-docs.md#роли-текста-для-агента)) |
 | `agents/codex` | `.codex/`: агент упрощения, хуки, в том числе хук запретов `agent-deny.py`; общие запреты команд в `rules/harness.rules`. Скиллы Codex читает из `.agents/skills` сам |
-| `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/<подкаталог>/harness-*.mdc` на правила `.agents/rules/` с теми же подкаталогами - [ссылки агентов](environment.md#ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` с отказом при сбое, запрет чтения `settings.env` хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
+| `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/<подкаталог>/harness-*.mdc` на правила `.agents/rules/` с теми же подкаталогами - [ссылки агентов](environment.md#ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` в сессии конвейера, запрет чтения `settings.env` хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |

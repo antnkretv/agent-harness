@@ -39,9 +39,9 @@
 
 Компилятор пишет `permissions.deny` в `.claude/settings.json` и `.cursor/cli.json`, правила
 `prefix_rule` - в `.codex/rules/harness.rules`. Посторонние настройки JSON и дополнительные запреты
-сохраняются. Запреты shell-команд и способ мержа проверяет также хук `agent-deny.py` в каждой сессии
-агента: у Claude Code - `PreToolUse` в `.claude/settings.json`, у Codex - `PreToolUse` в `.codex/hooks.json`,
-у Cursor - `preToolUse` в `.cursor/hooks.json` с `failClosed: true`, для IDE и облачной сессии. `check-agent-permissions.py --write` повторно применяет
+сохраняются. Запреты shell-команд и способ мержа проверяет также хук `agent-deny.py` в сессии
+[конвейера](#сессия-конвейера) и агента CI: у Claude Code - `PreToolUse` в `.claude/settings.json`, у Codex - `PreToolUse` в `.codex/hooks.json`,
+у Cursor - `preToolUse` в `.cursor/hooks.json`, для IDE и облачной сессии. `check-agent-permissions.py --write` повторно применяет
 эту декларацию. CI-сессия также добавляет общие запреты к набору инструментов исполнителя.
 
 Запрет начала shell-команды ограничивает этот способ вызова. Запись в площадку кода защищают также
