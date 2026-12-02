@@ -7,7 +7,7 @@
 ## Требования
 
 - `git`
-- Python 3.11+ и `pip`
+- Python 3.11.4+ и `pip`
 - Настроенный `origin` (`git remote get-url origin`)
 
 ## Что поддерживается
