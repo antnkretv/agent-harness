@@ -1884,8 +1884,8 @@ Workflow репозитория комплекта, в архив не вход�
   читает `.cursor/rules/` и `.cursor/skills/` с подкаталогами, и правило `backend/coding.mdc` видел бы только
   он. Вне проверки остаются только ссылки `harness-*` и каталоги-ссылки: их ставит
   `agent_links.py`, и `.claude/skills` - ссылка на `.agents/skills`. Ссылкой считается и symlink, и
-  junction (`st_reparse_tag` точки монтирования): на Windows без права на symlink `agent_links.py` ставит
-  junction, и `os.path.islink` его не видит. Ссылки `harness-*` правил лежат в тех же подкаталогах, что и
+  junction (`agent_links.linked`: атрибут reparse point): на Windows без права на symlink `agent_links.py` ставит
+  junction, а `os.path.islink` его не видит, `os.path.isjunction` появился только в Python 3.12. Ссылки `harness-*` правил лежат в тех же подкаталогах, что и
   правила в `.agents/rules/`: Claude Code и Cursor читают правила из подкаталогов, и перенос сохраняет
   раскладку проекта по подкаталогам. `.mdc` на любой глубине `.agents/rules/` гейт отклоняет:
   `agent_links.wanted` ставит ссылки только на файлы `.md`. Файл `harness-*` в корне `.claude/rules/` и

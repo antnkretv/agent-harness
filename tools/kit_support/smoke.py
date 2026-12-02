@@ -62,6 +62,18 @@ BARE_ABSENT = tuple(".harness/scripts/check/" + name for name in (
     "check-docs.py", "check-doc-symbols.py", "check-adr-refs.py", "check-text-registry.py", "check-comments.py",
     "check-test-budget.py")) + (".harness/hooks/comments-file.sh",)
 TEAM_NOTES = ".agents/skills/review/smoke-team-notes.md"
+JUNCTION = """import os, runpy, stat, sys
+real, junction = os.lstat, os.path.abspath(sys.argv[1])
+class Reparse:
+    st_file_attributes = stat.FILE_ATTRIBUTE_REPARSE_POINT
+    def __init__(self, found):
+        self.found = found
+    def __getattr__(self, name):
+        return getattr(self.found, name)
+os.lstat = lambda path, *args, **kwargs: (Reparse if os.path.abspath(path) == junction else lambda found: found)(real(path, *args, **kwargs))
+sys.argv = sys.argv[2:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
 UP = b"\x1b[A"
 TREE_QUESTIONS = {"project.name": "q_project_name", "git.baseBranch": "q_base_branch", "git.releaseBranch": "q_release_branch",
                   "extras": "q_extras", "solutions": "q_solutions", "packages": "q_packages"}
@@ -806,10 +818,15 @@ class Smoke:
                    "# smoke\n\nПравило - [legacy.mdc](../../rules/team/legacy.mdc), путь `.cursor/rules/team/legacy.mdc`,"
                    " имя legacy.mdc, скиллы в `.cursor/skills`.\n")
         self.commit("docs: правило и скилл в каталогах Cursor")
-        script = [sys.executable, ".harness/scripts/agent/agent-rules.py"]
-        self.expect(msg("smoke_rules_dry_run"), script + ["--dry-run"], reason=".agents/rules/team/legacy.md")
+        junction = self.repo / ".claude/skills"
+        if os.path.lexists(junction):
+            junction.unlink()
+        shutil.copytree(self.repo / ".agents/skills", junction)
+        self.expect(msg("smoke_rules_junction"), [sys.executable, "-c", JUNCTION, str(junction),
+                    ".harness/scripts/agent/agent-rules.py", "--dry-run"], reason=".agents/rules/team/legacy.md")
+        shutil.rmtree(junction)
         self.check(msg("smoke_rules_dry_run_kept"), (self.repo / ".cursor/rules/team/legacy.mdc").is_file())
-        self.expect(msg("smoke_rules_moved"), script, reason=".agents/rules/team/plain.md: ")
+        self.expect(msg("smoke_rules_moved"), self.harness("install"), reason=".agents/rules/team/plain.md: ")
         windows = (self.repo / ".agents/rules/team/windows.md").read_bytes()
         self.check(msg("smoke_rules_front_kept"), windows.count(b"---\r\n") == 2 and b'  - "README.md"\r\n' in windows
                    and '  - "docs/**"\n' in self.read(".agents/rules/team/flow.md"))

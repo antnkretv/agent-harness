@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,14 @@ SKILLS = ".agents/skills"
 RULES = ".agents/rules"
 PREFIX = "harness-"
 ADAPTERS = ((".claude", ".md", True), (".cursor", ".mdc", False))
+
+
+def linked(path: str | os.PathLike[str]) -> bool:
+    try:
+        found = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISLNK(found.st_mode) or bool(getattr(found, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
 def glob_pattern(pattern: str) -> str:
@@ -48,7 +57,7 @@ def glob_matches(pattern: str, path: str) -> bool:
 def rule_files(root: Path) -> list[Path]:
     found = []
     for walked, folders, names in os.walk(root / RULES) if (root / RULES).is_dir() else ():
-        folders[:] = sorted(name for name in folders if not os.path.islink(os.path.join(walked, name)))
+        folders[:] = sorted(name for name in folders if not linked(os.path.join(walked, name)))
         found += [Path(walked, name) for name in sorted(names) if name.endswith(".md")
                   and os.path.isfile(os.path.join(walked, name))]
     return found
@@ -71,7 +80,7 @@ def wanted(root: Path) -> dict[Path, Path]:
 def placed(path: Path, top: Path) -> bool:
     if not path.name.startswith(PREFIX):
         return False
-    return path.parent == top or path.is_symlink() or os.name == "nt"
+    return path.parent == top or linked(path) or os.name == "nt"
 
 
 def current(link: Path, target: Path) -> bool:
@@ -106,8 +115,8 @@ def stale(root: Path, keep: set[Path]) -> list[Path]:
     found = []
     for folder, suffix, _ in ADAPTERS:
         rules = root / folder / "rules"
-        for walked, folders, names in os.walk(rules) if rules.is_dir() and not rules.is_symlink() else ():
-            folders[:] = [name for name in folders if not os.path.islink(os.path.join(walked, name))]
+        for walked, folders, names in os.walk(rules) if rules.is_dir() and not linked(rules) else ():
+            folders[:] = [name for name in folders if not linked(os.path.join(walked, name))]
             found += [Path(walked, name) for name in names if name.endswith(suffix)
                       and placed(Path(walked, name), rules) and Path(walked, name) not in keep]
     return found
@@ -123,10 +132,10 @@ def ensure(root: Path) -> None:
             folder.rmdir()
             folder = folder.parent
     for link, target in links.items():
-        if link.exists() or link.is_symlink():
+        if link.exists() or linked(link):
             if current(link, target):
                 continue
-            if link.is_dir() and not link.is_symlink():
+            if link.is_dir() and not linked(link):
                 raise OSError(msg("agent_links_occupied", link.relative_to(root)))
             link.unlink(missing_ok=True)
         make(link, target)

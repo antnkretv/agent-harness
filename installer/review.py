@@ -16,7 +16,7 @@ import tempfile
 from urllib.parse import urlsplit
 
 from .documents import json_text
-from .resources import BRANCH_CONVENTIONS, PROJECT, Refusal, git as runtime_git, msg, sha256
+from .resources import BRANCH_CONVENTIONS, PROJECT, Refusal, agent_links, git as runtime_git, msg, sha256
 
 RUNNER = ".harness/scripts/review/review-local.py"
 RECEIPT = ".review-delegation.json"
@@ -37,7 +37,8 @@ def digest(path: Path) -> str:
 
 
 def inventory(root: Path) -> dict[str, str]:
-    if root.is_symlink() or any(path.is_symlink() for path in root.rglob("*")):
+    linked = agent_links().linked
+    if linked(root) or any(linked(path) for path in root.rglob("*")):
         raise Refusal(msg("review_bootstrap_symlink"))
     return {path.relative_to(root).as_posix(): digest(path) for path in sorted(root.rglob("*")) if path.is_file()}
 

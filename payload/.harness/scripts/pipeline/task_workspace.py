@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-from ci_common import forge, get, git_auth, install_kit, msg, record_files, release_flow, tracker
+from ci_common import forge, get, git_auth, install_kit, linked, msg, record_files, release_flow, tracker
 from authorship import agent_commit, session_agent
 from manifest import extensions
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
@@ -42,7 +42,6 @@ def hooked() -> bool:
 
 KIT_INSTALL, KIT_UPDATE = "harness-install", "harness-update"
 REMOTE = frozenset({"fetch", "push", "ls-remote", "worktree", "merge", "merge-tree", "bundle"})
-MOUNT_POINT = 0xA0000003
 
 
 @lru_cache(maxsize=1)
@@ -195,14 +194,14 @@ class Workspace:
                 head = git(path, "rev-parse", "HEAD")
                 if not self.attached(path, branch, head):
                     raise Blocked(msg("workspace_record_invalid", branch))
-                if destination.exists() or destination.is_symlink() or self.registered(destination):
+                if destination.exists() or linked(destination) or self.registered(destination):
                     raise Blocked(msg("workspace_collision", branch, destination))
                 data.update(phase="relocating", relocationHead=head)
                 self.save(data)
             head = data["relocationHead"]
             if path.exists():
                 if (not self.attached(path, branch, head) or destination.exists()
-                        or destination.is_symlink() or self.registered(destination)):
+                        or linked(destination) or self.registered(destination)):
                     raise Blocked(msg("workspace_collision", branch, destination))
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 git(self.root, "worktree", "move", str(path), str(destination))
@@ -223,7 +222,7 @@ class Workspace:
                 and registered.get("HEAD") == head)
 
     def gone(self, path: Path) -> bool:
-        return not path.exists() and not path.is_symlink() and not self.registered(path)
+        return not path.exists() and not linked(path) and not self.registered(path)
 
     def registered(self, path: Path) -> dict:
         return next((fields for fields in self.worktrees()
@@ -260,7 +259,7 @@ class Workspace:
 
     def recover(self, data: dict, path: Path) -> None:
         branch, expected = data["branch"], data["allocationHead"]
-        if path != self.location(data) or path.is_symlink():
+        if path != self.location(data) or linked(path):
             raise Blocked(msg("workspace_record_invalid", branch))
         if not path.exists():
             if self.registered(path):
@@ -284,7 +283,7 @@ class Workspace:
 
     def settings(self, path: Path) -> None:
         source, target = self.common.parent / SETTINGS, path / SETTINGS
-        if (not source.is_file() or not target.parent.is_dir() or target.exists() or target.is_symlink()
+        if (not source.is_file() or not target.parent.is_dir() or target.exists() or linked(target)
                 or not git(path, "check-ignore", "--", SETTINGS, optional=True)):
             return
         try:
@@ -501,7 +500,7 @@ class Workspace:
                         data["change"] = opened[0].number if opened else data.get("change", 0)
                         self.save(data)
                         return data
-            if path.exists() or path.is_symlink() or path.resolve() != path:
+            if path.exists() or linked(path) or path.resolve() != path:
                 raise Blocked(msg("workspace_collision", branch, path))
             local = git(self.root, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch, optional=True)
             remote = git(self.root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + branch, optional=True)
@@ -656,7 +655,7 @@ class Workspace:
             if current and current != pull.head_sha and self.attached(path, pull.head, current):
                 self.fast_forward(path, current, pull.head_sha)
             if data.get("phase") == "retiring" and not path.exists():
-                if data.get("head") != pull.head_sha or data.get("merge") != pull.merge_sha or path.is_symlink():
+                if data.get("head") != pull.head_sha or data.get("merge") != pull.merge_sha or linked(path):
                     raise Blocked(msg("workspace_record_invalid", pull.head))
                 git(self.root, "bundle", "verify", data["bundle"])
                 with locked(self.directory / "allocation.lock"):
@@ -685,9 +684,9 @@ class Workspace:
                     raise Blocked(msg("workspace_record_invalid", pull.head))
                 if listed.intersection(relative.parents):
                     continue
-                if getattr(source.lstat(), "st_reparse_tag", 0) == MOUNT_POINT:
+                if linked(source) and source.is_dir() and os.name == "nt":
                     source.rmdir()
-                elif source.is_symlink() or not source.is_dir():
+                elif linked(source) or not source.is_dir():
                     source.unlink()
                 else:
                     shutil.rmtree(source)
