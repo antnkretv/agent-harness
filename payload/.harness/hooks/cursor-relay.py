@@ -23,7 +23,8 @@ def edited(payload: dict) -> str:
 def relayed(payload: dict) -> dict:
     tool = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     command = payload.get("command") or tool.get("command") or ""
-    return {"tool_name": payload.get("tool_name") or "", "tool_input": {"file_path": edited(payload), "command": command}}
+    return {"session_id": payload.get("conversation_id") or payload.get("session_id") or "",
+            "tool_name": payload.get("tool_name") or "", "tool_input": {"file_path": edited(payload), "command": command}}
 
 
 def main() -> int:
@@ -33,7 +34,7 @@ def main() -> int:
     except ValueError:
         loaded = {}
     payload = loaded if isinstance(loaded, dict) else {}
-    done = subprocess.run([sys.executable, str(ROOT / ".harness" / "ah.py"), "hook", hook, *sys.argv[3:]],
+    done = subprocess.run([sys.executable, str(ROOT / ".harness" / "hooks" / "dispatch.py"), hook, *sys.argv[3:]],
                           input=json.dumps(relayed(payload)), capture_output=True, text=True, encoding="utf-8",
                           errors="replace", cwd=ROOT, env={**os.environ, "AGENT_PROJECT_DIR": ROOT.as_posix()})
     said = (done.stderr.strip() + "\n" + done.stdout.strip()).strip()

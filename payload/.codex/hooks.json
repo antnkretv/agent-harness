@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./.harness/hooks/python.cmd .harness/ah.py hook --fetch agent-gate codex prompt",
+            "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py --fetch agent-gate codex prompt",
             "timeout": 900
           }
         ]
@@ -16,12 +16,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-deny codex",
+            "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-deny codex",
             "timeout": 60
           },
           {
             "type": "command",
-            "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-gate codex tool",
+            "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate codex tool",
             "timeout": 60
           }
         ]
@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-gate codex stop",
+            "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate codex stop",
             "timeout": 180
           }
         ]

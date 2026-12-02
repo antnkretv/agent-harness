@@ -353,6 +353,11 @@
       "role": "managed",
       "place": "shell"
     },
+    ".harness/hooks/dispatch.py": {
+      "module": "core",
+      "role": "managed",
+      "place": "shell"
+    },
     ".harness/lib/file_lock.py": {
       "module": "core",
       "role": "managed"

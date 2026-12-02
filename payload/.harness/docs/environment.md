@@ -113,9 +113,9 @@ Bash. Поэтому хук старта дописывает то же окру
 | Cursor Cloud, `agents/cursor` | `install` в [`.cursor/environment.json`](../../.cursor/environment.json) | `start` - [`.cursor/start.sh`](../../.cursor/start.sh); хуки `sessionStart` и `workspaceOpen` в [`.cursor/hooks.json`](../../.cursor/hooks.json) |
 | Codex, `agents/codex` | поле setup script облачного окружения Codex: тот же [сниппет](#setup-script-облачного-окружения) | хука старта сессии нет: слой ставит хук промпта в [`.codex/hooks.json`](../../.codex/hooks.json) |
 
-Каждый хук агента вызывает `.harness/hooks/python.cmd .harness/ah.py hook <хук>`. В сессии
-конвейера загрузчик ставит слой версии lock, если слоя нет или он устарел, и запускает
-установленный хук. Сессии вне конвейера загрузчик отвечает пусто и закрывает ей только чтение
+Каждый хук агента вызывает `.harness/hooks/python.cmd .harness/hooks/dispatch.py <хук>`. В сессии
+конвейера вход хуков ставит слой версии lock загрузчиком, если слоя нет или он устарел, и запускает
+установленный хук. Сессии вне конвейера вход отвечает пусто и закрывает ей только чтение
 `.harness/settings.env` ([установка по lock](harness.md#установка-по-lock)). Старт сессии - хук
 `session-start` с именем агента: он ставит слой в любой сессии, а при сбое установки предупреждает
 и старт не останавливает.

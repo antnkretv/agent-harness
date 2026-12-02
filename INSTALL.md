@@ -526,7 +526,7 @@ REVIEW.md проекта из базы остаются контекстом п�
 - Новая версия комплекта из выпуска - `python3 .harness/ah.py upgrade` в клоне проекта: ветка
   `chore/harness-update-<версия>` в этом же клоне (`git switch -c` от базы), `apply` новой версией, lock и
   черновой PR ([установка по lock](payload/.harness/docs/harness.md#установка-по-lock)).
-  Без выпуска, с ветки или коммита репозитория комплекта, - `python3 .harness/ah.py upgrade --commit develop`.
+  Предвыпуск или отладочная сборка - архивом: `python3 .harness/ah.py upgrade --new-archive <архив>`.
   Из архива новой версии - скилл `harness-sync` этого архива: `init` новой версии с ее новыми вопросами
   владельцу, перенос нужных правок проекта, приемка, PR.
 - Смена модулей и настроек - `python3 .harness/ah.py change` владельца в терминале: все вопросы с
