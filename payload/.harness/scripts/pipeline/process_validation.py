@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tomllib
 from ci_common import HARNESS_BLOCK, ROOT, forge, heading_anchor, get, get_list, msg, process_definitions, platform_messages, workflow_files
+from kit_paths import visible_path
 from manifest import get_record, harness_file, module_paths, rule_records
 from pipeline_state import MERGE_FACTS
 from agent_provider import KINDS
@@ -28,8 +29,8 @@ GITLAB_KEYS = {"default", "include", "stages", "variables", "workflow", "image",
 ROUND_CALL = re.compile(r"\.harness/kit/scripts/review/review-round\.py[ \t]+(prepare|pass|guard)\b(?:[ \t]+([A-Za-z0-9_-]+))?")
 
 PIPELINE_CALL = re.compile(r'^[ \t]+(?:run:[ \t]+|-[ \t]+)?'
-                           r'(?:python3|(?:\./)?\.harness/kit/hooks/python\.cmd|'
-                           r'"\$(?:GITHUB_WORKSPACE|CI_PROJECT_DIR)/\.harness/kit/hooks/python\.cmd")[ \t]+'
+                           r'(?:python3|(?:\./)?\.harness/hooks/python\.cmd|'
+                           r'"\$(?:GITHUB_WORKSPACE|CI_PROJECT_DIR)/\.harness/hooks/python\.cmd")[ \t]+'
                            r"\.harness/kit/scripts/pipeline/pipeline-run\.py[ \t]+(audit|check-ready)\b([^\n]*)", re.M)
 
 DEFER = re.compile(r"review-round\.py[ \t]+pass\b[^\n]*--defer-publish\b")
@@ -83,7 +84,7 @@ def anchors_of(path: str) -> set[str]:
 def absent() -> frozenset[str]:
     try:
         with open(os.path.join(ROOT, ".harness", "state", "lock.json"), encoding="utf-8") as handle:
-            return frozenset(json.load(handle).get("absent", []))
+            return frozenset(visible_path(path) for path in json.load(handle).get("absent", []))
     except (OSError, ValueError):
         return frozenset()
 

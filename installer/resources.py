@@ -148,40 +148,8 @@ class Item:
         self.place = place_of(self.role, self.place)
 
 
-KIT_LINK = ".harness/kit"
-KIT_PLACES = ((".harness/", ""), (".agents/skills/", "skills/"), (".specify/", "specify/"), (".vale/styles/", "vale/styles/"),
-              (".githooks/", "githooks/"))
-LINK_DEPTH = {".agents/skills/": 1, ".specify/memory/": 1, ".specify/": 1, ".vale/styles/": 1}
-
-
-def kit_place(path: str) -> str:
-    return next(folder + path[len(prefix):] for prefix, folder in KIT_PLACES if path.startswith(prefix))
-
-
-def kit_path(path: str) -> str:
-    return f"{KIT_LINK}/{kit_place(path)}"
-
-
-def visible_path(path: str) -> str:
-    return kit_path(path) if any(path.startswith(prefix) for prefix, _ in KIT_PLACES) else path
-
-
-GITHOOKS = ".harness/kit/githooks"
-
-
-def source_of(path: str) -> str:
-    if not path.startswith(KIT_LINK + "/"):
-        return path
-    rest = path[len(KIT_LINK) + 1:]
-    return next((prefix + rest[len(folder):] for prefix, folder in KIT_PLACES if folder and rest.startswith(folder)),
-                ".harness/" + rest)
-
-
-def link_of(path: str) -> str:
-    for prefix, depth in LINK_DEPTH.items():
-        if path.startswith(prefix):
-            return prefix + "/".join(path[len(prefix):].split("/")[:depth])
-    return ""
+def kit_paths():
+    return payload_module("kit_paths", ".harness/lib/kit_paths.py")
 
 
 def place_of(role: str, place: str = "") -> str:
@@ -329,3 +297,9 @@ def runtime_files(root: Path) -> tuple[str, ...]:
     return ("ah.py", "messages.env", CATALOG, "installer/requirements.txt", *(
         path.relative_to(root).as_posix() for path in sorted(package.rglob("*.py"))
         if "__pycache__" not in path.parts))
+
+
+_KIT_PATHS = kit_paths()
+KIT_LINK, KIT_PLACES, GITHOOKS = _KIT_PATHS.KIT_LINK, _KIT_PATHS.KIT_PLACES, _KIT_PATHS.GITHOOKS
+kit_place, kit_path, link_of = _KIT_PATHS.kit_place, _KIT_PATHS.kit_path, _KIT_PATHS.link_of
+visible_path, source_of = _KIT_PATHS.visible_path, _KIT_PATHS.source_of

@@ -150,10 +150,15 @@ def seen_at(path: str) -> str:
 def relinked(items: list) -> list:
     placed = {item.path for item in items}
     folders = {folder for path in placed for folder in prefixes(path)[:-1]}
+    shared = {folder for path in placed if link_of(path) for folder in prefixes(path)[:-1]}
 
     def visible(path: str) -> str:
-        if (path in placed or path in folders) and not link_of(path) and path != ".harness" and "/" in path:
+        if link_of(path) or path == ".harness" or path in shared:
+            return path
+        if path in placed:
             return kit_path(path)
+        if path in folders:
+            return kit_path(path + "/").rstrip("/")
         return path
 
     fresh = []
