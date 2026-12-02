@@ -20,7 +20,6 @@ from .catalog import (
     validate,
 )
 from .documents import json_text
-from .lock_install import record_path, recorded
 from .questions import (
     MISSING,
     PACKED,
@@ -48,6 +47,7 @@ from .resources import (
     CONFIG,
     DOCS,
     DOCS_KEYS,
+    RETIRED_DOCS,
     GIT_PREFIX,
     HERE,
     IDENTITY,
@@ -65,9 +65,7 @@ from .resources import (
     SIDES,
     STACKS_WITH_ADAPTER,
     app_roles,
-    SKILLS,
     git,
-    kit_root,
     load_json,
     msg,
     sha256,
@@ -475,30 +473,12 @@ def agent_entries(s: Session) -> dict:
             for key, meta in s.catalog["agents"].items()}
 
 
-def handed_skills(root: Path | None) -> list[str]:
-    if root is None:
-        return []
-    placed = recorded(record_path(root)) if (root / ".git").exists() else []
-    try:
-        named = json.loads((root / PROJECT).read_text(encoding="utf-8")).get("docs", {}).get("vendoredSkills", [])
-    except (OSError, ValueError, AttributeError):
-        named = []
-    named = named if isinstance(named, list) else []
-    released = json.loads((kit_root() / "kit.json").read_text(encoding="utf-8")).get("released", [])
-    return [entry.split("/")[2] for entry in released if entry.startswith(SKILLS + "/") and entry.endswith("/")
-            and (root / entry).is_dir() and (entry.split("/")[2] in named or any(
-                path.startswith(entry) and (root / path).is_file() for path in placed))]
-
-
 def docs_entries(s: Session, modules: dict) -> dict:
-    docs = {**json.loads(json.dumps(DOCS)), **s.value("docs", object_parser, {}, decision=False)}
+    docs = {**json.loads(json.dumps(DOCS)), **{key: value for key, value in s.value("docs", object_parser, {}, decision=False).items()
+                                                if key not in RETIRED_DOCS}}
     for key in DOCS_KEYS:
         current = docs.get(key, [])
         docs[key] = s.value(f"docs.{key}", docs_list, list(current) if isinstance(current, list) else [], decision=False)
-    handed = [name for name in handed_skills(s.root) if name not in docs["vendoredSkills"]]
-    if handed:
-        docs["vendoredSkills"] += handed
-        s.pick("docs.vendoredSkills", docs["vendoredSkills"])
     return docs
 
 
@@ -590,7 +570,8 @@ def answers_from(project: dict, catalog: dict) -> dict:
                   if isinstance(project.get("agents"), dict) and key in project["agents"]})
     docs = project.get("docs") if isinstance(project.get("docs"), dict) else {}
     found.update({f"docs.{key}": docs[key] for key in DOCS_KEYS if key in docs})
-    if changed := {key: value for key, value in docs.items() if key not in DOCS_KEYS and DOCS.get(key) != value}:
+    if changed := {key: value for key, value in docs.items()
+                   if key not in DOCS_KEYS + RETIRED_DOCS and DOCS.get(key) != value}:
         found["docs"] = changed
     found.update({key: project[key] for key in OWN_SECTIONS if isinstance(project.get(key), dict) and project[key]})
     for name, spec in catalog["modules"].items():

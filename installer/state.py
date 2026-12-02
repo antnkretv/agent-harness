@@ -27,8 +27,6 @@ from .resources import (
     tracks_modes,
 )
 
-SKILLS_DIR = ".agents/skills"
-SKILL_PATH = re.compile(r"\.agents/skills/([^/]+)/")
 
 
 def version_tuple(text: str) -> tuple[int, ...]:
@@ -65,18 +63,6 @@ class Installer:
             elif not self.keep_servers(path, entry):
                 self.retire(path, entry)
         return files
-
-    def refuse_taken_skills(self, planned: list[Item], owned: set[str]) -> None:
-        shipped: dict[str, set[str]] = {}
-        for item in planned:
-            if skill := SKILL_PATH.match(item.path):
-                shipped.setdefault(skill.group(1), set()).add(item.path)
-        for name, files in sorted(shipped.items()):
-            folder = self.root / SKILLS_DIR / name
-            if not folder.is_dir() or any(path.startswith(f"{SKILLS_DIR}/{name}/") for path in owned):
-                continue
-            if any(path.relative_to(self.root).as_posix() not in files for path in folder.rglob("*") if path.is_file()):
-                raise Refusal(msg("apply_skill_taken", name, f"{SKILLS_DIR}/{name}/"))
 
     def write(self, path: str, data: bytes, executable: bool) -> None:
         if self.dry_run:

@@ -110,7 +110,6 @@ def _apply(args: argparse.Namespace, root: Path) -> int:
     placed = set(recorded(record_path(root)))
     installer = Installer(root, True)
     installer.placed = placed
-    installer.refuse_taken_skills(planned, set(lock.get("files", {})) | placed)
     files = installer.shell(planned, lock, released)
     if not args.dry_run:
         installer = Installer(root, False)

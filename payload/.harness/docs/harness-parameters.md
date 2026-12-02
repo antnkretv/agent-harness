@@ -96,14 +96,13 @@ C# - .NET SDK проекта.
 | `docs.typedPrefixes` | `docs/` | технические документы, которые объявляют тип Diataxis строкой под заголовком H1; ADR, `README.md`, имя с датой на конце, `historicalPrefixes` и машинный текст не проверяются ([`documentation.md`](../../.agents/rules/documentation.md#тип-документа)) |
 | `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../.agents/rules/documentation.md#живой-документ-и-снимок) |
 | `docs.generatedSegments`, `docs.generatedPrefixes` | `node_modules`, `bin`, `obj`, `dist`, миграции | сгенерированное: гейты автора его не разбирают |
-| `docs.vendoredSkills` | нет | подключенные поставки скиллов, тело которых правится обновлением; каталоги скиллов, которые комплект передал проекту, обновление вписывает само |
 | `docs.payloadPrefixes` | нет | деревья поставки для других репозиториев: их проверяют гейты того дерева, а не этого |
 | `docs.checks` | нет | проверки документов, которые проект включает в гейте `docs-structure`: `index` - достижимость из `docs.index`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа |
 | `docs.comments` | нет | правила гейта `comment-layer`: пределы `plain` и `doc` (`lines`, `words`, `chars`), `density` (`max`, `floor`), `constantFloor`, шаблоны `history`, `failure`, `moodGuard` и `traceability`. Ключи задаются вместе: неполный набор, в том числе без поля `plain`, `doc` или `density`, - отказ с именами недостающих; без ключа гейт пишет "не настроено" ([стандарт комментариев](../../.agents/rules/code-comments.md#8-порог-объема)) |
 
 Настройка спрашивает `generatedSegments`, `generatedPrefixes`, `machineTextPrefixes`,
-`liveDocPrefixes`, `historicalPrefixes` и `vendoredSkills` вопросами `docs.<ключ>` со значением по
-умолчанию из комплекта или прежнего ответа. Остальные ключи задает ответ `docs` - объект JSON.
+`liveDocPrefixes` и `historicalPrefixes` вопросами `docs.<ключ>` со значением по умолчанию из комплекта
+или прежнего ответа. Остальные ключи задает ответ `docs` - объект JSON.
 
 ## Настройки окружения
 

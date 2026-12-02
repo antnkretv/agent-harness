@@ -595,9 +595,9 @@ DOCS = {"index": "docs/README.md", "instructionRoots": [""],
                                 ".harness/hooks/", ".harness/prompts/", ".harness/review/"],
         "liveDocPrefixes": ["docs/features/"], "typedPrefixes": ["docs/"],
         "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
-        "historicalPrefixes": [], "generatedPrefixes": [], "vendoredSkills": [], "comments": {}, "checks": []}
-DOCS_KEYS = ("generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes",
-             "vendoredSkills")
+        "historicalPrefixes": [], "generatedPrefixes": [], "comments": {}, "checks": []}
+DOCS_KEYS = ("generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes")
+RETIRED_DOCS = ("vendoredSkills",)
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:
