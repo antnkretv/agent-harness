@@ -312,8 +312,15 @@ class Smoke:
         self.check(msg("smoke_no_installer"), not any((self.repo / path).exists() for path in INSTALLER_PATHS))
         self.commit("chore: установка комплекта")
         self.installed_head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
-        unset = kit_msg("verify_entries_unset", "\0", "\0").split("\0")[1] if self.adapters else ""
-        return self.expect(msg("smoke_verify"), self.harness("verify"), reason=unset)
+        if self.adapters:
+            saved = self.read(PROJECT)
+            bare = json.loads(saved)
+            bare["apps"][0]["entries"].pop("test")
+            self.write_json(PROJECT, bare)
+            self.expect(msg("smoke_entries_unset"), self.harness("verify", "--no-gates"), 1,
+                        reason=kit_msg("verify_entries_unset", bare["apps"][0]["id"], "test"))
+            self.write(PROJECT, saved)
+        return self.expect(msg("smoke_verify"), self.harness("verify"))
 
     def isolated(self, kit: dict) -> None:
         """Установленное дерево не знает каталога комплекта на машине сборки и следов проектов."""
@@ -324,8 +331,7 @@ class Smoke:
     def gates(self) -> None:
         self.expect(msg("smoke_apply_again"), self.apply())
         self.check(msg("smoke_idempotent"), self.clean())
-        self.expect(msg("smoke_check_all"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base],
-                    reason="NONE" if self.adapters else "")
+        self.expect(msg("smoke_check_all"), [sys.executable, ".harness/scripts/check/check-all.py", "--base", self.base])
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/scripts/check/check-docs.py", "--anchors", "--kit-files"])
         self.prose_registries()
         self.write("vendor/src/.gitignore", "Lib\n")
@@ -1300,7 +1306,9 @@ class Smoke:
         lock["kit"].pop("commit", None)
         (clone / LOCK).write_text(json_text(lock), encoding="utf-8", newline="\n")
         done = run(self.agent_hook("cursor", clone), clone)
-        self.check(msg("smoke_hook_refused"), done.returncode == 2 and "ah.py install" in done.stderr and not done.stdout.strip())
+        answer = json.loads(done.stdout) if done.stdout.strip().startswith("{") else {}
+        self.check(msg("smoke_hook_refused"), done.returncode == 0 and answer.get("permission") == "deny"
+                   and "ah.py install" in answer.get("user_message", "") and answer.get("agent_message") == answer["user_message"])
         self.parallel()
 
     def parallel(self) -> None:

@@ -443,6 +443,8 @@ def remediation(root: Path, project: dict) -> list[str]:
         lines += [msg("remediation_gitlab_workflow", path, gitlab_workflow.KIT_FILE,
                       "".join("\n      " + line for rule in rules for line in rule.splitlines()))
                   for path, rules in gitlab_workflow.missing(str(root))]
+    lines += [msg("verify_entries_unset", app.get("id"), ", ".join(unset)) for app in project.get("apps", [])
+              if isinstance(app, dict) and (unset := layer_manifest()["unset_roles"](app))]
     released = json.loads((kit_root() / "kit.json").read_text(encoding="utf-8")).get("released", [])
     for app in project.get("apps", []) if "stack/node" in enabled(project) else []:
         if app.get("stack") != "node":

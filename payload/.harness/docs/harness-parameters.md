@@ -59,8 +59,8 @@
 
 `check-all.py` передает каждой точке входа базу сравнения в `HARNESS_BASE`, как и `check`. Роль,
 команда которой входит звеном `&&` в `check` и идет в каталоге приложения, уже выполнена командой
-`check` и второй раз не запускается. Пустая роль - норма: `verify` и `check-all.py` пишут о ней
-"не настроено", а не "прошло". Настройка предлагает точки входа по `scripts` в `package.json`
+`check` и второй раз не запускается. Пустая роль, кроме `architecture` с `architectureWaiver`, - отказ
+`verify` и строка отчета `apply`; `check-all.py` пишет о ней "не настроено", а не "прошло". Настройка предлагает точки входа по `scripts` в `package.json`
 приложения (`format:check`, `lint`, `typecheck`, `lint:architecture`, `test` или `test:unit`) и по решению .NET
 (`analyze` - сборка, `test` - тесты), а `configs` - по файлам `Directory.Build.*`, `.editorconfig`,
 `.vale.ini` и `eslint.config.*` в каталоге приложения и над ним. `verify` проверяет, что рабочий

@@ -141,8 +141,7 @@ def picked(title: str, rule: str, form: str, given: str, chosen: set[str]) -> li
         problems.append(msg("template_form_pick_some", title))
     if tail:
         problems += [msg("template_form_check", title, UNMET, want.splitlines()[0])
-                     for index, (want, needed) in enumerate(wanted)
-                     if (needed or index in kept) and index not in answered]
+                     for index, (want, _) in enumerate(wanted) if index in kept and index not in answered]
     return problems
 
 
