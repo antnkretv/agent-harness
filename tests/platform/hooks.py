@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import contextlib
 from datetime import datetime, timezone
 import importlib.util
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -635,6 +639,159 @@ def check_hook_faults() -> None:
             fail(f"forge text hook must refuse when its check fails: exit={code}, {stdout!r} {stderr!r}")
 
 
+class Proxy:
+    """Модуль загрузчика с подмененными атрибутами: ветки Windows проверяются на любой машине."""
+
+    def __init__(self, real, **changed):
+        self.real, self.changed = real, changed
+
+    def __getattr__(self, name: str):
+        return self.changed[name] if name in self.changed else getattr(self.real, name)
+
+
+def load_loader(root: Path):
+    spec = importlib.util.spec_from_file_location("harness_loader_probe", ROOT / ".harness" / "ah.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.ROOT, module.HOOKS, module.CACHE = root, root / ".harness" / "hooks", root / "cache"
+    (root / ".harness" / "hooks").mkdir(parents=True, exist_ok=True)
+    (root / ".harness" / "hooks" / "probe.py").write_text("", encoding="utf-8")
+    (root / ".harness" / "state").mkdir(parents=True, exist_ok=True)
+    return module
+
+
+def loader_call(module, *args: str) -> tuple[object, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = module.main(list(args))
+        except SystemExit as stop:
+            code = stop.code
+    return code, out.getvalue(), err.getvalue()
+
+
+def expect_refusal(module, reason: str, where: str, *fetch: str) -> None:
+    """Отказ хука: Cursor получает JSON deny с причиной, Claude Code - текст и код 2, команда - строку без трассировки."""
+    code, stdout, _ = loader_call(module, "hook", *fetch, "probe", "cursor", "tool")
+    answer = json.loads(stdout) if stdout.startswith("{") else {}
+    if code != 0 or answer.get("permission") != "deny" or reason not in answer.get("user_message", ""):
+        fail(f"loader must refuse Cursor with JSON on {where}: {code!r} {stdout!r}")
+    code, stdout, stderr = loader_call(module, "hook", *fetch, "probe", "claude")
+    if code != 2 or stdout or reason not in stderr or "Traceback" in stderr:
+        fail(f"loader must refuse Claude Code with text on {where}: {code!r} {stdout!r} {stderr!r}")
+    code, _, _ = loader_call(module, "install")
+    if not isinstance(code, str) or reason not in code:
+        fail(f"loader command must stop with the reason on {where}: {code!r}")
+
+
+def kit_home(module, root: Path) -> str:
+    """Версия в кеше с верным отпечатком: загрузчик берет ее без сети."""
+    (root / "kit").mkdir(exist_ok=True)
+    (root / "kit" / "ah.py").write_text("", encoding="utf-8")
+    tree = module.tree_digest([("ah.py", b"")])
+    shutil.copytree(root / "kit", module.CACHE / tree, dirs_exist_ok=True)
+    lock = {"kit": {"name": "agent-harness", "version": "0", "tree": tree}}
+    (root / ".harness" / "state" / "lock.json").write_text(json.dumps(lock), encoding="utf-8")
+    return tree
+
+
+def check_loader() -> None:
+    """Загрузчик: нечитаемый lock, сбой git и junction - отказ с причиной; junction меняется под замком; без
+    фильтра tarfile архив не распаковывается."""
+    if not (ROOT / ".harness" / "ah.py").is_file():
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+        root = Path(work).resolve()
+        module = load_loader(root)
+        lock = root / ".harness" / "state" / "lock.json"
+        for raw, key in ((b"\xef\xbb\xbf{}", "lock_bom"), (b"{", "lock_broken"), (b'{"kit": 1}', "lock_kit"),
+                         (b"[]", "lock_kit")):
+            lock.write_bytes(raw)
+            expect_refusal(module, module.MSG_lock_bom if key == "lock_bom" else module.MSG_lock_kit if key == "lock_kit"
+                           else ".harness/state/lock.json - не JSON", key)
+        lock.write_text(json.dumps({"kit": {"name": "agent-harness"}}), encoding="utf-8")
+        if module.hook_ready("probe", False) != module.HOOKS / "probe.py":
+            fail("loader must run a hook on the placed layer when lock has no kit.tree")
+
+        lock.write_text(json.dumps({"kit": {"name": "agent-harness", "tree": "0" * 64, "commit": "0" * 40,
+                                            "repository": (root / "missing").as_uri()}}), encoding="utf-8")
+
+        def no_git(command, *args, **kwargs):
+            if command[0] == "git":
+                raise FileNotFoundError(2, "No such file or directory", "git")
+            return subprocess.run(command, *args, **kwargs)
+
+        module.subprocess = Proxy(subprocess, run=no_git)
+        expect_refusal(module, module.MSG_no_git, "missing git", "--fetch")
+        tree = kit_home(module, root)
+        record = {"kit": tree}
+        (root / "repo" / "harness").mkdir(parents=True)
+        (root / "repo" / "harness" / "installed.json").write_text(json.dumps(record), encoding="utf-8")
+        (root / ".git").write_text(f"gitdir: {root / 'repo'}\n", encoding="utf-8")
+        if module.placed_tree() != tree:
+            fail("loader must find the installed record through a .git file without git")
+        (root / ".git").unlink()
+        (root / "repo").rename(root / ".git")
+        if module.placed_tree() != tree or module.hook_ready("probe", False) != module.HOOKS / "probe.py":
+            fail("hook fast path must read the installed record without git")
+        shutil.rmtree(root / ".git")
+
+        def no_junction(command, *args, **kwargs):
+            if command[0] == "git":
+                return subprocess.CompletedProcess(command, 0, "", "")
+            return subprocess.CompletedProcess(command, 1, "", "probe-access-denied")
+
+        module.subprocess, module.os = Proxy(subprocess, run=no_junction), Proxy(os, name="nt")
+        expect_refusal(module, "probe-access-denied", "failed junction")
+
+        link, old = root / ".harness" / "kit", root / "old"
+        old.mkdir()
+        link.symlink_to(old, target_is_directory=True)
+
+        def mklink(command, *args, **kwargs):
+            time.sleep(0.02)
+            target = Path(command[4])
+            if os.path.lexists(target):
+                return subprocess.CompletedProcess(command, 1, "", "exists")
+            target.symlink_to(command[5], target_is_directory=True)
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        module.subprocess = Proxy(subprocess, run=mklink)
+        faults: list[object] = []
+
+        def relink() -> None:
+            try:
+                module.prepared(None, False)
+            except (SystemExit, Exception) as error:
+                faults.append(error)
+
+        threads = [threading.Thread(target=relink) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        if faults or os.path.realpath(link) != os.path.realpath(module.CACHE / tree) \
+                or (module.CACHE / ".link.lock").exists():
+            fail(f"parallel loaders must replace the Windows junction one at a time: {faults!r}")
+
+        archive = root / "kit.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            tar.add(root / "kit", arcname="kit")
+        module.subprocess, module.os = subprocess, os
+        if not (module.unpacked(archive, root / "unpacked", tree) / "ah.py").is_file():
+            fail("loader must unpack an archive with the data filter")
+        guard = tarfile.data_filter
+        del tarfile.data_filter
+        try:
+            module.unpacked(archive, root / "refused", tree)
+            fail("loader must refuse to unpack without the tarfile data filter")
+        except SystemExit as stop:
+            if "3.11.4" not in str(stop.code) or (root / "refused").exists():
+                fail(f"loader must name the Python version it needs: {stop.code!r}")
+        finally:
+            tarfile.data_filter = guard
+
+
 def check_session_start() -> None:
     """Подготовка удаленной сессии: успех отдает одну строку, отказ шага - вывод этого шага, а не всех."""
     bash = find_shell()
@@ -777,6 +934,7 @@ def main() -> int:
         check_kit_branch()
         check_session_gate()
         check_hook_faults()
+        check_loader()
         check_session_start()
         check_session_env()
         check_shell_adapters()
