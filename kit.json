@@ -4,7 +4,7 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "repository": "https://github.com/antnkretv/agent-harness",
   "released": [
     ".vale/styles/config/views/CSharpMessages.yml",
@@ -508,11 +508,6 @@
       "place": "shell"
     },
     ".config/eslint-boundaries.js": {
-      "module": "stack/node",
-      "role": "managed",
-      "place": "shell"
-    },
-    ".config/messages.mjs": {
       "module": "stack/node",
       "role": "managed",
       "place": "shell"
@@ -2073,10 +2068,6 @@
       "role": "managed"
     },
     ".vale/styles/HumanizedText/GenericError.yml": {
-      "module": "prose/vale",
-      "role": "managed"
-    },
-    ".vale/styles/HumanizedText/LockTerm.yml": {
       "module": "prose/vale",
       "role": "managed"
     },
