@@ -277,8 +277,8 @@ class Smoke:
         run(["git", "update-ref", "refs/remotes/origin/develop", self.base], self.repo)
 
     def install(self) -> bool:
-        """Первый ah init ставит комплект рядом с чужим файлом в каталоге скилла комплекта: скиллы проекта комплект
-        не проверяет и не трогает. Отказ apply на испорченном манифесте ничего не пишет."""
+        """Первый ah init ставит комплект рядом с чужим файлом в каталоге скилла комплекта и оставляет его на месте.
+        Отказ apply на испорченном манифесте ничего не пишет."""
         self.bootstrap()
         self.write(TEAM_NOTES, "# smoke-team-skill\n")
         self.seed(dict(pair.split("=", 1) for pair in self.answers()))

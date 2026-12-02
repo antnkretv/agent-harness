@@ -388,7 +388,7 @@ def declared_type(path: str) -> str | None:
 def check_types(files: list[str]) -> list[str]:
     problems = []
     for path in files:
-        if not path.endswith(".md") or not path.startswith(TYPED_PREFIXES):
+        if not path.endswith(".md") or not path.startswith(TYPED_PREFIXES) or skill_path(path):
             continue
         declared = declared_type(path)
         if declared is None:

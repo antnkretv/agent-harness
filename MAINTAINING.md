@@ -234,6 +234,51 @@ payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без sm
 Скиллы под конкретный стек и инструменты (Aspire, Grafana, документация .NET, draw.io) комплект не
 ставит: команда подключает их сама поставкой в `.agents/skills/<имя>/`.
 
+Smoke со сторонами и адаптерами нужны Vale, ShellCheck, gitleaks и SDK .NET по `global.json` фикстуры.
+Их ставит `tools/smoke-tools.sh`: в CI его зовет шаг `Smoke tools` проверки и выпуска, в удаленной сессии
+Claude Code в этом репозитории - SessionStart hook `.claude/hooks/session-start.sh`. Локальная сессия,
+другой агент и машина разработчика ставят их той же командой: `eval "$(bash tools/smoke-tools.sh)"`.
+gitleaks скрипт ставит, только когда Docker недоступен: с Docker скан секретов идет через образ, как у
+установленного проекта GitHub, и smoke проверяет этот путь. Хосты, с которых скрипты ставят
+инструменты, называет [список разрешенных хостов окружения](payload/.harness/docs/environment.md#setup-script-и-хук-старта-в-claude-code-web).
+
+Правка промпта ревью, шаблона текста или правила публикуемого текста в `payload` сверяется пробами
+промптов: обе версии, до и после правки, собирают свой комплект своим `kit.py`, ставят его в пустой
+пробный проект без стека и гоняют на нем одну задачу фикстуры. Пробы ревью и описания изменения зовут
+модель и стоят денег, поэтому `kit.py check` их не запускает; `--self-test` проверяет оценки и фикстуру
+без модели. Проект в пробах не нужен: промпты исполняются в установленном слое, его дает пробный проект.
+
+```bash
+python3 tests/prompt-probes/run.py --self-test
+python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
+```
+
+Фикстура `tests/prompt-probes/fixtures/change.diff` правит файлы ядра установленного слоя: когда payload
+меняет их так, что дифф не ложится, самопроверка это называет, и фикстура обновляется по payload.
+
+Проект ставит собранный архив тем же установщиком: `apply --archive` закрепляет `kit.tree` архива в `lock.json`
+и ставит архив загрузчиком `.harness/ah.py`, а тот кладет архив в кеш версий и ставит версию lock
+командой `install`. Выпущенную версию проект ставит командой `ah upgrade`. Сборка между выпусками для
+проверки в проекте ставится так:
+
+```bash
+payload/.harness/hooks/python.cmd tools/kit.py build --out <каталог>
+tar -xzf <каталог>/agent-harness-<версия>.tar.gz -C <каталог>
+<каталог>/agent-harness-<версия>/payload/.harness/hooks/python.cmd <каталог>/agent-harness-<версия>/ah.py apply --target <проект> --archive <каталог>/agent-harness-<версия>.tar.gz
+```
+
+В PowerShell эти команды вызываются через `payload/.harness/hooks/python.ps1`. Smoke идет на Linux и
+macOS: вопросы установщика он ведет через псевдотерминал модуля `pty`, которого на Windows нет. На Windows
+проверка - `kit.py check --no-smoke`, а smoke - в CI.
+
+Архив собирает workflow проверки комплекта `.github/workflows/check.yml` и выкладывает его артефактом
+прогона `agent-harness`: архив PR скачивается со страницы прогона.
+
+Полный и сокращенный архивы берут права файлов из `kit.json: files[].executable`, а не из
+прав рабочей машины. Для одинаковых файлов tar совпадает побайтно на Windows и Linux.
+SHA-256 сжатого gzip также зависит от реализации компрессора; выпуск публикует архив вместе
+с его фактической контрольной суммой.
+
 ## Выпуск
 
 Работа идет от `develop`: ветка задачи, PR в `develop`, ревью и squash merge.
@@ -622,8 +667,6 @@ payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без sm
   который следует `.editorconfig` проекта, а гейт формата этого вывода требует. Концы строк держат
   `.editorconfig` и форматтер, хук проверяет пробелы. Граница: CR в файле, который форматтер стека не
   охватывает (YAML, Markdown, JSON), хук не отклоняет и в проекте с политикой LF.
-- `git diff --check` пропускает `.agents/skills/`: пробел перед табуляцией в примере кода чужой поставки
-  остановил бы push, в том числе push `ah upgrade`, который впервые коммитит каталоги, переданные проекту.
 - Остальной состав хука - [слой платформы](payload/.harness/README.md#слой-платформы); hook не
   ставит зависимости и не обращается к сети.
 
