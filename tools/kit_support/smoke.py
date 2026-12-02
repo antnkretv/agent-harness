@@ -348,6 +348,7 @@ class Smoke:
         self.restore()
         self.change_gates()
         self.kit_weakening()
+        self.integrity_rename()
 
     def prose_registries(self) -> None:
         """Vale читает только реестры текста: длинное тире и буква "е" с точками в messages.env отклоняются, тот же
@@ -412,6 +413,24 @@ class Smoke:
         self.write(".editorconfig", text[:stop] + "dotnet_diagnostic.CA1000.severity = none\n" + text[stop:])
         self.expect(msg("smoke_kit_weakening"), [sys.executable, ".harness/scripts/check/check-diagnostic-integrity.py",
                                                  "--base", self.installed_head], -1, reason="CA1000")
+        self.restore()
+
+    def integrity_rename(self) -> None:
+        """Исключение под новым именем правила с тем же уровнем и охватом - переименование, а не ослабление."""
+        gate = [sys.executable, ".harness/scripts/check/check-diagnostic-integrity.py", "--base", "HEAD"]
+        eslint = ('export default [\n  { plugins: { "bee-ui": ui }, rules: { "bee-ui/no-raw": "error" } },\n'
+                  '  { files: ["src/legacy/**/*.ts"], rules: { "bee-ui/no-raw": "off" } },\n];\n')
+        editorconfig = self.read(".editorconfig")
+        analyzer = editorconfig.replace("# project:end", "[*.cs]\ndotnet_diagnostic.BEE0001.severity = none\n# project:end")
+        self.write("eslint.config.js", eslint)
+        self.write(".editorconfig", analyzer)
+        self.commit("chore: исключения правил проекта")
+        self.write("eslint.config.js", eslint.replace("bee-ui", "ui"))
+        self.write(".editorconfig", analyzer.replace("BEE0001", "UI0001"))
+        self.expect(msg("smoke_integrity_rename"), gate)
+        self.write("eslint.config.js", eslint.replace("bee-ui", "ui").replace("src/legacy/**/*.ts", "src/**/*.ts"))
+        self.expect(msg("smoke_integrity_rename_wider"), gate, -1, reason="ui/no-raw")
+        run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
         self.restore()
 
     def preservation(self) -> None:
