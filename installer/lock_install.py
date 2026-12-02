@@ -222,7 +222,8 @@ def retired(root: Path, paths, keep: set[str]) -> list[str]:
     gone = []
     for path in sorted(paths):
         target = root / path
-        if path in keep or path.startswith(KIT_LINK + "/") or not (target.is_file() or linked(target)):
+        if path in keep or path.startswith(KIT_LINK + "/") or not (target.is_file() or linked(target)) \
+                or any(linked(root / folder) for folder in prefixes(path)[:-1]):
             continue
         if linked(target) or target.is_file():
             target.unlink()
@@ -262,7 +263,7 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
             (root / link).unlink()
         make_link(root / link, target)
         installer.report.append((link, msg("state_updated")))
-    files = {kit_path(item.path): sha256(item.content) for item in items}
+    files = {seen_at(item.path): sha256(item.content) for item in items}
     text = json_text({"kit": read_lock(root).get("kit", {}).get("tree", ""), "build": build.name,
                       "files": dict(sorted(files.items())), "links": {link: kit_path(link) for link in links}})
     if previous.get("build") != build.name:

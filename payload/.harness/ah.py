@@ -75,6 +75,7 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
             sys.exit(msg("shape", archive))
         if not genuine(tops[0], tree):
             sys.exit(msg("built", archive, tree))
+        (home.parent / "kit.tree").write_text(tree, encoding="utf-8")
         try:
             os.replace(tops[0], home)
         except OSError:
@@ -130,7 +131,12 @@ def locked() -> dict:
 
 
 def home_of(kit: dict) -> Path:
-    return CACHE / f"{kit.get('name') or 'agent-harness'}-{kit['version']}" / "kit"
+    base = CACHE / f"{kit.get('name') or 'agent-harness'}-{kit['version']}"
+    try:
+        other = (base / "kit.tree").read_text(encoding="utf-8").strip() not in ("", kit.get("tree") or "")
+    except OSError:
+        other = False
+    return (base.with_name(f"{base.name}-{kit['tree'][:12]}") if other and kit.get("tree") else base) / "kit"
 
 
 def prepared(archive: "Path | None", network: bool = True) -> Path:

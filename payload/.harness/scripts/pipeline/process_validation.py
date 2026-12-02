@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tomllib
 from ci_common import HARNESS_BLOCK, ROOT, forge, heading_anchor, get, get_list, msg, process_definitions, platform_messages, workflow_files
-from manifest import get_record, module_paths, rule_records
+from manifest import get_record, harness_file, module_paths, rule_records
 from pipeline_state import MERGE_FACTS
 from agent_provider import KINDS
 from process_config import METHODOLOGY, RUNNER_KINDS, agent_prompts, fallback, passes, phrase, phrases, pass_values, process_entries, prompt_text, tools
@@ -294,10 +294,10 @@ def check_fact_copies(problems: list[str]) -> None:
     compiled: dict[tuple[str, object], re.Pattern[str] | None] = {}
     marks = frozenset(mark.lower() for mark in platform_messages.msg("pipeline_step_marks").split(";"))
     try:
-        with open(os.path.join(ROOT, ".harness", METHODOLOGY), encoding="utf-8") as handle:
+        with open(harness_file(METHODOLOGY), encoding="utf-8") as handle:
             methodology = json.load(handle)
         declared = process_definitions(methodology["processes"])
-        with open(os.path.join(ROOT, ".harness", PIPELINES), encoding="utf-8") as handle:
+        with open(harness_file(PIPELINES), encoding="utf-8") as handle:
             compositions = json.load(handle)
         facts = process_facts(declared, compositions)
         manifest_path = os.path.join(ROOT, ".harness", "project/manifest.json")
@@ -584,7 +584,7 @@ def check_contract(problems: list[str]) -> None:
     documents = {}
     for name in (PIPELINES, METHODOLOGY, "project/manifest.json"):
         try:
-            with open(os.path.join(ROOT, ".harness", name), encoding="utf-8") as handle:
+            with open(harness_file(name), encoding="utf-8") as handle:
                 document = json.load(handle)
             if not isinstance(document, dict) or not document:
                 raise ValueError(name)

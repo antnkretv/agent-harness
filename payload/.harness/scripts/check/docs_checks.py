@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import agent_links  # noqa: E402
 from ci_common import (  # noqa: E402
+    KIT_LINK,
     LIVE_DOC_PREFIXES,
     MACHINE_TEXT_PREFIXES,
     ROOT,
@@ -58,7 +59,7 @@ SECRET_PATTERNS = (
 
 INSTRUCTION_NAMES = ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
 CENTRAL_INSTRUCTION_NAMES = ("AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
-KIT_INSTRUCTIONS = tuple(".harness/" + name for name in CENTRAL_INSTRUCTION_NAMES)
+KIT_INSTRUCTIONS = tuple(".harness/kit/" + name for name in CENTRAL_INSTRUCTION_NAMES)
 INSTRUCTION_ROOTS = tuple(get_list("docs.instructionRoots", ("",)))
 
 LIMITS_ROOT = {
@@ -155,11 +156,13 @@ def resolved_links(path: str) -> list[tuple[str, str, str]]:
 
 def ignored(paths: set[str]) -> set[str]:
     inside = sorted(path for path in paths if path != ".." and not path.startswith("../"))
+    kit = {path for path in inside if path.rstrip("/") == KIT_LINK or path.startswith(KIT_LINK + "/")}
+    inside = [path for path in inside if path not in kit]
     if not inside:
-        return set()
+        return kit
     done = subprocess.run(["git", "check-ignore", "--stdin", "-z"], cwd=ROOT, input="\0".join(inside) + "\0",
                           capture_output=True, text=True, encoding="utf-8")
-    return set(filter(None, done.stdout.split("\0"))) if done.returncode in (0, 1) else set()
+    return kit | (set(filter(None, done.stdout.split("\0"))) if done.returncode in (0, 1) else set())
 
 
 def check_links(files: list[str]) -> list[str]:
