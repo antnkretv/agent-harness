@@ -14,7 +14,7 @@ from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, CONFIG, GUIDES, LOCK, METHODOLOGY, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
-from installer.resources import kit_path, payload_module, source_of, unpack
+from installer.resources import GITHOOKS, kit_path, payload_module, source_of, unpack
 from installer.lock_install import archive_build, git_file, loader
 from installer.verify import run_gate
 
@@ -633,7 +633,7 @@ class Smoke:
         run(["git", "config", "--unset", "core.hooksPath"], self.repo)
         self.expect(msg("smoke_install_hooks"), [sys.executable, str(self.repo / LOADER), "install"])
         self.check(msg("smoke_install_hooks_path"),
-                   run(["git", "config", "--get", "core.hooksPath"], self.repo).stdout.strip() == ".githooks")
+                   run(["git", "config", "--get", "core.hooksPath"], self.repo).stdout.strip() == GITHOOKS)
         # На Windows chmod бит не снимает, и сценарий там ничего не проверил бы.
         if POSIX_MODES:
             hook = ".harness/kit/githooks/pre-push"
@@ -822,7 +822,7 @@ class Smoke:
         self.upgrade(msg("smoke_update"), newer)
         self.check(msg("smoke_update_kit_version"), self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
         changed = run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
-        self.check(msg("smoke_update_lock_only"), [line[3:] for line in changed] == [LOCK])
+        self.check(msg("smoke_update_lock_only"), [line[3:] for line in changed] == [LOCK]) or print(changed)
         self.commit(f"chore: установка комплекта {version}")
         self.expect(msg("smoke_apply_again"), self.apply(newer))
         self.check(msg("smoke_idempotent"), self.clean())

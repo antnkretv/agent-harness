@@ -752,7 +752,7 @@ def check_loader() -> None:
         home = ah.home_of({"name": "agent-harness", "version": "0"})
         ah.subprocess, ah.os = Proxy(subprocess, run=no_junction), Proxy(os, name="nt")
         try:
-            ah.linked(root / ".harness" / "kit", home)
+            ah.linked(root / "unlinked", home)
             fail("loader must refuse a junction it could not create")
         except SystemExit as stop:
             if "probe-access-denied" not in str(stop.code):

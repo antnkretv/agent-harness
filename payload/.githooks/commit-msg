@@ -30,7 +30,7 @@ pr="$(git config --get "branch.$branch.$cfg_prefix-pr" 2>/dev/null || true)"
 
 trailers="$(harness_python - "$root" "$issue" "$pr" "$branch" 2>/dev/null <<'PY' | tr -d '\r'
 import os, sys
-sys.path.insert(0, os.path.join(sys.argv[1], ".harness", "lib"))
+sys.path.insert(0, os.path.join(sys.argv[1], ".harness", "kit", "lib"))
 import authorship, forge, tracker
 issue, pr, branch = sys.argv[2:5]
 issue = issue or tracker.branch_issue(branch) or ""

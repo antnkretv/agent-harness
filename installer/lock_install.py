@@ -188,9 +188,9 @@ def build_key(items: list) -> str:
                           for item in sorted(items, key=lambda item: item.path)).encode("utf-8"))[:24]
 
 
-def intact(path: Path, content: bytes) -> bool:
+def intact(path: Path, item) -> bool:
     try:
-        return path.read_bytes() == content
+        return path.read_bytes() == item.content and (not POSIX_MODES or bool(path.stat().st_mode & 0o100) == item.executable)
     except OSError:
         return False
 
@@ -198,7 +198,7 @@ def intact(path: Path, content: bytes) -> bool:
 def built(items: list, kit: dict) -> Path:
     builds = loader().home_of(kit).parent / "builds"
     target = builds / build_key(items)
-    if (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item.content) for item in items):
+    if (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items):
         return target
     builds.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".build-", dir=builds))
