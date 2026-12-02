@@ -1306,7 +1306,8 @@ class Smoke:
 
     def handover(self) -> None:
         """Каталог скилла, который прежняя версия ставила, а новая передала проекту записью released с "/": обновление
-        оставляет файлы, ставит их в индекс, называет каталог в выводе и вписывает имя в docs.vendoredSkills. Затем
+        оставляет файлы, ставит их в индекс, называет каталог в выводе и вписывает имя в docs.vendoredSkills; повторная
+        настройка с ответом default, как у проекта после 1.0.13, берет имя из манифеста и закрепляет ответом. Затем
         конфиги агентов прежней версии, которые новая не ставит (нет стека и стендов): сервер снятого модуля mcp
         остается проекту, сервер комплекта снимается."""
         folder, skill = ".agents/skills/smoke-pack/", ".agents/skills/smoke-pack/SKILL.md"
@@ -1330,6 +1331,14 @@ class Smoke:
                    and f"A  {skill}" in run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
                    and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"])
         self.commit("chore: обновление комплекта")
+        state = self.read_json(ANSWERS)
+        state["answers"]["docs.vendoredSkills"] = {"value": [], "by": "default"}
+        self.write_json(ANSWERS, state)
+        again = self.init(newer)
+        self.check(msg("smoke_handover_kept"), again.code == 0
+                   and "smoke-pack" in self.read_json(PROJECT)["docs"]["vendoredSkills"]
+                   and "smoke-pack" in self.read_json(ANSWERS)["answers"]["docs.vendoredSkills"]["value"])
+        self.commit("chore: повторная настройка комплекта")
         context7 = {"type": "http", "url": "https://mcp.context7.com/mcp"}
         self.write_json(".mcp.json", {"mcpServers": {"lsp": {"command": "node", "args": []}, "context7": context7}})
         self.write(".codex/config.toml", "# harness:begin core\n[mcp_servers.context7]\nurl = \"https://mcp.context7.com/mcp\"\n"
