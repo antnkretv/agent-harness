@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from ci_common import ROOT, base_read, msg, placed_digest, process_definitions, processes
+from ci_common import ROOT, base_read, linked, msg, placed_digest, process_definitions, processes
 from manifest import MANIFEST, get_record, layer_manifest
 from file_lock import Busy, locked as file_locked
 
@@ -123,7 +123,7 @@ class SourceTree:
             if not raw:
                 continue
             path = Path(self.path, os.fsdecode(raw))
-            value = os.readlink(path) if path.is_symlink() else file_hash(path) if path.is_file() else "missing"
+            value = os.readlink(path) if linked(path) else file_hash(path) if path.is_file() else "missing"
             hashes.append((os.fsdecode(raw), value))
         hashes.append(("placed", placed_digest(self.path).hex()))
         return digest(hashes)

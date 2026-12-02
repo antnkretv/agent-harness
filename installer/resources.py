@@ -176,11 +176,19 @@ def kit_tree(root: Path | None = None) -> str:
 
 
 @functools.cache
-def loader():
-    spec = importlib.util.spec_from_file_location("ah_loader", kit_root() / "payload" / LOADER)
+def payload_module(name: str, path: str):
+    spec = importlib.util.spec_from_file_location(name, kit_root() / "payload" / path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def loader():
+    return payload_module("ah_loader", LOADER)
+
+
+def agent_links():
+    return payload_module("agent_links", ".harness/lib/agent_links.py")
 
 
 def handed(path: str, released) -> bool:

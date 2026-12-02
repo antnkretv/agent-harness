@@ -49,7 +49,7 @@ UNMATCHED: list[str] = []
 
 
 def linked(path: str) -> bool:
-    return os.path.islink(os.path.join(ROOT, path))
+    return agent_links.linked(os.path.join(ROOT, path))
 
 
 def own_tree(directory: str) -> list[str]:
@@ -58,9 +58,9 @@ def own_tree(directory: str) -> list[str]:
         return []
     found = []
     for current, folders, names in os.walk(root):
-        folders[:] = sorted(name for name in folders if not os.path.islink(os.path.join(current, name)))
+        folders[:] = sorted(name for name in folders if not agent_links.linked(os.path.join(current, name)))
         place = os.path.relpath(current, ROOT).replace(os.sep, "/")
-        found += [f"{place}/{name}" for name in sorted(names) if not os.path.islink(os.path.join(current, name))]
+        found += [f"{place}/{name}" for name in sorted(names) if not agent_links.linked(os.path.join(current, name))]
     return found
 
 
@@ -411,7 +411,7 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
     gone = [old for old, new in plan.moves.items() if old != new] + plan.removed
     for path in gone:
         target = os.path.join(ROOT, path)
-        if os.path.isdir(target) and not os.path.islink(target):
+        if os.path.isdir(target) and not agent_links.linked(target):
             shutil.rmtree(target)
         elif os.path.lexists(target):
             os.remove(target)
@@ -419,10 +419,6 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
         while folder != ROOT and os.path.isdir(folder) and not os.listdir(folder):
             os.rmdir(folder)
             folder = os.path.dirname(folder)
-    try:
-        agent_links.ensure(Path(ROOT))
-    except OSError as error:
-        print(msg("agent_links_failed", error), file=sys.stderr)
 
 
 def main() -> int:
@@ -438,6 +434,8 @@ def main() -> int:
     if plan.problems:
         print(msg("agent_rules_stopped", len(plan.problems)), file=sys.stderr)
         return 1
+    if not (plan.moves or plan.removed):
+        return 0
     written = compose(plan)
     for path in UNMATCHED:
         print(msg("agent_rules_all_paths", path))
@@ -448,9 +446,6 @@ def main() -> int:
     changed = sorted(path for path in written if path not in plan.moves.values())
     for path in changed:
         print(msg("agent_rules_links", path))
-    if not (plan.moves or plan.removed or changed):
-        print(msg("agent_rules_nothing"))
-        return 0
     if args.dry_run:
         print(msg("agent_rules_dry_run"))
         return 0
