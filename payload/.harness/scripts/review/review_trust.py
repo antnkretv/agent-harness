@@ -8,8 +8,8 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
-from ci_common import ROOT, SCRIPT_TREE as SCRIPTS, base_paths, base_read, base_tree, install_kit as installed_into, msg, named_scripts, placed_digest
-from manifest import layer_manifest
+from ci_common import ROOT, SCRIPT_TREE as SCRIPTS, base_paths, base_read, base_tree, install_kit as installed_into, linked, msg, named_scripts, placed_digest
+from manifest import MANIFEST
 
 BASE_CONFIG = ".review-base"
 DELEGATION = ".review-delegation.json"
@@ -129,13 +129,13 @@ def delegate(args: argparse.Namespace, work: str, base: str, runner: str, base_r
         verify_packet(saved, work)
         context = saved["context"]
         actual = {str(path.relative_to(admin)) for path in admin.rglob("*") if path.is_file()}
-        if actual != tools.keys() or any(path.is_symlink() for path in admin.rglob("*")):
+        if actual != tools.keys() or any(linked(path) for path in admin.rglob("*")):
             raise RuntimeError(msg("runtime_review_source_base_or_policy_changed_during_analysis"))
         for path, content in tools.items():
-            if (admin / path).is_symlink() or (admin / path).read_bytes() != content:
+            if linked(admin / path) or (admin / path).read_bytes() != content:
                 raise RuntimeError(msg("runtime_review_source_base_or_policy_changed_during_analysis"))
     else:
-        if control.exists() or control.is_symlink() or receipt.exists() or receipt.is_symlink():
+        if control.exists() or linked(control) or receipt.exists() or linked(receipt):
             raise RuntimeError(msg("local_diverged", work))
         control.mkdir()
         git("init", "--quiet", repo=str(control))
@@ -153,7 +153,7 @@ def delegate(args: argparse.Namespace, work: str, base: str, runner: str, base_r
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
         layer = admin / runner.split("/", 1)[0]
-        prefix = json.loads((layer / layer_manifest(lambda name: (layer / name).is_file())).read_text())["project"]["gitConfigPrefix"]
+        prefix = json.loads((layer / MANIFEST).read_text())["project"]["gitConfigPrefix"]
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", prefix):
             raise RuntimeError(msg("local_no_identity"))
         git("config", f"branch.{branch}.{prefix}-pr", str(args.pr), repo=str(control))
@@ -240,7 +240,7 @@ def snapshot(repo: str) -> str:
             continue
         full = os.path.join(repo, path)
         digest.update(path.encode())
-        if os.path.islink(full):
+        if linked(full):
             digest.update(os.readlink(full).encode())
         elif os.path.isfile(full):
             with open(full, "rb") as handle:

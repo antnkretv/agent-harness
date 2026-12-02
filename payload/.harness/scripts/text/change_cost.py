@@ -14,8 +14,8 @@ FIELDS = dict(zip(TOKENS, ("input", "cache_read", "cache_write", "output")))
 COUNTS = (*TOKENS, "seconds")
 ZERO = {**dict.fromkeys(COUNTS, 0), "model": ""}
 JOURNALED = ("claude", "codex")
-DESCRIPTIONS = ("change/description", "change/cost")
-RESULTS = ("comment/round-result", "comment/cost-revision")
+DESCRIPTIONS = ("change/description",)
+RESULTS = ("comment/round-result",)
 
 
 def review(items: list[tuple[str, str]]) -> dict:

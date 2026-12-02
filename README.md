@@ -7,7 +7,7 @@
 ## Требования
 
 - `git`
-- Python 3.11+ и `pip`
+- Python 3.11.4+ и `pip`
 - Настроенный `origin` (`git remote get-url origin`)
 
 ## Что поддерживается
@@ -21,10 +21,9 @@
   другой стек - своей командой проверки.
 - **Хуки и гейты:** архитектурные гейты стеков, документы, ссылки и ADR, комментарии кода, полезность
   тестов, gitleaks, shellcheck, vale, git hooks.
-- **MCP и LSP:** Context7, Parallel Search, Docker MCP Gateway, Refero, Mobbin, Aspire; диагностика стендов
-  через mcp-stand; LSP (`csharp-ls` для .NET, TypeScript для Node.js).
-- **Скиллы и наблюдаемость:** скиллы Aspire, Grafana LGTM, документация .NET, draw.io; разбор алертов
-  через Grafana (Prometheus, Loki, Tempo) и Alertmanager.
+- **MCP и LSP:** диагностика стендов через mcp-stand; LSP (`csharp-ls` для .NET, TypeScript для Node.js);
+  внешние серверы MCP команда добавляет в конфиги агентов сама.
+- **Наблюдаемость:** разбор алертов через Grafana (Prometheus, Loki, Tempo) и Alertmanager.
 
 ## Быстрый старт
 

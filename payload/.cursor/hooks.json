@@ -21,8 +21,7 @@
     ],
     "preToolUse": [
       {
-        "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-deny cursor",
-        "failClosed": true
+        "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-deny cursor"
       },
       {
         "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-gate cursor tool",
@@ -32,8 +31,7 @@
     "beforeReadFile": [
       {
         "command": "./.harness/hooks/python.cmd .harness/ah.py hook agent-gate cursor read",
-        "timeout": 60,
-        "failClosed": true
+        "timeout": 60
       }
     ],
     "stop": [

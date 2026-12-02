@@ -1,6 +1,6 @@
 # Review: harness
 
-Стандарт ревью комплекта harness. Правила ревью проекта дополняют его в [`REVIEW.md`](../REVIEW.md) проекта.
+Стандарт ревью комплекта harness. Правила ревью проекта дополняют его в корневом `REVIEW.md`, если он есть.
 
 ## Стандарт
 
@@ -45,7 +45,7 @@
 - Документация меняется вместе с контрактом и не пересказывает код - [`.harness/CONTRIBUTING.md` §13, DRY](CONTRIBUTING.md#dry).
 
 Областные правила берутся из применимого корневого skill и принятого ADR. Направление зависимостей
-задают [архитектурные гейты](../docs/platform/architecture/gates.md), критерии тестов - в
+задают [архитектурные гейты](docs/gates.md), критерии тестов - в
 [test-usefulness](../.agents/rules/test-usefulness.md), комментариев - в
 [code-comments](../.agents/rules/code-comments.md).
 

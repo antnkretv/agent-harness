@@ -16,10 +16,9 @@ from .catalog import (
     modules_of,
     own_reason,
     package_scripts,
-    pack_skills,
-    shipped_skills,
     unmet,
     validate,
+    waivers_shape,
 )
 from .documents import json_text
 from .questions import (
@@ -52,7 +51,6 @@ from .resources import (
     GIT_PREFIX,
     HERE,
     IDENTITY,
-    INSTALLED_CATALOG,
     KNOWN_STACKS,
     NAME,
     NONE,
@@ -73,7 +71,6 @@ from .resources import (
     slug,
 )
 
-CORE_BEFORE_MODULES = {"modules.check-text": ["docs", "text-registry", "code-comments"], "modules.test-usefulness": ON}
 ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::(?P<port>\d+))?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
 
 
@@ -116,10 +113,14 @@ def configured(s: Session) -> dict:
     origin = origin_parts(s.root)
     identity = identity_of(s)
     forge = forge_of(s, origin)
+    checked = s.ask(yesno("modules.ci-check", s.catalog["modules"]["ci-check"]["question"], ON)) == ON
     tracker_of(s, forge, origin)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
-    review = s.ask(Question("modules.review", "yesno", s.catalog["modules"]["review"]["question"],
-                            [option(ON, msg("option_yes")), option(OFF, msg("option_no"))], OFF, one_of([ON, OFF])))
+    if checked:
+        review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
+    else:
+        review = OFF
+        s.pick("modules.review", OFF)
     mode = "ci" if review == ON else "local"
     if "modules.review" in s.incoming:
         s.pick("modules.agents.settings.review", mode)
@@ -132,6 +133,11 @@ def configured(s: Session) -> dict:
     return {"_": [msg("project_note_1"), msg("project_note_2")], **identity,
             "docs": docs_entries(s, modules), "agents": agent_entries(s), "apps": apps, "modules": modules,
             **{key: value for key, value in own.items() if value}}
+
+
+def yesno(ident: str, text: str, default: str) -> Question:
+    return Question(ident, "yesno", text, [option(ON, msg("option_yes")), option(OFF, msg("option_no"))], default,
+                    one_of([ON, OFF]))
 
 
 def derive(s: Session, key: str, value) -> None:
@@ -374,6 +380,8 @@ def module_on(s: Session, name: str) -> bool | None:
 def extras_of(s: Session, agents: list[str], review: bool) -> list[str]:
     catalog = s.catalog["modules"]
     paths = {"core", "ci-agent", "forge", "tracker"} if module_on(s, "tracker") else {"core", "ci-agent", "forge"}
+    if module_on(s, "ci-check"):
+        paths.add("ci-check")
     for name in ("forge", "tracker"):
         entry = s.answers.get(f"modules.{name}", {})
         value = entry.get("value", entry.get("raw"))
@@ -464,18 +472,10 @@ def agent_entries(s: Session) -> dict:
 
 def docs_entries(s: Session, modules: dict) -> dict:
     docs = {**json.loads(json.dumps(DOCS)), **s.value("docs", object_parser, {}, decision=False)}
-    shipped = shipped_skills(s.catalog)
     for key in DOCS_KEYS:
-        current = own_skills(docs.get(key, []), shipped) if key == "vendoredSkills" else docs.get(key, [])
+        current = docs.get(key, [])
         docs[key] = s.value(f"docs.{key}", docs_list, list(current) if isinstance(current, list) else [], decision=False)
-    paths = enabled({"modules": modules})
-    docs["vendoredSkills"] = own_skills(docs["vendoredSkills"], shipped) + sorted(
-        name for path, names in pack_skills(s.catalog).items() if path in paths for name in names)
     return docs
-
-
-def own_skills(names, shipped: frozenset[str]):
-    return [name for name in names if name not in shipped] if isinstance(names, list) else names
 
 
 def choice_values(name: str, spec: dict, paths: frozenset[str]) -> tuple[list[str], bool, dict]:
@@ -553,9 +553,18 @@ def entries_parser(roles: tuple[str, ...]):
     return parse
 
 
+def waivers_parser(roles: tuple[str, ...]):
+    def parse(raw) -> dict:
+        value = {} if raw in ("", None) else object_parser(raw)
+        if not waivers_shape(value, roles):
+            raise ValueError(msg("answer_waivers", ", ".join(roles)))
+        return value
+    return parse
+
+
 APP_PARSERS = {"path": matching(r"[^\s/][^\s]*"), "stack": one_of(list(KNOWN_STACKS)), "side": one_of(list(SIDES)),
                "check": present, "entries": entries_parser(app_roles()), "configs": docs_list,
-               "architectureWaiver": optional_text}
+               "waivers": waivers_parser(app_roles())}
 
 
 def answers_from(project: dict, catalog: dict) -> dict:
@@ -566,9 +575,8 @@ def answers_from(project: dict, catalog: dict) -> dict:
                   if isinstance(project.get("agents"), dict) and key in project["agents"]})
     docs = project.get("docs") if isinstance(project.get("docs"), dict) else {}
     found.update({f"docs.{key}": docs[key] for key in DOCS_KEYS if key in docs})
-    if "docs.vendoredSkills" in found:
-        found["docs.vendoredSkills"] = own_skills(found["docs.vendoredSkills"], shipped_skills(catalog))
-    if changed := {key: value for key, value in docs.items() if key not in DOCS_KEYS and DOCS.get(key) != value}:
+    if changed := {key: value for key, value in docs.items()
+                   if key not in DOCS_KEYS and DOCS.get(key) != value}:
         found["docs"] = changed
     found.update({key: project[key] for key in OWN_SECTIONS if isinstance(project.get(key), dict) and project[key]})
     for name, spec in catalog["modules"].items():
@@ -680,43 +688,6 @@ def packed_decisions() -> dict:
     return load_json(path, msg("json_broken", path, "-")).get("decisions", {}) if path.is_file() else {}
 
 
-def migrate(answers: dict, reopened: dict, catalog: dict) -> None:
-    for entry in answers.values():
-        if entry.get("by") == "detected":
-            entry["by"] = "owner"
-    runners = answers.get("agents.runners", {})
-    if isinstance(runners.get("value"), dict) and "agents.tools" not in answers:
-        answers["agents.tools"] = {"by": runners.get("by", "owner"), "value": {
-            name: {key: record[key] for key in ("allowedTools", "disallowedTools") if key in record}
-            for name, record in runners["value"].items() if name in catalog["agents"]["tools"]["default"]
-            and isinstance(record, dict)}}
-    kinds = catalog["modules"]["ci-agent"]["extensions"]
-    found = set()
-    for module in (name for name, spec in catalog["modules"].items() if "ci-agent" in spec.get("requires", ())):
-        entry = answers.get(f"modules.{module}", {})
-        kind = entry.get("value")
-        if kind not in kinds:
-            continue
-        found.add(kind)
-        answers.setdefault("modules.ci-agent", {"value": kind, "by": entry.get("by", "owner")})
-        entry["value"] = "on"
-        auth = answers.pop(f"modules.{module}.extensions.{kind}.auth", None)
-        if auth:
-            answers.setdefault(f"modules.ci-agent.extensions.{kind}.auth", auth)
-    if len(found) > 1:
-        reopened["modules.ci-agent"] = answers.pop("modules.ci-agent")["value"]
-
-
-def held(root: Path, answers: dict, reopened: dict, catalog: dict) -> None:
-    manifest = root / PROJECT
-    if not manifest.is_file():
-        return
-    project = load_json(manifest, msg("json_broken", manifest, "-"))
-    for key, value in answers_from(project, catalog).items():
-        if key.startswith("apps.") and key not in answers and key not in reopened:
-            answers[key] = {"value": value, "by": "owner"}
-
-
 def tree_ids(catalog: dict, root: Path, answers: dict) -> set[str]:
     session = Session(catalog, root, json.loads(json.dumps(answers)), inferring=True, settled=True)
     try:
@@ -732,8 +703,6 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
     state = read_answers(root)
     answers, reopened = state.setdefault("answers", {}), state.setdefault("reopened", {})
     existing = (root / PROJECT).is_file()
-    migrate(answers, reopened, catalog)
-    held(root, answers, reopened, catalog)
     for entries in (answers, reopened):
         for key in list(entries):
             try:
@@ -742,14 +711,6 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
                 del entries[key]
     if manifest_stale(root, state):
         imported(root, state, catalog)
-    installed = load_json(root / INSTALLED_CATALOG, "") if (root / INSTALLED_CATALOG).is_file() else {}
-    manifest = modules_of(load_json(root / PROJECT, "")) if existing else {}
-    for key, value in CORE_BEFORE_MODULES.items():
-        name = key.split(".")[1]
-        older = installed and name not in installed.get("modules", {}) or existing and name not in manifest
-        if older and key not in answers and key not in reopened:
-            answers[key] = {"value": value, "by": "owner"}
-            answers.pop(EXTRAS, None)
     packed = packed_decisions()
     for key, value in packed.items():
         if key not in answers and key not in reopened:

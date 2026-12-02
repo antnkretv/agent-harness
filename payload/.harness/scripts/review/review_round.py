@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import GIT_LOW_SPEED, ROOT, bash, agent_run_command, forge, get, msg, place_trusted, placed_digest, tracker
+from ci_common import GIT_LOW_SPEED, ROOT, bash, agent_run_command, forge, get, linked, msg, place_trusted, placed_digest, tracker
 
 PIPELINE = "methodology.json"
 
@@ -111,8 +111,8 @@ def registry(number: int, reviewer: str, notes: list) -> list:
     rows = [mark for item in reversed(reviews) if item.author == reviewer and item.state in VERDICT_STATES
             and (mark := review_evidence.review_mark(number, item, planner.headline(item.body), flat(item.body)))]
     rows.reverse()
-    rows += [planner.Mark("commented", planner.headline(note.body), "", flat(note.body), note.created)
-             for note in notes if note.author != reviewer and decision.search(planner.headline(note.body)) and note.member]
+    rows += [planner.Mark("commented", planner.note_headline(note.body), "", flat(note.body), note.created)
+             for note in notes if note.author != reviewer and decision.search(planner.note_headline(note.body)) and note.member]
     return sorted(rows, key=lambda mark: mark.created)
 
 
@@ -586,7 +586,7 @@ def tree_snapshot(tree: str) -> str:
             continue
         path = os.path.join(tree, os.fsdecode(raw))
         digest.update(raw + b"\0")
-        if os.path.islink(path):
+        if linked(path):
             digest.update(os.readlink(path).encode())
         elif os.path.isfile(path):
             with open(path, "rb") as handle:

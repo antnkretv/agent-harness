@@ -28,8 +28,7 @@ PR, а оформляется правкой действующего ADR. Ко�
 **Правила проекта.** Анализаторы, архитектурные тесты, раскладку и политику сборки задает проект в
 своих `Directory.Build.*` и проектах решения; комплект их не несет. Сборку с анализаторами гейт кода
 получает точкой входа `analyze` приложения, архитектурные тесты - точкой входа `architecture`
-(точки входа: `.harness/docs/harness-parameters.md`); без них проверки показаны как
-"не настроено". Конфиги политики называет `apps[].configs`: `diagnostic-integrity` принимает
+(точки входа: `.harness/docs/harness-parameters.md`); без них `verify` отказывает. Конфиги политики называет `apps[].configs`: `diagnostic-integrity` принимает
 `NoWarn` и список рукописных входов компилятора только в них.
 
 Подавители Roslyn снимают диагностику только в описанном контракте, и гейт `build-diagnostics`
@@ -41,7 +40,7 @@ PR, а оформляется правкой действующего ADR. Ко�
 
 ## node
 
-Границы слоев задает модуль [`.config/eslint-boundaries.js`](../../../.config/eslint-boundaries.js), который
+Границы слоев задает модуль [`.config/eslint-boundaries.js`](../../.config/eslint-boundaries.js), который
 `eslint.config` приложения подключает сам. Обязательные правила задает проект: настройка
 `<сторона>/node.rules` называет модули, каждый экспортирует `required`, и `eslint.config` каждого
 приложения стороны их импортирует. Свой экспорт `required` может нести и сам конфиг:
@@ -51,6 +50,7 @@ import { layerBoundaries } from "../../.config/eslint-boundaries.js";
 
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
+import { applicationImport, domainImport } from "./messages.mjs";
 
 export const required = {
   "@typescript-eslint/no-floating-promises": "error",
@@ -66,15 +66,15 @@ export default defineConfig(
   ...layerBoundaries({
     source: "src",
     layers: [
-      { name: "domain", forbidden: ["application", "ui"] },
-      { name: "application", forbidden: ["ui"] },
+      { name: "domain", patterns: [{ regex: "(^|[/@])(application|ui)(/|$)", message: domainImport }] },
+      { name: "application", patterns: [{ regex: "(^|[/@])ui(/|$)", message: applicationImport }] },
     ],
   }),
 );
 ```
 
-- `layerBoundaries` - слой перечисляет слои, из которых ему импортировать нельзя; шаблон ловит и
-  алиас, и относительный путь.
+- `layerBoundaries` - слой перечисляет шаблоны `no-restricted-imports` (`regex` или `group` и
+  `message`) для импортов, которые ему запрещены; текст запрета пишет проект.
 - `required` - правила, которые проект не дает ослабить ни одному исходнику. Состав и смысл правил
   задает проект; комплект своих правил ESLint не несет.
 
@@ -86,7 +86,7 @@ export default defineConfig(
 Собранный конфиг применяет `layerBoundaries` хотя бы к
 одному слою, и в каждом слое действуют правила слоя на уровне `error` со всеми его запретами - и на
 пробе, и на каждом исходнике слоя. Слой без исходников TypeScript - отказ.
-Приложение без слоев (сквозные тесты, плоский пакет) объявляет причину в `architectureWaiver`:
+Приложение без слоев (сквозные тесты, плоский пакет) объявляет причину в `waivers.architecture`:
 тогда гейт не ждет `layerBoundaries` и сверяет правила на каждом исходнике TypeScript приложения. Пути
 импорта зависят от глубины каталога приложения; относительный путь выше - для `apps/<app>/`.
 
@@ -98,7 +98,8 @@ export default defineConfig(
 - Рукописный TypeScript и JavaScript не отключает диагностику директивами `eslint-disable` и
   `@ts-*`. Гейт ищет директивы в токенах комментариев парсеров: литералы, JSX и HTML-текст
   директив не создают. Парсер ищется от каталога приложения и выше: приложение, от которого он не
-  найден, становится находкой гейта. Проект без стека `node`
+  найден, гейт называет и выходит с кодом 2 - дерево не дочитано. Исходники вне приложений стека `node` ESLint не проверяет, и гейт
+  их не разбирает. Проект без стека `node`
   ESLint и TypeScript не запускает, и его JavaScript, например скрипт шаблона Blazor, гейт не разбирает.
 - Конфигурация проекта не ослабляет severity правил и не отключает проверки MSBuild. Гейт сравнивает
   конфигурацию с базой ветки, файлы и блоки комплекта - так же, в том числе в запросе обновления
@@ -120,7 +121,7 @@ export default defineConfig(
 
 Текст для человека принадлежит корню и лежит в его реестре; вызов передает ключ и значения. Корни -
 каждое приложение манифеста, `.harness/scripts`, `.harness`, подсистема скриптов со своей
-библиотекой хелперов (`.harness/provisioning`), скилл со своими скриптами, `.config`. Гейт
+библиотекой хелперов (`.harness/provisioning`), `.config`. Гейт
 `text-registry` проверяет литералы в shell, Python, PowerShell, JS-инструментах, run-блоках воркфлоу и исходниках
 приложений стека node, а также неиспользуемые, необъявленные и повторные ключи и переменные шаблонов. Реестры кода других
 стеков проект объявляет сам и проверяет правилом своего анализатора. В конвейерах GitLab CI гейт
@@ -165,6 +166,6 @@ export default defineConfig(
   План `check-all.py` зовет ее после `check` приложения, если она не входит в `check` звеном; установщик
   проверяет рабочий каталог и первую программу команды
   (точки входа: `.harness/docs/harness-parameters.md`).
-- `architectureWaiver` - причина, по которой гейта пока нет.
+- `waivers.architecture` - причина, по которой гейта пока нет.
 
 Без одного из двух полей установщик отказывает.

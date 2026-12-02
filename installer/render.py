@@ -16,7 +16,6 @@ from .catalog import (
     holds,
     installed_path,
     is_on,
-    layerless,
     load_catalog,
     lookup,
     missing_path,
@@ -26,6 +25,7 @@ from .catalog import (
     setting,
     setting_or_default,
     shipped_bytes,
+    waived,
     wanted,
 )
 from .documents import json_indent, json_text, markers, merge_json
@@ -159,15 +159,11 @@ CLAUDE_SETTINGS = ".claude/settings.json"
 TOML_KEY = re.compile(r"[A-Za-z0-9_-]+")
 LSP_BRIDGE = ".harness/provisioning/scripts/lsp-mcp.mjs"
 LSP_SERVER = {"script": LSP_BRIDGE, "timeout": 300}
-COMMAND_LAUNCHER = ".harness/provisioning/scripts/mcp-launch.mjs"
-MCP_MODULE = "mcp"
 
 
-def agent_servers(kit: dict, catalog: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:
+def agent_servers(kit: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:
     bridge = {**kit.get("absent", {}), **kit["files"]}[LSP_BRIDGE]
     servers = {"lsp": LSP_SERVER} if wanted(bridge, paths) else {}
-    servers.update({extension: meta["server"] for extension, meta in catalog["modules"][MCP_MODULE]["extensions"].items()
-                    if f"{MCP_MODULE}/{extension}" in paths})
     for record in setting_or_default(project, "stands/mcp-stand", "list") or []:
         servers[record["name"]] = {"url": record["url"]}
     return servers
@@ -182,11 +178,8 @@ def script_launcher(script: str) -> str:
 def agent_server(agent: str, server: dict) -> dict:
     if "url" in server:
         return {"type": "http", "url": server["url"]} if agent == "claude-code" else {"url": server["url"]}
-    script, words = server.get("script", COMMAND_LAUNCHER), []
-    if "command" in server:
-        words = [*server.get("ensure", []), "--", server["command"], *server["args"]]
-    args = ["${workspaceFolder}/" + script, *words] if agent == "cursor" \
-        else ["--input-type=module", "-e", script_launcher(script), *(["--", *words] if words else [])]
+    script = server["script"]
+    args = ["${workspaceFolder}/" + script] if agent == "cursor" else ["--input-type=module", "-e", script_launcher(script)]
     found = {"command": "node", "args": args}
     if "timeout" in server and agent == "claude-code":
         found["timeout"] = server["timeout"] * 1000
@@ -223,9 +216,8 @@ def server_clashes(current: str, block: str) -> list[tuple[str, str]]:
 def same_server(left: dict, right: dict) -> bool:
     if left.get("url"):
         return left.get("url") == right.get("url")
-    mine = [left.get("command"), *(left.get("args") or [])]
-    theirs = [right.get("command"), *(right.get("args") or [])]
-    return bool(left.get("command")) and (mine == theirs or theirs[-len(mine) - 1:] == ["--", *mine])
+    return bool(left.get("command")) and [left.get("command"), *(left.get("args") or [])] \
+        == [right.get("command"), *(right.get("args") or [])]
 
 
 def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
@@ -330,7 +322,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     absent = absent_paths(kit, paths, catalog)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
     absent |= removed_seeds(kit, lock, root)
-    servers = agent_servers(kit, catalog, project, paths)
+    servers = agent_servers(kit, project, paths)
     items = []
     for path, meta in sorted(kit["files"].items()):
         if not wanted(meta, paths):
@@ -437,14 +429,12 @@ def remediation(root: Path, project: dict) -> list[str]:
         lines += [msg("remediation_gitlab_workflow", path, gitlab_workflow.KIT_FILE,
                       "".join("\n      " + line for rule in rules for line in rule.splitlines()))
                   for path, rules in gitlab_workflow.missing(str(root))]
-    released = json.loads((kit_root() / "kit.json").read_text(encoding="utf-8")).get("released", [])
+    lines += [msg("verify_entries_unset", app.get("id"), ", ".join(unset)) for app in project.get("apps", [])
+              if isinstance(app, dict) and (unset := layer_manifest()["unset_roles"](app))]
     for app in project.get("apps", []) if "stack/node" in enabled(project) else []:
         if app.get("stack") != "node":
             continue
         text = "".join(wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*")))
-        if NODE_ADAPTER not in text and not layerless(app):
+        if NODE_ADAPTER not in text and not waived(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
-        lines += [msg("remediation_released", app["id"], path) for path in released
-                  if posixpath.basename(path) in text and (root / path).is_file()
-                  and "export const required" not in (root / path).read_text(encoding="utf-8")]
     return lines

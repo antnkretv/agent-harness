@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
-import re
 import shutil
 import tarfile
 from pathlib import Path
@@ -29,13 +28,9 @@ from .resources import (
     runtime_files,
 )
 
-RETIRED = re.compile(r"modules\.[^.]+\.defaults")
-
-
 def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict]:
     data = load_json(source, msg("no_config", source))
     if isinstance(data.get("decisions"), dict):
-        data["decisions"] = {key: value for key, value in data["decisions"].items() if not RETIRED.fullmatch(key)}
         for key in data["decisions"]:
             known_id(key, catalog)
         given = data["decisions"]

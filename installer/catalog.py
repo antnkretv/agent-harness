@@ -23,6 +23,7 @@ from .resources import (
     SIDES,
     STACKS_WITH_ADAPTER,
     app_roles,
+    layer_manifest,
     load_json,
     msg,
 )
@@ -65,15 +66,6 @@ def enabled(project: dict) -> frozenset[str]:
     return frozenset(paths)
 
 
-def pack_skills(catalog: dict) -> dict[str, list[str]]:
-    return {f"{name}/{extension}": meta["skills"] for name, spec in catalog["modules"].items()
-            for extension, meta in spec.get("extensions", {}).items() if meta.get("skills")}
-
-
-def shipped_skills(catalog: dict) -> frozenset[str]:
-    return frozenset(name for names in pack_skills(catalog).values() for name in names)
-
-
 def setting(project: dict, path: str, key: str, missing=None):
     name, _, extension = path.partition("/")
     entry = modules_of(project).get(name)
@@ -108,9 +100,9 @@ def holds(condition: str, project: dict) -> bool:
     if condition == "always":
         return True
     kind, _, value = condition.partition(":")
-    path = condition_path(kind, value)
-    if path is not None:
-        return path in enabled(project)
+    paths = [condition_path(kind, item) for item in value.split("|")]
+    if None not in paths:
+        return any(path in enabled(project) for path in paths)
     if kind == "setting":
         path, key, expected = setting_condition(value)
         return str(setting_or_default(project, path, key)) == expected
@@ -275,7 +267,7 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
                 problems.append(msg("param_module_requires", name, required))
         for wanted in spec.get("wants", []):
             owner = wanted.partition("/")[0]
-            if wanted not in paths and not waived(project, catalog, owner):
+            if wanted not in paths and not module_waived(project, catalog, owner):
                 problems.append(msg("param_module_wants", name, wanted, owner))
         if spec.get("side") and spec["side"] not in paths:
             problems.append(msg("param_module_side", name, spec["side"]))
@@ -294,7 +286,7 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
     return problems
 
 
-def waived(project: dict, catalog: dict, name: str) -> bool:
+def module_waived(project: dict, catalog: dict, name: str) -> bool:
     entry = modules_of(project).get(name)
     return own_reason(catalog["modules"].get(name, {}), entry.get("off") if isinstance(entry, dict) else None)
 
@@ -371,11 +363,6 @@ def validate(project: dict, root: Path, catalog: dict) -> list[str]:
     problems += module_problems(project, catalog)
     problems += setting_problems("agents", catalog["agents"], project.get("agents"))
     paths = enabled(project)
-    named = lookup(project, "docs.vendoredSkills", [])
-    for path, names in sorted(pack_skills(catalog).items()):
-        missing = [name for name in names if name not in named] if path in paths and isinstance(named, list) else []
-        if missing:
-            problems.append(msg("param_vendored_skills", path, ", ".join(missing)))
     solution = setting(project, "backend/dotnet", "solution")
     if isinstance(solution, str) and solution and not (root / solution).is_file():
         problems.append(msg("param_solution", solution))
@@ -417,11 +404,9 @@ def validate(project: dict, root: Path, catalog: dict) -> list[str]:
         if stack == "node" and package:
             if not package.is_file():
                 problems.append(msg("param_node_package", where, path))
-            if app.get("architectureWaiver") is not None and not layerless(app):
-                problems.append(msg("param_node_waiver", where))
         problems += entry_problems(app, where, root)
         entries = app.get("entries") if isinstance(app.get("entries"), dict) else {}
-        if stack not in STACKS_WITH_ADAPTER and stack in KNOWN_STACKS and "architecture" not in entries and not layerless(app):
+        if stack not in STACKS_WITH_ADAPTER and stack in KNOWN_STACKS and "architecture" not in entries and not waived(app, "architecture"):
             problems.append(msg("param_architecture", where, stack))
     problems += [msg("param_section_unknown", key, ", ".join(SECTIONS)) for key in sorted(set(project) - set(SECTIONS))]
     rules = project.get("rules", {})
@@ -476,8 +461,11 @@ def entry_problems(app: dict, where: str, root: Path) -> list[str]:
         elif entry["command"].startswith("npm run ") and (
                 problem := check_problem("node", entry["command"], package_scripts(root / cwd / "package.json") or {})):
             problems.append(msg("param_app_entry_script", where, role, cwd, problem))
-    if "architecture" in entries and layerless(app):
-        problems.append(msg("param_app_entry_waiver", where))
+    waivers = app.get("waivers", {})
+    if not waivers_shape(waivers, roles):
+        problems.append(msg("param_app_waivers", where, ", ".join(roles)))
+    else:
+        problems += [msg("param_app_entry_waiver", where, role) for role in waivers if role in entries]
     configs = app.get("configs", [])
     if not isinstance(configs, list) or not all(isinstance(path, str) and path for path in configs):
         problems.append(msg("param_app_configs", where))
@@ -486,9 +474,13 @@ def entry_problems(app: dict, where: str, root: Path) -> list[str]:
     return problems
 
 
-def layerless(app: dict) -> bool:
-    waiver = app.get("architectureWaiver")
-    return isinstance(waiver, str) and bool(waiver.strip())
+def waivers_shape(waivers, roles: tuple[str, ...]) -> bool:
+    return isinstance(waivers, dict) and not set(waivers) - set(roles) and all(
+        isinstance(reason, str) and reason.strip() for reason in waivers.values())
+
+
+def waived(app: dict, role: str) -> bool:
+    return layer_manifest()["waived"](app, role)
 
 
 def unmet(spec: dict, paths: frozenset[str]) -> list[str]:

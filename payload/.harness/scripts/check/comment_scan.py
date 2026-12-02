@@ -14,7 +14,7 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, TEST_PATH, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, tracked
+from ci_common import ROOT, TEST_PATH, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, skill_path, tracked
 
 STANDARD = modules().get("comment-layer", {}).get("doc") or ".agents/rules/code-comments.md"
 
@@ -84,7 +84,7 @@ def family(path: str, text: str) -> str | None:
 def selectable(paths: list[str]) -> list[str]:
     picked = []
     for path in paths:
-        if machine_text(path) or payload(path):
+        if machine_text(path) or payload(path) or skill_path(path):
             continue
         if not path.endswith(LINTED_SUFFIXES) and "." in os.path.basename(path):
             continue

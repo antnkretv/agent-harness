@@ -31,8 +31,9 @@ def source_groups(sources: list[str]) -> dict[str, list[str]]:
                     if app.get("stack") == "node"), key=len, reverse=True)
     groups: dict[str, list[str]] = {}
     for path in sources:
-        root = next((prefix for prefix in roots if path.startswith(prefix)), "")
-        groups.setdefault(root.rstrip("/") or ".", []).append(path)
+        root = next((prefix for prefix in roots if path.startswith(prefix)), None)
+        if root is not None:
+            groups.setdefault(root.rstrip("/") or ".", []).append(path)
     return groups
 
 
@@ -81,6 +82,47 @@ def template_content(path: str) -> bool:
 
 def show(base: str, path: str) -> str:
     return (ci_common.base_read(base, path) or b"").decode("utf-8", "replace")
+
+
+def masked(text: str) -> str:
+    return re.sub(r"""//[^\n]*|/\*.*?\*/|(["'`])(?:\\.|(?!\1).)*\1""",
+                  lambda found: found.group(1) + " " * (len(found.group(0)) - 2) + found.group(1) if found.group(1)
+                  else re.sub(r"[^\n]", " ", found.group(0)), text, flags=re.DOTALL)
+
+
+def eslint_rules(text: str) -> list[tuple[str, str, str]]:
+    skeleton, owner, opened, closing = masked(text), [], [], {}
+    for index, char in enumerate(skeleton):
+        owner.append(opened[-1] if opened else -1)
+        if char in "{[":
+            opened.append(index)
+        elif char in "}]" and opened:
+            closing[opened.pop()] = index
+    rules = []
+    for found in RULE.finditer(text):
+        rule, level = found.groups()
+        block = owner[owner[found.start()]] if owner[found.start()] >= 0 else -1
+        scope = "" if block < 0 else ";".join(
+            key.group(1) + "=" + " ".join(text[key.end() - 1:closing.get(key.end() - 1, key.end()) + 1].split())
+            for key in re.finditer(r"\b(files|ignores)\s*:\s*\[", skeleton[:closing.get(block, len(text))])
+            if key.start() > block and owner[key.start()] == block)
+        rules.append((rule, scope, {"0": "off", "1": "warn", "2": "error"}.get(level, level)))
+    return rules
+
+
+def renamed(rule: str, scope: str, level: str, gone: Counter, old_ids: set[str], new_ids: set[str],
+            pairs: dict[str, str]) -> bool:
+    if rule in old_ids:
+        return False
+    suffix = rule.rsplit("/", 1)[-1]
+    candidates = [old for (old, where, was), count in gone.items() if count and where == scope and was == level
+                  and old not in new_ids and pairs.get(old, rule) == rule and (old in pairs or rule not in pairs.values())]
+    if not candidates:
+        return False
+    old = min(candidates, key=lambda name: (name.rsplit("/", 1)[-1] != suffix, name))
+    gone[(old, scope, level)] -= 1
+    pairs[old] = rule
+    return True
 
 
 def severities(text: str) -> dict[tuple[str, str], str]:
@@ -150,15 +192,16 @@ def main() -> int:
                     failures.append((path, 1, msg("integrity_disabled", name)))
 
     groups = {os.path.join(ROOT, app): group for app, group in source_groups(sources).items()}
+    unread: list[tuple[str, int, str]] = []
     try:
         parsed = json.loads(subprocess.run(["node", ".harness/scripts/check/diagnostic-comments.mjs"], cwd=ROOT,
                                            input=json.dumps(groups), text=True, encoding="utf-8", capture_output=True,
                                            check=True).stdout) if groups else {"findings": [], "unresolved": []}
         failures += [(finding["path"], finding["line"], msg("integrity_source_directive")) for finding in parsed["findings"]]
-        failures += [(os.path.relpath(app, ROOT), 1, msg("integrity_parser", os.path.relpath(app, ROOT)))
-                     for app in parsed["unresolved"]]
+        unread += [(os.path.relpath(app, ROOT), 1, msg("integrity_parser", os.path.relpath(app, ROOT)))
+                   for app in parsed["unresolved"]]
     except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
-        failures.append((".", 1, msg("integrity_parser", ".")))
+        unread.append((".", 1, msg("integrity_parser", ".")))
         if isinstance(error, subprocess.CalledProcessError):
             print(error.stderr, file=sys.stderr)
 
@@ -181,18 +224,29 @@ def main() -> int:
             if current.count("generated_code = true") > previous.count("generated_code = true"):
                 failures.append((path, 1, msg("integrity_generated")))
             levels = {"none": 0, "silent": 1, "suggestion": 2, "warning": 3, "error": 4}
-            for key, severity in severities(current).items():
-                if (severity in {"none", "silent"} and old.get(key) != severity) or (
+            new = severities(current)
+            gone = Counter((name, section, severity) for (section, name), severity in old.items() if (section, name) not in new)
+            old_ids, new_ids, pairs = {name for _, name in old}, {name for _, name in new}, {}
+            for key, severity in new.items():
+                if (severity in {"none", "silent"} and old.get(key) != severity
+                        and not renamed(key[1], key[0], severity, gone, old_ids, new_ids, pairs)) or (
                     key in old and levels.get(severity, 4) < levels.get(old[key], 4)
                 ):
                     failures.append((path, 1, msg("integrity_severity", ":".join(key))))
         if file.name.startswith("eslint") and file.suffix in {".js", ".mjs"}:
-            old_off = Counter(rule for rule, severity in RULE.findall(previous) if severity in {"off", "0"})
-            new_off = Counter(rule for rule, severity in RULE.findall(current) if severity in {"off", "0"})
-            for rule in (new_off - old_off).elements():
-                failures.append((path, 1, msg("integrity_severity", rule)))
-            old_rules = Counter((rule, "warn" if level == "1" else "error" if level == "2" else level) for rule, level in RULE.findall(previous))
-            new_rules = Counter((rule, "warn" if level == "1" else "error" if level == "2" else level) for rule, level in RULE.findall(current))
+            before, after = eslint_rules(previous), eslint_rules(current)
+            gone = Counter(entry for entry in before if entry[2] == "off") - Counter(entry for entry in after if entry[2] == "off")
+            old_ids, new_ids, pairs = {rule for rule, _, _ in before}, {rule for rule, _, _ in after}, {}
+            old_off = Counter(rule for rule, _, level in before if level == "off")
+            for rule, scope, level in after:
+                if level != "off":
+                    continue
+                if old_off[rule]:
+                    old_off[rule] -= 1
+                elif not renamed(rule, scope, level, gone, old_ids, new_ids, pairs):
+                    failures.append((path, 1, msg("integrity_severity", rule)))
+            old_rules = Counter((rule, level) for rule, _, level in before)
+            new_rules = Counter((rule, level) for rule, _, level in after)
             for rule, level in new_rules - old_rules:
                 if level == "warn" and old_rules[(rule, "error")] > new_rules[(rule, "error")]:
                     failures.append((path, 1, msg("integrity_severity", rule)))
@@ -202,10 +256,11 @@ def main() -> int:
     if report:
         print("\n".join(report))
         forge.step_summary("\n".join(report) + "\n")
-    for path, line, reason in failures:
+    for path, line, reason in failures + unread:
         print(f"{path}:{line}: {reason}")
-    print(msg("integrity_failed", len(failures)) if failures else msg("integrity_clean", len(paths)))
-    return bool(failures)
+    print(msg("integrity_failed", len(failures)) if failures else msg("integrity_unread", len(unread)) if unread
+          else msg("integrity_clean", len(paths)))
+    return 1 if failures else 2 if unread else 0
 
 
 if __name__ == "__main__":

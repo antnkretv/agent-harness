@@ -3,16 +3,16 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import NamedTuple
 
 from .catalog import (
     WINDOWS_PATH,
     check_problem,
     full_check,
-    listed_names,
     setting_problems,
 )
-from .resources import NONE, OFF, ON, Refusal, SIDES, msg
+from .resources import NONE, OFF, ON, Refusal, msg
 
 
 class Pending(Exception):

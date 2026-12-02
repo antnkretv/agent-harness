@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 import subprocess
 
-from ci_common import ROOT, base_read, msg, placed_digest, process_definitions, processes
-from manifest import MANIFEST, get_record, layer_manifest
+from ci_common import base_read, linked, msg, placed_digest, process_definitions, processes
+from manifest import get_record
 from file_lock import Busy, locked as file_locked
 
 
@@ -67,8 +67,6 @@ def file_hash(path: str | Path) -> str:
 
 
 def base_manifest(base: str, name: str) -> dict:
-    if base and name == MANIFEST:
-        name = layer_manifest(lambda path: base_read(base, f".harness/{path}") is not None)
     found = base_read(base, f".harness/{name}") if base else None
     if found is None:
         raise Blocked(msg('runtime_unsupported_audit_composition'))
@@ -123,7 +121,7 @@ class SourceTree:
             if not raw:
                 continue
             path = Path(self.path, os.fsdecode(raw))
-            value = os.readlink(path) if path.is_symlink() else file_hash(path) if path.is_file() else "missing"
+            value = os.readlink(path) if linked(path) else file_hash(path) if path.is_file() else "missing"
             hashes.append((os.fsdecode(raw), value))
         hashes.append(("placed", placed_digest(self.path).hex()))
         return digest(hashes)

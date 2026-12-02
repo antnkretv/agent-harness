@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import enabled, is_on, load_catalog, lookup, modules_of, validate, wanted
+from .catalog import enabled, load_catalog, lookup, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import app_prefix, plan
 from .resources import (
@@ -28,8 +28,6 @@ from .resources import (
     PROJECT,
     Refusal,
     SERVICE_AREAS,
-    SETUP,
-    SETUP_PHASES,
     git,
     hidden,
     index_modes,
@@ -41,7 +39,6 @@ from .resources import (
     read_lock,
     repository,
     say,
-    setup_wrappers,
     tracks_modes,
 )
 from .state import Installer, version_tuple
@@ -55,12 +52,6 @@ SHELL_BUILTINS = frozenset({"cd", "test", "[", "exit", "true", ":", "export", "s
 class Finding:
     level: str
     text: str
-
-
-def setup_left(root: Path) -> list[Finding]:
-    lists = ", ".join(f"{SETUP}.{phase}" for phase in SETUP_PHASES)
-    return [Finding("error", msg("verify_setup_wrapper", path.relative_to(root).as_posix(), lists, PROJECT))
-            for path in setup_wrappers(root)]
 
 
 def integrity(root: Path, lock: dict) -> list[Finding]:
@@ -291,7 +282,7 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
             if not (Path(executable(program)).is_file() or (root / entry["cwd"] / program).is_file()):
                 found.append(Finding("error", msg("verify_entry_program", app.get("id"), role, program)))
         if unset := layer["unset_roles"](app):
-            found.append(Finding("unset", msg("verify_entries_unset", app.get("id"), ", ".join(unset))))
+            found.append(Finding("error", msg("verify_entries_unset", app.get("id"), ", ".join(unset))))
     return found
 
 
@@ -438,7 +429,7 @@ def edited(root: Path, kit: dict, catalog: dict, project: dict, lock: dict) -> l
     every = plan(HERE, kit, catalog, project, root, lock)
     planned = {item.path: item for item in every if item.place == "shell"}
     installer = Installer(root, True)
-    installer.shell(every, lock, frozenset(kit.get("released", [])))
+    installer.shell(every, lock)
     changed = {path for path, _ in installer.report}
     index = index_modes(root)
     found = [Finding("error", msg("verify_tracked_lock", item.path)) for item in every if item.place != "shell" and item.path in index]
@@ -489,7 +480,6 @@ def verify(args: argparse.Namespace) -> int:
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     catalog = load_catalog()
     findings = [Finding("error", line) for line in validate(project, root, catalog)]
-    findings += setup_left(root)
     if manifest_moved(root, lock):
         findings.append(Finding("error", msg("verify_manifest_moved", PROJECT, LOCK, INSTALLER)))
     findings += integrity(root, lock)
@@ -515,7 +505,7 @@ def verify(args: argparse.Namespace) -> int:
         if not args.no_probes:
             findings += probes(root, project, off, absent)
     errors = [f for f in findings if f.level == "error"]
-    marks = {"error": "ERROR ", "warning": "WARN  ", "unset": "NONE  "}
+    marks = {"error": "ERROR ", "warning": "WARN  "}
     for finding in findings:
         print(marks[finding.level] + finding.text)
     say("verify_summary", lock["kit"].get("version"), len(errors),
@@ -528,7 +518,7 @@ def status(args: argparse.Namespace) -> int:
     lock, kit = installed_kit(root)
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     installer = Installer(root, True)
-    installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock, frozenset(kit.get("released", [])))
+    installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")
     findings = integrity(root, lock)

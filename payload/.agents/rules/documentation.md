@@ -12,7 +12,7 @@ paths:
 > **Тип (Diataxis):** Справочник
 
 Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок находятся в [стандарте текста](text.md), порядок вычитки - в скилле
-`docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/CONTRIBUTING.md` и [`CONTRIBUTING.md`](../../CONTRIBUTING.md) проекта.
+`docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
 
 ## Карта ролей
 
@@ -21,7 +21,7 @@ paths:
 
 | Документ | Роль |
 | --- | --- |
-| корневые `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `REVIEW.md` | вход и правила проекта; роли файлов - `.harness/docs/root-entry-docs.md` |
+| корневые `README.md`, `AGENTS.md`, `CLAUDE.md`; `CONTRIBUTING.md` и `REVIEW.md`, если они есть | вход и правила проекта; роли файлов - `.harness/docs/root-entry-docs.md` |
 | [`docs/README.md`](../../docs/README.md) | индекс документации, стек и команды |
 | документ архитектуры проекта, на который ведет [индекс](../../docs/README.md) | архитектура и карта модулей |
 | `docs/features/README.md` | индекс feature |
@@ -34,18 +34,16 @@ paths:
 | `.specify/memory/constitution.md` | принципы проекта |
 | `.specify/templates/` | шаблоны артефактов Spec Kit |
 | `.harness/README.md` | устройство скриптов и хуков платформы |
-| `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/` | правила и справочники комплекта harness: их ставит `ah install`, проект их не правит; индекс - `.harness/docs/README.md` |
+| `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.harness/docs/` | правила и справочники комплекта harness: проект их не правит, обновление комплекта их перезаписывает; индекс - `.harness/docs/README.md` |
 | `.harness/project/manifest.json`, `.harness/methodology.json`, `.harness/pipelines.json` | исполняемые величины конвейера |
 | `.harness/templates/` (форма описания PR - `changeTemplate` поставщика кода, форма задачи - `issueTemplate` трекера) | шаблоны публикуемых текстов, формы тела PR и задачи и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
 | `.harness/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
 | [`.agents/skills/README.md`](../skills/README.md) | индекс skills и подключение поставки |
 | `.agents/skills/<имя>/SKILL.md` и его `references/` | шаги агента в своей задаче: команда и ссылка на документ механизма, без объяснения механизма |
 | `.claude/`, `.cursor/`, `.codex/`, `.harness/prompts/`, `.harness/review/`, `.harness/hooks/` | роли корневых каталогов агентских активов (`.harness/docs/root-entry-docs.md`) |
-| [`architecture/gates.md`](../../docs/platform/architecture/gates.md) | архитектурные гейты |
-| [`architecture/area-map.md`](../../docs/platform/architecture/area-map.md) | карта областей |
 | `architecture/<стек>-rules.md` | правила кода, архитектуры и сборки стека, которые задает проект |
 | `AnalyzerReleases.*.md` проекта анализаторов | машинный реестр правил анализаторов |
-| `delivery/deploy.md`, `operations/` | выкладка и эксплуатация проекта |
+| `delivery/`, `operations/` | выкладка и эксплуатация проекта |
 | `.agents/rules/` | нормы, которые агент соблюдает при правке путей под матчером: текст, документация, комментарии, тесты, глоссарий и правила проекта |
 
 Требования к содержанию и терминологии - [стандарт текста](text.md).
@@ -164,11 +162,10 @@ docs/features/
 Якорь ссылки `файл.md#раздел` сверяется со слагом заголовка цели по правилу поставщика кода проекта
 (у GitLab подряд идущие дефисы схлопываются в один, у GitHub и без поставщика - сохраняются) во всех
 отслеживаемых git файлах Markdown (`*.md`, `*.mdc` и корневой `llms.txt`), а не только в области
-`docs`: ссылки скиллов, промптов и корневых инструкций агент читает первыми. Сверку ведет отдельный
+`docs`: ссылки промптов и корневых инструкций агент читает первыми. Сверку ведет отдельный
 проход `--anchors`, а не `--area`: план `check-all.py` запускает его при каждой проверке, областью он не
-отбирается, локальная проверка области зовет его тем же флагом. Из охвата выходят вендорные skills
-(`docs.vendoredSkills` манифеста и Spec Kit), поставка и установленная база комплекта
-(`docs.payloadPrefixes`, `.harness/state/`), файлы комплекта (роли `managed` и `json` в
+отбирается, локальная проверка области зовет его тем же флагом. Из охвата выходят поставка и
+установленная база комплекта (`docs.payloadPrefixes`, `.harness/state/`), файлы комплекта (роли `managed` и `json` в
 `.harness/state/lock.json`) и сгенерированные пути (`docs.generatedSegments`,
 `docs.generatedPrefixes`). Ссылки файлов комплекта написаны по правилу GitHub, где живет комплект, и их
 сверяет сверка комплекта в его репозитории. Каталог закрытого трека спек из дерева удаляется, поэтому архив треков

@@ -6,7 +6,6 @@ import os
 import sys
 
 MANIFEST = "project/manifest.json"
-LEGACY_MANIFEST = "project.json"
 _CACHE: dict[str, dict] = {}
 _ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
@@ -19,10 +18,6 @@ def set_root(path: str) -> None:
     global _ROOT
     _ROOT = os.path.abspath(path)
     _CACHE.clear()
-
-
-def layer_manifest(present) -> str:
-    return next((name for name in (MANIFEST, LEGACY_MANIFEST) if present(name)), MANIFEST)
 
 
 def _data(file: str) -> dict:
@@ -138,10 +133,14 @@ def own_entries(app: dict) -> dict[str, dict]:
     return own
 
 
+def waived(app: dict, role: str) -> bool:
+    waivers = app.get("waivers") if isinstance(app.get("waivers"), dict) else {}
+    return isinstance(waivers.get(role), str) and bool(waivers[role].strip())
+
+
 def unset_roles(app: dict) -> list[str]:
-    waived = isinstance(app.get("architectureWaiver"), str) and bool(app["architectureWaiver"].strip())
     entries = app_entries(app)
-    return [role for role in APP_ROLES if role not in entries and not (role == "architecture" and waived)]
+    return [role for role in APP_ROLES if role not in entries and not waived(app, role)]
 
 
 def rule_records(methodology: dict, project: dict) -> list[dict]:

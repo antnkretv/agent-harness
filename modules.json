@@ -46,26 +46,23 @@
     "shell",
     "release",
     "notifications",
-    "mcp",
-    "skills",
     "stands"
   ],
   "order": [
     "backend",
     "frontend",
     "forge",
+    "ci-check",
     "tracker",
     "agents",
     "ci-agent",
     "review",
     "issue-agent",
     "stands",
-    "mcp",
     "alert-triage",
     "githooks",
     "sdd",
     "prose",
-    "skills",
     "secrets",
     "shell",
     "check-text",
@@ -294,7 +291,7 @@
         "envScript": {
           "shape": "text", "kind": "fact", "default": "",
           "title": "Скрипт окружения запуска проекта",
-          "rule": "скрипт проекта от корня репозитория, который по --export печатает команды export окружения запуска стека: профиль Bash, файл окружения удаленной сессии и серверы MCP с командой подключают его после общего тулчейна; пусто - только общий тулчейн"
+          "rule": "скрипт проекта от корня репозитория, который по --export печатает команды export окружения запуска стека: профиль Bash и файл окружения удаленной сессии подключают его после общего тулчейна; пусто - только общий тулчейн"
         }
       },
       "extensions": {
@@ -409,11 +406,21 @@
         "cursor": {"title": "Cursor", "secrets": ["CURSOR_API_KEY"]}
       }
     },
+    "ci-check": {
+      "title": "Проверка в CI",
+      "question": "Проверка в CI?",
+      "requires": ["forge"],
+      "select": {"max": 0},
+      "off": {
+        "reason": "проверка Check в CI не подключена",
+        "replacement": "гейты проект запускает сам: ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/<базовая ветка> и git-хуки; Ready конвейера не ждет задания Check"
+      }
+    },
     "review": {
       "title": "Ревью PR агентами в CI",
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
       "question": "Ревью в CI?",
-      "requires": ["forge", "ci-agent"],
+      "requires": ["forge", "ci-check", "ci-agent"],
       "forgeSecrets": {"gitlab": ["GITLAB_READ_TOKEN"]},
       "select": {"max": 0},
       "off": {
@@ -425,7 +432,7 @@
       "title": "Агент задач в CI",
       "secretsUse": "агент задач в CI; нужны с первого обращения к агенту в задаче или запросе",
       "item": "Агент задач",
-      "requires": ["forge", "tracker", "ci-agent"],
+      "requires": ["forge", "ci-check", "tracker", "ci-agent"],
       "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"], "gitlab": ["AGENT_GITLAB_TOKEN"]},
       "select": {"max": 0},
       "off": {
@@ -453,51 +460,6 @@
               "rule": "записи с полями: name - имя сервера MCP у агентов, url - адрес <public_url>/mcp экземпляра, token - необязательное имя секрета CI с токеном агентов в CI; например {\"name\": \"app-production\", \"url\": \"https://stand.example.com/mcp\"}; пусто - серверов стендов нет"
             }
           }
-        }
-      }
-    },
-    "mcp": {
-      "title": "Внешние серверы MCP агентов",
-      "question": "Какие серверы MCP?",
-      "item": "MCP",
-      "select": {"min": 1},
-      "off": {
-        "reason": "агенты разработки работают без внешних серверов MCP",
-        "replacement": "документацию и веб агенты ищут встроенными инструментами своего клиента"
-      },
-      "extensions": {
-        "context7": {
-          "title": "Context7",
-          "about": "актуальная документация библиотек по версиям",
-          "server": {"url": "https://mcp.context7.com/mcp"}
-        },
-        "parallel-search": {
-          "title": "Parallel Search",
-          "about": "поиск в вебе",
-          "server": {"url": "https://search-mcp.parallel.ai/mcp"}
-        },
-        "docker": {
-          "title": "Docker MCP Gateway",
-          "about": "шлюз к серверам каталога Docker MCP",
-          "server": {"command": "docker", "args": ["mcp", "gateway", "run"], "ensure": ["ensure-docker-mcp.sh", "--wait", "240"], "timeout": 300}
-        },
-        "refero": {
-          "title": "Refero",
-          "about": "образцы интерфейсов",
-          "requires": ["frontend"],
-          "server": {"url": "https://api.refero.design/mcp"}
-        },
-        "mobbin": {
-          "title": "Mobbin",
-          "about": "образцы интерфейсов приложений",
-          "requires": ["frontend"],
-          "server": {"url": "https://api.mobbin.com/mcp"}
-        },
-        "aspire": {
-          "title": "Aspire",
-          "about": "ресурсы, журналы и трассы AppHost через aspire agent mcp",
-          "requires": ["stack/dotnet"],
-          "server": {"command": "aspire", "args": ["agent", "mcp"]}
         }
       }
     },
@@ -674,7 +636,7 @@
           "about": "ставит пакет стиля HumanizedText и гейт prose: Vale проверяет только реестры текста",
           "settings": {
             "glossaryLevel": {
-              "shape": "choice", "kind": "decision", "values": {"suggestion": "термин глоссария только подсказывает и ничего не блокирует", "warning": "термин блокирует значения реестров текста", "error": "то же, что warning: оставлен для совместимости"}, "default": "suggestion",
+              "shape": "choice", "kind": "decision", "values": {"suggestion": "термин глоссария только подсказывает и ничего не блокирует", "warning": "термин блокирует значения реестров текста"}, "default": "suggestion",
               "title": "Уровень терминов глоссария"
             },
             "glossaryValueExceptions": {
@@ -688,40 +650,6 @@
               "rule": "имена файлов словарей интерфейса, значения которых Vale проверяет наравне с messages.env; например ru.json; пусто - проверяются только messages.env"
             }
           }
-        }
-      }
-    },
-    "skills": {
-      "title": "Вендорные скиллы стека и инструментов",
-      "question": "Какие SKILLS?",
-      "item": "SKILLS",
-      "select": {"min": 1},
-      "off": {
-        "reason": "вендорные скиллы стека и инструментов не ставятся",
-        "replacement": "агент работает проектными скиллами и документацией; скилл вне пакетов проект подключает сам через docs.vendoredSkills"
-      },
-      "extensions": {
-        "aspire": {
-          "title": "Aspire",
-          "about": "скиллы AppHost, оркестрации, деплоя и мониторинга; источник microsoft/aspire-skills, лицензия MIT",
-          "requires": ["stack/dotnet"],
-          "skills": ["aspire", "aspire-deployment", "aspire-init", "aspire-monitoring", "aspire-orchestration", "aspireify"]
-        },
-        "grafana": {
-          "title": "Grafana LGTM",
-          "about": "скиллы OpenTelemetry, Prometheus, PromQL, Loki, Tempo, Grafana OSS, дашбордов, алертов и SLO; источник grafana/skills, лицензия Apache-2.0",
-          "skills": ["alerting-irm", "dashboarding", "grafana-oss", "loki", "opentelemetry", "prometheus", "promql", "tempo"]
-        },
-        "dotnet-docs": {
-          "title": "Документация и API .NET",
-          "about": "скиллы microsoft-docs из github/awesome-copilot и dotnet-inspect из richlander/dotnet-inspect; лицензия MIT",
-          "requires": ["stack/dotnet"],
-          "skills": ["dotnet-inspect", "microsoft-docs"]
-        },
-        "drawio": {
-          "title": "draw.io",
-          "about": "скилл редактируемых диаграмм drawio-skill; источник Agents365-ai/drawio-skill, лицензия MIT, индекс фигур - Apache-2.0",
-          "skills": ["drawio-skill"]
         }
       }
     },

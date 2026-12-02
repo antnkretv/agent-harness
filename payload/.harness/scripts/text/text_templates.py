@@ -23,8 +23,7 @@ import subprocess
 import sys
 from collections.abc import Mapping
 
-if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import BASE_BRANCH, ROOT, git, msg  # noqa: E402
 import text_data  # noqa: E402

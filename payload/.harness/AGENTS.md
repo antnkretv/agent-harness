@@ -6,6 +6,7 @@
 
 - Документация проекта - [`docs/README.md`](../docs/README.md), документы harness - [`.harness/docs/README.md`](docs/README.md), конвейер - [`.harness/README.md`](README.md).
 - Git, ветки, коммиты и PR - [`.harness/CONTRIBUTING.md`](CONTRIBUTING.md); ревью - [`.harness/REVIEW.md`](REVIEW.md); ревью PR, упрощение и Ready агент выполняет только шагами [`issue-dev`](../.agents/skills/issue-dev/SKILL.md).
+- Правила проекта сверх комплекта - корневые `CONTRIBUTING.md` и `REVIEW.md`, если команда их ведет.
 - Skills - [`.harness/docs/skills.md`](docs/skills.md) и [`.agents/skills/README.md`](../.agents/skills/README.md) проекта: `SKILL.md` релевантной задачи читается целиком.{{#if module:sdd/speckit}} SDD - [`sdd.md`](docs/sdd.md), треки - [`specs/README.md`](../specs/README.md).{{/if}}
 
 ## Области
@@ -22,7 +23,7 @@
   проблема, изменение, основание вывода и оставшаяся работа - по [стандарту текста](../.agents/rules/text.md#задачи-изменения-и-ответы-агента).
 - Стейджить только явные пути: без `git add -A`, `git add .` и посторонних изменений.
 - Ноль комментариев и ноль новых тестов - нормальный результат: [`code-comments.md`](../.agents/rules/code-comments.md), [`test-usefulness.md`](../.agents/rules/test-usefulness.md).
-- Legacy-код не остается: целевая архитектура сразу, все потребители переведены ([§10](CONTRIBUTING.md#10-находки-по-пути)); публичный контракт проверяется с ними, границы держат [гейты стека](../docs/platform/architecture/gates.md).
+- Legacy-код не остается: целевая архитектура сразу, все потребители переведены ([§10](CONTRIBUTING.md#10-находки-по-пути)); публичный контракт проверяется с ними, границы держат [гейты стека](docs/gates.md).
 - Требования трассируются в spec, task, issue, commit и PR. Меток `FR-NNN` и `NFR-NNN` в комментариях кода нет: [`code-comments.md` §7](../.agents/rules/code-comments.md#7-что-не-пишут-в-комментарии).
 - Перед расследованием CI, инцидента или производительности обновить сведения о базовой ветке и PR. При событии открытого PR работать на его head или в stacked PR с base на этот head.
 - По прямому поручению человека субагенты реализуют непересекающиеся области, координатор пишет постановку исполнителю по [шаблону](docs/delegated-task.md) и проверяет ветку целиком; без поручения веер - только разведка. Навигация по коду - через LSP, если он подключен.

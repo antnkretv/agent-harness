@@ -32,6 +32,7 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
+from agent_links import linked  # noqa: E402
 from manifest import get, get_list, get_map, get_record, get_records, module_paths, root, rules, secrets, setting  # noqa: E402,F401
 
 ROOT = root()
@@ -137,6 +138,10 @@ def change_env(change) -> dict[str, str]:
 
 def check_context() -> str:
     return "check" if importlib.import_module("forge").name == "github" else "harness-check"
+
+
+def ci_checked() -> bool:
+    return "ci-check" in module_paths()
 
 
 def agent_context() -> str:
@@ -246,7 +251,7 @@ def place_trusted(tree: str) -> None:
     inside = os.path.realpath(tree) + os.sep
     for path in paths:
         source, target = os.path.join(ROOT, path), os.path.join(tree, path)
-        if path in tracked or os.path.islink(source) \
+        if path in tracked or linked(source) \
                 or not (os.path.realpath(os.path.dirname(target)) + os.sep).startswith(inside):
             continue
         os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -300,7 +305,7 @@ def base_paths(base: str) -> list[str]:
     listed = (git("-C", tree, "ls-files", "-z") + "\0"
               + git("-C", tree, "ls-files", "-z", "--others", "--ignored", "--exclude-standard"))
     return sorted({path for path in listed.split("\0")
-                   if path and os.path.isfile(os.path.join(tree, path)) and not os.path.islink(os.path.join(tree, path))})
+                   if path and os.path.isfile(os.path.join(tree, path)) and not linked(os.path.join(tree, path))})
 
 
 def base_read(base: str, path: str) -> bytes | None:
@@ -333,7 +338,7 @@ def placed_digest(tree: str) -> bytes:
     for path in sorted(record_files(tree)):
         full = os.path.join(tree, path)
         found.update(path.encode("utf-8") + b"\0")
-        if os.path.isfile(full) and not os.path.islink(full):
+        if os.path.isfile(full) and not linked(full):
             with open(full, "rb") as handle:
                 found.update(hashlib.sha256(handle.read()).digest())
     return found.digest()
@@ -395,7 +400,8 @@ TEST_PATH = re.compile(
 )
 
 PAYLOAD_PREFIXES = tuple(get_list("docs.payloadPrefixes", ())) + (".harness/state/",)
-SHELL_EXCLUDED = (".specify/",)
+SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")
+SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
 
 
 def git(*args: str) -> str:
@@ -503,6 +509,10 @@ def record_files(tree: str) -> dict:
     return found if isinstance(found, dict) else {}
 
 
+def skill_path(path: str) -> bool:
+    return path.startswith(SKILL_DIRS)
+
+
 def machine_text(path: str) -> bool:
     if any(path.startswith(prefix) for prefix in MACHINE_TEXT_PREFIXES):
         return True
@@ -600,12 +610,11 @@ def annotation(level: str, key: str, *args: object) -> str:
 
 AGENT_RUN = os.path.join(SCRIPTS, "agent", "agent-run.py")
 SCRIPT_TREE = ".harness/scripts/"
-SCRIPT_TREES = (SCRIPT_TREE, ".platform/scripts/")
 REVIEW_SCHEMA = SCRIPT_TREE + "review/review.schema.json"
 
 
 def named_scripts(paths: Iterable[str], name: str) -> list[str]:
-    return [path for path in paths if path.startswith(SCRIPT_TREES) and posixpath.basename(path) == name]
+    return [path for path in paths if path.startswith(SCRIPT_TREE) and posixpath.basename(path) == name]
 
 
 def agent_run_command(provider: str, mode: str, model: str, effort: str, prompt_file: str, log: str, *,

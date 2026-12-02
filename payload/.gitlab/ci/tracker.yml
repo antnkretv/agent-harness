@@ -1,5 +1,5 @@
 harness-close-issues:
-  extends: .harness-pipeline-account
+  extends: [.harness-install, .harness-pipeline-account]
   stage: test
   image: $HARNESS_CI_IMAGE
   tags: {{harness.runner.release}}

@@ -117,7 +117,7 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
   [карте ролей](../../rules/documentation.md#карта-ролей).
 - Новые тесты - по [критерию полезности теста](../../rules/test-usefulness.md);
   ноль новых тестов - нормальный результат задачи.
-- Команды проверок затронутых областей находятся в профилях `CONTRIBUTING.md`.
+- Команды проверок затронутых областей находятся в профилях `.harness/CONTRIBUTING.md` §6.
 - Тема PR и предел размера - по [`.harness/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests).
 
 Стейджи только явные пути: `git add -- <files>`. Не используй `git add -A` и `git add .`.
@@ -273,7 +273,9 @@ trailer. Заголовок и commits используют Conventional Commits
 шаг называет `--run gates`: локально идут только гейты данных PR (`check-all.py --change`): связь с
 задачей, размер и сверка коммитов с веткой. Агент в CI до `final-gates` не доходит: у него полный прогон с
 номером PR - гейт шага `draft-pr`. Стадию `final-gates` проходят сессия агента и `pipeline-run.py run`
-без `--until`.
+без `--until`.{{#unless module:ci-check}} Проверки Check в CI в проекте нет: шаг `gates` ее не ждет и сразу называет
+`--run gates`, а полные гейты дерева разработчик запускает сам: `check-all.py --base origin/<базовая ветка>`,
+`ah.py verify` и git-хуки.{{/unless}}
 
 ### ready
 

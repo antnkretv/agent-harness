@@ -16,9 +16,6 @@ OK = "approved"
 CHANGES = re.compile(rf"\b{re.escape(get('processes.review.verdicts.changes', 'changes', file=PIPELINE))}\b[.\s]*$")
 APPROVE = re.compile(rf"\b{re.escape(get('processes.review.verdicts.approve', 'approve', file=PIPELINE))}\b[.\s]*$")
 
-HEAD_LINE = re.compile(r"^SHA: ([0-9a-f]{40})\s*$", re.M)
-TASK_LINE = re.compile(r"^Task: ([0-9a-f]{64})\s*$", re.M)
-
 BUDGET_MARK = "review-budget-record"
 RECORD_VERSION = 1
 
@@ -83,22 +80,22 @@ def icon(state: str) -> str:
 def headline(body: str) -> str:
     data = marked(body or "", "review/verdict")
     if not data:
-        return (body or "").split("\n", 1)[0].rstrip("\r")
+        return ""
     mark = get("processes.review.fallback.mark", "", file=PIPELINE)
     mode = f"{mark}: " if mark and data.get("ReviewMode", "").startswith(mark) else ""
     return f"{data.get('ReviewType', '')}. {mode}{data.get('ReviewVerdict', '')}."
 
 
+def note_headline(body: str) -> str:
+    return headline(body) or (body or "").split("\n", 1)[0].rstrip("\r")
+
+
 def head_of(body: str) -> str:
-    data = marked(body or "", "review/verdict")
-    found = HEAD_LINE.search(body or "")
-    return data.get("SHA", "") if data else found.group(1) if found else ""
+    return (marked(body or "", "review/verdict") or {}).get("SHA", "")
 
 
 def task_of(body: str) -> str:
-    data = marked(body or "", "review/verdict")
-    found = TASK_LINE.search(body or "")
-    return data.get("Task", "") if data else found.group(1) if found else ""
+    return (marked(body or "", "review/verdict") or {}).get("Task", "")
 
 
 def directed(body: str) -> bool:

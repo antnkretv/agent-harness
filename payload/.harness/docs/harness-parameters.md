@@ -41,7 +41,7 @@
 | `skill` | нет | скилл приложения для таблицы областей |
 | `entries` | нет | точки входа проверок приложения по ролям ([раздел](#точки-входа-приложения)); у стека без адаптера роль `architecture` - гейт его границ |
 | `configs` | нет | пути файлов конфигурации проверок от корня: их правку `diagnostic-integrity` сверяет с базой наравне с конфигами, которые узнает по имени |
-| `architectureWaiver` | вместо `entries.architecture`; у стека `node` - вместо слоев `layerBoundaries` | причина, по которой архитектурного гейта или слоев у приложения нет; означает пустую роль `architecture` |
+| `waivers` | вместо точки входа роли; у стека `node` `waivers.architecture` - вместо слоев `layerBoundaries` | объект `{<роль>: <причина>}`: почему у приложения нет проверки этой роли; роль с причиной пуста, точки входа у нее нет |
 
 ### Точки входа приложения
 
@@ -59,8 +59,8 @@
 
 `check-all.py` передает каждой точке входа базу сравнения в `HARNESS_BASE`, как и `check`. Роль,
 команда которой входит звеном `&&` в `check` и идет в каталоге приложения, уже выполнена командой
-`check` и второй раз не запускается. Пустая роль - норма: `verify` и `check-all.py` пишут о ней
-"не настроено", а не "прошло". Настройка предлагает точки входа по `scripts` в `package.json`
+`check` и второй раз не запускается. Пустая роль без причины в `waivers` - отказ
+`verify` и строка отчета `apply`; `check-all.py` пишет о ней "не настроено", а не "прошло". Настройка предлагает точки входа по `scripts` в `package.json`
 приложения (`format:check`, `lint`, `typecheck`, `lint:architecture`, `test` или `test:unit`) и по решению .NET
 (`analyze` - сборка, `test` - тесты), а `configs` - по файлам `Directory.Build.*`, `.editorconfig`,
 `.vale.ini` и `eslint.config.*` в каталоге приложения и над ним. `verify` проверяет, что рабочий
@@ -73,14 +73,14 @@
 | --- | --- | --- |
 | `node` | расширение `node` модуля стороны | корневые `package.json` с workspaces и lock-файл, `.node-version`, `eslint.config` приложения подключает конфиги `.config/`, ESLint и `@typescript-eslint/parser` в devDependencies |
 | `dotnet` | расширение `dotnet` модуля `backend` | `global.json` и `Directory.Packages.props` у решения, журнал диагностик сборки в SARIF; C# в раскладке CSharpier - манифест `.config/dotnet-tools.json` и настройки `.vscode` ставит комплект, раскладку держит гейт `dotnet-format` ([ci-cd](ci-cd.md#форматирование-c)) |
-| `python`, `go`, `jvm`, `other` | нет | `entries.architecture` или `architectureWaiver` ([гейт стека](../../docs/platform/architecture/gates.md#стек-без-адаптера)) |
+| `python`, `go`, `jvm`, `other` | нет | `entries.architecture` или `waivers.architecture` ([гейт стека](gates.md#стек-без-адаптера)) |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
 [`lsp-mcp.mjs`](../provisioning/scripts/lsp-mcp.mjs), установщик
 [`ensure-lsp.sh`](../provisioning/scripts/ensure-lsp.sh) и
 [`.lsp-mcp.json`](../../.lsp-mcp.json) с серверами включенных стеков: `csharp-ls` у `dotnet`,
 `typescript-language-server` у `node`. Сервер `lsp` попадает в конфиг MCP каждого включенного агента
-([`mcp`](#mcp)), а серверы ставят старт сессии и setup script облачного агента. Первый запуск моста
+([серверы MCP агентов](#серверы-mcp-агентов)), а серверы ставят старт сессии и setup script облачного агента. Первый запуск моста
 доставляет недостающее сам, поэтому подключение сервера ждет до пяти минут: `MCP_TIMEOUT` в
 `.claude/settings.json`, `startup_timeout_sec` в `.codex/config.toml`. Мосту нужен Node.js, серверу
 C# - .NET SDK проекта.
@@ -96,15 +96,13 @@ C# - .NET SDK проекта.
 | `docs.typedPrefixes` | `docs/` | технические документы, которые объявляют тип Diataxis строкой под заголовком H1; ADR, `README.md`, имя с датой на конце, `historicalPrefixes` и машинный текст не проверяются ([`documentation.md`](../../.agents/rules/documentation.md#тип-документа)) |
 | `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../.agents/rules/documentation.md#живой-документ-и-снимок) |
 | `docs.generatedSegments`, `docs.generatedPrefixes` | `node_modules`, `bin`, `obj`, `dist`, миграции | сгенерированное: гейты автора его не разбирают |
-| `docs.vendoredSkills` | нет | подключенные поставки скиллов, тело которых правится обновлением; скиллы включенных пакетов модуля [`skills`](#skills) настройка вписывает сама, приемка отказывает манифесту без них |
 | `docs.payloadPrefixes` | нет | деревья поставки для других репозиториев: их проверяют гейты того дерева, а не этого |
 | `docs.checks` | нет | проверки документов, которые проект включает в гейте `docs-structure`: `index` - достижимость из `docs.index`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа |
 | `docs.comments` | нет | правила гейта `comment-layer`: пределы `plain` и `doc` (`lines`, `words`, `chars`), `density` (`max`, `floor`), `constantFloor`, шаблоны `history`, `failure`, `moodGuard` и `traceability`. Ключи задаются вместе: неполный набор, в том числе без поля `plain`, `doc` или `density`, - отказ с именами недостающих; без ключа гейт пишет "не настроено" ([стандарт комментариев](../../.agents/rules/code-comments.md#8-порог-объема)) |
 
 Настройка спрашивает `generatedSegments`, `generatedPrefixes`, `machineTextPrefixes`,
-`liveDocPrefixes`, `historicalPrefixes` и `vendoredSkills` вопросами `docs.<ключ>` со значением по
-умолчанию из комплекта или прежнего ответа; скиллы пакетов `skills` настройка вписывает в `vendoredSkills`
-сама. Остальные ключи задает ответ `docs` - объект JSON.
+`liveDocPrefixes` и `historicalPrefixes` вопросами `docs.<ключ>` со значением по умолчанию из комплекта
+или прежнего ответа. Остальные ключи задает ответ `docs` - объект JSON.
 
 ## Настройки окружения
 
@@ -122,8 +120,8 @@ C# - .NET SDK проекта.
   [`python.cmd`](../hooks/python.cmd): настройки получают все скрипты комплекта на Python и
   скрипты bash, которые подключают его реестр сообщений.
 - Агентам чтение `settings.env` закрыто: правило `deny` в `.claude/settings.json` и `.cursor/cli.json` и
-  отказ хука [`agent-gate.py`](../hooks/agent-gate.py) на команду оболочки с путем файла, а у Cursor - и на
-  чтение файла и вложение `@` хуком `beforeReadFile`.
+  отказ загрузчика `.harness/ah.py` в хуке агента на команду оболочки с путем файла, а у Cursor - и на
+  чтение файла и вложение `@` хуком `beforeReadFile`, в любой сессии и без установленного слоя.
 
 | Настройка | Модуль | Что задает |
 | --- | --- | --- |
@@ -221,7 +219,7 @@ C# - .NET SDK проекта.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `frontend/node` | границы слоев ESLint `.config/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](../../docs/platform/architecture/gates.md#node)) |
+| `frontend/node` | границы слоев ESLint `.config/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](gates.md#node)) |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -235,8 +233,8 @@ C# - .NET SDK проекта.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `forge/github` | GitHub и GitHub Actions: `check.yml`, действия тулчейна, шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py` |
-| `forge/gitlab` | GitLab и GitLab CI/CD: задача `harness-check` в `.gitlab/ci/harness.yml`, задача событий `harness-event` в `.gitlab/ci/events.yml`, блок `include` в `.gitlab-ci.yml`, шаблон MR, адаптер `gitlab_adapter.py` |
+| `forge/github` | GitHub и GitHub Actions: шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py`; `check.yml` и действия тулчейна - с модулем `ci-check` |
+| `forge/gitlab` | GitLab и GitLab CI/CD: шаблоны заданий комплекта `.harness-install` и `.harness-toolchain` в `.gitlab/ci/harness.yml`, блок `include` в `.gitlab-ci.yml`, шаблон MR, адаптер `gitlab_adapter.py`; задача `harness-check` - с модулем `ci-check`, задача событий `harness-event` в `.gitlab/ci/events.yml` - с модулем `review` или `issue-agent` |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -250,7 +248,17 @@ C# - .NET SDK проекта.
 первому заданию конвейера комплекта, которое пишет на площадку: событию, публикации круга, закрытию
 задач; без нее эти операции отказывают. Check (`harness-check`) секретов не требует. Образ задачи `harness-check` задает переменная
 `HARNESS_CI_IMAGE` из `.gitlab/ci/harness.yml`; проект со своим списком `stages` держит в нем
-стадию `test`, с модулем `release` - и стадию `deploy`.
+стадию `test`, с модулем `release` - и стадию `deploy`; список без них отклоняет `check-pipeline.py`.
+
+### `ci-check`
+
+Проверка Check в CI на каждом запросе; требует `forge`, вопрос установщика "Проверка в CI?", по умолчанию
+включен. Модуль ставит `check.yml` с действиями тулчейна и заготовкой `project-check.yml` у GitHub, задачу
+`harness-check` в `.gitlab/ci/harness.yml` и заготовку `.gitlab/ci/project-check.yml` у GitLab. Выключен -
+гейты проект запускает сам: `ah.py verify`, `check-all.py` и git-хуки; шаг `gates` конвейера идет локальным
+`check-all.py --change`, а Ready не ждет задания Check. Модули `review` и `issue-agent` требуют `ci-check`: их
+круг и агент ждут Check на голове запроса. У GitLab без `ci-check`, `review`, `issue-agent`, `tracker` и `release`
+блок комплекта не несет видимых заданий: конвейер держат задания проекта, а без них GitLab отклоняет конфиг.
 
 ### `runners`
 
@@ -324,7 +332,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | --- | --- |
 | `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/<подкаталог>/harness-*.md` на `.agents/` - [ссылки агентов](environment.md#ссылки-агентов); правило в `.agents/rules/` или его подкаталоге - один файл с фронтматтером обоих агентов и нормой команды для путей под матчером ([роли текста](root-entry-docs.md#роли-текста-для-агента)) |
 | `agents/codex` | `.codex/`: агент упрощения, хуки, в том числе хук запретов `agent-deny.py`; общие запреты команд в `rules/harness.rules`. Скиллы Codex читает из `.agents/skills` сам |
-| `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/<подкаталог>/harness-*.mdc` на правила `.agents/rules/` с теми же подкаталогами - [ссылки агентов](environment.md#ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` с отказом при сбое, запрет чтения `settings.env` хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
+| `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/<подкаталог>/harness-*.mdc` на правила `.agents/rules/` с теми же подкаталогами - [ссылки агентов](environment.md#ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` в сессии конвейера, запрет чтения `settings.env` хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -333,7 +341,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([CONTRIBUTING §10](../CONTRIBUTING.md#10-находки-по-пути)) |
 | `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
 | `agents.pushback` | `decision` | `choice` | спор агента с постановщиком задачи: `full` (по умолчанию) - каждое утверждение проверяется, агент называет пробелы и спорные места в архитектуре, требованиях, производительности и сложности кода и предлагает лучшее решение; `critical` - оспариваются только отклонения от архитектуры, требований и логики; `none` - агент не спорит. Тем же значением шаг `speckit-market` решает, оспаривать ли ответы `clarify`. Уточнение по вопросу запрашивается один раз: выбор человека закрывает вопрос |
-| `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../provisioning/scripts/session-env.sh): в файлах старта Bash, в файле окружения удаленной сессии и при запуске серверов MCP с командой; пусто - только общий тулчейн |
+| `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../provisioning/scripts/session-env.sh): в файлах старта Bash и в файле окружения удаленной сессии; пусто - только общий тулчейн |
 
 `agents.cli` и `agents.tools` - решения `static` ([настройка](harness.md#настройка)): их
 меняет правка манифеста и `apply`, `pack` переносит их в архив под решения. Они лежат в корне манифеста; выбор агента остается
@@ -362,7 +370,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 ### `review`
 
-Круг ревью PR агентами в CI; требует `forge` и `ci-agent`. Модуль ставит круг у площадки - `code-review.yml` у
+Круг ревью PR агентами в CI; требует `forge`, `ci-check` и `ci-agent`. Модуль ставит круг у площадки - `code-review.yml` у
 GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitlab/ci/review-round.yml` у GitLab, - его
 шаги `review-round.py`, запуск сессии агента `agent-run.py`, план и публикатор вердикта, гейт метки
 круга ([ci-cd](ci-cd.md)). Выключен - ревью идет локальным кругом скилла `review`. Исполнителя
@@ -371,9 +379,9 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 ### `issue-agent`
 
 Агент в CI: его будит обращение к агенту в начале комментария или ревью и конец круга ревью на PR
-конвейера; требует `forge`, `tracker` и `ci-agent`. Модуль ставит воркфлоу агента у площадки - `issue-agent.yml`
+конвейера; требует `forge`, `ci-check`, `tracker` и `ci-agent`. Модуль ставит воркфлоу агента у площадки - `issue-agent.yml`
 у GitHub, `.gitlab/ci/agent.yml` у GitLab, - и промпт агента; событие GitLab разбирает задача
-`harness-event` расширения `forge/gitlab`. Выключен - задачу и PR ведет агент разработчика скиллом
+`harness-event` из `.gitlab/ci/events.yml`. Выключен - задачу и PR ведет агент разработчика скиллом
 `issue-dev`. Токен записи агента: секрет `AGENT_GITHUB_TOKEN` у GitHub, переменная
 `AGENT_GITLAB_TOKEN` у GitLab. Исполнителя задает модуль `ci-agent`.
 
@@ -393,28 +401,13 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 | --- | --- | --- | --- |
 | `stands/mcp-stand.list` | `decision` | `records` | стенды: `name` - имя сервера MCP у агентов, `url` - адрес `<public_url>/mcp` экземпляра, `token` - имя секрета CI с токеном для агентов в CI; обязательны `name` и `url` |
 
-### `mcp`
+### Серверы MCP агентов
 
-Внешние серверы MCP агентов разработки. Комплект пишет выбранные серверы в конфиг MCP каждого
-включенного агента: `.mcp.json` и `enabledMcpjsonServers` в `.claude/settings.json` у Claude Code,
-`.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Имя сервера - имя расширения. Туда же
-идут сервер `lsp` стеков `dotnet` и `node` и серверы стендов `stands/mcp-stand`. Выключен - агенты
-работают без внешних серверов.
-
-| Расширение | Что ставит |
-| --- | --- |
-| `mcp/context7` | документация библиотек по версиям, `https://mcp.context7.com/mcp` |
-| `mcp/parallel-search` | поиск в вебе, `https://search-mcp.parallel.ai/mcp` |
-| `mcp/docker` | шлюз `docker mcp gateway run` к серверам каталога Docker; настройка предлагает его, когда в дереве есть `Dockerfile` или файл compose. Плагин `docker mcp` там, где его нет, ставит [`ensure-docker-mcp.sh`](../provisioning/scripts/ensure-docker-mcp.sh); запуск шлюза ждет команду `docker` и ответ демона, а при пустом списке каталогов загружает каталог серверов `mcp/docker-mcp-catalog` из реестра Docker Hub, без доступа к реестру или после 45 секунд загрузки шлюз стартует без серверов |
-| `mcp/refero` | образцы интерфейсов, `https://api.refero.design/mcp`; требует `frontend` |
-| `mcp/mobbin` | образцы интерфейсов приложений, `https://api.mobbin.com/mcp`; требует `frontend` |
-| `mcp/aspire` | сервер `aspire agent mcp` для AppHost Aspire; требует `stack/dotnet`, настройка предлагает его по SDK `Aspire.AppHost.Sdk` в дереве. Aspire CLI без команды `aspire agent` сервер не запускает |
-
-Сервер с командой, `mcp/docker` и `mcp/aspire`, запускает
-[`mcp-launch.mjs`](../provisioning/scripts/mcp-launch.mjs): клиент MCP стартует серверы
-раньше хука старта сессии и окружение сессии не наследует. На Linux и macOS запуск идет в окружении
-[`session-env.sh`](../provisioning/scripts/session-env.sh): общий тулчейн и скрипт
-[`agents.envScript`](#agents); на Windows команда берется из PATH пользователя.
+Комплект пишет в конфиг MCP каждого включенного агента только свои серверы: `.mcp.json` и
+`enabledMcpjsonServers` в `.claude/settings.json` у Claude Code, `.cursor/mcp.json` у Cursor,
+`.codex/config.toml` у Codex. Это сервер `lsp` стеков `dotnet` и `node` и серверы стендов
+`stands/mcp-stand`. Внешние серверы (документация, поиск, образцы интерфейсов) команда добавляет в эти
+конфиги сама своими ключами: комплект их не снимает.
 
 ### `alert-triage`
 
@@ -458,8 +451,8 @@ Git-хуки harness. С включенным модулем `apply` стави�
 
 | Расширение | Что ставит |
 | --- | --- |
-| `githooks/commit-msg` | `.githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
-| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора |
+| `githooks/commit-msg` | `.githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, кроме веток установки и обновления комплекта, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
+| `githooks/pre-push` | `.githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции, кроме веток установки и обновления комплекта, еще регистрация рабочей копии, у всех `git diff --check`; `.githooks/reference-transaction`: refs автора |
 
 ### `sdd`
 
@@ -479,7 +472,7 @@ Git-хуки harness. С включенным модулем `apply` стави�
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `prose/vale.glossaryLevel` | `decision` | `choice` | уровень `HumanizedText.Glossary`: `suggestion` - подсказка без блокировки (по умолчанию), `warning` - блокирует значения реестров текста, `error` - блокирует так же, как `warning`, и оставлен для совместимости; после изменения пересоберите правило `vale-lint.py --glossary` |
+| `prose/vale.glossaryLevel` | `decision` | `choice` | уровень `HumanizedText.Glossary`: `suggestion` - подсказка без блокировки (по умолчанию), `warning` - блокирует значения реестров текста; после изменения пересоберите правило `vale-lint.py --glossary` |
 | `prose/vale.localeDictionaries` | `decision` | `texts` | имена файлов словарей интерфейса, значения которых проверяет Vale наравне с `messages.env`; по умолчанию `ru.json` |
 | `prose/vale.glossaryValueExceptions` | `decision` | `records` | исключения только `HumanizedText.Glossary` для значений реестров; обязательны `path` - путь от корня проекта, `key` - полный ключ, `value` - полное исходное значение и `reason` - причина; по умолчанию пустой список |
 
@@ -494,7 +487,7 @@ Vale проверяет только реестры текста, который
 отклоняет. Документы Markdown, сообщения коммитов, тексты для поставщика кода, комментарии кода и
 прочие файлы `.txt` и `.md` Vale не читает.
 Значение по умолчанию позволяет установить комплект в проект с готовыми реестрами. После вычитки
-проект выбирает `warning` или `error`, чтобы термины стали обязательными в значениях реестров.
+проект выбирает `warning`, чтобы термины стали обязательными в значениях реестров.
 Правила глоссария представления `RegistryGlossary` и `UserGlossary` сохраняют блокирующий уровень
 `warning`.
 
@@ -504,19 +497,6 @@ Vale проверяет только реестры текста, который
 Исключение значения срабатывает при точном совпадении пути, полного ключа и всей исходной строки
 до нормализации пробелов. Остальные правила Vale продолжают проверять это значение. Изменение
 пути, ключа или значения возвращает проверку глоссария; причина объясняет, почему термин допустим.
-
-### `skills`
-
-Вендорные скиллы стека и инструментов в `.agents/skills/`: файлы идут как у поставщика, а имена
-скиллов включенных пакетов настройка пишет в `docs.vendoredSkills`, поэтому гейты не требуют от них
-правил проекта. Выключен - скилл вне пакетов проект подключает сам через `docs.vendoredSkills`.
-
-| Расширение | Что ставит |
-| --- | --- |
-| `skills/aspire` | скиллы Aspire: роутер `aspire`, `aspire-init`, `aspireify`, `aspire-orchestration`, `aspire-deployment`, `aspire-monitoring`; требует `stack/dotnet` |
-| `skills/grafana` | скиллы Grafana LGTM: `opentelemetry`, `prometheus`, `promql`, `loki`, `tempo`, `grafana-oss`, `dashboarding`, `alerting-irm` |
-| `skills/dotnet-docs` | `microsoft-docs` и `dotnet-inspect`; требует `stack/dotnet` |
-| `skills/drawio` | `drawio-skill`: скрипты Python, данные и стили диаграмм |
 
 ### `secrets`
 
@@ -543,7 +523,7 @@ Vale проверяет только реестры текста, который
 | Расширение | Что ставит |
 | --- | --- |
 | `check-text/docs` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py` и гейты `docs-structure`, `doc-symbols`, `adr-reference`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git, структура `docs/`, имена кода и ADR в документах |
-| `check-text/text-registry` | `check-text-registry.py` и гейт `text-registry`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](../../docs/platform/architecture/gates.md#реестры-текста)); язык текста гейт не проверяет |
+| `check-text/text-registry` | `check-text-registry.py` и гейт `text-registry`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](gates.md#реестры-текста)); язык текста гейт не проверяет |
 | `check-text/code-comments` | `check-comments.py`, хук правки `comments-file` у Claude Code и Cursor и гейт `comment-layer` по правилам `docs.comments` |
 
 ### `test-usefulness`
@@ -605,8 +585,6 @@ Vale проверяет только реестры текста, который
 | csharp-ls | `stack/dotnet` | `installation.csharp` в `.lsp-mcp.json` |
 | typescript-language-server, TypeScript | `stack/node` | `installation.npm` в `.lsp-mcp.json` |
 | lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`; Node.js моста - с PATH |
-| Docker с плагином `docker mcp`, Node.js | `mcp/docker` | `docker` и Node.js запуска `mcp-launch.mjs` - с PATH; плагин, который уже отвечает, остается, иначе ставится версия `DOCKER_MCP_VERSION` из `ensure-docker-mcp.sh` |
-| Aspire CLI, Node.js | `mcp/aspire` | не закреплены: сервер берет `aspire` с PATH окружения сессии (`agents.envScript`), Node.js запуска `mcp-launch.mjs` - с PATH |
 | пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/mcp-stand/requirements.txt`, digest образа в `.harness/mcp-stand/Dockerfile` |
 
 ## Конвейер issue-dev
@@ -646,7 +624,7 @@ Vale проверяет только реестры текста, который
 | переменные исполнителя | `CLAUDE_CODE_OAUTH_TOKEN`, `CURSOR_API_KEY` или `CODEX_API_KEY` (у `codex` с `auth` = `api-key`) по расширению модуля `ci-agent` |
 | вебхук событий | события Merge request и Comments на адрес триггера конвейера ветки `git.baseBranch` ([ci-cd](ci-cd.md#события-gitlab)); `forge-setup.py` переносит прежний вебхук комплекта с другой ветки |
 | версия | GitLab 16.10 и новее: `workflow:rules:auto_cancel` |
-| свои задания и `workflow` проекта | в файлах `include` с правилом `if: $HARNESS_PIPELINE == null`, не в `.gitlab-ci.yml` ([ci-cd](ci-cd.md#события-gitlab)) |
+| свои задания и `workflow` проекта | с модулем `review` или `issue-agent` - в файлах `include` с правилом `if: $HARNESS_PIPELINE == null`, не в `.gitlab-ci.yml`; без них в `.gitlab-ci.yml` вне блока комплекта нельзя только `workflow`, когда он есть у комплекта ([ci-cd](ci-cd.md#события-gitlab)) |
 
 Роль Maintainer видит значения переменных CI/CD: учетные записи `AGENT_GITLAB_TOKEN` и `GITLAB_READ_TOKEN`
 ее не получают.

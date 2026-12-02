@@ -13,5 +13,5 @@ if [ -z "$base" ]; then
 fi
 if git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
   whitespace="$(git config core.whitespace || true)"
-  git -c core.whitespace="${whitespace:+$whitespace,}cr-at-eol" diff --check "$base"...HEAD
+  git -c core.whitespace="${whitespace:+$whitespace,}cr-at-eol" diff --check "$base"...HEAD -- . ':(exclude).agents/skills/'
 fi

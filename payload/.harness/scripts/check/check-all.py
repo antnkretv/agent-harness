@@ -11,6 +11,7 @@
     ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --tree             # гейты дерева без сборки и тестов приложений
     ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --docs             # гейты документации по всему дереву
     ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --change           # только гейты данных PR при PR_NUMBER: шаг gates сессии
+    ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --stage <файл>     # все приложения, итог по гейтам в файл: первая установка
 
 В CI поставщика кода журнал идет группами и аннотациями его разметки, итог ложится
 на страницу прогона; разметку дает .harness/lib/forge.py, флага у нее нет.
@@ -55,9 +56,13 @@ class Outcome:
     seconds: float = 0.0
     note: str = ""
     off: str = ""
+    module: str = ""
+    code: int | None = None
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
+CODE_GATES = ("secret-scan", "diagnostic-integrity", "tool-pins", "shell-scripts", "comment-layer",
+              "node-adapter", "dotnet-format", "build-diagnostics")
 
 
 def prose_needed(changed: list[str]) -> bool:
@@ -145,7 +150,7 @@ def formatter_input(path: str) -> bool:
 
 
 def plan(base: str, changed: list[str], docs: bool = False,
-         code_changed: list[str] | None = None) -> tuple[list[Gate], list[dict]]:
+         code_changed: list[str] | None = None, every: bool = False) -> tuple[list[Gate], list[dict]]:
     raised = resolve(changed, load_map())[0]
     code_changed = changed if code_changed is None else code_changed
     code_raised = raised if code_changed is changed else resolve(code_changed, load_map())[0]
@@ -189,7 +194,8 @@ def plan(base: str, changed: list[str], docs: bool = False,
     gates += [Gate(module, record["command"] if isinstance(record["command"], list) else [])
               for module, record in modules().items() if record.get("command")]
 
-    apps = [app for app in get_records("apps", [], file="project/manifest.json") if app.get("id") in code_raised and app.get("check")]
+    apps = [app for app in get_records("apps", [], file="project/manifest.json")
+            if (every or app.get("id") in code_raised) and app.get("check")]
     stacks = {app.get("stack") for app in apps}
     if "node" in stacks:
         gates.append(Gate("node-adapter", [python, scripts + "check-node-adapter.py"], code=True))
@@ -229,9 +235,9 @@ def timed(title: str, command: list[str], cwd: str) -> Outcome:
         code = subprocess.run([executable(command[0]), *command[1:]], cwd=cwd, check=False).returncode
         status, note = ("passed", "") if code == 0 else ("failed", msg("gate_exit_code", code))
     except OSError as error:
-        status, note = "error", msg("all_not_started", command[0], error.strerror)
+        code, status, note = None, "error", msg("all_not_started", command[0], error.strerror)
     close_group()
-    return Outcome(title, status, time.monotonic() - started, note)
+    return Outcome(title, status, time.monotonic() - started, note, code=code)
 
 
 def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
@@ -252,7 +258,9 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
         return Outcome(title, "error", note=msg("all_no_runner", gate.module))
     if gate.prepare:
         gate.prepare()
-    return timed(title, gate.command, ROOT)
+    outcome = timed(title, gate.command, ROOT)
+    outcome.module = gate.module
+    return outcome
 
 
 def execute(gates: list[Gate], apps: list[dict]) -> list[Outcome]:
@@ -285,6 +293,13 @@ def report(outcomes: list[Outcome]) -> int:
     return 1 if failed else 0
 
 
+def staged(outcomes: list[Outcome], path: str) -> None:
+    failed = sorted({o.module for o in outcomes if o.module in CODE_GATES and o.status == "failed" and o.code == 1})
+    left = [f"{o.title} - {o.note}" for o in outcomes if o.status in ("failed", "error") and o.module not in failed]
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump({"failed": failed, "left": left}, handle, ensure_ascii=False, indent=2)
+
+
 def descends(rev: str) -> bool:
     return subprocess.run(["git", "merge-base", "--is-ancestor", rev, "HEAD"], cwd=ROOT,
                           capture_output=True).returncode == 0
@@ -305,6 +320,8 @@ def main() -> int:
                        help="только гейты документации, по всему дереву: перенос документации под включенный модуль")
     scope.add_argument("--change", action="store_true",
                        help="только гейты данных запроса на слияние: связь с задачей, размер и сверка коммитов с веткой")
+    scope.add_argument("--stage", metavar="FILE",
+                       help="первая установка: команды всех приложений и все гейты, итог по гейтам - JSON в FILE")
     args = parser.parse_args()
 
     if subprocess.run(["git", "rev-parse", "--verify", "--quiet", args.base], cwd=ROOT,
@@ -316,7 +333,7 @@ def main() -> int:
     since = args.since if args.since and descends(args.since) else None
     if args.since and not since:
         print(msg("all_since_ignored", args.since))
-    gates, apps = plan(args.base, changed, args.docs, changed_since(since) if since else None)
+    gates, apps = plan(args.base, changed, args.docs, changed_since(since) if since else None, bool(args.stage))
     if args.tree:
         gates = [gate for gate in gates if not gate.code]
     if args.docs:
@@ -330,7 +347,10 @@ def main() -> int:
                           "apps": [app["id"] for app in apps],
                           "unset": {g.title: g.unset for g in gates if g.unset is not None}}, ensure_ascii=False, indent=2))
         return 0
-    return report(execute(gates, apps))
+    outcomes = execute(gates, apps)
+    if args.stage:
+        staged(outcomes, args.stage)
+    return report(outcomes)
 
 
 if __name__ == "__main__":

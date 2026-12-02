@@ -4,24 +4,19 @@
     "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
   ],
   "name": "agent-harness",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "repository": "https://github.com/antnkretv/agent-harness",
-  "released": [
-    ".vale/styles/config/views/CSharpMessages.yml",
-    ".config/eslint-target-architecture.js",
-    ".config/eslint-typescript.js"
-  ],
   "dependencies": [
     {
       "name": "python",
       "need": "required",
-      "minimum": "3.11",
+      "minimum": "3.11.4",
       "probe": [
         "bash",
         "{platform}/hooks/python.cmd",
         "--version"
       ],
-      "purpose": "установщик и гейты - от 3.11, тот интерпретатор, который выбирает .harness/hooks/python.cmd; хуки агента (.harness/hooks/*.py и импортируемые ими модули .harness/lib) совместимы с 3.8: python машины агента не провизионируется"
+      "purpose": "установщик и гейты - от 3.11.4: до нее tarfile не фильтрует распаковку архива, тот интерпретатор, который выбирает .harness/hooks/python.cmd; хуки агента (.harness/hooks/*.py и импортируемые ими модули .harness/lib) совместимы с 3.8: python машины агента не провизионируется"
     },
     {
       "name": "pip",
@@ -314,11 +309,6 @@
   "leaks": [
     {
       "pattern": "(?i)\\baspire\\b",
-      "modules": [
-        "mcp/aspire",
-        "skills/aspire",
-        "skills/dotnet-docs"
-      ],
       "allow": [
         "README.md",
         "payload/.harness/docs/skills.md"
@@ -328,8 +318,6 @@
     {
       "pattern": "\\b(backend|apps)/[A-Za-z]",
       "allow": [
-        "payload/.agents/skills/aspire-deployment/",
-        "payload/.agents/skills/opentelemetry/references/",
         "payload/.specify/templates/plan-template.md",
         "payload/.specify/templates/tasks-template.md"
       ],
@@ -338,26 +326,20 @@
     {
       "pattern": "(?<![\\w&/])#\\d{3,5}\\b",
       "allow": [
-        "payload/.specify/scripts/",
-        "payload/.agents/skills/aspire-monitoring/",
-        "payload/.agents/skills/aspire-orchestration/",
-        "payload/.agents/skills/aspireify/",
-        "payload/.agents/skills/microsoft-docs/",
-        "payload/.agents/skills/drawio-skill/"
+        "payload/.specify/scripts/"
       ],
       "scope": "kit"
     },
     {
       "pattern": "(?i)grafana\\.",
       "modules": [
-        "skills/grafana"
+        "alert-triage"
       ]
     },
     {
       "pattern": "(?i)\\bslack\\b",
       "modules": [
-        "notifications/slack",
-        "skills/grafana"
+        "notifications/slack"
       ],
       "allow": [
         "README.md"
@@ -395,188 +377,12 @@
       "module": "core",
       "role": "seed"
     },
-    ".agents/skills/alerting-irm/SKILL.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/alerting-irm/references/alerting.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/alerting-irm/references/irm.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/alerting-irm/references/slo.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
     ".agents/skills/architecture-review/SKILL.md": {
       "module": "core",
       "role": "managed"
     },
-    ".agents/skills/aspire-deployment/SKILL.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-deployment/references/aws.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-deployment/references/azure.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-deployment/references/cicd.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-deployment/references/docker-compose.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-deployment/references/github-actions-azure-csharp.yml": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-deployment/references/github-actions-azure-typescript.yml": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-deployment/references/javascript.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-deployment/references/kubernetes.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-deployment/references/preflight.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-init/SKILL.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-init/references/init-workflow.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-init/references/templates.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-monitoring/SKILL.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-monitoring/references/diagnostics-bridge.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-monitoring/references/monitoring.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-monitoring/references/playwright-handoff.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-orchestration/SKILL.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-orchestration/references/agent-workflows.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-orchestration/references/app-commands.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-orchestration/references/detection.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-orchestration/references/resource-management.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire-orchestration/references/safety-guardrails.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire/SKILL.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire/references/aspire-13-3-breaking-changes.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspire/references/aspire-13-5-breaking-changes.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/SKILL.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/apphost-wiring.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/csharp-authoring.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/docker-compose.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/full-solution-apphosts.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/go-authoring.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/javascript-apps.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/opentelemetry.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/scan-and-propose.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/service-defaults.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/typescript-authoring.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
-    ".agents/skills/aspireify/references/validation.md": {
-      "module": "skills/aspire",
-      "role": "managed"
-    },
     ".agents/skills/code-simplifier/SKILL.md": {
       "module": "core",
-      "role": "managed"
-    },
-    ".agents/skills/dashboarding/SKILL.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/dashboarding/references/json-schema.md": {
-      "module": "skills/grafana",
       "role": "managed"
     },
     ".agents/skills/docs-text/SKILL.md": {
@@ -587,370 +393,6 @@
       "module": "core",
       "role": "managed"
     },
-    ".agents/skills/dotnet-inspect/SKILL.md": {
-      "module": "skills/dotnet-docs",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/LICENSE": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/SKILL.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/agents/openai.yaml": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/data/SHAPE-INDEX-NOTICE.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/data/databricks-icons.json": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/data/diagram-ir.schema.json": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/data/lobe-icons.json": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/data/shape-index.json.gz": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/autolayout.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/ci-gate.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/cookbook.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/databricks.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/derasterize.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/diagram-ir.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/diagram-types.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/live-infra.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/mcp.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/mermaid-authoring.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/pr-bot.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/security.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/semantic-workflows.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/shapes.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/style-extraction.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/style-presets.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/toolbox.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/troubleshooting.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/tubemap.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/references/xml-authoring.md": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/aiicons.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/asyncapiimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/autolayout.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/buildup.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/c4.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/ciimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/composeimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/compress.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/dbxicons.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/diagram_ir.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/diagramctl.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/diagramctl_mcp.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/dockerimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/drawio2mermaid.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/drawio2pptx.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/drawio_cli.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/drawiodiff.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/drawiohtml.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/edgeports.py": {
-      "module": "skills/drawio",
-      "role": "managed",
-      "executable": true
-    },
-    ".agents/skills/drawio-skill/scripts/encode_drawio_url.py": {
-      "module": "skills/drawio",
-      "role": "managed",
-      "executable": true
-    },
-    ".agents/skills/drawio-skill/scripts/explain.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/goimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/graphqlerd.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/heatmap.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/jsimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/k8simports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/openapiimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/prdiff.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/protoimports.py": {
-      "module": "skills/drawio",
-      "role": "managed",
-      "executable": true
-    },
-    ".agents/skills/drawio-skill/scripts/pyclasses.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/pyimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/raster2drawio.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/relabel.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/repair_png.py": {
-      "module": "skills/drawio",
-      "role": "managed",
-      "executable": true
-    },
-    ".agents/skills/drawio-skill/scripts/restyle.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/runbook.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/rustimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/seqlayout.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/shapesearch.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/sqlerd.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/svgflow.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/tfimports.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/tfstate.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/timelapse.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/tubemap.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/scripts/validate.py": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/styles/built-in/colorblind-safe.json": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/styles/built-in/corporate.json": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/styles/built-in/dark.json": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/styles/built-in/default.json": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/styles/built-in/handdrawn.json": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/drawio-skill/styles/schema.json": {
-      "module": "skills/drawio",
-      "role": "managed"
-    },
-    ".agents/skills/grafana-oss/SKILL.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/grafana-oss/references/alerting.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/grafana-oss/references/api.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/grafana-oss/references/config.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/grafana-oss/references/dashboard-json.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/grafana-oss/references/dashboards.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/grafana-oss/references/datasources.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/grafana-oss/references/panel-types.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/grafana-oss/references/panels.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
     ".agents/skills/log-inventory/SKILL.md": {
       "module": "core",
       "role": "managed"
@@ -959,38 +401,6 @@
       "module": "core",
       "role": "managed",
       "render": true
-    },
-    ".agents/skills/loki/SKILL.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/microsoft-docs/SKILL.md": {
-      "module": "skills/dotnet-docs",
-      "role": "managed"
-    },
-    ".agents/skills/opentelemetry/SKILL.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/opentelemetry/references/collector-config.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/opentelemetry/references/instrumentation.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/prometheus/SKILL.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/promql/SKILL.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/promql/references/patterns.md": {
-      "module": "skills/grafana",
-      "role": "managed"
     },
     ".agents/skills/release/SKILL.md": {
       "module": "release/tag-flow",
@@ -1041,18 +451,6 @@
       "module": "sdd/speckit",
       "role": "managed"
     },
-    ".agents/skills/tempo/SKILL.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/tempo/references/architecture-and-operations.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
-    ".agents/skills/tempo/references/traceql.md": {
-      "module": "skills/grafana",
-      "role": "managed"
-    },
     ".claude/settings.json": {
       "module": "agents/claude-code",
       "role": "json"
@@ -1065,7 +463,6 @@
     ".codex/config.toml": {
       "module": [
         "stands/mcp-stand",
-        "mcp",
         "stack/dotnet",
         "stack/node"
       ],
@@ -1081,11 +478,6 @@
       "place": "shell"
     },
     ".config/eslint-boundaries.js": {
-      "module": "stack/node",
-      "role": "managed",
-      "place": "shell"
-    },
-    ".config/messages.mjs": {
       "module": "stack/node",
       "role": "managed",
       "place": "shell"
@@ -1112,7 +504,6 @@
     ".cursor/mcp.json": {
       "module": [
         "stands/mcp-stand",
-        "mcp",
         "stack/dotnet",
         "stack/node"
       ],
@@ -1155,16 +546,18 @@
       "executable": true
     },
     ".github/actions/setup-dotnet/action.yml": {
-      "module": "forge/github",
+      "module": "ci-check",
       "also": [
+        "forge/github",
         "stack/dotnet"
       ],
       "role": "managed",
       "place": "shell"
     },
     ".github/actions/setup-node/action.yml": {
-      "module": "forge/github",
+      "module": "ci-check",
       "also": [
+        "forge/github",
         "stack/node"
       ],
       "role": "managed",
@@ -1180,7 +573,10 @@
       "place": "shell"
     },
     ".github/workflows/check.yml": {
-      "module": "forge/github",
+      "module": "ci-check",
+      "also": [
+        "forge/github"
+      ],
       "role": "managed",
       "extend": ".harness/project/ci/check/*.sh и .github/workflows/project-check.yml",
       "render": true,
@@ -1213,7 +609,10 @@
       ]
     },
     ".github/workflows/project-check.yml": {
-      "module": "forge/github",
+      "module": "ci-check",
+      "also": [
+        "forge/github"
+      ],
       "role": "seed",
       "render": true
     },
@@ -1290,12 +689,21 @@
       "role": "seed"
     },
     ".gitlab/ci/project-check.yml": {
-      "module": "forge/gitlab",
+      "module": "ci-check",
+      "also": [
+        "forge/gitlab"
+      ],
       "role": "seed",
       "render": true
     },
     ".gitlab/ci/events.yml": {
-      "module": "forge/gitlab",
+      "module": [
+        "review",
+        "issue-agent"
+      ],
+      "also": [
+        "forge/gitlab"
+      ],
       "role": "managed",
       "render": true,
       "place": "shell"
@@ -1367,7 +775,6 @@
     ".mcp.json": {
       "module": [
         "stands/mcp-stand",
-        "mcp",
         "stack/dotnet",
         "stack/node"
       ],
@@ -2634,10 +2041,6 @@
       "module": "prose/vale",
       "role": "managed"
     },
-    ".vale/styles/HumanizedText/LockTerm.yml": {
-      "module": "prose/vale",
-      "role": "managed"
-    },
     ".vale/styles/HumanizedText/Colloquial.yml": {
       "module": "prose/vale",
       "role": "managed"
@@ -2678,14 +2081,6 @@
       "module": "agents/claude-code",
       "role": "seed"
     },
-    "CONTRIBUTING.md": {
-      "module": "core",
-      "role": "seed"
-    },
-    "REVIEW.md": {
-      "module": "core",
-      "role": "seed"
-    },
     "docs/README.md": {
       "module": "core",
       "role": "seed",
@@ -2699,33 +2094,30 @@
       "module": "core",
       "role": "seed"
     },
-    "docs/platform/architecture/area-map.md": {
+    ".harness/docs/area-map.md": {
       "module": "core",
-      "role": "seed"
+      "role": "managed"
     },
-    "docs/platform/architecture/gates.md": {
+    ".harness/docs/gates.md": {
       "module": "core",
-      "role": "seed"
+      "role": "managed"
     },
-    "docs/platform/delivery/deploy.md": {
+    ".harness/docs/templates/deploy.md": {
       "module": "release/tag-flow",
-      "role": "seed",
-      "listed": "PARAMETERS.md"
+      "role": "managed"
     },
     "docs/platform/operations/alerting.md": {
       "module": "alert-triage",
       "role": "seed",
       "listed": "PARAMETERS.md"
     },
-    "docs/platform/operations/dashboards.md": {
+    ".harness/docs/templates/dashboards.md": {
       "module": "core",
-      "role": "seed",
-      "listed": "PARAMETERS.md"
+      "role": "managed"
     },
-    "docs/platform/operations/local-stack.md": {
+    ".harness/docs/templates/local-stack.md": {
       "module": "core",
-      "role": "seed",
-      "listed": "PARAMETERS.md"
+      "role": "managed"
     },
     ".agents/rules/code-comments.md": {
       "module": "core",
@@ -2856,15 +2248,6 @@
     },
     ".harness/hooks/agent-deny.py": {
       "module": "core",
-      "role": "managed"
-    },
-    ".harness/provisioning/scripts/ensure-docker-mcp.sh": {
-      "executable": true,
-      "module": "mcp/docker",
-      "role": "managed"
-    },
-    ".harness/provisioning/scripts/mcp-launch.mjs": {
-      "module": "mcp",
       "role": "managed"
     },
     ".harness/provisioning/scripts/session-env.sh": {

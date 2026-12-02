@@ -13,7 +13,6 @@ from installer.catalog import (
     missing_path,
     owner,
     EXPLICIT_PLACES,
-    pack_skills,
     setting_condition,
     wanted,
 )
@@ -34,7 +33,6 @@ from installer.resources import (
     SEED_FOLDERS,
     SERVICE_AREAS,
     SIDES,
-    SKILLS,
     SETTINGS_DEFAULTS,
     STACKS_WITH_ADAPTER,
     place_of,
@@ -55,7 +53,6 @@ def composition(kit: dict) -> list[str]:
     problems += [msg("kit_undeclared", path) for path in sorted(present - declared - compiled)]
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
     modules = catalog()
-    packs = pack_skills(modules)
     problems += catalog_problems(modules)
     kept, flagged = set(loader().OWN_ARCHIVE), archive_commands()
     if kept != flagged:
@@ -78,14 +75,6 @@ def composition(kit: dict) -> list[str]:
             extensions = modules["modules"].get(owner(meta), {}).get("extensions", {})
             if not extensions or any(meta["at"] not in spec for spec in extensions.values()):
                 problems.append(msg("kit_at_unknown", path, meta["at"]))
-    owned: dict[str, set[str]] = {}
-    for path, meta in kit["files"].items():
-        if owner(meta) in packs:
-            folder = path.split("/")[2] if path.startswith(SKILLS + "/") else path
-            owned.setdefault(owner(meta), set()).add(folder)
-    for pack, names in sorted(packs.items()):
-        if owned.get(pack, set()) != set(names):
-            problems.append(msg("kit_catalog_skills", pack, ", ".join(sorted(names)), ", ".join(sorted(owned.get(pack, set()))) or "-"))
     # Модуль правила с гейтом-файлом - модуль этого файла: второе объявление разошлось бы с ним молча.
     for record in rules["modules"]:
         if record.get("gate") in kit["files"]:
@@ -119,7 +108,7 @@ def composition(kit: dict) -> list[str]:
         if bool(meta.get("executable")) != executable:
             problems.append(msg("kit_exec_flag", path, bool(meta.get("executable")), executable))
         text = source.read_text(encoding="utf-8", errors="replace")
-        templated = bool(PLACEHOLDER.search(text) or CONDITION.search(text)) and owner(meta) not in packs
+        templated = bool(PLACEHOLDER.search(text) or CONDITION.search(text))
         if templated != bool(meta.get("render")):
             problems.append(msg("kit_render_flag", path, templated))
         if templated:
@@ -188,6 +177,10 @@ def condition_problems(where: str, text: str, paths: frozenset[str]) -> list[str
     problems = []
     for _, condition, _ in CONDITION.findall(text):
         kind, _, value = condition.partition(":")
+        if kind != "setting" and "|" in value:
+            problems += [msg("kit_module_unknown", where, f"{kind}:{item}") for item in value.split("|")
+                         if condition_path(kind, item) not in paths]
+            continue
         path = condition_path(kind, value)
         if kind == "setting":
             path, key, expected = setting_condition(value)

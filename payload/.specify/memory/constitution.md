@@ -10,7 +10,7 @@
 
 Требования к коду и документам живут у своих владельцев:
 
-- архитектурный контроль и гейт у конвенции - [gates.md](../../docs/platform/architecture/gates.md);
+- архитектурный контроль и гейт у конвенции - `.harness/docs/gates.md`;
 - SoT, DRY, KISS, безопасность и приватность - `.harness/CONTRIBUTING.md` §13;
 - полезность теста - [test-usefulness](../../.agents/rules/test-usefulness.md);
 - комментарии и запрет пометок `FR-NNN` в них - [code-comments](../../.agents/rules/code-comments.md);
@@ -77,13 +77,13 @@ ADR. Конституция держит одно правило: расшире
 
 ### Runtime-guidance для агентов
 
-[`AGENTS.md`](../../AGENTS.md), [`CLAUDE.md`](../../CLAUDE.md), `.harness/CONTRIBUTING.md` (git-стандарт), [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
-проекта, `.harness/docs/sdd.md`.
+[`AGENTS.md`](../../AGENTS.md), [`CLAUDE.md`](../../CLAUDE.md), `.harness/CONTRIBUTING.md` (git-стандарт), корневой `CONTRIBUTING.md`
+проекта, если он есть, `.harness/docs/sdd.md`.
 
 ## Development Workflow & Quality Gates
 
 Порядок конвейера, артефакты трека, рыночная сверка и трассировка - `.harness/docs/sdd.md`;
-git - `.harness/CONTRIBUTING.md` и [`CONTRIBUTING.md`](../../CONTRIBUTING.md) проекта.
+git - `.harness/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` проекта, если он есть.
 
 - **Constitution Check** в `plan.md` - обязательный гейт перед дизайном и после него.
 - **Verify-гейт:** зеленый перед мержем; команды - в [Дельте проекта](#дельта-проекта).

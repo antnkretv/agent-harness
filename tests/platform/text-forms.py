@@ -4,8 +4,8 @@
 Отказ здесь останавливает агента на шаге, который требует заготовку формы, или
 отклоняет описание PR, собранное по правилу чеклиста. Таблица держит выдачу
 заготовки каждой переменной с полем form и сборку заполненной заготовки ее
-шаблоном. Заготовка описания PR оставляет пункты чеклиста вне набора типов
-изменения неотмеченными с причиной и проходит; без причины ее отклоняет
+шаблоном. Заготовка описания PR удаляет пункты чеклиста вне набора типов
+изменения и проходит; оставленный неотмеченным пункт без причины отклоняет
 отдельный сценарий.
 
     python3 .harness/tests/text-forms.py
@@ -31,9 +31,8 @@ TEXT = SCRIPTS / "text" / "text_templates.py"
 TEMPLATES = ROOT / ".harness" / "templates"
 sys.path[:0] = [str(SCRIPTS), str(SCRIPTS / "text")]
 import script_paths  # noqa: E402,F401
-from text_forms import FILL, UNMET, WHEN  # noqa: E402
+from text_forms import FILL, WHEN  # noqa: E402
 
-REASON = UNMET + " к изменению не относится"
 REPORTS = ("AuditReport", "ReviewReport", "SimplifyReport", "DelegatedReport")
 failed = 0
 
@@ -60,9 +59,9 @@ def sections(form: str) -> list[list[str]]:
     return found
 
 
-def filled(form: str, kind: str = "docs", reason: bool = True) -> str:
+def filled(form: str, kind: str = "docs", kept: bool = False) -> str:
     """Заполняет заготовку, как ее заполняет автор: необязательные разделы сняты, отмечен тип kind,
-    пункт чеклиста из набора отмечен, вне набора оставлен неотмеченным с причиной или без нее."""
+    пункт чеклиста из набора отмечен, вне набора удален или оставлен неотмеченным без причины."""
     lines: list[str] = []
     for section in sections(form):
         if "<!-- optional -->" in section:
@@ -76,8 +75,8 @@ def filled(form: str, kind: str = "docs", reason: bool = True) -> str:
                 keys = WHEN.search(line)
                 if not keys or kind in keys.group(1).split():
                     line = line.replace("- [ ] ", "- [x] ", 1)
-                elif reason:
-                    line = WHEN.sub("", line) + REASON + keys.group(0)
+                elif not kept:
+                    line = ""
             lines.append(line.replace(FILL, "текст"))
     return "\n".join(lines)
 
@@ -113,9 +112,9 @@ def form_cases(work: Path) -> None:
 def checklist_cases(work: Path) -> None:
     blank = skeleton("ChangeBody")[0]
     source = work / "body.md"
-    source.write_text(filled(blank, reason=False), encoding="utf-8")
+    source.write_text(filled(blank, kept=True), encoding="utf-8")
     done = text("render", "change/description", "--set-file", f"ChangeBody={source}")
-    report("пункт чеклиста вне набора без причины отклонен", done.returncode == 1 and "Невыполнимо" in done.stderr,
+    report("оставленный неотмеченным пункт чеклиста без причины отклонен", done.returncode == 1 and "Невыполнимо" in done.stderr,
            done.stderr)
 
 

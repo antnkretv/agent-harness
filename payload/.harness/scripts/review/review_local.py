@@ -22,9 +22,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREES, agent_run_command, forge, get, get_records, msg
+from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, get_records, msg
 from process_config import RUNNER_KINDS, dev_kind
-from authorship import session_agent, sign, signatures, signed
+from authorship import session_agent, sign, signed
 from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, admin_of, DELEGATION, FETCH_TIMEOUT, base_runner, current_base, delegate, fetch, git, install_kit, pushed, say, say_err, snapshot
 
 PIPELINE = "methodology.json"
@@ -47,8 +47,8 @@ DROP = re.compile("[\u2700-\u27BF\U0001F300-\U0001FAFF\u2600-\u26FF\uFE0F\u200B-
 
 
 def base_reader(base: str):
-    path = next((os.path.join(base, tree.split("/", 1)[0], "lib", "manifest.py") for tree in SCRIPT_TREES
-                 if os.path.isdir(os.path.join(base, tree))), os.path.join(base, SCRIPTS, "..", "lib", "manifest.py"))
+    path = os.path.join(base, SCRIPT_TREE.split("/", 1)[0], "lib", "manifest.py") if os.path.isdir(os.path.join(base, SCRIPT_TREE)) \
+        else os.path.join(base, SCRIPTS, "..", "lib", "manifest.py")
     spec = importlib.util.spec_from_file_location("manifest_base", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(msg("local_no_base_reader", path))
@@ -58,7 +58,7 @@ def base_reader(base: str):
 
 
 def base_script(base: str, name: str) -> Path | None:
-    found = sorted(path for tree in SCRIPT_TREES for path in Path(base, tree).rglob(name))
+    found = sorted(Path(base, SCRIPT_TREE).rglob(name))
     return found[0] if len(found) == 1 else None
 
 
@@ -506,33 +506,15 @@ def delegated(args: argparse.Namespace, work: str, code: int) -> int:
     plan = json.loads(saved.read_text(encoding="utf-8")) if saved.is_file() else {}
     names = [entry["id"] for entry in plan.get("passes", [])] or args.passes or [
         entry["id"] for entry in review_policy.passes()]
-    head, provider = plan.get("head_sha") or git("rev-parse", "HEAD"), plan.get("provider") or args.provider
-    task = plan.get("task_hash") or review_evidence.task_hash(int(args.pr))
     results = [{"id": name, "path": str(Path(work, name + ".md"))} for name in names]
     for result in results:
         path = Path(result["path"])
         result["state"] = path.is_file() and signed(path.read_text(encoding="utf-8"))
-        if result["state"]:
-            path.write_text(with_head(path.read_text(encoding="utf-8"), head, provider, task), encoding="utf-8")
     publish(int(args.pr), results, get("processes.review.fallback.label", "", file=PIPELINE))
     if not code and not args.keep and all(result["state"] for result in results):
         tree = os.path.join(work, "head")
         drop_tree(tree, os.path.join(tree, BASE_CONFIG))
     return code
-
-
-def with_head(text: str, head: str, provider: str, task: str) -> str:
-    if text_data.marked(text, "review/verdict"):
-        return text
-    lines = [line for line, present in ((f"SHA: {head}", review_policy.HEAD_LINE.search(text)),
-                                        (f"Task: {task}", not task or review_policy.TASK_LINE.search(text)),
-                                        (f"Provider: {provider}", re.search(r"^Provider: ", text, re.M)))
-             if not present]
-    if not lines:
-        return text
-    body, mark = text.rstrip(), next((mark for mark in signatures() if mark and text.rstrip().endswith(mark)), "")
-    stamped = body[:len(body) - len(mark)].rstrip() + "\n" + "\n".join(lines) + "\n"
-    return sign(stamped) if mark else stamped
 
 
 def publish(number: int, results: list[dict], label: str) -> None:

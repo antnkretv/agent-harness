@@ -151,7 +151,7 @@ def main() -> int:
     paths = logs(args.configuration, args.project)
     if not paths:
         print(annotation("error", "diag_no_logs", LOG_NAME, args.configuration))
-        return 1
+        return 2
 
     found = sorted({item for path in paths for item in diagnostics(path)})
     for file, line, column, level, rule, text, about in found:

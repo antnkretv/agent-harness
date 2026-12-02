@@ -8,7 +8,7 @@
 редакций этого документа нет, различия областей названы здесь и в [.harness/CONTRIBUTING.md §6](../CONTRIBUTING.md#6-профили-областей).
 Для людей и ИИ-агентов (Claude Code, Cursor, Codex).
 
-Companion-доки: [README.md](README.md), [gates.md](../../docs/platform/architecture/gates.md),
+Companion-доки: [README.md](README.md), [gates.md](gates.md),
 [adr/](adr.md). Принципы конвейера -
 [`.specify/memory/constitution.md`](../../.specify/memory/constitution.md).
 
@@ -42,7 +42,7 @@ module-first layout), порядок шагов - `.specify/workflows/speckit/wo
 - **`/speckit-analyze` - обязательный шаг перед `implement`.** Кросс-сверка spec<=>plan<=>tasks ловит
   конфликты и пропуски до кода. После правок - прогнать повторно.
 - **`/speckit-implement` - по фазам, не все разом.** Одна фаза => verify-гейт области => коммит (один
-  задание ≈ один коммит, Conventional Commits, CONTRIBUTING.md) => при необходимости новая сессия/`/clear`.
+  задание ≈ один коммит, Conventional Commits, `.harness/CONTRIBUTING.md`) => при необходимости новая сессия/`/clear`.
 - **`/speckit-converge` - после `implement`, если фича делалась в несколько сессий или частично вручную.**
   Добор остатка обязателен.
 - **Preview - не `after_implement` hook и не условие готовности.** Стенд preview, если он есть,
@@ -70,7 +70,7 @@ SDD-конвейер один, но артефакты "приземляются
 | **verify** | тесты фичи по критерию полезности + архитектурный гейт стека | архитектурный гейт стека + тесты затронутого модуля |
 
 Гейт и смоук каждой области - [.harness/CONTRIBUTING.md §6](../CONTRIBUTING.md#6-профили-областей); арх-контроль исполняем везде,
-но инструментом стека ([gates.md](../../docs/platform/architecture/gates.md)): точки входа `analyze` и `architecture` у .NET,
+но инструментом стека ([gates.md](gates.md)): точки входа `analyze` и `architecture` у .NET,
 ESLint у TypeScript, гейт проекта у стека без адаптера. Спека интерфейса описывает поведение экрана, а не
 верстку; приемка UI - смоук по `quickstart.md`.
 
@@ -135,7 +135,7 @@ Acceptance требования - зеленый тест по критерию 
 - **"ЕСЛИ ... ТО ...", "КОГДА ... система ДОЛЖНА ..."** - это EARS, формат требований в `spec.md`.
 - **"куда что переносим, какие проекты, порядок PR"** - это `plan.md`.
 - **"можно ли так по зависимостям модулей"** - это архитектурный гейт стека
-  ([gates.md](../../docs/platform/architecture/gates.md)), гейт области.
+  ([gates.md](gates.md)), гейт области.
 - **"меняем принятую границу/решение"** - это **правка действующего ADR**, не правка спеки. Операционная величина
   границей не является и ADR не заводит.
 
@@ -154,5 +154,5 @@ Acceptance требования - зеленый тест по критерию 
 Что в поставке сливается, а не накатывается, перечислено в
 [индексе скиллов](skills.md#spec-kit). Там же перечислены исключенные скиллы.
 **Git-расширения Spec Kit в поставке нет.** Git-стандарт проекта -
-[CONTRIBUTING.md](../CONTRIBUTING.md), а единственный норматив имен веток - его
+[`.harness/CONTRIBUTING.md`](../CONTRIBUTING.md), а единственный норматив имен веток - его
 [§2](../CONTRIBUTING.md#2-ветки).

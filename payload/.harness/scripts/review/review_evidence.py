@@ -6,11 +6,9 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 
-from ci_common import REVIEW_SCHEMA as SCHEMA, ROOT, SCRIPT_TREES, base_paths, base_read, forge, get, msg, named_scripts, tracker
-from manifest import layer_manifest
+from ci_common import LOCK, REVIEW_SCHEMA as SCHEMA, ROOT, base_paths, base_read, forge, get, msg, named_scripts, tracker
 from authorship import signed
 import change_cost
 from markdown_text import without_code
@@ -33,7 +31,7 @@ def human_note(note) -> bool:
     if not meaningful:
         return True
     return not meaningful[-1].startswith((forge.ROUND_MARK, "<!-- harness-snapshot:", "<!-- harness-review:",
-                                          "<!-- harness-text:", "<!-- harness-event:"))
+                                          "<!-- harness-text:"))
 
 
 def comment_context(notes: list) -> str:
@@ -100,15 +98,12 @@ def policy_hash(base: str = "") -> str:
             return b""
         with open(full, "rb") as handle:
             return handle.read()
-    paths = {".harness/methodology.json", ".harness/project/manifest.json", *PINNED}
+    paths = {".harness/methodology.json", ".harness/project/manifest.json", LOCK, *PINNED}
     if base:
         tree = base_paths(base)
-        layer = next((root for root in (scripts.split("/", 1)[0] for scripts in SCRIPT_TREES)
-                      if f"{root}/methodology.json" in tree), SCRIPT_TREES[0].split("/", 1)[0])
-        manifest = layer_manifest(lambda name: f"{layer}/{name}" in tree)
-        paths = {f"{layer}/methodology.json", f"{layer}/{manifest}",
+        paths = {".harness/methodology.json", ".harness/project/manifest.json", LOCK,
                  *(found for path in PINNED for found in named_scripts(tree, os.path.basename(path)) or [path])}
-        raw = read(f"{layer}/methodology.json")
+        raw = read(".harness/methodology.json")
         if not raw:
             raise RuntimeError(msg('runtime_trusted_base_methodology_is_unavailable'))
         review = json.loads(raw).get("processes", {}).get("review", {})

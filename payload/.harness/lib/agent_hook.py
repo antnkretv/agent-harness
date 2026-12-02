@@ -1,50 +1,24 @@
 from __future__ import annotations
 
 import fnmatch
-from functools import lru_cache
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 
+LOADER_SPEC = importlib.util.spec_from_file_location("harness_loader", Path(__file__).resolve().parents[1] / "ah.py")
+LOADER = importlib.util.module_from_spec(LOADER_SPEC)
+LOADER_SPEC.loader.exec_module(LOADER)
+RELEASE_SKILL, PIPELINE_RUN, EDITS = LOADER.RELEASE_SKILL, LOADER.PIPELINE_RUN, LOADER.EDITS
+harness_root, sessions_dir, session_file = LOADER.harness_root, LOADER.sessions_dir, LOADER.session_file
+skill_call, tool = LOADER.skill_call, LOADER.tool
+
 DENIALS_ENV = "AGENT_DENIALS"
 
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
-EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
 SHELLS = {"shell", "bash", "runterminalcmd", "runterminalcommand"}
 SHELL_ENTRY = re.compile(r"^Bash\((.+)\)$")
-
-
-@lru_cache(maxsize=None)
-def harness_root(root: Path) -> Path:
-    import subprocess
-    common = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                            capture_output=True, encoding="utf-8", check=True).stdout.rstrip("\n")
-    return Path(common).resolve() / "harness"
-
-
-def sessions_dir(root: Path) -> Path:
-    return harness_root(root) / "sessions"
-
-
-RELEASE_SKILL = "release"
-
-
-def skill_call(prompt: str) -> re.Match | None:
-    from manifest import get_record
-    doc = get_record("processes.develop", {}, file="methodology.json").get("doc", "")
-    names = "|".join(re.escape(name) for name in (Path(doc).parent.name, RELEASE_SKILL) if name)
-    return re.match(rf"\s*[/$](?P<skill>{names})(?=\s|$)", prompt) if doc else None
-
-
-def session_file(root: Path, session: str) -> Path:
-    import hashlib
-    name = hashlib.sha256(json.dumps(session, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-    return sessions_dir(root) / (name[:32] + ".json")
-
-
-def tool(payload: dict) -> str:
-    return re.sub(r"[^a-z]", "", str(payload.get("tool_name") or "").lower())
 
 
 def deny_entries(spec: str) -> list[str]:
