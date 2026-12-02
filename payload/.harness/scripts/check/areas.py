@@ -11,8 +11,8 @@
 поднимает их все. Масок по расширению в карте нет: маска перехватывает файлы
 чужих областей и делает разбор зависимым от порядка строк.
 
-    git diff --name-only origin/develop...HEAD | ./.harness/hooks/python.cmd .harness/scripts/check/areas.py
-    ./.harness/hooks/python.cmd .harness/scripts/check/areas.py --file changed.txt --explain
+    git diff --name-only origin/develop...HEAD | ./.harness/hooks/python.cmd .harness/kit/scripts/check/areas.py
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/areas.py --file changed.txt --explain
 """
 
 from __future__ import annotations
@@ -25,8 +25,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import msg  # noqa: E402
+from manifest import harness_file  # noqa: E402
 
-MAP_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "project", "area-map.json")
+MAP_PATH = harness_file("project/area-map.json")
 
 
 def load_map() -> dict:

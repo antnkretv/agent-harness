@@ -22,7 +22,7 @@
 - Описание пишется по-русски, по существу; заголовок целиком не длиннее 72 символов.
 - Содержание и объем тела - по [стандарту текста](../.agents/rules/text.md).
 - Агент собирает сообщение командой
-  `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text
@@ -164,8 +164,8 @@ PR, открытого вне конвейера, записывает `git conf
   ветку или в ветку релиза, обертки и вложенные оболочки для мержа не используются. Неверный способ у
   инструмента мержа и у `gh pr merge` хук запретов агента отклоняет и вне конвейера.
 
-Критерии code review задает [`.harness/REVIEW.md`](REVIEW.md). Исполняемый состав проверок находится в
-workflow, `.harness/methodology.json`, композициях `.harness/pipelines.json` и конфигурации
+Критерии code review задает [`.harness/kit/REVIEW.md`](REVIEW.md). Исполняемый состав проверок находится в
+workflow, `.harness/kit/methodology.json`, композициях `.harness/kit/pipelines.json` и конфигурации
 затронутой области.
 
 ## 4. Коммиты ИИ-агентов
@@ -198,7 +198,7 @@ Git-хуки - модуль `githooks` harness, каждый хук - его р�
   команды из §6.
 {{/if}}{{#if module:githooks}}- `--no-verify` допустим только по явной причине; CI остается обязательным.
 
-Реализация находится в [`.githooks/`](../.githooks).
+Реализация находится в [`.harness/kit/githooks/`](../.githooks).
 
 {{/if}}## 6. Профили областей
 
@@ -211,10 +211,10 @@ workflow; перечислять шаги в документации не ну�
 | Область | Локальный verify-гейт | Точки входа ролей |
 | --- | --- | --- |
 {{harness.entryRows}}
-| `agents` | `./.harness/hooks/python.cmd .harness/scripts/check/check-agent-files.py` | - |
-{{#if module:check-text/docs}}| `docs/` | `./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area docs --anchors` | - |
+| `agents` | `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-agent-files.py` | - |
+{{#if module:check-text/docs}}| `docs/` | `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-docs.py --area docs --anchors` | - |
 {{/if}}
-| весь проект | `./.harness/hooks/python.cmd .harness/scripts/check/check-all.py` | - |
+| весь проект | `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py` | - |
 
 Состав гейтов CI задает [`check-all.py`](scripts/check/check-all.py), маршрутизацию областей -
 [`.harness/project/area-map.json`](project/area-map.json).
@@ -288,7 +288,7 @@ PR открывается в той же работе, его тело назы�
 {{#if module:release/tag-flow}}
 Релиз запускает push в `{{git.releaseBranch}}`, а код попадает туда только через PR. Срез, обратное
 слияние, версия, major и откат ведет `release.py`; состав и условия
-Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py plan release`.
+Ready печатает `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan release`.
 
 Обратное слияние в `{{git.baseBranch}}` всегда идет PR из отдельной ветки `back-merge/vX.Y.Z` на SHA выпуска,
 никогда с head `{{git.releaseBranch}}`: площадка с автоудалением веток после мержа удалила бы
@@ -336,7 +336,7 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
 ## 13. Принципы кода
 
 Принципы действуют в любой задаче, не только в треке SDD. Вес нарушения задает
-[`.harness/REVIEW.md`](REVIEW.md#вес).
+[`.harness/kit/REVIEW.md`](REVIEW.md#вес).
 
 ### SoT
 

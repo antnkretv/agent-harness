@@ -74,7 +74,7 @@ function install(force) {
       path.resolve(gitDirectory, "../../bin/bash.exe")].find(candidate => fs.existsSync(candidate)) : "bash";
   if (!bash) throw new Error(lspCommandMissing("bash"));
   const launcher = path.join(root, ".harness/hooks/python.cmd").replaceAll("\\", "/");
-  const args = [launcher, path.join(root, ".harness/scripts/with-file-lock.py"),
+  const args = [launcher, path.join(root, ".harness/kit/scripts/with-file-lock.py"),
     "--message", lspWaiting(), path.join(home, "install.lock"),
     process.execPath, script, "--install-locked", ...(force ? ["--force"] : [])];
   const result = spawnSync(bash, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", 2], windowsHide: true });

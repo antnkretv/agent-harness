@@ -7,17 +7,17 @@ description: Разработка задачи до чернового PR, ре�
 # Конвейер разработки через issue
 
 Issue skill заводит только по просьбе человека. С попутной находкой поступай по политике
-`agents.findings` ([`.harness/CONTRIBUTING.md` §10](../../../.harness/CONTRIBUTING.md#10-находки-по-пути)){{#if setting:agents.findings=same-pr}}: она чинится
+`agents.findings` ([`.harness/kit/CONTRIBUTING.md` §10](../../../.harness/CONTRIBUTING.md#10-находки-по-пути)){{#if setting:agents.findings=same-pr}}: она чинится
 в текущем PR, каким бы ни был ее объем{{/if}}.
-Git-стандарт и имена веток: [`.harness/CONTRIBUTING.md`](../../../.harness/CONTRIBUTING.md).
-Композиции: [`.harness/pipelines.json`](../../../.harness/pipelines.json); определения процессов и
-параметры review: [`.harness/methodology.json`](../../../.harness/methodology.json).
+Git-стандарт и имена веток: [`.harness/kit/CONTRIBUTING.md`](../../../.harness/CONTRIBUTING.md).
+Композиции: [`.harness/kit/pipelines.json`](../../../.harness/pipelines.json); определения процессов и
+параметры review: [`.harness/kit/methodology.json`](../../../.harness/methodology.json).
 
 Стадии исполняет и проверяет
 [`pipeline-run.py`](../../../.harness/README.md#исполнение-и-подтверждения-стадий): `run change`
 и `verify change` с `--task`, `--change` и каждым обязательным `--required-check`. Флаг завершения
 от агента не заменяет журнал команд, результат аудита или перечитанное состояние PR. Начни с
-`./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py next change` и выполняй шаги, которые
+`./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change` и выполняй шаги, которые
 он называет ([сессия конвейера](../../../.harness/README.md#сессия-конвейера)).
 
 ## Вход
@@ -49,26 +49,26 @@ Git-стандарт и имена веток: [`.harness/CONTRIBUTING.md`](../.
 Issue, PR, коммит, комментарий и ответ пиши по разделу "Задачи, изменения и ответы агента"
 [стандарта текста](../../rules/text.md#задачи-изменения-и-ответы-агента) и подразделу о
 языке сразу за ним. Требование к тексту шаблона печатает
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py show <шаблон>`. Вычитывай текст по
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py show <шаблон>`. Вычитывай текст по
 [docs-text](../ah-docs-text/SKILL.md). Служебный отчет аудита в публикацию не копируй:
 оставь значимые результаты и ссылки на доказательства.
 
 Новую issue начни с заготовки формы
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py form IssueText --out <файл>`, заполни ее слоты и собери
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`.
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form IssueText --out <файл>`, заполни ее слоты и собери
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`.
 Заведи ее коннектором или `tracker.py create --title <заголовок> --body-file <файл> --label <тип>`.
-Заголовок и метки - по [`.harness/CONTRIBUTING.md` §12](../../../.harness/CONTRIBUTING.md#12-задачи).
+Заголовок и метки - по [`.harness/kit/CONTRIBUTING.md` §12](../../../.harness/CONTRIBUTING.md#12-задачи).
 
 {{#if module:forge/github}}Предпочитай GitHub connector; `gh` допустим как fallback.{{else}}Предпочитай
-коннектор поставщика кода; запасной путь - `./.harness/hooks/python.cmd .harness/lib/forge.py` и
-`./.harness/hooks/python.cmd .harness/lib/tracker.py`.{{/if}} Перед записью проверь repository, issue/PR, base и head.
+коннектор поставщика кода; запасной путь - `./.harness/hooks/python.cmd .harness/kit/lib/forge.py` и
+`./.harness/hooks/python.cmd .harness/kit/lib/tracker.py`.{{/if}} Перед записью проверь repository, issue/PR, base и head.
 Не публикуй секреты и вывод credential commands.
-PR без мержа закрывай только командой `./.harness/hooks/python.cmd .harness/lib/forge.py close-change <PR> --body-file <файл>`
-с комментарием `text_templates.py render comment/close-note` ([`.harness/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests)).
+PR без мержа закрывай только командой `./.harness/hooks/python.cmd .harness/kit/lib/forge.py close-change <PR> --body-file <файл>`
+с комментарием `text_templates.py render comment/close-note` ([`.harness/kit/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests)).
 
 ## План процесса
 
-`./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py plan change` печатает порядок шагов, исполнителей,
+`./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan change` печатает порядок шагов, исполнителей,
 гейты, условия готовности, передачу мержа и параметры ревью из манифестов. Для релиза используй
 `plan release`. Выполняй выбранный план; разделы ниже описывают работу со стадиями.
 
@@ -77,14 +77,14 @@ PR без мержа закрывай только командой `./.harness/
 1. Прочитай issue и все комментарии.
 2. Убедись, что задача не закрыта, не назначена другому исполнителю и относится к {{#if module:tracker/jira}}проекту Jira из
    `tracker/jira.projects`{{else}}этому repository{{/if}}.
-3. Назначь assignee текущего пользователя: `./.harness/hooks/python.cmd .harness/lib/tracker.py assign <ключ>`
+3. Назначь assignee текущего пользователя: `./.harness/hooks/python.cmd .harness/kit/lib/tracker.py assign <ключ>`
    или коннектором трекера. Отдельный комментарий "беру в работу" не нужен.
 4. Найди spec/ADR и связанные PR. Не создавай второй PR для уже существующей ветки.
 5. Если сессия идет не в выделенной копии, выдели ветку сейчас, когда задача понятна:
    `task-worktree.py start --type <тип> --key <слаг>`. Тип - тип Conventional Commits будущего
    заголовка PR, слаг - кебаб-кейс по смыслу задачи. Для задачи трекера, в том числе названной ссылкой на
    ее карточку, добавь `--issue <ключ задачи>`. Для продолжения PR передай `--change <номер>` без `--type` и `--key`. Имя ветки
-   строит конвенция проекта ([`.harness/CONTRIBUTING.md` §2](../../../.harness/CONTRIBUTING.md#2-ветки)). Дальше работай в
+   строит конвенция проекта ([`.harness/kit/CONTRIBUTING.md` §2](../../../.harness/CONTRIBUTING.md#2-ветки)). Дальше работай в
    копии из результата команды; ветку, которую назвала платформа агента, не публикуй.
 
 Без issue пункты 1-3 отпадают: постановку несет само поручение. Пункты 4 и 5 остаются.
@@ -97,20 +97,20 @@ PR без мержа закрывай только командой `./.harness/
 До правок сверь постановку с кодом, документами, задачей и связанными PR. Задай вопрос человеку,
 только если пункт допускает несколько толкований, выбор меняет результат или объем работы, а ответа
 нет в коде, документах и задаче, или если нужны продуктовое решение или разрешение, которых нет.
-Необратимый выбор - по [`.harness/CONTRIBUTING.md` §10](../../../.harness/CONTRIBUTING.md#10-находки-по-пути). Остальное
+Необратимый выбор - по [`.harness/kit/CONTRIBUTING.md` §10](../../../.harness/CONTRIBUTING.md#10-находки-по-пути). Остальное
 реши сам и запиши допущением. Вопросы задай одним сообщением, после него ход заканчивается. Трек SDD
 уточняет сам трек; в сессии без человека вопросов нет. Команды шага -
 [сессия конвейера](../../../.harness/README.md#сессия-конвейера).
 
 Во время разработки вопросов не задавай: спорное запиши допущением и назови в итоговом отчете и теле
-PR. Находка по ходу работы идет по `.harness/CONTRIBUTING.md` §10{{#if setting:agents.findings=same-pr}} и чинится здесь же{{/if}}.
+PR. Находка по ходу работы идет по `.harness/kit/CONTRIBUTING.md` §10{{#if setting:agents.findings=same-pr}} и чинится здесь же{{/if}}.
 
 ### sync-base
 
 Ветку и worktree выделяет `task-worktree.py` ([авторская рабочая копия](../../../.harness/README.md#авторская-рабочая-копия));
 вторую ветку вручную не создавай.
 Обнови сведения о базе и проверь рабочее дерево по
-[`.harness/CONTRIBUTING.md` §2](../../../.harness/CONTRIBUTING.md#2-ветки). Хотфикс идет от `{{git.releaseBranch}}` и в `{{git.releaseBranch}}`
+[`.harness/kit/CONTRIBUTING.md` §2](../../../.harness/CONTRIBUTING.md#2-ветки). Хотфикс идет от `{{git.releaseBranch}}` и в `{{git.releaseBranch}}`
 (раздел `release`). Не включай чужие изменения. При грязном
 дереве используй отдельный worktree или самостоятельный clone.
 
@@ -119,15 +119,15 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
 
 ### implement
 
-- {{#if setting:agents.findings=same-pr}}Реализуй scope issue, согласованные уточнения и находки по пути (`.harness/CONTRIBUTING.md` §10).{{else}}Реализуй scope issue и согласованные уточнения; с находками по пути поступай по `.harness/CONTRIBUTING.md` §10.{{/if}}
-- Следуй корневому [`.harness/AGENTS.md`](../../../.harness/AGENTS.md) и применимым skills.
+- {{#if setting:agents.findings=same-pr}}Реализуй scope issue, согласованные уточнения и находки по пути (`.harness/kit/CONTRIBUTING.md` §10).{{else}}Реализуй scope issue и согласованные уточнения; с находками по пути поступай по `.harness/kit/CONTRIBUTING.md` §10.{{/if}}
+- Следуй корневому [`.harness/kit/AGENTS.md`](../../../.harness/AGENTS.md) и применимым skills.
 - **Поиск решения:** источник истины и готовое решение для [SoT, DRY и KISS](../../../.harness/CONTRIBUTING.md#13-принципы-кода)
   ищи так: символы и ссылки - через LSP, остальное - поиском по дереву, владельца документа - по
   [карте ролей](../../rules/documentation.md#карта-ролей).
 - Новые тесты - по [критерию полезности теста](../../rules/test-usefulness.md);
   ноль новых тестов - нормальный результат задачи.
-- Команды проверок затронутых областей - в профилях `.harness/CONTRIBUTING.md` §6.
-- Тема PR и предел размера - по [`.harness/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests).
+- Команды проверок затронутых областей - в профилях `.harness/kit/CONTRIBUTING.md` §6.
+- Тема PR и предел размера - по [`.harness/kit/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests).
 
 Стейджи только явные пути: `git add -- <files>`. Не используй `git add -A` и `git add .`.
 
@@ -146,7 +146,7 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
 4. **Сведение:** сведи сценарии к одному на правило и перечисли правила в разделе
    проверок PR - по строке на сценарий. Обычный результат аудита - ноль новых тестов.
 
-{{#if module:test-usefulness}}Счет сценариев печатает `./.harness/hooks/python.cmd .harness/scripts/check/check-test-budget.py`. {{/if}}Диалект и величины
+{{#if module:test-usefulness}}Счет сценариев печатает `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-test-budget.py`. {{/if}}Диалект и величины
 счета - [критерий полезности теста](../../rules/test-usefulness.md). Остаток и
 полезность добираешь ты, пунктами 1 и 3 выше.
 
@@ -158,9 +158,9 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
 
 Если голова, база и правила аудита не изменились, используй подтверждение прошлого прогона.
 
-Пройди по собственному дифу теми же планками, что и круг: [`.harness/REVIEW.md`](../../../.harness/REVIEW.md),
-[`.harness/review/requirements.md`](../../../.harness/review/requirements.md) и
-[`.harness/review/architecture.md`](../../../.harness/review/architecture.md). Планки бери с
+Пройди по собственному дифу теми же планками, что и круг: [`.harness/kit/REVIEW.md`](../../../.harness/REVIEW.md),
+[`.harness/kit/review/requirements.md`](../../../.harness/review/requirements.md) и
+[`.harness/kit/review/architecture.md`](../../../.harness/review/architecture.md). Планки бери с
 базовой ветки - оттуда же, откуда их берет круг.
 
 Сравнивай с базой целиком, а не по последним коммитам.
@@ -170,7 +170,7 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
 1. **Радиус живых документов.** Перечисли документы, которые описывают измененное поведение, а не
    только те, что уже в диффе. Введенное имя - метрику, событие, код отказа, поле контракта - ищи
    по дереву: оно бывает в каталоге, плане телеметрии и `data-model.md` активного трека. Записи
-   реестра требований называет гейт: `./.harness/hooks/python.cmd .harness/scripts/check/check-requirements-registry.py`; он
+   реестра требований называет гейт: `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-requirements-registry.py`; он
    печатает повод, а закрывает запись автор.
 2. **Соседний образец.** Добавленный член существующей группы - эндпоинт группы, ветка разбора,
    строка таблицы, миграция, сценарий в файле - сверь с соседями по группе. Расхождение сними;
@@ -220,8 +220,8 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
 
 ### pre-draft-audit
 
-`./.harness/hooks/python.cmd .harness/scripts/check/check-pipeline.py --emit-prompt pre-draft-audit` выдаёт задание.
-Пройди указанные области; с подтверждёнными находками поступи по `.harness/CONTRIBUTING.md` §10. Шаг не запускает ревью
+`./.harness/hooks/python.cmd .harness/kit/scripts/check/check-pipeline.py --emit-prompt pre-draft-audit` выдаёт задание.
+Пройди указанные области; с подтверждёнными находками поступи по `.harness/kit/CONTRIBUTING.md` §10. Шаг не запускает ревью
 или preview.
 
 ### simplify
@@ -237,9 +237,9 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
 
 1. Push branch и открой draft PR в базу задачи: ее называет инструкция шага и поле `base` вывода
    `task-worktree.py start`, без флага входа `--base` это `{{git.baseBranch}}` (хотфикс - в `{{git.releaseBranch}}`). Описание начни с заготовки формы
-   `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py form ChangeBody --out <файл>` и собери командой
-   `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render change/description --set-file ChangeBody=<файл> --session <id> --out <файл>`:
-   разделы заполняешь по [`.harness/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests), разметку формы
+   `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form ChangeBody --out <файл>` и собери командой
+   `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render change/description --set-file ChangeBody=<файл> --session <id> --out <файл>`:
+   разделы заполняешь по [`.harness/kit/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests), разметку формы
    соблюдаешь по [`templates.md`]({{harness.docs}}/templates.md#где-лежат), а затраты разработки команда подставит сама. Без `--session` блока "Статистика сессии" нет,
    и шаг `draft-pr` не засчитывается, пока описание PR не несет запись затрат. С issue добавь
    {{#if module:tracker/jira}}`--issue PROJ-123` (строка `Closes PROJ-123`), а если приемка задачи продолжается после этого PR - `--refs PROJ-123`.
@@ -249,9 +249,9 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
    только если меняешь связи с задачей: что команда переносит из опубликованного описания, называет
    [`templates.md`]({{harness.docs}}/templates.md#тексты-агента).
    Описание публикуй без правок: новое - при открытии PR, правленое - коннектором поставщика кода или
-   командой `./.harness/hooks/python.cmd .harness/lib/forge.py edit-change <PR> --body-file <файл>`.
-   Без коннектора PR открывает команда `./.harness/hooks/python.cmd .harness/lib/forge.py open-change --head <ветка> --base <база> --title "<заголовок>" --body-file <файл> --draft`.
-   Заголовок - по [`.harness/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests).
+   командой `./.harness/hooks/python.cmd .harness/kit/lib/forge.py edit-change <PR> --body-file <файл>`.
+   Без коннектора PR открывает команда `./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head <ветка> --base <база> --title "<заголовок>" --body-file <файл> --draft`.
+   Заголовок - по [`.harness/kit/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests).
 2. **Номер PR.** Номер PR за веткой записывает конвейер: следующий `next change` находит PR ветки,
    привязывает его к рабочей копии и пишет номер в git config ветки. Следующие commits получают
    PR trailer через `commit-msg`. Отдельного шага регистрации нет.
@@ -312,7 +312,7 @@ trailer. Заголовок и commits используют Conventional Commits
 
 Используй объявленную запись `processes.merge.steps` и её `handoff`. Auto-merge без прямой
 просьбы не включай. Сообщение коммита слияния собери командой `render commit/message --change <PR>`
-([тексты агента]({{harness.docs}}/templates.md#тексты-агента)) и передай при мерже, как требует [`.harness/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests): номер
+([тексты агента]({{harness.docs}}/templates.md#тексты-агента)) и передай при мерже, как требует [`.harness/kit/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests): номер
 запроса в коммите слияния нужен релизу. Вливай одной простой командой - инструментом мержа площадки или
 `gh pr merge` с флагом способа направления, без `git merge` и оберток. Принятые правки после апрува команда перечислит в теле сама.
 
@@ -326,7 +326,7 @@ stacked PR с base на head исходного PR, а не новый PR в `{{
 Перед исправлением прочитай весь thread и актуальный diff. Тело вердикта короткое: контекст находки - журнал
 прохода и его ответ - лежит в артефактах по строке `Workflow` вердикта. Исправь код, выполни релевантный gate,
 ответь фактом и ссылкой на commit. Ответ собери командой
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>`
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>`
 и опубликуй готовый файл без правок: метку автора команда уже поставила. Thread закрывает тот, кто внёс исправление. Не закрывай отклонённое
 замечание без ответа и не отвечай обещанием вместо результата. Состав ответа, в том числе при несогласии, - строка
 "Ответ на замечание PR" раздела "Задачи, изменения и ответы агента" в `.agents/rules/text.md`.
@@ -344,7 +344,7 @@ PR в базу входа `--base`
 После промежуточного PR с `Refs` issue остается открытой: оставь в ней комментарий со ссылкой на PR,
 коммитом слияния и пунктами приемки, которые PR оставил незакрытыми. После выката их находят по
 отчету релиза. Комментарий собери командой
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render comment/merge-note --set-file MergeNote=<файл> --change <PR> --commit <SHA слияния> --out <файл>`:
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render comment/merge-note --set-file MergeNote=<файл> --change <PR> --commit <SHA слияния> --out <файл>`:
 ссылку на PR и коммит подставит она. Удаляй remote branch, только если это принято в
 repository и ветка больше не нужна. Удаление основной remote-ветки остается политикой поставщика
 кода. Сразу после наблюдаемого merge выполни `task-worktree.py cleanup --change <номер>` из
@@ -354,13 +354,13 @@ repository и ветка больше не нужна. Удаление осно
 
 ### release
 
-Шаги релиза, хотфикса и обратного слияния - [`.harness/CONTRIBUTING.md` §11](../../../.harness/CONTRIBUTING.md#11-релиз-и-хотфикс),
-состав - композиция `release` в [`.harness/pipelines.json`](../../../.harness/pipelines.json), исполнители -
-ее процессы в [`.harness/methodology.json`](../../../.harness/methodology.json).
+Шаги релиза, хотфикса и обратного слияния - [`.harness/kit/CONTRIBUTING.md` §11](../../../.harness/CONTRIBUTING.md#11-релиз-и-хотфикс),
+состав - композиция `release` в [`.harness/kit/pipelines.json`](../../../.harness/pipelines.json), исполнители -
+ее процессы в [`.harness/kit/methodology.json`](../../../.harness/methodology.json).
 Здесь только то, что касается агента.
 
 {{#if module:release/tag-flow}}Релиз по просьбе человека ведет skill [`ah-release`](../ah-release/SKILL.md). {{/if}}Для задачи на релиз внутри
-конвейера выбери план `release`; для хотфикса используй правила ветки и целевого PR из `.harness/CONTRIBUTING.md` §11. Release PR и PR обратного слияния открывает конвейер. Без доступа к его
+конвейера выбери план `release`; для хотфикса используй правила ветки и целевого PR из `.harness/kit/CONTRIBUTING.md` §11. Release PR и PR обратного слияния открывает конвейер. Без доступа к его
 запуску срежь релиз командой `release.py cut --push`: она создает ту же ветку и черновой PR твоими
 учетными данными поставщика кода.
 Release PR в Ready переводит `pipeline-run.py run release` с `--task`, `--change`, `--until ready`
@@ -368,7 +368,7 @@ Release PR в Ready переводит `pipeline-run.py run release` с `--task`
 
 ## Чего конвейер не делает
 
-- не заводит issue на находку: с ней поступают по `.harness/CONTRIBUTING.md` §10;
+- не заводит issue на находку: с ней поступают по `.harness/kit/CONTRIBUTING.md` §10;
 - не расширяет scope ради улучшения, которое ничего не чинит;
 - не объявляет checks зелёными без наблюдаемого результата;
 - не переводит PR в Ready и не мержит при незакрытом условии.

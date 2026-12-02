@@ -12,27 +12,27 @@ fi
 
 REPO_ROOT="${AGENT_PROJECT_DIR:-}"
 if [ -z "$REPO_ROOT" ]; then
-  REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  REPO_ROOT="$(harness_project_root)" || exit 1
 fi
 cd "$REPO_ROOT" || exit 1
 
 harness_python "$(dirname "${BASH_SOURCE[0]}")/../lib/agent_links.py" "$REPO_ROOT" || exit 1
 
-(harness_python .harness/scripts/pipeline/task-worktree.py cleanup </dev/null >/dev/null 2>&1 &)
+(harness_python .harness/kit/scripts/pipeline/task-worktree.py cleanup </dev/null >/dev/null 2>&1 &)
 
 if [ "${AGENT_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
 solution=""
-lib="$REPO_ROOT/.harness/lib/manifest.sh"
+lib="$REPO_ROOT/.harness/kit/lib/manifest.sh"
 if [ -r "$lib" ]; then
   # shellcheck disable=SC1090
   . "$lib"
   solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
 fi
 
-scripts=.harness/provisioning/scripts
+scripts=.harness/kit/provisioning/scripts
 status=0
 failed=0
 

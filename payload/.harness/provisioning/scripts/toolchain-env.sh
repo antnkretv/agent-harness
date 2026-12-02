@@ -44,7 +44,7 @@ harness_ensure_agent_cli() {
 _toolchain_compute() {
   local version dir solution sdk node_version npm_bin vstest
   # shellcheck source=../../lib/manifest.sh
-  . "$_toolchain_root/.harness/lib/manifest.sh"
+  . "$_toolchain_root/.harness/kit/lib/manifest.sh"
   [ -d "$HOME/.local/bin" ] && _toolchain_prepend "$HOME/.local/bin"
   version="$( { tr -d '[:space:]' < "$_toolchain_root/.node-version"; } 2>/dev/null || true)"
   [ -n "$version" ] || version="$(manifest_get '.agents.cli.nodeVersion' '')"
@@ -63,9 +63,9 @@ _toolchain_compute() {
   if [ -x "$npm_bin/npm" ] || [ -x "$npm_bin/npm.cmd" ]; then
     _toolchain_prepend "$npm_bin"
   fi
-  if [ -r "$_toolchain_root/.harness/provisioning/lib/dotnet.sh" ]; then
+  if [ -r "$_toolchain_root/.harness/kit/provisioning/lib/dotnet.sh" ]; then
     # shellcheck source=../lib/dotnet.sh
-    . "$_toolchain_root/.harness/provisioning/lib/dotnet.sh"
+    . "$_toolchain_root/.harness/kit/provisioning/lib/dotnet.sh"
     solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
     dir="$_toolchain_root"
     [ -z "$solution" ] || dir="$_toolchain_root/$(dirname "$solution")"
@@ -88,7 +88,7 @@ export PATH
 
 if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
   if [ "$#" -gt 1 ]; then
-    . "$_toolchain_root/.harness/provisioning/lib/shell-common.sh"
+    . "$_toolchain_root/.harness/kit/provisioning/lib/shell-common.sh"
     reject_arg "$2"
   fi
   case "${1:-}" in
@@ -100,14 +100,14 @@ if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
         || printf 'export VSTEST_ARTIFACTS_BASE_DIRECTORY=%q\n' "$VSTEST_ARTIFACTS_BASE_DIRECTORY"
       ;;
     --ci)
-      . "$_toolchain_root/.harness/lib/forge.sh"
+      . "$_toolchain_root/.harness/kit/lib/forge.sh"
       forge_add_path "$PATH" || exit $?
       [ -z "${DOTNET_ROOT:-}" ] || forge_export_env "DOTNET_ROOT=$DOTNET_ROOT" || exit $?
       [ -z "${VSTEST_ARTIFACTS_BASE_DIRECTORY:-}" ] \
         || forge_export_env "VSTEST_ARTIFACTS_BASE_DIRECTORY=$VSTEST_ARTIFACTS_BASE_DIRECTORY" || exit $?
       ;;
     *)
-      . "$_toolchain_root/.harness/provisioning/lib/shell-common.sh"
+      . "$_toolchain_root/.harness/kit/provisioning/lib/shell-common.sh"
       reject_arg "$1"
       ;;
   esac

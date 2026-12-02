@@ -1,16 +1,16 @@
 ---
 name: ah-release
 argument-hint: "[--merge human|agent]"
-description: Выпуск релиза от среза release PR до итога выката, с правкой сбоя по .harness/CONTRIBUTING.md §11. Использовать, когда человек просит выпустить релиз.
+description: Выпуск релиза от среза release PR до итога выката, с правкой сбоя по .harness/kit/CONTRIBUTING.md §11. Использовать, когда человек просит выпустить релиз.
 ---
 
 # Релиз
 
 Релиз выпускает сессия релиза по просьбе человека: вызов `/ah-release` или просьба словами. Начни с
-`./.harness/hooks/python.cmd .harness/scripts/pipeline/pipeline-run.py next release` и выполняй шаги, которые
+`./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next release` и выполняй шаги, которые
 он называет: срез, Ready release PR по зеленому Check, ожидание мержа и прогона релиза, итог в release PR.
 Правила веток -
-[`.harness/CONTRIBUTING.md` §11](../../../.harness/CONTRIBUTING.md#11-релиз-и-хотфикс).
+[`.harness/kit/CONTRIBUTING.md` §11](../../../.harness/CONTRIBUTING.md#11-релиз-и-хотфикс).
 
 Сбой правишь сам, без конвейера `ah-issue-dev`. Упал Check release PR - PR правки в базовую ветку с
 кругом ревью, после ее мержа release PR закрывается как неактуальный. Упал прогон релиза после мержа -
@@ -21,7 +21,7 @@ description: Выпуск релиза от среза release PR до итог�
 Обратное слияние идет только PR из ветки `back-merge/vX.Y.Z` на SHA выпуска, которую создает
 `release.py back-merge`, и никогда с head ветки релиза: площадка с автоудалением веток после мержа удалила
 бы ветку релиза. Если ветки нет, перезапусти задачу обратного слияния или после `git fetch --tags origin` выполни
-`./.harness/hooks/python.cmd .harness/scripts/release/release.py back-merge --tag vX.Y.Z --ref "$(git rev-parse vX.Y.Z^{commit})"`:
+`./.harness/hooks/python.cmd .harness/kit/scripts/release/release.py back-merge --tag vX.Y.Z --ref "$(git rev-parse vX.Y.Z^{commit})"`:
 команда создает ветку через API поставщика на SHA выпуска и открывает PR, только если он нужен. После отката и без коммитов выпуска вне базовой ветки
 обратного слияния нет.
 

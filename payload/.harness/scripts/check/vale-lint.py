@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Vale-линт реестров текста с общими исключениями и порогом.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py                 # изменения против базы
-    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --all           # все отслеживаемые реестры
-    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --docs          # координаты строк живых документов
-    ./.harness/hooks/python.cmd .harness/scripts/check/vale-lint.py --files a/messages.env b/ru.json
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py                 # изменения против базы
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py --all           # все отслеживаемые реестры
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py --docs          # координаты строк живых документов
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py --files a/messages.env b/ru.json
 
 Vale проверяет только реестры текста, который видит пользователь или оператор, по точным шаблонам
 имен: значения `messages.env` и словарей интерфейса `prose/vale.localeDictionaries`, а также классы

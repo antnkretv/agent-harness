@@ -29,7 +29,7 @@ KINDS = {
                                  "mode": "--permission-mode"}},
     "codex": {"binary": "codex", "denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
               "model": "gpt-6.1-sol", "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
-              "commonPrompt": ".harness/prompts/agent/unattended-codex.md",
+              "commonPrompt": ".harness/kit/prompts/agent/unattended-codex.md",
               "delegate": {"start": CODEX_UNATTENDED, "resume": (*CODEX_UNATTENDED, "resume", "{id}"), "learn": "thread_id"}},
     "cursor": {"binary": "cursor-agent", "denies": (), "model": "grok-4.7", "efforts": {},
                "delegate": {"create": ("create-chat",), "start": ("-p", "--force", "--trust", "--resume", "{id}"),

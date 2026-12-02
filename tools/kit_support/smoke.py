@@ -1399,9 +1399,10 @@ class Smoke:
             self.check(msg("smoke_script_state"), self.linked() and (self.repo / PROJECT).is_file())
 
     def linked(self) -> bool:
-        """Каталог комплекта ведет на версию в кеше, которую называет lock.json текущей ветки."""
-        pinned = Path(ENV["AGENT_HARNESS_CACHE"]) / self.read_json(LOCK)["kit"]["tree"]
-        return (self.repo / ".harness/kit").resolve() == pinned.resolve()
+        """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""
+        kit = self.read_json(LOCK)["kit"]
+        builds = Path(ENV["AGENT_HARNESS_CACHE"]) / f"{kit['name']}-{kit['version']}" / "builds"
+        return (self.repo / ".harness/kit").resolve().parent == builds.resolve()
 
     def sequence(self) -> None:
         """Вопросы настройки для одного дерева идут в одном порядке и дают один манифест; решения вне дерева

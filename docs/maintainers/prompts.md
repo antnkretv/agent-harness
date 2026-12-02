@@ -8,24 +8,24 @@
 
 ## Где лежат
 
-- **Каталоги ролей:** `.harness/prompts/<роль>/<имя>.md` - промпты исполнителей по ролям: `review/` -
+- **Каталоги ролей:** `.harness/kit/prompts/<роль>/<имя>.md` - промпты исполнителей по ролям: `review/` -
   проходы ревью и их контракт ответа, `agent/` - агенты событий и алертов и общие промпты исполнителя,
   `stage/` - стадии `pipeline-run.py` и аудит перед PR, `session/` - инструкции шагов, которые шлюз
   сессии дает агенту.
   Новый промпт клади в каталог своей роли. Файл действует, только если его объявили
-  `prompts.agents` или `processes.review` манифеста методологии `.harness/methodology.json` либо
+  `prompts.agents` или `processes.review` манифеста методологии `.harness/kit/methodology.json` либо
   `KINDS` в `agent_provider.py`; по каталогу конвейер файлы не подхватывает.
   Каркасы, которые код дописывает к промпту, лежат там же и собираются `text_templates.prompt`:
   задание стадии `stage/execute.md`, `stage/audit.md` и `stage/process-audit.md`, контракт ответа
   `review/output.md` и `stage/audit-output.md`, ответ на событие `agent/event-reply.md` и `agent/event-reply-retry.md`,
   вставки `agent/read-only.md` и `review/local-inputs.md`, инструкции шлюза сессии `session/<шаг>.md` и их
   вставка `session/description.md`.
-- **Критерии ревью:** `.harness/REVIEW.md`, `.harness/review/` и корневой `REVIEW.md`, если он есть.
+- **Критерии ревью:** `.harness/kit/REVIEW.md`, `.harness/kit/review/` и корневой `REVIEW.md`, если он есть.
   Исполнитель читает их сам из базы запроса, поэтому запрос не меняет правила своего ревью.
 - **Фразы:** `prompts.phrases` манифеста методологии - короткие фразы, которые конвейер подставляет
   в промпт и файлы данных, например на месте отсутствующего каталога входов.
-- `.harness/scripts/review/review.schema.json` - схема ответа прохода и аудита.
-- **Модель, усилие:** `KINDS` в `.harness/scripts/agent/agent_provider.py` - модель и общий промпт
+- `.harness/kit/scripts/review/review.schema.json` - схема ответа прохода и аудита.
+- **Модель, усилие:** `KINDS` в `.harness/kit/scripts/agent/agent_provider.py` - модель и общий промпт
   (`commonPrompt`) провайдера, `efforts` манифеста методологии - усилие исполнителя, `agents.tools`
   манифеста проекта - инструменты агента задач и разбора алертов.
 
@@ -71,7 +71,7 @@
 - **Подстановки:** пиши их только как `${Name}` и записывай в `templates/variables.json`; переменную
   окружения в промпте агента пиши заглавными (`${ISSUE}`). Гейт реестра текстов называет имя вне
   реестра, старые формы `{{UPPER}}` и `%s` (вне кода в обратных кавычках и огражденных блоков) в
-  `.harness/prompts/` и в общем промпте исполнителя и вызов `text_templates.prompt` с именем промпта,
+  `.harness/kit/prompts/` и в общем промпте исполнителя и вызов `text_templates.prompt` с именем промпта,
   которого нет; промпт `session/`, который не вызывает код, тоже нарушение. `check-pipeline.py`
   собирает промпт каждого прохода и запасного круга и называет подстановку, которой код не передает
   значение.

@@ -3,7 +3,7 @@
 Поверхность - способ, которым текст доходит до читателя. Каждая поверхность -
 функция из таблицы SURFACES: она обходит свои файлы и возвращает нарушения.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-text-registry.py
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-text-registry.py
 """
 
 from __future__ import annotations
@@ -27,17 +27,17 @@ def ci_yaml(path: str) -> bool:
     return path.startswith(CI_ROOTS) and path.endswith((".yml", ".yaml"))
 TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__)/|\.test\.|(^|/)test_[^/]*\.py$|_test\.py$")
 
-SHARED_REGISTRY = ".harness/provisioning/messages.env"
+SHARED_REGISTRY = ".harness/kit/provisioning/messages.env"
 PROJECT_REGISTRY = ".harness/project/messages.env"
-LAYER_ROOTS = (".harness/", ".github/", ".githooks/", ".gitlab/", ".gitlab-ci.yml")
+LAYER_ROOTS = (".harness/", ".github/", ".harness/kit/githooks/", ".gitlab/", ".gitlab-ci.yml")
 
 BORROWED_REGISTRY = {
-    ".githooks/": ".harness/scripts/messages.env",
-    ".harness/project/checks/": ".harness/scripts/messages.env",
-    ".github/workflows/": ".harness/scripts/messages.env",
-    ".github/actions/": ".harness/scripts/messages.env",
-    ".claude/": ".harness/messages.env",
-    ".codex/": ".harness/messages.env",
+    ".harness/kit/githooks/": ".harness/kit/scripts/messages.env",
+    ".harness/project/checks/": ".harness/kit/scripts/messages.env",
+    ".github/workflows/": ".harness/kit/scripts/messages.env",
+    ".github/actions/": ".harness/kit/scripts/messages.env",
+    ".claude/": ".harness/kit/messages.env",
+    ".codex/": ".harness/kit/messages.env",
 }
 
 SPEC = re.compile(r"%(.)", re.DOTALL)

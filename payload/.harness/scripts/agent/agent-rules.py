@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Перенос правил и скиллов агентов из каталогов агентов в .agents.
 
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-rules.py --dry-run   # план без записи
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-rules.py
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-rules.py --dry-run   # план без записи
+    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-rules.py
 
 Свое правило проекта из .claude/rules и .cursor/rules, в том числе в формате .mdc, ложится в .agents/rules
 в тот же подкаталог файлом .md под уникальным в нем именем с фронтматтером обоих агентов; свой скилл из

@@ -49,7 +49,7 @@ if [ -z "$installed" ]; then
 fi
 
 RANGE="$(node -p 'const p = require(process.argv[1]); (p.devEngines && p.devEngines.packageManager && p.devEngines.packageManager.version) || ""' \
-  "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/package.json")"
+  "$(harness_project_root)/package.json")"
 if [ -z "$RANGE" ]; then
   [ "$CHECK" = "1" ] || say @npm_no_engines "$installed"
   exit 0

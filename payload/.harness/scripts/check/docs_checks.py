@@ -124,7 +124,7 @@ def platform_document(path: str) -> bool:
 
 
 def in_agents_area(path: str) -> bool:
-    return path.startswith((".claude/", ".codex/", ".specify/", ".cursor/", ".agents/", ".harness/hooks/"))
+    return path.startswith((".claude/", ".codex/", ".specify/", ".cursor/", ".agents/", ".harness/kit/hooks/"))
 
 
 def rooted(base: str, target: str) -> str:

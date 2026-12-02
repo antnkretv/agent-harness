@@ -6,12 +6,33 @@ import os
 import sys
 
 MANIFEST = "project/manifest.json"
+KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_FILES = ("project/", "state/lock.json", "settings.env")
 _CACHE: dict[str, dict] = {}
-_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+
+def project_root() -> str:
+    folder = os.path.abspath(os.getcwd())
+    while True:
+        if os.path.exists(os.path.join(folder, ".git")):
+            return folder
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            break
+        folder = parent
+    given = os.environ.get("AGENT_PROJECT_DIR")
+    return os.path.abspath(given) if given else os.path.normpath(os.path.join(KIT, "..", ".."))
+
+
+_ROOT = project_root()
 
 
 def root() -> str:
     return _ROOT
+
+
+def harness_file(file: str) -> str:
+    return os.path.join(_ROOT, ".harness", file) if file.startswith(PROJECT_FILES) else os.path.join(KIT, file)
 
 
 def set_root(path: str) -> None:
@@ -24,7 +45,7 @@ def _data(file: str) -> dict:
     if file in _CACHE:
         return _CACHE[file]
     try:
-        with open(os.path.join(root(), ".harness", file), encoding="utf-8") as handle:
+        with open(harness_file(file), encoding="utf-8") as handle:
             loaded = json.load(handle)
         _CACHE[file] = loaded if isinstance(loaded, dict) else {}
     except Exception:

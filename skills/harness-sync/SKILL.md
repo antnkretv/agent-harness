@@ -94,7 +94,7 @@ project.
 git status --short
 git add -- <проверенные пути установки>
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" verify --target .
-./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/<база>
+./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<база>
 ```
 
 Заготовки (роль `seed` в `lock.json`) после первой установки принадлежат проекту, и установщик их не
@@ -106,7 +106,7 @@ git add -- <проверенные пути установки>
 
 Новая версия может принести правило, которого существующий код еще не выполняет: почини код в этом PR.
 Выключить правило можно только записью с причиной и заменой по разделу "Как снять правило"
-`.harness/README.md` проекта.
+`.harness/kit/README.md` проекта.
 
 ## 6. PR
 
@@ -115,6 +115,6 @@ git add -- <проверенные пути установки>
 в места проекта и снятые) и правки кода под новые правила.
 
 Описание начинается с заготовки
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py form ChangeBody --out <файл>`, а
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form ChangeBody --out <файл>`, а
 собирает его
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render change/description --set-file ChangeBody=<файл> --out <файл>`.
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render change/description --set-file ChangeBody=<файл> --out <файл>`.

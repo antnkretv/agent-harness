@@ -8,17 +8,17 @@
 
 ## Где лежат
 
-- **Шаблон:** `.harness/templates/<класс>/<имя>.md`. Идентификатор - путь от `templates/` без
+- **Шаблон:** `.harness/kit/templates/<класс>/<имя>.md`. Идентификатор - путь от `templates/` без
   расширения, например `change/release-cut`. Класс называет вид текста: `change` - описание PR и его
   раздел, `comment` - комментарий, `review` - вердикт прохода ревью, `issue` - задача, `commit` -
   сообщение коммита, `report` - отчет агента, `notify` - уведомление о релизе.
-- **Реестр переменных:** `.harness/templates/variables.json`: у переменной одна запись.
+- **Реестр переменных:** `.harness/kit/templates/variables.json`: у переменной одна запись.
   `about` - что это и откуда берется. `prompt` - ссылка `путь#раздел` на требование к тексту, если
   переменную заполняет агент. `values` - закрытый список ключей и их текстов, если агент выбирает
   значение из списка. `part` - общая часть из `templates/parts/`, если переменная составная.
   `required: true` у переменной с `prompt` - `render` отклоняет пустое значение, а не снимает строку.
   Поле `style` верхнего уровня - одна на реестр ссылка `путь#раздел` на правила языка текста агента.
-- **Общие части:** `.harness/templates/parts/<имя>.md` - часть нескольких шаблонов, например
+- **Общие части:** `.harness/kit/templates/parts/<имя>.md` - часть нескольких шаблонов, например
   затраты сессии `parts/cost` и затраты разработки PR `parts/dev-cost`. Часть не публикуется сама: ее
   подключает составная переменная.
 - **Форма описания PR:** `.harness/templates/change/request.md` в комплекте, ее заполняет автор.
@@ -31,11 +31,11 @@
   `issueTemplate` трекера: `.github/ISSUE_TEMPLATE.md` у GitHub Issues, `.harness/issue-template.md`
   у Jira. В установленном проекте в `templates/` ее нет. Агент пишет ее разделы в `${IssueText}`
   шаблона `issue/task`.
-- **Формы отчетов:** `.harness/templates/forms/<имя>.md`: `forms/pre-draft-audit` у
+- **Формы отчетов:** `.harness/kit/templates/forms/<имя>.md`: `forms/pre-draft-audit` у
   `${AuditReport}`, `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`,
   `forms/delegated` у `${DelegatedReport}`. Форма не публикуется сама: ее называет поле `form`
   переменной. Форму, не названную полем `form`, гейт шаблонов отклоняет.
-- `.harness/scripts/text/text_templates.py` - рендер, справка и гейт.
+- `.harness/kit/scripts/text/text_templates.py` - рендер, справка и гейт.
 
 Формы размечены слотами, остальной текст формы неизменен:
 
@@ -137,7 +137,7 @@
 --report`, а итог агент передает этой команде на вход.
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>
+./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>
 ```
 
 - **Переменные:** `--set` и `--set-file` принимают только переменные с полем `prompt` или
@@ -168,7 +168,7 @@
 | `issue/task` | задача, которую заводит агент, по разделам формы задачи | агент: `tracker.py create` или коннектор |
 | `comment/note` | комментарий агента: шапка - тип (`NoteType`), подвал - модель, сессия и SHA коммита, о котором комментарий | `agent-event.py`; агент: `forge.py comment`, `tracker.py comment`, `alert-triage.py analysis` или коннектор |
 | `issue/alert`, `comment/alert-episode`, `comment/alert-note` | issue алерта, срабатывание и запись конвейера разбора | `alert-triage.py` через адаптер трекера, маркеры состояния дописывает скрипт |
-| `commit/message` | сообщение коммита агента и коммита слияния | агент: `git commit -F`; при мерже - по `.harness/CONTRIBUTING.md` §3 |
+| `commit/message` | сообщение коммита агента и коммита слияния | агент: `git commit -F`; при мерже - по `.harness/kit/CONTRIBUTING.md` §3 |
 | `change/description` | описание PR: разделы формы, связь с задачей (`--issue`, `--refs`), блок "Статистика сессии" (`--session`), маркер данных | агент: тело PR коннектором, `forge.py open-change` или `forge.py edit-change` |
 | `report/review`, `report/simplify`, `report/pre-draft-audit`, `report/delegated` | итог skill ревью, упрощения, аудита перед PR, ответ исполнителя постановки | агент: последнее сообщение сессии |
 | `report/session` | итоговый отчет сессии конвейера | агент: последнее сообщение сессии, вывод `pipeline-run.py next change --session <id> --report -` с итогом на входе |

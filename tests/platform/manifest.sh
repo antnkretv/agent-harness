@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Отсутствие манифеста проверяется на копии .harness/lib вне рабочего дерева.
-# Контракт и причина такой изоляции - .harness/README.md.
+# Контракт и причина такой изоляции - .harness/kit/README.md.
 
 set -uo pipefail
 
@@ -41,7 +41,7 @@ print($1)" 2>/dev/null)
 }
 
 # shellcheck disable=SC1091
-. "$root/.harness/lib/manifest.sh"
+. "$root/.harness/kit/lib/manifest.sh"
 
 # Ожидаемые значения берутся из самого файла: тест проверяет читателя, а не содержимое манифеста.
 live() {  # $1 = выражение над data, $2 = файл манифеста
@@ -70,11 +70,11 @@ mkdir -p "$sandbox/.harness"
 cp -r "$root/.harness/lib" "$sandbox/.harness/lib"
 
 echo "manifest.sh - манифеста нет:"
-out="$(cd "$sandbox" && bash -c '. .harness/lib/manifest.sh; manifest_get ".project.name" "ЗАПАСНОЕ"' 2>/dev/null)"
+out="$(cd "$sandbox" && bash -c '. .harness/kit/lib/manifest.sh; manifest_get ".project.name" "ЗАПАСНОЕ"' 2>/dev/null)"
 eq "скаляр отдает запасное" "ЗАПАСНОЕ" "$out"
-out="$(cd "$sandbox" && bash -c '. .harness/lib/manifest.sh; manifest_list ".apps[].id" "a b"' 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
+out="$(cd "$sandbox" && bash -c '. .harness/kit/lib/manifest.sh; manifest_list ".apps[].id" "a b"' 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
 eq "список отдает запасное" "a b" "$out"
-out="$(cd "$sandbox" && bash -c '. .harness/lib/manifest.sh; manifest_get ".a.b" "X"; echo "ЖИВ"' 2>/dev/null | tail -n1)"
+out="$(cd "$sandbox" && bash -c '. .harness/kit/lib/manifest.sh; manifest_get ".a.b" "X"; echo "ЖИВ"' 2>/dev/null | tail -n1)"
 eq "чтение не роняет вызывающий скрипт" "ЖИВ" "$out"
 
 echo "manifest.py:"
@@ -91,21 +91,21 @@ mkdir -p "$mimic/.harness/project" "$mimic/.review-base/.harness/project" "$mimi
 git -C "$mimic" init -q . 2>/dev/null
 printf '%s\n' '{ "project": { "name": "ЧУЖОЙ-ПРОЕКТ" } }' > "$mimic/.harness/project/manifest.json"
 printf '%s\n' '{ "processes": { "review": { "steps": [ { "id": "чужой", "marker": "Ч", "budget": 9, "job": "ч" } ] } } }' \
-  > "$mimic/.harness/methodology.json"
+  > "$mimic/.harness/kit/methodology.json"
 cp -r "$root/.harness/lib" "$mimic/.review-base/.harness/lib"
 cp "$root/.harness/project/manifest.json" "$mimic/.review-base/.harness/project/"
-cp "$root/.harness/methodology.json" "$root/.harness/pipelines.json" "$mimic/.review-base/.harness/"
-cp "$root/.harness/scripts/check/check-pipeline.py" "$root/.harness/scripts/ci_common.py" \
-  "$mimic/.review-base/.harness/scripts/"
+cp "$root/.harness/kit/methodology.json" "$root/.harness/kit/pipelines.json" "$mimic/.review-base/.harness/"
+cp "$root/.harness/kit/scripts/check/check-pipeline.py" "$root/.harness/kit/scripts/ci_common.py" \
+  "$mimic/.review-base/.harness/kit/scripts/"
 
 echo "слой рядом с рабочей копией:"
 eq "python-читатель держится своего слоя" "$live_name" \
   "$(py 'get("project.name", "ЗАПАСНОЕ")' "$mimic" ".review-base/.harness/lib")"
 
-out="$(cd "$mimic" && bash -c '. .review-base/.harness/lib/manifest.sh; manifest_get ".project.name" "ЗАПАСНОЕ"' 2>/dev/null)"
+out="$(cd "$mimic" && bash -c '. .review-base/.harness/kit/lib/manifest.sh; manifest_get ".project.name" "ЗАПАСНОЕ"' 2>/dev/null)"
 eq "shell-читатель держится своего слоя" "$live_name" "$out"
 
-out="$(cd "$mimic" && harness_python .review-base/.harness/lib/manifest.py methodology.json 'processes.review.steps[].id' 2>/dev/null \
+out="$(cd "$mimic" && harness_python .review-base/.harness/kit/lib/manifest.py methodology.json 'processes.review.steps[].id' 2>/dev/null \
   | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
 eq "состав проходов приходит из своего слоя" "$live_passes" "$out"
 

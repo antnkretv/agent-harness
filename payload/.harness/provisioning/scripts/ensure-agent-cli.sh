@@ -16,10 +16,10 @@ HARNESS_SAY_PREFIX="agent-cli: "
 # shellcheck source=./toolchain-env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/toolchain-env.sh"
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT="$(harness_project_root)"
 
 manifest_value() {
-  harness_python "$ROOT/.harness/lib/manifest.py" project/manifest.json ".agents.cli.$1" | tr -d '\r'
+  harness_python "$ROOT/.harness/kit/lib/manifest.py" project/manifest.json ".agents.cli.$1" | tr -d '\r'
 }
 
 case "${1:-}" in

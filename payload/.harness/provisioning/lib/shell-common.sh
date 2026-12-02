@@ -7,6 +7,8 @@ _HARNESS_SHELL_COMMON=1
 . "$(dirname "${BASH_SOURCE[0]}")/../messages.env"
 # shellcheck source=../../lib/forge.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../../lib/forge.sh"
+# shellcheck source=../../lib/python.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../lib/python.sh"
 
 msg() { platform_msg "$@"; }
 

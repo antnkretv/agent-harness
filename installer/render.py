@@ -44,7 +44,9 @@ from .resources import (
     PLACEHOLDER,
     Refusal,
     docs_url,
+    kit_path,
     kit_root,
+    source_of,
     layer_manifest,
     msg,
 )
@@ -124,7 +126,7 @@ def render(text: str, project: dict, extra: dict[str, str], where: str) -> str:
 
 
 def rule_condition(record: dict, files: dict) -> dict:
-    return files.get(record.get("gate"), record)
+    return files.get(source_of(record.get("gate") or ""), record)
 
 
 def disabled_modules(text: str, kit: dict, catalog: dict, project: dict) -> str:
@@ -160,7 +162,7 @@ AGENT_SERVERS = {".mcp.json": "claude-code", ".cursor/mcp.json": "cursor", ".cod
 CLAUDE_SETTINGS = ".claude/settings.json"
 TOML_KEY = re.compile(r"[A-Za-z0-9_-]+")
 LSP_BRIDGE = ".harness/provisioning/scripts/lsp-mcp.mjs"
-LSP_SERVER = {"script": LSP_BRIDGE, "timeout": 300}
+LSP_SERVER = {"script": kit_path(LSP_BRIDGE), "timeout": 300}
 
 
 def agent_servers(kit: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:

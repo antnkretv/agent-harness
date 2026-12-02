@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Валит дерево, в котором файл C# расходится с выводом CSharpier.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-dotnet-format.py
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-dotnet-format.py
 """
 
 from __future__ import annotations

@@ -26,8 +26,8 @@
 файла. Имя, которому в дереве отвечает больше одного файла, пропускается:
 назвать запись по нему нельзя, и гейт называет такие записи отдельно.
 
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-requirements-registry.py --base origin/develop
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-requirements-registry.py --changed src/App/X.cs
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-requirements-registry.py --base origin/develop
+    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-requirements-registry.py --changed src/App/X.cs
 """
 
 from __future__ import annotations

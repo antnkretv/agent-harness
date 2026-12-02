@@ -11,7 +11,7 @@ HARNESS_SAY_PREFIX="session-env: "
 # shellcheck source=../lib/shell-common.sh
 . "$SCRIPTS/../lib/shell-common.sh"
 # shellcheck source=../../lib/manifest.sh
-. "$ROOT/.harness/lib/manifest.sh"
+. "$ROOT/.harness/kit/lib/manifest.sh"
 
 mode="${1:-}"
 case "$mode" in

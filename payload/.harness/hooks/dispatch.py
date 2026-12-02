@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-HOOKS = ROOT / ".harness" / "hooks"
+HOOKS = ROOT / ".harness" / "kit" / "hooks"
 START = "session-start"
 RELEASE_SKILL = "ah-release"
 PIPELINE_RUN = "pipeline-run.py"

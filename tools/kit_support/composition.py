@@ -24,6 +24,7 @@ from installer.render import fragment_folder
 from installer.verify import twice
 from installer.resources import (
     DOCS_TOKEN,
+    source_of,
     loader,
     PROJECT_BLOCK,
     AREA_MAP,
@@ -106,7 +107,7 @@ def composition(kit: dict) -> list[str]:
                 problems.append(msg("kit_at_unknown", path, meta["at"]))
     # Модуль правила с гейтом-файлом - модуль этого файла: второе объявление разошлось бы с ним молча.
     for record in rules["modules"]:
-        if record.get("gate") in kit["files"]:
+        if source_of(record.get("gate") or "") in kit["files"]:
             if "module" in record:
                 problems.append(msg("kit_rule_module_twice", record["id"], record["gate"]))
         elif record.get("module") not in paths:

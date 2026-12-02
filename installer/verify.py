@@ -36,6 +36,8 @@ from .resources import (
     load_json,
     manifest_moved,
     msg,
+    kit_path,
+    link_of,
     read_lock,
     repository,
     say,
@@ -458,7 +460,8 @@ def installed_kit(root: Path) -> tuple[dict, dict]:
 
 
 def project_files(root: Path, kit: dict, catalog: dict, project: dict, lock: dict) -> list[Finding]:
-    placed = {item.path for item in plan(HERE, kit, catalog, project, root, lock) if item.place == "lock"}
+    lock_items = [item.path for item in plan(HERE, kit, catalog, project, root, lock) if item.place == "lock"]
+    placed = {kit_path(path) for path in lock_items} | {path for path in lock_items if link_of(path)}
     tracked = set(filter(None, git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")))
     installed = installed_test(tracked, placed)
     found = []

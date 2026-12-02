@@ -12,42 +12,42 @@
       "enabled": true,
       "title": "Диагностика исправляется без ручного подавления",
       "doc": "{{harness.docs}}/gates.md#целостность-диагностики",
-      "gate": ".harness/scripts/check/check-diagnostic-integrity.py"
+      "gate": ".harness/kit/scripts/check/check-diagnostic-integrity.py"
     },
     {
       "id": "commit-format",
       "enabled": true,
       "title": "Conventional Commits, правила письма и объем сообщения коммита",
-      "doc": ".harness/CONTRIBUTING.md",
-      "gate": ".harness/scripts/check/check-commits.py"
+      "doc": ".harness/kit/CONTRIBUTING.md",
+      "gate": ".harness/kit/scripts/check/check-commits.py"
     },
     {
       "id": "findings-in-pr",
       "enabled": true,
       "title": "Попутная находка идет по политике agents.findings; при same-pr текст у поставщика кода не объявляет ее отложенной",
-      "doc": ".harness/CONTRIBUTING.md",
-      "gate": ".harness/hooks/forge-text-lint.py"
+      "doc": ".harness/kit/CONTRIBUTING.md",
+      "gate": ".harness/kit/hooks/forge-text-lint.py"
     },
     {
       "id": "agent-signature",
       "enabled": true,
       "title": "Комментарий агента у поставщика кода несет подпись из authorship",
       "doc": ".agents/rules/text.md",
-      "gate": ".harness/hooks/forge-text-lint.py"
+      "gate": ".harness/kit/hooks/forge-text-lint.py"
     },
     {
       "id": "prose",
       "enabled": true,
       "title": "Правила письма человеческого текста",
       "doc": ".agents/rules/text.md",
-      "gate": ".harness/scripts/check/vale-lint.py",
+      "gate": ".harness/kit/scripts/check/vale-lint.py",
       "inputs": [
         ".vale.ini",
         ".vale/",
-        ".harness/scripts/text/code_text.py",
-        ".harness/scripts/text/text_primitives.py",
-        ".harness/scripts/ci_common.py",
-        ".harness/lib/manifest.py",
+        ".harness/kit/scripts/text/code_text.py",
+        ".harness/kit/scripts/text/text_primitives.py",
+        ".harness/kit/scripts/ci_common.py",
+        ".harness/kit/lib/manifest.py",
         ".harness/project/manifest.json"
       ]
     },
@@ -56,84 +56,84 @@
       "enabled": true,
       "title": "Слой комментариев в коде",
       "doc": ".agents/rules/code-comments.md",
-      "gate": ".harness/scripts/check/check-comments.py"
+      "gate": ".harness/kit/scripts/check/check-comments.py"
     },
     {
       "id": "harness-files",
       "enabled": true,
       "title": "Файл комплекта правится в комплекте, а проект держит свое в местах проекта",
-      "doc": ".harness/README.md#установка-и-обновление",
-      "gate": ".harness/scripts/check/check-harness-files.py"
+      "doc": ".harness/kit/README.md#установка-и-обновление",
+      "gate": ".harness/kit/scripts/check/check-harness-files.py"
     },
     {
       "id": "text-registry",
       "enabled": true,
       "title": "Текст для людей живет в реестре своего корня",
       "doc": "{{harness.docs}}/gates.md#реестры-текста",
-      "gate": ".harness/scripts/check/check-text-registry.py"
+      "gate": ".harness/kit/scripts/check/check-text-registry.py"
     },
     {
       "id": "adr-reference",
       "enabled": true,
       "title": "Ссылка на решение несет область",
       "doc": ".agents/rules/documentation.md#архитектурные-решения",
-      "gate": ".harness/scripts/check/check-adr-refs.py"
+      "gate": ".harness/kit/scripts/check/check-adr-refs.py"
     },
     {
       "id": "tool-pins",
       "enabled": true,
       "title": "Версии тулчейна и пакетов живут в машинных манифестах, чужая оснастка агентов закреплена digest",
       "doc": "{{harness.docs}}/harness-parameters.md#внешние-зависимости",
-      "gate": ".harness/scripts/check/check-tool-pins.py"
+      "gate": ".harness/kit/scripts/check/check-tool-pins.py"
     },
     {
       "id": "requirements-registry",
       "enabled": true,
       "title": "Запись реестра требований открыта, когда правится ее свидетельство",
       "doc": ".agents/rules/specs.md#трассируемость-fr-nnn",
-      "gate": ".harness/scripts/check/check-requirements-registry.py"
+      "gate": ".harness/kit/scripts/check/check-requirements-registry.py"
     },
     {
       "id": "docs-structure",
       "enabled": true,
       "title": "Ссылки, якоря и соглашения документов проекта",
       "doc": ".agents/rules/documentation.md",
-      "gate": ".harness/scripts/check/check-docs.py"
+      "gate": ".harness/kit/scripts/check/check-docs.py"
     },
     {
       "id": "agent-files",
       "enabled": true,
       "title": "Правила, скиллы и инструкции агентов - одним оригиналом в корне и .agents",
       "doc": ".agents/rules/documentation.md#карта-ролей",
-      "gate": ".harness/scripts/check/check-agent-files.py"
+      "gate": ".harness/kit/scripts/check/check-agent-files.py"
     },
     {
       "id": "doc-symbols",
       "enabled": true,
       "title": "Имена из документов фич существуют в коде",
       "doc": ".agents/rules/documentation.md",
-      "gate": ".harness/scripts/check/check-doc-symbols.py"
+      "gate": ".harness/kit/scripts/check/check-doc-symbols.py"
     },
     {
       "id": "test-usefulness",
       "enabled": true,
       "title": "Бюджет и критерий полезности теста",
       "doc": ".agents/rules/test-usefulness.md",
-      "gate": ".harness/scripts/check/check-test-budget.py"
+      "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
     {
       "id": "shell-scripts",
       "enabled": true,
       "title": "Скрипты проходят синтаксис и shellcheck",
       "doc": "{{harness.docs}}/gates.md#гейт-скриптов",
-      "gate": ".harness/scripts/check/check-shell.sh"
+      "gate": ".harness/kit/scripts/check/check-shell.sh"
     },
     {
       "id": "area-profiles",
       "enabled": true,
       "title": "Единые точки входа проверок приложений",
-      "doc": ".harness/CONTRIBUTING.md",
-      "gate": ".harness/scripts/check/check-area-profiles.py"
+      "doc": ".harness/kit/CONTRIBUTING.md",
+      "gate": ".harness/kit/scripts/check/check-area-profiles.py"
     },
     {
       "id": "sdd",
@@ -180,15 +180,15 @@
       "module": "core",
       "enabled": true,
       "title": "Повторный аудит текстов и спецификаций перед Draft PR",
-      "doc": ".harness/prompts/stage/pre-draft-audit.md",
+      "doc": ".harness/kit/prompts/stage/pre-draft-audit.md",
       "gate": null
     },
     {
       "id": "pipeline",
       "enabled": true,
       "title": "Конвейер и проходы ревью объявлены манифестом",
-      "doc": ".harness/README.md",
-      "gate": ".harness/scripts/check/check-pipeline.py",
+      "doc": ".harness/kit/README.md",
+      "gate": ".harness/kit/scripts/check/check-pipeline.py",
       "copies": [
         ".agents/skills/ah-issue-dev/SKILL.md",
         ".agents/skills/ah-review/SKILL.md",
@@ -198,22 +198,22 @@
         "CLAUDE.md",
         "CONTRIBUTING.md",
         "REVIEW.md",
-        ".harness/AGENTS.md",
-        ".harness/CLAUDE.md",
-        ".harness/CONTRIBUTING.md",
-        ".harness/REVIEW.md",
+        ".harness/kit/AGENTS.md",
+        ".harness/kit/CLAUDE.md",
+        ".harness/kit/CONTRIBUTING.md",
+        ".harness/kit/REVIEW.md",
         "docs/platform/delivery/*.md",
         "docs/platform/operations/*.md",
-        ".harness/README.md",
-        ".harness/prompts/*/*.md",
+        ".harness/kit/README.md",
+        ".harness/kit/prompts/*/*.md",
         ".harness/templates/change/request.md",
         ".github/pull_request_template.md",
         ".gitlab/merge_request_templates/*.md",
         ".codex/agents/*.toml",
-        ".harness/scripts/messages.env",
-        ".harness/scripts/*.py",
-        ".harness/scripts/*/*.py",
-        ".harness/lib/*.py",
+        ".harness/kit/scripts/messages.env",
+        ".harness/kit/scripts/*.py",
+        ".harness/kit/scripts/*/*.py",
+        ".harness/kit/lib/*.py",
         "README.md"
       ]
     },
@@ -221,8 +221,8 @@
       "id": "agent-permissions",
       "enabled": true,
       "title": "Запреты действий агента объявлены манифестом, а не схемой исполнителя",
-      "doc": ".harness/README.md",
-      "gate": ".harness/scripts/check/check-agent-permissions.py"
+      "doc": ".harness/kit/README.md",
+      "gate": ".harness/kit/scripts/check/check-agent-permissions.py"
     },
     {
       "id": "code-review",
@@ -253,35 +253,35 @@
       "enabled": true,
       "title": "Поиск без совпадения не роняет шаг конвейера",
       "doc": "{{harness.docs}}/gates.md#имена-шагов",
-      "gate": ".harness/scripts/check/check-workflow-shell.py"
+      "gate": ".harness/kit/scripts/check/check-workflow-shell.py"
     },
     {
       "id": "workflow-names",
       "enabled": true,
       "title": "Одно действие конвейера - одно написание имени шага",
       "doc": "{{harness.docs}}/gates.md#имена-шагов",
-      "gate": ".harness/scripts/check/check-workflow-names.py"
+      "gate": ".harness/kit/scripts/check/check-workflow-names.py"
     },
     {
       "id": "review-label",
       "enabled": true,
       "title": "Несостоявшийся круг ревью виден на PR",
       "doc": "{{harness.docs}}/gates.md#отказ-круга-виден-на-pr",
-      "gate": ".harness/scripts/check/check-review-label.py"
+      "gate": ".harness/kit/scripts/check/check-review-label.py"
     },
     {
       "id": "pr-issue-link",
       "enabled": true,
       "title": "Ветка задачи связана с ней в теле PR",
-      "doc": ".harness/CONTRIBUTING.md",
-      "gate": ".harness/scripts/check/check-pr-issue-link.py"
+      "doc": ".harness/kit/CONTRIBUTING.md",
+      "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"
     },
     {
       "id": "pr-size",
       "enabled": true,
       "title": "Размер PR в пределе policies.size или причина превышения в теле PR",
-      "doc": ".harness/CONTRIBUTING.md#3-pull-requests",
-      "gate": ".harness/scripts/check/check-pr-size.py"
+      "doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests",
+      "gate": ".harness/kit/scripts/check/check-pr-size.py"
     },
     {
       "id": "architecture-node",
@@ -295,21 +295,21 @@
       "enabled": true,
       "title": "ESLint каждого приложения node подключает адаптер комплекта",
       "doc": "{{harness.docs}}/gates.md",
-      "gate": ".harness/scripts/check/check-node-adapter.py"
+      "gate": ".harness/kit/scripts/check/check-node-adapter.py"
     },
     {
       "id": "build-diagnostics",
       "enabled": true,
       "title": "Сборка .NET без ошибок, предупреждений и сообщений",
       "doc": "{{harness.docs}}/gates.md#ноль-предупреждений-и-сообщений-сборки",
-      "gate": ".harness/scripts/check/check-build-diagnostics.py"
+      "gate": ".harness/kit/scripts/check/check-build-diagnostics.py"
     },
     {
       "id": "dotnet-format",
       "enabled": true,
       "title": "Файлы C# совпадают с выводом CSharpier",
       "doc": "{{harness.docs}}/gates.md#форматирование-c",
-      "gate": ".harness/scripts/check/check-dotnet-format.py"
+      "gate": ".harness/kit/scripts/check/check-dotnet-format.py"
     },
     {
       "id": "docs-text",
@@ -393,7 +393,7 @@
             "commits"
           ],
           "gates": [
-            ".harness/scripts/check/check-commits.py"
+            ".harness/kit/scripts/check/check-commits.py"
           ]
         },
         {
@@ -441,7 +441,7 @@
             "simplification-checkpoint"
           ],
           "gates": [
-            ".harness/scripts/check/check-commits.py"
+            ".harness/kit/scripts/check/check-commits.py"
           ]
         }
       ],
@@ -511,7 +511,7 @@
           "gates": [],
           "command": [
             "python3",
-            ".harness/scripts/check/check-all.py",
+            ".harness/kit/scripts/check/check-all.py",
             "--change"
           ]
         }
@@ -534,8 +534,8 @@
             "draft-pr"
           ],
           "gates": [
-            ".harness/scripts/check/check-all.py",
-            ".harness/scripts/check/check-pr-issue-link.py"
+            ".harness/kit/scripts/check/check-all.py",
+            ".harness/kit/scripts/check/check-pr-issue-link.py"
           ]
         }
       ],
@@ -545,13 +545,13 @@
     "review": {
       "doc": ".agents/skills/ah-review/SKILL.md",
       "workflow": "{{#if module:forge/gitlab}}.gitlab/ci/review-round.yml{{else}}.github/workflows/code-review.yml{{/if}}",
-      "commonPrompt": ".harness/prompts/review/common.md",
+      "commonPrompt": ".harness/kit/prompts/review/common.md",
       "allowedTools": "Read,Grep,Glob,TodoWrite,Task",
       "disallowedTools": "Edit,Write,NotebookEdit,WebFetch,WebSearch,Bash(git push:*),Bash(git commit:*)",
       "label": "run-review",
       "failedLabel": "review-failed",
       "managedLabel": "agent-managed",
-      "verdict": ".harness/scripts/review/review_verdict.py",
+      "verdict": ".harness/kit/scripts/review/review_verdict.py",
       "statusPrefix": "review",
       "_verdicts": [
         "Слово решения в маркере данных вердикта (строка Результат несет значок): его пишут",
@@ -586,15 +586,15 @@
         "проходы кода и архитектуры не снимает."
       ],
       "proseExcept": [
-        ".harness/templates/"
+        ".harness/kit/templates/"
       ],
       "machineTextExcept": [
         "specs/"
       ],
       "fallback": {
         "doc": ".agents/skills/ah-review/SKILL.md",
-        "runner": ".harness/scripts/review/review-local.py",
-        "prompt": ".harness/prompts/review/local.md",
+        "runner": ".harness/kit/scripts/review/review-local.py",
+        "prompt": ".harness/kit/prompts/review/local.md",
         "label": "review-local",
         "mark": "Локальный круг",
         "waitMinutes": 45,
@@ -617,8 +617,8 @@
               ".txt"
             ]
           },
-          "doc": ".harness/REVIEW.md",
-          "prompt": ".harness/prompts/review/code.md",
+          "doc": ".harness/kit/REVIEW.md",
+          "prompt": ".harness/kit/prompts/review/code.md",
           "runner": "review-code",
           "context": true
         },
@@ -628,8 +628,8 @@
           "marker": "Ревью требований",
           "budget": 2,
           "job": "review-requirements",
-          "doc": ".harness/review/requirements.md",
-          "prompt": ".harness/prompts/review/requirements.md",
+          "doc": ".harness/kit/review/requirements.md",
+          "prompt": ".harness/kit/prompts/review/requirements.md",
           "context": true,
           "runner": "review-requirements"
         },
@@ -650,8 +650,8 @@
               "CLAUDE.md"
             ]
           },
-          "doc": ".harness/review/architecture.md",
-          "prompt": ".harness/prompts/review/architecture.md",
+          "doc": ".harness/kit/review/architecture.md",
+          "prompt": ".harness/kit/prompts/review/architecture.md",
           "runner": "review-architecture",
           "context": true
         }
@@ -691,7 +691,7 @@
               "id": "accepted-advice",
               "title": "Принятый совет исправлен этим же PR",
               "check": "pull_request_read:get_review_comments",
-              "doc": ".harness/CONTRIBUTING.md#10-находки-по-пути"
+              "doc": ".harness/kit/CONTRIBUTING.md#10-находки-по-пути"
             }
           ]
         },
@@ -747,7 +747,7 @@
     },
     "release-cut": {
       "title": "Ветка release от develop и PR в master",
-      "doc": ".harness/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
       "steps": [
         {
           "id": "cut",
@@ -767,7 +767,7 @@
     },
     "release-merge": {
       "title": "Мерж в master",
-      "doc": ".harness/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
       "steps": [
         {
           "id": "ready",
@@ -793,7 +793,7 @@
           "id": "merge",
           "title": "Мерж в master",
           "actor": "human",
-          "doc": ".harness/CONTRIBUTING.md#11-релиз-и-хотфикс",
+          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
           "requires": [
             "ready"
           ],
@@ -831,7 +831,7 @@
     },
     "release-back-merge": {
       "title": "Обратное слияние master в develop",
-      "doc": ".harness/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
       "steps": [
         {
           "id": "back-merge",
@@ -848,7 +848,7 @@
           "id": "merge",
           "title": "Мерж обратного слияния",
           "actor": "human",
-          "doc": ".harness/CONTRIBUTING.md#11-релиз-и-хотфикс",
+          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
           "requires": [
             "back-merge"
           ],
@@ -867,18 +867,18 @@
     "agents": [
       {
         "id": "issue-agent",
-        "prompt": ".harness/prompts/agent/issue.md",
-        "commonPrompt": ".harness/prompts/agent/unattended.md",
+        "prompt": ".harness/kit/prompts/agent/issue.md",
+        "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
         "runner": "issue-agent"
       },
       {
         "id": "pre-draft-audit",
-        "prompt": ".harness/prompts/stage/pre-draft-audit.md"
+        "prompt": ".harness/kit/prompts/stage/pre-draft-audit.md"
       },
       {
         "id": "alert-triage",
-        "prompt": ".harness/prompts/agent/alert-triage.md",
-        "commonPrompt": ".harness/prompts/agent/unattended.md",
+        "prompt": ".harness/kit/prompts/agent/alert-triage.md",
+        "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
         "runner": "alert-triage"
       }
     ],
@@ -930,7 +930,7 @@
   },
   "policies": {
     "issues": {
-      "doc": ".harness/CONTRIBUTING.md#12-задачи",
+      "doc": ".harness/kit/CONTRIBUTING.md#12-задачи",
       "types": {
         "bug": {"about": "дефект", "commit": "fix"},
         "enhancement": {"about": "новая возможность или доработка", "commit": "feat"},
@@ -945,7 +945,7 @@
       }
     },
     "findings": {
-      "doc": ".harness/CONTRIBUTING.md#10-находки-по-пути",
+      "doc": ".harness/kit/CONTRIBUTING.md#10-находки-по-пути",
       "waiver": "Отложено по просьбе:",
       "defer": [
         "не чинилось",
@@ -977,7 +977,7 @@
       ]
     },
     "size": {
-      "doc": ".harness/CONTRIBUTING.md#3-pull-requests",
+      "doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests",
       "files": 50,
       "lines": 1500,
       "reason": "Превышение размера:",
@@ -1005,7 +1005,7 @@
       ]
     },
     "authorship": {
-      "doc": ".harness/CONTRIBUTING.md#4-коммиты-ии-агентов",
+      "doc": ".harness/kit/CONTRIBUTING.md#4-коммиты-ии-агентов",
       "signatures": [
         "<!-- agent -->",
         "_Generated by [Claude Code](https://claude.ai/code)_"

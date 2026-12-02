@@ -12,7 +12,7 @@ paths:
 > **Тип (Diataxis):** Справочник
 
 Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок - в [стандарте текста](text.md), порядок вычитки - в скилле
-`ah-docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
+`ah-docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/kit/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
 
 ## Карта ролей
 
@@ -33,14 +33,14 @@ paths:
 | [`specs/README.md`](../../specs/README.md) | статусы SDD |
 | `.specify/memory/constitution.md` | принципы проекта |
 | `.specify/templates/` | шаблоны артефактов Spec Kit |
-| `.harness/README.md` | устройство скриптов и хуков платформы |
-| `.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md` | правила комплекта harness: проект их не правит, обновление комплекта их перезаписывает; справка комплекта - `{{harness.docs}}/README.md` |
-| `.harness/project/manifest.json`, `.harness/methodology.json`, `.harness/pipelines.json` | исполняемые величины конвейера |
-| `.harness/templates/` (форма описания PR - `changeTemplate` поставщика кода, форма задачи - `issueTemplate` трекера) | шаблоны публикуемых текстов, формы тела PR и задачи и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
-| `.harness/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
+| `.harness/kit/README.md` | устройство скриптов и хуков платформы |
+| `.harness/kit/AGENTS.md`, `.harness/kit/CONTRIBUTING.md`, `.harness/kit/REVIEW.md` | правила комплекта harness: проект их не правит, обновление комплекта их перезаписывает; справка комплекта - `{{harness.docs}}/README.md` |
+| `.harness/project/manifest.json`, `.harness/kit/methodology.json`, `.harness/kit/pipelines.json` | исполняемые величины конвейера |
+| `.harness/kit/templates/` (форма описания PR - `changeTemplate` поставщика кода, форма задачи - `issueTemplate` трекера) | шаблоны публикуемых текстов, формы тела PR и задачи и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
+| `.harness/kit/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
 | [`.agents/skills/README.md`](../skills/README.md) | индекс skills и подключение поставки |
 | `.agents/skills/<имя>/SKILL.md` и его `references/` | шаги агента в своей задаче: команда и ссылка на документ механизма, без объяснения механизма |
-| `.claude/`, `.cursor/`, `.codex/`, `.harness/prompts/`, `.harness/review/`, `.harness/hooks/` | агентские активы: настройки агентов, промпты и правила ревью исполнителей, хуки |
+| `.claude/`, `.cursor/`, `.codex/`, `.harness/kit/prompts/`, `.harness/kit/review/`, `.harness/kit/hooks/` | агентские активы: настройки агентов, промпты и правила ревью исполнителей, хуки |
 | `architecture/<стек>-rules.md` | правила кода, архитектуры и сборки стека, которые задает проект |
 | `AnalyzerReleases.*.md` проекта анализаторов | машинный реестр правил анализаторов |
 | `delivery/`, `operations/` | выкладка и эксплуатация проекта |
@@ -191,8 +191,8 @@ docs/features/
 ## Проверка
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/check/check-docs.py --area docs --anchors
-./.harness/hooks/python.cmd .harness/scripts/check/check-doc-symbols.py --all
+./.harness/hooks/python.cmd .harness/kit/scripts/check/check-docs.py --area docs --anchors
+./.harness/hooks/python.cmd .harness/kit/scripts/check/check-doc-symbols.py --all
 ```
 
 Ссылки, якоря, секреты, диаграммы и инструкции агентов гейт проверяет всегда. Индекс, имена файлов,
@@ -214,5 +214,5 @@ GitHub, где живет комплект, и их сверяет сверка 
 спек удаляется из дерева, поэтому архиву треков отдельное исключение не нужно.
 
 После структурной правки дополнительно запусти tests документации затронутой области. Review проверяет
-смысл по `.harness/review/requirements.md`, но не повторяет
+смысл по `.harness/kit/review/requirements.md`, но не повторяет
 механические ошибки этих гейтов.

@@ -3,7 +3,7 @@
 Справка команды проекта на комплекте harness: что нужно человеку при правке манифеста и разборе отказа
 гейта. Ссылки из установленного проекта и сообщения гейтов ведут на эту страницу по тегу версии
 комплекта, поэтому справка всегда совпадает с поставленной версией. Правила агента лежат в проекте:
-`.harness/AGENTS.md`, `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `.agents/rules/` и скиллы
+`.harness/kit/AGENTS.md`, `.harness/kit/CONTRIBUTING.md`, `.harness/kit/REVIEW.md`, `.agents/rules/` и скиллы
 `.agents/skills/ah-*`.
 
 | Документ | О чем |

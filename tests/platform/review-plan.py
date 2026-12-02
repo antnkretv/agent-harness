@@ -27,8 +27,8 @@ for _stream in (sys.stdout, sys.stderr):
 _root = Path(__file__).resolve().parents[2]
 if not (_root / ".harness").is_dir():
     _root = _root.parent
-for _path in (".harness/project/manifest.json", ".harness/methodology.json", ".harness/pipelines.json",
-              ".harness/lib/manifest.py"):
+for _path in (".harness/project/manifest.json", ".harness/kit/methodology.json", ".harness/kit/pipelines.json",
+              ".harness/kit/lib/manifest.py"):
     if not (_root / _path).is_file():
         raise SystemExit(f"Installed harness file is missing: {_root / _path}")
 ROOT = str(_root)
@@ -48,7 +48,7 @@ CASES = [
     ("проза круг не поднимает", [], ["docs/features/orders/README.md"], False),
     ("проза и код - поднимает", [], ["docs/README.md", "src/App/Foo.cs"], True),
     ("машинный текст прозой не считается", [], [".agents/skills/ah-issue-dev/SKILL.md"], True),
-    ("файл круга прозой не считается", [], [".harness/REVIEW.md"], True),
+    ("файл круга прозой не считается", [], [".harness/kit/REVIEW.md"], True),
     ("свое исключение прохода", [], ["AGENTS.md"], True),
     ("пустой список файлов - диф непрозаический", [], [], True),
     ("удержание сильнее отбора", [(BLOCK, "aaa1111")], ["docs/README.md"], True),

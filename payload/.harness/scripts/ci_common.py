@@ -13,6 +13,7 @@ import os
 import posixpath
 import re
 import shutil
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
@@ -32,7 +33,7 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
-from agent_links import linked  # noqa: E402
+from agent_links import linked, make as ensure_link  # noqa: E402
 from manifest import get, get_list, get_map, get_record, get_records, module_paths, root, rules, secrets, setting  # noqa: E402,F401
 
 ROOT = root()
@@ -185,6 +186,7 @@ def modules() -> dict[str, dict]:
 
 LOCK = ".harness/state/lock.json"
 INSTALLED = "harness/installed.json"
+KIT_LINK = ".harness/kit"
 
 
 KIT_ROLES = ("managed", "json")
@@ -244,25 +246,31 @@ def install_kit(tree: str) -> subprocess.CompletedProcess | None:
 
 
 def place_trusted(tree: str) -> None:
-    paths = installed_files()
-    tracked = set(git("-C", tree, "ls-files", "-z", "--", *paths).split("\0")) if paths else set()
     record = installed_record()
-    placed = {}
-    inside = os.path.realpath(tree) + os.sep
-    for path in paths:
-        source, target = os.path.join(ROOT, path), os.path.join(tree, path)
-        if path in tracked or linked(source) \
-                or not (os.path.realpath(os.path.dirname(target)) + os.sep).startswith(inside):
-            continue
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        if os.path.lexists(target):
-            os.unlink(target)
-        shutil.copy2(source, target)
-        placed[path] = record["files"][path]
+    kit = os.path.join(ROOT, KIT_LINK)
+    if not record or not os.path.isdir(kit):
+        return
+    links = record.get("links", {}) if isinstance(record.get("links"), dict) else {}
+    tracked = set(git("-C", tree, "ls-files", "-z", "--", KIT_LINK, *links).split("\0"))
+    if any(path == KIT_LINK or path.startswith(KIT_LINK + "/") for path in tracked):
+        return
+    make_link(os.path.join(tree, KIT_LINK), os.path.realpath(kit))
+    for link, target in links.items():
+        if link not in tracked and not any(path.startswith(link + "/") for path in tracked):
+            make_link(os.path.join(tree, link), os.path.join(tree, target))
     kept = git("-C", tree, "rev-parse", "--path-format=absolute", "--git-path", INSTALLED)
     os.makedirs(os.path.dirname(kept), exist_ok=True)
     with open(kept, "w", encoding="utf-8") as handle:
-        json.dump({"kit": record.get("kit", ""), "files": placed}, handle, ensure_ascii=False, indent=2)
+        json.dump(record, handle, ensure_ascii=False, indent=2)
+
+
+def make_link(link: str, target: str) -> None:
+    if linked(link) or os.path.isfile(link):
+        os.unlink(link)
+    elif os.path.isdir(link):
+        shutil.rmtree(link)
+    os.makedirs(os.path.dirname(link), exist_ok=True)
+    ensure_link(Path(link), Path(target))
 
 
 @functools.lru_cache(maxsize=None)
@@ -379,9 +387,9 @@ MACHINE_TEXT_PREFIXES = tuple(get_list("docs.machineTextPrefixes", (
     ".cursor/",
     ".specify/",
     "specs/",
-    ".harness/hooks/",
-    ".harness/prompts/",
-    ".harness/review/",
+    ".harness/kit/hooks/",
+    ".harness/kit/prompts/",
+    ".harness/kit/review/",
 )))
 
 LIVE_DOC_PREFIXES = tuple(get_list("docs.liveDocPrefixes", ("docs/features/",)))
@@ -450,7 +458,7 @@ def shell_scripts() -> list[str]:
     for path in tracked():
         if path.startswith(SHELL_EXCLUDED):
             continue
-        if path.endswith(".sh") or path.startswith(".githooks/"):
+        if path.endswith(".sh") or path.startswith(".harness/kit/githooks/"):
             found.append(path)
     return found
 
@@ -609,7 +617,7 @@ def annotation(level: str, key: str, *args: object) -> str:
 
 
 AGENT_RUN = os.path.join(SCRIPTS, "agent", "agent-run.py")
-SCRIPT_TREE = ".harness/scripts/"
+SCRIPT_TREE = ".harness/kit/scripts/"
 REVIEW_SCHEMA = SCRIPT_TREE + "review/review.schema.json"
 
 

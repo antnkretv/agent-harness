@@ -37,14 +37,14 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-[ -n "$REPO" ] || REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+[ -n "$REPO" ] || REPO="$(harness_project_root)"
 cd "$REPO" || die @no_dir "$REPO"
 
 solution=""
 apps=""
 hooks=""
 steps=""
-lib="$REPO/.harness/lib/manifest.sh"
+lib="$REPO/.harness/kit/lib/manifest.sh"
 if [ -r "$lib" ]; then
   # shellcheck disable=SC1090
   . "$lib"
@@ -55,7 +55,7 @@ if [ -r "$lib" ]; then
 fi
 
 # shellcheck source=./toolchain-env.sh
-. "$REPO/.harness/provisioning/scripts/toolchain-env.sh"
+. "$REPO/.harness/kit/provisioning/scripts/toolchain-env.sh"
 
 run_steps() {
   local failed=0 step
@@ -94,7 +94,7 @@ for app in $apps; do
   [ -d "$app" ] || { say_err @check_failed "$(msg repo_deps_no_app_dir "$app")"; status=1; }
 done
 
-npm_gate="$REPO/.harness/provisioning/scripts/ensure-npm.sh"
+npm_gate="$REPO/.harness/kit/provisioning/scripts/ensure-npm.sh"
 if [ ! -f package.json ]; then
   say @repo_deps_no_npm
 elif [ -f "$npm_gate" ] && ! bash "$npm_gate" --check; then

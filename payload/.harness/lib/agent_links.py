@@ -142,7 +142,9 @@ def ensure(root: Path) -> None:
 
 
 def main() -> int:
-    root = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2])
+    from manifest import root as project_root
+
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else project_root())
     try:
         ensure(root)
     except OSError as error:

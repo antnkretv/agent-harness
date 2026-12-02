@@ -6,11 +6,11 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 HARNESS_SAY_PREFIX="start: "
 # shellcheck source=../.harness/provisioning/lib/shell-common.sh
-. "$REPO/.harness/provisioning/lib/shell-common.sh"
+. "$REPO/.harness/kit/provisioning/lib/shell-common.sh"
 
-"$REPO/.harness/hooks/python.cmd" "$REPO/.harness/lib/agent_links.py" "$REPO" || true
+"$REPO/.harness/hooks/python.cmd" "$REPO/.harness/kit/lib/agent_links.py" "$REPO" || true
 
-bash "$REPO/.harness/provisioning/scripts/ensure-repo-deps.sh" --repo "$REPO" "$@" \
+bash "$REPO/.harness/kit/provisioning/scripts/ensure-repo-deps.sh" --repo "$REPO" "$@" \
   || say @cursor_deps_failed >&2
 
 say @cursor_ready

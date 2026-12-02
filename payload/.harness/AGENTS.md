@@ -4,8 +4,8 @@
 
 ## Перед работой
 
-- Документация проекта - [`docs/README.md`](../docs/README.md), справка harness - [`README.md`]({{harness.docs}}/README.md), конвейер - [`.harness/README.md`](README.md).
-- Git, ветки, коммиты и PR - [`.harness/CONTRIBUTING.md`](CONTRIBUTING.md); ревью - [`.harness/REVIEW.md`](REVIEW.md); ревью PR, упрощение и Ready агент выполняет только шагами [`ah-issue-dev`](../.agents/skills/ah-issue-dev/SKILL.md).
+- Документация проекта - [`docs/README.md`](../docs/README.md), справка harness - [`README.md`]({{harness.docs}}/README.md), конвейер - [`.harness/kit/README.md`](README.md).
+- Git, ветки, коммиты и PR - [`.harness/kit/CONTRIBUTING.md`](CONTRIBUTING.md); ревью - [`.harness/kit/REVIEW.md`](REVIEW.md); ревью PR, упрощение и Ready агент выполняет только шагами [`ah-issue-dev`](../.agents/skills/ah-issue-dev/SKILL.md).
 - Правила проекта сверх комплекта - корневые `CONTRIBUTING.md` и `REVIEW.md`, если команда их ведет.
 - Skills - скиллы комплекта `.agents/skills/ah-*` и [`.agents/skills/README.md`](../.agents/skills/README.md) проекта: `SKILL.md` релевантной задачи читается целиком.{{#if module:sdd/speckit}} SDD - [`specs.md`](../.agents/rules/specs.md), треки - [`specs/README.md`](../specs/README.md).{{/if}}
 
@@ -29,4 +29,4 @@
 - По прямому поручению человека субагенты реализуют непересекающиеся области, координатор пишет постановку исполнителю по [шаблону](../.agents/skills/ah-issue-dev/delegated-task.md) и проверяет ветку целиком; без поручения веер - только разведка. Навигация по коду - через LSP, если он подключен.
 - {{#if setting:agents.pushback=full}}Каждое утверждение постановщика задачи проверяется, а не принимается на веру: агент называет пробелы и спорные места в архитектуре, требованиях, производительности и сложности кода (KISS) и предлагает лучшее решение.{{/if}}{{#if setting:agents.pushback=critical}}Агент оспаривает постановку только в критичных местах: отклонение от архитектуры, требований или логики.{{/if}}{{#unless setting:agents.pushback=none}} Уточнение запрашивается один раз: выбор человека закрывает вопрос.{{else}}Агент не спорит с постановкой и делает, как сказал человек.{{/unless}}
 - Правило репозитория снимается правкой правила, а не доводом в задаче; намеренное расхождение - в PR.
-- {{#if setting:agents.findings=same-pr}}Попутная находка чинится в текущем PR, даже не по теме задачи, если человек не попросил ее отложить; описание правку не заменяет{{else}}Попутная находка вне постановки идет по политике `agents.findings`; дефект, внесенный самим PR, и принятый совет ревью чинятся в нем{{/if}}: [`.harness/CONTRIBUTING.md` §4](CONTRIBUTING.md#4-коммиты-ии-агентов) и [§10](CONTRIBUTING.md#10-находки-по-пути).
+- {{#if setting:agents.findings=same-pr}}Попутная находка чинится в текущем PR, даже не по теме задачи, если человек не попросил ее отложить; описание правку не заменяет{{else}}Попутная находка вне постановки идет по политике `agents.findings`; дефект, внесенный самим PR, и принятый совет ревью чинятся в нем{{/if}}: [`.harness/kit/CONTRIBUTING.md` §4](CONTRIBUTING.md#4-коммиты-ии-агентов) и [§10](CONTRIBUTING.md#10-находки-по-пути).

@@ -25,12 +25,12 @@ GITLAB_JOB_LINE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*):\s*$")
 GITLAB_KEYS = {"default", "include", "stages", "variables", "workflow", "image", "services", "cache",
                "before_script", "after_script"}
 
-ROUND_CALL = re.compile(r"\.harness/scripts/review/review-round\.py[ \t]+(prepare|pass|guard)\b(?:[ \t]+([A-Za-z0-9_-]+))?")
+ROUND_CALL = re.compile(r"\.harness/kit/scripts/review/review-round\.py[ \t]+(prepare|pass|guard)\b(?:[ \t]+([A-Za-z0-9_-]+))?")
 
 PIPELINE_CALL = re.compile(r'^[ \t]+(?:run:[ \t]+|-[ \t]+)?'
-                           r'(?:python3|(?:\./)?\.harness/hooks/python\.cmd|'
-                           r'"\$(?:GITHUB_WORKSPACE|CI_PROJECT_DIR)/\.harness/hooks/python\.cmd")[ \t]+'
-                           r"\.harness/scripts/pipeline/pipeline-run\.py[ \t]+(audit|check-ready)\b([^\n]*)", re.M)
+                           r'(?:python3|(?:\./)?\.harness/kit/hooks/python\.cmd|'
+                           r'"\$(?:GITHUB_WORKSPACE|CI_PROJECT_DIR)/\.harness/kit/hooks/python\.cmd")[ \t]+'
+                           r"\.harness/kit/scripts/pipeline/pipeline-run\.py[ \t]+(audit|check-ready)\b([^\n]*)", re.M)
 
 DEFER = re.compile(r"review-round\.py[ \t]+pass\b[^\n]*--defer-publish\b")
 COLLECT = re.compile(r"review-round\.py[ \t]+guard\b[^\n]*--publish-deferred\b")

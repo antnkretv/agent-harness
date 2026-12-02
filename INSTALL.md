@@ -110,7 +110,7 @@ rm -rf "$KIT" && mkdir -p "$HOME/.cache/harness" && tar -xzf {{harness.archive}}
 Обследование нужно, чтобы назвать владельцу факты, о которых спросит установщик, и чтобы собственные
 правила проекта остались в файлах проекта и блоках project конфигов, а собственные проверки - в `check`
 приложений. Текст комплекта в файлы проекта не пишется: `AGENTS.md` и `CLAUDE.md` проекта получают при
-первом `apply` вводную, которая подключает установленные `.harness/AGENTS.md` и `.harness/CLAUDE.md`.
+первом `apply` вводную, которая подключает установленные `.harness/kit/AGENTS.md` и `.harness/kit/CLAUDE.md`.
 
 ## Ветка установки
 
@@ -277,7 +277,7 @@ export PATH="$DOTNET_ROOT:$PATH"
 ## Поставщик кода
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/release/forge-setup.py
+./.harness/hooks/python.cmd .harness/kit/scripts/release/forge-setup.py
 ```
 
 Что делает скрипт:
@@ -308,7 +308,7 @@ export PATH="$DOTNET_ROOT:$PATH"
 ## Поставщик кода
 
 ```bash
-./.harness/hooks/python.cmd .harness/scripts/release/forge-setup.py
+./.harness/hooks/python.cmd .harness/kit/scripts/release/forge-setup.py
 ```
 
 Что делает скрипт:
@@ -352,14 +352,14 @@ GitLab оставляет одно определение `workflow:rules`. То
 ## Окружение облачного агента
 
 Владелец указывает в настройках окружения облачного агента (Claude Code web, облачный агент Cursor)
-скриптом установки `.harness/provisioning/scripts/cloud-setup.sh`. Поле setup script получает сниппет: он находит
+скриптом установки `.harness/kit/provisioning/scripts/cloud-setup.sh`. Поле setup script получает сниппет: он находит
 checkout, ставит комплект по lock и передает управление `cloud-setup.sh`.
 
 ```bash
 #!/bin/bash
 for d in "$PWD" /home/user/* /workspace/* "$HOME"/*; do
   [ -f "$d/.harness/ah.py" ] || continue
-  python3 "$d/.harness/ah.py" install && exec "$d/.harness/provisioning/scripts/cloud-setup.sh"
+  cd "$d" && python3 .harness/ah.py install && exec .harness/kit/provisioning/scripts/cloud-setup.sh
   exit 0
 done
 exit 0
@@ -376,7 +376,7 @@ exit 0
 git status --short
 git add -- <проверенные пути установки>         # явные пути, без -A и .; global.json решения, если его завели
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" verify --target . --no-gates
-./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set CommitBody= --out <файл сообщения>
+./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set CommitBody= --out <файл сообщения>
 git commit -F <файл сообщения>
 git push -u origin chore/harness-install
 ```
@@ -384,7 +384,7 @@ git push -u origin chore/harness-install
 Заголовок `chore: установка harness {{harness.kitVersion}}` записывается в файл инструментом записи файла, а не
 аргументом командной строки: в PowerShell кавычки и кириллица в `git commit -m` обрезают сообщение. Формат
 до коммита проверяет хук `commit-msg` модуля `githooks`, без модуля - команда
-`bash .harness/scripts/check/commit-format.sh <файл сообщения>`; `--no-verify` не используется. После
+`bash .harness/kit/scripts/check/commit-format.sh <файл сообщения>`; `--no-verify` не используется. После
 повторного `apply` пути установки добавляются в индекс заново.
 
 `verify --no-gates` - параметры, совпадение манифеста с ответами настройки, реестр правил, области и
@@ -403,11 +403,11 @@ PR открывается черновиком в `<base>`; номер PR за �
 Открывает его команда, а не страница площадки:
 
 ```bash
-./.harness/hooks/python.cmd .harness/lib/forge.py open-change --head chore/harness-install --base <base> \
+./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head chore/harness-install --base <base> \
   --title "chore: установка harness {{harness.kitVersion}}" --body-file <собранное тело> --draft
 ```
 
-Заголовок - по `.harness/CONTRIBUTING.md` §3, тело - файл из `render`: без описания и с другим
+Заголовок - по `.harness/kit/CONTRIBUTING.md` §3, тело - файл из `render`: без описания и с другим
 заголовком команда отказывает. {{/if}}{{#unless module:forge}}
 Без поставщика кода PR нет: установка заканчивается push ветки `chore/harness-install`, локальный круг
 ревью ниже требует PR и не выполняется, ветку проверяет владелец.
@@ -497,9 +497,9 @@ REVIEW.md проекта из базы остаются контекстом п�
 
 Один PR - один гейт:
 
-1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/scripts/pipeline/task-worktree.py start --type chore --key harness-<гейт> --base origin/<base>`.
+1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type chore --key harness-<гейт> --base origin/<base>`.
 2. Из `rules.disabled` в `.harness/project/manifest.json` удаляется запись гейта.
-3. Код чинится по рецепту ниже, пока `./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/<base>`
+3. Код чинится по рецепту ниже, пока `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<base>`
    не станет зеленым.
 4. PR в `<base>` с манифестом и правками кода готов, когда Check зеленый; после мержа - следующий гейт.
 
@@ -522,10 +522,10 @@ REVIEW.md проекта из базы остаются контекстом п�
 Модули [`check-text` и `test-usefulness`]({{harness.docs}}/harness-parameters.md#check-text) установка
 не включает: на существующем проекте они сразу находят нарушения.
 
-1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/scripts/pipeline/task-worktree.py start --type chore --key harness-checks --base origin/<base>`.
+1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type chore --key harness-checks --base origin/<base>`.
 2. Владелец в терминале включает модули: `python3 .harness/ah.py change`, пункты "Проверка текстов" и
    "Полезность тестов" вопроса "Что еще включить?"; `change` сам выполняет `apply`.
-3. `python3 .harness/ah.py verify` и `./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base origin/<base>`
+3. `python3 .harness/ah.py verify` и `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<base>`
    называют нарушения. Их чинят по рецепту гейта в том же PR: ссылки и якоря, перенос сообщений в
    реестр корня, комментарии. Правило, которое к проекту не применимо, выключает запись
    `rules.disabled` с `reason` и `replacement` ([как снять правило](payload/.harness/README.md#как-снять-правило)).

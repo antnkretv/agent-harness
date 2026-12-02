@@ -148,6 +148,35 @@ class Item:
         self.place = place_of(self.role, self.place)
 
 
+KIT_LINK = ".harness/kit"
+KIT_PLACES = ((".harness/", ""), (".agents/skills/", "skills/"), (".specify/", "specify/"), (".vale/styles/", "vale/styles/"),
+              (".githooks/", "githooks/"))
+LINK_DEPTH = {".agents/skills/": 1, ".specify/memory/": 1, ".specify/": 1, ".vale/styles/": 1}
+
+
+def kit_place(path: str) -> str:
+    return next(folder + path[len(prefix):] for prefix, folder in KIT_PLACES if path.startswith(prefix))
+
+
+def kit_path(path: str) -> str:
+    return f"{KIT_LINK}/{kit_place(path)}"
+
+
+def source_of(path: str) -> str:
+    if not path.startswith(KIT_LINK + "/"):
+        return path
+    rest = path[len(KIT_LINK) + 1:]
+    return next((prefix + rest[len(folder):] for prefix, folder in KIT_PLACES if folder and rest.startswith(folder)),
+                ".harness/" + rest)
+
+
+def link_of(path: str) -> str:
+    for prefix, depth in LINK_DEPTH.items():
+        if path.startswith(prefix):
+            return prefix + "/".join(path[len(prefix):].split("/")[:depth])
+    return ""
+
+
 def place_of(role: str, place: str = "") -> str:
     return place or ("lock" if role == "managed" else "shell")
 
@@ -281,7 +310,7 @@ def app_roles() -> tuple[str, ...]:
 
 DOCS = {"index": "docs/README.md", "instructionRoots": [""],
         "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/",
-                                ".harness/hooks/", ".harness/prompts/", ".harness/review/"],
+                                ".harness/hooks/", ".harness/kit/"],
         "liveDocPrefixes": ["docs/features/"], "typedPrefixes": ["docs/"],
         "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
         "historicalPrefixes": [], "generatedPrefixes": [], "comments": {}, "checks": []}
