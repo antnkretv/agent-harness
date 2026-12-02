@@ -60,7 +60,7 @@ WINDOWS_REASON = "буквой диска"
 BARE_ABSENT = tuple(".harness/scripts/check/" + name for name in (
     "check-docs.py", "check-doc-symbols.py", "check-adr-refs.py", "check-text-registry.py", "check-comments.py",
     "check-test-budget.py")) + (".harness/hooks/comments-file.sh",)
-TEAM_NOTES = ".agents/skills/review/smoke-team-notes.md"
+TEAM_NOTES = ".agents/skills/ah-review/smoke-team-notes.md"
 JUNCTION = """import os, runpy, stat, sys
 real, junction = os.lstat, os.path.abspath(sys.argv[1])
 class Reparse:

@@ -96,7 +96,7 @@ PR, открытого вне конвейера, записывает `git conf
 
 Связь ветки с задачей, привязку к сессии, уборку, хуки и гейты строит та же конвенция
 ([`tracker.py`](lib/tracker.py)). Полный поток задачи описан в
-[`issue-dev`](../.agents/skills/issue-dev/SKILL.md).
+[`ah-issue-dev`](../.agents/skills/ah-issue-dev/SKILL.md).
 
 ## 3. Pull Requests
 
@@ -181,7 +181,7 @@ Push, создание PR и другие внешние изменения вы
 Пуш агента - завершенный этап, а не сохранение: промежуточные коммиты остаются локальными.
 
 Порядок один и с issue, и без нее - его способы выполнения описывает
-[`issue-dev`](../.agents/skills/issue-dev/SKILL.md).
+[`ah-issue-dev`](../.agents/skills/ah-issue-dev/SKILL.md).
 
 ## 5. Локальные hooks
 
@@ -229,7 +229,7 @@ workflow; перечислять шаги в документации не ну�
 
 Требования к смыслу, адресату, ошибкам, оформлению и объему задает
 [стандарт текста](../.agents/rules/text.md). Он применяется к коду, скриптам и публикациям.
-Порядок вычитки - скилл [docs-text](../.agents/skills/docs-text/SKILL.md).
+Порядок вычитки - скилл [docs-text](../.agents/skills/ah-docs-text/SKILL.md).
 Машинные файлы задаются `docs.machineTextPrefixes` в [манифесте](project/manifest.json).
 
 ## 8. Тесты: бюджет и критерий полезности
@@ -237,7 +237,7 @@ workflow; перечислять шаги в документации не ну�
 Бюджет и критерий новых тестов, включая исключения для корпуса контрактов анализаторов и
 самопроверок поставки, -
 [test-usefulness](../.agents/rules/test-usefulness.md); способ аудита -
-[`test-audit`](../.agents/skills/issue-dev/SKILL.md#test-audit).
+[`test-audit`](../.agents/skills/ah-issue-dev/SKILL.md#test-audit).
 
 ## 9. Верификация: чем она меряется
 
@@ -304,7 +304,7 @@ Ready печатает `./.harness/hooks/python.cmd .harness/scripts/pipeline/pi
 запускает релиз хотфикса. Задача хотфикса закрывается после обратного слияния в
 `{{git.baseBranch}}` ([закрытие задач](docs/ci-cd.md#закрытие-задач)): PR в `{{git.releaseBranch}}` ее не закрывает.
 
-[Сессия релиза](docs/ci-cd.md#сессия-релиза) (`/release`) ведет обе правки сама, без
+[Сессия релиза](docs/ci-cd.md#сессия-релиза) (`/ah-release`) ведет обе правки сама, без
 задачи, из ветки без задачи по конвенции (§2): фикс в {{git.baseBranch}} проходит обычный круг ревью, а хотфикс упавшего релиза в
 `{{git.releaseBranch}}` идет без кругов ревью. Гейты PR, в том числе размер, держат обе.
 {{else}}

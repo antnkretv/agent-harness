@@ -164,7 +164,7 @@
       "module": "core",
       "enabled": true,
       "title": "Разработка через issues",
-      "doc": ".agents/skills/issue-dev/SKILL.md",
+      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
       "gate": null
     },
     {
@@ -172,7 +172,7 @@
       "module": "core",
       "enabled": true,
       "title": "Упрощение диффа перед кругом ревью",
-      "doc": ".agents/skills/code-simplifier/SKILL.md",
+      "doc": ".agents/skills/ah-code-simplifier/SKILL.md",
       "gate": null
     },
     {
@@ -190,9 +190,9 @@
       "doc": ".harness/README.md",
       "gate": ".harness/scripts/check/check-pipeline.py",
       "copies": [
-        ".agents/skills/issue-dev/SKILL.md",
-        ".agents/skills/review/SKILL.md",
-        ".agents/skills/code-simplifier/SKILL.md",
+        ".agents/skills/ah-issue-dev/SKILL.md",
+        ".agents/skills/ah-review/SKILL.md",
+        ".agents/skills/ah-code-simplifier/SKILL.md",
         ".agents/skills/README.md",
         "AGENTS.md",
         "CLAUDE.md",
@@ -230,7 +230,7 @@
       "module": "review",
       "enabled": true,
       "title": "Ревью кода",
-      "doc": ".agents/skills/review/SKILL.md",
+      "doc": ".agents/skills/ah-review/SKILL.md",
       "gate": null
     },
     {
@@ -238,7 +238,7 @@
       "module": "release/tag-flow",
       "enabled": true,
       "title": "Сессия релиза от среза до итога выката",
-      "doc": ".agents/skills/release/SKILL.md",
+      "doc": ".agents/skills/ah-release/SKILL.md",
       "gate": null
     },
     {
@@ -246,7 +246,7 @@
       "module": "core",
       "enabled": true,
       "title": "Сценарное архитектурное ревью",
-      "doc": ".agents/skills/architecture-review/SKILL.md",
+      "doc": ".agents/skills/ah-architecture-review/SKILL.md",
       "gate": null
     },
     {
@@ -317,7 +317,7 @@
       "module": "core",
       "enabled": true,
       "title": "Вычитка текста по общему стандарту",
-      "doc": ".agents/skills/docs-text/SKILL.md",
+      "doc": ".agents/skills/ah-docs-text/SKILL.md",
       "gate": null
     },
     {
@@ -325,7 +325,7 @@
       "module": "core",
       "enabled": true,
       "title": "Документирующие комментарии по контракту и границам",
-      "doc": ".agents/skills/code-docs/SKILL.md",
+      "doc": ".agents/skills/ah-code-docs/SKILL.md",
       "gate": null
     },
     {
@@ -333,21 +333,21 @@
       "module": "core",
       "enabled": true,
       "title": "Инвентаризация реестров сообщений по группам необходимости и уровню",
-      "doc": ".agents/skills/log-inventory/SKILL.md",
+      "doc": ".agents/skills/ah-log-inventory/SKILL.md",
       "gate": null
     }
   ],
   "processes": {
     "develop": {
       "title": "Разработка задачи",
-      "doc": ".agents/skills/issue-dev/SKILL.md",
+      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
       "audit": true,
       "steps": [
         {
           "id": "claim",
           "title": "Взятие задачи и ветка",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#claim",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#claim",
           "requires": [],
           "produces": [
             "assignee",
@@ -360,7 +360,7 @@
           "title": "Уточнение постановки",
           "actor": "agent",
           "session": true,
-          "doc": ".agents/skills/issue-dev/SKILL.md#clarify",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#clarify",
           "requires": [
             "claim"
           ],
@@ -373,7 +373,7 @@
           "id": "sync-base",
           "title": "Подлить базовую ветку",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#sync-base",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#sync-base",
           "requires": [
             "clarify"
           ],
@@ -386,7 +386,7 @@
           "id": "implement",
           "title": "Цельная реализация и первый commit",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#implement",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#implement",
           "requires": [
             "sync-base"
           ],
@@ -415,14 +415,14 @@
     },
     "simplification": {
       "title": "Упрощение изменений",
-      "doc": ".agents/skills/code-simplifier/SKILL.md",
+      "doc": ".agents/skills/ah-code-simplifier/SKILL.md",
       "audit": true,
       "steps": [
         {
           "id": "simplify",
           "title": "Упрощение перед каждым кругом ревью",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#simplify",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#simplify",
           "requires": [],
           "produces": [
             "simplify-pass"
@@ -434,7 +434,7 @@
           "id": "checkpoint",
           "title": "Зафиксировать упрощение",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#checkpoint",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#checkpoint",
           "requires": [
             "simplify"
           ],
@@ -451,14 +451,14 @@
     },
     "verification": {
       "title": "Проверка текущего снимка",
-      "doc": ".agents/skills/issue-dev/SKILL.md",
+      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
       "audit": true,
       "steps": [
         {
           "id": "test-audit",
           "title": "Аудит новых тестов",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#test-audit",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#test-audit",
           "requires": [],
           "produces": [
             "test-audit"
@@ -469,7 +469,7 @@
           "id": "finding-audit",
           "title": "Аудит находок перед каждым кругом",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#finding-audit",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#finding-audit",
           "requires": [
             "test-audit"
           ],
@@ -482,7 +482,7 @@
           "id": "pre-draft-audit",
           "title": "Повторный аудит текстов и спецификаций",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#pre-draft-audit",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#pre-draft-audit",
           "prompt": "pre-draft-audit",
           "requires": [
             "finding-audit"
@@ -498,13 +498,13 @@
     },
     "final-gates": {
       "title": "Check в CI на одобренной голове перед Ready",
-      "doc": ".agents/skills/issue-dev/SKILL.md#gates",
+      "doc": ".agents/skills/ah-issue-dev/SKILL.md#gates",
       "steps": [
         {
           "id": "gates",
           "title": "Check в CI на одобренной голове и гейты PR",
           "actor": "command",
-          "doc": ".agents/skills/issue-dev/SKILL.md#gates",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#gates",
           "requires": [],
           "produces": [
             "verified-head"
@@ -522,13 +522,13 @@
     },
     "draft-pr": {
       "title": "Черновой PR после аудитов",
-      "doc": ".agents/skills/issue-dev/SKILL.md#draft-pr",
+      "doc": ".agents/skills/ah-issue-dev/SKILL.md#draft-pr",
       "steps": [
         {
           "id": "draft-pr",
           "title": "Черновой PR после аудитов",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#draft-pr",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#draft-pr",
           "requires": [],
           "produces": [
             "pushed-head",
@@ -660,13 +660,13 @@
     },
     "merge": {
       "title": "Готовность, мерж и завершение задачи",
-      "doc": ".agents/skills/issue-dev/SKILL.md",
+      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
       "steps": [
         {
           "id": "ready",
           "title": "Перевод в Ready",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#ready",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#ready",
           "requires": [],
           "produces": [
             "ready-pr"
@@ -700,7 +700,7 @@
           "id": "before-merge",
           "title": "Проверить готовность на текущих head и base",
           "actor": "human",
-          "doc": ".agents/skills/issue-dev/SKILL.md#before-merge",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#before-merge",
           "requires": [
             "ready"
           ],
@@ -713,7 +713,7 @@
           "id": "merge",
           "title": "Мерж",
           "actor": "human",
-          "doc": ".agents/skills/issue-dev/SKILL.md#merge",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#merge",
           "requires": [
             "before-merge"
           ],
@@ -732,7 +732,7 @@
           "id": "after-merge",
           "title": "После мержа",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#after-merge",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#after-merge",
           "requires": [
             "merge"
           ],
@@ -774,7 +774,7 @@
           "id": "ready",
           "title": "Перевод release PR в Ready",
           "actor": "agent",
-          "doc": ".agents/skills/issue-dev/SKILL.md#release",
+          "doc": ".agents/skills/ah-issue-dev/SKILL.md#release",
           "requires": [],
           "produces": [
             "ready-pr"

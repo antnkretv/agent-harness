@@ -13,8 +13,8 @@
 | --- | --- | --- |
 | `project.name` | имя проекта в текстах процесса, конституции и сообщениях хуков | установщик, `commit-format.sh`, документы |
 | `project.gitConfigPrefix` | префикс ключей `branch.<ветка>.<префикс>-pr` и `-issue` в git config | конвейер (`task-worktree.py`, `pipeline-run.py`, `forge.py open-change`), PR обновления комплекта (`kit-upgrade.py`), `review-local.py`, `commit-msg`, `pre-push` |
-| `git.baseBranch` | ветка разработки: база PR, сравнения гейтов и ревью | гейты, ревью, `issue-dev` |
-| `git.releaseBranch` | ветка релиза, отличная от базовой | модуль `release`, `issue-dev`, `forge-setup.py` |
+| `git.baseBranch` | ветка разработки: база PR, сравнения гейтов и ревью | гейты, ревью, `ah-issue-dev` |
+| `git.releaseBranch` | ветка релиза, отличная от базовой | модуль `release`, `ah-issue-dev`, `forge-setup.py` |
 | `git.branchConvention` | конвенция имен веток агента и человека, вопрос настройки: `conventional` (`{тип}/{задача}-{слаг}`) или `gitflow` (`{поток}/{задача}-{слаг}`) - [`.harness/CONTRIBUTING.md` §2](../CONTRIBUTING.md#2-ветки) | выделение копии, `commit-msg`, `pre-push`, связь PR с задачей, привязка ветки |
 | `docs` | пути документации и классы текста ([раздел](#раздел-docs)) | гейты документов, текста и комментариев |
 | `apps[]` | приложения ([раздел](#приложение-apps)); пустой список допустим | гейты, области, хуки |
@@ -385,7 +385,7 @@ Jira связывает с задачей сама по ключу; `link-branch
 Круг ревью PR агентами в CI; требует `forge`, `ci-check` и `ci-agent`. Модуль ставит круг у площадки - `code-review.yml` у
 GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitlab/ci/review-round.yml` у GitLab, - его
 шаги `review-round.py`, запуск сессии агента `agent-run.py`, план и публикатор вердикта, гейт метки
-круга ([ci-cd](ci-cd.md)). Выключен - ревью идет локальным кругом скилла `review`. Исполнителя
+круга ([ci-cd](ci-cd.md)). Выключен - ревью идет локальным кругом скилла `ah-review`. Исполнителя
 задает модуль `ci-agent`.
 
 ### `issue-agent`
@@ -394,7 +394,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 конвейера; требует `forge`, `ci-check`, `tracker` и `ci-agent`. Модуль ставит воркфлоу агента у площадки - `issue-agent.yml`
 у GitHub, `.gitlab/ci/agent.yml` у GitLab, - и промпт агента; событие GitLab разбирает задача
 `harness-event` из `.gitlab/ci/events.yml`. Выключен - задачу и PR ведет агент разработчика скиллом
-`issue-dev`. Токен записи агента: секрет `AGENT_GITHUB_TOKEN` у GitHub, переменная
+`ah-issue-dev`. Токен записи агента: секрет `AGENT_GITHUB_TOKEN` у GitHub, переменная
 `AGENT_GITLAB_TOKEN` у GitLab. Исполнителя задает модуль `ci-agent`.
 
 ### `stands`
@@ -550,7 +550,7 @@ Vale проверяет только реестры текста, который
 
 | Расширение | Что ставит |
 | --- | --- |
-| `release/tag-flow` | `release.py` и конвейер релиза площадки - `release.yml` и `release-cut.yml` с заготовкой `project-deploy.yml` у GitHub, `.gitlab/ci/release.yml` с дочерним конвейером `release-pipeline.yml` и заготовкой `project-deploy.yml` у GitLab: версия из тега, срез `release/*`, хотфикс, обратное слияние ([ci-cd](ci-cd.md#релиз)); [сессия релиза](ci-cd.md#сессия-релиза) - вызов `/release` и skill `release`, без модуля `/release` отказывает |
+| `release/tag-flow` | `release.py` и конвейер релиза площадки - `release.yml` и `release-cut.yml` с заготовкой `project-deploy.yml` у GitHub, `.gitlab/ci/release.yml` с дочерним конвейером `release-pipeline.yml` и заготовкой `project-deploy.yml` у GitLab: версия из тега, срез `release/*`, хотфикс, обратное слияние ([ci-cd](ci-cd.md#релиз)); [сессия релиза](ci-cd.md#сессия-релиза) - вызов `/ah-release` и skill `ah-release`, без модуля `/ah-release` отказывает |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -599,7 +599,7 @@ Vale проверяет только реестры текста, который
 | lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`; Node.js моста - с PATH |
 | пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/mcp-stand/requirements.txt`, digest образа в `.harness/mcp-stand/Dockerfile` |
 
-## Конвейер issue-dev
+## Конвейер ah-issue-dev
 
 Композиции объявлены в [`.harness/pipelines.json`](../pipelines.json): только ссылки
 на процессы, зависимости и переходы. Определения процессов, промпты и политики лежат в
@@ -607,7 +607,7 @@ Vale проверяет только реестры текста, который
 `agents` манифеста проекта. Связи сверяет
 [`check-pipeline.py`](../scripts/check/check-pipeline.py), исполнение и подтверждения стадий -
 [`pipeline-run.py`](../scripts/pipeline/pipeline-run.py), инструкции агента -
-[`issue-dev`](../../.agents/skills/issue-dev/SKILL.md).
+[`ah-issue-dev`](../../.agents/skills/ah-issue-dev/SKILL.md).
 [`forge-setup.py`](../scripts/release/forge-setup.py) ставит недостающие метки, сверяет по
 именам секреты включенных расширений, у GitLab заводит вебхук событий и печатает владельцу то, чего
 сделать не может: защиту веток и свои раннеры.

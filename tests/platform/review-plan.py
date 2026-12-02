@@ -47,7 +47,7 @@ HEAD = "d0f5e7c1a2b3c4d5e6f708192a3b4c5d6e7f8091"
 CASES = [
     ("проза круг не поднимает", [], ["docs/features/orders/README.md"], False),
     ("проза и код - поднимает", [], ["docs/README.md", "src/App/Foo.cs"], True),
-    ("машинный текст прозой не считается", [], [".agents/skills/issue-dev/SKILL.md"], True),
+    ("машинный текст прозой не считается", [], [".agents/skills/ah-issue-dev/SKILL.md"], True),
     ("файл круга прозой не считается", [], [".harness/REVIEW.md"], True),
     ("свое исключение прохода", [], ["AGENTS.md"], True),
     ("пустой список файлов - диф непрозаический", [], [], True),

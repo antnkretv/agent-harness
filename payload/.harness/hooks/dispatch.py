@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".harness" / "hooks"
 START = "session-start"
-RELEASE_SKILL = "release"
+RELEASE_SKILL = "ah-release"
 PIPELINE_RUN = "pipeline-run.py"
 AGENT_RUN = "HARNESS_AGENT_RUN"
 EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}

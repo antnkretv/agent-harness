@@ -1,5 +1,5 @@
 ---
-name: issue-dev
+name: ah-issue-dev
 argument-hint: "[--base <ветка>] [--review ci|local] [--rounds <N>|max] [--merge human|agent] <постановка>"
 description: Разработка задачи до чернового PR, ревью и Ready. Использовать при существующей issue, событии issue/PR или постановке человека без issue.
 ---
@@ -50,7 +50,7 @@ Issue, PR, коммит, комментарий и ответ пиши по ра
 [стандарта текста](../../rules/text.md#задачи-изменения-и-ответы-агента) и подразделу о
 языке сразу за ним. Требование к тексту шаблона печатает
 `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py show <шаблон>`. Вычитывай текст по
-[docs-text](../docs-text/SKILL.md). Служебный отчет аудита в публикацию не копируй:
+[docs-text](../ah-docs-text/SKILL.md). Служебный отчет аудита в публикацию не копируй:
 оставь значимые результаты и ссылки на доказательства.
 
 Новую issue начни с заготовки формы
@@ -226,7 +226,7 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
 
 ### simplify
 
-Выполни skill [`code-simplifier`](../code-simplifier/SKILL.md) на диффе против базы.
+Выполни skill [`ah-code-simplifier`](../ah-code-simplifier/SKILL.md) на диффе против базы.
 
 ### checkpoint
 
@@ -262,7 +262,7 @@ trailer. Заголовок и commits используют Conventional Commits
 
 ### review
 
-Выполни skill [`review`](../review/SKILL.md).
+Выполни skill [`ah-review`](../ah-review/SKILL.md).
 
 ### gates
 
@@ -359,7 +359,7 @@ repository и ветка больше не нужна. Удаление осно
 ее процессы в [`.harness/methodology.json`](../../../.harness/methodology.json),
 устройство - [`ci-cd.md`](../../../.harness/docs/ci-cd.md#релиз). Здесь только то, что касается агента.
 
-{{#if module:release/tag-flow}}Релиз по просьбе человека ведет skill [`release`](../release/SKILL.md). {{/if}}Для задачи на релиз внутри
+{{#if module:release/tag-flow}}Релиз по просьбе человека ведет skill [`ah-release`](../ah-release/SKILL.md). {{/if}}Для задачи на релиз внутри
 конвейера выбери план `release`; для хотфикса используй правила ветки и целевого PR из `.harness/CONTRIBUTING.md` §11. Release PR и PR обратного слияния открывает конвейер. Без доступа к его
 запуску срежь релиз командой `release.py cut --push`: она создает ту же ветку и черновой PR твоими
 учетными данными поставщика кода.

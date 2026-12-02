@@ -95,6 +95,8 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
         overwritten(work)
         run("ah.py init", new + ["init", "--target", str(work), "--archive", str(archive)], work, show=True,
             AGENT_HARNESS_COMMAND="upgrade")
+        for name in projected_skills(work):
+            say("upgrade_project_skill", name, name)
         if args.no_pr:
             say("upgrade_done", previous, version, home / "ah.py")
             return 0
@@ -117,6 +119,11 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
                                     "--files", str(len(files))], work)
     say("upgrade_opened", opened.stdout.strip(), branch)
     return 0
+
+
+def projected_skills(work: Path) -> list[str]:
+    kit = sorted(path.name.removeprefix("ah-") for path in (work / ".agents" / "skills").glob("ah-*") if path.is_dir())
+    return [name for name in kit if git(work, "ls-files", "--", f".agents/skills/{name}")]
 
 
 def based(root: Path, base: str) -> dict:

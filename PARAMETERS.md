@@ -4,7 +4,7 @@
 [`payload/.harness/docs/harness-parameters.md`](payload/.harness/docs/harness-parameters.md), в
 проекте это `.harness/docs/harness-parameters.md`. В нем описаны манифест `.harness/project/manifest.json`,
 модули каталога с расширениями и настройками, стеки приложений, внешние зависимости и настройки GitHub
-для конвейера issue-dev. Архитектурные гейты по стекам и модулям -
+для конвейера ah-issue-dev. Архитектурные гейты по стекам и модулям -
 [`gates.md`](payload/.harness/docs/gates.md), устройство и обновление слоя -
 [`harness.md`](payload/.harness/docs/harness.md), формат каталога `modules.json` -
 [ниже](#каталог-modulesjson).

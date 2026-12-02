@@ -231,7 +231,7 @@
     },
     "MergeNote": {
       "about": "заметка агента в задаче после мержа промежуточного PR",
-      "prompt": ".agents/skills/issue-dev/SKILL.md#after-merge"
+      "prompt": ".agents/skills/ah-issue-dev/SKILL.md#after-merge"
     },
     "NoteType": {
       "about": "тип комментария агента: агент передает ключ, render ставит название из values; неизвестный ключ render отклоняет",
@@ -316,7 +316,7 @@
     "ReviewReport": {
       "about": "итог skill review",
       "form": "forms/review",
-      "prompt": ".agents/skills/review/SKILL.md#ответ"
+      "prompt": ".agents/skills/ah-review/SKILL.md#ответ"
     },
     "ReviewResult": {
       "about": "суждение прохода: поле body ответа ревьюера с построчными находками, которые площадка не приняла",
@@ -418,7 +418,7 @@
     "SimplifyReport": {
       "about": "итог упрощения",
       "form": "forms/simplify",
-      "prompt": ".agents/skills/code-simplifier/SKILL.md#3-правки"
+      "prompt": ".agents/skills/ah-code-simplifier/SKILL.md#3-правки"
     },
     "StageDefinition": {
       "about": "объявленное определение процесса для аудита процесса, JSON"
@@ -452,7 +452,7 @@
     },
     "ThreadReply": {
       "about": "ответ агента в треде ревью",
-      "prompt": ".agents/skills/issue-dev/SKILL.md#review-comments"
+      "prompt": ".agents/skills/ah-issue-dev/SKILL.md#review-comments"
     },
     "TriageDecision": {
       "about": "решение отбора по срабатыванию: разбор запрошен, очередь или отказ"

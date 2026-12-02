@@ -338,7 +338,7 @@ def enter(root: Path, state: dict) -> dict:
             raise RuntimeError(msg("gate_release_module"))
         if known and bool(known.get("release")) != bool(heard.get("release")):
             leave = (RELEASE_NEXT if known.get("release") else NEXT).format(state["session"]) + " --leave"
-            raise RuntimeError(msg("gate_entry_pipeline", RELEASE_SKILL if heard.get("release") else "issue-dev", leave))
+            raise RuntimeError(msg("gate_entry_pipeline", RELEASE_SKILL if heard.get("release") else Path(develop_doc()).parent.name, leave))
         entry = {**known, **heard}
         pin(root, state, heard=heard)
         if entry != known:
