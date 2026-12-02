@@ -4,6 +4,7 @@ import json
 from collections import Counter
 import os
 import re
+from pathlib import Path
 
 from installer.catalog import (
     catalog_setting,
@@ -45,6 +46,7 @@ from .source import git, tree_files
 
 
 INTERNAL_DOCS = ("docs/maintainers/", ".harness/docs/")
+DOCS_LINK = re.compile(re.escape(DOCS_TOKEN) + r"/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
 
 
 def internal_docs(shipped: list[str]) -> list[str]:
@@ -55,7 +57,18 @@ def internal_docs(shipped: list[str]) -> list[str]:
         except (OSError, UnicodeDecodeError):
             continue
         problems += [msg("kit_internal_link", path, name) for name in INTERNAL_DOCS if name in text]
+        for found in DOCS_LINK.finditer(text):
+            target, anchor = KIT / "docs" / "reference" / found.group(1), found.group(2)
+            if not target.exists():
+                problems.append(msg("kit_docs_target", path, found.group(0)))
+            elif anchor and target.is_file() and anchor not in heading_slugs(target):
+                problems.append(msg("kit_docs_target", path, found.group(0)))
     return problems
+
+
+def heading_slugs(path: Path) -> set[str]:
+    headings = re.findall(r"^#{1,6} +(.+?) *$", path.read_text(encoding="utf-8"), re.M)
+    return {re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in headings}
 
 
 def composition(kit: dict) -> list[str]:
