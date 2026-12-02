@@ -117,7 +117,7 @@ PR. Находка по ходу работы идет по `.harness/CONTRIBUTI
   [карте ролей](../../rules/documentation.md#карта-ролей).
 - Новые тесты - по [критерию полезности теста](../../rules/test-usefulness.md);
   ноль новых тестов - нормальный результат задачи.
-- Команды проверок затронутых областей находятся в профилях `CONTRIBUTING.md`.
+- Команды проверок затронутых областей находятся в профилях `.harness/CONTRIBUTING.md` §6.
 - Тема PR и предел размера - по [`.harness/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests).
 
 Стейджи только явные пути: `git add -- <files>`. Не используй `git add -A` и `git add .`.

@@ -18,6 +18,7 @@ from .verify import installed_kit
 
 RECORD = "harness/installed.json"
 AGENT_LINKS = ".harness/lib/agent_links.py"
+AGENT_RULES = ".harness/scripts/agent/agent-rules.py"
 EXCLUDE = "info/exclude"
 SECTION = "# harness:begin ", "# harness:end "
 LOCK_TRIES, LOCK_PAUSE, LOCK_STALE = 300, 0.05, 10
@@ -168,9 +169,19 @@ def install(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
-    installer = place_files(root, kit, plan(kit_root(), kit, load_catalog(), project, root, lock))
+    every = plan(kit_root(), kit, load_catalog(), project, root, lock)
+    layer = "\n".join(item.path for item in every if item.place == "lock")
+    planned = subprocess.run([sys.executable, "-B", str(kit_root() / "payload" / AGENT_RULES), "--root", str(root), "--dry-run", "--layer"],
+                             cwd=root, input=layer, capture_output=True, text=True, encoding="utf-8")
+    if planned.returncode:
+        raise Refusal(planned.stderr.strip())
+    installer = place_files(root, kit, every)
     if "githooks" in enabled(project) and git(root, "config", "--get", "core.hooksPath", check=False) != ".githooks":
         git(root, "config", "core.hooksPath", ".githooks", check=False)
+    moved = subprocess.run([sys.executable, str(root / AGENT_RULES)], cwd=root, capture_output=True, text=True, encoding="utf-8")
+    print(moved.stdout, end="")
+    if moved.returncode:
+        raise Refusal(moved.stderr.strip())
     linked = subprocess.run([sys.executable, str(root / AGENT_LINKS), str(root)], capture_output=True, text=True, encoding="utf-8")
     if linked.returncode:
         print(linked.stderr.strip(), file=sys.stderr)

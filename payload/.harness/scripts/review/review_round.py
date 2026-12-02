@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import GIT_LOW_SPEED, ROOT, bash, agent_run_command, forge, get, msg, place_trusted, placed_digest, tracker
+from ci_common import GIT_LOW_SPEED, ROOT, bash, agent_run_command, forge, get, linked, msg, place_trusted, placed_digest, tracker
 
 PIPELINE = "methodology.json"
 
@@ -586,7 +586,7 @@ def tree_snapshot(tree: str) -> str:
             continue
         path = os.path.join(tree, os.fsdecode(raw))
         digest.update(raw + b"\0")
-        if os.path.islink(path):
+        if linked(path):
             digest.update(os.readlink(path).encode())
         elif os.path.isfile(path):
             with open(path, "rb") as handle:

@@ -23,6 +23,7 @@ from .resources import (
     SIDES,
     STACKS_WITH_ADAPTER,
     app_roles,
+    layer_manifest,
     load_json,
     msg,
 )
@@ -403,11 +404,9 @@ def validate(project: dict, root: Path, catalog: dict) -> list[str]:
         if stack == "node" and package:
             if not package.is_file():
                 problems.append(msg("param_node_package", where, path))
-            if app.get("architectureWaiver") is not None and not layerless(app):
-                problems.append(msg("param_node_waiver", where))
         problems += entry_problems(app, where, root)
         entries = app.get("entries") if isinstance(app.get("entries"), dict) else {}
-        if stack not in STACKS_WITH_ADAPTER and stack in KNOWN_STACKS and "architecture" not in entries and not layerless(app):
+        if stack not in STACKS_WITH_ADAPTER and stack in KNOWN_STACKS and "architecture" not in entries and not waived(app, "architecture"):
             problems.append(msg("param_architecture", where, stack))
     problems += [msg("param_section_unknown", key, ", ".join(SECTIONS)) for key in sorted(set(project) - set(SECTIONS))]
     rules = project.get("rules", {})
@@ -462,8 +461,11 @@ def entry_problems(app: dict, where: str, root: Path) -> list[str]:
         elif entry["command"].startswith("npm run ") and (
                 problem := check_problem("node", entry["command"], package_scripts(root / cwd / "package.json") or {})):
             problems.append(msg("param_app_entry_script", where, role, cwd, problem))
-    if "architecture" in entries and layerless(app):
-        problems.append(msg("param_app_entry_waiver", where))
+    waivers = app.get("waivers", {})
+    if not waivers_shape(waivers, roles):
+        problems.append(msg("param_app_waivers", where, ", ".join(roles)))
+    else:
+        problems += [msg("param_app_entry_waiver", where, role) for role in waivers if role in entries]
     configs = app.get("configs", [])
     if not isinstance(configs, list) or not all(isinstance(path, str) and path for path in configs):
         problems.append(msg("param_app_configs", where))
@@ -472,9 +474,13 @@ def entry_problems(app: dict, where: str, root: Path) -> list[str]:
     return problems
 
 
-def layerless(app: dict) -> bool:
-    waiver = app.get("architectureWaiver")
-    return isinstance(waiver, str) and bool(waiver.strip())
+def waivers_shape(waivers, roles: tuple[str, ...]) -> bool:
+    return isinstance(waivers, dict) and not set(waivers) - set(roles) and all(
+        isinstance(reason, str) and reason.strip() for reason in waivers.values())
+
+
+def waived(app: dict, role: str) -> bool:
+    return layer_manifest()["waived"](app, role)
 
 
 def unmet(spec: dict, paths: frozenset[str]) -> list[str]:

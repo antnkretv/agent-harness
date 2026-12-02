@@ -10,6 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import ROOT, app_prefix, generated_path, get_records, msg, setting, tracked  # noqa: E402
+from manifest import waived  # noqa: E402
 
 CONFIGS = ("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts")
 SOURCE = re.compile(r"\.(ts|tsx|mts|cts)$")
@@ -78,7 +79,6 @@ def check_app(app: dict, files: list[str]) -> list[str]:
     config = config_of(folder)
     if config is None:
         return [msg("node_adapter_no_config", app["id"], folder)]
-    layerless = bool(str(app.get("architectureWaiver") or "").strip())
     sources = [path for path in files if path.startswith(prefix) and SOURCE.search(path)
                and "/node_modules/" not in path and not path.endswith(".d.ts") and not generated_path(path)]
     if not sources:
@@ -99,7 +99,7 @@ def check_app(app: dict, files: list[str]) -> list[str]:
                      for name, wanted in found["required"].items() if not holds(wanted, rules.get(name))]
         problems += [msg("node_adapter_rule_weakened", app["id"], source, name)
                      for name, rule in (group["imports"] or {}).items() if not holds(rule["wanted"], rule["given"])]
-    if not found["layers"] and not layerless:
+    if not found["layers"] and not waived(app, "architecture"):
         problems.append(msg("node_adapter_no_layers", app["id"], config))
     problems += [msg("node_adapter_rule_weakened", app["id"], probe, name)
                  for probe, rules in found["layers"].items()

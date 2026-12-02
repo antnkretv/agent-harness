@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path
 
 from .documents import (block_of, compose, converted, entry_markers, json_indent, json_text, kit_lists, layout, markers, merge_json,
-                        overlay_json, refreshed, seeded, unwired, LEGACY_PREAMBLES)
+                        overlay_json, refreshed, seeded, unproxied, unwired, LEGACY_PREAMBLES, LEGACY_PROXIES)
 from .render import AGENT_SERVERS, CLAUDE_SETTINGS, TOML_KEY, server_clashes, unlaunched
 from .resources import (
     PROJECT_BLOCK,
@@ -56,7 +56,11 @@ class Installer:
             if item.role in ("managed", "json"):
                 self.set_mode(item.path, item.executable)
         for path, entry in lock.get("files", {}).items():
-            if path in files or path in kept or entry.get("role") == "seed":
+            if path in files or path in kept:
+                continue
+            if entry.get("role") == "seed":
+                if path in LEGACY_PROXIES:
+                    self.unproxy(path)
                 continue
             if handed(path, released):
                 self.report.append((path, msg("state_released")))
@@ -134,6 +138,18 @@ class Installer:
             else:
                 target.write_bytes(rest.encode("utf-8"))
         self.report.append((path, msg("state_retired")))
+
+    def unproxy(self, path: str) -> None:
+        target = self.root / path
+        rest = unproxied(path, target.read_bytes()) if target.is_file() else None
+        if rest is None:
+            return
+        if not self.dry_run:
+            if rest:
+                target.write_bytes(rest)
+            else:
+                self.remove(target)
+        self.report.append((path, msg("state_seed_unproxied" if rest else "state_seed_unproxied_empty")))
 
     def remove(self, target: Path) -> None:
         target.unlink(missing_ok=True)

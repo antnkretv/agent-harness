@@ -1,7 +1,7 @@
 # Документация {{project.name}}
 
 Документы методологии harness - конвейеры, SDD, шаблоны, промпты, окружение и параметры - перечисляет
-`.harness/docs/README.md`, их ставит `python3 .harness/ah.py install`. Ниже - документы проекта.
+`.harness/docs/README.md`. Ниже - документы проекта.
 
 <!-- project:begin -->
 ## Стандарты и правила

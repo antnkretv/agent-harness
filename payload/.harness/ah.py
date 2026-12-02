@@ -249,8 +249,14 @@ def installed(network: bool) -> str:
     return "" if done.returncode == 0 else said[-1] if said else str(done.returncode)
 
 
-def refused(reason: str, rest: list[str]) -> int:
-    print(msg("hook_refused", reason), file=sys.stderr)
+def refused(reason: str, name: str, rest: list[str]) -> int:
+    said = msg("hook_refused", reason)
+    if name == "cursor-relay" or rest[:1] == ["cursor"]:
+        answer = {"continue": False, "user_message": said} if rest[1:2] == ["prompt"] else \
+            {"permission": "deny", "user_message": said, "agent_message": said}
+        print(json.dumps(answer, ensure_ascii=False))
+        return 0
+    print(said, file=sys.stderr)
     return 0 if "stop" in rest else 2
 
 
@@ -269,7 +275,7 @@ def hook(args: list[str]) -> int:
         reason = installed(network)
         script = hook_script(name)
         if reason or script is None:
-            return refused(reason or msg("hook_unknown", name), rest)
+            return refused(reason or msg("hook_unknown", name), name, rest)
     os.environ["AGENT_PROJECT_DIR"] = ROOT.as_posix()
     if script.suffix == ".py":
         sys.argv, sys.path[0] = [str(script), *rest], str(script.parent)

@@ -32,6 +32,7 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
+from agent_links import linked  # noqa: E402
 from manifest import get, get_list, get_map, get_record, get_records, module_paths, root, rules, secrets, setting  # noqa: E402,F401
 
 ROOT = root()
@@ -250,7 +251,7 @@ def place_trusted(tree: str) -> None:
     inside = os.path.realpath(tree) + os.sep
     for path in paths:
         source, target = os.path.join(ROOT, path), os.path.join(tree, path)
-        if path in tracked or os.path.islink(source) \
+        if path in tracked or linked(source) \
                 or not (os.path.realpath(os.path.dirname(target)) + os.sep).startswith(inside):
             continue
         os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -304,7 +305,7 @@ def base_paths(base: str) -> list[str]:
     listed = (git("-C", tree, "ls-files", "-z") + "\0"
               + git("-C", tree, "ls-files", "-z", "--others", "--ignored", "--exclude-standard"))
     return sorted({path for path in listed.split("\0")
-                   if path and os.path.isfile(os.path.join(tree, path)) and not os.path.islink(os.path.join(tree, path))})
+                   if path and os.path.isfile(os.path.join(tree, path)) and not linked(os.path.join(tree, path))})
 
 
 def base_read(base: str, path: str) -> bytes | None:
@@ -337,7 +338,7 @@ def placed_digest(tree: str) -> bytes:
     for path in sorted(record_files(tree)):
         full = os.path.join(tree, path)
         found.update(path.encode("utf-8") + b"\0")
-        if os.path.isfile(full) and not os.path.islink(full):
+        if os.path.isfile(full) and not linked(full):
             with open(full, "rb") as handle:
                 found.update(hashlib.sha256(handle.read()).digest())
     return found.digest()

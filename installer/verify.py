@@ -291,7 +291,7 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
             if not (Path(executable(program)).is_file() or (root / entry["cwd"] / program).is_file()):
                 found.append(Finding("error", msg("verify_entry_program", app.get("id"), role, program)))
         if unset := layer["unset_roles"](app):
-            found.append(Finding("unset", msg("verify_entries_unset", app.get("id"), ", ".join(unset))))
+            found.append(Finding("error", msg("verify_entries_unset", app.get("id"), ", ".join(unset))))
     return found
 
 
@@ -515,7 +515,7 @@ def verify(args: argparse.Namespace) -> int:
         if not args.no_probes:
             findings += probes(root, project, off, absent)
     errors = [f for f in findings if f.level == "error"]
-    marks = {"error": "ERROR ", "warning": "WARN  ", "unset": "NONE  "}
+    marks = {"error": "ERROR ", "warning": "WARN  "}
     for finding in findings:
         print(marks[finding.level] + finding.text)
     say("verify_summary", lock["kit"].get("version"), len(errors),

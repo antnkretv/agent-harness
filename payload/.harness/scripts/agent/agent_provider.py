@@ -11,7 +11,7 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
-from ci_common import REVIEW_SCHEMA, ROOT, annotation, forge, msg
+from ci_common import REVIEW_SCHEMA, ROOT, annotation, forge, linked, msg
 from executables import command as executable_command
 from manifest import environ
 from agent_models import Server, Session, SessionError
@@ -380,7 +380,7 @@ def hide(session: Session, name: str) -> None:
 
     def restore() -> None:
         if os.path.lexists(path):
-            if path.is_dir() and not path.is_symlink():
+            if path.is_dir() and not linked(path):
                 shutil.rmtree(path)
             else:
                 path.unlink()

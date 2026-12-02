@@ -1,7 +1,7 @@
 ---
 name: release
 argument-hint: "[--merge human|agent]"
-description: Выпуск релиза от среза release PR до итога выката, с правкой сбоя по CONTRIBUTING §11. Использовать, когда человек просит выпустить релиз.
+description: Выпуск релиза от среза release PR до итога выката, с правкой сбоя по .harness/CONTRIBUTING.md §11. Использовать, когда человек просит выпустить релиз.
 ---
 
 # Релиз
