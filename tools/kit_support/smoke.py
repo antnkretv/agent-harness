@@ -822,7 +822,7 @@ class Smoke:
         self.upgrade(msg("smoke_update"), newer)
         self.check(msg("smoke_update_kit_version"), self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
         changed = run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
-        self.check(msg("smoke_update_lock_only"), [line[3:] for line in changed] == [LOCK]) or print(changed)
+        self.check(msg("smoke_update_lock_only"), [line[3:] for line in changed] == [LOCK])
         self.commit(f"chore: установка комплекта {version}")
         self.expect(msg("smoke_apply_again"), self.apply(newer))
         self.check(msg("smoke_idempotent"), self.clean())

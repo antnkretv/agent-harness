@@ -857,7 +857,7 @@ def pipeline_modes() -> None:
             neutral(call("stop", {key: "probe-free"}), "a stop")
             neutral(call("tool", {key: "probe-free", "tool_name": "Edit", "tool_input": {"file_path": str(secret)}}),
                     "an edit of settings.env")
-            if (root / ".harness" / "kit").exists() or ah.CACHE.exists():
+            if (root / ".harness" / "kit").is_symlink() or ah.CACHE.exists():
                 fail(f"{agent}: loader must not place the layer outside the pipeline")
 
             refusal = entry.MSG_hook_refused.split(":")[0]

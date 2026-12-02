@@ -186,8 +186,12 @@ def payload_module(name: str, path: str):
 DOCS_TOKEN = "{{harness.docs}}"
 
 
-def docs_url(kit: dict) -> str:
-    return f"{kit['repository']}/blob/v{kit['version']}/docs/reference"
+def docs_url(kit: dict, tracked: bool = False) -> str:
+    return f"{kit['repository']}/blob/{'master' if tracked else 'v' + kit['version']}/docs/reference"
+
+
+def tracked_meta(meta: dict) -> bool:
+    return meta.get("role") == "seed" or place_of(meta.get("role", "managed"), meta.get("place", "")) == "shell"
 
 
 def loader():

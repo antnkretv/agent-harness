@@ -7,7 +7,7 @@ from pathlib import Path
 
 from installer.archive import agent_guide, archive, pack_kit
 from installer.documents import json_text
-from installer.resources import DOCS_TOKEN, GUIDE_TEMPLATES, GUIDES, Refusal, docs_url, sha256
+from installer.resources import DOCS_TOKEN, GUIDE_TEMPLATES, GUIDES, Refusal, docs_url, sha256, tracked_meta
 
 from .catalog_checks import every_module
 from .composition import composition
@@ -38,6 +38,7 @@ def stage(kit: dict, out: Path) -> Path:
     docs = docs_url(kit)
     for item in SHIPPED:
         ship(item, folder, docs)
+    stable = docs_url(kit, True)
     for guide_path in GUIDES:
         template, target = folder / GUIDE_TEMPLATES / guide_path, folder / guide_path
         template.parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +47,8 @@ def stage(kit: dict, out: Path) -> Path:
         guide = agent_guide(template.read_text(encoding="utf-8"), every_module(catalog()), kit, name + ".tar.gz", guide_path)
         target.write_text(guide, encoding="utf-8", newline="\n")
     for path in tree_files():
-        ship(path, folder, docs)
+        meta = kit["files"].get(path.removeprefix("payload/"), {}) if path.startswith("payload/") else {}
+        ship(path, folder, stable if meta and tracked_meta(meta) else docs)
     (folder / "kit.json").write_text(json_text(shipped_manifest(kit, folder)), encoding="utf-8", newline="\n")
     return folder
 
