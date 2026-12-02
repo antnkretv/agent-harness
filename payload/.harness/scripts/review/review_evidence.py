@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-from ci_common import REVIEW_SCHEMA as SCHEMA, ROOT, SCRIPT_TREES, base_paths, base_read, forge, get, msg, named_scripts, tracker
+from ci_common import LOCK, REVIEW_SCHEMA as SCHEMA, ROOT, SCRIPT_TREES, base_paths, base_read, forge, get, msg, named_scripts, tracker
 from manifest import layer_manifest
 from authorship import signed
 import change_cost
@@ -100,13 +100,13 @@ def policy_hash(base: str = "") -> str:
             return b""
         with open(full, "rb") as handle:
             return handle.read()
-    paths = {".harness/methodology.json", ".harness/project/manifest.json", *PINNED}
+    paths = {".harness/methodology.json", ".harness/project/manifest.json", LOCK, *PINNED}
     if base:
         tree = base_paths(base)
         layer = next((root for root in (scripts.split("/", 1)[0] for scripts in SCRIPT_TREES)
                       if f"{root}/methodology.json" in tree), SCRIPT_TREES[0].split("/", 1)[0])
         manifest = layer_manifest(lambda name: f"{layer}/{name}" in tree)
-        paths = {f"{layer}/methodology.json", f"{layer}/{manifest}",
+        paths = {f"{layer}/methodology.json", f"{layer}/{manifest}", f"{layer}/state/lock.json",
                  *(found for path in PINNED for found in named_scripts(tree, os.path.basename(path)) or [path])}
         raw = read(f"{layer}/methodology.json")
         if not raw:
