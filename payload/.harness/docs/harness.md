@@ -39,7 +39,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | Часть | Где | Модуль |
 | --- | --- | --- |
 | правила агентов | `AGENTS.md`, `.agents/skills/`, `.agents/rules/`; адаптеры `CLAUDE.md`, `.claude/`, `.codex/`, `.cursor/` | ядро; адаптеры - `agents` |
-| процесс | `CONTRIBUTING.md`, `REVIEW.md`, `docs/platform/` | ядро |
+| процесс | `.harness/CONTRIBUTING.md`, `.harness/REVIEW.md`, `docs/platform/` | ядро |
 | SDD | [delivery/sdd](sdd.md), правило агентов `.agents/rules/specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
 | манифесты | `.harness/project/manifest.json`, `methodology.json`, `pipelines.json` | ядро |
 | гейты дерева | `.harness/scripts/` | ядро; гейт технологии или поставщика - модуль этой технологии |
@@ -65,8 +65,9 @@ Git проекта хранит только то, чем владеет про�
 проекта не пишет: правила агентов лежат в установленном `.harness/AGENTS.md`, а `AGENTS.md` проекта
 называет его строкой, `CLAUDE.md` подключает его и `.harness/CLAUDE.md` строками `@.harness/AGENTS.md` и
 `@.harness/CLAUDE.md`. Общие правила git, ревью, документов, ADR и скиллов - `.harness/CONTRIBUTING.md`,
-`.harness/REVIEW.md` и `.harness/docs/`, а `CONTRIBUTING.md`, `REVIEW.md`, `docs/README.md`, реестр ADR и
-индекс скиллов проекта - заготовки, которые дальше ведет проект. Отслеживаемый файл не ссылается на
+`.harness/REVIEW.md` и `.harness/docs/`, а `docs/README.md`, реестр ADR и индекс скиллов проекта - заготовки,
+которые дальше ведет проект. Корневые `CONTRIBUTING.md` и `REVIEW.md` ведет только команда: комплект их не
+создает и не меняет. Отслеживаемый файл не ссылается на
 установленный: файл комплекта он называет путем в коде, скилл - именем, скрипт - гейтом. Единственная
 ссылка на установленный файл - вводная `AGENTS.md` -> `.harness/AGENTS.md`. `verify` отклоняет нарушение, а
 `kit.py check` - такую ссылку в заготовке и файле оболочки комплекта.

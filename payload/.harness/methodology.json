@@ -618,7 +618,7 @@
               ".txt"
             ]
           },
-          "doc": "REVIEW.md",
+          "doc": ".harness/REVIEW.md",
           "prompt": ".harness/prompts/review/code.md",
           "runner": "review-code",
           "context": true
