@@ -805,6 +805,15 @@ def check_pipeline_modes() -> None:
     причиной, чтение settings.env закрыто в обоих режимах у Claude Code, Codex и Cursor."""
     if not (ROOT / ".harness" / "ah.py").is_file():
         return
+    ran = os.environ.pop(AGENT_RUN[0], None)
+    try:
+        pipeline_modes()
+    finally:
+        if ran is not None:
+            os.environ[AGENT_RUN[0]] = ran
+
+
+def pipeline_modes() -> None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         root = Path(work).resolve()
         module = load_loader(root)
@@ -863,6 +872,16 @@ def check_pipeline_modes() -> None:
                            f"beforeReadFile of settings.env in {session}")
             if agent == "cursor":
                 neutral(call("read", {key: "probe-free", "file_path": str(root / "README.md")}), "beforeReadFile")
+            os.environ[module.AGENT_RUN] = "1"
+            try:
+                denied(call("tool", free), refusal, "an agent-run.py session when the layer cannot be placed")
+            finally:
+                del os.environ[module.AGENT_RUN]
+
+            code, stdout, stderr = loader_call(module, "hook", "--fetch", "session-start", agent)
+            shown = json.loads(stdout).get("systemMessage", "") if agent == "claude" and stdout else stderr
+            if code != 0 or module.MSG_start_unplaced.split(":")[0] not in shown or agent != "claude" and stdout:
+                fail(f"{agent}: session start must warn and go on when the layer cannot be placed: {code!r} {stdout!r} {stderr!r}")
 
         lock.write_text(json.dumps({"kit": {"name": "agent-harness"}}), encoding="utf-8")
         (root / ".harness" / "hooks" / "probe.py").write_text(

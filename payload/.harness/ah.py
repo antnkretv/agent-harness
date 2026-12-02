@@ -34,6 +34,7 @@ FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subproces
 START_HOOK = "session-start"
 RELEASE_SKILL = "release"
 PIPELINE_RUN = "pipeline-run.py"
+AGENT_RUN = "HARNESS_AGENT_RUN"
 EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
 SETTINGS = re.compile(r"\.harness[/\\\\]+settings\.env\b")
 MSG_unpinned='ah: в .harness/state/lock.json нет kit.tree: комплект ставится командой apply --archive'
@@ -362,6 +363,8 @@ def parsed(given: bytes) -> dict:
 
 
 def piped(payload: dict) -> bool:
+    if os.environ.get(AGENT_RUN):
+        return True
     if payload.get("prompt") and skill_call(str(payload["prompt"]), ROOT):
         return True
     if PIPELINE_RUN in json.dumps(payload.get("tool_input")):
@@ -464,7 +467,11 @@ def main(args: list[str]) -> int:
     except (SystemExit, *FAULTS) as error:
         reason = str(error.code) if isinstance(error, SystemExit) else msg("failed", str(error) or type(error).__name__)
         if hooked and name == START_HOOK:
-            print(msg("start_unplaced", reason), file=sys.stderr)
+            said = msg("start_unplaced", reason)
+            if rest[:1] == ["claude"]:
+                print(json.dumps({"systemMessage": said}, ensure_ascii=False))
+            else:
+                print(said, file=sys.stderr)
             return 0
         if hooked:
             return refused(msg("hook_refused", reason), name, rest)

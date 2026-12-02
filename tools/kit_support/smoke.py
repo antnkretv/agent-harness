@@ -54,7 +54,8 @@ INSTALLER_PATHS = (".harness/state/harness.py", ".harness/state/installer", ".ha
 # Сценарии ставят комплект от имени человека: признаки агентской сессии, в которой идет проверка, в фикстуры не переносятся.
 AGENT_ENV = {pair.partition("=")[0] for pair in
              json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))["policies"]["authorship"]["agentEnv"]}
-ENV = {**{key: value for key, value in os.environ.items() if key not in AGENT_ENV and not key.startswith("HARNESS_TASK_")},
+ENV = {**{key: value for key, value in os.environ.items() if key not in AGENT_ENV and key != "HARNESS_AGENT_RUN"
+          and not key.startswith("HARNESS_TASK_")},
        **IDENTITY}
 
 
