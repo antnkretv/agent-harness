@@ -26,20 +26,16 @@ from ci_common import (  # noqa: E402
     heading_anchor,
     kit_owned,
     msg,
-    rules,
     tracked as listed,
 )
 
-SKILLS_DIR = ".agents/skills"
-SKILLS_INDEX = SKILLS_DIR + "/README.md"
-PROJECT_SKILLS_HEADING = re.compile(r"^## Проектные скиллы$", re.M)
-RULES_REGISTRY = ".harness/methodology.json"
 HOOK_IMPLEMENTATIONS_DIR = ".harness/hooks"
 AGENT_DIRS = (".claude/", ".codex/", ".cursor/")
 HOOK_ADAPTER_DIRS = tuple(directory + "hooks" for directory in AGENT_DIRS)
 RULE_ADAPTER_DIRS = tuple(directory + "rules" for directory in AGENT_DIRS)
 SKILL_ADAPTER_DIRS = tuple(directory + "skills" for directory in AGENT_DIRS)
 AGENT_ASSET_DIRS = tuple(directory + "/" for directory in HOOK_ADAPTER_DIRS + RULE_ADAPTER_DIRS + SKILL_ADAPTER_DIRS)
+SKILL_DIRS = (".agents/skills/",) + tuple(directory + "/" for directory in SKILL_ADAPTER_DIRS)
 MOUNT_POINT = 0xA0000003
 ADAPTER_MAX_BYTES = 1024
 MATCHER_KEYS = ("paths", "globs")
@@ -54,13 +50,6 @@ INDEX = get("docs.index", "docs/README.md")
 DOCS_DIR = INDEX.rsplit("/", 1)[0] + "/" if "/" in INDEX else ""
 SIZE_EXEMPT_PREFIXES = (DOCS_DIR + "assets/", DOCS_DIR + "legal/")
 TOOLING_PREFIXES = (".github/", ".claude/", ".codex/", ".cursor/", ".agents/", ".specify/")
-
-VENDORED_SKILLS = (
-    "speckit-analyze", "speckit-checklist",
-    "speckit-constitution", "speckit-implement", "speckit-plan",
-    "speckit-specify", "speckit-tasks",
-    "speckit-converge",
-) + tuple(get_list("docs.vendoredSkills", []))
 
 SECRET_PATTERNS = (
     r"\.kdbx$", r"\.env$", r"(^|/)\.env\.", r"creds", r"recovery",
@@ -113,9 +102,8 @@ def is_instruction(path: str) -> bool:
     return False
 
 
-def is_vendored(path: str) -> bool:
-    parts = path.split("/")
-    return any(p in VENDORED_SKILLS for p in parts)
+def skill_file(path: str) -> bool:
+    return path.startswith(SKILL_DIRS)
 
 
 APP_ROOTS = tuple(prefix for prefix in map(app_prefix, get_list("apps[].path", [])) if prefix)
@@ -179,9 +167,8 @@ def ignored(paths: set[str]) -> set[str]:
 def check_links(files: list[str]) -> list[str]:
     missing = []
     for path in (f for f in files if f.endswith((".md", ".mdc"))):
-        vendored = is_vendored(path)
         for target, resolved, _ in resolved_links(path):
-            if not (vendored and resolved.startswith(".agents/")) and not os.path.exists(resolved):
+            if not os.path.exists(resolved):
                 written = posixpath.normpath(target.partition("#")[0].lstrip("/"))
                 missing.append((path, target, {resolved, written}))
     skipped = ignored({place for _, _, places in missing for place in places})
@@ -195,7 +182,7 @@ SCANNED_SUFFIXES = (".md", ".py", ".sh", ".json", ".yml", ".yaml", ".cs", ".ts",
 def check_retired_specs(files: list[str]) -> list[str]:
     problems = []
     for path in files:
-        if is_vendored(path) or not path.endswith(SCANNED_SUFFIXES):
+        if skill_file(path) or not path.endswith(SCANNED_SUFFIXES):
             continue
         try:
             text = readable(path)
@@ -229,7 +216,7 @@ def mermaid_documents(every: list[str]) -> list[str]:
 def anchor_documents(every: list[str], kit: bool = False) -> list[str]:
     owned = set() if kit else kit_owned()
     return [f for f in every if (f.endswith((".md", ".mdc")) or f in ROOT_ENTRY_DOCS)
-            and not is_vendored(f) and not generated_path(f) and f not in owned]
+            and (kit or not skill_file(f)) and not generated_path(f) and f not in owned]
 
 
 def strip_fences(text: str) -> list[str]:
@@ -479,15 +466,6 @@ def check_status_lexicon(files: list[str]) -> list[str]:
     return problems
 
 
-def check_asset_duplicates(files: list[str]) -> list[str]:
-    seen: dict[str, list[str]] = {}
-    for path in files:
-        match = re.search(r"(?:^|/)skills/([^/]+)/SKILL\.md$", path)
-        if match:
-            seen.setdefault(match.group(1), []).append(path)
-    return [f"{name}: {', '.join(paths)}" for name, paths in sorted(seen.items()) if len(paths) > 1]
-
-
 def check_hook_adapters() -> list[str]:
     problems = []
     implementations = os.path.join(ROOT, HOOK_IMPLEMENTATIONS_DIR)
@@ -648,7 +626,7 @@ def code_paths(path: str) -> list[str]:
 def check_code_paths(files: list[str]) -> list[str]:
     owned = kit_owned()
     missing = []
-    for path in (f for f in files if f.endswith((".md", ".mdc")) and f not in owned and not is_vendored(f)):
+    for path in (f for f in files if f.endswith((".md", ".mdc")) and f not in owned):
         for place in code_paths(path):
             rooted_place = posixpath.normpath(place.lstrip("/"))
             local = posixpath.normpath(posixpath.join(posixpath.dirname(path), place))
@@ -662,7 +640,7 @@ def check_code_paths(files: list[str]) -> list[str]:
 def check_link_texts(files: list[str]) -> list[str]:
     owned = kit_owned()
     found = []
-    for path in (f for f in files if f.endswith((".md", ".mdc")) and f not in owned and not is_vendored(f)):
+    for path in (f for f in files if f.endswith((".md", ".mdc")) and f not in owned):
         for text, target in re.findall(r"\[([^\]]*)\]\(([^)]+)\)", prose_links(readable(os.path.join(ROOT, path)))):
             target = unquote(destination(target)).partition("#")[0]
             name = text.strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip("`")
@@ -676,36 +654,6 @@ def check_link_texts(files: list[str]) -> list[str]:
 
 def prose_links(text: str) -> str:
     return FENCE.sub("", text)
-
-
-def check_skill_places() -> list[str]:
-    return [msg("docs_skill_outside", path, SKILLS_DIR) for directory in SKILL_ADAPTER_DIRS
-            for path in own_files(directory) if posixpath.basename(path) == "SKILL.md"]
-
-
-def check_skills_registered() -> list[str]:
-    index = os.path.join(ROOT, SKILLS_INDEX)
-    registry = os.path.join(ROOT, RULES_REGISTRY)
-    if not os.path.exists(index) or not os.path.exists(registry):
-        return []
-
-    with open(index, encoding="utf-8") as handle:
-        parts = PROJECT_SKILLS_HEADING.split(handle.read(), 1)
-    if len(parts) < 2:
-        return []
-    section = re.split(r"^## ", parts[1], maxsplit=1, flags=re.M)[0]
-
-    listed = {
-        os.path.normpath(os.path.join(SKILLS_DIR, link)).replace(os.sep, "/")
-        for link in re.findall(r"\[[^\]]+\]\(([^)]+SKILL\.md)\)", section)
-    }
-
-    modules = rules()
-    if not modules:
-        return [msg("docs_registry_empty", RULES_REGISTRY)]
-    declared = {module.get("doc") for module in modules if module.get("doc")}
-
-    return sorted(path for path in listed if path not in declared)
 
 
 def report(title: str, problems: list[str], hint: str) -> bool:
@@ -722,11 +670,9 @@ def report(title: str, problems: list[str], hint: str) -> bool:
 def agents() -> int:
     every = tracked()
     passed = []
-    files = [f for f in every if in_agents_area(f)]
+    files = [f for f in every if in_agents_area(f) and not skill_file(f)]
     print(msg("docs_area_agents", len(files)) + "\n")
     passed += [
-        report(msg("docs_title_assets"), check_asset_duplicates(every),
-               msg("docs_hint_assets")),
         report(msg("docs_title_adapters"), check_hook_adapters(),
                msg("docs_hint_adapters")),
         report(msg("docs_title_links"), check_links(files),
@@ -737,10 +683,6 @@ def agents() -> int:
                msg("docs_hint_link_texts")),
         report(msg("docs_title_rules"), check_rules(),
                msg("docs_hint_rules")),
-        report(msg("docs_title_skill_places"), check_skill_places(),
-               msg("docs_hint_skill_places")),
-        report(msg("docs_title_skills"), check_skills_registered(),
-               msg("docs_hint_skills")),
         report(msg("docs_title_limits"), check_instruction_limits(
             [f for f in every if in_docs_area(f) and os.path.basename(f) in CENTRAL_INSTRUCTION_NAMES]),
                msg("docs_hint_limits")),

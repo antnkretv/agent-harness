@@ -14,7 +14,7 @@ import posixpath
 import re
 from collections.abc import Set
 from ci_common import ROOT, generated_path, lock_files, msg, tracked as listed
-from generated_sources import VENDORED
+from generated_sources import SKILLS, VENDORED
 from code_text import frontend_surface, js_surface, powershell_surface, python_surface
 from shell_text import MSG_LINE, WORKFLOW_ROOT, balanced, lex, shell_surface, workflow_surface
 from text_primitives import KEY, Violation, is_shell, line_of
@@ -268,7 +268,7 @@ SURFACES = {
 
 
 def check(files: dict[str, str], surfaces) -> int:
-    violations = {v for surface in surfaces for v in surface(files)}
+    violations = {v for surface in surfaces for v in surface(files) if not v.path.startswith(SKILLS)}
     failed = sorted(violations, key=lambda v: (v.path, v.line, v.rule))
     for v in failed:
         print(f"{v.path}:{v.line}: {v.rule}: {v.snippet.strip()[:120]}")

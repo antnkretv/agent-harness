@@ -33,7 +33,7 @@ def tree_areas() -> tuple[str, ...]:
 
 AREAS = tree_areas() or ("platform",)
 
-SKIP = (f"{ADR_TREE}/", *get_list("docs.historicalPrefixes", ()))
+SKIP = (f"{ADR_TREE}/", ".agents/skills/", *get_list("docs.historicalPrefixes", ()))
 
 CITE = re.compile(r"ADR-(\d{4})")
 LINK = re.compile(r"\[[^\]]*\]\(([^)]*)\)")

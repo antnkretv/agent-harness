@@ -103,7 +103,7 @@ PR, открытого вне конвейера, записывает `git conf
 - PR несет одну тему: новая несвязанная работа идет отдельным PR.
   {{#if setting:agents.findings=same-pr}}Попутная находка остается здесь, каким бы ни был ее объем (§4 и §10).{{else}}С попутной находкой поступают по §10.{{/if}}
 - Предел размера PR задает `policies.size` методологии: число файлов и строк диффа без путей
-  `docs.generatedSegments` и `docs.generatedPrefixes`, вендорного `.specify/` и skills `docs.vendoredSkills`,
+  `docs.generatedSegments` и `docs.generatedPrefixes`, вендорного `.specify/`,
   шаблонов `policies.size.exclude`, файлов с ролями `managed` и `json` в `.harness/state/lock.json` и
   содержимого блоков harness в файлах с ролью `block`: их пишет установщик из комплекта, а строки
   блока project считаются. PR сверх предела делится в стек: следующий PR открывается с
