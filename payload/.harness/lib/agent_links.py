@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import filecmp
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -84,7 +86,10 @@ def placed(path: Path, top: Path) -> bool:
 
 
 def current(link: Path, target: Path) -> bool:
-    return link.exists() and os.path.samefile(link, target)
+    if not link.exists():
+        return False
+    return os.path.samefile(link, target) or (os.name == "nt" and link.is_file() and not linked(link)
+                                              and target.is_file() and filecmp.cmp(link, target, shallow=False))
 
 
 def place(link: Path, target: Path) -> None:
@@ -94,7 +99,10 @@ def place(link: Path, target: Path) -> None:
         if os.name != "nt":
             raise
         if not target.is_dir():
-            os.link(target, link)
+            if os.path.realpath(target) == os.path.abspath(target):
+                os.link(target, link)
+            else:
+                shutil.copy2(target, link)
             return
         done = subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(target)],
                               capture_output=True, text=True)

@@ -250,27 +250,35 @@ def place_trusted(tree: str) -> None:
     kit = os.path.join(ROOT, KIT_LINK)
     if not record or not os.path.isdir(kit):
         return
+    target = os.path.join(tree, KIT_LINK)
+    if not within(tree, target):
+        raise RuntimeError(msg("trusted_kit_outside", target))
+    cleared(target)
+    shutil.copytree(os.path.realpath(kit), target)
     links = record.get("links", {}) if isinstance(record.get("links"), dict) else {}
-    tracked = set(git("-C", tree, "ls-files", "-z", "--", KIT_LINK, *links).split("\0"))
-    if any(path == KIT_LINK or path.startswith(KIT_LINK + "/") for path in tracked):
-        return
-    make_link(os.path.join(tree, KIT_LINK), os.path.realpath(kit))
-    for link, target in links.items():
-        if link not in tracked and not any(path.startswith(link + "/") for path in tracked):
-            make_link(os.path.join(tree, link), os.path.join(tree, target))
+    tracked = set(git("-C", tree, "ls-files", "-z", "--", *links).split("\0")) if links else set()
+    for link, place in links.items():
+        path = os.path.join(tree, link)
+        if link in tracked or any(name.startswith(link + "/") for name in tracked) or not within(tree, path):
+            continue
+        cleared(path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        ensure_link(Path(path), Path(tree, place))
     kept = git("-C", tree, "rev-parse", "--path-format=absolute", "--git-path", INSTALLED)
     os.makedirs(os.path.dirname(kept), exist_ok=True)
     with open(kept, "w", encoding="utf-8") as handle:
         json.dump(record, handle, ensure_ascii=False, indent=2)
 
 
-def make_link(link: str, target: str) -> None:
-    if linked(link) or os.path.isfile(link):
-        os.unlink(link)
-    elif os.path.isdir(link):
-        shutil.rmtree(link)
-    os.makedirs(os.path.dirname(link), exist_ok=True)
-    ensure_link(Path(link), Path(target))
+def within(tree: str, path: str) -> bool:
+    return (os.path.realpath(os.path.dirname(path)) + os.sep).startswith(os.path.realpath(tree) + os.sep)
+
+
+def cleared(path: str) -> None:
+    if linked(path) or os.path.isfile(path):
+        os.unlink(path)
+    elif os.path.isdir(path):
+        shutil.rmtree(path)
 
 
 @functools.lru_cache(maxsize=None)

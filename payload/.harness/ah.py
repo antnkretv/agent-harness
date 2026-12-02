@@ -75,7 +75,6 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
             sys.exit(msg("shape", archive))
         if not genuine(tops[0], tree):
             sys.exit(msg("built", archive, tree))
-        (home.parent / "kit.tree").write_text(tree, encoding="utf-8")
         try:
             os.replace(tops[0], home)
         except OSError:
@@ -89,9 +88,30 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
                 except OSError:
                     if not genuine(home, tree):
                         raise
+        marked(home, tree)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return home
+
+
+def marked(home: Path, tree: str) -> None:
+    fresh = home.parent / f".kit.tree.{os.getpid()}"
+    fresh.write_text(tree, encoding="utf-8")
+    os.replace(fresh, home.parent / "kit.tree")
+
+
+def cached(home: Path, tree: str) -> bool:
+    if not (home / "ah.py").is_file():
+        return False
+    try:
+        if (home.parent / "kit.tree").read_text(encoding="utf-8").strip() == tree:
+            return True
+    except OSError:
+        pass
+    if not genuine(home, tree):
+        return False
+    marked(home, tree)
+    return True
 
 
 def release(kit: dict) -> str:
@@ -145,7 +165,7 @@ def prepared(archive: "Path | None", network: bool = True) -> Path:
     if not kit.get("version"):
         sys.exit(msg("uncached", tree[:12], CACHE))
     home = home_of(kit)
-    if not (home / "ah.py").is_file():
+    if not cached(home, tree):
         if archive is None:
             if not network:
                 sys.exit(msg("offline", kit["version"], home))

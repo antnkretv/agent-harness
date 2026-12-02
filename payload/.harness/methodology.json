@@ -206,7 +206,7 @@
         "docs/platform/operations/*.md",
         ".harness/kit/README.md",
         ".harness/kit/prompts/*/*.md",
-        ".harness/templates/change/request.md",
+        ".harness/kit/templates/change/request.md",
         ".github/pull_request_template.md",
         ".gitlab/merge_request_templates/*.md",
         ".codex/agents/*.toml",

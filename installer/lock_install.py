@@ -210,14 +210,15 @@ def built(items: list, kit: dict) -> Path:
             if POSIX_MODES:
                 path.chmod(0o755 if item.executable else 0o644)
         (work / BUILT).write_text("", encoding="utf-8")
-        if target.exists():
-            os.replace(target, work.with_name(work.name + "-stale"))
+        stale = work.with_name(work.name + "-stale")
         try:
+            if target.exists():
+                os.replace(target, stale)
             os.replace(work, target)
-        except OSError:
-            if not (target / BUILT).is_file():
-                raise
-        shutil.rmtree(work.with_name(work.name + "-stale"), ignore_errors=True)
+        except OSError as error:
+            if not ((target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items)):
+                raise Refusal(msg("install_build_busy", target, error)) from error
+        shutil.rmtree(stale, ignore_errors=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return target
@@ -247,6 +248,7 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
     record = record_path(root)
     previous = recorded(record)
     installer = Installer(root, False)
+    build = built(items, kit)
     keep = {link_of(item.path) for item in items} | {item.path for item in items if link_of(item.path)}
     for path in retired(root, previous.get("files", {}), set()) + retired(root, previous.get("links", {}), keep):
         installer.report.append((path, msg("state_retired")))
@@ -257,11 +259,10 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
         else:
             links.append(link)
     exclude(root, links)
-    build = built(items, kit)
     loader().linked(root / KIT_LINK, build)
     for link in links:
         target = root / kit_path(link)
-        if linked(root / link) and os.path.realpath(root / link) == os.path.realpath(target):
+        if agent_links().current(root / link, target):
             installer.unchanged += 1
             continue
         if linked(root / link) or (root / link).is_file():

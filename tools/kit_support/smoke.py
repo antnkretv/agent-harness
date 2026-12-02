@@ -622,6 +622,27 @@ class Smoke:
                    and loose.stdout.strip() == dirty.stdout.strip()
                    and run(["git", "branch", "--show-current"], clone).stdout.strip() == "develop")
 
+    def trusted_copy(self) -> None:
+        """Дерево головы PR получает копию доверенной сборки, а не ссылку на нее: правка в дереве не доходит
+        до общей сборки, а свой .harness/kit головы заменяется."""
+        tree = self.work / "trusted-tree"
+        run(["git", "worktree", "add", "-q", "--detach", str(tree), "HEAD"], self.repo)
+        try:
+            (tree / ".harness/kit").mkdir(parents=True, exist_ok=True)
+            (tree / ".harness/kit/planted.txt").write_text("голова\n", encoding="utf-8")
+            probe = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import ci_common; "
+                     "ci_common.place_trusted(sys.argv[1])")
+            done = run([sys.executable, "-c", probe, str(tree)], self.repo)
+            kit = tree / ".harness/kit"
+            hook = kit / "hooks" / "agent-gate.py"
+            copied = done.returncode == 0 and kit.is_dir() and not kit.is_symlink() and hook.is_file() \
+                and not (kit / "planted.txt").exists()
+            if copied:
+                hook.write_text("# правка головы\n", encoding="utf-8")
+            self.check(msg("smoke_trusted_copy"), copied and (self.repo / HOOKED).read_text(encoding="utf-8") != "# правка головы\n")
+        finally:
+            run(["git", "worktree", "remove", "--force", str(tree)], self.repo)
+
     def violations(self) -> None:
         self.failure_texts()
         self.upgrade_leftover()
@@ -640,6 +661,7 @@ class Smoke:
             (self.repo / hook).chmod(0o644)
             self.expect(msg("smoke_apply_again"), self.apply())
             self.check(msg("smoke_exec_restored"), os.access(self.repo / hook, os.X_OK) and self.clean())
+        self.trusted_copy()
         hook = ".harness/hooks/python.cmd"
         run(["git", "config", "core.fileMode", "false"], self.repo)
         run(["git", "update-index", "--chmod=-x", "--", hook], self.repo)

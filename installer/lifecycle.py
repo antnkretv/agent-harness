@@ -82,8 +82,8 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
         say("upgrade_current", previous, tree[:12])
         return 0
     ah = loader()
-    home = ah.home_of(shipped)
-    if not (home / "ah.py").is_file():
+    home = ah.home_of({**shipped, "tree": tree})
+    if not ah.cached(home, tree):
         ah.unpacked(archive, home, tree)
     new = [sys.executable, "-B", str(home / "ah.py")]
     if branch:
