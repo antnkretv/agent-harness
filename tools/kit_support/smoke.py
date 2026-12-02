@@ -362,8 +362,9 @@ class Smoke:
         self.write(".vale.ini", config)
         shutil.rmtree(self.repo / "scripts/smoke")
         (self.repo / document).unlink()
-        self.write(".vale.ini", config.replace("# project:end", "[**/*.messages.txt]\nHumanizedText.LockTerm = NO\n\n"
-                                                "[**/*LogMessages.cs]\nHumanizedText.LockTerm = NO\nHumanizedText.Typography = NO\n"
+        self.write(".vale.ini", config.replace("# project:end", "[**/*LogMessages.cs]\nBasedOnStyles = HumanizedText\n"
+                                                "HumanizedText.LockTerm = NO\nHumanizedText.Typography = NO\n\n"
+                                                "[**/*.messages.txt]\nHumanizedText.LockTerm = NO\n\n# smoke: заметка проекта\n"
                                                 "# project:end"))
         project, state = self.read_json(PROJECT), self.read_json(ANSWERS)
         project["modules"]["prose"]["extensions"]["vale"]["glossaryLevel"] = "error"
@@ -374,7 +375,8 @@ class Smoke:
         cleaned = self.read(".vale.ini")
         self.check(msg("smoke_prose_retired"), done.code == 0 and "LockTerm" not in cleaned
                    and "[**/*.messages.txt]" not in cleaned.split("# project:begin")[1]
-                   and "[**/*LogMessages.cs]\nHumanizedText.Typography = NO\n" in cleaned
+                   and "[**/*LogMessages.cs]\nBasedOnStyles = HumanizedText\nHumanizedText.Typography = NO\n" in cleaned
+                   and "# smoke: заметка проекта" in cleaned
                    and self.read_json(PROJECT)["modules"]["prose"]["extensions"]["vale"]["glossaryLevel"] == "warning")
         self.restore()
 

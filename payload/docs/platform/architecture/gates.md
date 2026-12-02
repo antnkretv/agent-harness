@@ -51,6 +51,7 @@ import { layerBoundaries } from "../../.config/eslint-boundaries.js";
 
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
+import { applicationImport, domainImport } from "./messages.mjs";
 
 export const required = {
   "@typescript-eslint/no-floating-promises": "error",
@@ -66,8 +67,8 @@ export default defineConfig(
   ...layerBoundaries({
     source: "src",
     layers: [
-      { name: "domain", patterns: [{ regex: "(^|[/@])(application|ui)(/|$)" }] },
-      { name: "application", patterns: [{ regex: "(^|[/@])ui(/|$)" }] },
+      { name: "domain", patterns: [{ regex: "(^|[/@])(application|ui)(/|$)", message: domainImport }] },
+      { name: "application", patterns: [{ regex: "(^|[/@])ui(/|$)", message: applicationImport }] },
     ],
   }),
 );

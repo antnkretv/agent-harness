@@ -9,7 +9,7 @@ const SOURCE_EXTENSIONS = [...TS_EXTENSIONS, "js", "jsx", "mjs", "cjs"];
 export const layerProbes = (entry) => TS_EXTENSIONS.map((ext) => `${layerFolder(entry)}/harness-probe.${ext}`);
 
 export const layerBoundaries = ({ source = "src", layers }) =>
-  layers.map(({ name, patterns }) => ({
+  layers.map(({ name, patterns = [] }) => ({
     name: `${LAYER_CONFIG_PREFIX}${source}#${name}`,
     files: [`${source}/${name}/**/*.{${SOURCE_EXTENSIONS.join(",")}}`],
     rules: { "no-restricted-imports": ["error", { patterns }] },

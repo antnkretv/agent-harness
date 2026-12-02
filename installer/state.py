@@ -276,7 +276,7 @@ class Installer:
             self.write(item.path, compose(item.path, text, text, item.block).encode("utf-8"), item.executable)
             self.report.append((item.path, msg("state_created")))
             return {**entry, "created": True}
-        current = target.read_text(encoding="utf-8")
+        current = original = target.read_text(encoding="utf-8")
         found = block_of(current, begin, end)
         clashes = server_clashes(current, new_block) if found is None and AGENT_SERVERS.get(item.path) == "codex" else []
         if clashes:
@@ -295,7 +295,7 @@ class Installer:
                 tomllib.loads(joined)
             except tomllib.TOMLDecodeError as error:
                 raise Refusal(msg("block_toml_clash", item.path, error)) from None
-        if joined == current:
+        if joined == original:
             self.unchanged += 1
             return entry
         self.write(item.path, joined.encode("utf-8"), item.executable)
@@ -317,10 +317,27 @@ def toml_table(name: str, server: dict) -> str:
 
 
 VALE_INI = ".vale.ini"
-RETIRED_RULES = re.compile(r"^HumanizedText\.(?:LockTerm)\s*=.*\n?", re.M)
-EMPTY_SECTION = re.compile(r"^\[[^\]\n]+\][ \t]*\n(?=[ \t]*(?:\n|\[|#|$))", re.M)
+RETIRED_RULE = re.compile(r"^\s*HumanizedText\.LockTerm\s*=")
+SECTION = re.compile(r"^\s*\[[^\]]+\]\s*$")
+INI_NOTE = re.compile(r"^\s*(?:[#;].*)?$")
 
 
 def without_retired_rules(text: str) -> str:
-    cleaned = RETIRED_RULES.sub("", text)
-    return re.sub(r"\n{3,}", "\n\n", EMPTY_SECTION.sub("", cleaned)) if cleaned != text else text
+    lines = text.splitlines(keepends=True)
+    if not any(RETIRED_RULE.match(line) for line in lines):
+        return text
+    kept, header, emptied = [], None, []
+    for line in lines:
+        if SECTION.match(line):
+            header = [len(kept), False, False]
+            emptied.append(header)
+            kept.append(line)
+        elif RETIRED_RULE.match(line):
+            if header is not None:
+                header[1] = True
+        else:
+            if header is not None and not INI_NOTE.match(line):
+                header[2] = True
+            kept.append(line)
+    dropped = {index for index, removed, keyed in emptied if removed and not keyed}
+    return re.sub(r"(\r?\n){3,}", r"\1\1", "".join(line for index, line in enumerate(kept) if index not in dropped))
