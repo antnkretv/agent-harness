@@ -140,7 +140,9 @@ def main() -> int:
     if steps:
         print()
         print(steps)
-    return 1 if failed else 4 if secrets_missing else 0
+    if secrets_missing:
+        print(msg("setup_secrets_owner"), file=sys.stderr)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
