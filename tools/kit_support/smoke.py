@@ -10,6 +10,7 @@ import tomllib
 from pathlib import Path
 
 from installer.archive import archive
+from installer.catalog import effective
 from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, CONFIG, GUIDES, LOCK, METHODOLOGY, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
@@ -1545,7 +1546,8 @@ class Smoke:
         scripted = dict(pair.split("=", 1) for pair in (SMOKE_ANSWERS[0], *FORGE_ANSWERS[:2], "modules.ci-agent=off",
                                                         "modules.release=off"))
         walked = self.walk(scripted)
-        runners = self.read_json(PROJECT)["modules"]["runners"].get("extensions", {}) if walked else {}
+        project = effective(self.read_json(PROJECT)) if walked else {}
+        runners = project.get("modules", {}).get("runners", {}).get("extensions", {})
         self.check(msg("smoke_runner_roles"), walked is not None and list(runners) == ["github-actions"]
                    and set(runners["github-actions"]) == {"check", "variables"})
 
