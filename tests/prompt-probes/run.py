@@ -165,11 +165,6 @@ def install(kit: str, tree: str) -> None:
     commit(tree, INPUTS["snapshot_commit"])
     git("update-ref", "refs/remotes/origin/develop", "HEAD", cwd=tree)
     flags = [f"--answer={pair}" for pair in ANSWERS]
-    if "--answer" not in read(os.path.join(kit, "installer", "cli.py")):
-        # Сборка ref до флага --answer берет ответы сценария из answers.json.
-        answers = {key: {"raw": value, "by": "owner"} for key, value in (pair.split("=", 1) for pair in ANSWERS)}
-        write(os.path.join(tree, ".harness", "project", "answers.json"), json.dumps({"answers": answers}, indent=2) + "\n")
-        flags = []
     done = dialog([sys.executable, os.path.join(kit, "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz", *flags],
                   tree, dict(os.environ))
     if done.code != 0:

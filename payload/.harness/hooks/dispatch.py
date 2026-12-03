@@ -113,9 +113,9 @@ def script_of(name: str) -> "Path | None":
 
 def pinned_tree() -> str:
     try:
-        return json.loads((ROOT / ".harness" / "project" / "lock.json").read_text(encoding="utf-8"))["kit"]["tree"]
+        return json.loads((ROOT / ".harness" / "project" / "lock.json").read_bytes().decode("utf-8"))["kit"]["tree"]
     except (OSError, ValueError, LookupError, TypeError):
-        return ""
+        return loader().locked().get("tree")
 
 
 def ready(name: str, network: bool) -> Path:
