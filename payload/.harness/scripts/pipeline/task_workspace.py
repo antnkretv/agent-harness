@@ -796,7 +796,8 @@ def check_ci(root: Path, base: str, branch: str) -> None:
         return
     entries = commits(root, base + "..HEAD")
     agent = set()
-    if Workspace(root).paths(branch)[0].is_file() and git(root, "log", "-1", "--format=%H", base, "--", LOCK):
+    piped = any(branch in marks for _, _, marks in entries) or Workspace(root).paths(branch)[0].is_file()
+    if piped and git(root, "log", "-1", "--format=%H", base, "--", LOCK):
         people = dict(line.split("\0", 1) for line in git(root, "log", "--no-merges", "--format=%H%x00%ae%x00%ce",
                                                           base + "..HEAD").splitlines() if "\0" in line)
         agent = {sha for sha, body, _ in entries if agent_commit(body, tuple(people.get(sha, "").split("\0")))}

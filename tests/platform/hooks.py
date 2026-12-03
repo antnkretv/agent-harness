@@ -401,7 +401,8 @@ def check_agent_branches() -> None:
     пушит любую ветку - и невыделенную ветку конвенции, и общую. В конвейере - ветка с записью реестра задач
     или HARNESS_TASK_BRANCH - commit-msg ставит Task-Branch, pre-push пропускает только эту ветку, а ветку без
     записи commit-msg отклоняет, стадии без копии (HARNESS_TASK_DETACHED) pre-push сверяет refs. Check отклоняет
-    коммит агента без Task-Branch только в ветке с записью реестра."""
+    коммит агента без Task-Branch только в ветке конвейера: с записью реестра или, как на раннере CI без реестра,
+    с коммитом, чей Task-Branch называет эту ветку."""
     if not shutil.which("git"):
         print("SKIP agent branches: git is unavailable")
         return
@@ -458,8 +459,11 @@ def check_agent_branches() -> None:
         git("switch", "-q", "develop")
         git("add", "-f", ".harness/project/lock.json")
         git("commit", "-q", "-m", "chore: lock")
-        for name, refused in ((branch, True), ("chore/probe-free", False)):
-            git("switch", "-q", "-C", name)
+        for name, refused, marked in ((branch, True, False), ("chore/probe-runner", True, True),
+                                      ("chore/probe-free", False, False)):
+            git("switch", "-q", "-C", name, "develop")
+            if marked:
+                git("commit", "-q", "--allow-empty", "-m", f"chore: marked\n\nTask-Branch: {name}")
             git("commit", "-q", "--allow-empty", "-m", "chore: agent\n\nCo-authored-by: Claude <noreply@anthropic.com>")
             verdict = run([sys.executable, script, "ci", "--base", "develop"], cwd=repo,
                           env=probe_env(PYTHONIOENCODING="utf-8", PR_BRANCH=name))
