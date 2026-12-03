@@ -43,10 +43,13 @@ print($1)" 2>/dev/null)
 # shellcheck disable=SC1091
 . "$root/.harness/kit/lib/manifest.sh"
 
-# Ожидаемые значения берутся из самого файла: тест проверяет читателя, а не содержимое манифеста.
+# Ожидаемые значения берутся из самого файла с умолчаниями комплекта: тест проверяет читателя, а не
+# содержимое манифеста.
 live() {  # $1 = выражение над data, $2 = файл манифеста
-  harness_python -c 'import json, sys; data = json.load(open(sys.argv[1], encoding="utf-8")); print(eval(sys.argv[2], {"data": data}))' \
-    "$root/.harness/${2:-project/manifest.json}" "$1"
+  harness_python -c 'import json, sys; sys.path.insert(0, sys.argv[3]); from manifest import project_values
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+data = project_values(data) if sys.argv[1].endswith("project/manifest.json") else data
+print(eval(sys.argv[2], {"data": data}))' "$root/.harness/${2:-project/manifest.json}" "$1" "$root/.harness/kit/lib"
 }
 # Пустой список читатель отдает запасным значением, как и отсутствующий.
 live_apps="$(live '" ".join(a["id"] for a in data["apps"])')"

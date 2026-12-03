@@ -13,11 +13,7 @@ _manifest_raw() {
   file="$root/.harness/${2:-project/manifest.json}"
   [ -r "$file" ] || return 1
 
-  if command -v jq >/dev/null 2>&1; then
-    out="$(jq -r "$expr | if type == \"array\" then .[] else . end // empty" "$file" 2>/dev/null | tr -d '\r')" || out=""
-  else
-    out="$(harness_python "$root/.harness/kit/lib/manifest.py" "${2:-project/manifest.json}" "$expr" 2>/dev/null | tr -d '\r')" || out=""
-  fi
+  out="$(harness_python "$root/.harness/kit/lib/manifest.py" "${2:-project/manifest.json}" "$expr" 2>/dev/null | tr -d '\r')" || out=""
 
   [ -n "$out" ] || return 1
   printf '%s\n' "$out"

@@ -529,7 +529,7 @@ class Smoke:
         """Путь Windows с буквой диска вместо пути от корня отклоняет apply в манифесте."""
         converted = "C:/Users/smoke/AppData/Local/Programs/Git/node_modules/"
         project = self.read_json(PROJECT)
-        project["docs"]["generatedSegments"] = [converted]
+        project.setdefault("docs", {})["generatedSegments"] = [converted]
         self.write_json(PROJECT, project)
         self.expect(msg("smoke_msys_manifest"), self.apply(), 2, reason=WINDOWS_REASON)
         self.restore()
@@ -648,9 +648,9 @@ class Smoke:
                    "Path(harness_kit.kit_file('methodology.json')).is_file())\n")
         self.commit("chore: прежние пути комплекта")
         done = run(self.apply(), self.repo)
-        prefixes = self.read_json(PROJECT)["docs"]["machineTextPrefixes"]
-        self.check(msg("smoke_kit_moved"), done.returncode == 0 and ".harness/kit/prompts/" in prefixes
-                   and ".harness/prompts/" not in prefixes and ".harness/scripts/" in prefixes
+        prefixes = self.read_json(PROJECT).get("docs", {}).get("machineTextPrefixes", [])
+        self.check(msg("smoke_kit_moved"), done.returncode == 0 and ".harness/prompts/" not in prefixes
+                   and ".harness/kit/prompts/" not in prefixes and ".harness/scripts/" in prefixes
                    and "tools/own.sh" in done.stdout and ".harness/scripts/own/check.py" in done.stdout)
         own = run([sys.executable, "tools/own.py"], self.repo)
         self.check(msg("smoke_kit_entry"), own.returncode == 0 and own.stdout.split() == ["True", "True"])
@@ -929,7 +929,8 @@ class Smoke:
         self.write(".agents/skills/team-skill/SKILL.md", skill + "\nСм. `.cursor/rules/team/gone.mdc`, [other.md](gone.md),"
                    " `SmokeGoneType.SmokeGoneMethod()`.\n")
         live = self.read_json(PROJECT)
-        live["docs"]["liveDocPrefixes"] = [*live["docs"].get("liveDocPrefixes", []), ".agents/skills/"]
+        docs_entry = live.setdefault("docs", {})
+        docs_entry["liveDocPrefixes"] = [*docs_entry.get("liveDocPrefixes", []), ".agents/skills/"]
         self.write_json(PROJECT, live)
         gates = [docs, [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--area", "docs", "--retired-specs"],
                  [sys.executable, ".harness/kit/scripts/check/check-doc-symbols.py", "--all"],
