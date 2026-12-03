@@ -30,6 +30,11 @@ def cut_of(head: str, source: str) -> bool:
     return found.returncode == 0
 
 
+def foreign_runner(audits: dict, processes: dict, runners: dict | None = None) -> str:
+    return next((name for name, audit in audits.items() if name not in processes
+                 or audit.get('runner') != process_config.runner_of(processes[name], 'auditRunner', runners)), '')
+
+
 class Readiness:
     def __init__(self, pipeline):
         self.pipeline = pipeline
@@ -54,10 +59,7 @@ class Readiness:
                 and cut_of(change.head_sha, source))
 
     def require_readers(self, ready: dict) -> None:
-        required = set(self.ready_readers()) if self.reviewed() else {CHECK_RUNS}
-        mismatch = {item['reader'] for item in ready.get('readiness', [])} ^ required
-        if mismatch:
-            raise Blocked(msg('runtime_unsupported_audit_composition') + ': ' + ', '.join(sorted(map(str, mismatch))))
+        engine.require_readers(ready, self.reviewed())
 
     def ready_step(self) -> tuple[dict, dict]:
         found = engine.readiness_step(self.pipeline.steps)
@@ -167,8 +169,8 @@ class Readiness:
             live_task = review_evidence.task_context(change.number) if live_task is None else live_task
             required = sorted({name for name in self.pipeline.args.required_check if not protected_status(name)})
             snapshot = {'head': change.head_sha, 'base': change.base_sha, 'policy': review_evidence.policy_hash(change.base_sha), 'task': hashlib.sha256(live_task.encode()).hexdigest()}
-            composition, processes = base_definitions(change.base_sha, self.pipeline.args.pipeline)
-            audited_processes = self.pipeline.supported_audit_processes(composition, processes)
+            composition, processes, runners = base_definitions(change.base_sha, self.pipeline.args.pipeline)
+            audited_processes = engine.audit_processes(composition, processes)
             evidence = forge.review_run(change.number, proof.url, snapshot)
             if not any((job.get('name') == 'pipeline-readiness' and job.get('conclusion') == 'success' for job in evidence['jobs'])):
                 return False
@@ -177,9 +179,11 @@ class Readiness:
             audited = report.get('snapshot', {})
             if report.get('v') != 1 or report.get('kind') != 'pipeline-audit' or report.get('pipeline') != self.pipeline.args.pipeline or (report.get('change') != change.number) or (report.get('run') != proof.url) or any((audited.get(key) != snapshot[key] for key in ('head', 'base', 'policy'))) or (audited.get('composition') != digest(composition)) or (audited.get('task') != digest([live_task, self.pipeline.args.pipeline, '', change.number, required])) or (report.get('taskContext') != digest(live_task)) or (report.get('requiredChecks') != required) or (proof.description != review_evidence.readiness_fingerprint(change, digest(live_task), policy=snapshot['policy'])) or (set(report.get('processes', {})) != set(audited_processes)):
                 return False
+            if foreign_runner(report['processes'], processes, runners):
+                return False
             for name, audit in report['processes'].items():
                 invocation = audit.get('invocation', {})
-                if audit.get('runner') != processes[name].get('auditRunner') or audit.get('decision') != 'approve' or audit.get('snapshot') != audited or (invocation.get('exit') != 0):
+                if audit.get('decision') != 'approve' or audit.get('snapshot') != audited or (invocation.get('exit') != 0):
                     return False
                 for record in (audit, invocation):
                     path = record.get('log', '')
@@ -232,9 +236,10 @@ class Readiness:
             audits = report.get('processes', {})
             if set(audits) != set(self.pipeline.audit_processes):
                 raise Blocked(msg('runtime_a_mandatory_process_audit_is_missing'))
+            foreign = foreign_runner(audits, self.pipeline.processes)
+            if foreign:
+                raise Blocked(msg('runtime_process_audit_runner_differs_from_the_trusted_policy') + foreign)
             for name, audit in audits.items():
-                if audit.get('runner') != self.pipeline.processes.get(name, {}).get('auditRunner'):
-                    raise Blocked(msg('runtime_process_audit_runner_differs_from_the_trusted_policy') + name)
                 paths = (audit.get('log', ''), audit.get('invocation', {}).get('log', ''))
                 if any((not path or Path(path).name != path or (self.pipeline.work / path).resolve().parent != self.pipeline.work.resolve() for path in paths)):
                     raise Blocked(msg('runtime_process_audit_artifact_path_is_invalid'))

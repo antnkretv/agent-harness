@@ -674,6 +674,11 @@ def check_entries(methodology: dict, problems: list[str]) -> None:
                 problems.append(msg("pipeline_entry_stop", f"entries.{name}.until", stop))
         if entry.get("delegate"):
             check_target(entry["delegate"], f"entries.{name}.delegate", problems)
+        if "flags" not in entry:
+            try:
+                engine.audit_processes(pipeline, methodology["processes"], {rule["id"]: rule for rule in methodology["rules"]})
+            except Blocked as error:
+                problems.append(f"entries.{name}: {error}")
 
 
 def check_prompt_files(referenced: set[str], problems: list[str]) -> None:

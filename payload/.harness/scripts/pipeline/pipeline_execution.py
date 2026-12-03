@@ -36,7 +36,7 @@ class Pipeline:
         if args.command in ('audit', 'check-ready', 'ready') and not self.judged_steps():
             raise Blocked(msg('runtime_stage_needs_an_external_executor') + args.pipeline)
         if args.command in ('audit', 'check-ready', 'ready'):
-            self.audit_processes = self.supported_audit_processes()
+            self.audit_processes = engine.audit_processes(self.composition, self.processes)
         if not args.until:
             stops = engine.stops(args.pipeline)
             if not stops:
@@ -61,38 +61,8 @@ class Pipeline:
             self.state = self.journal.load()
         self.records = self.state["records"]
 
-    def judged_steps(self, steps: list | None = None) -> list[tuple[dict, dict]]:
-        return [(stage, step) for stage, step in engine.pairs(self.steps if steps is None else steps)
-                if any(fact.verdict for fact in pipeline_facts.facts(step))]
-
-    def supported_audit_processes(self, composition: list | None=None, processes: dict | None=None) -> tuple[str, ...]:
-        processes = self.processes if processes is None else processes
-        steps = engine.stage_list(composition, processes) if composition is not None else self.steps
-        audited = list(dict.fromkeys(stage['process'] for stage in steps if processes.get(stage['process'], {}).get('audit')))
-        judged = self.judged_steps(steps)
-        needs = set(judged[0][1].get('needs', [])) if len(judged) == 1 else set()
-        draft = next(((stage, step) for stage, step in engine.pairs(steps) if needs & set(step.get('done', []))), None)
-        ready = engine.readiness_step(steps)
-        if len(judged) != 1 or not audited or not draft:
-            raise Blocked(msg('runtime_unsupported_audit_composition'))
-        gates = {rule['gate'] for rule in process_config.rules_by_id().values() if str(rule.get('gate', '')).endswith('.py')}
-        for name in [*audited, draft[0]['process']]:
-            definition = processes.get(name, {})
-            if not definition.get('steps'):
-                raise Blocked(msg('runtime_missing_process_definition') + name)
-            for step in definition['steps']:
-                command = step.get('command') or []
-                script = step['executor'] == 'script' and bool(command)
-                if (step['executor'] != 'agent' and not script or any(gate not in gates for gate, _ in process_config.gate_paths(step))
-                        or script and (command[:1] != ['python3'] or len(command) < 2 or command[1] not in gates)):
-                    raise Blocked(msg('runtime_unsupported_audit_composition') + ': ' + name + '/' + step['id'])
-        if len(processes[draft[0]['process']]['steps']) != 1:
-            raise Blocked(msg('runtime_unsupported_audit_composition') + ': ' + draft[0]['process'])
-        first = ready and processes[ready[0]['process']]['steps'][0] is ready[1]
-        if not ready or not first or ready[1].get('gates') or ready[1]['executor'] != 'agent':
-            raise Blocked(msg('runtime_unsupported_audit_composition') + ': ' + (engine.key(*ready) if ready else '-'))
-        self.readiness.require_readers(ready[1])
-        return tuple(audited)
+    def judged_steps(self) -> list[tuple[dict, dict]]:
+        return engine.judged(self.steps)
 
     def task_context(self) -> str:
         if self.args.command not in ('audit', 'check-ready', 'ready') or not self.args.change:
@@ -193,8 +163,7 @@ class Pipeline:
         return {'argv': argv, 'exit': result.returncode, 'log': str(path), 'sha256': file_hash(path)}
 
     def agent(self, definition: dict, step: dict, key: str, audit: bool) -> dict:
-        field = 'auditRunner' if audit else 'runner'
-        reference = definition.get(field) or methodology(field)
+        reference = process_config.runner_of(definition, 'auditRunner' if audit else 'runner')
         if not process_config.effort(reference):
             raise Blocked(msg('runtime_missing_agent_runner') + str(reference))
         selected = process_config.selected_runner(str(reference))

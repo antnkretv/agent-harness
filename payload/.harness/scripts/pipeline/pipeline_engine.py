@@ -3,9 +3,12 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 
 from ci_common import msg, processes
-from manifest import methodology
+from manifest import methodology, rules_by_id
+import pipeline_facts
 from pipeline_state import Blocked
 import text_templates
+
+READERS = ("reviews", "threads", "checks")
 
 
 def entries() -> dict[str, dict]:
@@ -130,3 +133,45 @@ def transition(pipeline: str, state: str = "changes") -> dict:
 
 def readiness_step(found: list[dict]) -> tuple[dict, dict] | None:
     return next(((stage, step) for stage, step in pairs(found) if step.get("readiness")), None)
+
+
+def judged(found: list[dict]) -> list[tuple[dict, dict]]:
+    return [(stage, step) for stage, step in pairs(found) if any(fact.verdict for fact in pipeline_facts.facts(step))]
+
+
+def require_readers(ready: dict, reviewed: bool) -> None:
+    required = set(READERS) if reviewed else {"checks"}
+    mismatch = {item["reader"] for item in ready.get("readiness", [])} ^ required
+    if mismatch:
+        raise Blocked(msg("runtime_unsupported_audit_composition") + ": " + ", ".join(sorted(map(str, mismatch))))
+
+
+def audit_processes(composition: list[str], processes: dict, rules: dict | None = None) -> tuple[str, ...]:
+    rules = rules_by_id() if rules is None else rules
+    found = stage_list(composition, processes)
+    audited = list(dict.fromkeys(stage["process"] for stage in found if processes.get(stage["process"], {}).get("audit")))
+    verdicts = judged(found)
+    needs = set(verdicts[0][1].get("needs", [])) if len(verdicts) == 1 else set()
+    draft = next(((stage, step) for stage, step in pairs(found) if needs & set(step.get("done", []))), None)
+    ready = readiness_step(found)
+    if len(verdicts) != 1 or not audited or not draft:
+        raise Blocked(msg("runtime_unsupported_audit_composition"))
+    gates = {rule["gate"] for rule in rules.values() if str(rule.get("gate", "")).endswith(".py")}
+    for name in [*audited, draft[0]["process"]]:
+        definition = processes.get(name, {})
+        if not definition.get("steps"):
+            raise Blocked(msg("runtime_missing_process_definition") + name)
+        for step in definition["steps"]:
+            command = step.get("command") or []
+            script = step["executor"] == "script" and bool(command)
+            named = [rules[gate]["gate"] for gate in step.get("gates", []) if rules.get(gate, {}).get("gate")]
+            if (step["executor"] != "agent" and not script or any(gate not in gates for gate in named)
+                    or script and (command[:1] != ["python3"] or len(command) < 2 or command[1] not in gates)):
+                raise Blocked(msg("runtime_unsupported_audit_composition") + ": " + name + "/" + step["id"])
+    if len(processes[draft[0]["process"]]["steps"]) != 1:
+        raise Blocked(msg("runtime_unsupported_audit_composition") + ": " + draft[0]["process"])
+    first = ready and processes[ready[0]["process"]]["steps"][0] is ready[1]
+    if not ready or not first or ready[1].get("gates") or ready[1]["executor"] != "agent":
+        raise Blocked(msg("runtime_unsupported_audit_composition") + ": " + (key(*ready) if ready else "-"))
+    require_readers(ready[1], True)
+    return tuple(audited)
