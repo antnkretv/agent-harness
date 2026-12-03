@@ -680,12 +680,6 @@ class GitLabForge(forge.Forge):
         found = self._merge_request(number)
         return self._as_change(found) if found is not None else None
 
-    def historical_heads(self, pull: forge.Change, before: int) -> list[str]:
-        if pull.cross_repo:
-            return []
-        return sorted({forge.observed_head(item.get("head_commit_sha"), item.get("created_at"), before)
-                       for item in self._pages(f"merge_requests/{pull.number}/versions")} - {""})
-
     def change_files(self, number: int) -> list[str] | None:
         try:
             found = self._merge_request(number)

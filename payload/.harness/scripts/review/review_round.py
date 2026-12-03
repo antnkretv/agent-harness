@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import GIT_LOW_SPEED, ROOT, bash, agent_run_command, forge, get, linked, msg, place_trusted, placed_digest, tracker
+from ci_common import GIT_LOW_SPEED, ROOT, bash, agent_run_command, forge, get, harness_file, linked, msg, place_trusted, placed_digest, tracker
 
 PIPELINE = "methodology.json"
 
@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 PLAN_VERSION = 2
 
-PROVISIONING = os.path.join(ROOT, ".harness", "kit", "provisioning", "scripts")
+PROVISIONING = harness_file("provisioning/scripts")
 
 TRIES = 3
 

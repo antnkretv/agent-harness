@@ -9,7 +9,7 @@
     ./payload/.harness/hooks/python.cmd ah.py apply --target <repo> [--archive <архив этой сборки>]  # слой и ответы по манифесту, без вопросов
     ./payload/.harness/hooks/python.cmd ah.py apply --target <repo> --stage-gates  # и новые красные гейты - в rules.disabled
     ./payload/.harness/hooks/python.cmd ah.py install --target <repo>   # файлы комплекта версии из lock.json; обычно через .harness/ah.py
-    python3 .harness/ah.py upgrade [--version <версия> | --new-archive <архив>]  # новая версия: ветка, apply, lock, PR
+    python3 .harness/ah.py upgrade [--version <версия> | --new-archive <архив>]  # новая версия в текущей ветке: apply и lock
     ./payload/.harness/hooks/python.cmd ah.py verify --target <repo>    # приемка: параметры, реестр, гейты, пробы
     ./payload/.harness/hooks/python.cmd ah.py status --target <repo>    # файлы комплекта, которые apply перезапишет
     ./payload/.harness/hooks/python.cmd ah.py doctor --target <repo>    # зависимости комплекта против машины
@@ -38,12 +38,13 @@ def parser() -> argparse.ArgumentParser:
     initialized.set_defaults(handler=init)
     changed = commands.add_parser("change", help="сменить настройки: все вопросы с прежними ответами, затем apply")
     changed.set_defaults(handler=change)
-    upgraded = commands.add_parser("upgrade", help="новая версия комплекта: ветка задачи, apply новой версией, lock и PR")
+    for command in (initialized, changed):
+        command.add_argument("--answer", action="append", default=[], metavar="KEY=VALUE",
+                             help="ответ владельца на вопрос настройки без терминала, повторяемый")
+    upgraded = commands.add_parser("upgrade", help="новая версия комплекта в текущей ветке: apply новой версией и lock, без ветки, коммита и PR")
     chosen = upgraded.add_mutually_exclusive_group()
     chosen.add_argument("--version", help="версия выпуска; без нее - последний выпуск")
     chosen.add_argument("--new-archive", help="архив новой версии вместо скачивания выпуска; --archive забирает загрузчик")
-    upgraded.add_argument("--base", help="база ветки и PR; без нее - git.baseBranch манифеста")
-    upgraded.add_argument("--no-pr", action="store_true", help="обновить рабочую копию на месте, без ветки и PR")
     upgraded.set_defaults(handler=upgrade)
     packed = commands.add_parser("pack", help="архив комплекта под решения манифеста или config.json")
     packed.add_argument("--config", required=True, help="манифест проекта или config.json с решениями")

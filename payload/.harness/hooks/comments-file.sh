@@ -10,8 +10,7 @@ PARSE=$?
 [ "$PARSE" -eq 0 ] || hook_skip @hook_input_unparsed "$PARSE"
 [ -n "$FILE" ] || hook_skip @hook_no_file_path
 
-ROOT="$(hook_root)"
-[ -n "$ROOT" ] || hook_skip @hook_no_root
+ROOT="$AGENT_PROJECT_DIR"
 
 GATE="$ROOT/.harness/kit/scripts/check/check-comments.py"
 [ -f "$GATE" ] || hook_skip @hook_no_gate "$GATE"

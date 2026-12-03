@@ -5,7 +5,7 @@ msg_file="$1"
 
 root="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
 
-# shellcheck source=../.harness/scripts/ci-common.sh
+# shellcheck source=../../.harness/scripts/ci-common.sh
 . "$root/.harness/kit/scripts/ci-common.sh"
 
 harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --message "$msg_file" || exit 1
@@ -36,11 +36,10 @@ issue, pr, branch = sys.argv[2:5]
 issue = issue or tracker.branch_issue(branch) or ""
 print(tracker.issue_url(issue) if issue else "")
 print(forge.change_url(pr) if pr else "")
-print(forge.name)
 print(authorship.session_agent())
 PY
 )"
-{ read -r issue_url; read -r pr_url; read -r forge; read -r agent; } <<EOF
+{ read -r issue_url; read -r pr_url; read -r agent; } <<EOF
 $trailers
 EOF
 
@@ -57,7 +56,7 @@ fi
 if [ -n "$pr_url" ]; then
   git interpret-trailers --in-place --if-exists doNothing \
     --trailer "PR: $pr_url" "$msg_file"
-elif [ -z "$pr" ] && [ -z "$merge" ] && [ -n "$forge" ]; then
+elif [ -z "$pr" ] && [ -z "$merge" ]; then
   warn @commit_no_pr "$branch" "$branch" "$cfg_prefix"
 fi
 

@@ -3,12 +3,6 @@
 # shellcheck source=messages.sh
 . "$(dirname "${BASH_SOURCE[0]}")/messages.sh"
 
-hook_root() {
-  local root="${AGENT_PROJECT_DIR:-${CLAUDE_PROJECT_DIR:-}}"
-  [ -n "$root" ] || root="$(harness_project_root)"
-  printf '%s' "$root"
-}
-
 hook_input_file() {
   harness_python -c "
 import json, sys

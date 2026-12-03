@@ -22,7 +22,7 @@ jobs:
           filter: blob:none
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: Resolve tracker token
         id: slots

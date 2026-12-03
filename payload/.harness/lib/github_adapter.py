@@ -11,7 +11,6 @@ import subprocess
 import sys
 import urllib.parse
 from collections.abc import Sequence
-from datetime import datetime, timezone
 
 import forge
 import rest
@@ -440,19 +439,6 @@ class GitHubForge(forge.Forge):
             if error.status == 404:
                 return None
             raise
-
-    def historical_heads(self, pull: forge.Change, before: int) -> list[str]:
-        if pull.cross_repo:
-            return []
-        heads = {forge.observed_head(item.get("commit_id"), item.get("submitted_at"), before)
-                 for item in self._items("pulls", str(pull.number), "reviews")}
-        params = {"branch": pull.head, "created": "<" + datetime.fromtimestamp(before, timezone.utc).strftime(rest.STAMP)}
-        for run in self._items("actions", "runs", key="workflow_runs", params=params):
-            if (run.get("head_branch") == pull.head
-                    and same_repo((run.get("repository") or {}).get("full_name", ""), self.repo())
-                    and same_repo((run.get("head_repository") or {}).get("full_name", ""), self.repo())):
-                heads.add(forge.observed_head(run.get("head_sha"), run.get("created_at"), before))
-        return sorted(heads - {""})
 
     def review_input_change(self, run: str) -> forge.Change | None:
         if not run.isdecimal() or os.environ.get("GITHUB_EVENT_NAME") != "workflow_run":

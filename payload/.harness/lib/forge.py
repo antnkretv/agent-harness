@@ -9,7 +9,6 @@ import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime
 from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,16 +22,6 @@ from rest import emit  # noqa: E402
 LOG_LINES = 400
 CLOSE_NOTE = "comment/close-note"
 MENTION = re.compile(r"@(?:claude|codex|cursor)\b")
-
-
-def observed_head(sha: str, created: str, before: int) -> str:
-    if not isinstance(sha, str) or re.fullmatch(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?", sha) is None:
-        return ""
-    try:
-        stamp = datetime.fromisoformat(created.replace("Z", "+00:00"))
-        return sha.lower() if stamp.tzinfo is not None and stamp.timestamp() < before else ""
-    except (AttributeError, ValueError, OverflowError, OSError):
-        return ""
 
 
 class ForgeError(RuntimeError):
@@ -194,7 +183,7 @@ class Forge:
     token_names: tuple[str, ...] = ()
 
     def missing(self) -> str:
-        return msg("forge_off")
+        return ""
 
     def _refuse(self):
         raise ForgeUnavailable(self.missing() or msg("forge_unsupported", self.name))
@@ -356,9 +345,6 @@ class Forge:
     def change(self, number: int) -> Change | None:
         self._refuse()
 
-    def historical_heads(self, pull: Change, before: int) -> list[str]:
-        return []
-
     def change_files(self, number: int) -> list[str] | None:
         self._refuse()
 
@@ -483,7 +469,10 @@ def declared_labels(node) -> set[str]:
 
 @functools.lru_cache(maxsize=None)
 def active() -> Forge:
-    return adapter("forge") or Forge()
+    found = adapter("forge")
+    if found is None:
+        sys.exit(msg("forge_unset"))
+    return found
 
 
 def remember_change(branch: str, change: int, issue: str = "") -> None:
@@ -533,7 +522,7 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("number", type=int)
         return command
 
-    commands.add_parser("comment-tool", help="инструмент агента для реплики в обсуждении; пусто - модуля нет")
+    commands.add_parser("comment-tool", help="инструмент агента для реплики в обсуждении")
     env = commands.add_parser("export-env", help="переменные окружения следующих шагов CI")
     env.add_argument("pairs", nargs="+", metavar="NAME=VALUE")
     path = commands.add_parser("add-path", help="каталоги PATH следующих шагов CI")
@@ -648,17 +637,17 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
 def main() -> int:
     root = parser()
     args = root.parse_args()
-    adapter = active()
-    if args.command in ("comment-tool", "annotation"):
-        if args.command == "comment-tool":
-            found = adapter.tools.prefix + adapter.tools.comments[0] if adapter.tools and adapter.tools.comments else ""
-        else:
-            found = adapter.annotation(args.level, args.text)
-        if not found:
-            return 1
-        print(found)
-        return 0
     try:
+        adapter = active()
+        if args.command in ("comment-tool", "annotation"):
+            if args.command == "comment-tool":
+                found = adapter.tools.prefix + adapter.tools.comments[0] if adapter.tools and adapter.tools.comments else ""
+            else:
+                found = adapter.annotation(args.level, args.text)
+            if not found:
+                return 1
+            print(found)
+            return 0
         return run(adapter, args, root)
     except ForgeError as error:
         print(error, file=sys.stderr)

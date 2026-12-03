@@ -57,7 +57,7 @@ def policy_file(path: str) -> bool:
     name = Path(path).name
     return path in app_configs() or name in {".editorconfig", "tsconfig.base.json"} or name.endswith(".globalconfig") or (
         name.startswith(("eslint", "tsconfig")) and name.endswith((".js", ".mjs", ".json"))) or (
-        path.startswith((".config/", ".harness/kit/scripts/", ".github/workflows/", ".harness/kit/githooks/", ".harness/"))) or (
+        path.startswith((".config/", ".github/workflows/", ".harness/"))) or (
         path.endswith((".props", ".targets", ".csproj", ".ruleset", ".runsettings")))
 
 
@@ -150,7 +150,7 @@ def main() -> int:
     diffed = {*ci_common.with_kit(run_strict("git", "diff", "--name-only", args.base, unread=msg("gate_tree_unread")).splitlines(),
                                   args.base), *untracked}
     sources = []
-    files = ci_common.lock_files()
+    files = ci_common.shell_files()
     installing = first_install(args.base)
     node = "node" in tool_pins.stacks()
     for path in sorted(set(paths)):

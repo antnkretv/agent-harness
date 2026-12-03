@@ -56,7 +56,7 @@ GLOBAL_JSON=""
 PINNED=""
 SOLUTION_DIR="${REPO:-$PWD}"
 HARNESS_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-if pin="$(bash "$HARNESS_HOME/hooks/python.cmd" "$HARNESS_HOME/lib/dotnet_sdk.py" --folder "$SOLUTION_DIR" \
+if pin="$(harness_python "$HARNESS_HOME/lib/dotnet_sdk.py" --folder "$SOLUTION_DIR" \
     "$(git -C "$SOLUTION_DIR" rev-parse --show-toplevel 2>/dev/null || pwd)")"; then
   GLOBAL_JSON="$(printf '%s\n' "$pin" | sed -n 's/^file=//p')"
   PINNED="$(printf '%s\n' "$pin" | sed -n 's/^version=//p')"

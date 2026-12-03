@@ -7,10 +7,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, forge, module_paths, msg, release_branches, secrets, setting  # noqa: E402
+from ci_common import forge, harness_file, module_paths, msg, release_branches, secrets, setting  # noqa: E402
 from manifest import secrets_use  # noqa: E402
 
-METHODOLOGY = os.path.join(ROOT, ".harness", "kit", "methodology.json")
+METHODOLOGY = harness_file("methodology.json")
 EVENT_READERS = {"review", "issue-agent"}
 
 

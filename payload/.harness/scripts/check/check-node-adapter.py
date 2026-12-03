@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, app_prefix, generated_path, get_records, msg, setting, tracked  # noqa: E402
+from ci_common import ROOT, app_prefix, generated_path, get_records, harness_file, msg, setting, tracked  # noqa: E402
 from manifest import waived  # noqa: E402
 
 CONFIGS = ("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts")
@@ -66,7 +66,7 @@ def rule_modules(config: str) -> list[str]:
 
 def adapter_config(folder: str, config: str, sources: list[str], modules: list[str]) -> tuple[dict | None, str]:
     app = os.path.join(ROOT, folder)
-    done = subprocess.run(["node", os.path.join(ROOT, ".harness", "kit", "scripts", "check", "eslint-adapter.mjs"), ROOT, app, config],
+    done = subprocess.run(["node", harness_file("scripts/check/eslint-adapter.mjs"), ROOT, app, config],
                           input=json.dumps({"sources": sources, "modules": modules}), cwd=app, capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
         return None, (done.stderr or done.stdout).strip()[-400:]

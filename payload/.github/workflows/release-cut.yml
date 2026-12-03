@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: Resolve release token
         id: token

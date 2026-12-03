@@ -2,27 +2,86 @@
 from __future__ import annotations
 
 import json
+import re
+import shlex
 from pathlib import Path
 import sys
 
-sys.path[:0] = [str(Path(__file__).parents[1] / "lib")]
+KIT = Path(__file__).parents[1]
+sys.path[:0] = [str(KIT / "lib")]
 from manifest import root as project_root  # noqa: E402
 ROOT = Path(project_root())
 import agent_hook
 from platform_messages import msg
 
 
-def declared() -> list[str]:
-    sys.path[:0] = [str(Path(__file__).parents[1] / "scripts")]
+PREFIXES = {"if", "then", "else", "elif", "do", "while", "until", "{", "!", "time", "nohup", "exec", "env", "command"}
+ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
+DELIMITER = re.compile(r"[A-Za-z_][\w.-]*")
+
+
+def scripts() -> None:
+    if str(KIT / "scripts") not in sys.path:
+        sys.path[:0] = [str(KIT / "scripts")]
     import script_paths  # noqa: F401
+
+
+def declared() -> list[str]:
+    scripts()
     from manifest import get_records
     from permission_policy import declared_denies
     return declared_denies(get_records("policies.permissions.deny", [], file="methodology.json"))
 
 
+def heredoc_end(row: str) -> str | None:
+    lexer = shlex.shlex(row, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        words = list(lexer)
+    except ValueError:
+        return None
+    for index, word in enumerate(words[:-1]):
+        if word == "<<":
+            rest = words[index + 1:]
+            end = rest[1] if rest[0] == "-" and len(rest) > 1 else rest[0].removeprefix("-")
+            if DELIMITER.fullmatch(end):
+                return end
+    return None
+
+
+def unheredoc(script: str) -> str:
+    kept, end = [], None
+    for row in script.splitlines():
+        if end is not None:
+            if row.strip() == end:
+                end = None
+            continue
+        kept.append(row)
+        end = heredoc_end(row)
+    return "\n".join(kept)
+
+
+def segments(command: str) -> list[str]:
+    scripts()
+    from session_log import SHELL_WRAPPERS, shell_command, shell_segments
+    script, _ = shell_command(command, False)
+    found = []
+    for words in shell_segments(unheredoc(script)):
+        while words and (words[0] in PREFIXES or ASSIGNMENT.match(words[0])):
+            words = words[1:]
+        if len(words) >= 3 and Path(words[0]).name.lower() in SHELL_WRAPPERS and words[1] in ("-c", "-lc"):
+            found += segments(words[2])
+        elif words:
+            found.append(" ".join(words))
+    return found
+
+
+def commands(inputs: dict) -> list:
+    return [inputs, *({**inputs, "command": line} for line in segments(inputs["command"]))]
+
+
 def merge_refusal(payload: dict, name: str, inputs: dict) -> str:
-    sys.path[:0] = [str(Path(__file__).parents[1] / "scripts")]
-    import script_paths  # noqa: F401
+    scripts()
     import merge_policy
     return merge_policy.refusal(name, inputs, Path(str(payload.get("cwd") or ROOT)), name in agent_hook.SHELLS)
 
@@ -42,7 +101,8 @@ def main() -> int:
             raise ValueError(msg("perms_tool_input_invalid"))
         if name in agent_hook.SHELLS and not isinstance(inputs.get("command"), str):
             raise ValueError(msg("perms_shell_missing"))
-        entry = agent_hook.refused(entries, name, inputs)
+        given = commands(inputs) if name in agent_hook.SHELLS else [inputs]
+        entry = next(filter(None, (agent_hook.refused(entries, name, each) for each in given)), "")
         reason = msg("perms_required_deny", entry) if entry else merge_refusal(payload, name, inputs)
     except Exception as error:
         reason = str(error) or type(error).__name__

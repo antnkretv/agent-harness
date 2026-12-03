@@ -41,15 +41,18 @@ class Refusal(Exception):
     pass
 
 
-LOCK = ".harness/state/lock.json"
+LOCK = ".harness/project/lock.json"
 LOADER = ".harness/ah.py"
-INSTALLED_CATALOG = ".harness/state/modules.json"
+INSTALLED_CATALOG = ".harness/kit/state/modules.json"
+INSTALLED_ABSENT = ".harness/kit/state/absent.json"
+INSTALLED_FILES = ".harness/kit/state/files.json"
 
 
 INSTALLER = '"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py"'
 GLOSSARY_RULE_TOOL = ".harness/scripts/check/vale-lint.py"
 CATALOG = "modules.json"
-KIT_DOCUMENTS = ("README.md", "PARAMETERS.md")
+MANIFEST_DEFAULTS = ".harness/lib/manifest_defaults.py"
+KIT_DOCUMENTS = ("PARAMETERS.md", "INSTALL.md")
 PROJECT = ".harness/project/manifest.json"
 METHODOLOGY = ".harness/methodology.json"
 AREA_MAP = ".harness/project/area-map.json"
@@ -231,7 +234,7 @@ def prune(root: Path, path: Path) -> None:
         folder.rmdir()
 
 
-def manifest_rewritten(root: Path, edit, by: str) -> None:
+def manifest_rewritten(root: Path, edit) -> None:
     from .documents import json_indent, json_text
 
     manifest = root / PROJECT
@@ -239,39 +242,24 @@ def manifest_rewritten(root: Path, edit, by: str) -> None:
         return
     raw = manifest.read_bytes()
     project = json.loads(raw)
-    answered = edit(project)
-    if answered is None:
+    if edit(project) is None:
         return
-    text = json_text(project, json_indent(raw))
-    manifest.write_text(text, encoding="utf-8", newline="\n")
-    answers = root / ANSWERS
-    if answers.is_file():
-        from .configure import read_answers, write_answers
-
-        state = read_answers(root)
-        entries, keys = state.setdefault("answers", {}), set(state.get("manifestKeys", []))
-        for key, value in answered.items():
-            entries[key] = {"value": value, "by": by}
-            keys.add(key)
-        state["manifestKeys"] = sorted(keys)
-        if state.get("manifest") == sha256(raw):
-            state["manifest"] = sha256(text.encode("utf-8"))
-        write_answers(root, state)
+    manifest.write_text(json_text(project, json_indent(raw)), encoding="utf-8", newline="\n")
 
 
 def read_lock(root: Path) -> dict:
     path = root / LOCK
-    if not path.exists():
-        return {"files": {}}
-    return load_json(path, msg("lock_broken", path))
+    lock = load_json(path, msg("lock_broken", path)) if path.exists() else {}
+    try:
+        found = json.loads((root / INSTALLED_FILES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        found = {}
+    lock["files"] = found if isinstance(found, dict) else {}
+    return lock
 
 
-ANSWERS = ".harness/project/answers.json"
 CONFIG = "config.json"
-INSTALL = "INSTALL.md"
-GUIDES = (INSTALL,)
 SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
-GUIDE_TEMPLATES = "templates"
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
@@ -287,13 +275,13 @@ def app_roles() -> tuple[str, ...]:
     return layer_manifest()["APP_ROLES"]
 
 
-DOCS = {"index": "docs/README.md", "instructionRoots": [""],
-        "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/",
-                                ".harness/hooks/", ".harness/kit/"],
-        "liveDocPrefixes": ["docs/features/"], "typedPrefixes": ["docs/"],
-        "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
-        "historicalPrefixes": [], "generatedPrefixes": [], "comments": {}, "checks": []}
-DOCS_KEYS = ("generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes")
+@functools.cache
+def load_catalog_file() -> dict:
+    return json.loads((HERE / CATALOG).read_text(encoding="utf-8"))
+
+
+DOCS = load_catalog_file()["docs"]["defaults"]
+DOCS_KEYS = tuple(load_catalog_file()["docs"]["paths"])
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:
@@ -304,6 +292,6 @@ def runtime_files(root: Path) -> tuple[str, ...]:
 
 
 _KIT_PATHS = kit_paths()
-KIT_LINK, KIT_PLACES, GITHOOKS = _KIT_PATHS.KIT_LINK, _KIT_PATHS.KIT_PLACES, _KIT_PATHS.GITHOOKS
+KIT_LINK, GITHOOKS = _KIT_PATHS.KIT_LINK, _KIT_PATHS.GITHOOKS
 kit_place, kit_path, link_of = _KIT_PATHS.kit_place, _KIT_PATHS.kit_path, _KIT_PATHS.link_of
 visible_path, source_of = _KIT_PATHS.visible_path, _KIT_PATHS.source_of

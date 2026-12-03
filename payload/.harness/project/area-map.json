@@ -93,7 +93,7 @@
         ".harness/kit/review/",
         ".harness/kit/README.md",
         ".harness/kit/methodology.json",
-        ".harness/state/"
+        ".harness/project/lock.json"
       ],
       "consumers": [
         "docs",

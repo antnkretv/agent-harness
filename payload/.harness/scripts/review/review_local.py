@@ -47,8 +47,8 @@ DROP = re.compile("[\u2700-\u27BF\U0001F300-\U0001FAFF\u2600-\u26FF\uFE0F\u200B-
 
 
 def base_reader(base: str):
-    path = os.path.join(base, SCRIPT_TREE.split("/", 1)[0], "lib", "manifest.py") if os.path.isdir(os.path.join(base, SCRIPT_TREE)) \
-        else os.path.join(base, SCRIPTS, "..", "lib", "manifest.py")
+    scripts = os.path.join(base, SCRIPT_TREE) if os.path.isdir(os.path.join(base, SCRIPT_TREE)) else SCRIPTS
+    path = os.path.normpath(os.path.join(scripts, "..", "lib", "manifest.py"))
     spec = importlib.util.spec_from_file_location("manifest_base", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(msg("local_no_base_reader", path))

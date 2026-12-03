@@ -28,7 +28,7 @@ from .catalog import (
     waived,
     wanted,
 )
-from .documents import json_indent, json_text, markers, merge_json
+from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json
 from .resources import (
     PROJECT_BLOCK,
     AREA_MAP,
@@ -36,6 +36,8 @@ from .resources import (
     ENTRY,
     HASH_MARKERS,
     CATALOG,
+    INSTALLED_ABSENT,
+    INSTALLED_FILES,
     INSTALLED_CATALOG,
     Item,
     LEFTOVER,
@@ -43,9 +45,9 @@ from .resources import (
     METHODOLOGY,
     PLACEHOLDER,
     Refusal,
-    docs_url,
     kit_path,
     kit_root,
+    sha256,
     source_of,
     visible_path,
     layer_manifest,
@@ -87,16 +89,13 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
     apps = [app for app in project.get("apps", []) if isinstance(app, dict)]
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
              f"{markdown_cell(app.get('skill') or '-')} | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
-    profiles = [f"| `{app['path'].rstrip('/')}/` | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
     entries = [f"| `{app['path'].rstrip('/')}/` | `{markdown_cell(app.get('check', ''))}` | {entry_cell(app)} |" for app in apps]
     links = ["[{0}](../{0})".format(app["doc"]) if app.get("doc") else "-" for app in apps]
     rows = [f"| `{app['path'].rstrip('/')}/` | {app.get('stack', '-')} | {link} | "
             f"`{markdown_cell(app.get('check', ''))}` |" for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
-        "harness.docs": docs_url(kit),
         "harness.areasTable": "\n".join(areas),
-        "harness.profileRows": "\n".join(profiles),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
         "harness.installDate": datetime.date.today().isoformat(),
@@ -264,7 +263,7 @@ def absent_paths(kit: dict, paths: frozenset[str], catalog: dict) -> set[str]:
 
 
 def removed_seeds(kit: dict, lock: dict, root: Path) -> set[str]:
-    return {path for path, entry in lock.get("files", {}).items()
+    return {path for path, entry in lock["files"].items()
             if entry.get("role") == "seed" and path.endswith(".md") and path in kit["files"] and not (root / path).exists()}
 
 
@@ -281,7 +280,7 @@ def payload_scripts(kit_dir: Path):
 def absent_only(kit_dir: Path, kit: dict, paths: frozenset[str], read) -> set[str]:
     present, absent = set(), set()
     for path, meta in kit["files"].items():
-        found = read(visible_path(path), lambda: shipped_bytes(kit_dir, path, meta).decode("utf-8", errors="replace"))
+        found = read(visible_path(path), lambda: shipped_bytes(kit_dir, kit, path, meta).decode("utf-8", errors="replace"))
         (present if wanted(meta, paths) else absent).update(found)
     return absent - present
 
@@ -325,6 +324,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     paths = enabled(project)
     extra = computed(kit, project)
     absent = absent_paths(kit, paths, catalog)
+    unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
     absent |= removed_seeds(kit, lock, root)
     servers = agent_servers(kit, project, paths)
@@ -332,7 +332,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     for path, meta in sorted(kit["files"].items()):
         if not wanted(meta, paths):
             continue
-        data = shipped_bytes(kit_dir, path, meta)
+        data = shipped_bytes(kit_dir, kit, path, meta)
         executable = bool(meta.get("executable"))
         if meta.get("render"):
             text = render(data.decode("utf-8"), project, extra, path).rstrip("\r\n")
@@ -358,30 +358,33 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         destination = installed_path(path, meta, paths, catalog)
         items.append(Item(destination, meta.get("role", "managed"), owner(meta), data, executable,
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
-    items.append(Item(INSTALLED_CATALOG, "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
+    items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
+    items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
     solution = setting(project, "backend/dotnet", "solution")
     if solution:
         items.append(dotnet_wiring(root, posixpath.dirname(solution)))
-    compile_agent_permissions(kit_dir, project, items)
+    items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
     return items
 
 
-def compile_agent_permissions(kit_dir: Path, project: dict, items: list[Item]) -> None:
-    scripts = kit_dir / "payload" / ".harness" / "scripts"
-    runpy.run_path(str(scripts / "script_paths.py"))
-    from agent_permissions import CLIENT_PATHS, compile_configs
-
-    planned = {item.path: item for item in items}
-    policy = json.loads(planned[METHODOLOGY].content)["policies"]["permissions"]
-    clients = list(modules_of(project)["agents"]["extensions"])
-    native_paths = [*CLIENT_PATHS.values(), ".cursor/hooks.json"]
-    configs = {path: planned[path].content.decode("utf-8") for path in native_paths if path in planned}
-    try:
-        compiled = compile_configs(policy, clients, configs)
-    except (ValueError, RuntimeError) as error:
-        raise Refusal(str(error)) from error
-    for path, text in compiled.items():
-        planned[path].content = text.encode("utf-8")
+def shell_state(items: list[Item]) -> dict:
+    state = {}
+    for item in items:
+        if item.place != "shell":
+            continue
+        entry = {"role": item.role, "module": item.module}
+        if item.role == "managed":
+            entry["sha256"] = sha256(item.content)
+        elif item.role == "json":
+            entry["lists"] = kit_lists(json.loads(item.content))
+        elif item.role == "block":
+            text = item.content.decode("utf-8")
+            span = block_of(text, *markers(item.path, item.block))
+            entry.update(block=item.block, sha256=sha256(text[span[0]:span[1]].encode("utf-8")) if span else "")
+        if item.extend:
+            entry["extend"] = item.extend
+        state[item.path] = entry
+    return dict(sorted(state.items()))
 
 
 DOTNET_TARGETS = "Directory.Build.targets"

@@ -6,7 +6,7 @@ workflow:
   stage: test
   image: $HARNESS_CI_IMAGE
   before_script:
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+    - python3 .harness/ah.py install
   tags: {{harness.runner.review}}
   variables:
     AGENT_PROVIDER: '{{harness.extension.ci-agent}}'

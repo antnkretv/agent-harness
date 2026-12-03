@@ -13,7 +13,7 @@ from .source import tree_files
 TOOL_COMMENT = re.compile(r"(?:harness|project):(?:begin|end)\b|^(?:-\*-|pragma|ruff:|fmt:|isort:|mypy:|pyright:|requires\s|"
                           r"yaml-language-server:)", re.IGNORECASE)
 LINE_COMMENT = {("#", ";"): (".ini", ".editorconfig"),
-                ("#",): (".env", ".gitattributes", ".gitignore", ".dockerignore", ".rules"),
+                ("#",): (".env", ".gitattributes", ".gitignore", ".dockerignore"),
                 ("<!--",): (".props", ".targets", ".csproj")}
 
 

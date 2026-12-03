@@ -37,7 +37,7 @@ READ_PATHS = {
 
 FIELDS = {"stand", "title", "allow_write", "access", "telemetry", "docker_network", "host", "workloads",
           "repository", "state", "public_url", "listen", "allowed_hosts", "allowed_origins", "oauth",
-          "static_tokens_env", "_"}
+          "static_tokens_env"}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

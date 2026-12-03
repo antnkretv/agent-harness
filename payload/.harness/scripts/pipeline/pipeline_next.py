@@ -43,7 +43,6 @@ WAITS = ("review-wait", "gates-wait", "gates-missing", "release-wait")
 RELEASE_START_MINUTES = 180
 BACKGROUND_HOURS = 2
 PIPELINE_COMMANDS = ("pipeline-run.py", "review-local.py")
-DELEGATED_DOC = ".agents/skills/ah-issue-dev/delegated-task.md"
 NOTIFIED = re.compile(r"<tool-use-id>([^<\\]+)</tool-use-id>")
 
 
@@ -196,6 +195,10 @@ def develop_doc() -> str:
     return get_record("processes.develop", {}, file="methodology.json").get("doc", "")
 
 
+def pipeline_skill(release: bool) -> str:
+    return RELEASE_SKILL if release else Path(develop_doc()).parent.name
+
+
 def launches(words: list[str]) -> bool:
     while words and (re.fullmatch(r"\w+=.*", words[0]) or re.search(r"(^|[/\\])(python[\d.]*|python\.cmd|py)$", words[0])
                      or words[0].startswith("-") and words[0] != "-"):
@@ -338,7 +341,7 @@ def enter(root: Path, state: dict) -> dict:
             raise RuntimeError(msg("gate_release_module"))
         if known and bool(known.get("release")) != bool(heard.get("release")):
             leave = (RELEASE_NEXT if known.get("release") else NEXT).format(state["session"]) + " --leave"
-            raise RuntimeError(msg("gate_entry_pipeline", RELEASE_SKILL if heard.get("release") else Path(develop_doc()).parent.name, leave))
+            raise RuntimeError(msg("gate_entry_pipeline", pipeline_skill(bool(heard.get("release"))), leave))
         entry = {**known, **heard}
         pin(root, state, heard=heard)
         if entry != known:
@@ -725,9 +728,10 @@ class Flow:
             return self.by_actor(step)
         import post_approval
 
+        policy = post_approval.policy()
         values = self.values(step, ChangeNumber=self.pull.number, CheckName=check_context(),
-                             CheckUrl=getattr(check, "url", ""),
-                             FixLines=post_approval.policy().get("lines", 0))
+                             CheckUrl=getattr(check, "url", ""), FixLines=policy.get("lines", 0),
+                             FixDoc=policy.get("doc", ""))
         if state == "pending":
             return Step("gates-wait", text_templates.prompt("session/gates-wait", values), head=self.head,
                         counted=False)
@@ -767,7 +771,7 @@ class Flow:
         if self.labels & set(self.pull.labels):
             handoff = step.get("handoff", {})
             return self.step(step, text_templates.prompt("session/merge", self.values(
-                step, MergeLabel=handoff["label"], MergeMethod=handoff.get("method", ""),
+                step, MergeLabel=handoff["label"], MergeMethod=step.get("method", ""),
                 ChangeNumber=self.pull.number, MergeHead=self.pull.head_sha))) \
                 if handoff.get("label") else None
         if watching(self.root, self.pull.number):
@@ -934,6 +938,8 @@ class Release:
             if not cut_of(sha, self.base):
                 return self.outcome("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), self.base))
             return Step("release-ready", text_templates.prompt("session/release-ready", self.values()), head=sha)
+        if checked and self.state.get("entry", {}).get("merge") == "agent":
+            return Step("release-merge", text_templates.prompt("session/release-merge", self.values()), head=sha)
         return self.wait(sha, msg("gate_release_merge") if checked else msg("gate_release_checks"))
 
     def fixing(self, fix) -> Step:
@@ -1157,7 +1163,7 @@ def before_edit(root: Path, state: dict, paths: list[Path]) -> str:
 
 
 def delegation(state: dict) -> str:
-    return text_templates.prompt("session/delegate", {**session_values(state), "DelegateDoc": DELEGATED_DOC})
+    return text_templates.prompt("session/delegate", {**session_values(state), "DelegateDoc": Path(develop_doc()).with_name("delegated-task.md").as_posix()})
 
 
 def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", mode: str = "") -> str:
@@ -1167,7 +1173,8 @@ def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", 
     if ended and human:
         if entry and "error" in entry:
             return msg("gate_entry_flag", entry["error"])
-        called = {"entry": entry, "defaulted": []} if entry is not None else {}
+        kept = entry is None or not entry and not ended.get("entry", {}).get("release")
+        called = {} if kept else {"entry": entry, "defaulted": []}
         renewed = {**ended, **called, "mode": mode}
         save(root, renewed)
         return delegation(renewed)
@@ -1200,7 +1207,7 @@ def after_close(root: Path, session: str, starting: bool, paths: list[Path]) -> 
 
 def inherited(state: dict) -> str:
     entry = {flag: value for flag, value in state.get("entry", {}).items() if flag not in state.get("defaulted", [])}
-    skill = RELEASE_SKILL if entry.get("release") else Path(develop_doc()).parent.name
+    skill = pipeline_skill(bool(entry.get("release")))
     flags = [f"--{flag} {str(entry[flag]).removeprefix('origin/') if flag == 'base' else entry[flag]}"
              for flag in ENTRY if flag in entry]
     return " ".join([("$" if agent_kind(state.get("agent", "")) == "codex" else "/") + skill, *flags])

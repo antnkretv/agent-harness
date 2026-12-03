@@ -22,8 +22,6 @@ ROOT="$(harness_project_root)"
 if [ -f "$ROOT/.node-version" ]; then
   VERSION="$(tr -d '[:space:]' < "$ROOT/.node-version")"
 else
-  # shellcheck source=../../lib/manifest.sh
-  . "$ROOT/.harness/kit/lib/manifest.sh"
   VERSION="$(manifest_get '.agents.cli.nodeVersion' '')"
 fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die @node_bad_version "$VERSION"

@@ -15,6 +15,7 @@ case "${1:-}" in
 esac
 
 harness_python - "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/session-env.sh" <<'PYTHON'
+import os
 import re
 import shlex
 import sys
@@ -23,7 +24,7 @@ from pathlib import Path
 home = Path.home()
 login = next((home / name for name in (".bash_profile", ".bash_login", ".profile")
               if (home / name).exists()), home / ".profile")
-script = shlex.quote(str(Path(sys.argv[1]).resolve()))
+script = shlex.quote(os.path.abspath(sys.argv[1]))
 block = ("# harness:begin toolchain-env\n"
          f"if [ -r {script} ]; then\n"
          f'  eval "$(bash {script} --export)"\n'
