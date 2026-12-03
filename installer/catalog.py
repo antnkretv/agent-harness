@@ -206,10 +206,10 @@ def kit_files(kit: dict, modes: dict[str, bool]) -> dict[str, dict]:
 
 def payload_modes(folder: Path) -> dict[str, bool]:
     try:
-        top = git(folder, "rev-parse", "--show-toplevel", check=False)
-    except OSError:
-        top = ""
-    if not top or os.path.normcase(Path(top).resolve()) != os.path.normcase(folder.resolve()):
+        top = git(folder, "rev-parse", "--show-toplevel")
+    except OSError as error:
+        raise Refusal(msg("kit_source_git_missing", folder, error)) from None
+    if os.path.normcase(Path(top).resolve()) != os.path.normcase(folder.resolve()):
         raise Refusal(msg("kit_source_no_git", folder))
     modes = {}
     for line in git(folder, "ls-files", "-s", "-z", "--", "payload").split("\0"):
@@ -271,6 +271,18 @@ def shape_name(shape: str) -> str:
             "object": msg("shape_object")}[shape]
 
 
+def manifest_place(path: str) -> str:
+    name, _, extension = path.partition("/")
+    return f"modules.{name}.extensions.{extension}" if extension else f"modules.{name}"
+
+
+def fact_missing(place: str, spec: dict, module: str) -> str:
+    text = msg("param_fact_missing", place, spec.get("title", ""), reference_link(module))
+    if load_catalog()["modules"].get(module, {}).get("required"):
+        return text
+    return text + ". " + msg("param_fact_off", module)
+
+
 def setting_problems(holder: str, module: str, specs: dict, values) -> list[str]:
     if values is None:
         values = {}
@@ -281,7 +293,7 @@ def setting_problems(holder: str, module: str, specs: dict, values) -> list[str]
         place = f"{holder}.{key}"
         if key not in values:
             if spec.get("required"):
-                problems.append(msg("param_fact_missing", place, spec.get("title", ""), reference_link(module), module))
+                problems.append(fact_missing(place, spec, module))
             continue
         value = values[key]
         kind = reference(spec, value)
@@ -300,7 +312,7 @@ def setting_problems(holder: str, module: str, specs: dict, values) -> list[str]
             continue
         problems += shape_problems(place, spec, value)
         if spec.get("required") and value in ("", [], {}):
-            problems.append(msg("param_fact_missing", place, spec.get("title", ""), reference_link(module), module))
+            problems.append(fact_missing(place, spec, module))
     return problems
 
 
@@ -329,7 +341,7 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
             problems.append(msg("param_module_shape", name))
             continue
         known = spec.get("extensions", {})
-        problems += [msg("param_extension_unknown", f"{name}/{extension}", ", ".join(sorted(known)) or "-")
+        problems += [msg("param_extension_unknown", manifest_place(f"{name}/{extension}"), ", ".join(sorted(known)) or "-")
                      for extension in sorted(set(extensions) - set(known))]
         bounds = spec.get("select", {"max": 0})
         low, high = bounds.get("min", 0), bounds.get("max")
@@ -337,14 +349,14 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
             problems.append(msg("param_extension_count", name, len(extensions), low, "-" if high is None else high))
         for required in spec.get("requires", []):
             if required not in paths:
-                problems.append(msg("param_module_requires", name, required))
+                problems.append(msg("param_module_requires", manifest_place(name), manifest_place(required)))
         problems += setting_problems(f"modules.{name}.settings", name, spec.get("settings", {}), entry.get("settings"))
         for extension, values in extensions.items():
             if extension not in known:
                 continue
             for required in known[extension].get("requires", []):
                 if required not in paths:
-                    problems.append(msg("param_module_requires", f"{name}/{extension}", required))
+                    problems.append(msg("param_module_requires", manifest_place(f"{name}/{extension}"), manifest_place(required)))
             problems += setting_problems(f"modules.{name}.extensions.{extension}", name, known[extension].get("settings", {}), values)
     return problems
 
@@ -440,7 +452,7 @@ def validate(project: dict, root: Path, catalog: dict) -> list[str]:
         elif side not in paths:
             problems.append(msg("param_app_side_off", where, side))
         elif stack in STACKS_WITH_ADAPTER and f"{side}/{stack}" not in paths:
-            problems.append(msg("param_app_extension", where, f"{side}/{stack}"))
+            problems.append(msg("param_app_extension", where, manifest_place(f"{side}/{stack}")))
         check = app.get("check", "")
         package = root / path / "package.json" if isinstance(path, str) else None
         if not full_check(check):
