@@ -162,7 +162,8 @@ def help_nodes(value: ast.AST):
 
 
 def cli_help(value: ast.AST) -> bool:
-    return any(isinstance(node, ast.Name) and node.id == "__doc__" or isinstance(node, ast.Constant)
+    return any(isinstance(node, ast.Name) and node.id == "__doc__" or isinstance(node, ast.Attribute)
+               and node.attr == "__doc__" or isinstance(node, ast.Constant)
                and isinstance(node.value, str) and re.search(r"[^\W\d_]", HELP_FORMAT.sub("", node.value))
                for node in help_nodes(value))
 
