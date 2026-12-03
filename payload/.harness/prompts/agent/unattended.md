@@ -16,7 +16,7 @@
 прав у него тот же: передай ему этот абзац в задаче.
 
 Поставщик кода доступен через `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`, текст для него уходит файлом через
-`--body-file`. На PR, открытый тобой, поставь метку из `processes.review.managedLabel` в
+`--body-file`. На PR, открытый тобой, поставь метку из `review.labels.managed` в
 `.harness/kit/methodology.json`.
 
 Issue, PR, коммит, комментарий и итоговый ответ пиши по разделу "Задачи, изменения и ответы агента"

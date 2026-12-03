@@ -5,7 +5,7 @@
 
 Поставщик кода доступен через `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`, текст для него уходит файлом через
 `--body-file`. Порядок стадий, проверки и аудиты бери из корневых skills. На PR, открытый тобой,
-поставь метку из `processes.review.managedLabel` в `.harness/kit/methodology.json`. Локальное ревью
+поставь метку из `review.labels.managed` в `.harness/kit/methodology.json`. Локальное ревью
 выполняют независимые субагенты этой сессии.
 
 Issue, PR, коммит, комментарий и итоговый ответ пиши по разделу "Задачи, изменения и ответы агента"

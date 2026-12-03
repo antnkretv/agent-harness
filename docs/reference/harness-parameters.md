@@ -164,9 +164,8 @@ C# - .NET SDK проекта.
   хоста `git remote get-url origin` ([вопросы установщика](../../INSTALL.md#настройка-вопросы-установщика)).
 - **Включенные пути:** `core`, `<модуль>`, `<модуль>/<расширение>`, а у расширений модулей сторон
   `backend` и `frontend` - еще `stack/<расширение>`. Путь ставит файлы комплекта и включает записи
-  реестра правил. Запись реестра невключенного пути получает
-  `enabled: false`, `disabledReason` и `replacement` из текстов выключения каталога, а `disabledBy` - сам
-  невключенный путь.
+  реестра правил, чье поле `module` называет этот путь. Правило невключенного пути читатель реестра снимает
+  при чтении с причиной и заменой из текстов выключения каталога; в файлы это не пишется.
 - **Приемка:** сверяет раздел с каталогом: модуль и расширение известны, их число в границах; у
   настройки ключ известен, форма и источник допустимы, обязательный факт задан. Условия полей
   `requires`, `side`, `stacks` и `wants` - [каталог `modules.json`](../../PARAMETERS.md#каталог-modulesjson).
@@ -437,7 +436,7 @@ Cursor Cloud. На Windows без права на символическую с�
 
 Агент в CI - ответ на вопрос "Какую модель вы используете в CI?". Один ответ задает
 исполнителя ревью, агента задач и разбора алертов в CI. Модель - модель комплекта для провайдера
-(`KINDS` в `agent_provider.py`), усилие - по процессу (`efforts` методологии).
+(`KINDS` в `agent_provider.py`), усилие - по исполнителю (`runners.<исполнитель>.effort` методологии).
 Выключен - агентов в CI нет: модули `review`, `issue-agent` и `alert-triage` выключаются, ревью и
 задачи ведет агент разработки локально, алерты разбирает дежурный. Установщик подставляет провайдера
 в файлы CI.
@@ -553,7 +552,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
    `<!-- alert-analysis: N -->` после начала сессии. В нем подтвержденная внешняя причина
    (`alert-result: external`) или PR (`alert-result: pr` и `alert-pr`) со ссылкой на issue в описании
    PR агента либо в комментарии агента после начала сессии. PR смержен либо открыт под меткой
-   `processes.review.managedLabel` с запросом круга: меткой `processes.review.label` или прогоном ревью на текущей голове. Учетную запись агента дает `AGENT_GITHUB_TOKEN`. Без него отбор
+   `review.labels.managed` с запросом круга: меткой `review.labels.request` или прогоном ревью на текущей голове. Учетную запись агента дает `AGENT_GITHUB_TOKEN`. Без него отбор
    считает агента выключенным. При той же учетной записи, что у отбора, разбор не засчитывается.
    Неизвестная причина оставляет разбор незавершенным. Итог - комментарий-подтверждение с маркером
    `alert-completed` или `alert-failed`.
@@ -739,10 +738,9 @@ Vale проверяет только реестры текста, который
 
 ## Конвейер ah-issue-dev и площадка
 
-Композиции объявлены в [`.harness/kit/pipelines.json`](../../payload/.harness/pipelines.json): только ссылки
-на процессы, зависимости и переходы. Определения процессов, промпты и политики лежат в
-[`.harness/kit/methodology.json`](../../payload/.harness/methodology.json); исполнители и версии CLI - в
-`agents` манифеста проекта. Связи сверяет
+Композиции `pipelines`, определения процессов, исполнители `runners`, круг ревью и политики лежат в
+[`.harness/kit/methodology.json`](../../payload/.harness/methodology.json); версии CLI и инструменты агентов в
+CI - в `agents` манифеста проекта. Связи сверяет
 [`check-pipeline.py`](../../payload/.harness/scripts/check/check-pipeline.py), исполнение и подтверждения стадий -
 [`pipeline-run.py`](../../payload/.harness/scripts/pipeline/pipeline-run.py), инструкции агента -
 [`ah-issue-dev`](../../payload/.agents/skills/ah-issue-dev/SKILL.md).
@@ -752,7 +750,7 @@ Vale проверяет только реестры текста, который
 
 | Настройка GitHub | Значение |
 | --- | --- |
-| метки | `processes.review.label`, `processes.review.failedLabel`, `processes.review.managedLabel`, `processes.review.fallback.label` и `processes.merge.steps[merge].handoff.label` методологии; с модулем `alert-triage` - `alert-triage.label`; с `tracker/github-issues` - метки задачи `policies.issues.types` и `policies.issues.priorities` с их описаниями |
+| метки | `review.labels` (`request`, `failed`, `managed`, `local`) и `processes.merge.steps[merge].handoff.label` методологии; с модулем `alert-triage` - `alert-triage.label`; с `tracker/github-issues` - метки задачи `policies.issues.types` и `policies.issues.priorities` с описаниями `title_issue_type_<тип>` и `title_priority_<приоритет>` из `.harness/kit/messages.env` |
 | секрет `CLAUDE_CODE_OAUTH_TOKEN` | исполнитель `claude-code` ревью, агента задач и разбора алертов |
 | секрет `CURSOR_API_KEY` | исполнитель `cursor` |
 | секрет `CODEX_API_KEY` | исполнитель `codex` с `auth` = `api-key` |
@@ -784,7 +782,7 @@ Vale проверяет только реестры текста, который
 триггера конвейера `<адрес API>/projects/<id>/ref/<git.baseBranch>/trigger/pipeline?token=<токен>`. Вебхук и
 токен триггера с описанием `harness-events` заводит `forge-setup.py`, когда у `GITLAB_TOKEN` есть права
 Maintainer; без них он печатает шаги владельцу. Задача `harness-event` поднимает по метке
-`processes.review.label` конвейер круга, по обращению к агенту участника проекта - конвейер агента.
+`review.labels.request` конвейер круга, по обращению к агенту участника проекта - конвейер агента.
 
 Конвейеры событий и работ комплекта несут переменную `HARNESS_PIPELINE`. С модулем `review` или
 `issue-agent` свои задания и `workflow` проекта лежат в файлах `include` с правилом

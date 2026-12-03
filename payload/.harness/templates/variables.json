@@ -53,7 +53,7 @@
       "about": "база рабочей копии задачи, например origin/develop"
     },
     "BashPrefixes": {
-      "about": "префиксы команд, которые разрешает исполнителю allowedTools"
+      "about": "префиксы команд, которые разрешает исполнителю список tools.allow"
     },
     "ChangeBody": {
       "about": "описание PR по разделам формы площадки",
@@ -209,7 +209,7 @@
       "about": "путь основного клона, из которого убирают рабочую копию задачи"
     },
     "ManagedLabel": {
-      "about": "метка PR, который ведет конвейер: processes.review.managedLabel методологии"
+      "about": "метка PR, который ведет конвейер: review.labels.managed методологии"
     },
     "MergeLabel": {
       "about": "метка PR, которая поручает мерж агенту: handoff.label шага merge"
@@ -244,7 +244,7 @@
       "about": "состояние, до которого дошел конвейер сессии: текст шага гейта"
     },
     "PollMinutes": {
-      "about": "шаг опроса ожидания в минутах: processes.review.fallback.pollMinutes"
+      "about": "шаг опроса ожидания в минутах: review.fallback.pollMinutes"
     },
     "PreviousTag": {
       "about": "тег прошлого релиза"
@@ -277,7 +277,7 @@
       "about": "путь копии базовой ветки, откуда проход берет планки"
     },
     "ReviewBodyChars": {
-      "about": "предел длины тела вердикта прохода в символах: processes.review.bodyChars"
+      "about": "предел длины тела вердикта прохода в символах: review.limits.bodyChars"
     },
     "ReviewDecided": {
       "about": "реестр решенного: прошлые вердикты прохода и закрытые построчные находки"
@@ -290,13 +290,13 @@
       "part": "parts/tokens"
     },
     "ReviewLabel": {
-      "about": "метка запроса круга ревью: processes.review.label методологии"
+      "about": "метка запроса круга ревью: review.labels.request методологии"
     },
     "ReviewModel": {
       "about": "модель проходов локального круга: модель комплекта для провайдера сессии или модель текущей сессии"
     },
     "ReviewMode": {
-      "about": "как шел круг: круг CI либо processes.review.fallback.mark локального круга с причиной"
+      "about": "как шел круг: круг CI либо tokens.localRound локального круга с причиной"
     },
     "ReviewReasons": {
       "about": "причины, по которым круг ревью не завершен: строка на проход или наблюдение"
@@ -317,16 +317,16 @@
       "about": "сумма времени опубликованных вердиктов PR: до часа в минутах, дальше в часах и минутах"
     },
     "ReviewTitle": {
-      "about": "заголовок прохода ревью: processes.review.steps[].title"
+      "about": "заголовок прохода ревью: ключ title_pass_<проход> в .harness/kit/messages.env"
     },
     "ReviewType": {
-      "about": "название прохода ревью: processes.review.steps[].marker"
+      "about": "название прохода ревью: tokens.passMarkers"
     },
     "ReviewIcon": {
       "about": "значок решения прохода: verdict_icon_<решение> словаря messages.env"
     },
     "ReviewVerdict": {
-      "about": "слово решения прохода: processes.review.verdicts"
+      "about": "слово решения прохода: tokens.verdicts"
     },
     "ReviewVerdicts": {
       "about": "последние вердикты проходов PR: проход, решение, источник и SHA через запятую; вердиктов нет - слово нет, поставщик кода не ответил - пометка из реестра сообщений"
@@ -430,7 +430,7 @@
       "about": "поручение сессии стадии"
     },
     "StallLimit": {
-      "about": "порог кругов с запросом правок подряд: processes.review.stallRounds"
+      "about": "порог кругов с запросом правок подряд: review.limits.stallRounds"
     },
     "StallRounds": {
       "about": "число кругов подряд, в которых проход просит правки"
@@ -449,7 +449,7 @@
       "about": "запись конвейера разбора в issue алерта из реестра сообщений: повтор, ручной запрос или итог разбора"
     },
     "WaitMinutes": {
-      "about": "срок ожидания вердиктов удаленного круга в минутах: processes.review.fallback.waitMinutes"
+      "about": "срок ожидания вердиктов удаленного круга в минутах: review.fallback.waitMinutes"
     },
     "WorkTree": {
       "about": "путь рабочей копии задачи"

@@ -5,13 +5,12 @@
 | [project/](project/manifest.json) | Расширения проекта, которые `apply` после создания не пишет: манифест `manifest.json` ([справочник]({{harness.docs}}/harness-parameters.md#манифест-проекта)), карта областей `area-map.json`, сообщения `messages.env`, гейты своих правил `checks/` ([расширения проекта]({{harness.docs}}/harness-parameters.md#расширения-проекта)) |
 | [project/lock.json](project/lock.json) | Запись установки: версия и дерево комплекта (`kit`) и объект git манифеста (`manifest`) |
 | [settings.defaults.env](settings.defaults.env) | Настройки машины человека со значениями по умолчанию; свои значения и секреты - в `.harness/settings.env` вне git ([настройки окружения]({{harness.docs}}/harness-parameters.md#настройки-окружения)) |
-| [methodology.json](methodology.json) | Реестр правил `modules`, процессы `processes`, промпты `prompts`, усилия `efforts` и политики `policies` |
-| [pipelines.json](pipelines.json) | Композиции процессов `change` и `release`: шаги, зависимости и переходы |
-| [prompts/](prompts) | Тексты промптов, на которые ссылается конвейер |
-| [messages.env](messages.env) | Сообщения хуков. Shell читает их через `msg` из [lib/messages.sh](lib/messages.sh), python - через `msg` из [lib/platform_messages.py](lib/platform_messages.py) |
+| [methodology.json](methodology.json) | Реестр правил `rules`, исполнители `runners`, композиции `pipelines`, процессы `processes`, круг ревью `review`, протокольные строки `tokens` и политики `policies`; форму задает схема [lib/schemas/methodology.json](lib/schemas/methodology.json) |
+| [prompts/](prompts) | Тексты промптов, на которые ссылается конвейер; фразы круга ревью - [prompts/review/phrases.md](prompts/review/phrases.md) |
+| [messages.env](messages.env) | Сообщения хуков и заголовки записей методологии `title_<вид>_<id>`. Shell читает их через `msg` из [lib/messages.sh](lib/messages.sh), python - через `msg` из [lib/platform_messages.py](lib/platform_messages.py). Хвост строки `# machine` отмечает машинное значение: вход пробы или шаблон поиска, а не текст для человека |
 | [scripts/](scripts) | Команды конвейера по ролям: `check/` - гейты, `pipeline/` - конвейер и рабочие копии задач, `review/` - круг ревью, `agent/` - запуск агента и журнал сессии, `text/` - шаблоны текстов и затраты, `release/` - релиз и настройка площадки. Путь поиска модулей задает [script_paths.py](scripts/script_paths.py) |
 | [hooks/](hooks) | Хуки агентов. `.claude/`, `.codex/` и `.cursor/` подключают их через `.harness/hooks/dispatch.py` |
-| [lib/manifest.py](lib/manifest.py), [lib/manifest.sh](lib/manifest.sh) | Читатели манифеста для python и shell; shell зовет python-читатель |
+| [lib/manifest.py](lib/manifest.py), [lib/manifest.sh](lib/manifest.sh) | Читатели манифеста и методологии для python и shell; shell зовет python-читатель. Методологию python читает одной функцией `methodology(<путь>)` |
 | [lib/hook.sh](lib/hook.sh) | Рамка хуков по одному файлу: корень, разбор ввода, объясненный пропуск, решение агенту |
 | [lib/forge.py](lib/forge.py), [lib/tracker.py](lib/tracker.py) | Интерфейсы поставщика кода и трекера задач для python, обертка `forge.sh` - для shell; реализацию дает адаптер включенного расширения |
 | [utils/provisioning/](utils/provisioning/scripts/cloud-setup.sh) | Подготовка окружения сессии агента и раннера: установщики тулчейна |
@@ -54,14 +53,16 @@ shell-команд [сессии конвейера](#сессия-конвей�
 
 ## Что объявляет конвейер
 
-[pipelines.json](pipelines.json) содержит только композиции: каждый шаг ссылается на процесс из
-[methodology.json](methodology.json), порядок задает `requires`. Состав и переходы композиции печатает
-`./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan <имя>`, связи сверяет
-[check-pipeline.py](scripts/check/check-pipeline.py).
+Композиция `pipelines.<имя>` в [methodology.json](methodology.json) - список процессов по порядку. Процесс,
+который встречается в композиции повторно, получает ключ стадии `<процесс>.<номер>`: в `change` проверка
+`verification` идет после разработки и еще раз после упрощения (`verification.2`). Состав и переходы композиции
+печатает `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan <имя>`, форму сверяет
+схема, связи - [check-pipeline.py](scripts/check/check-pipeline.py).
 
-Ссылка шага `ref: "процесс/шаг"` берет единственное определение шага, локальное `requires` задает
-зависимости в вызывающем процессе. Циклы и неоднозначные ссылки отклоняются. Кода под конкретный шаг у
-исполнителей нет. `actor` называет исполнителя (`agent`, `command`, `human`, `pipeline`), `produces` - факты,
+Шаг процесса задает порядок полем `requires` внутри процесса; циклы отклоняются. Кода под конкретный шаг у
+исполнителей нет. `actor` называет исполнителя (`agent`, `command`, `human`, `pipeline`), `gates` - правила
+реестра, чьи гейты шаг запускает, `workflow` - роль наблюдаемого воркфлоу поставщика кода (`check`, `review`,
+`release`), `doc` - текст шага, по умолчанию промпт `prompts/steps/<процесс>/<шаг>.md`, `produces` - факты,
 которыми шаг подтверждается:
 
 | Факт | Гейт сессии (`next`) | `pipeline-run.py run` и `verify` |
@@ -85,15 +86,19 @@ shell-команд [сессии конвейера](#сессия-конвей�
 
 Шаг без известного факта закрывает `actor`: `agent` - отметка `--done` или сессия агента с аудитом,
 `command` - успешная команда на голове, `human` - метка `handoff` или наблюдаемый факт. Шаг `scope: round`
-закрывается раз на круг ревью, шаг `session: true` ведет только гейт сессии, шаг `ref` засчитывается
-подтверждением того же шага в процессе-источнике. `audit: true` включает процесс в аудит CI. Поле `method`
-шага задает способ слияния запроса, в том числе при передаче мержа агенту по `handoff`.
+закрывается раз на круг ревью, шаг `session: true` ведет только гейт сессии. Подтверждение шага в `run` и
+`verify` засчитывается любым вхождением того же процесса в композицию на текущем снимке. `audit: true` включает
+процесс в аудит CI. Поле `method` шага задает способ слияния запроса, в том числе при передаче мержа агенту по
+`handoff`. Переход `transitions.changes` шага `review` возвращает конвейер к стадии `target` не больше `limit`
+раз.
 
-Параметры круга ревью и его проходы лежат в `processes.review`, проходы - в `steps`;
-`processes.review.verdicts` задает слова решения. Процессы и промпты называют исполнителя полем `runner`: по
-нему усилие задает `efforts`, инструменты агентов в CI - `agents.tools` манифеста, модель - провайдер модуля
-[`ci-agent`]({{harness.docs}}/harness-parameters.md#ci-agent). Все исполнители запускаются через
-[agent-run.py](scripts/agent/agent-run.py).
+Параметры круга ревью лежат в разделе `review`: метки `labels`, пределы `limits`, классы прозы `prose`, проходы
+`passes` и запасной локальный круг `fallback`. Слова решения, маркеры проходов, метку локального круга и
+префикс статусов задает раздел `tokens`. Исполнителей задает раздел `runners`: усилие `effort`, промпты агента и
+инструменты `tools` (`allow`, `deny`); `runner` и `auditRunner` наверху - исполнители процессов по умолчанию,
+проходы называют своего полем `runner`. Инструменты агентов в CI переопределяет `agents.tools` манифеста,
+модель - провайдер модуля [`ci-agent`]({{harness.docs}}/harness-parameters.md#ci-agent). Все исполнители
+запускаются через [agent-run.py](scripts/agent/agent-run.py).
 
 Круг ревью читает методологию и промпты с базовой ветки. Апрув прохода постоянен; исключение - коммиты после
 апрува всех проходов сверх [правки после апрува](#правка-после-апрува). История решений помогает не повторять
@@ -108,7 +113,6 @@ shell-команд [сессии конвейера](#сессия-конвей�
 | `postApprovalFix` | [правку после апрува](#правка-после-апрува) |
 | `authorship` | подписи, окружения и трейлеры агента |
 | `permissions` | [запреты](#два-разных-отказа) сессии конвейера и агента CI |
-| `text` | машинные сообщения, которые гейты текста не проверяют |
 | `issues` | метки типа и приоритета задачи ([`CONTRIBUTING §12`](CONTRIBUTING.md#12-задачи)); в GitHub Issues их создает `forge-setup.py` |
 
 Тексты, которые агент публикует инструментами поставщика кода, хук
@@ -221,7 +225,7 @@ git-хук `post-merge`, `start` и `pipeline-run.py run change` после ме
 | --- | --- |
 | `--base` | базовая ветка проекта |
 | `--review` | настройка `agents.review` ([параметры]({{harness.docs}}/harness-parameters.md#agents)); без модуля `review` - `local` |
-| `--rounds` | `maxVisits` перехода `changes` в `pipelines.json` |
+| `--rounds` | `limit` перехода `changes` шага `review` в `methodology.json` |
 | `--merge` | `human` |
 
 Режим ревью записывается при выделении ветки и до конца задачи не меняется. Новый вызов скилла заменяет
@@ -308,9 +312,10 @@ git-хук `post-merge`, `start` и `pipeline-run.py run change` после ме
 
 Правку раздела `rules` руками `python3 .harness/ah.py apply` ставит без вопросов, как и другие правки манифеста.
 
-Правило модуля, которого манифест не включил, снимает сам установщик: записью `enabled: false` в
-`methodology.json` с причиной и заменой из каталога модулей и невключенным путем в `disabledBy`. `check-all.py`
-печатает причину и замену у снятого гейта и команду, которая включает путь: `python3 .harness/ah.py change`.
+Правило комплекта называет свой модуль полем `module`. Правило модуля, которого манифест не включил, снято без
+записи в файлах: читатель реестра выводит причину и замену из каталога модулей `state/modules.json` при каждом
+чтении. `check-all.py` печатает причину и замену у снятого гейта и команду, которая включает путь:
+`python3 .harness/ah.py change`.
 
 Первая установка (без `lock.json`) пишет записи `rules.disabled` гейтам кода, красным на коде проекта, с
 причиной "включается отдельным PR": команда включает их по одному отдельными PR. Повторный `apply` эти записи

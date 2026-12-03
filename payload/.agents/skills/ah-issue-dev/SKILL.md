@@ -9,8 +9,8 @@ description: Разработка задачи до чернового PR, ре�
 Issue skill заводит только по просьбе человека. С попутной находкой поступай по политике
 `agents.findings` ([`.agents/rules/scope-findings.md`](../../rules/scope-findings.md)).
 Git-стандарт и имена веток: [`.harness/kit/CONTRIBUTING.md`](../../../.harness/CONTRIBUTING.md).
-Композиции: [`.harness/kit/pipelines.json`](../../../.harness/pipelines.json); определения процессов и
-параметры review: [`.harness/kit/methodology.json`](../../../.harness/methodology.json).
+Композиции, определения процессов и параметры review:
+[`.harness/kit/methodology.json`](../../../.harness/methodology.json).
 
 Стадии исполняет и проверяет
 [`pipeline-run.py`](../../../.harness/README.md#исполнение-и-подтверждения-стадий). Флаг завершения

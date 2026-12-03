@@ -43,7 +43,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | правила агентов | `AGENTS.md`, `.agents/skills/`, `.agents/rules/`; адаптеры `CLAUDE.md`, `.claude/`, `.codex/`, `.cursor/` | ядро; адаптеры - `agents` |
 | процесс | `.harness/kit/CONTRIBUTING.md`, `.harness/kit/REVIEW.md`, `docs/platform/` | ядро |
 | SDD | [delivery/sdd](../../payload/.agents/rules/specs.md), правило агентов `.agents/rules/specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
-| манифесты | `.harness/project/manifest.json`, `methodology.json`, `pipelines.json` | ядро |
+| манифесты | `.harness/project/manifest.json`, `methodology.json` | ядро |
 | гейты дерева | `.harness/kit/scripts/` | ядро; гейт технологии или поставщика - модуль этой технологии |
 | git-хуки | `.harness/kit/githooks/` | `githooks` |
 | поставщик кода и трекер | `.harness/kit/lib/forge.py`, `tracker.py`; `.github/`, `.gitlab/` | интерфейсы - ядро, реализации - `forge`, `tracker` |
@@ -432,8 +432,8 @@ GitLab, `jira_adapter.py` у Jira. Выключенный трекер оста�
 
 Места, где проект держит свои расширения, - [расширения проекта](../reference/harness-parameters.md#расширения-проекта).
 
-Запись установки - `.harness/project/lock.json`, каталог модулей `state/modules.json` лежит в сборке. Композиции
-`pipelines.json` и методология `methodology.json` принадлежат комплекту. Состояние сессий агентов лежит в
+Запись установки - `.harness/project/lock.json`, каталог модулей `state/modules.json` лежит в сборке. Методология
+`methodology.json` с композициями конвейеров принадлежит комплекту. Состояние сессий агентов лежит в
 `.git/harness/` основного клона.
 
 ## Правки проекта и единообразие

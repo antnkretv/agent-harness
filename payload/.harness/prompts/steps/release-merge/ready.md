@@ -1,8 +1,8 @@
 # ready
 
 Шаги релиза, хотфикса и обратного слияния - [`.harness/kit/CONTRIBUTING.md` §11](../../../CONTRIBUTING.md#11-релиз-и-хотфикс),
-состав - композиция `release` в [`.harness/kit/pipelines.json`](../../../pipelines.json), исполнители -
-ее процессы в [`.harness/kit/methodology.json`](../../../methodology.json).
+состав - композиция `pipelines.release`, исполнители - ее процессы в
+[`.harness/kit/methodology.json`](../../../methodology.json).
 Здесь только то, что касается агента.
 
 {{#if module:release/tag-flow}}Релиз по просьбе человека ведет skill [`ah-release`](../../../../.agents/skills/ah-release/SKILL.md). {{/if}}Для задачи на релиз внутри
