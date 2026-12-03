@@ -7,7 +7,7 @@ description: Вычитка документации, сообщений, issue,
 
 Требования - [стандарт текста](../../rules/text.md), комментарии в коде -
 [code-comments](../../rules/code-comments.md) (XML-doc и JSDoc - скилл
-[code-docs](../ah-code-docs/SKILL.md)), структура документации -
+[ah-code-docs](../ah-code-docs/SKILL.md)), структура документации -
 [documentation](../../rules/documentation.md). Ошибки во всех стеках
 сверяй с разделом "Ошибки" общего стандарта, основанным на Microsoft Error Message Guidelines.
 

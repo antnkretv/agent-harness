@@ -76,6 +76,8 @@ def catalog_problems(modules: dict) -> list[str]:
         for where, meta in [(name, spec), *((f"{name}/{extension}", meta) for extension, meta in extensions.items())]:
             if "detect" in meta:
                 problems.append(msg("kit_catalog_detect", where))
+        if spec.get("required") and "off" in spec:
+            problems.append(msg("kit_catalog_required_off", name))
         if not spec.get("required"):
             off = spec.get("off", {})
             problems += text_breaks(f"{name}.off.reason", off.get("reason"), REASON_WORDS)
@@ -167,9 +169,9 @@ def broken(place: str, text, bound: str) -> str:
 
 
 def standard_problems() -> list[str]:
-    """Таблица стандарта текстов PARAMETERS.md называет те же числа слов, что границы проверки: по ней пишут каталог."""
+    """Таблица стандарта текстов MAINTAINING.md называет те же числа слов, что границы проверки: по ней пишут каталог."""
     rows = {line.split("|")[1].split(",")[0].strip(): line
-            for line in (KIT / "PARAMETERS.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
+            for line in (KIT / "MAINTAINING.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
     return [msg("kit_text_standard", field, msg("kit_text_limit", limit)) for field, limit in STANDARD_ROWS.items()
             if msg("kit_text_limit", limit) not in rows.get(field, "")]
 

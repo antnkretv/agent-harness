@@ -14,7 +14,7 @@
 
 ### Spec Kit
 
-Поставка - `specify init --here --integration claude --script sh` на теге первоисточника из `tools/vendor.json` репозитория комплекта. Тела скиллов и скрипты остаются как в рендере. Конвейер и два трека - [`.harness/docs/sdd.md`](../../payload/.agents/rules/specs.md).
+Поставка - `specify init --here --integration claude --script sh` на закрепленном коммите первоисточника из `tools/vendor.json` репозитория комплекта ([вендорные скиллы](../../MAINTAINING.md#вендорные-скиллы)). Тела скиллов и скрипты остаются как в рендере. Конвейер и два трека - [`.agents/rules/specs.md`](../../payload/.agents/rules/specs.md).
 
 Надстройка `speckit-market` (рыночная сверка перед `clarify`) не вендорная: она перечислена ниже среди скиллов методологии.
 
@@ -50,8 +50,8 @@
 | [ah-review](../../payload/.agents/skills/ah-review/SKILL.md) | Ревью PR на шаге review ah-issue-dev: удаленный круг и локальный fallback |
 | [ah-code-simplifier](../../payload/.agents/skills/ah-code-simplifier/SKILL.md) | Упрощение диффа перед кругом ревью (ah-issue-dev, стадия simplify) |
 | [ah-issue-dev](../../payload/.agents/skills/ah-issue-dev/SKILL.md) | Конвейер через issues репозитория: захват задачи, рабочая ветка, черновой PR со связью с задачей, ревью меткой, Draft и Ready |
-{{#if module:release/tag-flow}}| [release](../../payload/.agents/skills/ah-release/SKILL.md) | Выпуск релиза по просьбе человека: срез, Ready, ожидание выката, итог и правка сбоя |
-{{/if}}| [speckit-market](../../payload/.agents/skills/speckit-market/SKILL.md) | Рыночная сверка спеки перед `clarify`: что рынок умеет по этой функции, чем заказ расходится с практикой, какие вопросы задать |
+| [ah-release](../../payload/.agents/skills/ah-release/SKILL.md) | Выпуск релиза по просьбе человека: срез, Ready, ожидание выката, итог и правка сбоя; ставится с модулем `release/tag-flow` |
+| [speckit-market](../../payload/.agents/skills/speckit-market/SKILL.md) | Рыночная сверка спеки перед `clarify`: что рынок умеет по этой функции, чем заказ расходится с практикой, какие вопросы задать |
 | [ah-log-inventory](../../payload/.agents/skills/ah-log-inventory/SKILL.md) | Инвентаризация реестров сообщений: журналы, ошибки, словари интерфейса и `messages.env` - выгрузка, разбор по группам необходимости и уровню, удаление шума |
 | [ah-docs-text](../../payload/.agents/skills/ah-docs-text/SKILL.md) | Правила письма docs / комментарии / сообщения; механический слой реестров текста - Vale (`HumanizedText`, [`.vale.ini`](../../payload/.vale.ini)), гейт - [`vale-lint.py`](../../payload/.harness/scripts/check/vale-lint.py); документы, коммиты и публикации Vale не читает. Скиллы, `.specify/` и `specs/` под правила не попадают - это машинный текст |
 | [ah-code-docs](../../payload/.agents/skills/ah-code-docs/SKILL.md) | XML-doc, JSDoc и TSDoc: контракт, границы и условия результата по коду; механический слой - гейт [`check-comments.py`](../../payload/.harness/scripts/check/check-comments.py) |

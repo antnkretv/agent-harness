@@ -232,10 +232,8 @@ class Workspace:
     def follow(self, data: dict, pull) -> None:
         base = "origin/" + pull.base
         if data["base"] != base and data.get("change") in (0, pull.number):
-            base_sha = data["baseSha"]
-            if data["base"] != "refs/heads/" + pull.base:
-                base_sha = git(self.root, "rev-parse", "--verify", "--quiet", base + "^{commit}",
-                               optional=True) or base_sha
+            base_sha = git(self.root, "rev-parse", "--verify", "--quiet", base + "^{commit}",
+                           optional=True) or data["baseSha"]
             data.update(base=base, baseSha=base_sha)
             self.save(data)
 
@@ -243,7 +241,7 @@ class Workspace:
         number = data.get("change")
         if number in (0, change):
             return True
-        pull = forge.change(number) if forge.name else None
+        pull = forge.change(number)
         if release:
             return self.released(data, pull)
         return bool(pull and pull.state == "closed" and pull.head == data["branch"])
@@ -330,8 +328,6 @@ class Workspace:
         return data
 
     def open_changes(self, branch: str) -> list:
-        if not forge.name:
-            return []
         found = [forge.change(number) for number in forge.open_changes(branch)]
         if any(pull is None for pull in found):
             raise Blocked(msg("workspace_change_mismatch", branch))
@@ -356,7 +352,7 @@ class Workspace:
 
     def prepare(self, *, issue: str = "", key: str = "", kind: str = "", base: str = "", change: int = 0,
                 resume_merged: bool = False) -> dict | None:
-        pull = forge.change(change) if change and forge.name else None
+        pull = forge.change(change) if change else None
         with locked(self.directory / "allocation.lock"):
             if pull and pull.state == "merged" and not self.paths(pull.head)[0].is_file():
                 return None
@@ -429,15 +425,11 @@ class Workspace:
             raise Blocked(msg("workspace_change_mismatch", str(change)))
         if not (pull or issue or kind and key):
             raise Blocked(msg("workspace_identity_required"))
-        remote_origin = git(self.root, "remote", "get-url", "origin", optional=True)
-        base = base or ("origin/" if remote_origin else "refs/heads/") + (pull.base if pull else get("git.baseBranch", "develop"))
-        if base.startswith("origin/") and remote_origin:
-            git(self.root, "check-ref-format", "refs/heads/" + base[7:])
-            git(self.root, "fetch", "--prune", "origin")
-        elif not forge.name and base.startswith("refs/heads/"):
-            git(self.root, "check-ref-format", base)
-        else:
+        base = base or "origin/" + (pull.base if pull else get("git.baseBranch", "develop"))
+        if not base.startswith("origin/") or not git(self.root, "remote", "get-url", "origin", optional=True):
             raise Blocked(msg("workspace_base_invalid", base))
+        git(self.root, "check-ref-format", "refs/heads/" + base[7:])
+        git(self.root, "fetch", "--prune", "origin")
         base_sha = git(self.root, "rev-parse", "--verify", base + "^{commit}")
         if issue:
             if not tracker.valid_key(issue):
@@ -803,8 +795,6 @@ class Workspace:
         return fetched
 
     def reap(self) -> list[str]:
-        if not forge.name:
-            return []
         results, fetched = [], False
         for data in self.records():
             try:
@@ -899,7 +889,7 @@ def check_ci(root: Path, base: str, branch: str) -> None:
             if created.tzinfo is not None and created.timestamp() < cutoff:
                 legacy = pull.head_sha
     foreign = {marks[0] for _, _, _, marks in entries if len(marks) == 1 and marks[0] != branch}
-    inherited = inherited_commits(root, base, foreign) if foreign and forge.name else set()
+    inherited = inherited_commits(root, base, foreign) if foreign else set()
     legacy_commits = set()
     if legacy and any(not marks for _, _, _, marks in entries):
         heads = forge.historical_heads(pull, cutoff)
@@ -909,7 +899,7 @@ def check_ci(root: Path, base: str, branch: str) -> None:
             legacy_commits.intersection_update(git(root, "log", "--no-merges", "--format=%H", legacy,
                                                    "--not", base, optional=True).splitlines())
     for sha, _, body, marks in entries:
-        if not marks and convention and forge.name:
+        if not marks and convention:
             number = forge.change_in_message(body)
             merged = forge.change(number) if number else None
             if (merged and merged.state == "merged" and not merged.cross_repo and merged.base == branch
