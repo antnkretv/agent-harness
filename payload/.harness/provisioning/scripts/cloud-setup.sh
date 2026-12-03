@@ -3,7 +3,7 @@
 # Набор шагов задает манифест .harness/project/manifest.json.
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="web-setup: "
+export HARNESS_SAY_PREFIX="web-setup: "
 # shellcheck source=../lib/shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 

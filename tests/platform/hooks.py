@@ -991,6 +991,9 @@ def check_session_start() -> None:
         scripts.mkdir(parents=True)
         if run(["git", "init", "-q", str(project)], env=probe_env()).returncode != 0:
             fail("session start probe repository was not created")
+        # Хук находит корень по своему слою: слой пробы берет хуки, библиотеку и реестр установленного дерева.
+        for part in ("hooks", "lib", "messages.env"):
+            (project / ".harness" / "kit" / part).symlink_to(ROOT / ".harness" / "kit" / part)
 
         def stub(name: str, code: int = 0, steps: int = 0) -> None:
             # Шаги проекта хук зовет тем же ensure-repo-deps.sh с флагом --only-steps.
@@ -1000,8 +1003,8 @@ def check_session_start() -> None:
             (scripts / name).chmod(0o755)
 
         def start() -> subprocess.CompletedProcess:
-            environment = probe_env(AGENT_PROJECT_DIR=project.as_posix(), AGENT_REMOTE="true", AGENT_ENV_FILE="")
-            return run([bash, (ROOT / SESSION_START).as_posix()], cwd=project, env=environment)
+            environment = probe_env(AGENT_REMOTE="true", AGENT_ENV_FILE="")
+            return run([bash, (project / SESSION_START).as_posix()], cwd=project, env=environment)
 
         for name in SESSION_STUBS:
             stub(name)

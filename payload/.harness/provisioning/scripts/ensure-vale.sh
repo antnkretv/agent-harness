@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="vale: "
+export HARNESS_SAY_PREFIX="vale: "
 # shellcheck source=../lib/shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 

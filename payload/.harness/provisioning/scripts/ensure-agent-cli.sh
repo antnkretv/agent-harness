@@ -8,7 +8,7 @@
 # --ci отдает каталог CLI в PATH следующих шагов CI, --force переставляет уже стоящий.
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="agent-cli: "
+export HARNESS_SAY_PREFIX="agent-cli: "
 # shellcheck source=../lib/shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 # shellcheck source=../lib/pinned-binary.sh

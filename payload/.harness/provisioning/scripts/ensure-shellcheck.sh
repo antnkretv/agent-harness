@@ -5,7 +5,7 @@
 # --ci отдает каталог в PATH следующих шагов CI, --force переставляет уже стоящую.
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="shellcheck: "
+export HARNESS_SAY_PREFIX="shellcheck: "
 # shellcheck source=../lib/shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 

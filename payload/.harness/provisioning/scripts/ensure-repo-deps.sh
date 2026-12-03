@@ -18,7 +18,7 @@
 # Код возврата: 0 - зависимости поставлены; 1 - хотя бы одна установка упала.
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="repo-deps: "
+export HARNESS_SAY_PREFIX="repo-deps: "
 # shellcheck source=../lib/shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 

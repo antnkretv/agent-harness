@@ -16,7 +16,7 @@
 # Код возврата: 0 - npm подходит; 1 - не подошел и поставить не удалось.
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="npm: "
+export HARNESS_SAY_PREFIX="npm: "
 # shellcheck source=../lib/shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 

@@ -9,7 +9,7 @@
 # иначе - архив nodejs.org в ~/.local/node. На PATH нужный Node кладет toolchain-env.sh.
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="node: "
+export HARNESS_SAY_PREFIX="node: "
 # shellcheck source=../lib/shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 # shellcheck source=../lib/pinned-binary.sh

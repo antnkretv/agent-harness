@@ -4,7 +4,7 @@ set -euo pipefail
 # shellcheck source=../lib/manifest.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/manifest.sh"
 
-HARNESS_SAY_PREFIX='session-start: '
+export HARNESS_SAY_PREFIX='session-start: '
 
 if [ "${1:-}" = claude ]; then
   AGENT_REMOTE="${CLAUDE_CODE_REMOTE:-false}" AGENT_ENV_FILE="${CLAUDE_ENV_FILE:-}"

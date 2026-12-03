@@ -4,7 +4,7 @@
 set -euo pipefail
 
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HARNESS_SAY_PREFIX="lsp: "
+export HARNESS_SAY_PREFIX="lsp: "
 # shellcheck source=../lib/shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 case "${1:-}" in -h|--help) print_header_help "$0"; exit 0 ;; esac
