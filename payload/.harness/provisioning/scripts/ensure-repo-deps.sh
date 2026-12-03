@@ -50,7 +50,7 @@ if [ -r "$lib" ]; then
   . "$lib"
   solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
   apps="$(manifest_list '.apps[].path' '')"
-  if [ -d .githooks ] && manifest_installed githooks; then hooks="on"; else hooks="off"; fi
+  if [ -d .harness/kit/githooks ] && manifest_installed githooks; then hooks="on"; else hooks="off"; fi
   [ "$STEPS" = 0 ] || steps="$(manifest_list '.setup.session' '')"
 fi
 
@@ -76,8 +76,8 @@ status=0
 
 if [ "$hooks" = on ]; then
   say @repo_deps_hooks_set
-  git config core.hooksPath .githooks || { say_err @check_failed "$(msg repo_deps_hooks_set)"; status=1; }
-elif [ "$hooks" = off ] && [ "$(git config --get core.hooksPath)" = .githooks ]; then
+  git config core.hooksPath .harness/kit/githooks || { say_err @check_failed "$(msg repo_deps_hooks_set)"; status=1; }
+elif [ "$hooks" = off ] && case "$(git config --local --get core.hooksPath)" in .githooks|.harness/kit/githooks) true ;; *) false ;; esac; then
   say @repo_deps_hooks_unset
   git config --unset core.hooksPath || { say_err @check_failed "$(msg repo_deps_hooks_unset)"; status=1; }
 fi

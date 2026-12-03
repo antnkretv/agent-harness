@@ -304,6 +304,6 @@ def runtime_files(root: Path) -> tuple[str, ...]:
 
 
 _KIT_PATHS = kit_paths()
-KIT_LINK, KIT_PLACES, GITHOOKS = _KIT_PATHS.KIT_LINK, _KIT_PATHS.KIT_PLACES, _KIT_PATHS.GITHOOKS
+KIT_LINK, KIT_PLACES, GITHOOKS, GITHOOKS_TASK = _KIT_PATHS.KIT_LINK, _KIT_PATHS.KIT_PLACES, _KIT_PATHS.GITHOOKS, _KIT_PATHS.GITHOOKS_TASK
 kit_place, kit_path, link_of = _KIT_PATHS.kit_place, _KIT_PATHS.kit_path, _KIT_PATHS.link_of
 visible_path, source_of = _KIT_PATHS.visible_path, _KIT_PATHS.source_of

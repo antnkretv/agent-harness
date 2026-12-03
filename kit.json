@@ -500,11 +500,6 @@
       "role": "managed",
       "place": "shell"
     },
-    ".cursor/BUGBOT.md": {
-      "module": "agents/cursor",
-      "role": "managed",
-      "place": "shell"
-    },
     ".cursor/cli.json": {
       "module": "agents/cursor",
       "role": "json"
@@ -553,12 +548,22 @@
       "module": "core",
       "role": "block"
     },
-    ".githooks/commit-msg": {
+    ".githooks/run/commit-msg": {
       "module": "githooks/commit-msg",
       "role": "managed",
       "executable": true
     },
-    ".githooks/pre-push": {
+    ".githooks/task/commit-msg": {
+      "module": "githooks/commit-msg",
+      "role": "managed",
+      "executable": true
+    },
+    ".githooks/run/pre-push": {
+      "module": "githooks/pre-push",
+      "role": "managed",
+      "executable": true
+    },
+    ".githooks/task/pre-push": {
       "module": "githooks/pre-push",
       "role": "managed",
       "executable": true
@@ -2210,7 +2215,12 @@
       "role": "managed",
       "executable": true
     },
-    ".githooks/reference-transaction": {
+    ".githooks/run/reference-transaction": {
+      "module": "githooks/pre-push",
+      "role": "managed",
+      "executable": true
+    },
+    ".githooks/task/reference-transaction": {
       "module": "githooks/pre-push",
       "role": "managed",
       "executable": true
@@ -2220,7 +2230,17 @@
       "role": "managed",
       "executable": true
     },
+    ".githooks/task/post-merge": {
+      "module": "githooks",
+      "role": "managed",
+      "executable": true
+    },
     ".githooks/post-checkout": {
+      "module": "githooks",
+      "role": "managed",
+      "executable": true
+    },
+    ".githooks/task/post-checkout": {
       "module": "githooks",
       "role": "managed",
       "executable": true

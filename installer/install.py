@@ -244,7 +244,7 @@ def apply(args: argparse.Namespace) -> int:
                 installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE_TOOL, (built.stderr or built.stdout).strip()))
         if "githooks" in enabled(project):
             git(root, "config", "core.hooksPath", GITHOOKS, check=False)
-        elif git(root, "config", "--get", "core.hooksPath", check=False) in (GITHOOKS, ".githooks"):
+        elif git(root, "config", "--local", "--get", "core.hooksPath", check=False) in (GITHOOKS, ".githooks"):
             git(root, "config", "--unset", "core.hooksPath", check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])

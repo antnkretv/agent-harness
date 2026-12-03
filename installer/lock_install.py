@@ -296,7 +296,7 @@ def install(args: argparse.Namespace) -> int:
     if planned.returncode:
         raise Refusal(planned.stderr.strip())
     installer = place_files(root, every, kit)
-    hooks = git(root, "config", "--get", "core.hooksPath", check=False)
+    hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
     if "githooks" in enabled(project) and hooks != GITHOOKS:
         git(root, "config", "core.hooksPath", GITHOOKS, check=False)
     moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8")
