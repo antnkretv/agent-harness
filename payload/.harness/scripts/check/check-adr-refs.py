@@ -92,7 +92,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=msg("adr_refs_cli"))
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
-    scope.add_argument("--docs", action="store_true", help=msg("help_docs_only"))
+    scope.add_argument("--docs", action="store_true", help=msg("adr_refs_cli_docs"))
     args = parser.parse_args()
 
     paths = args.files or [path for path in listed() if not args.docs or path.endswith((".md", ".mdc"))]
