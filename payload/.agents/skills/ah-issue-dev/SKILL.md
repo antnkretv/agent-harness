@@ -1,6 +1,6 @@
 ---
 name: ah-issue-dev
-argument-hint: "[--base <ветка>] [--review ci|local] [--rounds <N>|max] [--merge human|agent] <постановка>"
+argument-hint: "[--base <ветка>] [--review ci|local] [--rounds <N>|max|0] [--merge human|agent] <постановка>"
 description: Разработка задачи до чернового PR, ревью и Ready. Использовать при существующей issue, событии issue/PR или постановке человека без issue.
 ---
 
@@ -24,7 +24,7 @@ Git-стандарт и имена веток: [`.harness/kit/CONTRIBUTING.md`](
 
 - `--base <ветка>` - база ветки задачи и PR вместо базовой ветки проекта.
 - `--review local|ci` - только локальные круги ревью или круги в CI.
-- **Предел кругов:** `--rounds <N>|max` - после N-го круга с правками управление у человека, `max` -
+- **Предел кругов:** `--rounds <N>|max|0` - после N-го круга с правками управление у человека, `max` -
   без предела, `0` - без ревью.
 - `--merge agent` - PR после Ready вливает агент.
 
