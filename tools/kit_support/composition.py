@@ -67,10 +67,13 @@ def internal_docs(shipped: list[str]) -> list[str]:
                 problems.append(msg("kit_docs_target", path, found.group(0)))
             elif anchor and target.is_file() and anchor not in heading_slugs(target):
                 problems.append(msg("kit_docs_target", path, found.group(0)))
+    delivered = set(shipped)
     for path in KIT_DOCUMENTS:
         for found in LOCAL_LINK.finditer((KIT / path).read_text(encoding="utf-8")):
-            target, anchor = KIT / found.group(1), found.group(2)
-            if not target.exists() or anchor and target.is_file() and anchor not in heading_slugs(target):
+            name, anchor = found.group(1).rstrip("/"), found.group(2)
+            target = KIT / name
+            inside = name in delivered or any(item.startswith(name + "/") for item in delivered)
+            if not inside or anchor and target.is_file() and anchor not in heading_slugs(target):
                 problems.append(msg("kit_local_target", path, found.group(0)))
     return problems
 
