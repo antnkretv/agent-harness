@@ -2265,6 +2265,10 @@
       "module": "core",
       "role": "managed"
     },
+    ".harness/lib/manifest_defaults.py": {
+      "module": "core",
+      "role": "managed"
+    },
     ".harness/lib/agent_hook.py": {
       "module": "core",
       "role": "managed"

@@ -156,7 +156,7 @@ def build_kit(ref: str, folder: str) -> str:
 
 
 def install(kit: str, tree: str) -> None:
-    """Пустой проект без стека: ответы сценария лежат в answers.json, на прочие вопросы ah init в терминале
+    """Пустой проект без стека: ответы сценария идут флагами --answer, на прочие вопросы ah init в терминале
     получает ответ по умолчанию."""
     os.makedirs(tree)
     git("init", "-q", "-b", "develop", cwd=tree)
@@ -164,9 +164,13 @@ def install(kit: str, tree: str) -> None:
     write(os.path.join(tree, "README.md"), "# probe\n")
     commit(tree, INPUTS["snapshot_commit"])
     git("update-ref", "refs/remotes/origin/develop", "HEAD", cwd=tree)
-    answers = {key: {"raw": value, "by": "owner"} for key, value in (pair.split("=", 1) for pair in ANSWERS)}
-    write(os.path.join(tree, ".harness", "project", "answers.json"), json.dumps({"answers": answers}, indent=2) + "\n")
-    done = dialog([sys.executable, os.path.join(kit, "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz"],
+    flags = [f"--answer={pair}" for pair in ANSWERS]
+    if "--answer" not in read(os.path.join(kit, "installer", "cli.py")):
+        # Сборка ref до флага --answer берет ответы сценария из answers.json.
+        answers = {key: {"raw": value, "by": "owner"} for key, value in (pair.split("=", 1) for pair in ANSWERS)}
+        write(os.path.join(tree, ".harness", "project", "answers.json"), json.dumps({"answers": answers}, indent=2) + "\n")
+        flags = []
+    done = dialog([sys.executable, os.path.join(kit, "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz", *flags],
                   tree, dict(os.environ))
     if done.code != 0:
         raise ProbeError("harness", msg("probe_configure_failed", done.output.strip()[-1500:]))

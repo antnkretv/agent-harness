@@ -15,7 +15,7 @@ from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
-from .resources import ANSWERS, GITHOOKS_TASK, LOADER, prior_files, LOCK, PROJECT, Refusal, git, hidden, kit_path, kit_root, kit_tree, load_json, msg, read_lock, repository, say, sha256, slug
+from .resources import GITHOOKS_TASK, LOADER, prior_files, LOCK, PROJECT, Refusal, git, hidden, kit_path, kit_root, kit_tree, load_json, msg, read_lock, repository, say, sha256, slug
 
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
 UPGRADE_KEY = "harness-update"
@@ -35,12 +35,18 @@ def configured(args: argparse.Namespace, change: bool) -> int:
     root = repository(args.target)
     if not change and os.environ.get("AGENT_HARNESS_COMMAND") != "upgrade" and not origin_url(root):
         raise Refusal(msg("init_no_origin", root))
-    problems = answered(root, change)
+    scripted = {}
+    for pair in getattr(args, "answer", None) or []:
+        key, sign, value = pair.partition("=")
+        if not sign or not key.strip():
+            raise Refusal(msg("configure_answer_shape", pair))
+        scripted[key.strip()] = value
+    problems = answered(root, change, scripted)
     if problems:
         for line in problems:
             print("  - " + line)
         raise Refusal(msg("params_invalid", PROJECT))
-    say("configure_done", PROJECT, ANSWERS)
+    say("configure_done", PROJECT)
     given = getattr(args, "archive", None)
     if change and not given:
         return apply(argparse.Namespace(target=args.target, dry_run=False, archive=None, stage_gates=False))

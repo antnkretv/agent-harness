@@ -2,7 +2,7 @@
 
 | Файл | Что объявляет |
 | --- | --- |
-| [project/](project/manifest.json) | Расширения проекта, которые `apply` после создания не пишет: манифест `manifest.json` (идентичность и ветки, пути документации, приложения, модули harness и их настройки, [справочник]({{harness.docs}}/harness-parameters.md)), ответы настройки `answers.json`, карта областей `area-map.json`, сообщения `messages.env`, гейты `checks/` и шаги подготовки окружения - списки `setup` манифеста |
+| [project/](project/manifest.json) | Расширения проекта, которые `apply` после создания не пишет: манифест `manifest.json` (идентичность и ветки, пути документации, приложения, модули harness и их настройки, [справочник]({{harness.docs}}/harness-parameters.md)), карта областей `area-map.json`, сообщения `messages.env`, гейты `checks/` и шаги подготовки окружения - списки `setup` манифеста |
 | [settings.defaults.env](settings.defaults.env) | Настройки машины человека со значениями по умолчанию; свои значения и секреты - в `settings.env` вне git ([настройки окружения]({{harness.docs}}/harness-parameters.md#настройки-окружения)) |
 | [methodology.json](methodology.json) | Реестр правил `modules`, процессы `processes`, промпты `prompts` и политики `policies.findings`, `policies.size`, `policies.authorship`, `policies.permissions`, `policies.text`, `policies.issues` |
 | [pipelines.json](pipelines.json) | Только именованные композиции процессов, их зависимости и переходы: `change`, `release` |
@@ -518,8 +518,8 @@ change/description --session <id>`, а маркер описания храни�
 }
 ```
 
-Раздел `rules` - часть манифеста: правку руками `python3 .harness/ah.py apply` ставит без вопросов и
-переносит в ответы настройки, как и другие правки манифеста.
+Раздел `rules` - часть манифеста: правку руками `python3 .harness/ah.py apply` ставит без вопросов, как и
+другие правки манифеста.
 
 Гейты реестра запускает `check-all.py` в CI и при ручном локальном запуске. Конвейер [check.yml](../.github/workflows/check.yml) и задача GitLab `harness-check` читают реестр через `check-all.py`: выключение правила действует в CI, а замена встроенной полной проверки оформляется двумя записями.
 

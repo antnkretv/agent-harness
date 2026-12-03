@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 
 from .resources import (
+    MANIFEST_DEFAULTS,
+    payload_module,
     BRANCH,
     DOCS_TOKEN,
     BRANCH_CONVENTIONS,
@@ -35,6 +37,23 @@ from .resources import (
 @functools.cache
 def load_catalog() -> dict:
     return load_json(HERE / CATALOG, msg("no_catalog", HERE / CATALOG))
+
+
+@functools.cache
+def manifest_defaults():
+    return payload_module("manifest_defaults", MANIFEST_DEFAULTS)
+
+
+def effective(project: dict) -> dict:
+    return manifest_defaults().effective(project, load_catalog())
+
+
+def stripped(project: dict) -> dict:
+    return manifest_defaults().stripped(project, load_catalog())
+
+
+def defaulted(project: dict) -> list[str]:
+    return manifest_defaults().defaulted(project, load_catalog())
 
 
 def lookup(data: dict, path: str, missing=None):

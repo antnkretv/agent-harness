@@ -9,8 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .catalog import enabled, load_catalog, validate
-from .configure import followed, write_answers
+from .catalog import effective, enabled, load_catalog, stripped, validate
 from .documents import ENTRY_LINES, json_indent, json_text
 from .render import plan, remediation
 from .resources import (
@@ -94,7 +93,7 @@ def entries_moved(root: Path) -> list[str]:
 OLD_PLACE = re.compile(r"(?<![\w.-])\.(?:harness/[\w./-]*|githooks(?![\w.-])/?[\w./-]*)")
 
 
-NOTED = (PROJECT, ANSWERS, LOCK, AREA_MAP)
+NOTED = (PROJECT, LOCK, AREA_MAP)
 
 
 def notes_dropped(root: Path) -> list[str]:
@@ -111,6 +110,20 @@ def notes_dropped(root: Path) -> list[str]:
             place.write_text(json_text(data, json_indent(text.encode("utf-8"))), encoding="utf-8", newline="\n")
             dropped.append(path)
     return dropped
+
+
+def manifest_trimmed(root: Path) -> list[str]:
+    changed = []
+    target = root / PROJECT
+    raw = target.read_bytes() if target.is_file() else b""
+    project = json.loads(raw) if raw else None
+    if isinstance(project, dict) and stripped(project) != project:
+        target.write_text(json_text(stripped(project), json_indent(raw)), encoding="utf-8", newline="\n")
+        changed.append(PROJECT)
+    if (root / ANSWERS).is_file():
+        (root / ANSWERS).unlink()
+        changed.append(ANSWERS)
+    return changed
 
 
 def kit_moves(root: Path, kit: dict):
@@ -134,7 +147,7 @@ def kit_moves(root: Path, kit: dict):
 def kit_moved(root: Path, kit: dict) -> list[str]:
     target = kit_moves(root, kit)
     changed = []
-    for path in [PROJECT, ANSWERS] + [path for path, meta in kit.get("files", {}).items() if meta.get("role") == "seed"]:
+    for path in [PROJECT] + [path for path, meta in kit.get("files", {}).items() if meta.get("role") == "seed"]:
         place = root / path
         if not place.is_file() or place.is_symlink():
             continue
@@ -197,7 +210,7 @@ def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
         listed += [{"id": name, "reason": msg("stage_reason"), "replacement": msg("stage_replacement")} for name in added]
         return {"rules": rules}
 
-    manifest_rewritten(root, edit, by="agent")
+    manifest_rewritten(root, edit)
     return failed, left
 
 
@@ -207,13 +220,12 @@ def apply(args: argparse.Namespace) -> int:
     kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
     catalog = load_catalog()
     noted = [] if args.dry_run else notes_dropped(root)
-    project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     problems = validate(project, root, catalog)
     if problems:
         for line in problems:
             print("  - " + line)
         raise Refusal(msg("params_invalid", PROJECT))
-    answers = followed(root, catalog)
     beyond = sorted(enabled(project) - set(kit.get("packed", {}).get("paths", enabled(project))))
     if beyond:
         raise Refusal(msg("packed_beyond", ", ".join(beyond)))
@@ -227,9 +239,9 @@ def apply(args: argparse.Namespace) -> int:
         tree = packed
     elif not tree:
         say("apply_unpinned", LOCK)
-    relocated = [] if args.dry_run else kit_moved(root, kit)
+    relocated = [] if args.dry_run else kit_moved(root, kit) + manifest_trimmed(root)
     if relocated:
-        project, answers = load_json(root / PROJECT, msg("no_project", root / PROJECT)), followed(root, catalog)
+        project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     if installed.get("version") == kit.get("version") and installed.get("tree") and tree and installed["tree"] != tree:
         say("apply_same_version", kit["version"], installed["tree"][:12], tree[:12])
     planned = list(plan(kit_dir, kit, catalog, project, root, lock))
@@ -257,8 +269,6 @@ def apply(args: argparse.Namespace) -> int:
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, tree)
-        if answers is not None:
-            write_answers(root, answers)
         if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
             shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
