@@ -487,10 +487,7 @@ def verify(args: argparse.Namespace) -> int:
     findings = [Finding("error", line) for line in validate(project, root, catalog)]
     findings += [Finding("error", msg("verify_manifest_default", PROJECT, key)) for key in defaulted(raw)]
     if findings:
-        for finding in findings:
-            print("ERROR " + finding.text)
-        say("verify_summary", lock["kit"].get("version"), len(findings), 0)
-        return 1
+        return reported(lock, findings)
     if manifest_moved(root, lock):
         findings.append(Finding("error", msg("verify_manifest_moved", PROJECT, LOCK, INSTALLER)))
     findings += integrity(root, lock)
@@ -515,6 +512,10 @@ def verify(args: argparse.Namespace) -> int:
         findings += gates(root, off, absent)
         if not args.no_probes:
             findings += probes(root, project, off, absent)
+    return reported(lock, findings)
+
+
+def reported(lock: dict, findings: list) -> int:
     errors = [f for f in findings if f.level == "error"]
     marks = {"error": "ERROR ", "warning": "WARN  "}
     for finding in findings:
