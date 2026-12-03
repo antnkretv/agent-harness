@@ -500,11 +500,6 @@
       "role": "managed",
       "place": "shell"
     },
-    ".cursor/BUGBOT.md": {
-      "module": "agents/cursor",
-      "role": "managed",
-      "place": "shell"
-    },
     ".cursor/cli.json": {
       "module": "agents/cursor",
       "role": "json"

@@ -650,6 +650,24 @@ class Smoke:
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
 
+    def retired_kept(self) -> None:
+        """Файл комплекта, которого новая версия не ставит, apply снимает, а файл с правкой команды оставляет и
+        называет: так обновление убирает .cursor/BUGBOT.md."""
+        head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
+        lock = self.read_json(LOCK)
+        for name, text in (("same", "# прежний файл\n"), ("edited", "# прежний файл\n")):
+            self.write(f".cursor/RETIRED-{name}.md", text)
+            lock["files"][f".cursor/RETIRED-{name}.md"] = {"role": "managed", "module": "core", "sha256": sha256(text.encode("utf-8"))}
+        self.write(".cursor/RETIRED-edited.md", "# прежний файл с правкой команды\n")
+        self.write_json(LOCK, lock)
+        self.commit("chore: файлы прежней версии комплекта")
+        done = run(self.apply(), self.repo)
+        self.check(msg("smoke_retired_kept"), done.returncode == 0 and not (self.repo / ".cursor/RETIRED-same.md").exists()
+                   and (self.repo / ".cursor/RETIRED-edited.md").is_file() and ".cursor/RETIRED-edited.md" in done.stdout
+                   and kit_msg("state_retired_kept") in done.stdout)
+        run(["git", "reset", "-q", "--hard", head], self.repo)
+        self.restore()
+
     def hook_modes(self) -> None:
         """Вне конвейера git-хуки комплекта ничего не проверяют и стартуют без bash в PATH; в копии задачи
         свой набор хуков, и commit-msg проверяет формат."""
@@ -731,6 +749,7 @@ class Smoke:
         self.trusted_copy()
         self.moved_paths()
         self.hook_modes()
+        self.retired_kept()
         hook = ".harness/hooks/python.cmd"
         run(["git", "config", "core.fileMode", "false"], self.repo)
         run(["git", "update-index", "--chmod=-x", "--", hook], self.repo)
