@@ -11,7 +11,6 @@
         "nodeVersion": "24.22.0"
       },
       "title": "Версии CLI агентов и Node.js",
-      "rule": "объект с ключами: claudeVersion - версия Claude Code, codexVersion - версия Codex CLI, cursorVersion - версия Cursor Agent CLI, nodeVersion - версия Node.js, когда в репозитории нет .node-version; по ним старт сессии и CI ставят CLI; например {\"nodeVersion\": \"24.22.0\"}",
       "static": true
     },
     "tools": {
@@ -29,7 +28,6 @@
         }
       },
       "title": "Инструменты агентов в CI",
-      "rule": "записи по процессу: issue-agent - агент задач, alert-triage - разбор алертов; поля allowedTools и disallowedTools - разрешенные и запрещенные инструменты агента через запятую; модель и усилие задает комплект по ответу о модели в CI",
       "static": true
     }
   },
@@ -100,18 +98,15 @@
           "settings": {
             "solution": {
               "shape": "text", "kind": "fact", "required": true,
-              "title": "Решение .NET",
-              "rule": "файл .sln или .slnx, который собирает CI; если их несколько - тот, что указан в задании проверки"
+              "title": "Решение .NET"
             },
             "configuration": {
               "shape": "text", "kind": "decision", "default": "Release",
-              "title": "Конфигурация сборки",
-              "rule": "конфигурация MSBuild, в которой check приложения собирает и тестирует решение, а гейт build-diagnostics читает журнал диагностик; например Release"
+              "title": "Конфигурация сборки"
             },
             "suppressions": {
               "shape": "records", "fields": {"required": ["suppressor", "rule"]}, "kind": "decision", "default": [],
-              "title": "Программные подавители проекта",
-              "rule": "записи с полями: suppressor - идентификатор подавления своего DiagnosticSuppressor, rule - диагностика, которую он подавляет; их подавления засчитывает check-build-diagnostics.py; например {\"suppressor\": \"APPS0001\", \"rule\": \"CA1812\"}; пусто - засчитываются только подавители, объявленные в исходниках решения"
+              "title": "Программные подавители проекта"
             }
           }
         },
@@ -120,8 +115,7 @@
           "settings": {
             "rules": {
               "shape": "texts", "kind": "decision", "default": [],
-              "title": "Обязательные правила ESLint",
-              "rule": "пути модулей от корня репозитория; каждый экспортирует required, конфиг ESLint каждого приложения стороны его импортирует, и гейт node-adapter держит его правила на каждом исходнике; например .config/eslint/typescript.js; пусто - гейт сверяет только слои"
+              "title": "Обязательные правила ESLint"
             }
           }
         }
@@ -140,8 +134,7 @@
           "settings": {
             "rules": {
               "shape": "texts", "kind": "decision", "default": [],
-              "title": "Обязательные правила ESLint",
-              "rule": "пути модулей от корня репозитория; каждый экспортирует required, конфиг ESLint каждого приложения стороны его импортирует, и гейт node-adapter держит его правила на каждом исходнике; например .config/eslint/typescript.js; пусто - гейт сверяет только слои"
+              "title": "Обязательные правила ESLint"
             }
           }
         }
@@ -155,41 +148,35 @@
       "extensions": {
         "github": {
           "title": "GitHub",
-          "about": "CI на GitHub Actions, шаблон PR и адаптер API",
           "adapter": "github_adapter.GitHubForge",
           "origin": "github",
           "changeTemplate": ".github/pull_request_template.md",
           "settings": {
             "repo": {
               "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path",
-              "title": "Репозиторий GitHub",
-              "rule": "owner/name из git remote get-url origin; например acme/shop"
+              "title": "Репозиторий GitHub"
             },
             "url": {
               "shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+",
-              "title": "Адрес сервера GitHub",
-              "rule": "адрес со схемой: https://github.com или адрес своего GitHub Enterprise Server; например https://github.example.com; в CI его заменяет GITHUB_SERVER_URL"
+              "title": "Адрес сервера GitHub"
             }
           }
         },
         "gitlab": {
           "title": "GitLab",
-          "about": "CI на GitLab CI/CD, шаблон MR и адаптер API",
           "adapter": "gitlab_adapter.GitLabForge",
           "origin": "gitlab",
           "changeTemplate": ".gitlab/merge_request_templates/Default.md",
           "secrets": ["GITLAB_TOKEN"],
-          "secretsUse": "задания конвейера комплекта GitLab: события, публикация круга ревью, закрытие задач; нужен с первого события, круга ревью в CI или мержа",
+          "secretsUse": "события, публикация круга ревью и закрытие задач в конвейере GitLab; нужен с первого из них",
           "settings": {
             "project": {
               "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+", "origin": "path",
-              "title": "Проект GitLab",
-              "rule": "путь проекта из git remote get-url origin: group/name, с подгруппами - group/subgroup/name"
+              "title": "Проект GitLab"
             },
             "url": {
               "shape": "text", "kind": "fact", "default": "https://gitlab.com", "pattern": "https?://\\S+", "origin": "server",
-              "title": "Адрес сервера GitLab",
-              "rule": "схема и хост из git remote get-url origin; например https://gitlab.com или https://gitlab.example.com"
+              "title": "Адрес сервера GitLab"
             }
           }
         }
@@ -197,12 +184,12 @@
     },
     "tracker": {
       "title": "Трекер задач",
-      "secretsUse": "задание закрытия задач после мержа; нужен с первого мержа запроса, который закрывает задачу ссылкой Closes",
+      "secretsUse": "закрытие задач после мержа; нужен с первого мержа, который закрывает задачу ссылкой Closes",
       "question": "Трекер задач?",
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "в проекте нет трекера задач",
-        "replacement": "ветки задач и связь PR с задачей держит автор PR, гейт их не проверяет; задачи после мержа закрывает автор вручную"
+        "replacement": "ветки задач, связь PR с задачей и закрытие задач после мержа ведет автор PR вручную, без гейта"
       },
       "extensions": {
         "github-issues": {
@@ -213,48 +200,40 @@
             "repo": {
               "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path",
               "title": "Репозиторий задач",
-              "question": "Репозиторий задач?",
-              "rule": "owner/name репозитория, в котором заводятся задачи; обычно тот же, что у поставщика кода"
+              "question": "Репозиторий задач?"
             }
           }
         },
         "jira": {
           "title": "Jira",
-          "about": "Jira Cloud или Jira Data Center: форма задачи и адаптер API",
           "adapter": "jira_adapter.JiraTracker",
           "issueTemplate": ".harness/issue-template.md",
           "settings": {
             "url": {
               "shape": "text", "kind": "decision", "required": true, "pattern": "https?://\\S+",
               "title": "Адрес Jira",
-              "question": "Адрес Jira?",
-              "rule": "адрес сайта Jira со схемой; например https://acme.atlassian.net у Jira Cloud или https://jira.example.com у Jira Data Center"
+              "question": "Адрес Jira?"
             },
             "projects": {
               "shape": "texts", "kind": "decision", "required": true,
               "title": "Ключи проектов Jira",
-              "question": "Ключ проекта Jira?",
-              "rule": "ключи проектов Jira, задачи которых ведет проект; первый - проект новых задач; например PROJ"
+              "question": "Ключ проекта Jira?"
             },
             "user": {
               "shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": "",
-              "title": "Учетная запись Jira",
-              "rule": "почта владельца классического токена API Jira Cloud; пусто - почту несет секрет токена в виде почта:токен, а токен без двоеточия - персональный токен Jira Data Center в заголовке Bearer"
+              "title": "Учетная запись Jira"
             },
             "token": {
               "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "JIRA_TOKEN"},
-              "title": "Токен Jira",
-              "rule": "имя секрета CI, а не значение: в секрете почта:токен API у Jira Cloud или персональный токен Jira Data Center; например JIRA_TOKEN"
+              "title": "Токен Jira"
             },
             "issueType": {
               "shape": "text", "kind": "decision", "default": "Task",
-              "title": "Тип новых задач Jira",
-              "rule": "тип задачи Jira, с которым конвейер заводит новые задачи; например Task; пусто - Task"
+              "title": "Тип новых задач Jira"
             },
             "doneTransition": {
               "shape": "text", "kind": "decision", "default": "",
-              "title": "Переход закрытия задачи Jira",
-              "rule": "имя перехода Jira, которым задание закрытия закрывает задачу после мержа запроса; например Готово; пусто - единственный переход задачи в статус категории done"
+              "title": "Переход закрытия задачи Jira"
             }
           }
         }
@@ -269,41 +248,28 @@
       "settings": {
         "findings": {
           "shape": "choice",
-          "values": {
-            "same-pr": "агент чинит находку в этом же PR",
-            "separate-pr": "агент чинит ее отдельным PR",
-            "report": "агент называет находку в PR и не чинит",
-            "ignore": "агент находку не трогает"
-          },
+          "values": ["same-pr", "separate-pr", "report", "ignore"],
           "kind": "decision",
           "default": "same-pr",
           "title": "Попутные находки вне постановки"
         },
         "review": {
           "shape": "choice",
-          "values": {
-            "ci": "круги ревью идут в CI, локальный круг заменяет недоступный и Ready не дает",
-            "local": "круги ревью идут локально независимыми агентами сессии и доводят PR до Ready"
-          },
+          "values": ["ci", "local"],
           "kind": "decision",
           "default": "local",
           "title": "Круги ревью сессии по умолчанию"
         },
         "pushback": {
           "shape": "choice",
-          "values": {
-            "full": "агент проверяет каждое утверждение постановки и предлагает лучшее решение",
-            "critical": "агент оспаривает только отклонения от архитектуры, требований и логики",
-            "none": "агент не спорит и делает, как сказал человек"
-          },
+          "values": ["full", "critical", "none"],
           "kind": "decision",
           "default": "full",
           "title": "Спор агента с постановщиком задачи"
         },
         "envScript": {
           "shape": "text", "kind": "fact", "default": "",
-          "title": "Скрипт окружения запуска проекта",
-          "rule": "скрипт проекта от корня репозитория, который по --export печатает команды export окружения запуска стека: профиль Bash и файл окружения удаленной сессии подключают его после общего тулчейна; пусто - только общий тулчейн"
+          "title": "Скрипт окружения запуска проекта"
         }
       },
       "extensions": {
@@ -317,70 +283,58 @@
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "проект не назначает раннеры заданиям CI",
-        "replacement": "задания идут на раннерах площадки по умолчанию: ubuntu-latest у GitHub, раннеры без тегов у GitLab"
+        "replacement": "задания идут на ubuntu-latest у GitHub и на раннерах без тегов у GitLab"
       },
       "extensions": {
         "github-actions": {
           "title": "GitHub Actions",
-          "about": "размещенные GitHub и свои раннеры по меткам runs-on",
           "requires": ["forge/github"],
           "settings": {
             "check": {
               "shape": "texts", "kind": "decision", "default": ["ubuntu-latest"],
-              "title": "Метки заданий проверки",
-              "rule": "метки runs-on заданий проверки, привязки ветки и входов ревью; например ubuntu-latest или self-hosted, build; пусто - задание не запустится, нужна хотя бы одна метка"
+              "title": "Метки заданий проверки"
             },
             "review": {
               "shape": "texts", "kind": "decision", "requires": ["review"], "default": ["ubuntu-latest"],
-              "title": "Метки заданий круга ревью",
-              "rule": "метки runs-on заданий круга ревью; например ubuntu-latest или self-hosted, code-review; пусто - задание не запустится, нужна хотя бы одна метка"
+              "title": "Метки заданий круга ревью"
             },
             "agent": {
               "shape": "texts", "kind": "decision", "requires": ["issue-agent"], "default": ["ubuntu-latest"],
-              "title": "Метки заданий агента задач",
-              "rule": "метки runs-on заданий агента задач; например ubuntu-latest или self-hosted, agent; пусто - задание не запустится, нужна хотя бы одна метка"
+              "title": "Метки заданий агента задач"
             },
             "triage": {
               "shape": "texts", "kind": "decision", "requires": ["alert-triage"], "default": ["ubuntu-latest"],
-              "title": "Метки заданий разбора алертов",
-              "rule": "метки runs-on заданий разбора алертов; например ubuntu-latest или self-hosted, triage; пусто - задание не запустится, нужна хотя бы одна метка"
+              "title": "Метки заданий разбора алертов"
             },
             "release": {
               "shape": "texts", "kind": "decision", "requires": ["release"], "default": ["ubuntu-latest"],
-              "title": "Метки заданий релиза и выкладки",
-              "rule": "метки runs-on заданий релиза, среза релиза и выкладки; например ubuntu-latest или self-hosted, build; пусто - задание не запустится, нужна хотя бы одна метка"
+              "title": "Метки заданий релиза и выкладки"
             },
             "variables": {
               "shape": "object", "kind": "decision", "default": {},
-              "title": "Переменные репозитория с метками заданий",
-              "rule": "объект вид задания => имя переменной репозитория с метками runs-on в JSON; виды: check, review, agent, triage, release; заданная переменная заменяет метки вида, пустая - нет; например {\"triage\": \"TRIAGE_RUNS_ON\"}; пусто - метки только из настроек вида"
+              "title": "Переменные репозитория с метками заданий"
             }
           }
         },
         "gitlab-runner": {
           "title": "GitLab Runner",
-          "about": "общие и свои раннеры по тегам заданий",
           "requires": ["forge/gitlab"],
           "settings": {
             "check": {
               "shape": "texts", "kind": "decision", "default": [],
-              "title": "Теги заданий проверки",
-              "rule": "теги заданий проверки и событий; например docker; пусто - раннер, который берет задания без тегов"
+              "title": "Теги заданий проверки"
             },
             "review": {
               "shape": "texts", "kind": "decision", "requires": ["review"], "default": [],
-              "title": "Теги заданий круга ревью",
-              "rule": "теги заданий круга ревью; например docker, review; пусто - раннер, который берет задания без тегов"
+              "title": "Теги заданий круга ревью"
             },
             "agent": {
               "shape": "texts", "kind": "decision", "requires": ["issue-agent"], "default": [],
-              "title": "Теги заданий агента задач",
-              "rule": "теги заданий агента задач; например docker, agent; пусто - раннер, который берет задания без тегов"
+              "title": "Теги заданий агента задач"
             },
             "release": {
               "shape": "texts", "kind": "decision", "requires": ["release"], "default": [],
-              "title": "Теги заданий релиза",
-              "rule": "теги заданий релиза и выкладки; например docker, deploy; пусто - раннер, который берет задания без тегов"
+              "title": "Теги заданий релиза"
             }
           }
         }
@@ -388,7 +342,7 @@
     },
     "ci-agent": {
       "title": "Агент в CI",
-      "secretsUse": "сессии агента в CI: ревью, агент задач и разбор алертов; нужны с первого запуска любого из них",
+      "secretsUse": "ревью, агент задач и разбор алертов в CI; нужны с первого запуска любого из них",
       "question": "Модель в CI?",
       "item": "Агент в CI",
       "select": {"min": 1, "max": 1},
@@ -400,11 +354,10 @@
         "claude-code": {"title": "Claude Code", "secrets": ["CLAUDE_CODE_OAUTH_TOKEN"]},
         "codex": {
           "title": "Codex",
-          "about": "вход ключом API или сессией ChatGPT своего раннера",
           "settings": {
             "auth": {
               "shape": "choice", "kind": "decision",
-              "values": {"api-key": "ключ API из секрета CODEX_API_KEY", "chatgpt": "сессия ChatGPT в CODEX_HOME/auth.json своего раннера"},
+              "values": ["api-key", "chatgpt"],
               "default": "api-key",
               "secrets": {"api-key": ["CODEX_API_KEY"]},
               "title": "Вход Codex",
@@ -422,7 +375,7 @@
       "select": {"max": 0},
       "off": {
         "reason": "проверка Check в CI не подключена",
-        "replacement": "гейты проект запускает сам: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<базовая ветка> и git-хуки; Ready конвейера не ждет задания Check"
+        "replacement": "гейты запускают git-хуки и сам проект: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<базовая ветка>; Ready не ждет Check"
       }
     },
     "review": {
@@ -439,7 +392,7 @@
     },
     "issue-agent": {
       "title": "Агент задач в CI",
-      "secretsUse": "агент задач в CI; нужны с первого обращения к агенту в задаче или запросе",
+      "secretsUse": "агент задач в CI; нужны с первого обращения к нему в задаче или запросе",
       "item": "Агент задач",
       "requires": ["ci-check", "tracker", "ci-agent"],
       "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"], "gitlab": ["AGENT_GITLAB_TOKEN"]},
@@ -451,7 +404,7 @@
     },
     "stands": {
       "title": "Диагностика стендов через MCP",
-      "secretsUse": "серверы MCP стендов в заданиях агентов CI; нужны с первого задания агента, которое читает стенд",
+      "secretsUse": "серверы MCP стендов у агентов CI; нужны с первого задания, которое читает стенд",
       "item": "Стенды",
       "select": {"min": 1, "max": 1},
       "off": {
@@ -461,12 +414,10 @@
       "extensions": {
         "mcp-stand": {
           "title": "mcp-stand",
-          "about": "сервер MCP только для чтения: экземпляр на стенд, вход OAuth владельца",
           "settings": {
             "list": {
               "shape": "records", "fields": {"required": ["name", "url"]}, "kind": "decision", "default": [],
-              "title": "Стенды",
-              "rule": "записи с полями: name - имя сервера MCP у агентов, url - адрес <public_url>/mcp экземпляра; например {\"name\": \"app-production\", \"url\": \"https://stand.example.com/mcp\"}; пусто - серверов стендов нет"
+              "title": "Стенды"
             }
           }
         }
@@ -487,88 +438,71 @@
         "grafana": {
           "shape": "text", "kind": "decision", "required": true, "sources": ["literal"], "pattern": "https?://\\S+",
           "title": "Адрес Grafana",
-          "question": "Адрес Grafana?",
-          "rule": "адрес Grafana, через которую отбор читает алерты, а агент - Prometheus, Loki и Tempo прокси источников; с учетными данными только https; например https://grafana.example.com"
+          "question": "Адрес Grafana?"
         },
         "auth": {
           "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "GRAFANA_TRIAGE_AUTH"},
-          "title": "Секрет входа раннера разбора в Grafana",
-          "rule": "имя секрета CI, а не значение; в секрете - пользователь:пароль, с которыми маршрут раннера разбора входит в Grafana по Basic; например GRAFANA_TRIAGE_AUTH; пустой секрет - анонимный доступ"
+          "title": "Секрет входа раннера разбора в Grafana"
         },
         "alertmanager": {
           "shape": "text", "kind": "decision", "default": "",
-          "title": "Источник Alertmanager в Grafana",
-          "rule": "имя источника Alertmanager в Grafana, группы алертов которого открывает ссылка из issue; например Alertmanager; пусто - ссылка на алерты самой Grafana"
+          "title": "Источник Alertmanager в Grafana"
         },
         "header": {
           "shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z0-9-]+)?",
-          "title": "Заголовок маршрута раннера разбора",
-          "rule": "имя заголовка, который запрос с учетными данными несет со значением 1, чтобы край узнал маршрут раннера разбора; например X-Triage-Route; пусто - без заголовка"
+          "title": "Заголовок маршрута раннера разбора"
         },
         "pathsFile": {
           "shape": "text", "kind": "fact", "default": "", "pattern": "(\\S+\\.py)?",
-          "title": "Файл словаря путей Grafana",
-          "rule": "путь от корня к Python-файлу, где словарь GRAFANA_OPS_PATHS задан литералом с ключами prometheus, loki, tempo и alerts - префиксами прокси источников и чтения алертов; тот же словарь открывает эти пути маршруту раннера на краю; пусто - разбор отказывает до чтения Grafana"
+          "title": "Файл словаря путей Grafana"
         },
         "environment": {
           "shape": "text", "kind": "decision", "default": "",
-          "title": "Окружение заданий разбора",
-          "rule": "имя окружения GitHub Actions для заданий отбора и разбора, откуда они берут секреты маршрута и правила защиты; например grafana-triage; пусто - задания идут без окружения"
+          "title": "Окружение заданий разбора"
         },
         "selectRunnerVar": {
           "shape": "text", "kind": "decision", "default": "", "pattern": "([A-Z][A-Z0-9_]*)?",
-          "title": "Переменная раннеров отбора",
-          "rule": "имя переменной репозитория с метками runs-on отбора в JSON; например TRIAGE_SELECT_RUNS_ON со значением [\"self-hosted\"]; пока переменная пуста, конвейер не запускается; пусто - отбор идет на раннерах runners/github-actions.triage"
+          "title": "Переменная раннеров отбора"
         },
         "severities": {
           "shape": "texts", "kind": "decision", "default": ["critical", "warning"],
-          "title": "Разбираемые значения severity",
-          "rule": "значения метки severity, алерты с которыми идут в разбор, в порядке приоритета: при лимите прогона первым разбирается первое значение; например critical, warning; пусто - ни один алерт не разбирается"
+          "title": "Разбираемые значения severity"
         },
         "component": {
           "shape": "text", "kind": "decision", "default": "component", "pattern": "[A-Za-z_][A-Za-z0-9_]*",
-          "title": "Метка компонента алерта",
-          "rule": "имя метки с компонентом алерта: ее значение - вторая часть ключа issue после alertname, у алерта без этой метки - знак -; например service"
+          "title": "Метка компонента алерта"
         },
         "group": {
           "shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z_][A-Za-z0-9_]*)?",
-          "title": "Метка группы ошибки",
-          "rule": "имя метки, значение которой дает алерту третью часть ключа, свое issue и свой тред уведомления; например error_group; пусто - ключ без группы"
+          "title": "Метка группы ошибки"
         },
         "label": {
           "shape": "text", "kind": "decision", "default": "alert", "pattern": "[\\w.:-]+",
-          "title": "Метка issue алертов",
-          "rule": "метка, которой отбор помечает issue алертов и по которой их находит; например alert"
+          "title": "Метка issue алертов"
         },
         "cooldownHours": {
           "shape": "text", "kind": "decision", "default": "24", "pattern": "[0-9]+",
-          "title": "Пауза после разбора в часах",
-          "rule": "число часов после завершенного разбора, в которые новое срабатывание ключа с открытым issue ждет в очереди; ручной запуск с номером issue не ждет; например 24; 0 - без паузы"
+          "title": "Пауза после разбора в часах"
         },
         "limit": {
           "shape": "text", "kind": "decision", "default": "3", "pattern": "[1-9][0-9]*",
-          "title": "Лимит разборов за прогон",
-          "rule": "наибольшее число разборов, которое запрашивает один прогон отбора; отбор идет раз в 10 минут, остальные срабатывания ждут в очереди; например 3"
+          "title": "Лимит разборов за прогон"
         },
         "notify": {
           "shape": "text", "kind": "decision", "default": "",
-          "title": "Скрипт рассылки ссылки на issue",
-          "rule": "путь от корня к скрипту рассылки с контрактом .harness/notify/notify.sh, которым шаг link отвечает на срабатывание ссылкой на issue; пусто - рассылка модуля notifications, а без модуля ссылка не уходит"
+          "title": "Скрипт рассылки ссылки на issue"
         },
         "notifyToken": {
           "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "SLACK_BOT_TOKEN"},
-          "title": "Секрет токена канала ссылки",
-          "rule": "имя секрета CI, а не значение; шаг link передает токен рассылке переменной с тем же именем, поэтому у рассылки модуля notifications оно совпадает с notifications/slack.token; например SLACK_BOT_TOKEN; пустой секрет - Slack ссылку пропускает"
+          "title": "Секрет токена канала ссылки"
         },
         "notifyChannel": {
           "shape": "text", "kind": "decision", "default": "",
-          "title": "Канал ссылки на issue",
-          "rule": "имя канала Slack для ссылки на issue, его рассылка получает переменной NOTIFY_SLACK_CHANNEL; тред ищется только в публичном канале по имени; например alerts; пусто - канал из настроек рассылки"
+          "title": "Канал ссылки на issue"
         },
         "notifyThread": {
           "shape": "text", "kind": "decision", "default": "",
-          "title": "Шаблон сообщения алерта для треда",
-          "rule": "регулярное выражение, по которому рассылка ищет в канале сообщение алерта и отвечает ссылкой в его тред; {} заменяется именем алерта с группой ошибки; например FIRING.*{}; пусто - ссылка отдельным сообщением"
+          "title": "Шаблон сообщения алерта для треда"
         }
       }
     },
@@ -583,8 +517,8 @@
         "replacement": "формат коммитов PR и гейты дерева проверяет Check: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py; привязку Task-Branch без хука commit-msg Check не проверяет"
       },
       "extensions": {
-        "commit-msg": {"title": "commit-msg", "about": "проверяет формат сообщения и ветку копии задачи у агента в конвейере, дописывает трейлеры Issue, PR, Agent, Task-Branch"},
-        "pre-push": {"title": "pre-push", "about": "проверяет git diff --check, отправляемые refs сессии агента и ее копию в конвейере; добавляет хук reference-transaction"}
+        "commit-msg": {"title": "commit-msg"},
+        "pre-push": {"title": "pre-push"}
       }
     },
     "sdd": {
@@ -596,7 +530,7 @@
         "replacement": "постановку несет задача трекера"
       },
       "extensions": {
-        "speckit": {"title": "Spec Kit", "about": "ставит .specify/, скиллы speckit-* и гейт реестра требований"}
+        "speckit": {"title": "Spec Kit"}
       }
     },
     "check-text": {
@@ -609,16 +543,13 @@
       },
       "extensions": {
         "docs": {
-          "title": "Документы и ссылки",
-          "about": "ссылки и якоря во всех файлах Markdown, структура docs, имена кода и ADR в документах"
+          "title": "Документы и ссылки"
         },
         "text-registry": {
-          "title": "Реестры сообщений",
-          "about": "текст для людей в скриптах и коде фронтенда лежит в реестре своего корня"
+          "title": "Реестры сообщений"
         },
         "code-comments": {
-          "title": "Слой комментариев кода",
-          "about": "пределы и цели комментариев по правилам docs.comments, проверка правки хуком агента"
+          "title": "Слой комментариев кода"
         }
       }
     },
@@ -642,21 +573,18 @@
       "extensions": {
         "vale": {
           "title": "Vale",
-          "about": "ставит пакет стиля HumanizedText и гейт prose: Vale проверяет только реестры текста",
           "settings": {
             "glossaryLevel": {
-              "shape": "choice", "kind": "decision", "values": {"suggestion": "термин глоссария только подсказывает и ничего не блокирует", "warning": "термин блокирует значения реестров текста"}, "default": "suggestion",
+              "shape": "choice", "kind": "decision", "values": ["suggestion", "warning"], "default": "suggestion",
               "title": "Уровень терминов глоссария"
             },
             "glossaryValueExceptions": {
               "shape": "records", "fields": {"required": ["path", "key", "value", "reason"]}, "kind": "decision", "default": [],
-              "title": "Исключения глоссария для значений реестров",
-              "rule": "записи с полями: path - путь файла от корня проекта, key - полный ключ, value - полное исходное значение, reason - почему термин допустим; запись снимает только HumanizedText.Glossary с точно совпавшего значения; пусто - исключений нет"
+              "title": "Исключения глоссария для значений реестров"
             },
             "localeDictionaries": {
               "shape": "texts", "kind": "decision", "default": ["ru.json"],
-              "title": "Словари интерфейса для Vale",
-              "rule": "имена файлов словарей интерфейса, значения которых Vale проверяет наравне с messages.env; например ru.json; пусто - проверяются только messages.env"
+              "title": "Словари интерфейса для Vale"
             }
           }
         }
@@ -668,7 +596,7 @@
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "поиск секретов harness не подключен",
-        "replacement": "секреты в дереве ищут только ревью и защита push у поставщика кода, если она включена"
+        "replacement": "секреты в дереве ищут только ревью и защита push поставщика кода, если включена"
       },
       "extensions": {
         "gitleaks": {"title": "gitleaks"}
@@ -680,7 +608,7 @@
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "shell-скрипты не проверяются",
-        "replacement": "скрипты проекта проверяет только ревью, скрипты комплекта проверены shellcheck в его репозитории"
+        "replacement": "скрипты проекта проверяет только ревью, скрипты комплекта - shellcheck в его репозитории"
       },
       "extensions": {
         "shellcheck": {"title": "shellcheck"}
@@ -688,7 +616,7 @@
     },
     "release": {
       "title": "Релиз",
-      "secretsUse": "задания среза релиза и обратного слияния; нужен с первого релиза",
+      "secretsUse": "срез релиза и обратное слияние; нужен с первого релиза",
       "item": "Релизы",
       "select": {"min": 1, "max": 1},
       "off": {
@@ -698,12 +626,10 @@
       "extensions": {
         "tag-flow": {
           "title": "Релиз по тегу",
-          "about": "ставит конвейер релиза: версия из тега, срез release/*, хотфикс и обратное слияние",
           "settings": {
             "token": {
               "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "RELEASE_TOKEN"}, "static": true,
-              "title": "Токен записи релиза",
-              "rule": "имя секрета CI, а не значение: токен, которым задания среза и обратного слияния создают ветку и PR, чтобы на PR сам стартовал Check; у GitHub - fine-grained PAT с записью Contents, Pull requests и Workflows, у GitLab - токен с правом api; например RELEASE_TOKEN"
+              "title": "Токен записи релиза"
             }
           }
         }
@@ -722,17 +648,15 @@
       "settings": {
         "events": {
           "shape": "object", "kind": "decision", "default": {},
-          "title": "Каналы по видам уведомлений",
-          "rule": "объект: ключ - вид уведомления release или alert-triage, значение - список включенных каналов; например {\"release\": [\"slack\"]}; вид без записи идет во все включенные каналы; пусто - каждый вид во все каналы"
+          "title": "Каналы по видам уведомлений"
         }
       },
       "extensions": {
         "forge": {
           "title": "Комментарий в PR",
-          "about": "комментарий в PR у поставщика кода; уведомление без своего PR этот канал пропускает",
           "settings": {
             "onFailure": {
-              "shape": "choice", "values": {"fatal": "шаг падает", "warn": "шаг печатает предупреждение и идет дальше"}, "kind": "decision", "default": "warn",
+              "shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn",
               "title": "Отказ доставки"
             }
           }
@@ -743,16 +667,14 @@
             "channel": {
               "shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": "releases",
               "title": "Канал Slack",
-              "question": "Канал Slack?",
-              "rule": "имя канала, куда бот пишет уведомления, литералом или ссылкой на переменную окружения; например releases; переменная NOTIFY_SLACK_CHANNEL отдельного уведомления его заменяет; пусто - уведомление не уйдет, Slack не примет сообщение без канала"
+              "question": "Канал Slack?"
             },
             "token": {
               "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "SLACK_BOT_TOKEN"},
-              "title": "Токен бота Slack",
-              "rule": "имя секрета CI с токеном бота, а не значение; боту нужно право chat:write, для ответа в тред - channels:read и channels:history; например SLACK_BOT_TOKEN; пустой секрет - канал пропускается"
+              "title": "Токен бота Slack"
             },
             "onFailure": {
-              "shape": "choice", "values": {"fatal": "шаг падает", "warn": "шаг печатает предупреждение и идет дальше"}, "kind": "decision", "default": "warn",
+              "shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn",
               "title": "Отказ доставки"
             }
           }

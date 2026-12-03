@@ -15,7 +15,7 @@ import tarfile
 import tempfile
 from urllib.parse import urlsplit
 
-from .catalog import effective
+from .catalog import effective, load_kit
 from .documents import json_text
 from .resources import (BRANCH_CONVENTIONS, INSTALLED_CATALOG, KIT_LINK, LOCK, PROJECT, Refusal, agent_links, git as runtime_git,
                         msg, sha256, visible_path)
@@ -144,7 +144,7 @@ def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str
     sys.modules[name] = module
     package.loader.exec_module(module)
     renderer, blocks_seed = (importlib.import_module(name + "." + child) for child in ("render", "documents"))
-    metadata = json.loads((kit / "kit.json").read_text(encoding="utf-8"))
+    metadata = load_kit(kit)
     extra = {**renderer.computed(metadata, config), "harness.installDate": git(root, "show", "-s", "--format=%cs", base)}
     existing = set(git(root, "ls-tree", "-r", "--name-only", base).splitlines())
     files = {}

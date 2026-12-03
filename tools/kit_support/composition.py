@@ -3,18 +3,19 @@ from __future__ import annotations
 import functools
 import json
 from collections import Counter
-import os
 import posixpath
 import re
 from pathlib import Path
 
 from installer.catalog import (
+    FILE_FIELDS,
     catalog_setting,
     condition_path,
     file_modules,
     lookup,
     missing_path,
     owner,
+    path_pattern,
     EXPLICIT_PLACES,
     setting_condition,
     wanted,
@@ -23,8 +24,9 @@ from installer.documents import block_of, entry_markers, markers
 from installer.links import installed_links, installed_test
 from installer.cli import archive_commands
 from installer.render import fragment_folder
-from installer.verify import twice
+from installer.verify import purpose_key, twice
 from installer.resources import (
+    TEMPLATES as INSTALLER_MESSAGES,
     DOCS_TOKEN,
     source_of,
     loader,
@@ -33,7 +35,6 @@ from installer.resources import (
     CONDITION,
     METHODOLOGY,
     PLACEHOLDER,
-    POSIX_MODES,
     SEED_FOLDERS,
     SERVICE_AREAS,
     SIDES,
@@ -42,9 +43,9 @@ from installer.resources import (
     place_of,
 )
 
-from .catalog_checks import catalog_paths, catalog_problems, setting_holders
+from .catalog_checks import catalog_paths, catalog_problems, setting_holders, unknown_fields
 from .context import KIT, KIT_DOCUMENTS, REFERENCE, SHIPPED, catalog, msg
-from .source import git, tree_files
+from .source import tree_files
 
 
 INTERNAL_DOCS = ("docs/maintainers/",)
@@ -91,6 +92,16 @@ def composition(kit: dict) -> list[str]:
     present = {path for path in files if path.startswith("payload/")}
     problems += [msg("kit_undeclared", path) for path in sorted(present - declared)]
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
+    # Правила и отличия записей читаются из исходного kit.json: load_kit отдает уже развернутую таблицу.
+    source = json.loads((KIT / "kit.json").read_text(encoding="utf-8"))
+    problems += [msg("kit_rule_unused", rule["glob"]) for rule in source["rules"]
+                 if not any(path_pattern(rule["glob"]).match(path.removeprefix("payload/")) for path in present)]
+    fields = set(FILE_FIELDS) - {"executable"}
+    for rule in source["rules"]:
+        problems += unknown_fields(rule["glob"], rule, fields | {"glob"}, "kit_field_unknown")
+    for path, meta in source["files"].items():
+        problems += unknown_fields(path, meta, fields, "kit_field_unknown")
+    problems += [msg("kit_module_missing", path) for path, meta in sorted(kit["files"].items()) if "module" not in meta]
     problems += internal_docs([*files, *SHIPPED])
     modules = catalog()
     problems += catalog_problems(modules)
@@ -133,18 +144,10 @@ def composition(kit: dict) -> list[str]:
     for name in SHIPPED:
         if not (KIT / name).is_file():
             problems.append(msg("kit_missing", name))
-    # Режим в составе сверяется с индексом git: архив и распаковка его не переносят, установщик берет его из kit.json.
-    staged = {}
-    for line in git("ls-files", "-s", "-z", "--", "payload").decode("utf-8").split("\0"):
-        if line:
-            staged[line.split("\t", 1)[1].removeprefix("payload/")] = line.startswith("100755")
     for path, meta in kit["files"].items():
         source = KIT / "payload" / path
         if not source.is_file():
             continue
-        executable = staged.get(path, os.access(source, os.X_OK) if POSIX_MODES else bool(meta.get("executable")))
-        if bool(meta.get("executable")) != executable:
-            problems.append(msg("kit_exec_flag", path, bool(meta.get("executable")), executable))
         text = source.read_text(encoding="utf-8", errors="replace").replace(DOCS_TOKEN, "")
         templated = bool(PLACEHOLDER.search(text) or CONDITION.search(text))
         if templated != bool(meta.get("render")):
@@ -167,6 +170,9 @@ def composition(kit: dict) -> list[str]:
     service = sorted(json.loads((KIT / "payload" / AREA_MAP).read_text(encoding="utf-8"))["areas"])
     if service != sorted(SERVICE_AREAS):
         problems.append(msg("kit_service_areas", ", ".join(service), ", ".join(SERVICE_AREAS)))
+    named = {purpose_key(item["name"]): item["name"] for item in kit.get("dependencies", [])}
+    problems += [msg("kit_dep_purpose", name, key) for key, name in named.items() if key not in INSTALLER_MESSAGES]
+    problems += [msg("kit_dep_purpose_stale", key) for key in INSTALLER_MESSAGES if key.startswith("dep_") and key not in named]
     for item in kit.get("dependencies", []):
         if item.get("pinSetting"):
             defaults = {"agents": {key: meta["default"] for key, meta in modules["agents"].items()}}

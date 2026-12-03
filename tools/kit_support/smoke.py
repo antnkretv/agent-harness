@@ -314,7 +314,7 @@ class Smoke:
         broken = json.loads(json.dumps(project))
         broken["modules"]["forge"]["extensions"]["github"]["repo"] = ""
         self.write_json(PROJECT, broken)
-        self.expect(msg("smoke_bad_manifest"), self.apply(), 1, reason="forge/github.repo")
+        self.expect(msg("smoke_bad_manifest"), self.apply(), 1, reason="modules.forge.extensions.github.repo")
         self.check(msg("smoke_bad_manifest_untouched"), self.read(LOCK) == lock)
         self.write_json(PROJECT, project)
         (self.repo / TEAM_NOTES).unlink()
@@ -1567,6 +1567,12 @@ class Smoke:
             return
         unpack(archives[0], self.work / "packed")
         kit = self.work / "packed" / archives[0].name.removesuffix(".tar.gz")
+        # Pack из checkout комплекта разворачивает правила kit.json сам: манифест его архива - тот же, без digest полной сборки.
+        source = self.work / "pack-source"
+        if self.expect(msg("smoke_pack"), [sys.executable, str(KIT / "ah.py"), "pack", "--config", str(config), "--out", str(source)],
+                       cwd=self.work):
+            built = {key: value for key, value in json.loads((kit / "kit.json").read_text(encoding="utf-8")).items() if key != "digest"}
+            self.check(msg("smoke_pack_source"), [json.loads(path.read_text(encoding="utf-8")) for path in source.glob("*/kit.json")] == [built])
         self.check(msg("smoke_pack_trimmed"), not any((kit / "payload" / source_of(path)).exists() for path in NODE_FILES)
                    and all((kit / "payload" / source_of(path)).is_file() for path in DOTNET_FILES)
                    and all((kit / path).is_file() for path in (CONFIG, "skills/harness-init/SKILL.md"))

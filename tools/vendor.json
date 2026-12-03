@@ -1,7 +1,6 @@
 {
   "sources": [
     {
-      "module": "sdd/speckit",
       "repository": "https://github.com/github/spec-kit",
       "commit": "448b778d2605883621b2f10d131934c073ef9734",
       "links": {

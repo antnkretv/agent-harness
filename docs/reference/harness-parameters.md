@@ -157,8 +157,8 @@ C# - .NET SDK проекта.
 ```
 
 - **Включенный модуль:** объект с необязательными `settings` и `extensions`; ключ `extensions` -
-  выбранное расширение, значение - его настройки. Число расширений задает каталог: `select` с
-  `min` и `max` или слоты, у каждого свои границы.
+  выбранное расширение, значение - его настройки. Число расширений задает `select` каталога:
+  `min` и `max`.
 - **Выключенный модуль:** `{ "off": "<причина>" }`. Модуль вне раздела тоже выключен. По
   умолчанию выключены все модули без значения каталога `default`. Поставщика кода `ah init` берет из
   хоста `git remote get-url origin` ([вопросы установщика](../../INSTALL.md#настройка-вопросы-установщика)).
@@ -167,8 +167,8 @@ C# - .NET SDK проекта.
   реестра правил, чье поле `module` называет этот путь. Правило невключенного пути читатель реестра снимает
   при чтении с причиной и заменой из текстов выключения каталога; в файлы это не пишется.
 - **Приемка:** сверяет раздел с каталогом: модуль и расширение известны, их число в границах; у
-  настройки ключ известен, форма и источник допустимы, обязательный факт задан. Условия полей
-  `requires`, `side`, `stacks` и `wants` - [каталог `modules.json`](../../PARAMETERS.md#каталог-modulesjson).
+  настройки ключ известен, форма и источник допустимы, обязательный факт задан. Условие поля
+  `requires` - [каталог `modules.json`](../../PARAMETERS.md#каталог-modulesjson).
 
 ### Значение настройки
 
@@ -216,8 +216,8 @@ C# - .NET SDK проекта.
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `backend/dotnet.solution` | `fact` | `text` | решение `.sln` или `.slnx`, которое собирает CI; обязательно. По нему Check и сессия агента ставят SDK, `apply` пишет импорт журнала диагностик, `ensure-repo-deps.sh` зовет `dotnet restore` |
-| `backend/dotnet.configuration` | `decision` | `text` | конфигурация, которую собирает `check` приложения: в ней гейт `build-diagnostics` читает журнал диагностик |
+| `backend/dotnet.solution` | `fact` | `text` | решение `.sln` или `.slnx`, которое собирает CI, при нескольких - из задания проверки; обязательно. По нему Check и сессия агента ставят SDK, `apply` пишет импорт журнала диагностик, `ensure-repo-deps.sh` зовет `dotnet restore` |
+| `backend/dotnet.configuration` | `decision` | `text` | конфигурация MSBuild, в которой `check` приложения собирает и тестирует решение, а гейт `build-diagnostics` читает журнал диагностик |
 | `backend/dotnet.suppressions` | `decision` | `records` | пары `suppressor` - `rule` программных подавителей из пакетов: их подавления засчитывает `check-build-diagnostics.py`; подавители из исходников решения он находит сам |
 | `backend/node.rules` | `decision` | `texts` | модули обязательных правил ESLint, как у `frontend/node.rules` |
 
@@ -246,7 +246,7 @@ C# - .NET SDK проекта.
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
 | `forge/github.repo` | `fact` | `text` | репозиторий `owner/name` из `git remote get-url origin`; обязательно |
-| `forge/github.url` | `decision` | `text` | адрес сервера: `https://github.com` или адрес GitHub Enterprise |
+| `forge/github.url` | `decision` | `text` | адрес сервера: `https://github.com` или адрес GitHub Enterprise; в CI его заменяет `GITHUB_SERVER_URL` |
 | `forge/gitlab.project` | `fact` | `text` | путь проекта `group/name` или `group/subgroup/name` из `git remote get-url origin`; обязательно |
 | `forge/gitlab.url` | `fact` | `text` | адрес сервера из `git remote get-url origin`; без него - `https://gitlab.com` |
 
@@ -297,7 +297,7 @@ Runner. Установщик пишет пул в файлы CI списком; 
 
 Пул видов `review`, `agent`, `triage` и `release` настройка спрашивает, только когда включен модуль этой
 роли: `review`, `issue-agent`, `alert-triage`, `release` (поле `requires` настройки). Иначе остается значение
-по умолчанию.
+по умолчанию. Без меток задание GitHub не запустится, без тегов задание GitLab берет раннер без тегов.
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -306,8 +306,8 @@ Runner. Установщик пишет пул в файлы CI списком; 
 | `runners/github-actions.agent` | `decision` | `texts` | метки заданий вида `agent`, агента задач |
 | `runners/github-actions.triage` | `decision` | `texts` | метки заданий вида `triage`, разбора алертов |
 | `runners/github-actions.release` | `decision` | `texts` | метки заданий вида `release` |
-| `runners/github-actions.variables` | `decision` | `object` | переменные репозитория с метками `runs-on` в JSON по виду задания, например `{"triage": "TRIAGE_RUNS_ON"}`: заданная переменная заменяет метки вида |
-| `runners/gitlab-runner.check` | `decision` | `texts` | теги заданий вида `check`; пусто - раннер без тегов |
+| `runners/github-actions.variables` | `decision` | `object` | переменные репозитория с метками `runs-on` в JSON по виду задания, например `{"triage": "TRIAGE_RUNS_ON"}`: заданная переменная заменяет метки вида, пустая - нет |
+| `runners/gitlab-runner.check` | `decision` | `texts` | теги заданий вида `check` |
 | `runners/gitlab-runner.review` | `decision` | `texts` | теги заданий вида `review`, круга ревью |
 | `runners/gitlab-runner.agent` | `decision` | `texts` | теги заданий вида `agent`, агента задач |
 | `runners/gitlab-runner.release` | `decision` | `texts` | теги заданий вида `release` |
@@ -386,7 +386,7 @@ GitHub закрывает сам.
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `agents.cli` | `decision` | `object` | корневой объект `agents.cli` проекта: `claudeVersion`, `codexVersion`, `cursorVersion`, `nodeVersion`; версии CLI и Node для их установки |
+| `agents.cli` | `decision` | `object` | корневой объект `agents.cli` проекта: версии `claudeVersion`, `codexVersion`, `cursorVersion` и `nodeVersion`, по которым старт сессии и CI ставят CLI и Node; `nodeVersion` - когда в репозитории нет `.node-version` |
 | `agents.tools` | `decision` | `object` | корневая карта `agents.tools` проекта: записи `issue-agent` и `alert-triage` с полями `allowedTools` и `disallowedTools` - разрешенные и запрещенные инструменты агента в CI через запятую. Модель и усилие не настраиваются ([`ci-agent`](#ci-agent)) |
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([находки по пути](../../payload/.agents/rules/scope-findings.md)) |
 | `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
@@ -503,22 +503,22 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `alert-triage.grafana` | `decision` | `text` | адрес Grafana; обязательно |
+| `alert-triage.grafana` | `decision` | `text` | адрес Grafana: через нее отбор читает алерты, а агент - прокси Prometheus, Loki и Tempo; с учетными данными только `https`; обязательно |
 | `alert-triage.auth` | `decision` | `text` | секрет `<пользователь>:<пароль>` Basic маршрута раннера разбора; по умолчанию `GRAFANA_TRIAGE_AUTH`; пустой секрет - анонимный доступ |
 | `alert-triage.alertmanager` | `decision` | `text` | имя источника Alertmanager в Grafana для ссылки issue на горящие алерты; пусто - алерты Grafana |
 | `alert-triage.header` | `decision` | `text` | заголовок со значением `1` у запроса с учетными данными, по которому край узнает маршрут раннера; пусто - без заголовка |
 | `alert-triage.pathsFile` | `fact` | `text` | Python-файл со словарем `GRAFANA_OPS_PATHS` путей маршрута раннера: ключи `prometheus`, `loki`, `tempo`, `alerts`; пусто (по умолчанию) - разбор отказывает до чтения Grafana |
-| `alert-triage.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора; пусто - без окружения |
+| `alert-triage.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора с секретами маршрута и правилами защиты; пусто - без окружения |
 | `alert-triage.selectRunnerVar` | `decision` | `text` | переменная репозитория с метками `runs-on` отбора в JSON; пока она пуста, конвейер не запускается; пусто - отбор на `runners/github-actions.triage` |
-| `alert-triage.severities` | `decision` | `texts` | значения метки `severity` в порядке приоритета; по умолчанию `["critical", "warning"]` |
-| `alert-triage.component` | `decision` | `text` | метка компонента, вторая часть ключа issue; по умолчанию `component` |
-| `alert-triage.group` | `decision` | `text` | метка группы ошибки, третья часть ключа и тред уведомления; пусто - ключ без группы |
+| `alert-triage.severities` | `decision` | `texts` | значения метки `severity` в порядке приоритета; по умолчанию `["critical", "warning"]`; пусто - ни один алерт не разбирается |
+| `alert-triage.component` | `decision` | `text` | метка компонента, вторая часть ключа issue, у алерта без метки - `-`; по умолчанию `component` |
+| `alert-triage.group` | `decision` | `text` | метка группы ошибки: третья часть ключа, свое issue и тред уведомления; пусто - ключ без группы |
 | `alert-triage.label` | `decision` | `text` | метка issue алертов; по умолчанию `alert` |
-| `alert-triage.cooldownHours` | `decision` | `text` | часы после завершенного разбора, в которые новое срабатывание открытого issue ждет в очереди; по умолчанию `24` |
+| `alert-triage.cooldownHours` | `decision` | `text` | часы после завершенного разбора, в которые новое срабатывание открытого issue ждет в очереди, ручной запуск с номером issue не ждет; по умолчанию `24`, `0` - без паузы |
 | `alert-triage.limit` | `decision` | `text` | разборов на прогон отбора; по умолчанию `3`, остальные ждут в очереди |
 | `alert-triage.notify` | `decision` | `text` | скрипт рассылки с контрактом `.harness/kit/notify/notify.sh` для ссылки на issue; пусто - рассылка модуля `notifications`, без модуля ссылки нет |
-| `alert-triage.notifyToken` | `decision` | `text` | секрет токена канала, который шаг `link` передает рассылке переменной с именем секрета; по умолчанию `SLACK_BOT_TOKEN` |
-| `alert-triage.notifyChannel` | `decision` | `text` | канал ссылки, переменная `NOTIFY_SLACK_CHANNEL` рассылки; пусто - канал настроек рассылки |
+| `alert-triage.notifyToken` | `decision` | `text` | секрет токена канала, который шаг `link` передает рассылке переменной с именем секрета: у рассылки `notifications` - как `notifications/slack.token`; по умолчанию `SLACK_BOT_TOKEN`; пустой секрет - Slack ссылку пропускает |
+| `alert-triage.notifyChannel` | `decision` | `text` | канал ссылки, переменная `NOTIFY_SLACK_CHANNEL` рассылки; тред ищется только в публичном канале; пусто - канал настроек рассылки |
 | `alert-triage.notifyThread` | `decision` | `text` | регулярное выражение, по которому рассылка ищет сообщение алерта для треда ссылки, `{}` - имя алерта с группой ошибки; пусто - отдельное сообщение |
 
 #### Как идет разбор
@@ -602,7 +602,7 @@ Git-хуки harness. С включенным модулем `apply` стави�
 | --- | --- | --- | --- |
 | `prose/vale.glossaryLevel` | `decision` | `choice` | уровень `HumanizedText.Glossary`: `suggestion` - подсказка без блокировки (по умолчанию), `warning` - блокирует значения реестров текста; после изменения пересоберите правило `vale-lint.py --glossary` |
 | `prose/vale.localeDictionaries` | `decision` | `texts` | имена файлов словарей интерфейса, значения которых проверяет Vale наравне с `messages.env`; по умолчанию `ru.json` |
-| `prose/vale.glossaryValueExceptions` | `decision` | `records` | исключения только `HumanizedText.Glossary` для значений реестров; обязательны `path` - путь от корня проекта, `key` - полный ключ, `value` - полное исходное значение и `reason` - причина; по умолчанию пустой список |
+| `prose/vale.glossaryValueExceptions` | `decision` | `records` | исключения только `HumanizedText.Glossary` для значений реестров; обязательны `path` - путь от корня проекта, `key` - полный ключ, `value` - полное исходное значение и `reason` - причина; запись снимает правило только с точно совпавшего значения; по умолчанию пустой список |
 
 Vale проверяет только реестры текста, который видит пользователь или оператор, по точным шаблонам
 имен: значения `messages.env` и словарей интерфейса из `prose/vale.localeDictionaries`, а также классы
@@ -679,15 +679,15 @@ Vale проверяет только реестры текста, который
 
 | Расширение | Что ставит |
 | --- | --- |
-| `notifications/forge` | комментарий PR у поставщика кода или блок в описании PR |
+| `notifications/forge` | комментарий PR у поставщика кода или блок в описании PR; уведомление без своего PR канал пропускает |
 | `notifications/slack` | сообщение в канал Slack ботом |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `notifications.events` | `decision` | `object` | каналы по видам уведомлений, например `{"release": ["slack"]}`; вид без записи идет во все включенные каналы |
+| `notifications.events` | `decision` | `object` | каналы по видам уведомлений `release` и `alert-triage`, например `{"release": ["slack"]}`; вид без записи идет во все включенные каналы |
 | `notifications/forge.onFailure` | `decision` | `choice` | отказ доставки: `fatal` роняет шаг, `warn` (по умолчанию) печатает предупреждение |
-| `notifications/slack.channel` | `decision` | `text` | канал Slack: литерал или ссылка на переменную окружения; переменная `NOTIFY_SLACK_CHANNEL` уведомления его заменяет |
-| `notifications/slack.token` | `decision` | `text` | токен бота: только ссылка на секрет, по умолчанию `SLACK_BOT_TOKEN` |
+| `notifications/slack.channel` | `decision` | `text` | канал Slack: литерал или ссылка на переменную окружения; переменная `NOTIFY_SLACK_CHANNEL` уведомления его заменяет; пусто - уведомление не уйдет |
+| `notifications/slack.token` | `decision` | `text` | токен бота с правом `chat:write`, для ответа в тред - и `channels:read`, `channels:history`: только ссылка на секрет, по умолчанию `SLACK_BOT_TOKEN`; пустой секрет - канал пропускается |
 | `notifications/slack.onFailure` | `decision` | `choice` | отказ доставки: `fatal` роняет шаг, `warn` печатает предупреждение |
 
 ## Расширения проекта

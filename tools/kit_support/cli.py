@@ -24,7 +24,7 @@ def check(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
         folder = stage(kit, Path(first))
         shipped = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
-        problems += leaks(leak_rules(kit, installed=False), folder, [path for path in shipped if path not in kit["provenance"]])
+        problems += leaks(leak_rules(kit, installed=False), folder, [path for path in shipped if path != "kit.json"])
         packed = [archive(folder), archive(stage(kit, Path(second)))]
         digests = {sha256(path.read_bytes()) for path in packed}
         if len(digests) != 1:
