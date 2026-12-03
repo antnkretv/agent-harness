@@ -44,6 +44,7 @@ class Refusal(Exception):
 LOCK = ".harness/state/lock.json"
 LOADER = ".harness/ah.py"
 INSTALLED_CATALOG = ".harness/state/modules.json"
+INSTALLED_ABSENT = ".harness/state/absent.json"
 
 
 INSTALLER = '"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py"'

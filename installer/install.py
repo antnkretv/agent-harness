@@ -11,7 +11,7 @@ from pathlib import Path
 from .catalog import enabled, load_catalog, validate
 from .configure import followed, write_answers
 from .documents import ENTRY_LINES, json_text
-from .render import absent_paths, plan, remediation
+from .render import plan, remediation
 from .resources import (
     ANSWERS,
     GLOSSARY_RULE_TOOL,
@@ -45,13 +45,12 @@ KIT_FIELDS = ("name", "version", "repository", "tree")
 CHECK_ALL = ".harness/scripts/check/check-all.py"
 
 
-def write_lock(root: Path, kit: dict, catalog: dict, paths: frozenset[str], files: dict, tree: str) -> None:
+def write_lock(root: Path, kit: dict, paths: frozenset[str], files: dict, tree: str) -> None:
     lock = {
         "_": [msg("lock_note_1"), msg("lock_note_2")],
         "kit": {key: value for key, value in {**kit, "tree": tree}.items() if key in KIT_FIELDS and value},
         "manifest": git(root, "hash-object", "--", PROJECT),
         "modules": sorted(paths),
-        "absent": sorted(absent_paths(kit, paths, catalog)),
         "files": dict(sorted(files.items())),
     }
     (root / LOCK).parent.mkdir(parents=True, exist_ok=True)
@@ -217,11 +216,11 @@ def apply(args: argparse.Namespace) -> int:
     placed = set(recorded(record_path(root)).get("files", {}))
     entries = [] if args.dry_run else entries_moved(root)
     installer = Installer(root, True)
-    installer.placed = placed
+    installer.placed, installer.shipped = placed, frozenset(kit["files"])
     files = installer.shell(planned, lock)
     if not args.dry_run:
         installer = Installer(root, False)
-        installer.placed = placed
+        installer.placed, installer.shipped = placed, frozenset(kit["files"])
         files = installer.shell(planned, lock)
         outside = {item.path for item in planned if item.place != "shell"}
         untracked = sorted(path for path in index_modes(root) if path in outside)
@@ -232,7 +231,7 @@ def apply(args: argparse.Namespace) -> int:
         installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, kit)]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
-        write_lock(root, kit, catalog, enabled(project), files, tree)
+        write_lock(root, kit, enabled(project), files, tree)
         if answers is not None:
             write_answers(root, answers)
         if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
@@ -254,7 +253,7 @@ def apply(args: argparse.Namespace) -> int:
         if not installed or args.stage_gates:
             say("stage_running", CHECK_ALL)
             staged, left = stage_gates(root, project)
-            write_lock(root, kit, catalog, enabled(project), files, tree)
+            write_lock(root, kit, enabled(project), files, tree)
     for path, state in installer.report + installer.notes:
         print(f"  {state:<14} {path}")
     say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))

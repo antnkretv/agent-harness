@@ -41,6 +41,7 @@ class Installer:
         self.unchanged = 0
         self.moded: set[str] = set()
         self.placed: set[str] = set()
+        self.shipped: frozenset[str] = frozenset()
 
     def shell(self, every: list[Item], lock: dict) -> dict:
         return self.run([item for item in every if item.place == "shell"], lock,
@@ -122,7 +123,8 @@ class Installer:
             found = layout(path, text, entry.get("block", "core"))
             if entry.get("created") and not found.mine and not "".join(found.outside).strip():
                 rest = None
-        elif entry.get("sha256") and sha256(target.read_bytes()) != entry["sha256"]:
+        elif (self.shipped and path not in self.shipped and entry.get("sha256")
+              and sha256(target.read_bytes()) != entry["sha256"]):
             self.notes.append((path, msg("state_retired_kept")))
             return
         if not self.dry_run:

@@ -36,6 +36,7 @@ from .resources import (
     ENTRY,
     HASH_MARKERS,
     CATALOG,
+    INSTALLED_ABSENT,
     INSTALLED_CATALOG,
     Item,
     LEFTOVER,
@@ -325,6 +326,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     paths = enabled(project)
     extra = computed(kit, project)
     absent = absent_paths(kit, paths, catalog)
+    unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
     absent |= removed_seeds(kit, lock, root)
     servers = agent_servers(kit, project, paths)
@@ -359,6 +361,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         items.append(Item(destination, meta.get("role", "managed"), owner(meta), data, executable,
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
     items.append(Item(INSTALLED_CATALOG, "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
+    items.append(Item(INSTALLED_ABSENT, "managed", "core", json_text(unplaced).encode("utf-8"), False))
     solution = setting(project, "backend/dotnet", "solution")
     if solution:
         items.append(dotnet_wiring(root, posixpath.dirname(solution)))

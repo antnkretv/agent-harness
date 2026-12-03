@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .catalog import enabled, load_catalog, lookup, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
-from .render import app_prefix, plan
+from .render import absent_paths, app_prefix, plan
 from .resources import (
     AREA_MAP,
     HERE,
@@ -504,7 +504,7 @@ def verify(args: argparse.Namespace) -> int:
     if HARNESS_FILES not in off:
         findings += edited(root, kit, catalog, project, lock)
     findings += project_files(root, kit, catalog, project, lock)
-    absent = frozenset(visible_path(path) for path in lock.get("absent", []))
+    absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:
@@ -523,6 +523,7 @@ def status(args: argparse.Namespace) -> int:
     lock, kit = installed_kit(root)
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     installer = Installer(root, True)
+    installer.shipped = frozenset(kit["files"])
     installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")

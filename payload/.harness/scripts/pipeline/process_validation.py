@@ -83,8 +83,8 @@ def anchors_of(path: str) -> set[str]:
 @functools.cache
 def absent() -> frozenset[str]:
     try:
-        with open(os.path.join(ROOT, ".harness", "state", "lock.json"), encoding="utf-8") as handle:
-            return frozenset(visible_path(path) for path in json.load(handle).get("absent", []))
+        with open(harness_file("state/absent.json"), encoding="utf-8") as handle:
+            return frozenset(visible_path(path) for path in json.load(handle))
     except (OSError, ValueError):
         return frozenset()
 

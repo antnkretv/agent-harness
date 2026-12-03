@@ -19,6 +19,8 @@ from installer.lock_install import archive_build, git_file, loader
 from installer.verify import run_gate
 
 from .context import KIT, catalog, msg
+
+ABSENT = ".harness/kit/state/absent.json"
 from .fixtures import (
     BACKEND_DECISIONS,
     FORGE_ANSWERS,
@@ -1168,9 +1170,9 @@ class Smoke:
         answers = ["modules.agents=" + ",".join(agents), *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS]
         if not self.configure(msg("smoke_side_configure", shape), *answers):
             return
-        lock = self.read_json(LOCK)
-        self.check(msg("smoke_side_absent", shape), all(not (self.repo / path).exists() and source_of(path) in lock["absent"]
-                                                        for path in absent))
+        unplaced = self.read_json(ABSENT)
+        self.check(msg("smoke_side_absent", shape), all(not (self.repo / path).exists() and source_of(path) in unplaced
+                                                        for path in absent) and "absent" not in self.read_json(LOCK))
         self.check(msg("smoke_side_lsp", shape),
                    [server["id"] for server in self.read_json(LSP_CONFIG)["servers"]] == SIDE_LSP[shape]
                    and self.agent_mcp("lsp") and ("cursor" not in agents or (self.repo / ".cursor" / "cli.json").is_file())
@@ -1596,7 +1598,7 @@ class Smoke:
         self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in BACKEND_DECISIONS) and named is not None)
         if self.answered(msg("smoke_pack_init"), first):
             self.installed = kit
-            self.check(msg("smoke_pack_absent"), {source_of(path) for path in NODE_FILES} <= set(self.read_json(LOCK)["absent"]))
+            self.check(msg("smoke_pack_absent"), {source_of(path) for path in NODE_FILES} <= set(self.read_json(ABSENT)))
             if full:
                 self.expect(msg("smoke_pack_verify"), self.harness("verify", "--no-gates"))
 
