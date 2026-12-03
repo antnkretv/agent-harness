@@ -13,6 +13,7 @@ from .configure import followed, write_answers
 from .documents import ENTRY_LINES, json_text
 from .render import absent_paths, plan, remediation
 from .resources import (
+    ANSWERS,
     GLOSSARY_RULE_TOOL,
     LOADER,
     LOCK,
@@ -30,9 +31,11 @@ from .resources import (
     load_json,
     manifest_rewritten,
     msg,
+    place_of,
     read_lock,
     repository,
     say,
+    visible_path,
 )
 from .lock_install import archive_build, place_files, record_path, recorded
 from .state import Installer
@@ -82,6 +85,62 @@ def entries_moved(root: Path) -> list[str]:
             target.write_bytes(fresh.encode("utf-8"))
             moved.append(path)
     return moved
+
+
+OLD_PLACE = re.compile(r"(?<![\w.-])\.(?:harness/[\w./-]*|githooks(?![\w.-])/?[\w./-]*)")
+
+
+def kit_moves(root: Path, kit: dict):
+    files = kit.get("files", {})
+    moved = {path for path, meta in files.items()
+             if place_of(meta.get("role", "managed"), meta.get("place", "")) == "lock" and visible_path(path) != path}
+    staying = [path for path, meta in files.items() if path not in moved and "at" not in meta] \
+        + [path for path in index_modes(root) if path not in moved]
+    folders = {folder + "/" for path in moved for folder in prefixes(path)[path.startswith(".harness/"):-1]}
+    folders = {folder for folder in folders if not any(path.startswith(folder) for path in staying)}
+
+    def target(found: str) -> str | None:
+        path = found.rstrip(".")
+        if path in moved or path in folders:
+            return kit_path(path) + found[len(path):]
+        return kit_path(path + "/").rstrip("/") + found[len(path):] if path + "/" in folders else None
+
+    return target
+
+
+def kit_moved(root: Path, kit: dict) -> list[str]:
+    target = kit_moves(root, kit)
+    changed = []
+    for path in [PROJECT, ANSWERS] + [path for path, meta in kit.get("files", {}).items() if meta.get("role") == "seed"]:
+        place = root / path
+        if not place.is_file() or place.is_symlink():
+            continue
+        try:
+            text = place.read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        fresh = OLD_PLACE.sub(lambda match: target(match.group(0)) or match.group(0), text)
+        if fresh != text:
+            place.write_bytes(fresh.encode("utf-8"))
+            changed.append(path)
+    return changed
+
+
+def kit_mentioned(root: Path, kit: dict) -> list[str]:
+    target = kit_moves(root, kit)
+    left = []
+    found = git(root, "grep", "-lzIE", r"\.(harness|githooks)", check=False)
+    for path in filter(None, found.split("\0")):
+        place = root / path
+        if path == LOCK or not place.is_file() or place.is_symlink() or place.stat().st_size > 1 << 20:
+            continue
+        try:
+            text = place.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if any(target(match.group(0)) for match in OLD_PLACE.finditer(text)):
+            left.append(path)
+    return left
 
 
 def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
@@ -135,6 +194,9 @@ def apply(args: argparse.Namespace) -> int:
         tree = packed
     elif not tree:
         say("apply_unpinned", LOCK)
+    relocated = [] if args.dry_run else kit_moved(root, kit)
+    if relocated:
+        project, answers = load_json(root / PROJECT, msg("no_project", root / PROJECT)), followed(root, catalog)
     if installed.get("version") == kit.get("version") and installed.get("tree") and tree and installed["tree"] != tree:
         say("apply_same_version", kit["version"], installed["tree"][:12], tree[:12])
     planned = list(plan(kit_dir, kit, catalog, project, root, lock))
@@ -157,7 +219,8 @@ def apply(args: argparse.Namespace) -> int:
         if untracked:
             git(root, "rm", "-q", "--cached", "--", *untracked)
         moved = place_files(root, planned, kit)
-        installer.report += moved.report + [(path, msg("state_updated")) for path in entries]
+        installer.report += moved.report + [(path, msg("state_updated")) for path in [*entries, *relocated]]
+        installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, kit)]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, catalog, enabled(project), files, tree)
         if answers is not None:

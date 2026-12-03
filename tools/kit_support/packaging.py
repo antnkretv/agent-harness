@@ -35,10 +35,9 @@ def stage(kit: dict, out: Path) -> Path:
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    docs = docs_url(kit)
+    docs, stable = docs_url(kit), docs_url(kit, True)
     for item in SHIPPED:
-        ship(item, folder, docs)
-    stable = docs_url(kit, True)
+        ship(item, folder, stable if item in TRACKED_TEXTS else docs)
     for guide_path in GUIDES:
         template, target = folder / GUIDE_TEMPLATES / guide_path, folder / guide_path
         template.parent.mkdir(parents=True, exist_ok=True)
@@ -74,6 +73,9 @@ def build(args: argparse.Namespace) -> int:
     packed = archive(folder)
     print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
     return 0
+
+
+TRACKED_TEXTS = ("messages.env",)
 
 
 def ship(path: str, folder: Path, docs: str) -> None:

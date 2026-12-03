@@ -1916,7 +1916,8 @@
     },
     ".specify/.gitignore": {
       "module": "sdd/speckit",
-      "role": "managed"
+      "role": "managed",
+      "place": "shell"
     },
     ".specify/extensions.yml": {
       "module": "sdd/speckit",
