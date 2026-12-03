@@ -163,7 +163,7 @@ class Smoke:
         self.repo = work / "project"
         self.problems: list[str] = []
         self.archives: dict[Path, Path] = {}
-        self.scripted: dict[str, str] = {}
+        self.owner_answers: dict[str, str] = {}
 
     def installer(self, kit: Path | None = None) -> list[str]:
         return [sys.executable, str((kit or self.kit) / "ah.py")]
@@ -194,7 +194,7 @@ class Smoke:
                                                     *self.flags()], keys)
 
     def flags(self) -> list[str]:
-        return [f"--answer={key}={value}" for key, value in self.scripted.items()]
+        return [f"--answer={key}={value}" for key, value in self.owner_answers.items()]
 
     def change(self, kit: Path | None = None, keys: dict | None = None) -> Dialog:
         return self.terminal(self.installer(kit or self.kit) + ["change", "--target", str(self.repo), *self.flags()], keys)
@@ -1551,11 +1551,11 @@ class Smoke:
 
     def forget(self) -> None:
         (self.repo / PROJECT).unlink(missing_ok=True)
-        self.scripted.clear()
+        self.owner_answers.clear()
 
     def seed(self, scripted: dict) -> None:
         """Ответы сценария владелец передает флагами --answer: init их не спрашивает."""
-        self.scripted.update(scripted)
+        self.owner_answers.update(scripted)
 
     def walk(self, scripted: dict, keys: dict | None = None) -> tuple[Dialog, str] | None:
         """Установка с нуля: дерево без слоя, ответы сценария флагами --answer, ah init в терминале. Итог - диалог и
