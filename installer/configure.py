@@ -30,7 +30,6 @@ from .questions import (
     Question,
     Session,
     choice_answers,
-    choice_groups,
     docs_list,
     listed,
     matching,
@@ -409,7 +408,7 @@ def extras_of(s: Session, agents: list[str], review: bool) -> list[str]:
             s.pick(f"modules.{name}", OFF)
         elif "question" in catalog[name]:
             spec = catalog[name]
-            members = [item for item, meta in spec["extensions"].items() if not unmet(meta, frozenset(paths | side_paths(s)))]
+            members = [item for item, meta in spec["extensions"].items() if not unmet(meta, frozenset(paths))]
             value = s.ask(module_question(s, f"modules.{name}", name, "multi", spec.get("default"), members))
             asked_settings(s, name, value)
         elif name == "stands":
@@ -422,18 +421,6 @@ def extras_of(s: Session, agents: list[str], review: bool) -> list[str]:
             s.pick(f"modules.{name}", kept if kept is not None else members if multi else members[0] if members else ON)
             asked_settings(s, name, members)
     return chosen
-
-
-def side_paths(s: Session) -> set[str]:
-    paths = set()
-    for side in SIDES:
-        entry = s.answers.get(f"modules.{side}", {})
-        value = entry.get("value", entry.get("raw"))
-        found = value if isinstance(value, list) else listed(value) if isinstance(value, str) else []
-        if found and OFF not in found:
-            paths.add(side)
-            paths |= {f"stack/{item}" for item in found if item != NONE}
-    return paths
 
 
 def stands_of(s: Session) -> None:
@@ -613,10 +600,9 @@ def known_id(key: str, catalog: dict) -> None:
     if parts[0] == "apps" and parts[-1] == "architectureGate":
         raise Refusal(msg("configure_architecture_gate", key, parts[1]))
     head, _, tail = key.removeprefix("modules.").partition(".")
-    name, _, slot = head.partition(":")
-    spec = catalog["modules"].get(name) if key.startswith("modules.") else None
+    spec = catalog["modules"].get(head) if key.startswith("modules.") else None
     if spec is not None:
-        if any(key == question.id for question in choice_groups(name, spec)) or tail == "off" and not slot:
+        if tail in ("", "off"):
             return
         group, _, rest = tail.partition(".")
         if group == "extensions":
@@ -626,7 +612,7 @@ def known_id(key: str, catalog: dict) -> None:
             specs = spec.get("settings", {}) if group == "settings" else {}
         setting_name, _, sub = rest.partition(".")
         meta = specs.get(setting_name)
-        if not slot and meta and not sub:
+        if meta and not sub:
             return
     raise Refusal(msg("configure_unknown_id", key))
 

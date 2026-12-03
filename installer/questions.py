@@ -4,7 +4,6 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import NamedTuple
 
 from .catalog import WINDOWS_PATH, setting_problems
 from .resources import NONE, OFF, ON, Refusal, msg
@@ -220,24 +219,6 @@ def module_parser(values: list[str], low: int, high: int | None, multi: bool):
     return parse
 
 
-class ChoiceGroup(NamedTuple):
-    id: str
-    slot: str | None
-    bounds: dict
-    members: list[str]
-    multi: bool
-
-
-def choice_groups(name: str, spec: dict):
-    groups = list(spec["slots"].items()) if "slots" in spec else [(None, spec.get("select", {"max": 0}))]
-    for index, (slot, bounds) in enumerate(groups):
-        members = [extension for extension, meta in spec.get("extensions", {}).items()
-                   if slot is None or meta.get("slot") == slot]
-        high = bounds.get("max")
-        yield ChoiceGroup(f"modules.{name}" if index == 0 else f"modules.{name}:{slot}", slot, bounds, members,
-                          high is None or high > 1)
-
-
 def setting_parser(where: str, key: str, meta: dict):
     def parse(raw):
         value = raw
@@ -268,9 +249,6 @@ def rules(*parts: str) -> str:
 
 
 def choice_answers(name: str, spec: dict, chosen: list[str]) -> dict:
-    found = {}
-    for group in choice_groups(name, spec):
-        value = [extension for extension in chosen if group.slot is None or extension in group.members] \
-            or [NONE if group.members else ON]
-        found[group.id] = value if group.multi else value[0]
-    return found
+    high = spec.get("select", {"max": 0}).get("max")
+    value = chosen or [NONE if spec.get("extensions") else ON]
+    return {f"modules.{name}": value if high is None or high > 1 else value[0]}

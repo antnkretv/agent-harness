@@ -262,7 +262,7 @@ def setting_problems(where: str, specs: dict, values) -> list[str]:
         place = f"{where}.{key}"
         if key not in values:
             if spec.get("required"):
-                problems.append(msg("param_fact_missing", place, spec.get("rule", spec.get("title", "")), module))
+                problems.append(msg("param_fact_missing", place, spec.get("title", ""), module))
             continue
         value = values[key]
         kind = reference(spec, value)
@@ -281,15 +281,8 @@ def setting_problems(where: str, specs: dict, values) -> list[str]:
             continue
         problems += shape_problems(place, spec, value)
         if spec.get("required") and value in ("", [], {}):
-            problems.append(msg("param_fact_missing", place, spec.get("rule", spec.get("title", "")), module))
+            problems.append(msg("param_fact_missing", place, spec.get("title", ""), module))
     return problems
-
-
-def count_problems(where: str, bounds: dict, count: int) -> list[str]:
-    low, high = bounds.get("min", 0), bounds.get("max")
-    if count < low or high is not None and count > high:
-        return [msg("param_extension_count", where, count, low, "-" if high is None else high)]
-    return []
 
 
 def module_problems(project: dict, catalog: dict) -> list[str]:
@@ -319,25 +312,14 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
         known = spec.get("extensions", {})
         problems += [msg("param_extension_unknown", f"{name}/{extension}", ", ".join(sorted(known)) or "-")
                      for extension in sorted(set(extensions) - set(known))]
-        if "slots" in spec:
-            for slot, bounds in spec["slots"].items():
-                chosen = sum(1 for extension in extensions if known.get(extension, {}).get("slot") == slot)
-                problems += count_problems(f"{name}:{slot}", bounds, chosen)
-        else:
-            problems += count_problems(name, spec.get("select", {"max": 0}), len(extensions))
+        bounds = spec.get("select", {"max": 0})
+        low, high = bounds.get("min", 0), bounds.get("max")
+        if len(extensions) < low or high is not None and len(extensions) > high:
+            problems.append(msg("param_extension_count", name, len(extensions), low, "-" if high is None else high))
         for required in spec.get("requires", []):
             if required not in paths:
                 problems.append(msg("param_module_requires", name, required))
-        for wanted in spec.get("wants", []):
-            owner = wanted.partition("/")[0]
-            if wanted not in paths and not module_waived(project, catalog, owner):
-                problems.append(msg("param_module_wants", name, wanted, owner))
-        if spec.get("side") and spec["side"] not in paths:
-            problems.append(msg("param_module_side", name, spec["side"]))
-        if spec.get("stacks") and not any(f"stack/{stack}" in paths for stack in spec["stacks"]):
-            problems.append(msg("param_module_stacks", name, ", ".join(spec["stacks"])))
         problems += setting_problems(name, spec.get("settings", {}), entry.get("settings"))
-        problems += membership_problems(project, name, spec.get("settings", {}), entry.get("settings"))
         for extension, values in extensions.items():
             if extension not in known:
                 continue
@@ -345,24 +327,6 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
                 if required not in paths:
                     problems.append(msg("param_module_requires", f"{name}/{extension}", required))
             problems += setting_problems(f"{name}/{extension}", known[extension].get("settings", {}), values)
-            problems += membership_problems(project, f"{name}/{extension}", known[extension].get("settings", {}), values)
-    return problems
-
-
-def module_waived(project: dict, catalog: dict, name: str) -> bool:
-    entry = modules_of(project).get(name)
-    return own_reason(catalog["modules"].get(name, {}), entry.get("off") if isinstance(entry, dict) else None)
-
-
-def membership_problems(project: dict, where: str, specs: dict, values) -> list[str]:
-    problems = []
-    for key, spec in specs.items():
-        value = values.get(key) if isinstance(values, dict) else None
-        if "in" not in spec or not isinstance(value, str):
-            continue
-        names = listed_names(project, spec["in"])
-        if value not in names:
-            problems.append(msg("param_setting_not_listed", f"{where}.{key}", value, spec["in"], ", ".join(names) or "-"))
     return problems
 
 
@@ -547,10 +511,7 @@ def waived(app: dict, role: str) -> bool:
 
 
 def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
-    stacks = [f"stack/{stack}" for stack in spec.get("stacks", [])]
-    needs = [spec["side"]] if spec.get("side") and spec["side"] not in paths else []
-    needs += [] if any(stack in paths for stack in stacks) else stacks
-    return needs + [required for required in spec.get("requires", []) if required not in paths]
+    return [required for required in spec.get("requires", []) if required not in paths]
 
 
 def inapplicable(spec: dict) -> str:
@@ -561,16 +522,3 @@ def own_reason(spec: dict, reason) -> bool:
     return isinstance(reason, str) and bool(reason.strip()) and reason not in (
         spec.get("off", {}).get("reason"), inapplicable(spec))
 
-
-def reference_parts(reference_path: str) -> tuple[str, str, str]:
-    path, _, rest = reference_path.partition(".")
-    key, _, field_name = rest.partition(".")
-    return path, key, field_name
-
-
-def listed_names(project: dict, reference_path: str) -> list[str]:
-    path, key, field_name = reference_parts(reference_path)
-    records = setting_or_default(project, path, key)
-    if not isinstance(records, list):
-        return []
-    return [str(record[field_name]) for record in records if isinstance(record, dict) and field_name in record]
