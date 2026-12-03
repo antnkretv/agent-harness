@@ -419,7 +419,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "fd50c0a8277f"
+    "text": "80bc485aee5e"
    },
    {
     "do": "claimed",
@@ -429,7 +429,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "ba6d5ae197e2"
+    "text": "9be509dd31a8"
    },
    {
     "do": "--clarified",
@@ -439,7 +439,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "110add0bacaa"
+    "text": "fc0043a81581"
    },
    {
     "do": "--done test-audit",
@@ -449,7 +449,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "fa5dfaf418e2"
+    "text": "221149447160"
    },
    {
     "do": "--done finding-audit",
@@ -459,7 +459,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "0def2676cfa6"
+    "text": "df3c453a99d0"
    },
    {
     "do": "--done pre-draft-audit",
@@ -469,7 +469,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "ed64e6733944"
+    "text": "7f8378729a9d"
    },
    {
     "do": "--done simplify",
@@ -489,7 +489,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "70e2e0e0ce95"
+    "text": "7bb869bbb6b6"
    },
    {
     "do": "drafted",
@@ -549,7 +549,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "c09280721449"
+    "text": "6b277e56cd34"
    },
    {
     "do": "gates passed",
@@ -559,7 +559,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "c09280721449"
+    "text": "6b277e56cd34"
    },
    {
     "do": "ready, human merge",
@@ -620,7 +620,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "80f7ae05948a"
+    "text": "b07759448042"
    },
    {
     "do": "claimed",
@@ -630,7 +630,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "110913da7883"
+    "text": "d0a4f0815ad3"
    },
    {
     "do": "--clarified",
@@ -640,7 +640,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "2ca627fc19f9"
+    "text": "799f759dc5de"
    },
    {
     "do": "--done test-audit",
@@ -650,7 +650,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "89e091de81fb"
+    "text": "26bf846d65f5"
    },
    {
     "do": "--done finding-audit",
@@ -660,7 +660,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "8f6549f272ab"
+    "text": "226f07eca4e5"
    },
    {
     "do": "--done pre-draft-audit",
@@ -670,7 +670,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "966f47bd8399"
+    "text": "d4fcfa2aaf12"
    },
    {
     "do": "--done simplify",
@@ -690,7 +690,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "baeb319c450f"
+    "text": "87b3f64419d7"
    },
    {
     "do": "--run review",
@@ -792,7 +792,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "fae83a8c98fb"
+    "text": "c23a31979efd"
    },
    {
     "do": "claimed",
@@ -802,7 +802,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "2e951c260d0e"
+    "text": "fd68c26aa929"
    },
    {
     "do": "--clarified",
@@ -812,7 +812,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "a24be2c0b433"
+    "text": "3d8d540fce96"
    },
    {
     "do": "--done test-audit",
@@ -822,7 +822,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "cb035b774e46"
+    "text": "fc4768a3be1f"
    },
    {
     "do": "--done finding-audit",
@@ -832,7 +832,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "a257326f4d3b"
+    "text": "e320b34c388b"
    },
    {
     "do": "--done pre-draft-audit",
@@ -842,7 +842,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "65b95b920ddb"
+    "text": "410112c8ca77"
    },
    {
     "do": "--done simplify",
@@ -862,7 +862,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "bedf5d1e0251"
+    "text": "7e7766d3242b"
    },
    {
     "do": "--run review --local unavailable",
@@ -924,7 +924,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "8ec92b79708c"
+    "text": "ce6a5941137f"
    },
    {
     "do": "claimed",
@@ -934,7 +934,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "8752227bda46"
+    "text": "88af7a158cc8"
    },
    {
     "do": "--clarified",
@@ -944,7 +944,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "7e60f4c62d60"
+    "text": "5f91e47d7f14"
    },
    {
     "do": "--done test-audit",
@@ -954,7 +954,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "3223b4230978"
+    "text": "c1c693f186ec"
    },
    {
     "do": "--done finding-audit",
@@ -964,7 +964,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "6034182e570b"
+    "text": "6ca9ff25395e"
    },
    {
     "do": "--done pre-draft-audit",
@@ -974,7 +974,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "ac2cc24e98d5"
+    "text": "7d09cdba079a"
    },
    {
     "do": "--done simplify",
@@ -994,7 +994,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "e7be2bbec3d2"
+    "text": "27449b94900e"
    },
    {
     "do": "--run review",
@@ -1076,7 +1076,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "5e9633ecdac2"
+    "text": "1edc8cc640fb"
    },
    {
     "do": "claimed",
@@ -1086,7 +1086,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "31ee88d85211"
+    "text": "0403a115f4ce"
    },
    {
     "do": "--clarified",
@@ -1096,7 +1096,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "7f30df9cf8c0"
+    "text": "a99ba8a9e3b4"
    },
    {
     "do": "--done test-audit",
@@ -1106,7 +1106,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "2804bd3230d2"
+    "text": "a5bcaef7df7b"
    },
    {
     "do": "--done finding-audit",
@@ -1116,7 +1116,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "c7d4b4b84f0c"
+    "text": "d9d0c755db70"
    },
    {
     "do": "--done pre-draft-audit",
@@ -1126,7 +1126,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "94db88262563"
+    "text": "ee6ad7a641da"
    },
    {
     "do": "--done simplify",
@@ -1146,7 +1146,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "2dda7c82e433"
+    "text": "d8b82b93c268"
    },
    {
     "do": "drafted",
@@ -1156,7 +1156,7 @@
     "counted": true,
     "poll": true,
     "report": null,
-    "text": "844a0954214a"
+    "text": "d5ffbe35fbb7"
    },
    {
     "do": "check pending",
@@ -1218,7 +1218,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "1bd165a16504"
+    "text": "017b31274906"
    },
    {
     "do": "claimed",
@@ -1228,7 +1228,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "1c5fb4a3ebcd"
+    "text": "1ea5da11fef7"
    },
    {
     "do": "--clarified",
@@ -1238,7 +1238,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "1a3cf7ff9f08"
+    "text": "4db69c9a0852"
    },
    {
     "do": "--done test-audit",
@@ -1248,7 +1248,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "4e991761b0b8"
+    "text": "8c272d76c048"
    },
    {
     "do": "--done finding-audit",
@@ -1258,7 +1258,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "6440f86a126c"
+    "text": "c87d3ea46277"
    },
    {
     "do": "--done pre-draft-audit",
@@ -1268,7 +1268,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "6f3585eb984f"
+    "text": "6f19f047c83d"
    },
    {
     "do": "--done simplify",
@@ -1288,7 +1288,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "2deb5e70a263"
+    "text": "e747143423b5"
    },
    {
     "do": "--run review",
@@ -1320,7 +1320,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "7adf62064eef"
+    "text": "9c7b8ccdb18f"
    },
    {
     "do": "claimed",
@@ -1330,7 +1330,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "4e8bd9721788"
+    "text": "419a11a57155"
    },
    {
     "do": "--clarified",
@@ -1340,7 +1340,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "c3c303262fc7"
+    "text": "42908dc7a5a8"
    },
    {
     "do": "--done test-audit",
@@ -1350,7 +1350,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "d464ef29c45e"
+    "text": "ae2a0956ef25"
    },
    {
     "do": "--done finding-audit",
@@ -1360,7 +1360,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "96e61aeb599f"
+    "text": "424586d49e03"
    },
    {
     "do": "--done pre-draft-audit",
@@ -1370,7 +1370,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "df5cb176ac13"
+    "text": "0adbaa4e73a2"
    },
    {
     "do": "--done simplify",
@@ -1390,7 +1390,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "4b965808e729"
+    "text": "2317a53bb96d"
    },
    {
     "do": "--run review",
@@ -1420,7 +1420,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "de0aa3dbd9f9"
+    "text": "c663724b91b6"
    },
    {
     "do": "--done test-audit",
@@ -1430,7 +1430,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "f74458b95473"
+    "text": "48077d6803c6"
    },
    {
     "do": "--done finding-audit",
@@ -1440,7 +1440,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "b755c367c69f"
+    "text": "32daaf770080"
    },
    {
     "do": "--done pre-draft-audit",
@@ -1450,7 +1450,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "3b41ecd8f387"
+    "text": "f04ac98c8b0a"
    },
    {
     "do": "--done simplify",
@@ -1507,7 +1507,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "66f941624449"
+    "text": "7f0d79d5f1d1"
    },
    {
     "do": "claimed",
@@ -1517,7 +1517,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "cfe150f5d3d8"
+    "text": "edd98228aa9c"
    },
    {
     "do": "--clarified",
@@ -1527,7 +1527,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "2c8fef14af4e"
+    "text": "f211629b5164"
    },
    {
     "do": "--done test-audit",
@@ -1537,7 +1537,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "5706f2a7b3ff"
+    "text": "f6a2e06385a8"
    },
    {
     "do": "--done finding-audit",
@@ -1547,7 +1547,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "9565dcf0c616"
+    "text": "bfdb72c566af"
    },
    {
     "do": "--done pre-draft-audit",
@@ -1557,7 +1557,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "5c83ca6dd471"
+    "text": "8d1dc732d2cf"
    },
    {
     "do": "--done simplify",
@@ -1577,7 +1577,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "3d7505194e88"
+    "text": "3dcf5b2c3888"
    },
    {
     "do": "--run review",
@@ -1597,7 +1597,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "f7c0f16900f5"
+    "text": "c78c2fe64b76"
    },
    {
     "do": "--done finding-audit",
@@ -1607,7 +1607,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "878f045f6d14"
+    "text": "388247be1d01"
    },
    {
     "do": "--done pre-draft-audit",
@@ -1617,7 +1617,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "a9ddd0f6af6d"
+    "text": "cd2563e561dd"
    },
    {
     "do": "--done simplify",
@@ -1699,7 +1699,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "1dccf903a545"
+    "text": "771cdaf25b57"
    },
    {
     "do": "claimed",
@@ -1709,7 +1709,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "35565dc41b7d"
+    "text": "848cd12dfb0e"
    },
    {
     "do": "--clarified",
@@ -1719,7 +1719,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "123fea2b2142"
+    "text": "0ac78477c0c1"
    },
    {
     "do": "--done test-audit",
@@ -1729,7 +1729,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "c3cb129e7942"
+    "text": "7853c3328f23"
    },
    {
     "do": "--done finding-audit",
@@ -1739,7 +1739,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "539495b3d0e4"
+    "text": "776b4b5b9f44"
    },
    {
     "do": "--done pre-draft-audit",
@@ -1749,7 +1749,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "e64de29883ff"
+    "text": "4e999e11049e"
    },
    {
     "do": "--done simplify",
@@ -1769,7 +1769,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "72306264eba1"
+    "text": "d795b3e8e756"
    },
    {
     "do": "--run review",
@@ -1789,7 +1789,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "b5acac9ac618"
+    "text": "49a300d0d7e1"
    },
    {
     "do": "--done finding-audit",
@@ -1799,7 +1799,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "1b41975c6039"
+    "text": "9eb1779e90c4"
    },
    {
     "do": "--done pre-draft-audit",
@@ -1809,7 +1809,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "ad09d5cc6f98"
+    "text": "702f6190f003"
    },
    {
     "do": "--done simplify",
@@ -1841,7 +1841,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "9b22ee35542d"
+    "text": "5437d328ee1d"
    },
    {
     "do": "claimed",
@@ -1851,7 +1851,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "c04b3924e09f"
+    "text": "25e24124c649"
    },
    {
     "do": "--clarified",
@@ -1861,7 +1861,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "06e54f796a34"
+    "text": "e4d418e4bedd"
    },
    {
     "do": "--done test-audit",
@@ -1871,7 +1871,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "6e1947ee4866"
+    "text": "1054f9893cca"
    },
    {
     "do": "--done finding-audit",
@@ -1881,7 +1881,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "9948116bd1b6"
+    "text": "0527945f4723"
    },
    {
     "do": "--done pre-draft-audit",
@@ -1891,7 +1891,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "35c0384bc778"
+    "text": "f7ebbf29e3a3"
    },
    {
     "do": "--done simplify",
@@ -1911,7 +1911,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "9a380b48b97c"
+    "text": "61b98adf10c8"
    },
    {
     "do": "--run review",
@@ -1951,7 +1951,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "0e76b5ac3e41"
+    "text": "68e5a5527e38"
    },
    {
     "do": "handoff asked",
@@ -2003,7 +2003,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "d3208400abbe"
+    "text": "69ae89b91452"
    },
    {
     "do": "claimed",
@@ -2013,7 +2013,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "e5e8305857bb"
+    "text": "9d1a9bf41751"
    },
    {
     "do": "--clarified",
@@ -2023,7 +2023,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "ccad0a2d76fd"
+    "text": "3978a17a6d73"
    },
    {
     "do": "--done test-audit",
@@ -2033,7 +2033,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "6d743606a6d7"
+    "text": "006f116a812d"
    },
    {
     "do": "--done finding-audit",
@@ -2043,7 +2043,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "5237ca29ff15"
+    "text": "c3d31eb125d3"
    },
    {
     "do": "--done pre-draft-audit",
@@ -2053,7 +2053,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "270e0df4746a"
+    "text": "00f52bba3314"
    },
    {
     "do": "--done simplify",
@@ -2073,7 +2073,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "6ddb9958a2a1"
+    "text": "99caa6374e4e"
    },
    {
     "do": "--run review",
@@ -2113,7 +2113,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "25bf55d54c63"
+    "text": "f71b593252ef"
    },
    {
     "do": "label set by human",
@@ -2135,7 +2135,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "cb31001c383b"
+    "text": "78cad9e93e21"
    },
    {
     "do": "claimed",
@@ -2145,7 +2145,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "f5dd8743a7c2"
+    "text": "fede6addfde5"
    },
    {
     "do": "--clarified",
@@ -2155,7 +2155,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "e55249bfef77"
+    "text": "df957eb6e847"
    },
    {
     "do": "--done test-audit",
@@ -2165,7 +2165,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "6732b2ca4069"
+    "text": "c12c5971b15e"
    },
    {
     "do": "--done finding-audit",
@@ -2175,7 +2175,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "b8b2c15e2815"
+    "text": "b60be74bb3fa"
    },
    {
     "do": "--done pre-draft-audit",
@@ -2185,7 +2185,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "6e1f0391c417"
+    "text": "0c758ba11096"
    },
    {
     "do": "--done simplify",
@@ -2205,7 +2205,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "d04cc5e6c140"
+    "text": "6676ed3d8457"
    },
    {
     "do": "--run review",
@@ -2225,22 +2225,22 @@
     "counted": true,
     "poll": true,
     "report": null,
-    "text": "d05b1ddf89ab"
+    "text": "64ff44955861"
    },
    {
     "do": "stop on missing check",
     "id": "stop",
-    "text": "d05b1ddf89ab"
+    "text": "64ff44955861"
    },
    {
     "do": "stop on missing check",
     "id": "stop",
-    "text": "d05b1ddf89ab"
+    "text": "64ff44955861"
    },
    {
     "do": "stop on missing check",
     "id": "stop",
-    "text": "47f84a228e52"
+    "text": "14af2fb0d2ab"
    },
    {
     "do": "stop on missing check",
@@ -2275,19 +2275,19 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "933a9dd18e47"
+    "text": "b9115b5558c3"
    }
   ],
   "change/edit-guard": [
    {
     "do": "main before claim",
     "id": "edit",
-    "text": "e967de99ffd8"
+    "text": "fcf1db486c17"
    },
    {
     "do": "copy before clarify",
     "id": "edit",
-    "text": "c90332c2b307"
+    "text": "d15d6da379c4"
    },
    {
     "do": "--question Какой формат?",
@@ -2322,7 +2322,7 @@
     "counted": true,
     "poll": false,
     "report": null,
-    "text": "aabaece683e0"
+    "text": "259678351c38"
    },
    {
     "do": "copy after clarify",

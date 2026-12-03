@@ -21,7 +21,7 @@ description: Ревью PR проекта на шаге review ah-issue-dev. У�
    Выполни нужные стадии по ссылкам `doc` из плана.
 
 Перед запуском круга сверь с текущим diff заголовок PR, а тело, комментарии и документы - по пункту
-"Проза против головы" [аудита находок](../ah-issue-dev/SKILL.md#finding-audit). Формулировки -
+"Проза против головы" [аудита находок](../../../.harness/prompts/steps/verification/finding-audit.md). Формулировки -
 по [стандарту текста](../../rules/text.md).
 
 Запроси круг командой, которую называет шаг `review` конвейера: запрос мимо гейта конвейер не видит.
@@ -53,7 +53,7 @@ description: Ревью PR проекта на шаге review ah-issue-dev. У�
 подготовки пакета, запуска проходов, сбора и публикации вердиктов называет ответ шага конвейера
 (`prompts/session/local-review.md`). Ключ причины - из записи `LocalReason` реестра
 [`variables.json`](../../../.harness/templates/variables.json): неизвестный ключ скрипт отклоняет.
-Готовность после круга считается по [`ah-issue-dev`, ready](../ah-issue-dev/SKILL.md#ready).
+Готовность после круга считается по [шагу ready](../../../.harness/prompts/steps/merge/ready.md).
 
 ## Ответ
 

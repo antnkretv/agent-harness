@@ -229,7 +229,7 @@ workflow; перечислять шаги в документации не ну�
 Бюджет и критерий новых тестов, включая исключения для корпуса контрактов анализаторов и
 самопроверок поставки, -
 [test-usefulness](../.agents/rules/test-usefulness.md); способ аудита -
-[`test-audit`](../.agents/skills/ah-issue-dev/SKILL.md#test-audit).
+[`test-audit`](prompts/steps/verification/test-audit.md).
 
 ## 9. Верификация: чем она меряется
 

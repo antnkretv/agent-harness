@@ -19,6 +19,7 @@ from text_templates import fill
 
 PIPELINES = "pipelines.json"
 MANIFEST = harness_file(PIPELINES)
+STEP_PROMPT = r"\.harness/kit/prompts/steps/[a-z0-9-]+/[a-z0-9-]+\.md"
 
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 GITLAB_JOB_LINE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*):\s*$")
@@ -125,7 +126,7 @@ def check_paths(problems: list[str]) -> None:
         check_target(pipeline.get("doc", ""), where, problems)
         for step in pipeline.get("steps", []):
             step_where = msg("pipeline_where_step", where, step.get('id'))
-            if step.get("actor") == "agent" and not step.get("doc", "").partition("#")[2].strip():
+            if step.get("actor") == "agent" and not re.fullmatch(STEP_PROMPT, step.get("doc", "")):
                 problems.append(platform_messages.msg("pipeline_agent_section", step_where))
             check_target(step.get("doc", ""), step_where, problems)
             for gate in step.get("gates", []):
@@ -559,16 +560,6 @@ def check_authorship(problems: list[str]) -> None:
             problems.append(msg("pipeline_authorship_env_form", repr(pair)))
 
 
-def check_graph(problems: list[str]) -> None:
-    prompt_ids = {entry.get("id") for entry in agent_prompts()}
-    for pipeline in process_entries():
-        where = msg("pipeline_where_pipeline", pipeline.get('id'))
-        for step in pipeline.get("steps", []):
-            prompt = step.get("prompt")
-            if prompt and prompt not in prompt_ids:
-                problems.append(msg("pipeline_graph_prompt", where, step.get('id'), prompt))
-
-
 def check_contract(problems: list[str]) -> None:
     documents = {}
     for name in (PIPELINES, METHODOLOGY, "project/manifest.json"):
@@ -703,7 +694,7 @@ def check_contract(problems: list[str]) -> None:
         for step in steps:
             stage = f"{where}.{step.get('id')}"
             for field in ("doc", "prompt"):
-                if field in step and not isinstance(step[field], str):
+                if field in step and (not isinstance(step[field], str) or field == "prompt" and name != "review"):
                     problems.append(msg("pipeline_contract_field", f"{stage}.{field}"))
             for field in ("gates", "produces"):
                 values = step.get(field, [])

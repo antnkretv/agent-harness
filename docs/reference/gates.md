@@ -428,7 +428,7 @@ GitLab конвейер круга и инвалидации идет на це�
 
 ### Отказ круга виден на PR
 
-Если подготовка или проход отказали, были сняты или не оставили вердикт, страж вешает метку `processes.review.failedLabel` и оставляет один комментарий на пару "голова и причина". Запрос правок - завершенный проход: его `failure` блокирует Ready, но не означает отсутствие вердикта. Инвариант держит [`check-review-label.py`](../../payload/.harness/scripts/check/check-review-label.py). Повторный круг запрашивает шаг review [ah-issue-dev](../../payload/.agents/skills/ah-issue-dev/SKILL.md).
+Если подготовка или проход отказали, были сняты или не оставили вердикт, страж вешает метку `processes.review.failedLabel` и оставляет один комментарий на пару "голова и причина". Запрос правок - завершенный проход: его `failure` блокирует Ready, но не означает отсутствие вердикта. Инвариант держит [`check-review-label.py`](../../payload/.harness/scripts/check/check-review-label.py). Повторный круг запрашивает [шаг review](../../payload/.harness/prompts/steps/review/review.md).
 
 ## Имена шагов
 

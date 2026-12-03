@@ -6,7 +6,7 @@ import sys
 from ci_common import forge, msg
 from text_templates import fill, variables
 from process_config import agent_prompts, agent_session, agent_text, agent_values, fallback, passes, phrase, phrases, process_entries, selected_runner, session
-from process_validation import MANIFEST, check_authorship, check_tool_copies, check_contract, check_docs_free_of_markers, check_fact_copies, check_fallback, check_findings, check_gitlab_root, check_graph, check_installed_manifest, check_handoff, check_kinds, check_paths, check_prompts, check_review, check_workflow, diverged
+from process_validation import MANIFEST, check_authorship, check_tool_copies, check_contract, check_docs_free_of_markers, check_fact_copies, check_fallback, check_findings, check_gitlab_root, check_installed_manifest, check_handoff, check_kinds, check_paths, check_prompts, check_review, check_workflow, diverged
 
 
 def emit_fallback() -> int:
@@ -102,7 +102,6 @@ def main() -> int:
         return 1
 
     check_paths(problems)
-    check_graph(problems)
     check_handoff(problems)
     check_findings(problems)
     check_authorship(problems)

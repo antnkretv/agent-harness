@@ -262,7 +262,7 @@ def terms(state: dict) -> str:
 
 
 def claim(state: dict, steps: list[dict]) -> str:
-    return (text_templates.prompt("session/claim", {**session_values(state), "StepDoc": doc(producer(steps, "branch"))})
+    return (text_templates.prompt("session/claim", {**session_values(state), "StepDoc": producer(steps, "branch").get("doc", "")})
             + "\n" + terms(state))
 
 
@@ -276,16 +276,12 @@ def described(text: str, flags: str) -> str:
 
 def drafted(state: dict, data: dict, step: dict) -> str:
     return described(text_templates.prompt("session/draft", step_values(
-        state, step["id"], StepDoc=doc(step), BaseBranch=data["base"].removeprefix("origin/"))),
+        state, step["id"], StepDoc=step.get("doc", ""), BaseBranch=data["base"].removeprefix("origin/"))),
         "--session " + state["session"])
 
 
 def merge_label(steps: list[dict]) -> str:
     return producer(steps, "merged").get("handoff", {}).get("label", "")
-
-
-def doc(step: dict) -> str:
-    return step.get("doc", "") or develop_doc() + "#" + step["id"]
 
 
 def producer(steps: list[dict], fact: str) -> dict:
@@ -421,7 +417,7 @@ def clarify_step(state: dict, step: dict, path: Path) -> Step | None:
     clarify = state["clarify"]
     if clarify.get("done") or clarify.get("sdd") and (path / clarify["sdd"] / "spec.md").is_file():
         return None
-    values = step_values(state, step["id"], StepDoc=doc(step),
+    values = step_values(state, step["id"], StepDoc=step.get("doc", ""),
                          ClarifyQuestions="\n".join("- " + item for item in clarify.get("questions", [])))
     if clarify.get("questions") and not clarify.get("answered"):
         return Step(step["id"] + "-wait", text_templates.prompt("session/clarify-wait", values), terminal=True)
@@ -598,7 +594,7 @@ class Context:
         return {step["handoff"]["label"] for step in self.steps if step.get("handoff", {}).get("label")}
 
     def values(self, step: dict, **extra) -> dict:
-        return step_values(self.state, step["id"], self.head, **{"StepDoc": doc(step), "WorkTree": self.path, **extra})
+        return step_values(self.state, step["id"], self.head, **{"StepDoc": step.get("doc", ""), "WorkTree": self.path, **extra})
 
     def step(self, step: dict, text: str, **fields) -> Step:
         return Step(step["id"], text, head=self.head, **fields)

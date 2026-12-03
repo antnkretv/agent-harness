@@ -41,7 +41,7 @@
     "AuditReport": {
       "about": "итог аудита перед PR",
       "form": "forms/pre-draft-audit",
-      "prompt": ".harness/kit/prompts/stage/pre-draft-audit.md#итог"
+      "prompt": ".harness/kit/prompts/steps/verification/pre-draft-audit.md#итог"
     },
     "BackMergeChange": {
       "about": "PR обратного слияния: ссылка Markdown, а если PR не найден или список PR не прочитан - пометка из реестра сообщений; обратное слияние не нужно - строки нет"
@@ -222,7 +222,7 @@
     },
     "MergeNote": {
       "about": "заметка агента в задаче после мержа промежуточного PR",
-      "prompt": ".agents/skills/ah-issue-dev/SKILL.md#after-merge"
+      "prompt": ".harness/kit/prompts/steps/merge/after-merge.md#after-merge"
     },
     "NoteType": {
       "about": "тип комментария агента: агент передает ключ, render ставит название из values; неизвестный ключ render отклоняет",
@@ -440,7 +440,7 @@
     },
     "ThreadReply": {
       "about": "ответ агента в треде ревью",
-      "prompt": ".agents/skills/ah-issue-dev/SKILL.md#review-comments"
+      "prompt": ".harness/kit/prompts/steps/review/review.md#review-comments"
     },
     "TriageDecision": {
       "about": "решение отбора по срабатыванию: разбор запрошен, очередь или отказ"

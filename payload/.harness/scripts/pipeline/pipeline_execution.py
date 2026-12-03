@@ -258,15 +258,9 @@ class Pipeline:
             raise Blocked(msg('runtime_missing_agent_runner') + str(reference))
         selected = process_config.selected_runner(str(reference))
         kind = selected['kind']
-        registered = {item['id']: item['prompt'] for item in process_config.agent_prompts()}
         owners = definition.get('steps', []) if step.get('processAudit') else []
-        prompts = [item['prompt'] for item in [*owners, step] if item.get('prompt')]
-        missing = next((prompt for prompt in prompts if prompt not in registered), None)
-        if missing:
-            raise Blocked(msg('runtime_missing_registered_prompt') + missing)
         paths = list(dict.fromkeys(filter(None, [definition.get('doc', ''), step.get('doc', ''),
-                                                 *(item.get('doc', '') for item in owners),
-                                                 *(registered[prompt] for prompt in prompts)])))
+                                                 *(item.get('doc', '') for item in owners)])))
         files = dict.fromkeys((path.partition('#')[0] for path in paths), 1)
         docs = [Path(ROOT, path).read_text(encoding='utf-8') if '#' not in path else text_templates.section(path)
                 for path in paths if '#' not in path or path.partition('#')[0] not in paths]

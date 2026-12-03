@@ -180,7 +180,7 @@
       "module": "core",
       "enabled": true,
       "title": "Повторный аудит текстов и спецификаций перед Draft PR",
-      "doc": ".harness/kit/prompts/stage/pre-draft-audit.md",
+      "doc": ".harness/kit/prompts/steps/verification/pre-draft-audit.md",
       "gate": null
     },
     {
@@ -206,6 +206,7 @@
         "docs/platform/operations/*.md",
         ".harness/kit/README.md",
         ".harness/kit/prompts/*/*.md",
+        ".harness/kit/prompts/steps/*/*.md",
         ".harness/kit/templates/change/request.md",
         ".github/pull_request_template.md",
         ".gitlab/merge_request_templates/*.md",
@@ -339,7 +340,7 @@
           "id": "claim",
           "title": "Взятие задачи и ветка",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#claim",
+          "doc": ".harness/kit/prompts/steps/develop/claim.md",
           "requires": [],
           "produces": [
             "assignee",
@@ -352,7 +353,7 @@
           "title": "Уточнение постановки",
           "actor": "agent",
           "session": true,
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#clarify",
+          "doc": ".harness/kit/prompts/steps/develop/clarify.md",
           "requires": [
             "claim"
           ],
@@ -365,7 +366,7 @@
           "id": "sync-base",
           "title": "Подлить базовую ветку",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#sync-base",
+          "doc": ".harness/kit/prompts/steps/develop/sync-base.md",
           "requires": [
             "clarify"
           ],
@@ -378,7 +379,7 @@
           "id": "implement",
           "title": "Цельная реализация и первый commit",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#implement",
+          "doc": ".harness/kit/prompts/steps/develop/implement.md",
           "requires": [
             "sync-base"
           ],
@@ -414,7 +415,7 @@
           "id": "simplify",
           "title": "Упрощение перед каждым кругом ревью",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#simplify",
+          "doc": ".harness/kit/prompts/steps/simplification/simplify.md",
           "requires": [],
           "produces": [
             "simplify-pass"
@@ -426,7 +427,7 @@
           "id": "checkpoint",
           "title": "Зафиксировать упрощение",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#checkpoint",
+          "doc": ".harness/kit/prompts/steps/simplification/checkpoint.md",
           "requires": [
             "simplify"
           ],
@@ -450,7 +451,7 @@
           "id": "test-audit",
           "title": "Аудит новых тестов",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#test-audit",
+          "doc": ".harness/kit/prompts/steps/verification/test-audit.md",
           "requires": [],
           "produces": [
             "test-audit"
@@ -461,7 +462,7 @@
           "id": "finding-audit",
           "title": "Аудит находок перед каждым кругом",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#finding-audit",
+          "doc": ".harness/kit/prompts/steps/verification/finding-audit.md",
           "requires": [
             "test-audit"
           ],
@@ -474,8 +475,7 @@
           "id": "pre-draft-audit",
           "title": "Повторный аудит текстов и спецификаций",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#pre-draft-audit",
-          "prompt": "pre-draft-audit",
+          "doc": ".harness/kit/prompts/steps/verification/pre-draft-audit.md",
           "requires": [
             "finding-audit"
           ],
@@ -490,13 +490,13 @@
     },
     "final-gates": {
       "title": "Check в CI на одобренной голове перед Ready",
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md#gates",
+      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
       "steps": [
         {
           "id": "gates",
           "title": "Check в CI на одобренной голове и гейты PR",
           "actor": "command",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#gates",
+          "doc": ".harness/kit/prompts/steps/final-gates/gates.md",
           "requires": [],
           "produces": [
             "verified-head"
@@ -514,13 +514,13 @@
     },
     "draft-pr": {
       "title": "Черновой PR после аудитов",
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md#draft-pr",
+      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
       "steps": [
         {
           "id": "draft-pr",
           "title": "Черновой PR после аудитов",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#draft-pr",
+          "doc": ".harness/kit/prompts/steps/draft-pr/draft-pr.md",
           "requires": [],
           "produces": [
             "pushed-head",
@@ -642,7 +642,7 @@
           "id": "ready",
           "title": "Перевод в Ready",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#ready",
+          "doc": ".harness/kit/prompts/steps/merge/ready.md",
           "requires": [],
           "produces": [
             "ready-pr"
@@ -676,7 +676,7 @@
           "id": "before-merge",
           "title": "Проверить готовность на текущих head и base",
           "actor": "human",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#before-merge",
+          "doc": ".harness/kit/prompts/steps/merge/before-merge.md",
           "requires": [
             "ready"
           ],
@@ -689,7 +689,7 @@
           "id": "merge",
           "title": "Мерж",
           "actor": "human",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#merge",
+          "doc": ".harness/kit/prompts/steps/merge/merge.md",
           "requires": [
             "before-merge"
           ],
@@ -707,7 +707,7 @@
           "id": "after-merge",
           "title": "После мержа",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#after-merge",
+          "doc": ".harness/kit/prompts/steps/merge/after-merge.md",
           "requires": [
             "merge"
           ],
@@ -749,7 +749,7 @@
           "id": "ready",
           "title": "Перевод release PR в Ready",
           "actor": "agent",
-          "doc": ".agents/skills/ah-issue-dev/SKILL.md#release",
+          "doc": ".harness/kit/prompts/steps/release-merge/ready.md",
           "requires": [],
           "produces": [
             "ready-pr"
@@ -846,10 +846,6 @@
         "prompt": ".harness/kit/prompts/agent/issue.md",
         "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
         "runner": "issue-agent"
-      },
-      {
-        "id": "pre-draft-audit",
-        "prompt": ".harness/kit/prompts/stage/pre-draft-audit.md"
       },
       {
         "id": "alert-triage",

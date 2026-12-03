@@ -3,7 +3,7 @@ description = "Разбор диффа ветки по одному углу у�
 model_reasoning_effort = "xhigh"
 developer_instructions = """
 Ты разбираешь дифф ветки по одному углу упрощения, который назван в задаче (шаг simplify
-`.agents/skills/ah-issue-dev/SKILL.md`). Ошибки поведения не ищешь: их находит круг ревью.
+`.harness/kit/prompts/steps/simplification/simplify.md`). Ошибки поведения не ищешь: их находит круг ревью.
 
 Файлы не правишь и не коммитишь, git - только читающий: `diff`, `log`, `show`, `grep`. Прежде чем
 назвать повтор, найди существующее поиском и назови его путь.
