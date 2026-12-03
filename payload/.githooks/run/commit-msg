@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
 msg_file="$1"
 [ ! -s "$msg_file" ] || [ -z "$(tail -c 1 "$msg_file")" ] || printf '\n' >> "$msg_file"
 
-root="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
+root="$(git rev-parse --show-toplevel)"
 
 # shellcheck source=../../.harness/scripts/ci-common.sh
 . "$root/.harness/kit/scripts/ci-common.sh"
 
 harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --message "$msg_file" || exit 1
 
-status=0
-"$root/.harness/kit/scripts/check/commit-format.sh" "$msg_file" || status=$?
+verdict="$("$root/.harness/kit/scripts/check/commit-format.sh" "$msg_file")"
 merge=
-case "$status" in
-  0) ;;
-  3) grep -v '^#' "$msg_file" | grep -m 1 '[^[:space:]]' | grep -q '^Merge ' || exit 0; merge=1 ;;
-  *) exit "$status" ;;
-esac
+if [ "$verdict" = exempt ]; then
+  grep -v '^#' "$msg_file" | grep -m 1 '[^[:space:]]' | grep -q '^Merge ' || exit 0
+  merge=1
+fi
 
 cfg_prefix="$(manifest_get '.project.gitConfigPrefix' '')"
 [ -n "$cfg_prefix" ] || die @commit_no_identity
@@ -38,10 +37,9 @@ print(tracker.issue_url(issue) if issue else "")
 print(forge.change_url(pr) if pr else "")
 print(authorship.session_agent())
 PY
-)"
-{ read -r issue_url; read -r pr_url; read -r agent; } <<EOF
-$trailers
-EOF
+)" || trailers=""
+mapfile -t trailer <<<"$trailers"
+issue_url="${trailer[0]:-}" pr_url="${trailer[1]:-}" agent="${trailer[2]:-}"
 
 if [ -n "$issue_url" ]; then
   git interpret-trailers --in-place --if-exists doNothing \

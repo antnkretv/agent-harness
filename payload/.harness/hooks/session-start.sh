@@ -1,16 +1,16 @@
-#!/bin/bash
-set -uo pipefail
+#!/usr/bin/env bash
+set -euo pipefail
 
-# shellcheck source=../lib/messages.sh
-. "$(dirname "${BASH_SOURCE[0]}")/../lib/messages.sh"
+# shellcheck source=../lib/manifest.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/manifest.sh"
 
-PLATFORM_SAY_PREFIX='session-start: '
+HARNESS_SAY_PREFIX='session-start: '
 
 if [ "${1:-}" = claude ]; then
   AGENT_REMOTE="${CLAUDE_CODE_REMOTE:-false}" AGENT_ENV_FILE="${CLAUDE_ENV_FILE:-}"
 fi
 
-REPO_ROOT="$AGENT_PROJECT_DIR"
+REPO_ROOT="$(harness_project_root)"
 cd "$REPO_ROOT" || exit 1
 
 harness_python "$(dirname "${BASH_SOURCE[0]}")/../lib/agent_links.py" "$REPO_ROOT" || exit 1
@@ -21,19 +21,13 @@ if [ "${AGENT_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
-solution=""
-lib="$REPO_ROOT/.harness/kit/lib/manifest.sh"
-if [ -r "$lib" ]; then
-  # shellcheck disable=SC1090
-  . "$lib"
-  solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
-fi
+solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
 
 scripts=.harness/kit/provisioning/scripts
 status=0
 failed=0
 
-common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
 log="$common/harness/session-start.log"
 if [ -z "$common" ] || ! { mkdir -p "$common/harness" && : > "$log"; } 2>/dev/null; then
   log="$(mktemp)"
@@ -42,7 +36,7 @@ fi
 run() {
   local title="$1" failure="$2" before out=1
   shift 2
-  [ -z "$title" ] || platform_say "$title" >> "$log"
+  [ -z "$title" ] || say "$title" >> "$log"
   before="$(wc -l < "$log")"
   "$@" >> "$log" 2>&1 </dev/null && return 0
   failed=1
@@ -52,7 +46,7 @@ run() {
     out=2
     say=(@session_failed "$(basename "$1")")
   fi
-  { platform_say "${say[@]}"; tail -n "+$((before + 1))" "$log" | tail -n 15; } >&"$out"
+  { say "${say[@]}"; tail -n "+$((before + 1))" "$log" | tail -n 15; } >&"$out"
 }
 
 if [ -n "$solution" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
@@ -84,11 +78,11 @@ run @session_deps hard "$scripts/ensure-repo-deps.sh" --repo "$REPO_ROOT"
 run "" @session_step_failed "$scripts/ensure-repo-deps.sh" --repo "$REPO_ROOT" --only-steps
 
 if [ "$status" -ne 0 ]; then
-  platform_say @session_log "$log" >&2
+  say @session_log "$log" >&2
 elif [ "$failed" -ne 0 ]; then
-  platform_say @session_log "$log"
+  say @session_log "$log"
 else
-  platform_say @session_ready "$log"
+  say @session_ready "$log"
 fi
 
 exit "$status"

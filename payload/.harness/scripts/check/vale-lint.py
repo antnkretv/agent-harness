@@ -122,7 +122,7 @@ def write_glossary_rule() -> None:
 
 
 def say(message: str) -> None:
-    print(f"vale-lint: {message}", file=sys.stderr)
+    print(msg("vale_say", message), file=sys.stderr)
 
 
 def find_vale() -> str | None:

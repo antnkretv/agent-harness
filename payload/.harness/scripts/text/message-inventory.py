@@ -25,7 +25,7 @@ LEVELS = ("verbose", "info", "warning", "error")
 
 CODE_REGISTRIES = ("LogMessages.cs", "ErrorMessages.cs")
 
-PART_HELPERS = ("msg_label", "msg_template", "msg_text", "msg", "row", "wait_for", "wait_labeled")
+PART_HELPERS = ("msg_label", "msg_template", "msg", "row", "wait_for", "wait_labeled")
 SHELL_FUNCTION = re.compile(r"^([ \t]*)(?:function[ \t]+)?([A-Za-z_][\w-]*)[ \t]*\(\)[ \t]*\{(.*)$")
 PY_LEVELS = {"die": "error", "fail": "error", "SystemExit": "error", "error": "error",
              "warn": "warning", "warning": "warning", "debug": "verbose",

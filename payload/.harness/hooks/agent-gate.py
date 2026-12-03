@@ -46,8 +46,9 @@ def targets(tool: dict) -> list[Path]:
 
 
 def report(error: Exception) -> str:
+    from platform_messages import msg
     text = f"{type(error).__name__}: {error}"
-    print("agent-gate: " + text, file=sys.stderr)
+    print(msg("gate_report", text), file=sys.stderr)
     return text
 
 

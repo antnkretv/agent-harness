@@ -12,7 +12,6 @@ import script_paths  # noqa: E402,F401
 from ci_common import BASE_BRANCH, LOCK, ROOT, base_ref, bash, git, harness_file, msg, run_strict  # noqa: E402
 
 CHECK = harness_file("scripts/check/commit-format.sh")
-EXEMPT = 3
 
 
 def main() -> int:
@@ -39,7 +38,7 @@ def main() -> int:
                 handle.write(text)
             stored = ["--stored", *(["--history"] if commit in developed else [])]
             done = subprocess.run([shell, CHECK, message, *stored], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
-            if done.returncode not in (0, EXEMPT):
+            if done.returncode:
                 failed.append(commit)
                 print(msg("commits_bad", commit[:12], text.splitlines()[0] if text.strip() else msg("value_empty")))
                 print((done.stdout + done.stderr).rstrip())

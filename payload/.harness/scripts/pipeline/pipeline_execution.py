@@ -568,7 +568,7 @@ class Pipeline:
             definition = self.processes.get(stage['process'])
             if not definition or not definition.get('steps'):
                 raise Blocked(msg('runtime_missing_process_definition') + stage['process'])
-            print('pipeline-run: ' + name, flush=True)
+            print(msg('pipeline_run_stage', name), flush=True)
             if stage['process'] == 'review':
                 outcome = self.review(request=self.args.command == 'run')
             else:

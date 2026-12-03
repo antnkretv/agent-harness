@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
 msg_file="$1"
 
-root="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
-
 # shellcheck source=../ci-common.sh
-. "$root/.harness/kit/scripts/ci-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../ci-common.sh"
+root="$(harness_project_root)"
 
 project="$(manifest_get '.project.name' '')"
 [ -n "$project" ] || die @commit_no_identity
 
-header="$(grep -vE '^[[:space:]]*#' "$msg_file" | grep -vE '^[[:space:]]*$' | head -n1)"
+header="$(grep -vE '^[[:space:]]*#' "$msg_file" | grep -vE '^[[:space:]]*$' | head -n1)" || header=""
 
-fault="$(harness_python "$root/.harness/kit/lib/commit_text.py" --header "$header" 2>/dev/null | tr -d '\r')"
+fault="$(harness_python "$root/.harness/kit/lib/commit_text.py" --header "$header" 2>/dev/null | tr -d '\r')" || fault=""
 case "$fault" in
-  exempt) exit 3 ;;
+  exempt) printf 'exempt\n'; exit 0 ;;
   format) die @commit_bad_header "$project" "${header:-$(msg @value_empty)}" ;;
   "long "*)
     if [ "${2-}" = --stored ]; then
@@ -26,7 +26,7 @@ case "$fault" in
   *) die @commit_header_unchecked "$fault" ;;
 esac
 
-language="$(harness_python "$root/.harness/kit/lib/commit_text.py" --language "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')"
+language="$(harness_python "$root/.harness/kit/lib/commit_text.py" --language "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')" || language=""
 case "$language" in
   ok) ;;
   foreign)
@@ -38,7 +38,7 @@ case "$language" in
   *) die @commit_language_unchecked "$language" ;;
 esac
 
-counted="$(harness_python "$root/.harness/kit/lib/commit_text.py" "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')"
+counted="$(harness_python "$root/.harness/kit/lib/commit_text.py" "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')" || counted=""
 case "$counted" in
   [0-9]*" "[0-9]*) ;;
   *) die @commit_body_uncounted "$counted" ;;

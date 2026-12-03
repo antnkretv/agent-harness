@@ -10,9 +10,9 @@ set -euo pipefail
 
 HARNESS_SAY_PREFIX="agent-cli: "
 # shellcheck source=../lib/shell-common.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/shell-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 # shellcheck source=../lib/pinned-binary.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/pinned-binary.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/pinned-binary.sh"
 # shellcheck source=./toolchain-env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/toolchain-env.sh"
 
