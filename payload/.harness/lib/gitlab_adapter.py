@@ -35,7 +35,6 @@ REPEAT_LIMIT = 1000
 REPEAT_SKEW = 60
 IDLE_PIPELINES = ("canceled", "skipped")
 TRUSTED_VARIABLE_ROLES = ("maintainer", "owner")
-READY = "pipeline/ready"
 HOOK_TIME = "%Y-%m-%d %H:%M:%S UTC"
 
 VERDICT = re.compile(r"^<!-- harness-review: (approve|changes|comment) ([0-9a-f]{7,64}) -->[ \t]*$", re.MULTILINE)
@@ -1035,7 +1034,7 @@ class GitLabForge(forge.Forge):
         self._sync_ready(sha, context, state)
 
     def _sync_ready(self, sha: str, context: str, state: str) -> None:
-        number = self._status_change(sha) if context == READY else None
+        number = self._status_change(sha) if context == forge.READY_STATUS else None
         if number is not None and state == "success":
             self._approve(number, sha)
         elif number is not None:

@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 
-from ci_common import ROOT, checks_state, ci_checked, forge, head_checks, msg, protected_status, release_change, threads_resolved
+from ci_common import READY_STATUS, ROOT, checks_state, ci_checked, forge, head_checks, msg, protected_status, release_change, threads_resolved
 from manifest import METHODOLOGY, entry_extensions
 import pipeline_engine as engine
 from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest
@@ -102,7 +102,7 @@ class Readiness:
                 login = self.pipeline.args.reviewer or forge.login()
                 if getattr(checks[name], 'kind', '') != 'status' or getattr(checks[name], 'author', '') != login:
                     raise Blocked(msg('runtime_required_protected_status_has_an_unexpected_publisher') + name)
-                if name == 'pipeline/ready' and (not self.ready_provenance(change, checks[name])):
+                if name == READY_STATUS and (not self.ready_provenance(change, checks[name])):
                     raise Blocked(msg('runtime_current_protected_process_readiness_does_not_match_the_review_rou'))
             elif getattr(checks[name], 'kind', '') != 'job':
                 raise Blocked(msg('runtime_required_ci_job_is_missing_a_same_name_status_is_insufficient') + name)
@@ -212,7 +212,7 @@ class Readiness:
 
     def ready_proof(self, change) -> None:
         checks = forge.commit_results(change.head_sha)
-        proof = checks.get('pipeline/ready')
+        proof = checks.get(READY_STATUS)
         contexts = [checks.get(review_verdict.context(entry.get('id', ''))) for entry in review_policy.passes()]
         login = self.pipeline.args.reviewer or (forge.login() if forge.in_ci() else '')
         if proof is None or proof.state != 'success' or (not proof.url) or (getattr(proof, 'author', '') != login) or (getattr(proof, 'kind', '') != 'status') or (getattr(proof, 'description', '') != self.readiness_fingerprint(change, digest(live_task := review_evidence.task_context(change.number)))) or any((check is None or check.url != proof.url or getattr(check, 'author', '') != login for check in contexts)) or (not self.ready_provenance(change, proof, live_task)):

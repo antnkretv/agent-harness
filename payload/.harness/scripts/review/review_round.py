@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import GIT_LOW_SPEED, ROOT, UNCHECKED, bash, agent_run_command, forge, harness_file, methodology, title, linked, msg, place_trusted, placed_digest, tracker
+from ci_common import GIT_LOW_SPEED, READY_STATUS, ROOT, UNCHECKED, bash, agent_run_command, forge, harness_file, methodology, title, linked, msg, place_trusted, placed_digest, tracker
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -234,7 +234,7 @@ def compose(number: int, label: str, failed: str) -> dict:
     target = verdict.Target(number, change.head_sha, forge.run_url(), base_sha, policy, task)
     if not verdict.trusted_publisher(target):
         raise RoundError(msg("runtime_readiness_publication_requires_the_protected_ci_publisher_job"))
-    forge.set_commit_state(target.head, "pipeline/ready", "pending", msg("runtime_ready_evidence_pending"), target.url)
+    forge.set_commit_state(target.head, READY_STATUS, "pending", msg("runtime_ready_evidence_pending"), target.url)
     for item in routes.values():
         own = verdict.round_mark(target, item.name)
         done = next((mark for mark in marks if mark.sha == change.head_sha and mark.base == base_sha

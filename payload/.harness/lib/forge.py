@@ -19,6 +19,7 @@ from manifest import adapter, get, methodology, root as tree_root  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
+READY_STATUS = "pipeline/ready"
 LOG_LINES = 400
 CLOSE_NOTE = "comment/close-note"
 MENTION = re.compile(r"@(?:claude|codex|cursor)\b")

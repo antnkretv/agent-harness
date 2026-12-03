@@ -406,9 +406,10 @@ def remediation(root: Path, project: dict) -> list[str]:
         payload_scripts(kit_root())
         import gitlab_workflow
 
-        lines += [msg("remediation_gitlab_workflow", path, gitlab_workflow.KIT_FILE,
+        kit_file = load_catalog()["modules"]["forge"]["extensions"]["gitlab"]["workflows"]["check"]
+        lines += [msg("remediation_gitlab_workflow", path, kit_file,
                       "".join("\n      " + line for rule in rules for line in rule.splitlines()))
-                  for path, rules in gitlab_workflow.missing(str(root))]
+                  for path, rules in gitlab_workflow.missing(str(root), kit_file)]
     lines += [msg("verify_entries_unset", app.get("id"), ", ".join(unset)) for app in project.get("apps", [])
               if isinstance(app, dict) and (unset := layer_manifest()["unset_roles"](app))]
     for app in project.get("apps", []) if "stack/node" in enabled(project) else []:

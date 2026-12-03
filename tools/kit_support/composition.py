@@ -158,6 +158,7 @@ def composition(kit: dict) -> list[str]:
                     problems.append(msg("kit_block_markers", path, begin))
     problems += project_link_problems(kit)
     problems += notification_problems(kit, modules)
+    problems += workflow_role_problems(modules)
     problems += adapter_problems(kit, modules)
     problems += wiring_problems(kit, files, paths)
     problems += reference_problems(kit, modules)
@@ -187,7 +188,6 @@ MODULE_PATH = r"[a-z][a-z0-9-]*(?:/[a-z][a-z0-9-]*)?"
 
 NOTIFICATIONS = "notifications"
 CHANNELS = ".harness/notify/channels/"
-RELEASE = ".github/workflows/release.yml"
 SECRET_SLOT = re.compile(r"secrets\[steps\.[\w-]+\.outputs\.secret-(\d+)\]")
 WIRED = re.compile(r"((?:\.claude|\.codex|\.cursor|\.harness)/[\w./-]+\.(?:py|sh|ps1))")
 AGENT_DIRS = (".claude/", ".cursor/", ".codex/")
@@ -270,6 +270,15 @@ def adapter_problems(kit: dict, modules: dict) -> list[str]:
     return problems
 
 
+def workflow_role_problems(modules: dict) -> list[str]:
+    """Роли workflow, которые называет шаг методологии, совпадают с ключами workflows каждого поставщика кода."""
+    schema = json.loads((KIT / "payload" / ".harness/lib/schemas/methodology.json").read_text(encoding="utf-8"))
+    roles = sorted(schema["$defs"]["step"]["properties"]["workflow"]["enum"])
+    return [msg("kit_workflow_roles", f"forge/{name}", ", ".join(sorted(spec.get("workflows", {}))), ", ".join(roles))
+            for name, spec in sorted(modules["modules"]["forge"]["extensions"].items())
+            if sorted(spec.get("workflows", {})) != roles]
+
+
 def notification_problems(kit: dict, modules: dict) -> list[str]:
     """Канал уведомлений - расширение модуля notifications: у каждого расширения каталога есть исполняемый адаптер
     channels/<имя>.sh и политика onFailure, файлы каталога каналов принадлежат своему расширению, а релиз передает
@@ -288,9 +297,10 @@ def notification_problems(kit: dict, modules: dict) -> list[str]:
             problems.append(msg("kit_notify_foreign", path))
     needed = sum("secret" in setting.get("sources", []) for meta in channels.values()
                  for setting in meta.get("settings", {}).values())
-    slots = len(set(SECRET_SLOT.findall((KIT / "payload" / RELEASE).read_text(encoding="utf-8"))))
+    release = modules["modules"]["forge"]["extensions"]["github"]["workflows"]["release"]
+    slots = len(set(SECRET_SLOT.findall((KIT / "payload" / release).read_text(encoding="utf-8"))))
     if needed > slots:
-        problems.append(msg("kit_notify_slots", RELEASE, slots, needed))
+        problems.append(msg("kit_notify_slots", release, slots, needed))
     return problems
 
 
