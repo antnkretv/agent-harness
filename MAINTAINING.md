@@ -245,7 +245,8 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
   к сообщениям установщика, инструментов и слоя - [стандарт текста](payload/.agents/rules/text.md).
 - **Допустимо:** лицензии, директивы и выводимая справка
   ([исключения](payload/.agents/rules/code-comments.md#9-исключения)), shebang, маркеры `harness:begin`,
-  `harness:end`, `project:begin`, `project:end`, docstring модуля, который код читает через `__doc__` как справку CLI.
+  `harness:end`, `project:begin`, `project:end`. Справка командной строки - запись реестра, а не docstring:
+  вне payload `kit.py check` сверяет ее сам (`help_problems`), payload - гейт `text-registry`.
 - **Проверка:** `kit.py check` разбирает комментарии модулем `comment_scan.py` гейта комментариев, а Python -
   токенами и деревом. Вендорный `payload/.specify/` она пропускает. Хвостовой комментарий на строке кода
   она находит только в Python; в остальных языках его держит ревью.
