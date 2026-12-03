@@ -383,8 +383,7 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
         bad_adr.write_text(msg("probe_adr_text", "ADR-%04d" % 91) + "\n", encoding="utf-8", newline="\n")
         bad_registry = work / "messages.env"
         bad_registry.write_text("MSG_probe='" + msg("probe_prose_text", "\u2014") + "'\n", encoding="utf-8", newline="\n")
-        tool = "" if ".harness/kit/hooks/forge-text-lint.py" in absent else run_gate(
-            root, [python, ".harness/kit/lib/forge.py", "comment-tool"], check=True).stdout.strip()
+        tool = run_gate(root, [python, ".harness/kit/lib/forge.py", "comment-tool"], check=True).stdout.strip()
         text = " ".join([msg("probe_volume_word")] * PROBE_WORDS)
         overflow = json.dumps({"tool_name": tool, "tool_input": {"body": text}}, ensure_ascii=False)
         branch = "" if ".harness/kit/scripts/check/check-pr-issue-link.py" in absent else run_gate(
@@ -399,8 +398,7 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
         if any(re.search(pattern, msg("probe_history_comment"), re.IGNORECASE) for pattern in history):
             cases.append(("check-comments.py", [python, ".harness/kit/scripts/check/check-comments.py", "--files", str(bad_comment)],
                           {}, None, "comments_failed"))
-        if tool:
-            cases.append(("forge-text-lint.py", [python, ".harness/kit/hooks/forge-text-lint.py"], {}, overflow, "textlint_words_over"))
+        cases.append(("forge-text-lint.py", [python, ".harness/kit/hooks/forge-text-lint.py"], {}, overflow, "textlint_words_over"))
         prose = ".harness/kit/scripts/check/vale-lint.py"
         if located("vale"):
             cases.append(("vale-lint.py", [python, prose, "--files", bad_registry.relative_to(root).as_posix()], {}, None, "vale_failed"))
@@ -488,6 +486,11 @@ def verify(args: argparse.Namespace) -> int:
     catalog = load_catalog()
     findings = [Finding("error", line) for line in validate(project, root, catalog)]
     findings += [Finding("error", msg("verify_manifest_default", PROJECT, key)) for key in defaulted(raw)]
+    if findings:
+        for finding in findings:
+            print("ERROR " + finding.text)
+        say("verify_summary", lock["kit"].get("version"), len(findings), 0)
+        return 1
     if manifest_moved(root, lock):
         findings.append(Finding("error", msg("verify_manifest_moved", PROJECT, LOCK, INSTALLER)))
     findings += integrity(root, lock)

@@ -43,6 +43,9 @@ DISPATCH = ".harness/hooks/dispatch.py"
 SESSION_ENV = ".harness/kit/provisioning/scripts/session-env.sh"
 NEXT_STEP = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change"
 AGENT_RUN = ("HARNESS_AGENT_RUN",)
+# Поставщик пробы без репозитория и токена: адаптер отказывает до сети, и task-worktree.py идет дальше без сверки
+# запросов.
+OFFLINE = AGENT_RUN + ("GH_TOKEN", "GITLAB_TOKEN", "CI_PROJECT_PATH")
 # Git-хук экспортирует адрес своего репозитория: с ним команды пробы ушли бы в настоящее дерево.
 GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
 SESSION_STUBS = ("ensure-vale.sh", "ensure-toolchain-profile.sh", "ensure-lsp.sh", "ensure-repo-deps.sh")
@@ -84,9 +87,7 @@ def check_configs() -> None:
         if codex.get("version") != 1:
             fail(".cursor/hooks.json must use schema version 1")
         codex_hooks = codex.get("hooks", {})
-        # Хук текстов ставит модуль forge: без поставщика кода проверять нечего.
-        if (ROOT / SHARED_LINT).exists():
-            expect_hook(codex_hooks.get("preToolUse", []), PLAIN_HOOK + "forge-text-lint cursor", "Cursor preToolUse")
+        expect_hook(codex_hooks.get("preToolUse", []), PLAIN_HOOK + "forge-text-lint cursor", "Cursor preToolUse")
         expect_hook(codex_hooks.get("sessionStart", []), PLAIN_HOOK + "--fetch session-start cursor", "Cursor sessionStart")
         expect_hook(codex_hooks.get("preToolUse", []), PLAIN_HOOK + "agent-deny cursor", "Cursor preToolUse")
         for event in ("beforeSubmitPrompt", "preToolUse", "stop"):
@@ -102,8 +103,7 @@ def check_configs() -> None:
 
     if (ROOT / ".claude").is_dir():
         claude_hooks = read_json(ROOT / ".claude" / "settings.json").get("hooks", {})
-        if (ROOT / SHARED_LINT).exists():
-            expect_hook(flatten(claude_hooks.get("PreToolUse", [])), CLAUDE_HOOK + "forge-text-lint claude", "Claude PreToolUse")
+        expect_hook(flatten(claude_hooks.get("PreToolUse", [])), CLAUDE_HOOK + "forge-text-lint claude", "Claude PreToolUse")
         expect_hook(flatten(claude_hooks.get("SessionStart", [])), CLAUDE_HOOK + "--fetch session-start claude", "Claude SessionStart")
         for event in ("UserPromptSubmit", "PreToolUse", "Stop"):
             expect_hook(flatten(claude_hooks.get(event, [])), CLAUDE_HOOK + "agent-gate claude", "Claude " + event)
@@ -164,10 +164,6 @@ def load_shared(path: str):
 
 def check_text_lint() -> None:
     shared = SHARED_LINT
-    if not (ROOT / shared).exists():
-        print("SKIP forge text hook: forge module is off")
-        return
-
     long_title = "проверка порога заголовка " * 6
     lint = load_shared(shared)
     tools = lint.forge.tools
@@ -203,8 +199,6 @@ def check_text_lint() -> None:
 
 def check_close_gate() -> None:
     """Закрытие запроса в обход forge.py close-change: отказ инструменту площадки, CLI и API у каждого агента."""
-    if not (ROOT / SHARED_LINT).exists():
-        return
     tools = load_shared(SHARED_LINT).forge.tools
     refused = [{"tool_name": "Bash", "tool_input": {"command": command}} for command in (
         "gh pr close 5", "cd repo && glab mr close 5 --yes",
@@ -300,8 +294,6 @@ def check_merge_gate() -> None:
 def check_findings_gate() -> None:
     """Отсрочка находки: отказ на объявлении, пропуск на цитате и на оговорке."""
     shared = SHARED_LINT
-    if not (ROOT / shared).exists():
-        return
     findings = read_json(ROOT / ".harness" / "kit" / "methodology.json").get("policies", {}).get("findings", {})
     waiver = findings.get("waiver", "")
     phrase = "отдельной задачей"
@@ -345,8 +337,6 @@ def check_findings_gate() -> None:
 def check_marker_gate() -> None:
     """Текст агента без маркера данных и текст, правленый после render, получают отказ."""
     shared = SHARED_LINT
-    if not (ROOT / shared).exists():
-        return
     lint = load_shared(shared)
     import text_data
 
@@ -431,28 +421,33 @@ def check_session_gate() -> None:
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         repo = platform_copy(work)
-        # Копию выделяет настоящий task-worktree.py: без поставщика кода и трекера он не ходит в сеть.
+        # Копию выделяет настоящий task-worktree.py: origin - локальный bare-репозиторий, трекера нет, а поставщик
+        # без репозитория в сеть не ходит.
         manifest = read_json(repo / ".harness" / "project" / "manifest.json")
-        for module in ("forge", "tracker"):
-            manifest.setdefault("modules", {}).setdefault(module, {})["extensions"] = {}
+        modules = manifest.setdefault("modules", {})
+        for settings in modules.get("forge", {}).get("extensions", {}).values():
+            settings.update({key: "" for key in ("repo", "project") if key in settings})
+        modules.setdefault("tracker", {})["extensions"] = {}
         (repo / ".harness" / "project" / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
         base = manifest.get("git", {}).get("baseBranch", "main")
+        origin = Path(work) / "origin.git"
         (repo / "file.txt").write_text("probe\n", encoding="utf-8")
-        for command in (["init", "-q", "-b", base], ["add", "file.txt"],
+        for command in (["init", "-q", "--bare", str(origin)], ["init", "-q", "-b", base], ["add", "file.txt"],
                         ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
-                         "commit", "-q", "-m", "chore: probe"]):
+                         "commit", "-q", "-m", "chore: probe"], ["remote", "add", "origin", str(origin)],
+                        ["-c", "core.hooksPath=", "push", "-q", "origin", base]):
             done = run(["git", *command], cwd=repo, env=probe_env())
             if done.returncode != 0:
                 fail(f"session gate probe repository: git {command[0]} failed: {done.stderr.strip()}")
 
         def tool(name: str, *args: str) -> str:
-            code, stdout, stderr = run_python(".harness/kit/scripts/pipeline/" + name, "", *args, root=repo, drop=AGENT_RUN)
+            code, stdout, stderr = run_python(".harness/kit/scripts/pipeline/" + name, "", *args, root=repo, drop=OFFLINE)
             if code != 0:
                 fail(f"session gate probe: {name} {' '.join(args)} failed: {stderr or stdout}")
             return stdout
 
         def hook(event: str, payload: dict, agent: str = "claude") -> tuple[dict, str]:
-            code, stdout, stderr = run_python(GATE, json.dumps(payload), agent, event, root=repo, drop=AGENT_RUN)
+            code, stdout, stderr = run_python(GATE, json.dumps(payload), agent, event, root=repo, drop=OFFLINE)
             if code != 0:
                 fail(f"session gate {event} hook failed: exit={code}, stderr={stderr!r}")
             return (json.loads(stdout) if stdout else {}), stderr
@@ -493,7 +488,7 @@ def check_session_gate() -> None:
             fail("session gate must take entry flags from a human message that starts with the skill call")
         hook("prompt", {"session_id": asked, "prompt": call + " --rounds abc task"})
         code, _, stderr = run_python(".harness/kit/scripts/pipeline/pipeline-run.py", "", "next", "change", "--session",
-                                     asked, root=repo, drop=AGENT_RUN)
+                                     asked, root=repo, drop=OFFLINE)
         if code == 0 or "--rounds abc" not in stderr:
             fail(f"session gate must refuse --rounds abc: exit={code}, stderr={stderr!r}")
         allowed(edit(repo / "file.txt", free), "same edit from a session outside the pipeline")
@@ -531,7 +526,7 @@ def check_session_gate() -> None:
             task.write_text(body, encoding="utf-8")
             return run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change",
                         "--session", ended, "--delegate", str(task), *flags], cwd=repo,
-                       env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}")).returncode
+                       env=probe_env(OFFLINE, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}")).returncode
 
         if not handed("probe task"):
             fail("delegate must refuse a session whose permission mode needs a human")
@@ -573,7 +568,7 @@ def check_session_gate() -> None:
                     hook("prompt", {"session_id": other, "prompt": "next task", "permission_mode": reported}, agent)
                 narrower = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next",
                                 "change", "--session", other, "--delegate", str(task)], cwd=repo,
-                               env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+                               env=probe_env(OFFLINE, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
                 if narrower.returncode == 0:
                     fail(f"{agent} delegate must refuse a session mode narrower than full access: {reported or '-'}")
             hook("prompt", {"session_id": other, "prompt": "next task", "permission_mode": "bypassPermissions"}, agent)
@@ -581,7 +576,7 @@ def check_session_gate() -> None:
                 task.write_text(body, encoding="utf-8")
                 done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change",
                             "--session", other, "--delegate", str(task), *flags], cwd=repo,
-                           env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+                           env=probe_env(OFFLINE, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
                 argv = received.read_text(encoding="utf-8").split("\n")
                 tail = argv[argv.index(expected[0]):argv.index(expected[0]) + len(expected)] if expected[0] in argv else []
                 called = ("$" + inherited[1:]) if agent == "codex" else inherited
@@ -591,7 +586,7 @@ def check_session_gate() -> None:
             task.write_text("answer", encoding="utf-8")
             stale = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change",
                          "--session", other, "--delegate", str(task), "--resume"], cwd=repo,
-                        env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+                        env=probe_env(OFFLINE, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
             if stale.returncode == 0:
                 fail(f"{agent} delegate must forget full access once a message reports no permission mode")
             for prompt, expected in ((call + " next task", inherited), (replaced + " next task", replaced)):
@@ -674,8 +669,6 @@ def check_hook_faults() -> None:
                 or "probe-fault" not in refusal.get("permissionDecisionReason", ""):
             fail(f"deny hook must refuse when its policy cannot be read: exit={code}, {stdout!r} {stderr!r}")
 
-        if not (ROOT / SHARED_LINT).exists():
-            return
         tools = load_shared(SHARED_LINT).forge.tools
         (repo / ".harness" / "kit" / "lib" / "authorship.py").write_text(
             "def signatures():\n    raise RuntimeError('probe-fault')\n\n\ndef signed(*_):\n    return True\n",

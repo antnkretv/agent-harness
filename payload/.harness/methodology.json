@@ -691,7 +691,7 @@
               "id": "accepted-advice",
               "title": "Принятый совет исправлен этим же PR",
               "check": "pull_request_read:get_review_comments",
-              "doc": ".harness/kit/CONTRIBUTING.md#10-находки-по-пути"
+              "doc": ".agents/rules/scope-findings.md"
             }
           ]
         },
@@ -950,7 +950,7 @@
       }
     },
     "findings": {
-      "doc": ".harness/kit/CONTRIBUTING.md#10-находки-по-пути",
+      "doc": ".agents/rules/scope-findings.md",
       "waiver": "Отложено по просьбе:",
       "defer": [
         "не чинилось",
@@ -995,7 +995,7 @@
       ]
     },
     "postApprovalFix": {
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md#gates",
+      "doc": ".harness/kit/README.md#правка-после-апрува",
       "lines": 50,
       "build": [
         "*.csproj",
