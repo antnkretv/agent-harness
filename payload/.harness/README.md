@@ -8,7 +8,7 @@
 | [methodology.json](methodology.json) | Реестр правил `modules`, процессы `processes`, промпты `prompts`, усилия `efforts` и политики `policies` |
 | [pipelines.json](pipelines.json) | Композиции процессов `change` и `release`: шаги, зависимости и переходы |
 | [prompts/](prompts) | Тексты промптов, на которые ссылается конвейер |
-| [messages.env](messages.env) | Сообщения хуков. Shell читает их через `platform_msg` из [lib/messages.sh](lib/messages.sh), python - через `msg` из [lib/platform_messages.py](lib/platform_messages.py) |
+| [messages.env](messages.env) | Сообщения хуков. Shell читает их через `msg` из [lib/messages.sh](lib/messages.sh), python - через `msg` из [lib/platform_messages.py](lib/platform_messages.py) |
 | [scripts/](scripts) | Команды конвейера по ролям: `check/` - гейты, `pipeline/` - конвейер и рабочие копии задач, `review/` - круг ревью, `agent/` - запуск агента и журнал сессии, `text/` - шаблоны текстов и затраты, `release/` - релиз и настройка площадки. Путь поиска модулей задает [script_paths.py](scripts/script_paths.py) |
 | [hooks/](hooks) | Хуки агентов. `.claude/`, `.codex/` и `.cursor/` подключают их через `.harness/hooks/dispatch.py` |
 | [lib/manifest.py](lib/manifest.py), [lib/manifest.sh](lib/manifest.sh) | Читатели манифеста для python и shell; shell зовет python-читатель |
@@ -27,6 +27,9 @@
 трейлерам: `commit-msg` собирает из них ссылки на задачу и PR, конвейер - имена ключей конфигурации ветки,
 куда пишет номер PR. Запасных значений у них нет: без префикса `commit-msg` отклоняет коммит. Обход -
 `git commit --no-verify`.
+
+**Коды выхода у скриптов комплекта общие:** отказ по существу отличается от неверного вызова и от
+проверки, которую нельзя выполнить сейчас ([коды выхода]({{harness.docs}}/gates.md#коды-выхода)).
 
 **Необязательные настройки гейтов имеют запасные значения.** Не найдя ключ, читатель берет значение по
 умолчанию: так работают константы `check-docs.py` и `vale-lint.py`. Исключение - гейт `comment-layer`: без
@@ -132,7 +135,8 @@ shell-команд [сессии конвейера](#сессия-конвей�
 ## Авторская рабочая копия
 
 `task-worktree.py start --type <тип> --key <слаг>` (с задачей еще `--issue <ключ>`) до запуска модели
-создает ветку конвенции и worktree. Тип - тип Conventional Commits будущего заголовка PR. С задачей тип и
+создает ветку конвенции и worktree. Итог команда печатает строками `ключ=значение`, с `--json` - объектом JSON:
+так его читают агент и конвейер. Тип - тип Conventional Commits будущего заголовка PR. С задачей тип и
 слаг без флагов дают метка типа и заголовок задачи ([`CONTRIBUTING §2`](CONTRIBUTING.md#2-ветки)).
 `--base origin/<ветка>` задает базу стека, `--change <номер>` продолжает открытый PR. Ветку задачи, уже
 выделенную или существующую на origin, `start` переиспользует. JSON результата содержит путь рабочей копии.
@@ -156,7 +160,7 @@ shell-команд [сессии конвейера](#сессия-конвей�
 
 Ветку можно передать в другую рабочую копию того же репозитория: освободите ее в прежней копии
 `git switch --detach`, переключите новую копию на ветку и выполните
-`./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py handoff`. Команда сверяет HEAD,
+`./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py handoff --json`. Команда сверяет HEAD,
 реестр задачи и чистоту прежней копии.
 
 `task-worktree.py cleanup --change <номер>` проверяет merge и сохранность головы, создает и проверяет
