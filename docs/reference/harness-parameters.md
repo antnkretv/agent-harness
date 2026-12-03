@@ -483,7 +483,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `stands/mcp-stand.list` | `decision` | `records` | стенды: `name` - имя сервера MCP у агентов, `url` - адрес `<public_url>/mcp` экземпляра, `token` - имя секрета CI с токеном для агентов в CI; обязательны `name` и `url` |
+| `stands/mcp-stand.list` | `decision` | `records` | стенды: `name` - имя сервера MCP у агентов, `url` - адрес `<public_url>/mcp` экземпляра; оба поля обязательны |
 
 ### Серверы MCP агентов
 
@@ -574,13 +574,14 @@ Git-хуки harness. С включенным модулем `apply` стави�
 переключения ветки, `post-merge` - после мержа и очищает завершенные рабочие копии. Оба ничего не
 печатают и не завершаются ошибкой. Хуки расширений ниже стоят только в рабочих копиях задач: выделение
 `task-worktree.py start` ставит копии `core.hooksPath` = `.harness/kit/githooks/task`
-(`extensions.worktreeConfig`). Все хуки запускаются через `/bin/sh`; хуки расширений берут bash по
+(`extensions.worktreeConfig`), а скиллы `harness-init` и `harness-sync` коммитят и пушат с
+`-c core.hooksPath=.harness/kit/githooks/task`. Все хуки запускаются через `/bin/sh`; хуки расширений берут bash по
 абсолютному пути из стандартных каталогов, а bash из PATH - последним.
 
 | Расширение | Что ставит в копию задачи |
 | --- | --- |
-| `githooks/commit-msg` | `commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, кроме веток установки и обновления комплекта, формат сообщения через `commit-format.sh` и трейлеры `Task-Branch`, `Issue` с включенным трекером (номер - из имени ветки или `task-worktree.py start --issue`), `PR` и `Agent` коммиту агента для замера автономии |
-| `githooks/pre-push` | `pre-push`: у сессии агента refs и SHA, в ветке конвенции, кроме веток установки и обновления комплекта, еще регистрация рабочей копии, у всех пробелы и маркеры конфликта через `git diff --check`; CR в конце строки хук пробелом не считает: концы строк задают `.editorconfig` проекта и форматтер стека; команды приложений хук не запускает; `reference-transaction`: refs автора |
+| `githooks/commit-msg` | `commit-msg`: у сессии агента в конвейере ветка копии задачи и трейлер `Task-Branch`, формат сообщения через `commit-format.sh` и трейлеры `Issue` с включенным трекером (номер - из имени ветки или `task-worktree.py start --issue`), `PR` и `Agent` коммиту агента для замера автономии |
+| `githooks/pre-push` | `pre-push`: у сессии агента в конвейере refs и SHA ветки копии задачи, у всех пробелы и маркеры конфликта через `git diff --check`; CR в конце строки хук пробелом не считает: концы строк задают `.editorconfig` проекта и форматтер стека; команды приложений хук не запускает; `reference-transaction`: refs автора |
 
 ### `sdd`
 
@@ -769,7 +770,6 @@ Vale проверяет только реестры текста, который
 | переменная `AGENT_GITLAB_TOKEN` | с модулем `issue-agent` - токен учетной записи агента с правом `api` и ролью Developer: правки, комментарии и MR агента; protected и masked с окружением `harness*` |
 | переменная `GITLAB_READ_TOKEN` | с модулем `review` - токен с правами `read_api` и `read_repository` и ролью Reporter, masked: задания проходов круга читают им запрос, его голову и результаты на ней; `harness-check` токена не берет и данных запроса не читает |
 | переменная секрета трекера | с `tracker/jira` - секрет `tracker/jira.token`, по умолчанию `JIRA_TOKEN`, protected и masked, значения по окружениям: `harness` - токен конвейера, `harness-agent` - отдельный токен учетной записи агента, `review-read` - токен только для чтения задач для проходов круга. |
-| переменные токенов стендов | с модулем `stands` - имена из `stands/mcp-stand.list[].token`: protected и masked с окружением `harness*` |
 | переменные исполнителя | `CLAUDE_CODE_OAUTH_TOKEN`, `CURSOR_API_KEY` или `CODEX_API_KEY` (у `codex` с `auth` = `api-key`) по расширению модуля `ci-agent` |
 | вебхук событий | события Merge request и Comments на адрес триггера конвейера ветки `git.baseBranch` ([события GitLab](#события-и-свои-задания-gitlab)); `forge-setup.py` переносит прежний вебхук комплекта с другой ветки |
 | версия | GitLab 16.10 и новее: `workflow:rules:auto_cancel` |

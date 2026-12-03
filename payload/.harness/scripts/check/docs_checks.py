@@ -175,7 +175,7 @@ def check_links(files: list[str]) -> list[str]:
     return [f"{path} => {target}" for path, target, places in missing if not places & skipped]
 
 
-RETIRED_SPEC = re.compile(r"specs/((?:\d{3}|\d{8}-\d{6})-[a-z0-9-]+)")
+RETIRED_SPEC = re.compile(r"specs/(\d{8}-\d{6}-[a-z0-9-]+)")
 SCANNED_SUFFIXES = (".md", ".py", ".sh", ".json", ".yml", ".yaml", ".cs", ".ts", ".tsx", ".js", ".mjs", ".txt")
 
 

@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from ci_common import LOCK, forge, get, git_auth, install_kit, linked, msg, record_files, release_flow, tracker
+from ci_common import LOCK, forge, get, git_auth, install_kit, linked, msg, record_files, tracker
 from authorship import agent_commit, session_agent
 from kit_paths import GITHOOKS_TASK
 from manifest import extensions
@@ -40,7 +40,6 @@ def hooked() -> bool:
     return bool(extensions("githooks"))
 
 
-KIT_INSTALL, KIT_UPDATE = "harness-install", "harness-update"
 REMOTE = frozenset({"fetch", "push", "ls-remote", "worktree", "merge", "merge-tree", "bundle"})
 
 
@@ -76,24 +75,15 @@ def only(branches: set[str]) -> str:
     return next(iter(branches), "")
 
 
-def commits(root: Path, revisions: str) -> list[tuple[str, int, str, list[str]]]:
-    found = []
-    fields = git(root, "log", "--no-merges",
-                 "--format=%H%x00%ct%x00%(trailers:key=Task-Branch,valueonly,unfold)%x00%B%x00", revisions).split("\0")
-    for offset in range(0, len(fields) - 1, 4):
-        sha, timestamp, trailers, body = fields[offset:offset + 4]
-        found.append((sha.lstrip("\n"), int(timestamp), body, trailers.splitlines()))
-    return found
+def commits(root: Path, revisions: str) -> list[tuple[str, str, list[str]]]:
+    fields = git(root, "log", "--no-merges", "--format=%H%x00%(trailers:key=Task-Branch,valueonly,unfold)%x00%B%x00",
+                 revisions).split("\0")
+    return [(fields[offset].lstrip("\n"), fields[offset + 2], fields[offset + 1].splitlines())
+            for offset in range(0, len(fields) - 1, 3)]
 
 
 def canonical(branch: str) -> bool:
     return tracker.branch_parts(branch) is not None
-
-
-def kit_branch(branch: str) -> bool:
-    parts = tracker.branch_parts(branch)
-    return parts is not None and not parts[0] and branch.startswith("chore/") \
-        and (parts[1] == KIT_INSTALL or parts[1].startswith(KIT_UPDATE + "-"))
 
 
 def named(branch: str, issue: str = "", key: str = "", kind: str = "", base: str = "") -> bool:
@@ -134,9 +124,6 @@ class Workspace:
             if path == destination or self.registered(path):
                 return path
             if not path.exists():
-                if (data.get("phase") == "relocating" and data.get("relocationHead")
-                        and self.attached(destination, branch, data["relocationHead"])):
-                    return path
                 bundle = Path(data.get("bundle", ""))
                 if (data.get("phase") in ("retiring", "retired") and data.get("head") and data.get("merge")
                         and bundle.is_file() and bundle.resolve() == bundle and bundle.is_relative_to(self.directory)):
@@ -169,48 +156,6 @@ class Workspace:
             data["path"] = str(self.root)
             self.save(data)
             return self.validate(self.root)
-
-    def relocate(self, branch: str) -> dict:
-        record, destination = self.paths(branch)
-        with (locked(self.directory / "allocation.lock"), locked(record.with_suffix(".pipeline.lock")),
-              locked(record.with_suffix(".lock"))):
-            data = self.read(branch)
-            path = self.location(data)
-            if self.primary(path):
-                raise Blocked(msg("workspace_current", path))
-            if path == destination and data.get("phase") == "active":
-                if self.validate(path)["branch"] != branch:
-                    raise Blocked(msg("workspace_record_invalid", branch))
-                return data
-            if (os.environ.get("HARNESS_TASK_BRANCH") or self.root.is_relative_to(path)
-                    or Path.cwd().resolve().is_relative_to(path)):
-                raise Blocked(msg("workspace_current", path))
-            if data.get("phase") not in ("active", "relocating"):
-                raise Blocked(msg("workspace_record_invalid", branch))
-            if destination.resolve() != destination:
-                raise Blocked(msg("workspace_collision", branch, destination))
-            if data.get("phase") == "active":
-                self.validate(path)
-                head = git(path, "rev-parse", "HEAD")
-                if not self.attached(path, branch, head):
-                    raise Blocked(msg("workspace_record_invalid", branch))
-                if destination.exists() or linked(destination) or self.registered(destination):
-                    raise Blocked(msg("workspace_collision", branch, destination))
-                data.update(phase="relocating", relocationHead=head)
-                self.save(data)
-            head = data["relocationHead"]
-            if path.exists():
-                if (not self.attached(path, branch, head) or destination.exists()
-                        or linked(destination) or self.registered(destination)):
-                    raise Blocked(msg("workspace_collision", branch, destination))
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                git(self.root, "worktree", "move", str(path), str(destination))
-            if not self.attached(destination, branch, head) or Workspace(destination).common != self.common:
-                raise Blocked(msg("workspace_record_invalid", branch))
-            data.update(path=str(destination), phase="active")
-            del data["relocationHead"]
-            self.save(data)
-            return data
 
     def worktrees(self) -> list[dict]:
         return [dict(field.partition(" ")[::2] for field in record.split("\0") if field)
@@ -253,7 +198,7 @@ class Workspace:
         return True
 
     def owned(self, branch: str, base_sha: str, head: str) -> bool:
-        return all(marks == [branch] for _, _, _, marks in commits(self.root, base_sha + ".." + head))
+        return all(marks == [branch] for _, _, marks in commits(self.root, base_sha + ".." + head))
 
     def recover(self, data: dict, path: Path) -> None:
         branch, expected = data["branch"], data["allocationHead"]
@@ -726,6 +671,9 @@ class Workspace:
             bundle.unlink(missing_ok=True)
         record.unlink(missing_ok=True)
 
+    def holds(self, path: Path) -> bool:
+        return any(data.get("path") and Path(data["path"]).resolve() == path.resolve() for data in self.records())
+
     def holder(self, branch: str) -> dict:
         return next((fields for fields in self.worktrees() if fields.get("branch") == "refs/heads/" + branch), {})
 
@@ -809,20 +757,15 @@ def check_local(root: Path, message: str = "") -> dict | None:
     runner = os.environ.get("HARNESS_TASK_BRANCH")
     if os.environ.get("HARNESS_TASK_DETACHED") and not runner:
         return None
-    branch = git(root, "branch", "--show-current")
     if not (session_agent() or runner):
-        return
+        return None
+    branch = git(root, "branch", "--show-current")
     workspace = Workspace(root)
-    if branch and not workspace.paths(branch)[0].is_file():
-        if not runner and kit_branch(branch):
-            if message:
-                git(root, "interpret-trailers", "--in-place", "--if-exists", "replace", "--trailer", "Task-Branch: " + branch, message)
+    if not (workspace.paths(branch)[0].is_file() if branch else workspace.holds(root)):
+        if not runner:
             return None
-        if runner or canonical(branch):
+        if branch:
             raise Blocked(msg("workspace_unassigned", branch))
-        if release_flow(branch):
-            raise Blocked(msg("workspace_shared_branch", branch))
-        return
     data = workspace.validate(root)
     if os.environ.get("HARNESS_TASK_BRANCH", branch) != branch:
         raise Blocked(msg("workspace_branch_invalid", branch))
@@ -852,24 +795,22 @@ def check_ci(root: Path, base: str, branch: str) -> None:
     if not branch or branch.startswith("release/") or not hooked():
         return
     entries = commits(root, base + "..HEAD")
-    installed, agent = False, set()
-    convention = canonical(branch)
-    if convention:
-        installed = bool(git(root, "log", "-1", "--format=%H", base, "--", LOCK))
+    agent = set()
+    piped = any(branch in marks for _, _, marks in entries) or Workspace(root).paths(branch)[0].is_file()
+    if piped and git(root, "log", "-1", "--format=%H", base, "--", LOCK):
         people = dict(line.split("\0", 1) for line in git(root, "log", "--no-merges", "--format=%H%x00%ae%x00%ce",
                                                           base + "..HEAD").splitlines() if "\0" in line)
-        agent = {sha for sha, _, body, _ in entries if agent_commit(body, tuple(people.get(sha, "").split("\0")))}
-    foreign = {marks[0] for _, _, _, marks in entries if len(marks) == 1 and marks[0] != branch}
+        agent = {sha for sha, body, _ in entries if agent_commit(body, tuple(people.get(sha, "").split("\0")))}
+    foreign = {marks[0] for _, _, marks in entries if len(marks) == 1 and marks[0] != branch}
     inherited = inherited_commits(root, base, foreign) if foreign else set()
-    for sha, _, body, marks in entries:
-        if not marks and convention:
+    for sha, body, marks in entries:
+        if branch not in marks and sha in inherited:
+            continue
+        if not marks and sha in agent:
             number = forge.change_in_message(body)
             merged = forge.change(number) if number else None
             if (merged and merged.state == "merged" and not merged.cross_repo and merged.base == branch
                     and sha in (merged.merge_sha, merged.squash_sha)):
                 continue
-        if branch not in marks and sha in inherited:
-            continue
-        authored = sha in agent
-        if (marks or installed and authored) and marks != [branch]:
+        if marks != [branch] and (marks or sha in agent):
             raise Blocked(msg("workspace_ci_invalid", branch))

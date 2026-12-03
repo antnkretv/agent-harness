@@ -92,7 +92,7 @@ report("проза проход кода снимает", "false", decided.get("
 report("проза проход требований не снимает", "true", decided.get("run_requirements"))
 
 # Спека - проза отбора: общий с линтом список звал ее машинным текстом.
-# Каталога трека тут нет: путь specs/NNN-слаг падет после его архивации.
+# Каталога трека тут нет: путь specs/<номер>-слаг падет после его архивации.
 decided, _ = run([], [".specify/feature.json", "specs/README.md"])
 report("спека прозой считается", "false", decided.get("run_architecture"))
 report("спека проход кода снимает", "false", decided.get("run_code"))

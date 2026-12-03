@@ -21,12 +21,10 @@ def main() -> int:
     from ci_common import BASE_BRANCH, msg
 
     parser = argparse.ArgumentParser(description=msg("worktree_cli"), parents=[rooted])
-    parser.add_argument("command", choices=("start", "check", "ci", "cleanup", "await-merge", "refs", "relocate",
-                                                "handoff"))
+    parser.add_argument("command", choices=("start", "check", "ci", "cleanup", "await-merge", "refs", "handoff"))
     parser.add_argument("--issue", default="")
     parser.add_argument("--key", default="", help=msg("help_task_key"))
     parser.add_argument("--type", default="", help=msg("help_task_type"))
-    parser.add_argument("--branch", default="", help=msg("worktree_cli_branch"))
     parser.add_argument("--base", default="")
     parser.add_argument("--change", type=int, default=0)
     parser.add_argument("--message", default="")
@@ -37,8 +35,7 @@ def main() -> int:
     parser.add_argument("--detach", action="store_true")
     args = parser.parse_args()
     from pipeline_state import Blocked
-    from authorship import session_agent
-    from task_workspace import Workspace, canonical, check_ci, check_local, git, zero
+    from task_workspace import Workspace, check_ci, check_local, git, zero
 
     try:
         if args.command == "start":
@@ -50,14 +47,6 @@ def main() -> int:
             if args.session:
                 attach(root, args.session, data)
             print(json.dumps(data, ensure_ascii=False))
-        elif args.command == "relocate":
-            if args.branch and (args.issue or args.key):
-                raise Blocked(msg("workspace_identity_required"))
-            workspace = Workspace(root)
-            branch = args.branch or workspace.find(args.issue, args.key, args.type)
-            if not branch:
-                raise Blocked(msg("workspace_identity_required"))
-            print(json.dumps(workspace.relocate(branch), ensure_ascii=False))
         elif args.command == "handoff":
             print(json.dumps(Workspace(root).handoff(), ensure_ascii=False))
         elif args.command == "check":
@@ -67,13 +56,11 @@ def main() -> int:
             if args.print_base and data:
                 print(data["base"])
             current = git(root, "branch", "--show-current") if lines else ""
-            held = data or os.environ.get("HARNESS_TASK_DETACHED")
-            if lines and (held and (canonical(current) or os.environ.get("HARNESS_TASK_BRANCH")) or session_agent()):
+            if lines and (data or os.environ.get("HARNESS_TASK_DETACHED")):
                 target, sha = current, git(root, "rev-parse", "HEAD")
                 for local, local_sha, remote, remote_sha in lines:
                     if remote != "refs/heads/" + target or local_sha != sha:
-                        raise Blocked(msg("workspace_branch_invalid", remote) if data
-                                      else msg("workspace_push_foreign", target, remote))
+                        raise Blocked(msg("workspace_branch_invalid", remote))
         elif args.command == "ci":
             check_ci(root, args.base or BASE_BRANCH, os.environ.get("PR_BRANCH") or git(root, "branch", "--show-current"))
         elif args.command == "await-merge":
