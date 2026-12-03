@@ -30,7 +30,6 @@ from installer.resources import (
     PROJECT_BLOCK,
     AREA_MAP,
     CONDITION,
-    GUIDES,
     METHODOLOGY,
     PLACEHOLDER,
     POSIX_MODES,
@@ -122,13 +121,9 @@ def composition(kit: dict) -> list[str]:
             folder, target = path.split("/", 2)[1:]
             if folder not in folders or target not in kit["files"]:
                 problems.append(msg("kit_fragment_orphan", path))
-    for name in SHIPPED + GUIDES:
+    for name in SHIPPED:
         if not (KIT / name).is_file():
             problems.append(msg("kit_missing", name))
-    # Условие инструкции установки называет путь каталога: опечатка молча сняла бы участок из каждого архива.
-    for name in GUIDES:
-        template = (KIT / name).read_text(encoding="utf-8") if (KIT / name).is_file() else ""
-        problems += condition_problems(name, template, paths)
     # Режим в составе сверяется с индексом git: архив и распаковка его не переносят, установщик берет его из kit.json.
     staged = {}
     for line in git("ls-files", "-s", "-z", "--", "payload").decode("utf-8").split("\0"):

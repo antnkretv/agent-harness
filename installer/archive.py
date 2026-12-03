@@ -11,13 +11,10 @@ from .catalog import enabled, shipped_bytes, wanted
 from .configure import answers_from, configured, known_id
 from .documents import json_text
 from .questions import Pending, Session
-from .render import absent_entries, computed, fragment_folder, registry_pruner, render
+from .render import absent_entries, fragment_folder, registry_pruner
 from .resources import (
-    INSTALL,
     CATALOG,
     CONFIG,
-    GUIDE_TEMPLATES,
-    GUIDES,
     KIT_DOCUMENTS,
     Refusal,
     kit_root,
@@ -76,14 +73,9 @@ def archive(folder: Path) -> Path:
     return target
 
 
-def agent_guide(template: str, project: dict, kit: dict, archive_name: str, name: str = INSTALL) -> str:
-    return render(template, project, {**computed(kit, project), "harness.archive": archive_name}, name)
-
-
 def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
-    templates = kit_dir / GUIDE_TEMPLATES
-    if kit.get("packed") or not all((templates / name).is_file() for name in GUIDES):
+    if kit.get("packed"):
         raise Refusal(msg("pack_full_kit", kit_dir))
     catalog = load_json(kit_dir / CATALOG, msg("no_catalog", kit_dir / CATALOG))
     decisions, modules = config_decisions(source, catalog)
@@ -111,9 +103,6 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
         extras += sorted(path.relative_to(kit_dir).as_posix() for path in fragments.rglob("*") if path.is_file())
     for path in extras:
         put(folder / path, (kit_dir / path).read_bytes(), path == "ah.py")
-    for guide in GUIDES:
-        text = agent_guide((templates / guide).read_text(encoding="utf-8"), project, kit, name + ".tar.gz", guide)
-        put(folder / guide, text.encode("utf-8"), False)
     put(folder / CONFIG, config.encode("utf-8"), False)
     shipped = {key: value for key, value in kit.items() if key not in ("files", "dependencies")}
     shipped["files"] = files
