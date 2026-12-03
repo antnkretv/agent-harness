@@ -309,7 +309,7 @@ class Smoke:
         self.check(msg("smoke_skill_kept"), (self.repo / TEAM_NOTES).is_file() and (self.repo / LOCK).is_file())
         project, lock = self.read_json(PROJECT), self.read(LOCK)
         self.check(msg("smoke_stage_clean"), not any("off" in entry for entry in project.get("rules", {}).values()))
-        self.check(msg("smoke_apps_detected"), sorted(app["path"] for app in project["apps"])
+        self.check(msg("smoke_apps_detected"), sorted(app["path"] for app in project.get("apps", []))
                    == sorted(SMOKE_APP_PATHS[name] for name in self.adapters))
         broken = json.loads(json.dumps(project))
         broken["modules"]["forge"]["extensions"]["github"]["settings"]["repo"] = ""
