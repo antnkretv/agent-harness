@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import forge, harness_file, module_paths, msg, release_branches, secrets, setting  # noqa: E402
+from ci_common import UNCHECKED, forge, harness_file, module_paths, msg, release_branches, secrets, setting  # noqa: E402
 from manifest import secrets_use  # noqa: E402
 
 METHODOLOGY = harness_file("methodology.json")
@@ -120,12 +120,12 @@ def main() -> int:
     print_secrets()
     if forge.missing():
         print(msg("setup_unavailable", forge.missing()), file=sys.stderr)
-        return 3
+        return UNCHECKED
     try:
         failed = ensure_labels()
     except forge.ForgeError as error:
         print(msg("setup_unavailable", error), file=sys.stderr)
-        return 3 if isinstance(error, forge.ForgeUnavailable) else 1
+        return UNCHECKED if isinstance(error, forge.ForgeUnavailable) else 1
     secrets_missing = check_secrets()
     failed += ensure_event_hook()
     release, base = release_branches()
