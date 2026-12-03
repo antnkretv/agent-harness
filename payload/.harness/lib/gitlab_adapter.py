@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 
 import forge
 import rest
-from manifest import get
+from manifest import required
 from platform_messages import msg
 
 SERVER = "https://gitlab.com"
@@ -259,7 +259,7 @@ class GitLabForge(forge.Forge):
             if not self._protected(branch):
                 raise forge.ForgeError(msg("gitlab_target_unprotected", self.change_ref(event.number), branch or "-"))
             return branch
-        return str(get("git.baseBranch", "develop"))
+        return str(required("git.baseBranch"))
 
     def _protected(self, branch: str) -> bool:
         if branch and branch not in self.protected:

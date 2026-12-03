@@ -94,6 +94,15 @@ def get(path: str, default, file: str = MANIFEST):
     return value
 
 
+def required(path: str):
+    value = _walk(path, MANIFEST)
+    if value is None or isinstance(value, (list, dict)) or value == "":
+        from platform_messages import msg
+
+        raise KeyError(msg("manifest_key_missing", path))
+    return value
+
+
 def values(path: str, file: str = MANIFEST):
     if "[]." in path:
         head, field = path.split("[].", 1)
