@@ -284,7 +284,7 @@ from ci_common import msg  # noqa: E402
 
 ## Имена шагов
 
-Имена шагов, различающиеся только регистром, пробелами или знаками, пиши буква в букву: у GitHub это проверяет [`check-workflow-names.py`](../../payload/.harness/scripts/check/check-workflow-names.py). Шаги `code-review.yml` названы идентификаторами в нижнем регистре (`checkout-base`, `secret-slots`, `pass`, `verdict-guard`). Поиск без совпадения не роняет шаг: подстановку команды с `grep` и `find` под `set -e` в шагах `run` GitHub и в `script` GitLab ловит [`check-workflow-shell.py`](../../payload/.harness/scripts/check/check-workflow-shell.py).
+Имена шагов, различающиеся только регистром, пробелами или знаками, пиши буква в букву: у GitHub это проверяет [`check-workflow-names.py`](../../payload/.harness/scripts/check/check-workflow-names.py). Шаги `code-review.yml` названы идентификаторами в нижнем регистре (`checkout-base`, `secret-slots`, `pass`, `verdict-guard`). Поиск без совпадения не роняет шаг: подстановку команды с `grep` и `find` под `set -e` в шагах `run` GitHub и в `script` GitLab ловит [`check-workflow-shell.py`](../../payload/.harness/scripts/check/check-workflow-shell.py): гейт `workflow-shell` идет при каждой проверке, без отбора по области.
 
 ## Гейт скриптов
 

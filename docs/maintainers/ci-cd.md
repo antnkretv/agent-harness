@@ -217,7 +217,7 @@ GitHub-адаптер считает заданием CI только check-run 
   обратного слияния и задачи, ждущие приемки после выката. PR обратного слияния вливает человек;
 - **Упал Check release PR:** агент открывает PR правки в базовую ветку и передает его номер
   флагом `--fix`. Защита базовой ветки требует `pipeline/ready`, поэтому правка проходит круг ревью по
-  [skill review](../../payload/.agents/skills/ah-review/SKILL.md): агент запрашивает круг командой
+  [skill ah-review](../../payload/.agents/skills/ah-review/SKILL.md): агент запрашивает круг командой
   `--run review` и правит находки. Сессия считает круг идущим от запроса до
   `processes.review.fallback.waitMinutes`, повторяет его `retries` раз и затем останавливается с причиной.
   Если release PR влили раньше правки, сессия наблюдает его выкат, а правку доводит человек. После мержа правки `--run close` закрывает release PR как неактуальный
@@ -714,7 +714,7 @@ origin и при ушедшей вперед базе отказывает.
 - **Апрув:** апрув локального круга не закрывает проход для `pipeline-run.py`, а запрос правок держит. Гейт сессии засчитывает и апрув локального круга по тому же правилу постоянства и передает `--pass` только для проходов без апрува.
 - PR с таким кругом несет метку `processes.review.fallback.label`.
 
-Величины - `check-pipeline.py --emit-fallback`, порядок - [skill review](../../payload/.agents/skills/ah-review/SKILL.md), готовность - [ah-issue-dev, раздел ready](../../payload/.agents/skills/ah-issue-dev/SKILL.md#ready).
+Величины - `check-pipeline.py --emit-fallback`, порядок - [skill ah-review](../../payload/.agents/skills/ah-review/SKILL.md), готовность - [ah-issue-dev, раздел ready](../../payload/.agents/skills/ah-issue-dev/SKILL.md#ready).
 
 Локальные комментарии, метка и журнал круга, которым заменен несостоявшийся удаленный, не разрешают
 автоматический Ready: нужны текущие доверенные результаты проходов и защищенный `pipeline/ready`.

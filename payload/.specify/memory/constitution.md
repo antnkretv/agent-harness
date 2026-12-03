@@ -77,7 +77,7 @@ git - `.harness/kit/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` пр�
 агентов - [`AGENTS.md`](../../AGENTS.md) с `.harness/kit/AGENTS.md` и [`CLAUDE.md`](../../CLAUDE.md).
 
 - **Constitution Check** в `plan.md` - обязательный гейт перед дизайном и после него.
-- **Verify-гейт:** зеленый перед мержем; команды - в [Дельте проекта](#дельта-проекта).
+- **Verify-гейт:** зеленый перед мержем; команды - в профилях областей `.harness/kit/CONTRIBUTING.md` §6.
 
 ## Governance
 
