@@ -146,9 +146,8 @@ def kit_mentioned(root: Path, kit: dict) -> list[str]:
 PROJECT_AREAS = (".harness/project/", ".harness/state/")
 
 
-def kit_squatters(root: Path, kit: dict) -> list[str]:
-    files = kit.get("files", {})
-    own = {path for path, meta in files.items() if place_of(meta.get("role", "managed"), meta.get("place", "")) != "lock"}
+def kit_squatters(root: Path, planned: list) -> list[str]:
+    own = {item.path for item in planned if item.place != "lock"}
     return [path for path in index_modes(root)
             if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own]
 
@@ -231,7 +230,7 @@ def apply(args: argparse.Namespace) -> int:
         moved = place_files(root, planned, kit)
         installer.report += moved.report + [(path, msg("state_updated")) for path in [*entries, *relocated]]
         installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, kit)]
-        installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, kit)]
+        installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, catalog, enabled(project), files, tree)
         if answers is not None:
