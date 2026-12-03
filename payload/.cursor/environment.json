@@ -1,4 +1,4 @@
 {
-  "install": "python3 .harness/ah.py install && bash .harness/kit/provisioning/scripts/cloud-setup.sh",
+  "install": "python3 .harness/ah.py install && bash .harness/kit/utils/provisioning/scripts/cloud-setup.sh",
   "start": "bash .cursor/start.sh --steps"
 }

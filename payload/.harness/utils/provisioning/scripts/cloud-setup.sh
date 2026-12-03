@@ -15,7 +15,7 @@ REPO_ROOT="$(harness_project_root)"
 cd "$REPO_ROOT" || { warn @cd_failed "$REPO_ROOT"; exit 1; }
 say @web_setup_repo "$REPO_ROOT"
 
-scripts=.harness/kit/provisioning/scripts
+scripts=.harness/kit/utils/provisioning/scripts
 solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
 steps="$(manifest_list '.setup.snapshot' '')"
 

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 kit="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-scripts="$kit/payload/.harness/provisioning/scripts"
+scripts="$kit/payload/.harness/utils/provisioning/scripts"
 dirs=()
 add() {
   case " ${dirs[*]} " in *" $1 "*) ;; *) dirs+=("$1") ;; esac

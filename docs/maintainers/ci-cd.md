@@ -202,7 +202,7 @@ Markdown в разметку канала. Уведомления при это�
 
 Журнал `--log` - родной поток JSONL исполнителя, последняя строка - итоговая запись
 `{"type": "result", ...}`. Код возврата 0 только у успешной записи. CLI ставит
-[`ensure-agent-cli.sh`](../../payload/.harness/provisioning/scripts/ensure-agent-cli.sh) версией из
+[`ensure-agent-cli.sh`](../../payload/.harness/utils/provisioning/scripts/ensure-agent-cli.sh) версией из
 `agents.cli` манифеста проекта: `claudeVersion`, `codexVersion`, `cursorVersion`. На раннере без
 npm скрипт сначала ставит Node: версию `.node-version` корня, без файла - `agents.cli.nodeVersion`.
 
@@ -215,7 +215,7 @@ npm скрипт сначала ставит Node: версию `.node-version` 
 
 Серверы MCP стендов модуля `stands/mcp-stand` установщик пишет агентам разработки: `.mcp.json` у
 Claude Code, `.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Агент разработки входит через
-OAuth экземпляра ([mcp-stand](../../payload/.harness/mcp-stand/README.md)).
+OAuth экземпляра ([mcp-stand](../../payload/.harness/utils/mcp-stand/README.md)).
 
 У GitHub секреты, которые называют настройки манифеста (`{"secret": ИМЯ}`, `{"env": ИМЯ}`), шаг GitHub
 Actions получает слотами: `./.harness/hooks/python.cmd .harness/kit/lib/manifest.py slots <путь>...

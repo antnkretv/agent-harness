@@ -5,8 +5,8 @@ _HARNESS_SHELL_COMMON=1
 
 # shellcheck source=/dev/null
 . "$(dirname "${BASH_SOURCE[0]}")/../messages.env"
-# shellcheck source=../../lib/forge.sh
-. "$(dirname "${BASH_SOURCE[0]}")/../../lib/forge.sh"
+# shellcheck source=../../../lib/forge.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../../lib/forge.sh"
 
 reject_arg() { usage_die @unknown_arg "$1"; }
 require_env() { local v; for v; do [ -n "${!v:-}" ] || die @need_var "$v"; done; }

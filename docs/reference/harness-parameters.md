@@ -84,8 +84,8 @@
 | `python`, `go`, `jvm`, `other` | нет | `entries.architecture` или `waivers.architecture` ([гейт стека](gates.md#стек-без-адаптера)) |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
-[`lsp-mcp.mjs`](../../payload/.harness/provisioning/scripts/lsp-mcp.mjs), установщик
-[`ensure-lsp.sh`](../../payload/.harness/provisioning/scripts/ensure-lsp.sh) и
+[`lsp-mcp.mjs`](../../payload/.harness/utils/provisioning/scripts/lsp-mcp.mjs), установщик
+[`ensure-lsp.sh`](../../payload/.harness/utils/provisioning/scripts/ensure-lsp.sh) и
 [`.lsp-mcp.json`](../../payload/.lsp-mcp.json) с серверами включенных стеков: `csharp-ls` у `dotnet`,
 `typescript-language-server` у `node`. Сервер `lsp` попадает в конфиг MCP каждого включенного агента
 ([серверы MCP агентов](#серверы-mcp-агентов)). Серверы ставят старт сессии и setup script облачного агента.
@@ -392,7 +392,7 @@ GitHub закрывает сам.
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([находки по пути](../../payload/.agents/rules/scope-findings.md)) |
 | `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
 | `agents.pushback` | `decision` | `choice` | спор агента с постановщиком задачи: `full` (по умолчанию) - каждое утверждение проверяется, агент называет пробелы и спорные места в архитектуре, требованиях, производительности и сложности кода и предлагает лучшее решение; `critical` - оспариваются только отклонения от архитектуры, требований и логики; `none` - агент не спорит. Тем же значением шаг `speckit-market` решает, оспаривать ли ответы `clarify`. Уточнение по вопросу запрашивается один раз: выбор человека закрывает вопрос |
-| `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../../payload/.harness/provisioning/scripts/session-env.sh): в файлах старта Bash и в файле окружения удаленной сессии; пусто - только общий тулчейн |
+| `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../../payload/.harness/utils/provisioning/scripts/session-env.sh): в файлах старта Bash и в файле окружения удаленной сессии; пусто - только общий тулчейн |
 
 `agents.cli` и `agents.tools` - решения `static` ([вид и форма](#вид-и-форма)). Их меняют
 правкой манифеста и `apply`, а `pack` переносит их в архив под решения. Они лежат в корне манифеста; выбор агента
@@ -472,8 +472,8 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 ### `stands`
 
 Стенды проекта: агенты читают диагностику стенда через MCP. Расширение ставит инструмент
-`.harness/kit/mcp-stand/` - экземпляр на стенд со своим конфигом, учетными данными и сетью
-([README](../../payload/.harness/mcp-stand/README.md)) - и сервер MCP каждого стенда у агентов разработки:
+`.harness/kit/utils/mcp-stand/` - экземпляр на стенд со своим конфигом, учетными данными и сетью
+([README](../../payload/.harness/utils/mcp-stand/README.md)) - и сервер MCP каждого стенда у агентов разработки:
 `.mcp.json` у Claude Code, `.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Вход агента
 разработки - OAuth экземпляра. Выключен - агенты не читают стенды через MCP.
 
@@ -735,7 +735,7 @@ Vale проверяет только реестры текста, который
 | csharp-ls | `stack/dotnet` | `installation.csharp` в `.lsp-mcp.json` |
 | typescript-language-server, TypeScript | `stack/node` | `installation.npm` в `.lsp-mcp.json` |
 | lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`; Node.js моста - с PATH |
-| пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/kit/mcp-stand/requirements.txt`, digest образа в `.harness/kit/mcp-stand/Dockerfile` |
+| пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/kit/utils/mcp-stand/requirements.txt`, digest образа в `.harness/kit/utils/mcp-stand/Dockerfile` |
 
 ## Конвейер ah-issue-dev и площадка
 

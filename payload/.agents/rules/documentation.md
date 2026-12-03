@@ -38,10 +38,10 @@ paths:
 | `.harness/kit/AGENTS.md`, `.harness/kit/CONTRIBUTING.md`, `.harness/kit/REVIEW.md` | правила комплекта harness: проект их не правит, обновление комплекта их перезаписывает; справка комплекта - `{{harness.docs}}/README.md` |
 | `.harness/project/manifest.json`, `.harness/kit/methodology.json`, `.harness/kit/pipelines.json` | исполняемые величины конвейера |
 | `.harness/kit/templates/` (форма описания PR - `changeTemplate` поставщика кода, форма задачи - `issueTemplate` трекера) | шаблоны публикуемых текстов, формы тела PR и задачи и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
-| `.harness/kit/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
+| `.harness/kit/utils/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
 | [`.agents/skills/README.md`](../skills/README.md) | индекс skills и подключение поставки |
 | `.agents/skills/<имя>/SKILL.md`, его `references/` и соседние файлы скилла | шаги агента в своей задаче: команда и ссылка на документ механизма, без объяснения механизма |
-| `.claude/`, `.cursor/`, `.codex/`, `.harness/kit/prompts/`, `.harness/kit/review/`, `.harness/kit/hooks/` | агентские активы: настройки агентов, промпты и правила ревью исполнителей, хуки |
+| `.claude/`, `.cursor/`, `.codex/`, `.harness/kit/prompts/`, `.harness/kit/hooks/` | агентские активы: настройки агентов, промпты и правила ревью исполнителей, хуки |
 | `docs/platform/architecture/<стек>-rules.md` | правила кода, архитектуры и сборки стека, которые задает проект |
 | `AnalyzerReleases.*.md` проекта анализаторов | машинный реестр правил анализаторов |
 | `docs/platform/delivery/`, `docs/platform/operations/` | выкладка и эксплуатация проекта |
@@ -202,5 +202,5 @@ docs/features/
 прохода `--anchors` и пути вне охвата - [ссылки и якоря документов]({{harness.docs}}/gates.md#ссылки-и-якоря-документов).
 
 После структурной правки дополнительно запусти tests документации затронутой области. Review проверяет
-смысл по `.harness/kit/review/requirements.md`, но не повторяет
+смысл по `.harness/kit/prompts/review/criteria/requirements.md`, но не повторяет
 механические ошибки этих гейтов.

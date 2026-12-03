@@ -605,7 +605,7 @@
           "marker": "Ревью требований",
           "budget": 2,
           "job": "review-requirements",
-          "doc": ".harness/kit/review/requirements.md",
+          "doc": ".harness/kit/prompts/review/criteria/requirements.md",
           "prompt": ".harness/kit/prompts/review/requirements.md",
           "context": true,
           "runner": "review-requirements"
@@ -627,7 +627,7 @@
               "CLAUDE.md"
             ]
           },
-          "doc": ".harness/kit/review/architecture.md",
+          "doc": ".harness/kit/prompts/review/criteria/architecture.md",
           "prompt": ".harness/kit/prompts/review/architecture.md",
           "runner": "review-architecture",
           "context": true

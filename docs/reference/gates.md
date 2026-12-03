@@ -131,7 +131,7 @@ export default defineConfig(
 
 Текст для человека принадлежит корню и лежит в его реестре; вызов передает ключ и значения. Корни -
 каждое приложение манифеста, `.harness/kit/scripts`, `.harness`, подсистема скриптов со своей
-библиотекой хелперов (`.harness/kit/provisioning`), `.config`.
+библиотекой хелперов (`.harness/kit/utils/provisioning`), `.config`.
 
 Гейт `text-registry` проверяет литералы в shell, Python, PowerShell, JS-инструментах, run-блоках
 воркфлоу и исходниках приложений стека node, а также неиспользуемые, необъявленные и повторные
@@ -316,7 +316,7 @@ import harness_kit  # noqa: E402,F401 - модули комплекта: ci_comm
 from ci_common import msg  # noqa: E402
 ```
 
-- `harness_kit.kit_file("<путь>")` - путь файла комплекта, например `provisioning/messages.env`.
+- `harness_kit.kit_file("<путь>")` - путь файла комплекта, например `utils/provisioning/messages.env`.
 - Python скрипт проекта запускает `./.harness/hooks/python.cmd`.
 
 `apply` называет в предупреждениях файлы git проекта, которые лежат в папках комплекта `.harness/` вне
@@ -440,7 +440,7 @@ GitLab конвейер круга и инвалидации идет на це�
 
 Исключенные коды - SC1090 и SC2153.
 
-Ложное срабатывание другого кода подавляй точечно, с причиной рядом. Версия анализатора закреплена в [`ensure-shellcheck.sh`](../../payload/.harness/provisioning/scripts/ensure-shellcheck.sh) с контрольной суммой.
+Ложное срабатывание другого кода подавляй точечно, с причиной рядом. Версия анализатора закреплена в [`ensure-shellcheck.sh`](../../payload/.harness/utils/provisioning/scripts/ensure-shellcheck.sh) с контрольной суммой.
 
 Текст скриптов, воркфлоу и хуков идет через реестры корня: держит [`check-text-registry.py`](../../payload/.harness/scripts/check/check-text-registry.py) по всему дереву (модуль `check-text/text-registry`).
 

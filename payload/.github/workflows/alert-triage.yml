@@ -156,7 +156,7 @@ jobs:
           AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           ISSUE: ${{ matrix.issue }}
         run: |
-          .harness/kit/provisioning/scripts/ensure-agent-cli.sh "$PROVIDER" --ci
+          .harness/kit/utils/provisioning/scripts/ensure-agent-cli.sh "$PROVIDER" --ci
           printf '%s' "$PROMPT" > "$RUNNER_TEMP/grafana-agent-prompt.md"
           "$TRUSTED/hooks/python.cmd" "$TRUSTED/kit/scripts/agent/agent-run.py" --provider "$PROVIDER" --mode agent --issue "$ISSUE" --read-only-fallback \
             --model "$MODEL" --effort "$EFFORT" --prompt-file "$RUNNER_TEMP/grafana-agent-prompt.md" \

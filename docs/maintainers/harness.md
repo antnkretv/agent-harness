@@ -48,9 +48,9 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | git-хуки | `.harness/kit/githooks/` | `githooks` |
 | поставщик кода и трекер | `.harness/kit/lib/forge.py`, `tracker.py`; `.github/`, `.gitlab/` | интерфейсы - ядро, реализации - `forge`, `tracker` |
 | CI | `.github/workflows/`, `.github/actions/`; `.gitlab-ci.yml`, `.gitlab/ci/` | `forge`, `ci-check`, `runners`, `review`, `issue-agent`, `alert-triage`, `release`, `tracker` |
-| стенды | `.harness/kit/mcp-stand/`; серверы MCP агентов в `.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml` | `stands` |
+| стенды | `.harness/kit/utils/mcp-stand/`; серверы MCP агентов в `.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml` | `stands` |
 | адаптеры стеков | `.harness/dotnet/`, `.config/` | расширения модулей сторон |
-| окружение | `.harness/kit/provisioning/` | ядро; установщик инструмента - модуль или стек, которому он нужен ([agents/environment](environment.md)) |
+| окружение | `.harness/kit/utils/provisioning/` | ядро; установщик инструмента - модуль или стек, которому он нужен ([agents/environment](environment.md)) |
 | `lock.json` | `.harness/project/` | ядро: версия комплекта и объект git манифеста |
 
 ## Роли файлов
@@ -486,12 +486,12 @@ GitLab, `jira_adapter.py` у Jira. Выключенный трекер оста�
 
 - Загрузчик `.harness/ah.py` и `hooks/dispatch.py` работают до установки слоя. Сообщения у них - блок
   `MSG_` в своем файле. Загрузчик передает аргументы утилите `ah`, и разбирает их она.
-- mcp-stand собирается в образ и ставится на хост стенда без слоя. Его `msg` - `mcp-stand/messages.py`,
+- mcp-stand собирается в образ и ставится на хост стенда без слоя. Его `msg` - `utils/mcp-stand/messages.py`,
   `dispatcher.py` отвечает по SSH документом JSON, а не справкой `argparse`.
 - Хуки агента (`agent-deny.py`, `agent-gate.py`, `cursor-relay.py`, `forge-text-lint.py`) читают вход
   агента из stdin и не разбирают аргументы `argparse`: отказ разбора с кодом 2 заблокировал бы действие агента.
 - Заглушки git-хуков на POSIX sh: `githooks/task/*` ищут bash вне `PATH` клиента git или передают вызов
   хуку уровнем выше, `post-checkout` и `post-merge` только зовут Python. Корень они берут у git: библиотеку shell слоя не подключают, а git
   запускает хук внутри рабочей копии.
-- `provisioning/scripts/toolchain-env.sh` подключается и в профиль оболочки, поэтому `set` не задает
+- `utils/provisioning/scripts/toolchain-env.sh` подключается и в профиль оболочки, поэтому `set` не задает
   и путь к себе берет из `BASH_SOURCE` или `$0`.

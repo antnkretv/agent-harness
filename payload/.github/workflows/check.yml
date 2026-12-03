@@ -52,12 +52,12 @@ jobs:
         uses: ./.github/actions/setup-node
 
       - name: Setup Vale
-        if: hashFiles('.harness/kit/provisioning/scripts/ensure-vale.sh') != ''
-        run: .harness/kit/provisioning/scripts/ensure-vale.sh --ci
+        if: hashFiles('.harness/kit/utils/provisioning/scripts/ensure-vale.sh') != ''
+        run: .harness/kit/utils/provisioning/scripts/ensure-vale.sh --ci
 
       - name: Setup shellcheck
-        if: hashFiles('.harness/kit/provisioning/scripts/ensure-shellcheck.sh') != ''
-        run: .harness/kit/provisioning/scripts/ensure-shellcheck.sh --ci
+        if: hashFiles('.harness/kit/utils/provisioning/scripts/ensure-shellcheck.sh') != ''
+        run: .harness/kit/utils/provisioning/scripts/ensure-shellcheck.sh --ci
 
       - name: Check base
         id: base

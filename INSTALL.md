@@ -143,7 +143,7 @@ Python он проверяет через `python.cmd`, push в origin - про�
 токены поставщика кода и `CURSOR_API_KEY` - по переменным среды. Модули он узнает из манифеста, поэтому
 после `init` его повторяют.
 
-Недостающее ставят скрипты `$KIT/payload/.harness/provisioning/scripts/`, их можно звать до установки:
+Недостающее ставят скрипты `$KIT/payload/.harness/utils/provisioning/scripts/`, их можно звать до установки:
 
 - `ensure-vale.sh` - модуль Vale;
 - `ensure-shellcheck.sh` - модуль shellcheck;
@@ -156,14 +156,14 @@ Python он проверяет через `python.cmd`, push в origin - про�
 ```bash
 # стек .NET
 SDK_PROJECT_DIR="$PWD/<каталог решения>"
-bash "$KIT/payload/.harness/provisioning/scripts/ensure-dotnet-sdk.sh" --repo "$SDK_PROJECT_DIR"
-. "$KIT/payload/.harness/provisioning/lib/dotnet.sh"
+bash "$KIT/payload/.harness/utils/provisioning/scripts/ensure-dotnet-sdk.sh" --repo "$SDK_PROJECT_DIR"
+. "$KIT/payload/.harness/utils/provisioning/lib/dotnet.sh"
 export DOTNET_ROOT="$(resolve_dotnet_sdk_root "$SDK_PROJECT_DIR" "$HOME/.dotnet")"
 export PATH="$DOTNET_ROOT:$PATH"
 # модуль Vale
-bash "$KIT/payload/.harness/provisioning/scripts/ensure-vale.sh"
+bash "$KIT/payload/.harness/utils/provisioning/scripts/ensure-vale.sh"
 # модуль shellcheck
-bash "$KIT/payload/.harness/provisioning/scripts/ensure-shellcheck.sh"
+bash "$KIT/payload/.harness/utils/provisioning/scripts/ensure-shellcheck.sh"
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
@@ -342,7 +342,7 @@ PR установки в CI проходит только Check (`harness-check`
 
 Владелец вставляет в поле setup script настроек окружения облачного агента (Claude Code web, облачный агент
 Cursor) сниппет: он находит checkout, ставит комплект по lock и передает управление
-`.harness/kit/provisioning/scripts/cloud-setup.sh`. Тот ставит инструменты гейтов harness и языковые серверы
+`.harness/kit/utils/provisioning/scripts/cloud-setup.sh`. Тот ставит инструменты гейтов harness и языковые серверы
 стеков `dotnet` и `node` для агентов. Прежний скрипт проекта заменяется. Пока скрипт не перенастроен, это
 действие владельца в отчете.
 
@@ -350,7 +350,7 @@ Cursor) сниппет: он находит checkout, ставит компле�
 #!/bin/bash
 for d in "$PWD" /home/user/* /workspace/* "$HOME"/*; do
   [ -f "$d/.harness/ah.py" ] || continue
-  cd "$d" && python3 .harness/ah.py install && exec .harness/kit/provisioning/scripts/cloud-setup.sh
+  cd "$d" && python3 .harness/ah.py install && exec .harness/kit/utils/provisioning/scripts/cloud-setup.sh
   exit 0
 done
 exit 0

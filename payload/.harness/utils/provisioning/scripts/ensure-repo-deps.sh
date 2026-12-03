@@ -77,7 +77,7 @@ for app in $apps; do
   [ -d "$app" ] || { warn @check_failed "$(msg repo_deps_no_app_dir "$app")"; status=1; }
 done
 
-npm_gate="$REPO/.harness/kit/provisioning/scripts/ensure-npm.sh"
+npm_gate="$REPO/.harness/kit/utils/provisioning/scripts/ensure-npm.sh"
 if [ ! -f package.json ]; then
   say @repo_deps_no_npm
 elif [ -f "$npm_gate" ] && ! bash "$npm_gate" --check; then

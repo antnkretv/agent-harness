@@ -40,7 +40,7 @@ SESSION_START = ".harness/kit/hooks/session-start.sh"
 DISPATCH = ".harness/hooks/dispatch.py"
 CLAUDE_HOOK = DISPATCH + '" '
 PLAIN_HOOK = DISPATCH + " "
-SESSION_ENV = ".harness/kit/provisioning/scripts/session-env.sh"
+SESSION_ENV = ".harness/kit/utils/provisioning/scripts/session-env.sh"
 NEXT_STEP = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change"
 AGENT_RUN = ("HARNESS_AGENT_RUN",)
 # Поставщик пробы без репозитория и токена: адаптер отказывает до сети, и task-worktree.py идет дальше без сверки
@@ -987,7 +987,7 @@ def check_session_start() -> None:
         return
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         project = Path(work).resolve() / "project"
-        scripts = project / ".harness" / "kit" / "provisioning" / "scripts"
+        scripts = project / ".harness" / "kit" / "utils" / "provisioning" / "scripts"
         scripts.mkdir(parents=True)
         if run(["git", "init", "-q", str(project)], env=probe_env()).returncode != 0:
             fail("session start probe repository was not created")
@@ -1060,7 +1060,7 @@ def check_session_env() -> None:
 
         extension(1)
         broken = run([bash, script, "--export"], cwd=repo, env=probe_env())
-        named = registry(".harness/kit/provisioning/messages.env", "session_env_extension_failed")
+        named = registry(".harness/kit/utils/provisioning/messages.env", "session_env_extension_failed")
         if broken.returncode != 1 or "export PATH=" not in broken.stdout or "HARNESS_PROBE_ENV" in broken.stdout \
                 or not named.search(broken.stderr):
             fail(f"session-env.sh --export must name a failed extension and keep the toolchain: {broken.stdout!r} {broken.stderr!r}")

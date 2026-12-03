@@ -516,7 +516,7 @@ class Smoke:
                    and "Read(./" + SETTINGS + ")" in self.read(".claude/settings.json"))
         project = self.read_json(PROJECT)
         self.write_json(PROJECT, {**project, "setup": {"session": ["touch smoke-session-first", "test -f smoke-session-first && touch smoke-session-step"]}})
-        run(["bash", ".harness/kit/provisioning/scripts/ensure-repo-deps.sh", "--only-steps"], self.repo)
+        run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-repo-deps.sh", "--only-steps"], self.repo)
         self.check(msg("smoke_session_steps"), (self.repo / "smoke-session-step").is_file())
         self.restore()
 

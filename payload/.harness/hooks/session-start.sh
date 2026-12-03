@@ -23,7 +23,7 @@ fi
 
 solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
 
-scripts=.harness/kit/provisioning/scripts
+scripts=.harness/kit/utils/provisioning/scripts
 status=0
 failed=0
 

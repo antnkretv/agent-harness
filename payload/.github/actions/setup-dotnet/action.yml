@@ -16,7 +16,7 @@ runs:
 
     - shell: bash
       run: |
-        . .harness/kit/provisioning/lib/dotnet.sh
+        . .harness/kit/utils/provisioning/lib/dotnet.sh
         dir="$(dotnet_vstest_artifacts_base)"
         [ -z "$dir" ] || echo "VSTEST_ARTIFACTS_BASE_DIRECTORY=$dir" >> "$GITHUB_ENV"
 

@@ -3,7 +3,7 @@
     "npm": {
       "lsp-mcp-server": "1.1.26"
     },
-    "bridgePatch": ".harness/kit/provisioning/patches/lsp-mcp-server-1.1.26.patch"
+    "bridgePatch": ".harness/kit/utils/provisioning/patches/lsp-mcp-server-1.1.26.patch"
   },
   "servers": [],
   "requestTimeout": 180000,

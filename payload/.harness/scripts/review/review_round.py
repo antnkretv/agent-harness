@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 PLAN_VERSION = 2
 
-PROVISIONING = harness_file("provisioning/scripts")
+PROVISIONING = harness_file("utils/provisioning/scripts")
 
 TRIES = 3
 

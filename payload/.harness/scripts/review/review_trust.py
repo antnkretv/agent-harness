@@ -57,7 +57,7 @@ def trusted_tools(base: str, runner: str) -> dict[str, bytes]:
     layer = runner.split("/", 1)[0] + "/"
     directory = layer + SCRIPTS.split("/", 1)[1]
     paths = [path for path in base_paths(base)
-             if path.startswith((directory, *(layer + part for part in ("lib/", "vendor/", "templates/"))))
+             if path.startswith((directory, *(layer + part for part in ("lib/", "utils/vendor/", "templates/"))))
              or path in (layer + "messages.env", layer + "project/manifest.json", layer + "project/messages.env")
              or path.startswith(layer) and path.count("/") == 2 and path.endswith("/modules.json")
              or path.startswith(layer) and path.count("/") == 1 and path.endswith(".json")]

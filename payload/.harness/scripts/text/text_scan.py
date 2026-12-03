@@ -19,7 +19,7 @@ def ci_yaml(path: str) -> bool:
     return path.startswith(CI_ROOTS) and path.endswith((".yml", ".yaml"))
 TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__)/|\.test\.|(^|/)test_[^/]*\.py$|_test\.py$")
 
-SHARED_REGISTRY = ".harness/kit/provisioning/messages.env"
+SHARED_REGISTRY = ".harness/kit/utils/provisioning/messages.env"
 PROJECT_REGISTRY = ".harness/project/messages.env"
 LAYER_ROOTS = (".harness/", ".github/", ".gitlab/", ".gitlab-ci.yml")
 

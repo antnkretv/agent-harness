@@ -15,7 +15,7 @@ for script in "$@"; do
 done
 [ "$status" -eq 0 ] && say @shell_check_syntax_ok
 
-if ! sc="$("$REPO_ROOT/.harness/kit/provisioning/scripts/ensure-shellcheck.sh" | tail -1)"; then
+if ! sc="$("$REPO_ROOT/.harness/kit/utils/provisioning/scripts/ensure-shellcheck.sh" | tail -1)"; then
   annotate warning @shell_check_no_shellcheck
   [ "$status" -eq 0 ] || exit "$status"
   exit 3

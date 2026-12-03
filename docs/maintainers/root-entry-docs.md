@@ -43,7 +43,7 @@ rules, skills или subagents.
 | `.cursor/` | адаптеры и hooks Cursor |
 | `.codex/` | адаптеры Codex |
 | `.harness/kit/prompts/` | промпты проходов CI |
-| `.harness/kit/review/` | специализированные планки review |
+| `.harness/kit/prompts/review/criteria/` | специализированные планки review |
 | `.harness/kit/hooks/` | общая реализация hooks |
 
 Формат правила агента, ссылки на него в каталогах агентов и что сверяет гейт `agent-files` -

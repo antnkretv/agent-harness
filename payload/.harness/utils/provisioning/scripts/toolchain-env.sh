@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# shellcheck source=../../lib/manifest.sh
-. "$(dirname "${BASH_SOURCE[0]:-$0}")/../../lib/manifest.sh"
+# shellcheck source=../../../lib/manifest.sh
+. "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../lib/manifest.sh"
 _toolchain_root="$(harness_project_root)" || _toolchain_root=""
 
 harness_npm_bin() {
@@ -63,9 +63,9 @@ _toolchain_compute() {
   if [ -x "$npm_bin/npm" ] || [ -x "$npm_bin/npm.cmd" ]; then
     _toolchain_prepend "$npm_bin"
   fi
-  if [ -r "$_toolchain_root/.harness/kit/provisioning/lib/dotnet.sh" ]; then
+  if [ -r "$_toolchain_root/.harness/kit/utils/provisioning/lib/dotnet.sh" ]; then
     # shellcheck source=../lib/dotnet.sh
-    . "$_toolchain_root/.harness/kit/provisioning/lib/dotnet.sh"
+    . "$_toolchain_root/.harness/kit/utils/provisioning/lib/dotnet.sh"
     solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
     dir="$_toolchain_root"
     [ -z "$solution" ] || dir="$_toolchain_root/$(dirname "$solution")"
@@ -88,7 +88,7 @@ export PATH
 
 if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
   if [ "$#" -gt 1 ]; then
-    . "$_toolchain_root/.harness/kit/provisioning/lib/shell-common.sh"
+    . "$_toolchain_root/.harness/kit/utils/provisioning/lib/shell-common.sh"
     reject_arg "$2"
   fi
   case "${1:-}" in
@@ -107,7 +107,7 @@ if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
         || forge_export_env "VSTEST_ARTIFACTS_BASE_DIRECTORY=$VSTEST_ARTIFACTS_BASE_DIRECTORY" || exit $?
       ;;
     *)
-      . "$_toolchain_root/.harness/kit/provisioning/lib/shell-common.sh"
+      . "$_toolchain_root/.harness/kit/utils/provisioning/lib/shell-common.sh"
       reject_arg "$1"
       ;;
   esac

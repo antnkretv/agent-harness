@@ -161,7 +161,7 @@ def app_areas(text: str, project: dict) -> str:
 AGENT_SERVERS = {".mcp.json": "claude-code", ".cursor/mcp.json": "cursor", ".codex/config.toml": "codex"}
 CLAUDE_SETTINGS = ".claude/settings.json"
 TOML_KEY = re.compile(r"[A-Za-z0-9_-]+")
-LSP_BRIDGE = ".harness/provisioning/scripts/lsp-mcp.mjs"
+LSP_BRIDGE = ".harness/utils/provisioning/scripts/lsp-mcp.mjs"
 LSP_SERVER = {"script": kit_path(LSP_BRIDGE), "timeout": 300}
 
 
