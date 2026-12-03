@@ -14,7 +14,8 @@ import sys
 import time
 
 from ci_common import READY_STATUS, ROOT, checks_state, ci_checked, forge, head_checks, msg, protected_status, release_change, threads_resolved
-from manifest import METHODOLOGY, entry_extensions
+from manifest import METHODOLOGY
+from manifest_defaults import enabled
 import pipeline_engine as engine
 from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest
 
@@ -46,9 +47,9 @@ class Readiness:
             composition = base_manifest(change.base_sha, METHODOLOGY)['pipelines'].get(self.pipeline.args.pipeline)
         except (Blocked, AttributeError, KeyError, ValueError):
             return False
-        git, flow = project.get('git', {}), entry_extensions(project.get('modules', {}).get('release'))
+        git, module = project.get('git', {}), engine.entry_of('release').get('module', '')
         release, source = git.get('releaseBranch'), git.get('baseBranch')
-        return (bool(release and source) and 'tag-flow' in flow
+        return (bool(release and source and module) and module in enabled(project)
                 and change.base == release and composition == self.pipeline.composition
                 and release_change(change.head, change.base)
                 and cut_of(change.head_sha, source))
