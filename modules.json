@@ -514,7 +514,7 @@
       "default": ["commit-msg", "pre-push"],
       "off": {
         "reason": "git-хуки harness не ставятся",
-        "replacement": "формат коммитов PR и гейты дерева проверяет Check: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py; привязку Task-Branch не проверяет никто"
+        "replacement": "формат коммитов PR и гейты дерева проверяет Check: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py; привязку Task-Branch без хука commit-msg Check не проверяет"
       },
       "extensions": {
         "commit-msg": {"title": "commit-msg"},
