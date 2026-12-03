@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 import os
+import posixpath
 import re
 from pathlib import Path
 
@@ -48,6 +49,7 @@ from .source import git, tree_files
 
 INTERNAL_DOCS = ("docs/maintainers/", ".harness/docs/")
 DOCS_LINK = re.compile(re.escape(DOCS_TOKEN) + r"/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
+GIT_READ = (".gitignore", ".gitattributes")
 
 
 def internal_docs(shipped: list[str]) -> list[str]:
@@ -101,6 +103,8 @@ def composition(kit: dict) -> list[str]:
             problems.append(msg("kit_role_unknown", path, meta.get("role")))
         if "place" in meta and (meta.get("role", "managed") != "managed" or meta["place"] not in EXPLICIT_PLACES):
             problems.append(msg("kit_place_unknown", path, meta["place"]))
+        if posixpath.basename(path) in GIT_READ and place_of(meta.get("role", "managed"), meta.get("place", "")) != "shell":
+            problems.append(msg("kit_git_read_place", path))
         if "at" in meta:
             extensions = modules["modules"].get(owner(meta), {}).get("extensions", {})
             if not extensions or any(meta["at"] not in spec for spec in extensions.values()):

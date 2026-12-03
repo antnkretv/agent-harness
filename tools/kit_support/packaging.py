@@ -48,7 +48,7 @@ def stage(kit: dict, out: Path) -> Path:
         target.write_text(guide, encoding="utf-8", newline="\n")
     for path in tree_files():
         meta = kit["files"].get(path.removeprefix("payload/"), {}) if path.startswith("payload/") else {}
-        ship(path, folder, stable if meta and tracked_meta(meta) else docs)
+        ship(path, folder, stable if (meta and tracked_meta(meta)) or path in TRACKED_TEXTS else docs)
     (folder / "kit.json").write_text(json_text(shipped_manifest(kit, folder)), encoding="utf-8", newline="\n")
     return folder
 
@@ -74,6 +74,9 @@ def build(args: argparse.Namespace) -> int:
     packed = archive(folder)
     print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
     return 0
+
+
+TRACKED_TEXTS = ("messages.env",)
 
 
 def ship(path: str, folder: Path, docs: str) -> None:

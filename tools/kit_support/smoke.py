@@ -622,6 +622,27 @@ class Smoke:
                    and loose.stdout.strip() == dirty.stdout.strip()
                    and run(["git", "branch", "--show-current"], clone).stdout.strip() == "develop")
 
+    def moved_paths(self) -> None:
+        """Путь комплекта прежнего места в манифесте apply переводит на .harness/kit, каталог со своим скриптом
+        проекта оставляет, а файл проекта с прежним путем называет. .gitignore Spec Kit лежит файлом, не ссылкой."""
+        ignore = self.repo / ".specify" / ".gitignore"
+        self.check(msg("smoke_gitignore_file"), not (self.repo / ".specify").is_dir() or (ignore.is_file() and not ignore.is_symlink()))
+        head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
+        project = self.read_json(PROJECT)
+        docs = project.setdefault("docs", {})
+        docs["machineTextPrefixes"] = [*docs.get("machineTextPrefixes", []), ".harness/prompts/", ".harness/scripts/own/"]
+        self.write_json(PROJECT, project)
+        self.write(".harness/scripts/own/check.py", "print('own')\n")
+        self.write("tools/own.sh", "python3 .harness/scripts/check/vale-lint.py\n")
+        self.commit("chore: прежние пути комплекта")
+        done = run(self.apply(), self.repo)
+        prefixes = self.read_json(PROJECT)["docs"]["machineTextPrefixes"]
+        self.check(msg("smoke_kit_moved"), done.returncode == 0 and ".harness/kit/prompts/" in prefixes
+                   and ".harness/prompts/" not in prefixes and ".harness/scripts/own/" in prefixes
+                   and "tools/own.sh" in done.stdout)
+        run(["git", "reset", "-q", "--hard", head], self.repo)
+        self.restore()
+
     def trusted_copy(self) -> None:
         """Дерево головы PR получает копию доверенной сборки, а не ссылку на нее: правка в дереве не доходит
         до общей сборки, а свой .harness/kit головы заменяется."""
@@ -664,6 +685,7 @@ class Smoke:
             self.expect(msg("smoke_apply_again"), self.apply())
             self.check(msg("smoke_exec_restored"), os.access(self.repo / hook, os.X_OK) and self.clean())
         self.trusted_copy()
+        self.moved_paths()
         hook = ".harness/hooks/python.cmd"
         run(["git", "config", "core.fileMode", "false"], self.repo)
         run(["git", "update-index", "--chmod=-x", "--", hook], self.repo)
