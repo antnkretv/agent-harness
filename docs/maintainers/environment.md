@@ -143,17 +143,7 @@ Cursor CLI ставит и обновляет собственный устан�
 
 Поле setup script хранится в настройках окружения у поставщика агента, а не в репозитории. Скрипт
 поля находит checkout, ставит комплект по lock (`cloud-setup.sh` в git не лежит) и передает
-управление `cloud-setup.sh`:
-
-```bash
-#!/bin/bash
-for d in "$PWD" /home/user/* /workspace/* "$HOME"/*; do
-  [ -f "$d/.harness/ah.py" ] || continue
-  cd "$d" && python3 .harness/ah.py install && exec .harness/kit/provisioning/scripts/cloud-setup.sh
-  exit 0
-done
-exit 0
-```
+управление `cloud-setup.sh`; текст скрипта - [окружение облачного агента](../../INSTALL.md#окружение-облачного-агента).
 
 В окружении облачного агента держи один репозиторий проекта. С несколькими репозиториями агент
 стартует в общем каталоге над клонами, не видит хуков старта и навыков проекта, и комплект не

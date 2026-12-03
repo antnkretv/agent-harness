@@ -49,8 +49,9 @@ irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.
 После инициализации файлы остаются незакоммиченными. Чтобы перенести их в ветку `chore/harness-install`
 и открыть PR, попросите агента в сессии:
 ```text
-Выполни инструкцию из .harness/kit/skills/harness-init/SKILL.md
+Выполни инструкцию из ~/.cache/agent-harness-<версия>/kit/skills/harness-init/SKILL.md
 ```
+Это скилл распакованного архива в кеше установщика; каталог кеша меняет переменная `AGENT_HARNESS_CACHE`.
 Без агента - те же шаги вручную по [INSTALL.md](INSTALL.md).
 
 ### 3. Установка в рабочем окружении

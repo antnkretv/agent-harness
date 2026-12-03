@@ -167,9 +167,9 @@ def broken(place: str, text, bound: str) -> str:
 
 
 def standard_problems() -> list[str]:
-    """Таблица стандарта текстов PARAMETERS.md называет те же числа слов, что границы проверки: по ней пишут каталог."""
+    """Таблица стандарта текстов MAINTAINING.md называет те же числа слов, что границы проверки: по ней пишут каталог."""
     rows = {line.split("|")[1].split(",")[0].strip(): line
-            for line in (KIT / "PARAMETERS.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
+            for line in (KIT / "MAINTAINING.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
     return [msg("kit_text_standard", field, msg("kit_text_limit", limit)) for field, limit in STANDARD_ROWS.items()
             if msg("kit_text_limit", limit) not in rows.get(field, "")]
 

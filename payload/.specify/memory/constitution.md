@@ -61,13 +61,8 @@
 
 ### Гейты и эталоны конвейера
 
-- **Гейт проекта:** `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py` зеленый.
-- **Приложение:** команда `check` приложения из манифеста зеленая в его каталоге плюс смоук по
-  `quickstart.md`:
-
-| Каталог | Команда |
-| --- | --- |
-{{harness.profileRows}}
+- **Гейты:** verify-гейты проекта и приложений из профилей областей `.harness/kit/CONTRIBUTING.md` §6
+  зеленые; у приложения - плюс смоук по `quickstart.md`.
 
 ### Принципы продукта
 
@@ -75,15 +70,11 @@
 устройства, автоматика вместо настройки, правила SDK интерфейса), заводи здесь принципами
 с номерами от II в том же порядке: правило, требование к спеке или плану и гейт.
 
-### Runtime-guidance для агентов
-
-[`AGENTS.md`](../../AGENTS.md), [`CLAUDE.md`](../../CLAUDE.md), `.harness/kit/CONTRIBUTING.md` (git-стандарт), корневой `CONTRIBUTING.md`
-проекта, если он есть, `.agents/rules/specs.md`.
-
 ## Development Workflow & Quality Gates
 
 Порядок конвейера, артефакты трека, рыночная сверка и трассировка - `.agents/rules/specs.md`;
-git - `.harness/kit/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` проекта, если он есть.
+git - `.harness/kit/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` проекта, если он есть; инструкции
+агентов - [`AGENTS.md`](../../AGENTS.md) с `.harness/kit/AGENTS.md` и [`CLAUDE.md`](../../CLAUDE.md).
 
 - **Constitution Check** в `plan.md` - обязательный гейт перед дизайном и после него.
 - **Verify-гейт:** зеленый перед мержем; команды - в [Дельте проекта](#дельта-проекта).

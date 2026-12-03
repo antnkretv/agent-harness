@@ -138,7 +138,7 @@
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "репозиторий без поставщика кода: нет CI, PR и меток",
-        "replacement": "гейты дерева запускаются вручную: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<базовая ветка>; круг ревью - локальный, скилл review"
+        "replacement": "гейты дерева запускаются вручную: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<базовая ветка>; круг ревью - локальный, скилл ah-review"
       },
       "extensions": {
         "github": {
@@ -425,7 +425,7 @@
       "select": {"max": 0},
       "off": {
         "reason": "круг ревью в CI не подключен",
-        "replacement": "ревью идет локальным кругом скилла review независимыми агентами"
+        "replacement": "ревью идет локальным кругом скилла ah-review независимыми агентами"
       }
     },
     "issue-agent": {

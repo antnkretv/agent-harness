@@ -8,8 +8,8 @@
 
 | Конвейер | Модуль | Триггер | Что делает |
 | --- | --- | --- | --- |
-| [`check.yml`](../../payload/.github/workflows/check.yml) | `ci-check` с `forge/github` | pull request | ставит toolchain из манифеста, идет шагами фазы проекта и зовет [гейт проекта](#гейт-проекта) |
-| [`harness.yml`](../../payload/.gitlab/ci/harness.yml), задача `harness-check` | `ci-check` с `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*`, идет шагами фазы проекта и зовет [гейт проекта](#гейт-проекта) |
+| [`check.yml`](../../payload/.github/workflows/check.yml) | `ci-check` с `forge/github` | pull request | ставит toolchain из манифеста, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
+| [`harness.yml`](../../payload/.gitlab/ci/harness.yml), задача `harness-check` | `ci-check` с `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*`, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
 | [`events.yml`](../../payload/.gitlab/ci/events.yml), задача `harness-event` | `review` или `issue-agent` с `forge/gitlab` | вебхук событий MR и комментариев: конвейер источника `trigger` | [событие GitLab](#события-gitlab) поднимает конвейер круга ревью или агента задач |
 | [`project-check.yml`](../../payload/.github/workflows/project-check.yml) | `ci-check` с `forge/github` | задание `project` файла `check.yml` | свои задания Check проекта, которым не нужна рабочая копия гейтов; файл принадлежит проекту ([расширения проекта](harness.md#расширения-проекта)) |
 | [`project-check.yml`](../../payload/.gitlab/ci/project-check.yml) | `ci-check` с `forge/gitlab` | `include` из `.gitlab-ci.yml` | свои задачи Check проекта от шаблона `.project-check`; файл принадлежит проекту |
@@ -34,7 +34,7 @@
 модуля `forge` ставит `.github/workflows/`. Расширение `gitlab` ставит `.gitlab/ci/` и блок
 `include` в `.gitlab-ci.yml`. Задачи идут в стадии `test`, задачи релиза - в `deploy`. Образ задает
 переменная `HARNESS_CI_IMAGE`, операции у поставщика - `GITLAB_TOKEN`.
-Без поставщика кода файлы CI не ставятся. Свой CI проекта зовет тот же [гейт проекта](#гейт-проекта),
+Без поставщика кода файлы CI не ставятся. Свой CI проекта зовет тот же [гейт проекта](../reference/gates.md#гейт-проекта),
 а круг ревью, агент задач, релиз и разбор алертов требуют модуль `forge` и выключаются вместе с ним.
 
 ## Подтверждение стадий в CI
@@ -320,7 +320,7 @@ Markdown в разметку канала. Уведомления при это�
 `agents.cli` манифеста проекта: `claudeVersion`, `codexVersion`, `cursorVersion`. На раннере без
 npm скрипт сначала ставит Node: версию `.node-version` корня, без файла - `agents.cli.nodeVersion`.
 
-Секреты исполнителей и токены записи агента - [справочник параметров](../reference/harness-parameters.md#конвейер-ah-issue-dev).
+Секреты исполнителей и токены записи агента - [справочник параметров](../reference/harness-parameters.md#настройка-площадки).
 Вход `codex` - ChatGPT в `CODEX_HOME/auth.json` раннера (по умолчанию `~/.codex`; вход -
 `codex login --device-auth` на машине раннера под его пользователем) или секрет `CODEX_API_KEY`. При
 обоих берется вход ChatGPT. Codex с входом ChatGPT идет на своем раннере с томом `CODEX_HOME`: его

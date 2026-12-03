@@ -87,7 +87,6 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
     apps = [app for app in project.get("apps", []) if isinstance(app, dict)]
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
              f"{markdown_cell(app.get('skill') or '-')} | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
-    profiles = [f"| `{app['path'].rstrip('/')}/` | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
     entries = [f"| `{app['path'].rstrip('/')}/` | `{markdown_cell(app.get('check', ''))}` | {entry_cell(app)} |" for app in apps]
     links = ["[{0}](../{0})".format(app["doc"]) if app.get("doc") else "-" for app in apps]
     rows = [f"| `{app['path'].rstrip('/')}/` | {app.get('stack', '-')} | {link} | "
@@ -96,7 +95,6 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.kitVersion": kit["version"],
         "harness.docs": docs_url(kit),
         "harness.areasTable": "\n".join(areas),
-        "harness.profileRows": "\n".join(profiles),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
         "harness.installDate": datetime.date.today().isoformat(),
