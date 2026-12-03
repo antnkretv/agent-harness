@@ -512,6 +512,14 @@ def check_session_gate() -> None:
         if handed("answer", "--resume") or received.read_text(encoding="utf-8").split("\n")[:4] != ["-p", "--resume", argv[2], "answer"]:
             fail("delegate --resume must continue the executor session with the human text only")
 
+        # Вызов скилла без флагов условия наследует, вызов с флагами заменяет их целиком.
+        replaced = call + " --base other-base --merge human"
+        for prompt, expected in ((call + " next task", inherited), (replaced + " next task", replaced),
+                                 ("next task", replaced)):
+            hook("prompt", {"session_id": ended, "prompt": prompt, "permission_mode": "auto"})
+            if handed("probe task") or received.read_text(encoding="utf-8").split("\n")[3] != expected:
+                fail(f"executor after {prompt!r} must get {expected!r}: {received.read_text(encoding='utf-8')!r}")
+
         # Codex узнает поток исполнителя из своего журнала, Cursor заводит чат заранее: передача и продолжение те же.
         for agent, binary, script, start, again in (
                 ("codex", "codex", 'printf \'{"type":"thread.started","thread_id":"T1"}\\n\'',
@@ -553,6 +561,15 @@ def check_session_gate() -> None:
                         env=probe_env(OFFLINE, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
             if stale.returncode == 0:
                 fail(f"{agent} delegate must forget full access once a message reports no permission mode")
+            for prompt, expected in ((call + " next task", inherited), (replaced + " next task", replaced)):
+                hook("prompt", {"session_id": other, "prompt": prompt, "permission_mode": "bypassPermissions"}, agent)
+                task.write_text("probe task", encoding="utf-8")
+                done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change",
+                            "--session", other, "--delegate", str(task)], cwd=repo,
+                           env=probe_env(AGENT_RUN, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"))
+                called = ("$" + expected[1:]) if agent == "codex" else expected
+                if done.returncode or called not in received.read_text(encoding="utf-8").split("\n"):
+                    fail(f"{agent} executor after {prompt!r} must get {called!r}: {done.stderr!r}")
 
         # Гейты идут фоновой командой: остановка ждет ее уведомления, фоновый сервер ее не держит.
         journal = Path(work) / "transcript.jsonl"

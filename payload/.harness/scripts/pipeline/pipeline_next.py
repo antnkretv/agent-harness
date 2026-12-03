@@ -1168,7 +1168,8 @@ def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", 
     if ended and human:
         if entry and "error" in entry:
             return msg("gate_entry_flag", entry["error"])
-        called = {"entry": entry, "defaulted": []} if entry is not None else {}
+        kept = entry is None or not entry and not ended.get("entry", {}).get("release")
+        called = {} if kept else {"entry": entry, "defaulted": []}
         renewed = {**ended, **called, "mode": mode}
         save(root, renewed)
         return delegation(renewed)
