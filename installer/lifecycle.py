@@ -13,7 +13,7 @@ from .configure import origin_url
 from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
-from .resources import LOADER, LOCK, PROJECT, Refusal, git, kit_root, load_json, msg, read_lock, repository, say, sha256
+from .resources import LOADER, LOCK, PROJECT, Refusal, kit_root, load_json, msg, read_lock, repository, say, sha256
 
 
 def init(args: argparse.Namespace) -> int:
@@ -86,8 +86,6 @@ def upgraded(root: Path, installed: dict, archive: Path) -> int:
         ah.unpacked(archive, home, tree)
     run("ah.py init", [sys.executable, "-B", str(home / "ah.py"), "init", "--target", str(root), "--archive", str(archive)],
         root, show=True, AGENT_HARNESS_COMMAND="upgrade")
-    for name in projected_skills(root):
-        say("upgrade_project_skill", name, name)
     return 0
 
 
@@ -97,11 +95,6 @@ def touched(root: Path, shipped: dict) -> list[str]:
                 if meta.get("role") in ("json", "block") or meta.get("place") == "shell"}
     listed = run("git status", ["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], root).stdout
     return sorted({line[3:] for line in listed.split("\0") if line[3:]} & written)
-
-
-def projected_skills(work: Path) -> list[str]:
-    kit = sorted(path.name.removeprefix("ah-") for path in (work / ".agents" / "skills").glob("ah-*") if path.is_dir())
-    return [name for name in kit if git(work, "ls-files", "--", f".agents/skills/{name}")]
 
 
 def own_kit() -> dict:

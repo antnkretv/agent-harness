@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 from installer.catalog import owner
-from installer.resources import CATALOG
+from installer.resources import CATALOG, INSTALLED_CATALOG
 
 from .catalog_checks import catalog_paths
 from .context import KIT, TREES, catalog, msg
@@ -39,7 +39,7 @@ def leak_rules(kit: dict, installed: bool) -> list[tuple[re.Pattern[str], tuple[
         if rule.get("modules"):
             # Справочник параметров - человеческая копия каталога: имена расширений законны и в нем.
             prefix = "" if installed else "payload/"
-            allow += [(".harness/kit/state/" if installed else "") + CATALOG]
+            allow += [INSTALLED_CATALOG if installed else CATALOG]
             allow += [prefix + path for path, meta in kit["files"].items() if owner(meta) in rule["modules"]]
         rules.append((re.compile(rule["pattern"]), tuple(allow)))
     return rules

@@ -20,7 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ADR_TREE, ROOT, SKILL_DIRS, generated_path, get_list, git, listed, msg, payload  # noqa: E402
+from ci_common import ADR_TREE, ROOT, SKILL_DIRS, generated_path, get_list, listed, msg, payload  # noqa: E402
 
 
 def tree_areas() -> tuple[str, ...]:
