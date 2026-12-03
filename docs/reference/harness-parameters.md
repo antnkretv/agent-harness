@@ -341,7 +341,7 @@ Jira связывает с задачей сама по ключу; `link-branch
 
 | Расширение | Что ставит |
 | --- | --- |
-| `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/<подкаталог>/harness-*.md` на `.agents/` - [ссылки агентов](../maintainers/environment.md#ссылки-агентов); формат правила в `.agents/rules/` - [роли текста](../maintainers/root-entry-docs.md#роли-текста-для-агента) |
+| `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/<подкаталог>/harness-*.md` на `.agents/` - [ссылки агентов](../maintainers/environment.md#ссылки-агентов); формат правила в `.agents/rules/` - [роли текста](../maintainers/root-entry-docs.md#корневые-каталоги-агентских-активов) |
 | `agents/codex` | `.codex/`: агент упрощения, хуки, в том числе хук запретов `agent-deny.py`; общие запреты команд в `rules/harness.rules`. Скиллы Codex читает из `.agents/skills` сам |
 | `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/<подкаталог>/harness-*.mdc` на правила `.agents/rules/` с теми же подкаталогами - [ссылки агентов](../maintainers/environment.md#ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` в сессии конвейера, запрет чтения `settings.env` хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
 
