@@ -26,7 +26,7 @@ description: "Task list template for feature implementation"
 ## Path Conventions - приложения
 
 - Каталог приложения - `apps[].path` манифеста; слои и модули - по его карте архитектуры (`apps[].doc`). Точные пути берите из `plan.md` => Structure Decision.
-- Для стека .NET слой проекта читается из имени сборки `<Модуль>.<Слой>`: слои и контракты объявляет настройка `backend/dotnet.architecture` манифеста.
+- Для стека .NET слой проекта читается из имени сборки `<Модуль>.<Слой>`: слои и контракты держат архитектурные тесты проекта, которые зовет точка входа `entries.architecture` приложения.
 - Для стека node границы слоев объявляет `eslint.config` приложения через `.config/eslint-boundaries.js`.
 
 ## Path Conventions - свидетельства трека

@@ -4,7 +4,7 @@
 
 Все скиллы проекта лежат в одном экземпляре в `.agents/skills/`, какими бы ни были область и ИИ-агент. Точка входа агента - [AGENTS.md](../../payload/.harness/AGENTS.md); правила письма для документации - [documentation](../../payload/.agents/rules/documentation.md).
 
-Каталог не привязан к конкретному агенту. Проектные правила перечислены в разделе `rules.own` манифеста `.harness/project/manifest.json` ([как снять правило](../../payload/.harness/README.md#как-снять-правило)). Скиллы проекта перечисляет [индекс проекта](../../payload/.agents/skills/README.md).
+Каталог не привязан к конкретному агенту. Проектные правила перечислены своими записями раздела `rules` манифеста `.harness/project/manifest.json` ([как снять правило](../../payload/.harness/README.md#как-снять-правило)). Скиллы проекта перечисляет [индекс проекта](../../payload/.agents/skills/README.md).
 
 Скиллы методологии приходят с комплектом harness и обновляются вместе с ним. Факты проекта они не повторяют, а читают из манифеста `.harness/project/manifest.json` и карты областей [`.harness/project/area-map.json`](../../payload/.harness/project/area-map.json). Свое правило пиши в скилл проекта или в `docs/`, а не в тело скилла методологии. Контракт слоя - [`.harness/kit/README.md`](../../payload/.harness/README.md).
 
