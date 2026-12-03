@@ -7,6 +7,8 @@ import re
 import runpy
 import tokenize
 
+from installer.render import payload_scripts
+
 from .context import KIT, SHIPPED, msg
 from .source import git, tree_files
 
@@ -74,12 +76,12 @@ def comment_problems(kit: dict) -> list[str]:
 
 def help_problems() -> list[str]:
     """Справка CLI кода комплекта вне payload - из реестра: установленный проект этот код не проверяет."""
-    comment_parser()
+    payload_scripts(KIT)
     import code_text
 
+    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.py").decode("utf-8").split("\0")
     found = []
-    for path in git("ls-files", "-z", "--", "*.py").decode("utf-8").split("\0"):
-        if path and not path.startswith("payload/"):
-            text = (KIT / path).read_text(encoding="utf-8")
-            found += [msg("kit_help_literal", v.path, v.line, v.rule, v.snippet) for v in code_text.help_literals(path, text, ast.parse(text))]
+    for path in sorted({path for path in listed if path and not path.startswith("payload/") and (KIT / path).is_file()}):
+        text = (KIT / path).read_text(encoding="utf-8")
+        found += [msg("kit_help_literal", v.path, v.line, v.rule, v.snippet) for v in code_text.help_literals(path, text, ast.parse(text))]
     return found

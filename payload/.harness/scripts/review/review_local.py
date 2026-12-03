@@ -592,7 +592,7 @@ def warn_drift(base: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("local_cli"))
-    parser.add_argument("--pr", required=True, help=msg("local_cli_pr"))
+    parser.add_argument("--pr", required=True, help=msg("help_pr"))
     parser.add_argument("--reason", metavar="KEY",
                         help=msg("local_cli_reason"))
     parser.add_argument("--pass", dest="passes", action="append", metavar="ID",

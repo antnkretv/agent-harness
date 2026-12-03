@@ -514,7 +514,7 @@ def main() -> int:
     draft.add_argument("template")
     draft.add_argument("--set", action="append", default=[], metavar="ИМЯ=ТЕКСТ")
     draft.add_argument("--set-file", action="append", default=[], metavar="ИМЯ=ФАЙЛ")
-    draft.add_argument("--change", type=int, help=msg("templates_cli_change"))
+    draft.add_argument("--change", type=int, help=msg("help_pr"))
     draft.add_argument("--commit", help=msg("templates_cli_commit"))
     draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_issue"))
     draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_refs"))

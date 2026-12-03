@@ -29,7 +29,7 @@ MSG_old_python='ah: Python %s не распаковывает архив без�
 MSG_junction='ah: ссылка %s на версию в кеше не создана: %s'
 MSG_link_busy='ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
 MSG_failed='ah: %s'
-MSG_help='Загрузчик agent-harness. Команды: install, upgrade, change, apply, doctor; справка команды - python3 .harness/ah.py <команда> --help'
+MSG_help='Загрузить комплект версии из lock.json и передать ему команду: install, upgrade, change, apply, doctor; справка команды - python3 .harness/ah.py <команда> --help'
 
 
 def msg(key: str, *args: object) -> str:
