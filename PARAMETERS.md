@@ -109,7 +109,7 @@
 
 | Поле | Что задает |
 | --- | --- |
-| `shape` | форма: `text`, `texts`, `records` (`fields.required`, `fields.optional`; `fields.secrets` - поля с именем секрета CI), `choice` и `choices` (`values`: `значение => описание` для справочника), `flag`, `object` |
+| `shape` | форма: `text`, `texts`, `records` (`fields.required`, `fields.optional`), `choice` и `choices` (`values`: `значение => описание` для справочника), `flag`, `object` |
 | `kind` | `decision` - решение владельца, `fact` - факт дерева |
 | `sources` | откуда значение: `literal`, `env`, `secret`; без поля - только литерал |
 | `required`, `default`, `pattern` | обязательность, значение по умолчанию, шаблон строки; настройка без `question` берет ответ владельца в манифесте или `default` без вопроса |

@@ -119,9 +119,7 @@ git switch -c <ветка> origin/<base>
 
 - Ветка уже есть - `git switch <ветка>`; ветка только на origin - `git switch -c <ветка> --track origin/<ветка>`.
 - Коммит и push идут из этого клона с набором хуков копии задачи:
-  `git -c core.hooksPath=.harness/kit/githooks/task commit -F <файл сообщения>`, push - с тем же `-c`. Его
-  `commit-msg` в сессии агента принимает ветки `chore/harness-install` и `chore/harness-update-<версия>` без
-  выделенной копии задачи и ставит коммиту трейлер `Task-Branch`.
+  `git -c core.hooksPath=.harness/kit/githooks/task commit -F <файл сообщения>`, push - с тем же `-c`.
 - Владелец уже поставил harness командой установки выпуска (`install.sh`, `install.ps1`) в этом клоне -
   установка лежит в рабочем дереве незакоммиченной, и `git switch -c` переносит ее на ветку как есть.
   Вопросы `init` пройдены: раздел "Настройка" начинается со сверки после `init`.
