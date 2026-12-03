@@ -17,8 +17,8 @@ from urllib.parse import urlsplit
 
 from .catalog import effective
 from .documents import json_text
-from .resources import (BRANCH_CONVENTIONS, INSTALLED_CATALOG, KIT_LINK, LOCK, MOVED_LOCK, PROJECT, Refusal, agent_links, git as runtime_git,
-                        kit_path, msg, sha256, visible_path)
+from .resources import (BRANCH_CONVENTIONS, INSTALLED_CATALOG, KIT_LINK, LOCK, PROJECT, Refusal, agent_links, git as runtime_git,
+                        msg, sha256, visible_path)
 
 RUNNER = ".harness/scripts/review/review-local.py"
 RECEIPT = ".review-delegation.json"
@@ -116,7 +116,7 @@ def overlay(kit: Path, target: Path, config: dict) -> None:
         shutil.rmtree(intended)
     shutil.copytree(kit / "payload/.harness", target / KIT_LINK)
     shutil.copytree(kit / "payload/.harness/project", intended / "project")
-    catalog = target / kit_path(INSTALLED_CATALOG)
+    catalog = target / INSTALLED_CATALOG
     catalog.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(kit / "modules.json", catalog)
     (target / PROJECT).write_text(json_text(config), encoding="utf-8", newline="\n")
@@ -125,7 +125,7 @@ def overlay(kit: Path, target: Path, config: dict) -> None:
 def overlaid(kit: Path, config: dict) -> dict[str, str]:
     files = {f"{KIT_LINK}/{path}": value for path, value in inventory(kit / "payload/.harness").items()}
     files |= {f".harness/project/{path}": value for path, value in inventory(kit / "payload/.harness/project").items()}
-    files[kit_path(INSTALLED_CATALOG)] = digest(kit / "modules.json")
+    files[INSTALLED_CATALOG] = digest(kit / "modules.json")
     files[PROJECT] = sha256(json_text(config).encode())
     return files
 
@@ -210,7 +210,7 @@ def run(args: argparse.Namespace) -> int:
     git(root, "check-ref-format", "refs/heads/" + base_ref)
     initial = source_state(root, branch, base_ref, None)
     context = {str(Path(args.context).resolve()): digest(Path(args.context))} if args.context else {}
-    if {LOCK, MOVED_LOCK} & set(git(root, "ls-tree", "-r", "--name-only", initial["base_sha"]).splitlines()):
+    if LOCK in git(root, "ls-tree", "-r", "--name-only", initial["base_sha"]).splitlines():
         raise Refusal(msg("review_bootstrap_established"))
     if not args.collect and work.exists() and any(work.iterdir()):
         raise Refusal(msg("review_bootstrap_packet_exists"))

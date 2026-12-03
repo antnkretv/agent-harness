@@ -305,9 +305,6 @@
   "leaks": [
     {
       "pattern": "(?i)\\baspire\\b",
-      "allow": [
-        "README.md"
-      ],
       "scope": "kit"
     },
     {
@@ -335,9 +332,6 @@
       "pattern": "(?i)\\bslack\\b",
       "modules": [
         "notifications/slack"
-      ],
-      "allow": [
-        "README.md"
       ],
       "scope": "kit"
     }

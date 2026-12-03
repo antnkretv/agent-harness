@@ -186,7 +186,6 @@ def modules() -> dict[str, dict]:
 
 
 LOCK = ".harness/project/lock.json"
-MOVED_LOCK = ".harness/state/lock.json"
 INSTALLED = "harness/installed.json"
 FILES_STATE = "state/files.json"
 
@@ -223,19 +222,17 @@ def shell_files() -> dict[str, dict]:
 
 
 LOADER = ".harness/ah.py"
-METHODOLOGY_PATH = ".harness/methodology.json"
 STALE_BASE_SECONDS = 6 * 3600
 
 
 def install_kit(tree: str) -> subprocess.CompletedProcess | None:
     loader = os.path.join(tree, LOADER)
-    lock = LOCK if os.path.isfile(os.path.join(tree, LOCK)) else MOVED_LOCK
     try:
-        with open(os.path.join(tree, lock), encoding="utf-8") as handle:
+        with open(os.path.join(tree, LOCK), encoding="utf-8") as handle:
             pinned = json.load(handle).get("kit", {}).get("tree")
     except (OSError, ValueError, AttributeError):
         pinned = None
-    if not (os.path.isfile(loader) and pinned) or git("-C", tree, "ls-files", "--", METHODOLOGY_PATH):
+    if not (os.path.isfile(loader) and pinned):
         return None
     return subprocess.run([sys.executable, loader, "install"], cwd=tree, capture_output=True, text=True,
                           encoding="utf-8", check=False)
@@ -279,7 +276,7 @@ def cleared(path: str) -> None:
 
 @functools.lru_cache(maxsize=None)
 def base_tree(base: str) -> str | None:
-    if git("cat-file", "-t", f"{base}:{METHODOLOGY_PATH}") or not git("cat-file", "-t", f"{base}:{LOADER}"):
+    if not git("cat-file", "-t", f"{base}:{LOADER}"):
         return None
     prefix = "harness-base-" + hashlib.sha256(ROOT.encode("utf-8")).hexdigest()[:12] + "-"
     for stale in glob.glob(os.path.join(tempfile.gettempdir(), prefix + "*")):

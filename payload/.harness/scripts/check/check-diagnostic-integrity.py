@@ -38,7 +38,7 @@ def source_groups(sources: list[str]) -> dict[str, list[str]]:
 
 
 def first_install(base: str) -> bool:
-    return not (show(base, ci_common.LOCK).strip() or show(base, ci_common.MOVED_LOCK).strip())
+    return not show(base, ci_common.LOCK).strip()
 
 
 def project_part(entry: dict, text: str, installing: bool) -> str:

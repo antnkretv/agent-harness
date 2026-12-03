@@ -42,18 +42,17 @@ class Refusal(Exception):
 
 
 LOCK = ".harness/project/lock.json"
-MOVED_LOCK = ".harness/state/lock.json"
 LOADER = ".harness/ah.py"
-INSTALLED_CATALOG = ".harness/state/modules.json"
-INSTALLED_ABSENT = ".harness/state/absent.json"
-INSTALLED_FILES = ".harness/state/files.json"
+INSTALLED_CATALOG = ".harness/kit/state/modules.json"
+INSTALLED_ABSENT = ".harness/kit/state/absent.json"
+INSTALLED_FILES = ".harness/kit/state/files.json"
 
 
 INSTALLER = '"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py"'
 GLOSSARY_RULE_TOOL = ".harness/scripts/check/vale-lint.py"
 CATALOG = "modules.json"
 MANIFEST_DEFAULTS = ".harness/lib/manifest_defaults.py"
-KIT_DOCUMENTS = ("README.md", "PARAMETERS.md", "INSTALL.md")
+KIT_DOCUMENTS = ("PARAMETERS.md", "INSTALL.md")
 PROJECT = ".harness/project/manifest.json"
 METHODOLOGY = ".harness/methodology.json"
 AREA_MAP = ".harness/project/area-map.json"
@@ -249,18 +248,16 @@ def manifest_rewritten(root: Path, edit) -> None:
 
 
 def read_lock(root: Path) -> dict:
-    path = root / LOCK if (root / LOCK).exists() or not (root / MOVED_LOCK).exists() else root / MOVED_LOCK
+    path = root / LOCK
     lock = load_json(path, msg("lock_broken", path)) if path.exists() else {}
-    if not (isinstance(lock.get("files"), dict) and lock["files"]):
-        try:
-            found = json.loads((root / kit_path(INSTALLED_FILES)).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            found = {}
-        lock["files"] = found if isinstance(found, dict) else {}
+    try:
+        found = json.loads((root / INSTALLED_FILES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        found = {}
+    lock["files"] = found if isinstance(found, dict) else {}
     return lock
 
 
-ANSWERS = ".harness/project/answers.json"
 CONFIG = "config.json"
 SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 OFF, NONE, ON = "off", "none", "on"

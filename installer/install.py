@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import suppress
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -13,12 +11,9 @@ from .catalog import effective, enabled, load_catalog, stripped, validate
 from .documents import json_indent, json_text
 from .render import plan, remediation
 from .resources import (
-    ANSWERS,
-    AREA_MAP,
     GLOSSARY_RULE_TOOL,
     LOADER,
     LOCK,
-    MOVED_LOCK,
     PROJECT,
     Refusal,
     SETTINGS,
@@ -33,11 +28,9 @@ from .resources import (
     load_json,
     manifest_rewritten,
     msg,
-    place_of,
     read_lock,
     repository,
     say,
-    visible_path,
 )
 from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
@@ -54,11 +47,6 @@ def write_lock(root: Path, kit: dict, tree: str) -> None:
     }
     (root / LOCK).parent.mkdir(parents=True, exist_ok=True)
     (root / LOCK).write_text(json_text(lock), encoding="utf-8", newline="\n")
-    moved = root / MOVED_LOCK
-    if moved.is_file():
-        moved.unlink()
-        with suppress(OSError):
-            moved.parent.rmdir()
 
 
 def case_collisions(root: Path, paths: list[str]) -> list[str]:
@@ -73,28 +61,6 @@ def case_collisions(root: Path, paths: list[str]) -> list[str]:
     return sorted(found)
 
 
-OLD_PLACE = re.compile(r"(?<![\w.-])\.(?:harness/[\w./-]*|githooks(?![\w.-])/?[\w./-]*)")
-
-
-NOTED = (PROJECT, AREA_MAP)
-
-
-def notes_dropped(root: Path) -> list[str]:
-    dropped = []
-    for path in NOTED:
-        place = root / path
-        try:
-            text = place.read_text(encoding="utf-8")
-            data = json.loads(text)
-        except (OSError, ValueError):
-            continue
-        if isinstance(data, dict) and "_" in data:
-            data.pop("_")
-            place.write_text(json_text(data, json_indent(text.encode("utf-8"))), encoding="utf-8", newline="\n")
-            dropped.append(path)
-    return dropped
-
-
 def manifest_trimmed(root: Path) -> list[str]:
     changed = []
     target = root / PROJECT
@@ -104,61 +70,7 @@ def manifest_trimmed(root: Path) -> list[str]:
     if trimmed != project:
         target.write_text(json_text(trimmed, json_indent(raw)), encoding="utf-8", newline="\n")
         changed.append(PROJECT)
-    if (root / ANSWERS).is_file():
-        (root / ANSWERS).unlink()
-        changed.append(ANSWERS)
     return changed
-
-
-def kit_moves(root: Path, kit: dict):
-    files = kit.get("files", {})
-    moved = {path for path, meta in files.items()
-             if place_of(meta.get("role", "managed"), meta.get("place", "")) == "lock" and visible_path(path) != path}
-    staying = [path for path, meta in files.items() if path not in moved and "at" not in meta] \
-        + [path for path in index_modes(root) if path not in moved]
-    folders = {folder + "/" for path in moved for folder in prefixes(path)[path.startswith(".harness/"):-1]}
-    folders = {folder for folder in folders if not any(path.startswith(folder) for path in staying)}
-
-    def target(found: str) -> str | None:
-        path = found.rstrip(".")
-        if path in moved or path in folders:
-            return kit_path(path) + found[len(path):]
-        return kit_path(path + "/").rstrip("/") + found[len(path):] if path + "/" in folders else None
-
-    return target
-
-
-def kit_moved(root: Path, kit: dict, target) -> list[str]:
-    changed = []
-    for path in [PROJECT] + [path for path, meta in kit.get("files", {}).items() if meta.get("role") == "seed"]:
-        place = root / path
-        if not place.is_file() or place.is_symlink():
-            continue
-        try:
-            text = place.read_bytes().decode("utf-8")
-        except UnicodeDecodeError:
-            continue
-        fresh = OLD_PLACE.sub(lambda match: target(match.group(0)) or match.group(0), text)
-        if fresh != text:
-            place.write_bytes(fresh.encode("utf-8"))
-            changed.append(path)
-    return changed
-
-
-def kit_mentioned(root: Path, target) -> list[str]:
-    left = []
-    found = git(root, "grep", "-lzIE", r"\.(harness|githooks)", check=False)
-    for path in filter(None, found.split("\0")):
-        place = root / path
-        if path in (LOCK, MOVED_LOCK) or not place.is_file() or place.is_symlink() or place.stat().st_size > 1 << 20:
-            continue
-        try:
-            text = place.read_bytes().decode("utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        if any(target(match.group(0)) for match in OLD_PLACE.finditer(text)):
-            left.append(path)
-    return left
 
 
 PROJECT_AREAS = (".harness/project/",)
@@ -167,7 +79,7 @@ PROJECT_AREAS = (".harness/project/",)
 def kit_squatters(root: Path, planned: list) -> list[str]:
     own = {item.path for item in planned if item.place != "lock"}
     return [path for path in index_modes(root)
-            if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own and path != MOVED_LOCK]
+            if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own]
 
 
 def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
@@ -202,7 +114,6 @@ def apply(args: argparse.Namespace) -> int:
     kit_dir = kit_root()
     kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
     catalog = load_catalog()
-    noted = [] if args.dry_run else notes_dropped(root)
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     problems = validate(project, root, catalog)
     if problems:
@@ -222,9 +133,8 @@ def apply(args: argparse.Namespace) -> int:
         tree = packed
     elif not tree:
         say("apply_unpinned", LOCK)
-    target = None if args.dry_run else kit_moves(root, kit)
-    relocated = [] if args.dry_run else kit_moved(root, kit, target) + manifest_trimmed(root)
-    if relocated:
+    trimmed = [] if args.dry_run else manifest_trimmed(root)
+    if trimmed:
         project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     if installed.get("version") == kit.get("version") and installed.get("tree") and tree and installed["tree"] != tree:
         say("apply_same_version", kit["version"], installed["tree"][:12], tree[:12])
@@ -247,8 +157,7 @@ def apply(args: argparse.Namespace) -> int:
         if untracked:
             git(root, "rm", "-q", "--cached", "--", *untracked)
         moved = placed_layer(root, planned, kit, tree, quiet)
-        installer.report += moved.report + [(path, msg("state_updated")) for path in [*relocated, *noted]]
-        installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, target)]
+        installer.report += moved.report + [(path, msg("state_updated")) for path in trimmed]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, tree)
@@ -261,7 +170,7 @@ def apply(args: argparse.Namespace) -> int:
                 installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE_TOOL, (built.stderr or built.stdout).strip()))
         if "githooks" in enabled(project):
             git(root, "config", "core.hooksPath", GITHOOKS, check=False)
-        elif git(root, "config", "--local", "--get", "core.hooksPath", check=False) in (GITHOOKS, ".githooks"):
+        elif git(root, "config", "--local", "--get", "core.hooksPath", check=False) == GITHOOKS:
             git(root, "config", "--unset", "core.hooksPath", check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])

@@ -358,12 +358,12 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         destination = installed_path(path, meta, paths, catalog)
         items.append(Item(destination, meta.get("role", "managed"), owner(meta), data, executable,
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
-    items.append(Item(INSTALLED_CATALOG, "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
-    items.append(Item(INSTALLED_ABSENT, "managed", "core", json_text(unplaced).encode("utf-8"), False))
+    items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
+    items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
     solution = setting(project, "backend/dotnet", "solution")
     if solution:
         items.append(dotnet_wiring(root, posixpath.dirname(solution)))
-    items.append(Item(INSTALLED_FILES, "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
+    items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
     return items
 
 

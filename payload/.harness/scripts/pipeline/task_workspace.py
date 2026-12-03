@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from ci_common import LOCK, MOVED_LOCK, forge, get, git_auth, install_kit, linked, msg, record_files, release_flow, tracker
+from ci_common import LOCK, forge, get, git_auth, install_kit, linked, msg, record_files, release_flow, tracker
 from authorship import agent_commit, session_agent
 from kit_paths import GITHOOKS_TASK
 from manifest import extensions
@@ -855,7 +855,7 @@ def check_ci(root: Path, base: str, branch: str) -> None:
     installed, agent = False, set()
     convention = canonical(branch)
     if convention:
-        installed = bool(git(root, "log", "-1", "--format=%H", base, "--", LOCK, MOVED_LOCK))
+        installed = bool(git(root, "log", "-1", "--format=%H", base, "--", LOCK))
         people = dict(line.split("\0", 1) for line in git(root, "log", "--no-merges", "--format=%H%x00%ae%x00%ce",
                                                           base + "..HEAD").splitlines() if "\0" in line)
         agent = {sha for sha, _, body, _ in entries if agent_commit(body, tuple(people.get(sha, "").split("\0")))}
