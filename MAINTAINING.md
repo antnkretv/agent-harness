@@ -91,9 +91,8 @@ Smoke подтверждает локальную генерацию и пров
 ## Файлы вне архива
 
 Архив несет файлы `SHIPPED` и деревья `TREES` из
-[`tools/kit_support/context.py`](tools/kit_support/context.py), инструкции `GUIDES` из
-[`installer/resources.py`](installer/resources.py) (`INSTALL.md`), их шаблоны в
-`templates/` и `kit.json`. Остальное в каталоге комплекта в архив не входит:
+[`tools/kit_support/context.py`](tools/kit_support/context.py) - в том числе `INSTALL.md` из `KIT_DOCUMENTS`
+[`installer/resources.py`](installer/resources.py), он ложится в архив как есть, - и `kit.json`. Остальное в каталоге комплекта в архив не входит:
 
 [`ah.py`](ah.py) запускает CLI из [`installer/cli.py`](installer/cli.py).
 Пакет `installer` разделяет каталог и валидацию, поиск фактов проекта, вопросы настройки,

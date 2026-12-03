@@ -1,6 +1,6 @@
-# Установка harness {{harness.kitVersion}}
+# Установка harness <версия>
 
-Точка входа агента, который ставит комплект agent-harness {{harness.kitVersion}} в репозиторий проекта.
+Точка входа агента, который ставит комплект agent-harness <версия> в репозиторий проекта.
 Установка - один шаг и один PR по разделам ниже: ветка `chore/harness-install` от
 `<base>`, `ah init` владельца, поставщик кода и PR установки. Достаточно слабой модели: шаги детерминированы.
 
@@ -30,7 +30,7 @@
 
 - `KIT` - каталог распакованного комплекта. После `install.sh` или `install.ps1` это каталог кеша версии
   `${AGENT_HARNESS_CACHE:-~/.cache}/agent-harness-<версия>/kit`.
-- `<архив>` - путь к архиву `{{harness.archive}}`.
+- `<архив>` - путь к архиву `agent-harness-<версия>[-<решения>].tar.gz`.
 - `<base>` - ветка разработки проекта.
 
 Установщик и скиллы обслуживания установки в проект не ставятся: каждая команда установщика идет из `KIT`.
@@ -64,14 +64,14 @@
 ## Что нужно до начала
 
 - поддерживаемый профиль из [PARAMETERS.md](PARAMETERS.md#границы-внедрения);
-- архив `{{harness.archive}}` и его sha256 от того, кто дал архив;
+- архив `agent-harness-<версия>[-<решения>].tar.gz` и его sha256 от того, кто дал архив;
 - клон репозитория проекта с origin, из которого `git push` проходит без запроса пароля: SSH-ключ в
   `~/.ssh` или `ssh-agent` либо HTTPS-токен, сохраненный git credential helper;
-{{#if module:forge/github}}- вход `gh` в GitHub с правами администратора репозитория для меток, секретов и защиты веток - или
+- GitHub: вход `gh` в GitHub с правами администратора репозитория для меток, секретов и защиты веток - или
   человек, который выставит их по списку из отчета;
-{{/if}}{{#if module:forge/gitlab}}- токен GitLab с ролью Maintainer в переменной среды `GITLAB_TOKEN` - в окружении оболочки или IDE,
+- GitLab: токен GitLab с ролью Maintainer в переменной среды `GITLAB_TOKEN` - в окружении оболочки или IDE,
   где идет установка;
-{{/if}}- Python 3.11.4+: на Windows - Python Launcher или `python` в PATH;
+- Python 3.11.4+: на Windows - Python Launcher или `python` в PATH;
 - для исполнителя Cursor в локальном круге и агентах - `cursor-agent` и `CURSOR_API_KEY` в переменных среды;
 - владелец проекта у терминала: на вопросы о модулях и настройках он отвечает установщику сам.
 
@@ -83,9 +83,9 @@
 ## Проверить и распаковать комплект
 
 ```bash
-sha256sum {{harness.archive}}          # сверить с данным sha256; не совпало - стоп, архив не тот
-KIT="${AGENT_HARNESS_CACHE:-$HOME/.cache}/agent-harness-{{harness.kitVersion}}/kit"
-rm -rf "$KIT" && mkdir -p "$KIT" && tar -xzf {{harness.archive}} -C "$KIT" --strip-components=1
+sha256sum <архив>          # сверить с данным sha256; не совпало - стоп, архив не тот
+KIT="${AGENT_HARNESS_CACHE:-$HOME/.cache}/agent-harness-<версия>/kit"
+rm -rf "$KIT" && mkdir -p "$KIT" && tar -xzf <архив> -C "$KIT" --strip-components=1
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" --help
 ```
 
@@ -151,23 +151,26 @@ stash и перенос файлов не нужны. Вопросы `init` в �
 как `info`, отсутствующий optional-инструмент не блокирует проверку; для выбранной автоматизации
 его все равно может потребоваться установить. Приемка проекта выполняется отдельно. Недостающее ставят
 скрипты `$KIT/payload/.harness/provisioning/scripts/`:
-{{#if module:prose/vale}}`ensure-vale.sh`,
-{{/if}}{{#if module:shell/shellcheck}}`ensure-shellcheck.sh`,
-{{/if}}{{#if stack:dotnet}}`ensure-dotnet-sdk.sh --repo <каталог решения>` по `global.json` - его отсутствие у решения называет `verify`,
-{{/if}}{{#if stack:node}}`ensure-node.sh` по `.node-version` после установки,
-{{/if}}их можно звать до установки.
+`ensure-vale.sh` (модуль Vale),
+`ensure-shellcheck.sh` (модуль shellcheck),
+`ensure-dotnet-sdk.sh --repo <каталог решения>` (стек .NET) по `global.json` - его отсутствие у решения называет `verify`,
+`ensure-node.sh` (стек Node.js) по `.node-version` после установки,
+их можно звать до установки.
 
 На Windows инструменты в клоне готовят так:
 
 ```bash
-{{#if stack:dotnet}}SDK_PROJECT_DIR="$PWD/<каталог решения>"
+# стек .NET
+SDK_PROJECT_DIR="$PWD/<каталог решения>"
 bash "$KIT/payload/.harness/provisioning/scripts/ensure-dotnet-sdk.sh" --repo "$SDK_PROJECT_DIR"
 . "$KIT/payload/.harness/provisioning/lib/dotnet.sh"
 export DOTNET_ROOT="$(resolve_dotnet_sdk_root "$SDK_PROJECT_DIR" "$HOME/.dotnet")"
 export PATH="$DOTNET_ROOT:$PATH"
-{{/if}}{{#if module:prose/vale}}bash "$KIT/payload/.harness/provisioning/scripts/ensure-vale.sh"
-{{/if}}{{#if module:shell/shellcheck}}bash "$KIT/payload/.harness/provisioning/scripts/ensure-shellcheck.sh"
-{{/if}}export PATH="$HOME/.local/bin:$PATH"
+# модуль Vale
+bash "$KIT/payload/.harness/provisioning/scripts/ensure-vale.sh"
+# модуль shellcheck
+bash "$KIT/payload/.harness/provisioning/scripts/ensure-shellcheck.sh"
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 Если HTTPS обрывается, а без корпоративного прокси работает, сначала исправляют настройки прокси
@@ -207,7 +210,7 @@ GitHub, `gitlab.com` - GitLab, путь - owner/name; без origin `init` от�
 По умолчанию модули списка "Что еще включить?" выключены и ставится ядро - конвейер и автоматизация;
 модуль владелец включает своим ответом или позже командой `ah change`. Остальное - значения каталога по
 умолчанию: их меняет правка манифеста и `apply`, обновление сохраняет ответ владельца в манифесте. Решения,
-которые установщик пишет без вопроса, - [вид и форма]({{harness.docs}}/harness-parameters.md#вид-и-форма).
+которые установщик пишет без вопроса, - [вид и форма](https://github.com/antnkretv/agent-harness/blob/master/docs/reference/harness-parameters.md#вид-и-форма).
 После последнего ответа `init` сам выполняет `apply` архивом, как раздел "Установка" ниже.
 
 Если владелец уже поставил harness скриптом установки выпуска (`install.sh`, `install.ps1`) в другом
@@ -229,11 +232,11 @@ GitHub, `gitlab.com` - GitLab, путь - owner/name; без origin `init` от�
 - Точки входа `apps.<id>.entries` каждого приложения - роли `format`, `lint`, `analyze`, `architecture` и
   `test` из `scripts` в `package.json` приложения и из решения .NET. `entries` - факт манифеста, модуль для
   него не нужен; пустую роль без причины в `apps.<id>.waivers` `verify` отклоняет. Приложение `node` подключает `layerBoundaries` в своем
-  `eslint.config` ([гейты]({{harness.docs}}/gates.md#node)), а без слоев - сквозные
+  `eslint.config` ([гейты](https://github.com/antnkretv/agent-harness/blob/master/docs/reference/gates.md#node)), а без слоев - сквозные
   тесты, плоский пакет - получает причину в `apps.<id>.waivers.architecture`.
 
 Итог - `.harness/project/manifest.json`: решения проекта и значения, которые отличаются от умолчаний
-комплекта ([параметры]({{harness.docs}}/harness-parameters.md)). Он коммитится.
+комплекта ([параметры](https://github.com/antnkretv/agent-harness/blob/master/docs/reference/harness-parameters.md)). Он коммитится.
 Проблемы манифеста `init` печатает списком и отказывает с кодом 2: решение исправляет владелец той же
 командой в терминале, факт - правка манифеста и `python3 .harness/ah.py apply`. После `init` повтори `doctor`.
 
@@ -293,8 +296,9 @@ GitHub, `gitlab.com` - GitLab, путь - owner/name; без origin `init` от�
 правило без матчеров обоих агентов, путь в коде к несуществующему файлу, текст ссылки со старым именем и
 матчер правила без единого пути отклоняет `check-agent-files.py`.
 
-{{#if module:forge/github}}
 ## Поставщик кода
+
+### GitHub
 
 ```bash
 ./.harness/hooks/python.cmd .harness/kit/scripts/release/forge-setup.py
@@ -324,8 +328,8 @@ GitHub, `gitlab.com` - GitLab, путь - owner/name; без origin `init` от�
 подтверждена, действия владельца - в отчет. Секрет CI нужен к первому запуску своего задания, а не для PR
 установки: PR установки в CI проходит только Check, которому секреты не нужны, а ревью первой установки
 идет локальным кругом.
-{{/if}}{{#if module:forge/gitlab}}
-## Поставщик кода
+
+### GitLab
 
 ```bash
 ./.harness/hooks/python.cmd .harness/kit/scripts/release/forge-setup.py
@@ -368,7 +372,7 @@ GitLab оставляет одно определение `workflow:rules`. То
 комплекта в том же порядке - без них конвейеры релиза и мержа в базу теряют запрет автоотмены. `apply`
 печатает эти правила строкой подключения к коду с файлом проекта; агент переносит их при установке, а
 `check-pipeline.py` - гейт `pipeline` в `verify` и Check - отклоняет `workflow` проекта без них.
-{{/if}}
+
 ## Окружение облачного агента
 
 Владелец указывает в настройках окружения облачного агента (Claude Code web, облачный агент Cursor)
@@ -401,8 +405,8 @@ git -c core.hooksPath=.harness/kit/githooks/task commit -F <файл сообщ�
 git -c core.hooksPath=.harness/kit/githooks/task push -u origin <ветка>
 ```
 
-Заголовок `chore: установка harness {{harness.kitVersion}}` (при обновлении - `chore: обновление harness
-{{harness.kitVersion}}`) записывается в файл инструментом записи файла, а не
+Заголовок `chore: установка harness <версия>` (при обновлении - `chore: обновление harness
+<версия>`) записывается в файл инструментом записи файла, а не
 аргументом командной строки: в PowerShell кавычки и кириллица в `git commit -m` обрезают сообщение. Формат
 до коммита проверяет хук `commit-msg` модуля `githooks` из набора копии задачи, без модуля - команда
 `bash .harness/kit/scripts/check/commit-format.sh <файл сообщения>`; `--no-verify` не используется. После
@@ -412,15 +416,15 @@ git -c core.hooksPath=.harness/kit/githooks/task push -u origin <ветка>
 инструменты, без гейтов дерева. Инструменты, нужные CI, ставят скриптами раздела "Зависимости" до коммита:
 те, что `doctor` показал предупреждением. На Windows `apply`
 сам кладет исполняемые файлы комплекта в индекс с режимом `100755`.
-{{#if module:forge/github}}
-PR открывается черновиком в `<base>`; номер PR за веткой для трейлеров `commit-msg` записывает
+
+GitHub: PR открывается черновиком в `<base>`; номер PR за веткой для трейлеров `commit-msg` записывает
 команда открытия ниже. Разделы тела PR - по `.github/pull_request_template.md`, тело
 начинается с заготовки `text_templates.py form ChangeBody`, а собирает его установленная команда `text_templates.py render change/description --set-file ChangeBody=<файл>`.
-{{/if}}{{#if module:forge/gitlab}}
-Запрос на слияние открывается черновиком в `<base>`; номер запроса за веткой для трейлеров `commit-msg`
+
+GitLab: запрос на слияние открывается черновиком в `<base>`; номер запроса за веткой для трейлеров `commit-msg`
 записывает команда открытия ниже. Разделы тела - по шаблону запроса проекта, тело
 начинается с заготовки `text_templates.py form ChangeBody`, а собирает его установленная команда `text_templates.py render change/description --set-file ChangeBody=<файл>`.
-{{/if}}
+
 Открывает его команда, а не страница площадки:
 
 ```bash
@@ -494,9 +498,9 @@ REVIEW.md проекта из базы остаются контекстом п�
 - [ ] гейты ядра зеленые: `check-all.py --base origin/<base>` без отказов, с проверкой в CI - Check на голове
   PR; нарушение починено по рецепту гейта или правило выключено записью `rules.disabled` с причиной и заменой;
 - [ ] PR установки открыт, локальный круг ревью прошел.
-{{#if module:forge/github}}- [ ] администратор подтвердил защиту веток и доступы из раздела "Поставщик кода";
+- [ ] GitHub: администратор подтвердил защиту веток и доступы из раздела "Поставщик кода";
   непроверенные настройки и ответы 403 остаются блокерами готовности установки.
-{{/if}}
+
 Приемка архива подтверждает состав и локальные проверки комплекта. Готовность установки в проекте
 также требует проверки интеграций и административных настроек выбранных модулей; перечень действий
 владельца в отчете не считается их выполнением.
@@ -537,7 +541,7 @@ REVIEW.md проекта из базы остаются контекстом п�
 
 ### Проверки текстов и бюджет тестов
 
-Модули [`check-text` и `test-usefulness`]({{harness.docs}}/harness-parameters.md#check-text) установка
+Модули [`check-text` и `test-usefulness`](https://github.com/antnkretv/agent-harness/blob/master/docs/reference/harness-parameters.md#check-text) установка
 не включает: на существующем проекте они сразу находят нарушения.
 
 1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type chore --key harness-checks --base origin/<base>`.
@@ -585,7 +589,7 @@ REVIEW.md проекта из базы остаются контекстом п�
 ## Отчет
 
 ```markdown
-## Установка harness {{harness.kitVersion}}
+## Установка harness <версия>
 
 - PR: <ссылка>, Check: <зеленый | красный: шаг и причина>
 - Готовность установки: <подтверждена | блокеры>

@@ -12,7 +12,7 @@ from pathlib import Path
 from installer.archive import archive
 from installer.catalog import effective
 from installer.documents import block_of, compose, json_text, markers
-from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, CONFIG, GUIDES, LOCK, METHODOLOGY, POSIX_MODES,
+from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, CONFIG, LOCK, METHODOLOGY, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
 from installer.resources import GITHOOKS, kit_path, payload_module, source_of, unpack
@@ -1566,8 +1566,8 @@ class Smoke:
         kit = self.work / "packed" / archives[0].name.removesuffix(".tar.gz")
         self.check(msg("smoke_pack_trimmed"), not any((kit / "payload" / source_of(path)).exists() for path in NODE_FILES)
                    and all((kit / "payload" / source_of(path)).is_file() for path in DOTNET_FILES)
-                   and all((kit / path).is_file() for path in (CONFIG, *GUIDES, "skills/harness-init/SKILL.md"))
-                   and not any("{{" in (kit / guide).read_text(encoding="utf-8") for guide in GUIDES))
+                   and all((kit / path).is_file() for path in (CONFIG, "skills/harness-init/SKILL.md"))
+                   and (kit / "INSTALL.md").read_bytes() == (KIT / "INSTALL.md").read_bytes())
         self.adapters = ["dotnet"]
         self.archives[kit] = archives[0]
         self.bootstrap()

@@ -189,7 +189,7 @@ def listed_reference(modules: dict, where: str, reference: str) -> bool:
 
 
 def every_module(modules: dict) -> dict:
-    """Проект со всеми модулями и расширениями каталога: под него рендерится INSTALL.md полного комплекта."""
+    """Проект со всеми модулями и расширениями каталога."""
     return {"modules": {name: {"extensions": {extension: {} for extension in spec.get("extensions", {})}}
                         for name, spec in modules["modules"].items()}}
 
