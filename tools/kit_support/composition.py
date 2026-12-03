@@ -10,6 +10,7 @@ from pathlib import Path
 from installer.catalog import (
     FILE_FIELDS,
     catalog_setting,
+    effective,
     condition_path,
     file_modules,
     lookup,
@@ -37,9 +38,7 @@ from installer.resources import (
     PLACEHOLDER,
     SEED_FOLDERS,
     SERVICE_AREAS,
-    SIDES,
     SETTINGS_DEFAULTS,
-    STACKS_WITH_ADAPTER,
     place_of,
 )
 
@@ -111,9 +110,6 @@ def composition(kit: dict) -> list[str]:
     rules = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
     problems += [msg("kit_rule_twice", METHODOLOGY, name) for name in twice(rules["rules"])]
     paths = catalog_paths(modules)
-    sided = sorted(path.split("/", 1)[1] for path in paths if path.startswith("stack/"))
-    if sided != sorted(STACKS_WITH_ADAPTER):
-        problems.append(msg("kit_stacks_adapter", ", ".join(sided), ", ".join(sorted(STACKS_WITH_ADAPTER))))
     for path, meta in kit["files"].items():
         for module in file_modules(meta) + meta.get("also", []):
             if module not in paths:
@@ -175,8 +171,7 @@ def composition(kit: dict) -> list[str]:
     problems += [msg("kit_dep_purpose_stale", key) for key in INSTALLER_MESSAGES if key.startswith("dep_") and key not in named]
     for item in kit.get("dependencies", []):
         if item.get("pinSetting"):
-            defaults = {"agents": {key: meta["default"] for key, meta in modules["agents"].items()}}
-            pinned = lookup(defaults, item["pinSetting"])
+            pinned = lookup(effective({"modules": {name: {} for name in modules["modules"]}}), item["pinSetting"])
             if pinned != item.get("pinned"):
                 problems.append(msg("kit_pin_drift", item["name"], item.get("pinned"), item["pinSetting"], pinned or "-"))
         if item.get("pinFile"):
@@ -207,12 +202,8 @@ def strings(node):
 
 
 def condition_paths(*paths: str) -> frozenset[str]:
-    """Включенные пути наименьшей установки, где условие держится: путь, его модуль, у стороны - stack/."""
-    found = {"core"}
-    for path in paths:
-        name, _, extension = path.partition("/")
-        found |= {path, name} | ({f"stack/{extension}"} if name in SIDES and extension else set())
-    return frozenset(found)
+    """Включенные пути наименьшей установки, где условие держится: путь и его модуль."""
+    return frozenset({"core", *paths, *(path.partition("/")[0] for path in paths)})
 
 
 def condition_problems(where: str, text: str, paths: frozenset[str]) -> list[str]:

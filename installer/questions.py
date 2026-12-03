@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .catalog import WINDOWS_PATH, setting_problems
+from .catalog import WINDOWS_PATH, setting_schema, shape_problems
 from .resources import NONE, OFF, ON, Refusal, msg
 
 
@@ -219,7 +219,7 @@ def module_parser(values: list[str], low: int, high: int | None, multi: bool):
     return parse
 
 
-def setting_parser(holder: str, module: str, key: str, meta: dict):
+def setting_parser(holder: str, key: str, meta: dict):
     def parse(raw):
         value = raw
         if isinstance(raw, str):
@@ -229,7 +229,7 @@ def setting_parser(holder: str, module: str, key: str, meta: dict):
                 value = json_value(text)
             elif meta["shape"] in ("texts", "choices"):
                 value = listed(text)
-            elif meta["shape"] in ("records", "object"):
+            elif meta["shape"] in ("records", "object", "number"):
                 value = json_value(text or "null")
             elif meta["shape"] == "flag":
                 value = {"true": True, "false": False}.get(text.lower(), text)
@@ -237,7 +237,7 @@ def setting_parser(holder: str, module: str, key: str, meta: dict):
                 value = text
         if value == "" and meta["shape"] == "text" and not meta.get("required"):
             return value
-        problems = setting_problems(holder, module, {key: meta}, {key: value})
+        problems = shape_problems(value, setting_schema(meta), f"{holder}.{key}")
         if problems:
             raise ValueError(problems[0])
         return value

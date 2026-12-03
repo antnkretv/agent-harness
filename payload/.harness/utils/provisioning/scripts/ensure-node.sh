@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ставит Node.js из .node-version, без него - agents.cli.nodeVersion. Версию конвейер берет через
+# Ставит Node.js из .node-version, без него - modules.agents.settings.cli.nodeVersion. Версию конвейер берет через
 # actions/setup-node. Под Node образа агента ensure-npm.sh не ставит npm из devEngines.
 #
 #   ensure-node.sh
@@ -22,7 +22,7 @@ ROOT="$(harness_project_root)"
 if [ -f "$ROOT/.node-version" ]; then
   VERSION="$(tr -d '[:space:]' < "$ROOT/.node-version")"
 else
-  VERSION="$(manifest_get '.agents.cli.nodeVersion' '')"
+  VERSION="$(manifest_get '.modules.agents.settings.cli.nodeVersion' '')"
 fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die @node_bad_version "$VERSION"
 

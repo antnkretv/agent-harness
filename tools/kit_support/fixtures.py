@@ -4,20 +4,20 @@ SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci-agent=cl
                  "modules.issue-agent=on", "modules.release=tag-flow", "modules.notifications=forge,slack",
                  "modules.alert-triage=on", "modules.alert-triage.settings.grafana=https://telemetry.example.com",
                  "modules.alert-triage.settings.pathsFile=deploy/edge.py")
-FORGE_ANSWERS = ("modules.forge=github", "modules.forge.extensions.github.repo=example/smoke",
-                 "modules.tracker=github-issues", "modules.tracker.extensions.github-issues.repo=example/smoke")
+FORGE_ANSWERS = ("modules.forge=github", "modules.forge.extensions.github.settings.repo=example/smoke",
+                 "modules.tracker=github-issues", "modules.tracker.extensions.github-issues.settings.repo=example/smoke")
 TOOL_ANSWERS = ("modules.githooks=commit-msg,pre-push", "modules.prose=vale", "modules.secrets=gitleaks", "modules.shell=shellcheck", "modules.sdd=speckit",
                 "modules.check-text=docs,text-registry,code-comments", "modules.test-usefulness=on")
 STACK_ANSWERS = {
-    "dotnet": ("modules.backend.extensions.dotnet.solution=src/Sample.slnx",
-               "apps.dotnet.path=src", "apps.dotnet.stack=dotnet", "apps.dotnet.side=backend",
+    "dotnet": ("modules.stack.extensions.dotnet.settings.solution=src/Sample.slnx",
+               "apps.dotnet.path=src", "apps.dotnet.stack=dotnet",
                "apps.dotnet.check=dotnet build Sample.slnx -c Release && dotnet test Sample.slnx -c Release --no-build",
                'apps.dotnet.entries={"format": {"command": "dotnet tool restore && dotnet tool run csharpier check ."}, '
                '"lint": {"command": "dotnet build Sample.slnx -c Release"}, '
                '"analyze": {"command": "dotnet build Sample.slnx -c Release"}, '
                '"test": {"command": "dotnet test Sample.slnx -c Release --no-build"}}',
                'apps.dotnet.waivers={"architecture": "в образце нет архитектурных тестов"}'),
-    "node": ("apps.web.path=apps/web", "apps.web.stack=node", "apps.web.side=frontend", "apps.web.check=npm run check",
+    "node": ("apps.web.path=apps/web", "apps.web.stack=node", "apps.web.check=npm run check",
              'apps.web.entries={"format": {"command": "npm run lint"}, "lint": {"command": "npm run lint"}, '
              '"analyze": {"command": "npm run typecheck"}, "architecture": {"command": "npm run lint"}, '
              '"test": {"command": "npm run test"}}',
@@ -37,15 +37,15 @@ SMOKE_APP_PATHS = {"node": "apps/web", "dotnet": "src"}
 GITLAB_CI = ".gitlab/ci/harness.yml"
 SMOKE_STAND_URL = "https://mcp.example.com/mcp"
 GITLAB_ANSWERS = ("modules.githooks=commit-msg,pre-push", "modules.ci-agent=cursor", "modules.review=on", "modules.issue-agent=on", "modules.release=tag-flow",
-                  "modules.runners=gitlab-runner", "modules.runners.extensions.gitlab-runner.review=docker",
+                  "modules.runners=gitlab-runner", "modules.runners.extensions.gitlab-runner.settings.review=docker",
                   "modules.stands=mcp-stand",
-                  'modules.stands.extensions.mcp-stand.list=[{"name": "production", "url": "%s"}]' % SMOKE_STAND_URL)
+                  'modules.stands.extensions.mcp-stand.settings.list=[{"name": "production", "url": "%s"}]' % SMOKE_STAND_URL)
 LSP_CONFIG = ".lsp-mcp.json"
-SIDE_LSP = {"backend": ["csharp"], "frontend": ["typescript"]}
+STACK_LSP = {"dotnet": ["csharp"], "node": ["typescript"]}
 GITLAB_PIPELINES = ("harness", "events", "review", "agent", "tracker", "release")
 NODE_FILES = (".config/eslint-boundaries.js", ".harness/kit/scripts/check/check-node-adapter.py")
 DOTNET_FILES = (".harness/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
-BACKEND_DECISIONS = {"modules.backend": ["dotnet"], "modules.agents": ["claude-code"],
+DECISIONS = {"modules.stack": ["dotnet"], "modules.agents": ["claude-code"],
                      "modules.forge": "github", "modules.tracker": "github-issues"}
 IDENTITY = {"GIT_AUTHOR_NAME": "smoke", "GIT_AUTHOR_EMAIL": "smoke@example.invalid",
             "GIT_COMMITTER_NAME": "smoke", "GIT_COMMITTER_EMAIL": "smoke@example.invalid"}

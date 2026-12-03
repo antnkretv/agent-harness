@@ -47,7 +47,7 @@ _toolchain_compute() {
   local version dir solution sdk node_version npm_bin vstest
   [ -d "$HOME/.local/bin" ] && _toolchain_prepend "$HOME/.local/bin"
   version="$( { tr -d '[:space:]' < "$_toolchain_root/.node-version"; } 2>/dev/null || true)"
-  [ -n "$version" ] || version="$(manifest_get '.agents.cli.nodeVersion' '')"
+  [ -n "$version" ] || version="$(manifest_get '.modules.agents.settings.cli.nodeVersion' '')"
   if [ -n "$version" ]; then
     for dir in "${NVM_DIR:-$HOME/.nvm}/versions/node/v$version/bin" "$HOME/.local/node/bin" "$HOME/.local/node"; do
       if [ -x "$dir/node" ] && node_version="$("$dir/node" --version 2>/dev/null)" && [ "$node_version" = "v$version" ]; then
@@ -66,7 +66,7 @@ _toolchain_compute() {
   if [ -r "$_toolchain_root/.harness/kit/utils/provisioning/lib/dotnet.sh" ]; then
     # shellcheck source=../lib/dotnet.sh
     . "$_toolchain_root/.harness/kit/utils/provisioning/lib/dotnet.sh"
-    solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
+    solution="$(manifest_get '.modules.stack.extensions.dotnet.settings.solution' '')"
     dir="$_toolchain_root"
     [ -z "$solution" ] || dir="$_toolchain_root/$(dirname "$solution")"
     sdk="$(resolve_dotnet_sdk_root "$dir" "${DOTNET_INSTALL_DIR:-$HOME/.dotnet}")"

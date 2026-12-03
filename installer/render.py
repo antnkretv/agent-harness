@@ -15,7 +15,6 @@ from .catalog import (
     enabled,
     holds,
     installed_path,
-    is_on,
     load_catalog,
     lookup,
     modules_of,
@@ -97,8 +96,8 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
         "harness.installDate": datetime.date.today().isoformat(),
         **runner_pools(project),
-        **{f"harness.extension.{name}": next(iter(entry["extensions"])) for name, entry in modules_of(project).items()
-           if is_on(entry) and isinstance(entry.get("extensions"), dict) and len(entry["extensions"]) == 1},
+        **{f"harness.extension.{name}": chosen[0] for name in modules_of(project)
+           if len(chosen := [path.partition("/")[2] for path in enabled(project) if path.startswith(name + "/")]) == 1},
     }
 
 
@@ -333,7 +332,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
-    solution = setting(project, "backend/dotnet", "solution")
+    solution = setting(project, "stack/dotnet", "solution")
     if solution:
         items.append(dotnet_wiring(root, posixpath.dirname(solution)))
     items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
@@ -375,7 +374,7 @@ def dotnet_wiring(root: Path, folder: str) -> Item:
     imported = f"$(MSBuildThisFileDirectory){prefix}.harness/dotnet/Harness.Build.targets"
     own = "\n  ".join(markers(path, PROJECT_BLOCK))
     text = f'<Project>\n  {own}\n  {begin}\n  <Import Project="{imported}" />\n  {end}\n</Project>\n'
-    return Item(path, "block", "backend/dotnet", text.encode("utf-8"), False, "dotnet")
+    return Item(path, "block", "stack/dotnet", text.encode("utf-8"), False, "dotnet")
 
 
 NODE_ADAPTER = "layerBoundaries"

@@ -52,7 +52,7 @@ data = project_values(data) if sys.argv[1].endswith("project/manifest.json") els
 print(eval(sys.argv[2], {"data": data}))' "$root/.harness/${2:-project/manifest.json}" "$1" "$root/.harness/kit/lib"
 }
 # Пустой список читатель отдает запасным значением, как и отсутствующий.
-live_apps="$(live '" ".join(a["id"] for a in data["apps"])')"
+live_apps="$(live '" ".join(a["id"] for a in data.get("apps", []))')"
 live_apps="${live_apps:-ЗАПАСНОЕ}"
 live_name="$(live 'data["project"]["name"]')"
 live_prefixes="$(live '" ".join(data["docs"]["machineTextPrefixes"])')"

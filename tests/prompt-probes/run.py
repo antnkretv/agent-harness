@@ -54,7 +54,7 @@ CHANGE_TOOLS = "Read,Grep,Glob,Edit,Write,Bash"
 DENY = "WebFetch,WebSearch,Task,Bash(git push:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(gh:*)"
 TEXT_TEMPLATES = os.path.join(".harness", "kit", "scripts", "text", "text_templates.py")
 CHANGE_METRICS = ("checklist_max", "checklist_median", "code_per_100_words", "own_links", "pass")
-ANSWERS = ("shape=backend", "modules.backend=none", "modules.agents=claude-code", "modules.ci-agent=claude-code", "modules.review=on",
+ANSWERS = ("modules.agents=claude-code", "modules.ci-agent=claude-code", "modules.review=on",
            "modules.prose=vale")
 IDENTITY = {"GIT_AUTHOR_NAME": "probe", "GIT_AUTHOR_EMAIL": "probe@example.invalid",
             "GIT_COMMITTER_NAME": "probe", "GIT_COMMITTER_EMAIL": "probe@example.invalid"}

@@ -495,9 +495,10 @@ def check_session_gate() -> None:
         # без репозитория в сеть не ходит.
         manifest = read_json(repo / ".harness" / "project" / "manifest.json")
         modules = manifest.setdefault("modules", {})
-        for settings in modules.get("forge", {}).get("extensions", {}).values():
+        for holder in modules.get("forge", {}).get("extensions", {}).values():
+            settings = holder.get("settings", {})
             settings.update({key: "" for key in ("repo", "project") if key in settings})
-        modules.setdefault("tracker", {})["extensions"] = {}
+        modules.pop("tracker", None)
         (repo / ".harness" / "project" / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
         base = manifest.get("git", {}).get("baseBranch", "main")
         origin = Path(work) / "origin.git"

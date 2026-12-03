@@ -12,7 +12,7 @@ import script_paths  # noqa: E402,F401
 from ci_common import (BASE_BRANCH, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
                        shell_files, msg, release_change, run_strict)
 from generated_sources import authored  # noqa: E402
-from manifest import methodology  # noqa: E402
+from manifest import methodology, policy  # noqa: E402
 from markdown_text import without_code  # noqa: E402
 
 LARGEST = 5
@@ -79,12 +79,12 @@ def main() -> int:
     if release_change(branch, args.base):
         print(msg("size_release", branch, args.base.removeprefix("origin/")))
         return 0
-    policy = methodology("policies.size")
-    files, lines, label = policy["files"], policy["lines"], methodology("tokens.sizeReason")
+    size = policy("size")
+    files, lines, label = size["files"], size["lines"], methodology("tokens.sizeReason")
     fork = run_strict("git", "merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
     entries = shell_files()
     blocks = {path for path, entry in entries.items() if entry.get("role") == "block"}
-    rows = [row for row in numstat(fork) if authored(row[0], kit_owned(entries), policy["exclude"])]
+    rows = [row for row in numstat(fork) if authored(row[0], kit_owned(entries), size["exclude"])]
     project = project_lines(fork, [path for path, _ in rows if path in blocks])
     rows = [(path, project.get(path, count)) for path, count in rows if path not in project or project[path]]
     total = sum(count for _, count in rows)
@@ -95,7 +95,7 @@ def main() -> int:
     if given:
         print(msg("size_reason", given))
         return 0
-    print(msg("size_over", label, policy.get("doc", "")))
+    print(msg("size_over", label, size.get("doc", "")))
     print(msg("size_largest", ", ".join(f"{path} ({count})" for path, count in
                                         sorted(rows, key=lambda row: -row[1])[:LARGEST])))
     return 1

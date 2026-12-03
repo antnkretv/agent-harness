@@ -4,7 +4,7 @@ import functools
 import json
 import re
 
-from installer.catalog import FILE_FIELDS, SETTING_SHAPES, enabled, setting_problems
+from installer.catalog import FILE_FIELDS, SETTING_SHAPES, enabled, setting_schema, shape_problems
 from installer.resources import SOURCES
 
 from .context import KIT, msg
@@ -39,7 +39,7 @@ def setting_holders(modules: dict):
     """Носители настроек каталога: модуль и каждое его расширение - путь и схемы настроек."""
     for name, spec in modules["modules"].items():
         settings = spec.get("settings", {})
-        yield name, {**settings, **modules.get("agents", {})} if name == "agents" else settings
+        yield name, settings
         for extension, meta in spec.get("extensions", {}).items():
             yield f"{name}/{extension}", meta.get("settings", {})
 
@@ -100,9 +100,7 @@ def catalog_problems(modules: dict) -> list[str]:
                 problems += question_breaks(f"{place}.question", setting["question"])
             if not set(setting.get("labels", {})) <= set(values or []):
                 problems.append(msg("kit_catalog_values", place))
-            if setting.get("static") and (setting.get("kind") != "decision" or "default" not in setting):
-                problems.append(msg("kit_catalog_static", place))
-            if "default" in setting and setting_problems(where, where.partition("/")[0], {key: setting}, {key: setting["default"]}):
+            if "default" in setting and shape_problems(setting["default"], setting_schema(setting)):
                 problems.append(msg("kit_catalog_default", place))
             order = modules["order"]
             for required in setting.get("requires", []):
@@ -188,6 +186,7 @@ def schema_problems() -> list[str]:
 def every_module(modules: dict) -> dict:
     """Проект со всеми модулями и расширениями каталога."""
     return {"modules": {name: {"extensions": {extension: {} for extension in spec.get("extensions", {})}}
-                        for name, spec in modules["modules"].items()}}
+                        for name, spec in modules["modules"].items()},
+            "apps": [{"stack": stack} for stack in modules["modules"]["stack"]["extensions"]]}
 
 

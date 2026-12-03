@@ -7,7 +7,7 @@ import shutil
 import tarfile
 from pathlib import Path
 
-from .catalog import SOURCE_KEYS, enabled, load_kit, shipped_bytes, shipped_entry, wanted
+from .catalog import SOURCE_KEYS, STACK, enabled, load_kit, shipped_bytes, shipped_entry, wanted
 from .configure import answers_from, configured, known_id
 from .documents import json_text
 from .questions import Pending, Session
@@ -25,14 +25,19 @@ from .resources import (
     runtime_files,
 )
 
-def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict]:
+def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict, list[str]]:
     data = load_json(source, msg("no_config", source))
+    known = list(catalog["modules"][STACK]["extensions"])
     if isinstance(data.get("decisions"), dict):
-        for key in data["decisions"]:
+        given = dict(data["decisions"])
+        stacks = given.pop(f"modules.{STACK}", [])
+        if not isinstance(stacks, list) or set(stacks) - set(known):
+            raise Refusal(msg("configure_bad_answer", f"modules.{STACK}", msg("answer_not_option", stacks, ", ".join(known))))
+        for key in given:
             known_id(key, catalog)
-        given = data["decisions"]
     elif isinstance(data.get("modules"), dict):
         given = answers_from(data, catalog)
+        stacks = [stack for stack in known if any(isinstance(app, dict) and app.get("stack") == stack for app in data.get("apps", []))]
     else:
         raise Refusal(msg("pack_config_shape", source))
     session = Session(catalog, None, {key: {"value": value, "by": "owner"} for key, value in given.items()},
@@ -41,10 +46,11 @@ def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict]:
         modules = configured(session)["modules"]
     except Pending as stop:
         raise Refusal(msg("pack_undecided", stop.question.id, stop.question.text)) from None
-    facts = sorted(set(data.get("decisions", {})) - session.seen)
+    facts = sorted(set(given) - session.seen) if isinstance(data.get("decisions"), dict) else []
     if facts:
         raise Refusal(msg("pack_not_decision", ", ".join(facts)))
-    return dict(sorted(session.decided.items())), modules
+    decided = {**session.decided, **({f"modules.{STACK}": [stack for stack in known if stack in stacks]} if stacks else {})}
+    return dict(sorted(decided.items())), modules, stacks
 
 
 def put(path: Path, data: bytes, executable: bool) -> None:
@@ -78,8 +84,8 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     if kit.get("packed"):
         raise Refusal(msg("pack_full_kit", kit_dir))
     catalog = load_json(kit_dir / CATALOG, msg("no_catalog", kit_dir / CATALOG))
-    decisions, modules = config_decisions(source, catalog)
-    project = {"modules": modules}
+    decisions, modules, stacks = config_decisions(source, catalog)
+    project = {"modules": modules, "apps": [{"stack": stack} for stack in stacks]}
     paths = enabled(project)
     config = json.dumps({"decisions": decisions}, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     digest = sha256(config.encode("utf-8"))

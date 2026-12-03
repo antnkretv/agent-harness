@@ -96,12 +96,10 @@ def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
 
     def edit(data: dict) -> dict | None:
         rules = data.setdefault("rules", {})
-        listed = rules.setdefault("disabled", [])
-        known = {entry.get("id") for entry in listed if isinstance(entry, dict)}
-        added = [name for name in failed if name not in known]
+        added = [name for name in failed if name not in rules]
         if not added:
             return None
-        listed += [{"id": name, "reason": msg("stage_reason"), "replacement": msg("stage_replacement")} for name in added]
+        rules.update({name: {"off": {"reason": msg("stage_reason"), "replacement": msg("stage_replacement")}} for name in added})
         return {"rules": rules}
 
     manifest_rewritten(root, edit)
@@ -114,8 +112,9 @@ def apply(args: argparse.Namespace) -> int:
     kit_dir = kit_root()
     kit = load_kit(kit_dir)
     catalog = load_catalog()
-    project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
-    problems = validate(project, root, catalog)
+    raw = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    project = effective(raw)
+    problems = validate(raw, root, catalog)
     if problems:
         for line in problems:
             print("  - " + line)

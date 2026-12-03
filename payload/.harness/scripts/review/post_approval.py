@@ -8,7 +8,8 @@ import subprocess
 import time
 from dataclasses import dataclass
 
-from ci_common import GIT_LOW_SPEED, ROOT, check_context, git_auth, methodology, msg
+from ci_common import GIT_LOW_SPEED, ROOT, check_context, git_auth, msg
+import manifest
 from text_scan import TESTS
 
 DEPTH = 100
@@ -27,7 +28,7 @@ class Fix:
 
 
 def policy() -> dict:
-    return methodology("policies.postApprovalFix")
+    return manifest.policy("postApprovalFix")
 
 
 def git(*args: str) -> subprocess.CompletedProcess:

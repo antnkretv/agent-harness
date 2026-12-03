@@ -19,7 +19,7 @@ from authorship import signatures, signed
 from commit_text import BODY_WORDS, HEADER_CHARS, body_words, header_fault
 from commit_text import foreign as commit_foreign
 from markdown_text import foreign
-from manifest import get, methodology, setting
+from manifest import get, methodology, policy, setting
 from platform_messages import msg
 from text_data import altered, marked, rendered
 
@@ -39,7 +39,7 @@ def word_cap(tools, action: str, field: str) -> int | None:
 
 
 def defer_phrases() -> tuple[str, ...]:
-    return tuple(methodology("policies.findings.defer"))
+    return tuple(policy("findings.defer"))
 
 
 def waiver() -> str:

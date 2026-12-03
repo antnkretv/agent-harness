@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CLI агента CI закрепленной версии из .harness/project/manifest.json (agents.cli): ставится, когда его нет или
+# CLI агента CI закрепленной версии из .harness/project/manifest.json (modules.agents.settings.cli): ставится, когда его нет или
 # стоит другая версия.
 #   ensure-agent-cli.sh claude-code|codex|cursor [--version V] [--force] [--ci]
 #
@@ -27,10 +27,10 @@ esac
 PROVIDER=$1
 shift
 
-VERSION="$(manifest_get ".agents.cli.$KEY" '')"
+VERSION="$(manifest_get ".modules.agents.settings.cli.$KEY" '')"
 pinned_binary_args "$@"
 [ -n "$VERSION" ] || die @agent_cli_no_version "$KEY"
-say @version_from "project/manifest.json agents.cli.$KEY" "$VERSION"
+say @version_from "project/manifest.json modules.agents.settings.cli.$KEY" "$VERSION"
 
 ensure_node() {
   have npm && return 0

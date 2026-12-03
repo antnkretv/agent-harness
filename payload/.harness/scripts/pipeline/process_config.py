@@ -4,8 +4,7 @@ import re
 from collections.abc import Mapping
 from ci_common import ROOT, msg, processes
 from text_templates import fill
-from manifest import extensions, get_record, methodology, rules_by_id
-from agent_hook import tool_entries
+from manifest import catalog_module, extensions, methodology, rules_by_id, setting
 from agent_provider import KINDS
 from review_inputs import body_chars
 from review_policy import PHRASES
@@ -60,11 +59,9 @@ def effort(name: str) -> str:
 
 
 def tools(name: str) -> dict[str, list[str]]:
-    granted = get_record(f"agents.tools.{name}", {})
-    if granted:
-        return {"allow": tool_entries(str(granted.get("allowedTools", ""))),
-                "deny": tool_entries(str(granted.get("disallowedTools", "")))}
-    return runners().get(name, {}).get("tools", {"allow": [], "deny": []})
+    kit = runners().get(name, {}).get("tools", {})
+    own = setting(name, "tools", {}) if catalog_module(name) else {}
+    return {kind: list(dict.fromkeys([*kit.get(kind, []), *own.get(kind, [])])) for kind in ("allow", "deny")}
 
 
 def joined(entries: list[str]) -> str:

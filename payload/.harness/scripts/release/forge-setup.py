@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import UNCHECKED, forge, methodology, module_paths, msg, release_branches, secrets, setting, title  # noqa: E402
+from ci_common import UNCHECKED, forge, module_paths, msg, policy, release_branches, secrets, setting, title  # noqa: E402
 from manifest import secrets_use  # noqa: E402
 
 EVENT_READERS = {"review", "issue-agent"}
@@ -18,7 +18,7 @@ def wanted_labels() -> dict[str, str]:
     if "alert-triage" in module_paths():
         labels[str(setting("alert-triage", "label", "alert"))] = msg("setup_label_description")
     if "tracker/github-issues" in module_paths():
-        issues = methodology("policies.issues")
+        issues = policy("issues")
         labels.update({**{name: title("issue_type", name) for name in issues["types"]},
                        **{name: title("priority", name) for name in issues["priorities"]}})
     return labels
