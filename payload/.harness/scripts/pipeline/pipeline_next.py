@@ -833,7 +833,8 @@ class Release:
         mark = self.state.get("fix_round") or {}
         if mark.get("head") != fix.head_sha:
             mark = {"head": fix.head_sha, "tries": 0}
-        pending = any(protected_status(name) and check.state == "pending" for name, check in checks.items())
+        pending = any(protected_status(name) and check.state == "pending" for name, check in checks.items()) \
+            and not mark.get("retry")
         if pending and not mark.get("started"):
             mark = {**mark, "started": True, "since": mark.get("since") or now()}
             pin(self.root, self.state, fix_round=mark)
@@ -842,8 +843,7 @@ class Release:
                 return self.wait(fix.head_sha, msg("gate_release_fix_round", forge.change_ref(fix.number)))
             if mark["tries"] >= fallback("retries", 1):
                 return self.outcome("blocked", msg("gate_release_fix_stalled", forge.change_ref(fix.number)))
-            mark = {"head": fix.head_sha, "tries": mark["tries"] + 1}
-            pin(self.root, self.state, fix_round=mark)
+            pin(self.root, self.state, fix_round={"head": fix.head_sha, "tries": mark["tries"] + 1, "retry": True})
         return Step("release-fix-review", text_templates.prompt("session/release-fix-review", self.values()),
                     head=fix.head_sha)
 

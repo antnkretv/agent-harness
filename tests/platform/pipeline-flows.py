@@ -859,6 +859,7 @@ def scenario_release_fix(bench: Bench) -> None:
     bench.look("fix review running")
     bench.clock.later(50)
     bench.look("fix review silent")
+    bench.look("retry still asked")
     bench.cli("--run", "review", pipeline="release")
     bench.clock.later(50)
     bench.look("fix review stalled")

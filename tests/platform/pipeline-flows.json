@@ -2597,9 +2597,24 @@
     "text": "b44f6ffff00b"
    },
    {
+    "do": "retry still asked",
+    "id": "release-fix-review",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "b44f6ffff00b"
+   },
+   {
     "do": "--run review",
-    "exit": 1,
-    "error": "3c16a581c282"
+    "id": "release-wait",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "a6b08a1a3fc3"
    },
    {
     "do": "fix review stalled",
