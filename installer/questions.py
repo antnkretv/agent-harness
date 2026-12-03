@@ -219,7 +219,7 @@ def module_parser(values: list[str], low: int, high: int | None, multi: bool):
     return parse
 
 
-def setting_parser(where: str, key: str, meta: dict):
+def setting_parser(holder: str, module: str, key: str, meta: dict):
     def parse(raw):
         value = raw
         if isinstance(raw, str):
@@ -237,7 +237,7 @@ def setting_parser(where: str, key: str, meta: dict):
                 value = text
         if value == "" and meta["shape"] == "text" and not meta.get("required"):
             return value
-        problems = setting_problems(where, {key: meta}, {key: value})
+        problems = setting_problems(holder, module, {key: meta}, {key: value})
         if problems:
             raise ValueError(problems[0])
         return value

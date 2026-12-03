@@ -271,15 +271,14 @@ def shape_name(shape: str) -> str:
             "object": msg("shape_object")}[shape]
 
 
-def setting_problems(where: str, specs: dict, values) -> list[str]:
+def setting_problems(holder: str, module: str, specs: dict, values) -> list[str]:
     if values is None:
         values = {}
     if not isinstance(values, dict):
-        return [msg("param_settings_object", where)]
-    problems = [msg("param_setting_unknown", f"{where}.{key}") for key in sorted(set(values) - set(specs))]
-    module = re.split(r"[/.]", where, maxsplit=1)[0]
+        return [msg("param_settings_object", holder)]
+    problems = [msg("param_setting_unknown", f"{holder}.{key}") for key in sorted(set(values) - set(specs))]
     for key, spec in specs.items():
-        place = f"{where}.{key}"
+        place = f"{holder}.{key}"
         if key not in values:
             if spec.get("required"):
                 problems.append(msg("param_fact_missing", place, spec.get("title", ""), reference_link(module), module))
@@ -339,14 +338,14 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
         for required in spec.get("requires", []):
             if required not in paths:
                 problems.append(msg("param_module_requires", name, required))
-        problems += setting_problems(name, spec.get("settings", {}), entry.get("settings"))
+        problems += setting_problems(f"modules.{name}.settings", name, spec.get("settings", {}), entry.get("settings"))
         for extension, values in extensions.items():
             if extension not in known:
                 continue
             for required in known[extension].get("requires", []):
                 if required not in paths:
                     problems.append(msg("param_module_requires", f"{name}/{extension}", required))
-            problems += setting_problems(f"{name}/{extension}", known[extension].get("settings", {}), values)
+            problems += setting_problems(f"modules.{name}.extensions.{extension}", name, known[extension].get("settings", {}), values)
     return problems
 
 
@@ -408,7 +407,7 @@ def validate(project: dict, root: Path, catalog: dict) -> list[str]:
     problems += branch_problems(base, release)
     need("git.branchConvention", "|".join(BRANCH_CONVENTIONS))
     problems += module_problems(project, catalog)
-    problems += setting_problems("agents", catalog["agents"], project.get("agents"))
+    problems += setting_problems("agents", "agents", catalog["agents"], project.get("agents"))
     paths = enabled(project)
     solution = setting(project, "backend/dotnet", "solution")
     if isinstance(solution, str) and solution and not (root / solution).is_file():

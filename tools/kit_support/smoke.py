@@ -314,7 +314,7 @@ class Smoke:
         broken = json.loads(json.dumps(project))
         broken["modules"]["forge"]["extensions"]["github"]["repo"] = ""
         self.write_json(PROJECT, broken)
-        self.expect(msg("smoke_bad_manifest"), self.apply(), 1, reason="forge/github.repo")
+        self.expect(msg("smoke_bad_manifest"), self.apply(), 1, reason="modules.forge.extensions.github.repo")
         self.check(msg("smoke_bad_manifest_untouched"), self.read(LOCK) == lock)
         self.write_json(PROJECT, project)
         (self.repo / TEAM_NOTES).unlink()

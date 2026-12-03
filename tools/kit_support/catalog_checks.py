@@ -102,7 +102,7 @@ def catalog_problems(modules: dict) -> list[str]:
                 problems.append(msg("kit_catalog_values", place))
             if setting.get("static") and (setting.get("kind") != "decision" or "default" not in setting):
                 problems.append(msg("kit_catalog_static", place))
-            if "default" in setting and setting_problems(where, {key: setting}, {key: setting["default"]}):
+            if "default" in setting and setting_problems(where, where.partition("/")[0], {key: setting}, {key: setting["default"]}):
                 problems.append(msg("kit_catalog_default", place))
             order = modules["order"]
             for required in setting.get("requires", []):
