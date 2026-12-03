@@ -320,7 +320,7 @@ Markdown в разметку канала. Уведомления при это�
 `agents.cli` манифеста проекта: `claudeVersion`, `codexVersion`, `cursorVersion`. На раннере без
 npm скрипт сначала ставит Node: версию `.node-version` корня, без файла - `agents.cli.nodeVersion`.
 
-Секреты исполнителей и токены записи агента - [справочник параметров](../reference/harness-parameters.md#настройка-площадки).
+Секреты исполнителей и токены записи агента - [справочник параметров](../reference/harness-parameters.md#конвейер-ah-issue-dev-и-площадка).
 Вход `codex` - ChatGPT в `CODEX_HOME/auth.json` раннера (по умолчанию `~/.codex`; вход -
 `codex login --device-auth` на машине раннера под его пользователем) или секрет `CODEX_API_KEY`. При
 обоих берется вход ChatGPT. Codex с входом ChatGPT идет на своем раннере с томом `CODEX_HOME`: его
