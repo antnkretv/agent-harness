@@ -205,6 +205,8 @@ def kit_files(kit: dict, modes: dict[str, bool]) -> dict[str, dict]:
 
 
 def payload_modes(folder: Path) -> dict[str, bool]:
+    if not (folder / ".git").exists():
+        raise Refusal(msg("kit_source_no_git", folder))
     try:
         top = git(folder, "rev-parse", "--show-toplevel")
     except OSError as error:
