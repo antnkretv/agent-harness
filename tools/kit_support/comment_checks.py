@@ -72,8 +72,6 @@ def comment_problems(kit: dict) -> list[str]:
     return problems
 
 
-
-
 def help_problems() -> list[str]:
     """Справка CLI кода комплекта вне payload - из реестра: установленный проект этот код не проверяет."""
     comment_parser()
