@@ -7,9 +7,32 @@ def _on(entry: object) -> bool:
     return isinstance(entry, dict) and "off" not in entry
 
 
-def _setting_defaults(spec: dict) -> dict:
+SIDES = ("backend", "frontend")
+
+
+def _paths(project: dict) -> frozenset[str]:
+    paths = {"core"}
+    modules = project.get("modules") if isinstance(project.get("modules"), dict) else {}
+    for name, entry in modules.items():
+        if not _on(entry):
+            continue
+        paths.add(name)
+        for extension in entry.get("extensions") if isinstance(entry.get("extensions"), dict) else {}:
+            paths.add(f"{name}/{extension}")
+            if name in SIDES:
+                paths.add(f"stack/{extension}")
+    return frozenset(paths)
+
+
+def _met(meta: dict, paths: frozenset[str]) -> bool:
+    stacks = [f"stack/{stack}" for stack in meta.get("stacks", [])]
+    return ((not meta.get("side") or meta["side"] in paths) and (not stacks or any(stack in paths for stack in stacks))
+            and all(required in paths for required in meta.get("requires", [])))
+
+
+def _setting_defaults(spec: dict, paths: frozenset[str]) -> dict:
     return {key: copy.deepcopy(meta["default"]) for key, meta in (spec.get("settings") or {}).items()
-            if isinstance(meta, dict) and "default" in meta}
+            if isinstance(meta, dict) and "default" in meta and _met(meta, paths)}
 
 
 def _merged(default, value):
@@ -56,15 +79,16 @@ def effective(project: dict, catalog: dict) -> dict:
     if found:
         data["docs"] = found
     modules = data.get("modules") if isinstance(data.get("modules"), dict) else {}
+    paths = _paths(data)
     for name, entry in modules.items():
         spec = (catalog.get("modules") or {}).get(name) or {}
         if not _on(entry) or not spec:
             continue
-        settings = _setting_defaults(spec)
+        settings = _setting_defaults(spec, paths)
         if settings or "settings" in entry:
             entry["settings"] = _merged(settings, entry.get("settings") if isinstance(entry.get("settings"), dict) else {})
         for extension, values in (entry.get("extensions") or {}).items():
-            defaults = _setting_defaults((spec.get("extensions") or {}).get(extension) or {})
+            defaults = _setting_defaults((spec.get("extensions") or {}).get(extension) or {}, paths)
             if defaults and isinstance(values, dict):
                 entry["extensions"][extension] = _merged(defaults, values)
     return data
@@ -93,18 +117,19 @@ def stripped(project: dict, catalog: dict) -> dict:
         else:
             del data["docs"]
     modules = data.get("modules") if isinstance(data.get("modules"), dict) else {}
+    paths = _paths(data)
     for name, entry in modules.items():
         spec = (catalog.get("modules") or {}).get(name) or {}
         if not _on(entry) or not spec:
             continue
         if isinstance(entry.get("settings"), dict):
-            entry["settings"] = _pruned(_setting_defaults(spec), entry["settings"]) or {}
+            entry["settings"] = _pruned(_setting_defaults(spec, paths), entry["settings"]) or {}
             if not entry["settings"]:
                 del entry["settings"]
         for extension, values in (entry.get("extensions") or {}).items():
             if isinstance(values, dict):
                 entry["extensions"][extension] = _pruned(
-                    _setting_defaults((spec.get("extensions") or {}).get(extension) or {}), values) or {}
+                    _setting_defaults((spec.get("extensions") or {}).get(extension) or {}, paths), values) or {}
     return data
 
 
