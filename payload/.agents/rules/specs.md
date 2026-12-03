@@ -14,9 +14,7 @@ paths:
 
 ## Делай
 
-- **Конвейер:** `specify` => `/speckit-market` => `/speckit-clarify` => `plan` => `/speckit-tasks` =>
-  `/speckit-analyze` => `/speckit-implement` => verify. После любой команды `speckit` назови следующую.
-- Перед `implement` прогони `/speckit-analyze`, после правок артефактов - еще раз.
+- **Шаги:** выполняй шаги Spec Kit в порядке поставки: `.specify/workflows/speckit/workflow.yml` и скиллы `speckit-*`.
 - **Чек-листы:** фиче, которая трогает права, данные пользователей или внешние входы, нужен хотя бы
   один `/speckit-checklist Security`; UI-части - чек-лист i18n и UX.
 - Реализуй по фазам: фаза => гейт области => коммит; остаток после нескольких сессий добирает `/speckit-converge`.
@@ -32,8 +30,6 @@ paths:
 
 ## Не делай
 
-- **Clarify:** не пропускай `/speckit-clarify`, не отвечай "потом решим".{{#unless setting:agents.pushback=none}} Нелогичный
-  ответ на `clarify` оспорь один раз в том же вопросе; повтор ответа закрывает спор.{{/unless}}
 - Не правь спеку по итогам `/speckit-market`: решение по расхождению с рынком принимает человек.
 - Не ставь метки `FR-NNN` в комментарии кода, тестов и скриптов ([трассируемость](#трассируемость-fr-nnn)).
 - Не принимай колонку "Статус as-is" спеки за текущее состояние продукта.
@@ -46,9 +42,9 @@ paths:
 [`.agents/skills/speckit-*`](../../.agents/skills) (надстройка платформы -
 `speckit-market`), шаблоны
 `.specify/templates/` (адаптированы под методологию: русский, EARS,
-module-first layout), порядок шагов - `.specify/workflows/speckit/workflow.yml`.
-
-Минимальный поток - `specify => plan => tasks => implement`. Для всего, что сложнее тривиального:
+module-first layout). Порядок шагов и их обязательность задают
+`.specify/workflows/speckit/workflow.yml` и скиллы `speckit-*`; проект их не переопределяет.
+Сверх поставки проект требует:
 
 - **`/speckit-market` - сверка заказа с рынком.** Запускается хуком перед `clarify`
   (`.specify/extensions.yml`) и пишет `market.md`: чем требования
@@ -56,23 +52,15 @@ module-first layout), порядок шагов - `.specify/workflows/speckit/wo
   в `clarify`. Решение по расхождению принимает человек - спеку шаг не правит.{{#unless setting:agents.pushback=none}}
 - **Нелогичный ответ на `clarify` оспаривается.** Как возражать и что оспаривается при значениях
   `agents.pushback`, описывает скилл `speckit-market`, раздел "Роль на шаге clarify".{{/unless}}
-- **`/speckit-clarify` - не пропускать.** Снимает слепые зоны до дизайна. Отвечай конкретно, не
-  "потом решим".
 - **`/speckit-checklist Security` - минимум один** для фичи, которая трогает права, данные пользователей или внешние входы.
   Для UI-частей фичи - чек-лист i18n и UX в области фронтенда.
-- **`/speckit-analyze` - обязательный шаг перед `implement`.** Сверка spec<=>plan<=>tasks ловит
-  конфликты и пропуски до кода. После правок прогони повторно.
 - **`/speckit-implement` - по фазам, не все разом.** Одна фаза => verify-гейт области => коммит (одна
   задача ≈ один коммит, Conventional Commits, `.harness/kit/CONTRIBUTING.md`) => при необходимости новая сессия/`/clear`.
-- **`/speckit-converge` - после `implement`, если фича делалась в несколько сессий или частично вручную.**
-  Доделать остаток обязательно.
+- **Остаток после `implement` доделывается.** Если фича делалась в несколько сессий или частично
+  вручную, его добирает `/speckit-converge`.
 - **Preview - не `after_implement` hook и не условие готовности.** Стенд preview, если он есть,
   поднимается только по прямому запросу человека; контракт шага описан в
   `ah-issue-dev` и здесь не дублируется.
-
-**Следующий шаг конвейера называет агент.** Завершив любую `speckit`-команду, агент заканчивает ответ
-рекомендацией следующей: `specify` => `/speckit-market` => `/speckit-clarify` => `plan` => `/speckit-tasks` (опционально `/speckit-analyze` после) =>
-`/speckit-implement` => verify. Остался несделанный объем - `/speckit-converge`.
 
 ## Два трека без дублирования
 

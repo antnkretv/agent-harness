@@ -76,6 +76,8 @@ def catalog_problems(modules: dict) -> list[str]:
         for where, meta in [(name, spec), *((f"{name}/{extension}", meta) for extension, meta in extensions.items())]:
             if "detect" in meta:
                 problems.append(msg("kit_catalog_detect", where))
+        if spec.get("required") and "off" in spec:
+            problems.append(msg("kit_catalog_required_off", name))
         if not spec.get("required"):
             off = spec.get("off", {})
             problems += text_breaks(f"{name}.off.reason", off.get("reason"), REASON_WORDS)

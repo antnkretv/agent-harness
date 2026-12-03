@@ -1054,20 +1054,18 @@ class Smoke:
         self.expect(msg("smoke_integrity_late_compile"), gate, -1, reason="src/Late.targets")
         self.restore()
 
-    def without_ci(self) -> None:
-        """Проект без CI: поставщик кода выключен с причиной, модули GitHub неприменимы, приемка идет без их гейтов."""
+    def forge_required(self) -> None:
+        """Поставщик кода обязателен: установка без notifications не ставит рассылку, а манифест с выключенным forge
+        apply отклоняет с именем модуля."""
         self.bootstrap()
-        if not self.configure(msg("smoke_no_ci_configure"), SMOKE_ANSWERS[0]):
+        if not self.configure(msg("smoke_forge_configure"), SMOKE_ANSWERS[0]):
             return
+        self.check(msg("smoke_notify_absent"), not (self.repo / ".harness/kit/notify").exists())
+        self.commit("chore: установка комплекта")
         project = self.read_json(PROJECT)
-        project["modules"]["forge"] = {"off": msg("smoke_no_forge_reason")}
-        project["modules"]["runners"] = {"off": kit_msg("off_inapplicable", "forge")}
-        project["modules"]["ci-check"] = {"off": kit_msg("off_inapplicable", "forge")}
+        project["modules"]["forge"] = {"off": msg("smoke_off_reason")}
         self.write_json(PROJECT, project)
-        if self.expect(msg("smoke_no_ci_configure"), self.apply()):
-            self.check(msg("smoke_notify_absent"), not (self.repo / ".harness/kit/notify").exists())
-            self.commit("chore: установка комплекта")
-            self.expect(msg("smoke_no_ci_verify"), self.harness("verify"))
+        self.expect(msg("smoke_forge_required"), self.apply(), -1, reason="modules.forge")
 
     def gitlab_jira(self) -> None:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, ветка и запрос называют задачу ключом Jira."""
@@ -1485,7 +1483,7 @@ class Smoke:
         self.check(msg("smoke_prompt_resume"), resumed.code == 0 and resumed.asked[:1] != []
                    and resumed.asked[0].startswith(question_text("modules.agents")) and self.read(PROJECT) == manifest)
         project = self.read_json(PROJECT)
-        rule = {"id": "prose", "reason": msg("smoke_no_forge_reason"), "replacement": msg("smoke_no_forge_reason")}
+        rule = {"id": "prose", "reason": msg("smoke_off_reason"), "replacement": msg("smoke_off_reason")}
         project["rules"] = {"disabled": [rule]}
         self.write_json(PROJECT, project)
         again = [self.change(), self.change()]
@@ -1645,8 +1643,8 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         script.scripted()
         terminal = Smoke(kit_folder, [], root / "prompt")
         terminal.prompted()
-        offline = Smoke(kit_folder, [], root / "no-ci")
-        offline.without_ci()
+        required = Smoke(kit_folder, [], root / "forge")
+        required.forge_required()
         roles = Smoke(kit_folder, [], root / "roles")
         roles.runner_roles()
         steps = Smoke(kit_folder, adapters, root / "sequence")
@@ -1663,6 +1661,6 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for shape, adapter, absent in (("backend", "dotnet", NODE_FILES), ("frontend", "node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [adapter], root / shape))
             sides[-1].sided(shape, absent)
-        return [problem for each in (scenario, locked, hooked, initialized, bare, staged, script, terminal, offline, roles, steps, packed, hosted, plain, unchecked, *sides) for problem in each.problems]
+        return [problem for each in (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, roles, steps, packed, hosted, plain, unchecked, *sides) for problem in each.problems]
 
 

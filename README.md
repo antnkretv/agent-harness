@@ -8,7 +8,7 @@
 
 - `git`
 - Python 3.11.4+ и `pip`
-- Настроенный `origin` (`git remote get-url origin`)
+- Настроенный `origin` (`git remote get-url origin`) на GitHub или GitLab: без поставщика кода комплект не работает
 
 ## Что поддерживается
 

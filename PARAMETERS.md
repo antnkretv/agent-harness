@@ -27,7 +27,7 @@
 | Стеки | Архитектурные адаптеры .NET и TypeScript/npm. Другой стек подключается собственной командой `check` и точкой входа `entries.architecture` либо причиной в `waivers.architecture`, а его инструменты проект ставит сам ([стек без адаптера](docs/reference/gates.md#стек-без-адаптера)). |
 | Node | Корневой npm workspace, один lock-файл, flat ESLint и исходники TypeScript. Чистый JavaScript, pnpm, yarn и Bun требуют отдельного адаптера или миграции; замены имени команды недостаточно. |
 | .NET | Импортируется журнал диагностик SARIF: гейт `build-diagnostics` требует ноль диагностик сборки, `dotnet-format` - раскладку CSharpier. Анализаторы, арх-тесты и политику сборки проект подключает сам точками входа `analyze` и `architecture`. |
-| Код, задачи и CI | Адаптеры GitHub/GitLab и GitHub Issues/Jira, либо работа без forge. Другой поставщик требует реализации адаптера и CI. |
+| Код, задачи и CI | Адаптеры GitHub/GitLab и GitHub Issues/Jira; поставщик кода обязателен. Другой поставщик требует реализации адаптера и CI. |
 | Агент | Claude Code, Codex и Cursor CLI; установщик Cursor CLI поддерживает Linux/macOS, на native Windows Cursor CLI ставит его собственный установщик. Версии, модели и effort настраиваются. Произвольный CLI или OpenAI-compatible endpoint требует новой интеграции запуска, учетных данных и разбора результата. |
 | Машина | Linux/macOS и native Windows x64. На Windows нужны Git for Windows с Bash, Python 3.11.4+ (Python Launcher или `python` в PATH), Docker Desktop и PowerShell; интерпретатор Python выбирает `.harness/hooks/python.cmd`, скрипты `.sh` идут через Git Bash. |
 
