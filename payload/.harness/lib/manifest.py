@@ -342,7 +342,7 @@ def _print_slots(argv: list[str]) -> int:
 
     parser = argparse.ArgumentParser(prog="manifest.py --secret-slots")
     parser.add_argument("paths", nargs="+", metavar="ПУТЬ[:ЗАПИСЬ]")
-    parser.add_argument("--slots", type=int, default=3, help="число слотов каждого вида в файле CI")
+    parser.add_argument("--slots", type=int, default=3, help=msg("manifest_cli_slots"))
     args = parser.parse_args(argv)
     names, variables = slot_names(args.paths)
     for kind, found in (("secret", names), ("var", variables)):

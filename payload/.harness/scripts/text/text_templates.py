@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Публикуемые тексты из файлов-шаблонов: рендер, справка и гейт реестра.
-
-Шаблон - файл templates/<класс>/<имя>.md, его идентификатор - путь без расширения.
-Переменная - ${Name} с записью в templates/variables.json. Устройство и порядок
-добавления шаблона - {{harness.docs}}/templates.md.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py list
-    ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py show <шаблон>
-    ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render <шаблон> --set Имя=текст --set-file Имя=файл [--change N] [--commit SHA] [--issue задача] [--refs задача] [--session id] [--out файл]
-    ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form <ИМЯ> [--out файл]
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -512,26 +500,26 @@ def command_render(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=msg("templates_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list").set_defaults(run=command_list)
     show = commands.add_parser("show")
     show.add_argument("template")
     show.set_defaults(run=command_show)
-    blank = commands.add_parser("form", help="заготовка формы для переменной с полем form: форма комплекта из templates/forms/ или форма площадки по пути включенного расширения, первой строкой ее sha; требование к переменной и правила языка - в stderr")
+    blank = commands.add_parser("form", help=msg("templates_cli_form"))
     blank.add_argument("name", metavar="ИМЯ")
-    blank.add_argument("--out", help="файл для заготовки; без него она печатается")
+    blank.add_argument("--out", help=msg("templates_cli_form_out"))
     blank.set_defaults(run=command_form)
-    draft = commands.add_parser("render", help="текст агента по шаблону; комментарию и задаче - с маркером данных и меткой автора, описанию PR - с маркером данных")
+    draft = commands.add_parser("render", help=msg("templates_cli_render"))
     draft.add_argument("template")
     draft.add_argument("--set", action="append", default=[], metavar="ИМЯ=ТЕКСТ")
     draft.add_argument("--set-file", action="append", default=[], metavar="ИМЯ=ФАЙЛ")
-    draft.add_argument("--change", type=int, help="номер PR: адрес идет в ${ChangeLink}, у commit/message - трейлером PR")
-    draft.add_argument("--commit", help="коммит: полный SHA идет в ${SHA}")
-    draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА", help="закрывающая связь с задачей в ${ChangeIssues}")
-    draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА", help="ссылочная связь с задачей в ${ChangeIssues}")
-    draft.add_argument("--session", help="сессия агента: ссылка на нее и затраты разработки идут в ${ChangeStats} и в маркер описания PR, с --change их берут из опубликованного описания; модель сессии идет в ${SessionModel}")
-    draft.add_argument("--out", help="файл для текста; без него текст печатается")
+    draft.add_argument("--change", type=int, help=msg("templates_cli_change"))
+    draft.add_argument("--commit", help=msg("templates_cli_commit"))
+    draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_issue"))
+    draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_refs"))
+    draft.add_argument("--session", help=msg("templates_cli_session"))
+    draft.add_argument("--out", help=msg("templates_cli_out"))
     draft.set_defaults(run=command_render)
     args = parser.parse_args()
     try:

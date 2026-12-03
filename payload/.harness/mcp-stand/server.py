@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""MCP-сервер чтения одного стенда.
-
-    python3 server.py --config stand.json                     # streamable HTTP: OAuth владельца и токены CI
-    python3 server.py --config stand.json --transport stdio   # агент на машине экземпляра
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -255,7 +249,7 @@ def http_app(config: dict, stand: Stand):
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=msg("stand_server_cli"))
     parser.add_argument("--config", default=os.environ.get("STAND_CONFIG", "/config/stand.json"))
     parser.add_argument("--transport", choices=("http", "stdio"), default="http")
     args = parser.parse_args(argv)

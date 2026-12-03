@@ -831,28 +831,28 @@ def guard(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Круг ревью: подготовка, проход и страж.")
+    parser = argparse.ArgumentParser(description=msg("round_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
 
-    first = commands.add_parser("prepare", help="состав круга, реестры и результаты ожидания")
-    first.add_argument("--change", required=True, type=int, help="номер запроса на слияние")
-    first.add_argument("--plan", required=True, help="куда записать план круга файлом")
-    first.add_argument("--outputs", action="store_true", help="run_<id> и run_audit выходами задания")
+    first = commands.add_parser("prepare", help=msg("round_cli_prepare"))
+    first.add_argument("--change", required=True, type=int, help=msg("round_cli_change"))
+    first.add_argument("--plan", required=True, help=msg("round_cli_plan_out"))
+    first.add_argument("--outputs", action="store_true", help=msg("round_cli_outputs"))
 
-    single = commands.add_parser("pass", help="один проход: CLI, дерево, данные, сессия, вердикт")
+    single = commands.add_parser("pass", help=msg("round_cli_pass"))
     single.add_argument("id")
-    single.add_argument("--plan", required=True, help="план круга файлом")
+    single.add_argument("--plan", required=True, help=msg("round_cli_plan"))
     single.add_argument("--defer-publish", action="store_true",
-                        help="только сессия: итог рядом с планом, вердикт публикует guard --publish-deferred")
+                        help=msg("round_cli_defer"))
 
-    last = commands.add_parser("guard", help="сверка результатов проходов на голове запроса")
-    last.add_argument("--change", required=True, type=int, help="номер запроса на слияние")
-    last.add_argument("--prepare-job", required=True, help="имя задания подготовки в прогоне")
-    last.add_argument("--plan", required=True, help="план круга файлом")
+    last = commands.add_parser("guard", help=msg("round_cli_guard"))
+    last.add_argument("--change", required=True, type=int, help=msg("round_cli_change"))
+    last.add_argument("--prepare-job", required=True, help=msg("round_cli_prepare_job"))
+    last.add_argument("--plan", required=True, help=msg("round_cli_plan"))
     last.add_argument("--publish-deferred", action="store_true",
-                      help="сначала вердикты отложенных проходов из файлов итога рядом с планом")
-    gave = commands.add_parser("yielded", help="код 0, если круг уступил другому и аудит не нужен")
-    gave.add_argument("--plan", required=True, help="план круга файлом")
+                      help=msg("round_cli_publish_deferred"))
+    gave = commands.add_parser("yielded", help=msg("round_cli_yielded"))
+    gave.add_argument("--plan", required=True, help=msg("round_cli_plan"))
     args = parser.parse_args()
 
     if args.command == "prepare":

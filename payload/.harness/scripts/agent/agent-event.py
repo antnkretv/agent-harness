@@ -1,34 +1,4 @@
 #!/usr/bin/env python3
-"""Событие агента задач: будить ли агента, куда направить событие GitLab, рабочая копия и сессия.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py gate [--agent LOGIN]
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py duplicate
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py account
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py route
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py invalidate --change 12
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py invalidate --source-run 123
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py after-round --change 12
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py workdir <каталог>
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py session --workdir <каталог> --log <файл> --reviewer <публикатор>
-
-Событие прогона дает forge.event(). Агента зовет комментарий или ревью участника проекта, не бота,
-с обращением `@claude`, `@codex` или `@cursor` в начале текста; исполнителя задает модуль ci-agent,
-а не имя в обращении. Конец круга ревью зовет агента, когда круг состоялся - его страж
-не пропущен, - на открытом запросе, который ведет конвейер: запрос открыт учетной записью агента или
-несет метку processes.review.managedLabel.
-
-gate пишет выходы джоба enabled и number; учетную запись агента называет --agent, без него - токен
-агента площадки, без него - токен прогона. duplicate пишет выход duplicate - адрес конвейера, который
-событие прогона подняло раньше (forge.earlier_run), пусто - такого нет. account пишет выход login - учетную запись токена прогона. route - задание harness-event
-GitLab: добавленная метка круга ревью поднимает прогон ревью, обращение к агенту - прогон агента с
-событием, прочее печатает строку. after-round зовет конец круга ревью GitLab. workdir клонирует
-репозиторий токеном площадки без содержимого истории; открытый запрос читается на его head.
-Ответ на note идет без авторской ветки, итог публикует обвязка после текстового гейта. session пишет промпт записи issue-agent из .harness/kit/methodology.json рядом с логом и зовет
-pipeline-run.py run change в рабочей копии; ожидание ревью возобновляется после круга.
-
-Коды возврата: 0 - решено, 1 - отказ площадки, git, манифеста конвейера или сессии.
-"""
-
 from __future__ import annotations
 import os
 import sys
@@ -550,32 +520,32 @@ def stage_spent(workdir: Path, since: float) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser = argparse.ArgumentParser(description=msg("event_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
-    gate = commands.add_parser("gate", help="будить ли агента: выходы enabled и number")
-    gate.add_argument("--agent", default="", metavar="LOGIN", help="учетная запись агента; пусто - токен прогона")
+    gate = commands.add_parser("gate", help=msg("event_cli_gate"))
+    gate.add_argument("--agent", default="", metavar="LOGIN", help=msg("event_cli_agent"))
     gate.set_defaults(handler=command_gate)
-    duplicate = commands.add_parser("duplicate", help="выход duplicate: конвейер, который событие подняло раньше")
+    duplicate = commands.add_parser("duplicate", help=msg("event_cli_duplicate"))
     duplicate.set_defaults(handler=command_duplicate)
-    account_parser = commands.add_parser("account", help="учетная запись токена")
-    account_parser.add_argument("--output", default="login", help="имя выхода CI")
+    account_parser = commands.add_parser("account", help=msg("event_cli_account"))
+    account_parser.add_argument("--output", default="login", help=msg("event_cli_output"))
     account_parser.set_defaults(handler=command_account)
-    commands.add_parser("route", help="задание harness-event GitLab").set_defaults(handler=command_route)
-    invalidate = commands.add_parser("invalidate", help="снять актуальность ревью после изменения входов PR")
+    commands.add_parser("route", help=msg("event_cli_route")).set_defaults(handler=command_route)
+    invalidate = commands.add_parser("invalidate", help=msg("event_cli_invalidate"))
     invalidation_source = invalidate.add_mutually_exclusive_group(required=True)
     invalidation_source.add_argument("--change", type=int)
     invalidation_source.add_argument("--source-run", default="")
     invalidate.set_defaults(handler=command_invalidate)
-    after = commands.add_parser("after-round", help="конец круга ревью GitLab")
+    after = commands.add_parser("after-round", help=msg("event_cli_after_round"))
     after.add_argument("--change", type=int, required=True)
     after.set_defaults(handler=command_after_round)
-    workdir = commands.add_parser("workdir", help="клон репозитория для сессии агента")
+    workdir = commands.add_parser("workdir", help=msg("event_cli_workdir"))
     workdir.add_argument("path")
     workdir.set_defaults(handler=command_workdir)
-    session = commands.add_parser("session", help="промпт и сессия агента в рабочей копии")
-    session.add_argument("--workdir", required=True, help="рабочая копия от workdir")
-    session.add_argument("--log", required=True, help="лог сессии; промпт ложится рядом")
-    session.add_argument("--reviewer", required=True, help="учетная запись защищенного публикатора ревью")
+    session = commands.add_parser("session", help=msg("event_cli_session"))
+    session.add_argument("--workdir", required=True, help=msg("event_cli_session_workdir"))
+    session.add_argument("--log", required=True, help=msg("event_cli_log"))
+    session.add_argument("--reviewer", required=True, help=msg("event_cli_reviewer"))
     session.set_defaults(handler=command_session)
     args = parser.parse_args()
     return args.handler(args)

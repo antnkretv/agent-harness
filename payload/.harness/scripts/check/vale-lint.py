@@ -1,25 +1,4 @@
 #!/usr/bin/env python3
-"""Vale-линт реестров текста с общими исключениями и порогом.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py                 # изменения против базы
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py --all           # все отслеживаемые реестры
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py --docs          # координаты строк живых документов
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py --files a/messages.env b/ru.json
-
-Vale проверяет только реестры текста, который видит пользователь или оператор, по точным шаблонам
-имен: значения `messages.env` и словарей интерфейса `prose/vale.localeDictionaries`, а также классы
-сообщений C# `*LogMessages.cs`, `*ErrorMessages.cs`, `*UserMessages.cs` и `*MetricMessages.cs`, которым
-секция `.vale.ini` проекта назначает представление `View`. Значения реестров гейт подает Vale на stdin
-с расширением `.messages.txt`: это внутренний формат, файлов с таким именем в дереве нет. Раздел
-`.vale.ini` шире этих шаблонов - отказ гейта. Документы Markdown, сообщения коммитов, тексты для
-поставщика кода, комментарии кода и прочие файлы `.txt` и `.md` Vale не читает.
-Координаты строк в живых документах проверяет скрипт без Vale.
-
-По умолчанию проверяется дифф, а дифф, задевший вход гейта, проверяет все реестры: вход - сам
-гейт, глоссарий и поле `inputs` записи `prose` реестра. `--scope` читает пути со stdin и
-печатает `run`, если гейт нужен этим путям, иначе пусто.
-"""
-
 from __future__ import annotations
 import os
 import sys
@@ -421,18 +400,18 @@ def expand(glob: str) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=msg("vale_cli"))
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help="все отслеживаемые реестры текста и живые документы")
-    scope.add_argument("--docs", action="store_true", help="координаты строк всех живых документов: перенос документации под включенный модуль")
-    scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список файлов")
-    parser.add_argument("--base", help="база сравнения для режима изменений")
-    parser.add_argument("--worktree", action="store_true", help="добавить незакоммиченные изменения")
-    parser.add_argument("--glossary", action="store_true", help="собрать правило Vale из колонки проверки глоссария")
+    scope.add_argument("--all", action="store_true", help=msg("vale_cli_all"))
+    scope.add_argument("--docs", action="store_true", help=msg("vale_cli_docs"))
+    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
+    parser.add_argument("--base", help=msg("help_base"))
+    parser.add_argument("--worktree", action="store_true", help=msg("help_worktree"))
+    parser.add_argument("--glossary", action="store_true", help=msg("vale_cli_glossary"))
     parser.add_argument(
         "--scope",
         action="store_true",
-        help="run, если гейт нужен путям из stdin, иначе пусто - для отбора гейта в хуках и конвейере",
+        help=msg("vale_cli_scope"),
     )
     args = parser.parse_args()
 

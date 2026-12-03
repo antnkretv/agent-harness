@@ -365,27 +365,27 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Трекер задач для shell, установщика, агентов и CI.")
+    parser = argparse.ArgumentParser(description=msg("tracker_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("probe-branch", help="ветка задачи по конвенции веток для пробы гейта; пусто - трекера нет")
-    branch = commands.add_parser("branch-issue", help="ключ задачи, которую называет ветка; пусто - ветка не задачи")
+    commands.add_parser("probe-branch", help=msg("tracker_cli_probe_branch"))
+    branch = commands.add_parser("branch-issue", help=msg("tracker_cli_branch_issue"))
     branch.add_argument("branch")
-    commands.add_parser("issue", help="задача объектом JSON").add_argument("key")
-    commands.add_parser("notes", help="комментарии задачи списком JSON, от раннего к позднему").add_argument("key")
-    commands.add_parser("find", help="открытые задачи с меткой списком JSON").add_argument("--label", required=True)
-    commands.add_parser("login", help="учетная запись токена трекера в форме автора комментария")
-    commands.add_parser("assign", help="назначить задачу учетной записи токена трекера").add_argument("key")
-    merged = commands.add_parser("close-merged", help="закрыть задачи по закрывающим ссылкам запросов, которые push влил в базовую ветку")
-    merged.add_argument("--sha", required=True, help="коммит базовой ветки после push")
-    merged.add_argument("--before", default="", help="голова ветки до push: разбираются коммиты первого родителя после нее")
-    for write in (commands.add_parser("comment", help="комментарий к задаче"),
-                  commands.add_parser("update", help="тело задачи взамен прежнего")):
+    commands.add_parser("issue", help=msg("tracker_cli_issue")).add_argument("key")
+    commands.add_parser("notes", help=msg("tracker_cli_notes")).add_argument("key")
+    commands.add_parser("find", help=msg("tracker_cli_find")).add_argument("--label", required=True)
+    commands.add_parser("login", help=msg("tracker_cli_login"))
+    commands.add_parser("assign", help=msg("tracker_cli_assign")).add_argument("key")
+    merged = commands.add_parser("close-merged", help=msg("tracker_cli_close_merged"))
+    merged.add_argument("--sha", required=True, help=msg("tracker_cli_sha"))
+    merged.add_argument("--before", default="", help=msg("tracker_cli_before"))
+    for write in (commands.add_parser("comment", help=msg("tracker_cli_comment")),
+                  commands.add_parser("update", help=msg("tracker_cli_update"))):
         write.add_argument("key")
-        write.add_argument("--body-file", required=True, help="файл с текстом в UTF-8")
-    create = commands.add_parser("create", help="новая задача; печатает ее ключ и адрес")
+        write.add_argument("--body-file", required=True, help=msg("tracker_cli_body_file"))
+    create = commands.add_parser("create", help=msg("tracker_cli_create"))
     create.add_argument("--title", required=True)
-    create.add_argument("--body-file", required=True, help="файл с текстом в UTF-8")
-    create.add_argument("--label", action="append", default=[], help="метка задачи; можно несколько")
+    create.add_argument("--body-file", required=True, help=msg("tracker_cli_body_file"))
+    create.add_argument("--label", action="append", default=[], help=msg("tracker_cli_label"))
     args = parser.parse_args()
     adapter = active()
     if args.command in ("issue", "notes", "find", "comment", "update", "create", "login", "assign", "close-merged"):

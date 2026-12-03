@@ -42,36 +42,35 @@ def resolved_context(items: list, authors: list[str]) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Треды ревью на запросе слияния: показать, ответить, закрыть.")
+    parser = argparse.ArgumentParser(description=msg("threads_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
 
-    listing = commands.add_parser("list", help="треды запроса, по умолчанию только незакрытые")
+    listing = commands.add_parser("list", help=msg("threads_cli_list"))
     listing.add_argument("pr", type=int)
-    listing.add_argument("--all", action="store_true", help="вместе с закрытыми")
-    listing.add_argument("--json", action="store_true", help="вывод для разбора программой")
+    listing.add_argument("--all", action="store_true", help=msg("threads_cli_all"))
+    listing.add_argument("--json", action="store_true", help=msg("threads_cli_json"))
     listing.add_argument(
         "--resolved-context",
         action="store_true",
-        help="закрытые находки одной строкой для контекста повторного ревью",
+        help=msg("threads_cli_resolved"),
     )
     listing.add_argument(
         "--author",
         action="append",
         default=[],
         metavar="LOGIN",
-        help="чьи находки идут в контекст; логин приложения с суффиксом [bot]; "
-             "повторяемый, обязателен с --resolved-context",
+        help=msg("threads_cli_author"),
     )
 
-    answer = commands.add_parser("reply", help="ответ в тред; с --resolve сразу закрывает его")
+    answer = commands.add_parser("reply", help=msg("threads_cli_reply"))
     answer.add_argument("thread")
     text = answer.add_mutually_exclusive_group(required=True)
     text.add_argument("--body")
     text.add_argument("--body-file", dest="body", type=lambda path: Path(path).read_text(encoding="utf-8"),
-                      help="файл с текстом ответа: текст не проходит через командную строку")
+                      help=msg("threads_cli_body_file"))
     answer.add_argument("--resolve", action="store_true")
 
-    closing = commands.add_parser("resolve", help="закрыть тред")
+    closing = commands.add_parser("resolve", help=msg("threads_cli_resolve"))
     closing.add_argument("threads", nargs="+")
 
     args = parser.parse_args()

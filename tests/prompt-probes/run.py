@@ -466,17 +466,17 @@ def review_model(tree: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Пробы промптов и шаблонов поставки: до и после")
-    parser.add_argument("--before", default="origin/develop", help="коммит с прежними промптами")
-    parser.add_argument("--after", default="HEAD", help="коммит с новыми промптами")
-    parser.add_argument("--probe", action="append", choices=sorted(PROBES), help="только эта проба, повторяемый")
-    parser.add_argument("--reps", type=positive(int, msg("probe_whole_number")), help="повторов каждой пробы вместо принятых по умолчанию")
+    parser = argparse.ArgumentParser(description=msg("probe_cli"))
+    parser.add_argument("--before", default="origin/develop", help=msg("probe_cli_before"))
+    parser.add_argument("--after", default="HEAD", help=msg("probe_cli_after"))
+    parser.add_argument("--probe", action="append", choices=sorted(PROBES), help=msg("probe_cli_probe"))
+    parser.add_argument("--reps", type=positive(int, msg("probe_whole_number")), help=msg("probe_cli_reps"))
     parser.add_argument("--workers", type=positive(int, msg("probe_whole_number")), default=4)
     parser.add_argument("--budget-usd", type=positive(float, msg("probe_number")), default=60.0)
     parser.add_argument("--effort", default="high")
     parser.add_argument("--out", default=os.path.join(KIT, "dist", "prompt-probes"))
-    parser.add_argument("--self-test", action="store_true", help="проверить оценки и фикстуру без вызова модели")
-    parser.add_argument("--score", help="оценить готовое описание PR пробой change-text без вызова модели")
+    parser.add_argument("--self-test", action="store_true", help=msg("probe_cli_self_test"))
+    parser.add_argument("--score", help=msg("probe_cli_score"))
     args = parser.parse_args()
     scratch = tempfile.mkdtemp(prefix="prompt-probes-")
     try:

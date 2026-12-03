@@ -14,14 +14,19 @@ import script_paths  # noqa: E402,F401
 def main() -> int:
     import manifest
 
-    parser = argparse.ArgumentParser(description="Allocate, verify and retire task worktrees before authoring sessions.")
+    rooted = argparse.ArgumentParser(add_help=False)
+    rooted.add_argument("--root", default=manifest.root())
+    root = Path(rooted.parse_known_args()[0].root).resolve()
+    manifest.set_root(str(root))
+    from ci_common import BASE_BRANCH, msg
+
+    parser = argparse.ArgumentParser(description=msg("worktree_cli"), parents=[rooted])
     parser.add_argument("command", choices=("start", "check", "ci", "cleanup", "await-merge", "refs", "relocate",
                                                 "handoff"))
-    parser.add_argument("--root", default=manifest.root())
     parser.add_argument("--issue", default="")
-    parser.add_argument("--key", default="", help="branch slug")
-    parser.add_argument("--type", default="", help="Conventional Commits type of the future PR title")
-    parser.add_argument("--branch", default="", help="existing registered branch for relocate")
+    parser.add_argument("--key", default="", help=msg("help_task_key"))
+    parser.add_argument("--type", default="", help=msg("help_task_type"))
+    parser.add_argument("--branch", default="", help=msg("worktree_cli_branch"))
     parser.add_argument("--base", default="")
     parser.add_argument("--change", type=int, default=0)
     parser.add_argument("--message", default="")
@@ -31,9 +36,6 @@ def main() -> int:
     parser.add_argument("--session", default="")
     parser.add_argument("--detach", action="store_true")
     args = parser.parse_args()
-    root = Path(args.root).resolve()
-    manifest.set_root(str(root))
-    from ci_common import BASE_BRANCH, msg
     from pipeline_state import Blocked
     from authorship import session_agent
     from task_workspace import Workspace, canonical, check_ci, check_local, git, zero

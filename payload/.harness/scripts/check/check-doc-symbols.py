@@ -1,33 +1,4 @@
 #!/usr/bin/env python3
-"""Имена из документов области существуют в коде.
-
-Документ фичи называет классы, компоненты и константы обратными кавычками:
-`OrderPricingPolicy`, `MAX_RETRY_COUNT`, `GROUP_CONFIG`. Код
-переименовывают, документ остается прежним, и читатель ищет то, чего нет.
-Расхождение это перечислимое: множество документов области конечно, а
-существование имени проверяется поиском по дереву. Значит его держит гейт, а
-не проход ревью - тот находил такие строки по одной за круг и не сходился.
-
-Охват узкий намеренно: префиксы `docs.liveDocPrefixes` манифеста (по умолчанию
-`docs/features/`) и `docs/` приложений манифеста, кроме документов, которые
-ставит комплект, - документы, которые описывают действующий код. Спеки и ADR не проверяются: спека
-описывает замысел, чей код может быть еще не написан, а ADR это решение с датой.
-
-Правило существования мягкое: имя обязано встретиться подстрокой хоть в одном
-отслеживаемом файле не-документе. Так `AGENT_RUNS_ON` находится внутри
-`vars.AGENT_RUNS_ON`, а имя, живущее только во внешнем пакете, считается отсутствующим.
-
-Источником имен идет рукописный код. Проза (`.md`, `.txt`) и сгенерированное
-исключены: старое имя живет в миграции EF вечно и прикрыло бы переименование
-сущности. У сгенерированного зачитывается имя файла - имя миграции живет в нем.
-
-Прогон идет по всему охвату: диффового режима у гейта нет - имя пропадает из
-кода правкой кода, а не правкой документа, и обход дерева стоит секунды.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-doc-symbols.py --all
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-doc-symbols.py --files docs/features/<фича>/README.md
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -101,12 +72,10 @@ def inside_longer(paths: list[str], unknown: set[str]) -> set[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=msg("symbols_cli"))
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help="все документы охвата")
-    scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список документов")
+    scope.add_argument("--all", action="store_true", help=msg("symbols_cli_all"))
+    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("symbols_cli_files"))
     args = parser.parse_args()
 
     files = tracked()

@@ -1,22 +1,4 @@
 #!/usr/bin/env python3
-"""Валит сборку .NET, после которой в журнале компилятора осталась хоть одна
-диагностика: ошибка, предупреждение или сообщение уровня info.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-build-diagnostics.py --configuration <Debug|Release> [--project <csproj>]
-
-Журналы SARIF пишет компилятор по ErrorLog из .harness/dotnet/Harness.Build.targets.
-Сообщения info консоль dotnet build не печатает вовсе, а Visual Studio
-показывает их в Error List, поэтому считать их можно только по журналу.
-
-Журнал проекта переписывает каждая его компиляция, поэтому он отвечает
-последней сборке проекта в этой конфигурации - и той, что шла из Visual Studio.
---project сужает отбор до ProjectReference-замыкания проекта, который собрала
-проверка: журнал проекта вне графа остался от сборки другой ветки или от
-удаленного проекта, и его находка к отправляемому дереву не относится.
-Журналов обязано быть больше нуля: иначе сборка их не пишет, и гейт молча
-проходил бы на пустом месте.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -142,9 +124,9 @@ def diagnostics(path: str) -> list[tuple[str, int, int, str, str, str, str]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--configuration", required=True, help="конфигурация сборки: Debug или Release")
-    parser.add_argument("--project", help="корневой проект сборки; без него - все журналы решения")
+    parser = argparse.ArgumentParser(description=msg("diagnostics_cli"))
+    parser.add_argument("--configuration", required=True, help=msg("diagnostics_cli_configuration"))
+    parser.add_argument("--project", help=msg("diagnostics_cli_project"))
     args = parser.parse_args()
 
     paths = logs(args.configuration, args.project)

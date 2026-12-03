@@ -1,35 +1,4 @@
 #!/usr/bin/env python3
-"""Записи реестра требований, чье свидетельство лежит в диффе.
-
-Реестр `docs/platform/requirements/registry.md` объявлен живым: PR,
-меняющий поведение, правит соответствующие записи. Проход требований находит
-такой пропуск по одной записи за круг, хотя PR правит ровно те файлы, которыми
-записи доказаны.
-
-Связь перечислима: колонка "Свидетельство" называет пути, а диф называет
-измененные файлы. Значит ее держит гейт, а не проход.
-
-Разбор идет по всей строке записи, а не по одной колонке: путь, названный в
-тексте требования или в примечании, - такой же повод открыть запись. Гейт
-отчитывается, поэтому лишний повод дешевле пропущенного.
-
-Гейт не блокирует и не судит: файл в свидетельстве - повод открыть запись, а не
-доказательство, что она разошлась. Правка комментария и рефакторинг без смены
-поведения запись не трогают. Удаление и переименование - трогают всегда: путь в
-колонке свидетельства после них оборван. Решение остается за автором, и
-разбирается оно стадией finding-audit скилла ah-issue-dev.
-
-Пути свидетельства пишутся от разных корней - от корня репозитория, решения или
-приложения, - поэтому путь резолвится суффиксом по
-отслеживаемому дереву, а не склейкой с фиксированным префиксом. Каталога в
-токене может не быть вовсе: половина записей называет свидетельство одним именем
-файла. Имя, которому в дереве отвечает больше одного файла, пропускается:
-назвать запись по нему нельзя, и гейт называет такие записи отдельно.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-requirements-registry.py --base origin/develop
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-requirements-registry.py --changed src/App/X.cs
-"""
-
 from __future__ import annotations
 import os
 import sys
@@ -165,11 +134,9 @@ def gone(base: str, explicit: list[str] | None) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    parser.add_argument("--base", default=BASE_BRANCH, help="база сравнения диффа")
-    parser.add_argument("--changed", nargs="+", metavar="PATH", help="явный список файлов")
+    parser = argparse.ArgumentParser(description=msg("requirements_cli"))
+    parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
+    parser.add_argument("--changed", nargs="+", metavar="PATH", help=msg("help_files"))
     args = parser.parse_args()
 
     if not os.path.exists(os.path.join(ROOT, REGISTRY)):

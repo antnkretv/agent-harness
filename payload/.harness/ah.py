@@ -1,16 +1,3 @@
-"""Загрузчик agent-harness: ставит в кеш архив версии из .harness/project/lock.json и передает команду утилите ah.
-
-    python3 .harness/ah.py install [--archive <архив>]   # Windows: py -3 .harness/ah.py install
-    python3 .harness/ah.py upgrade [--version <версия> | --new-archive <архив>]  # новая версия в текущей ветке
-    python3 .harness/ah.py change                         # смена настроек в терминале: вопросы с прежними ответами, затем apply
-    python3 .harness/ah.py apply                          # правка манифеста: слой и ответы по манифесту, без вопросов
-    python3 .harness/ah.py doctor                         # зависимости комплекта против машины
-
-Комплект версии лежит в кеше <имя>-<версия>/kit. Его нет - загрузчик скачивает архив выпуска kit.version
-из kit.repository или берет архив флагом --archive и сверяет файлы с kit.tree. Сборку под манифест и
-ссылку .harness/kit ставит install. Хуки агентов вызывают .harness/hooks/dispatch.py.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -42,6 +29,7 @@ MSG_old_python='ah: Python %s не распаковывает архив без�
 MSG_junction='ah: ссылка %s на версию в кеше не создана: %s'
 MSG_link_busy='ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
 MSG_failed='ah: %s'
+MSG_help='Загрузчик agent-harness. Команды: install, upgrade, change, apply, doctor; справка команды - python3 .harness/ah.py <команда> --help'
 
 
 def msg(key: str, *args: object) -> str:
@@ -237,7 +225,7 @@ def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProce
 
 def main(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
-        print(__doc__)
+        print(msg("help"))
         return 0
     archive = None
     if "--archive" in args and args[0] not in OWN_ARCHIVE:

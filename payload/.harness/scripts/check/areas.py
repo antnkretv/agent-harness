@@ -1,20 +1,4 @@
 #!/usr/bin/env python3
-"""Диспетчер областей: путь => область, по карте .harness/project/area-map.json.
-
-Читает список измененных путей (по одному на строку, из stdin или --file) и
-печатает `<область>=true|false` для каждой области карты: строки вида
-`ключ=значение` шаг CI отдает в свои выходы как есть.
-
-Правило сопоставления - из контракта area-map.md: путь принадлежит области,
-чей ПРЕФИКС он продолжает; выигрывает самый длинный совпавший префикс, а не
-первый по порядку, а равный у нескольких областей - общий каталог приложений -
-поднимает их все. Масок по расширению в карте нет: маска перехватывает файлы
-чужих областей и делает разбор зависимым от порядка строк.
-
-    git diff --name-only origin/develop...HEAD | ./.harness/hooks/python.cmd .harness/kit/scripts/check/areas.py
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/areas.py --file changed.txt --explain
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -94,9 +78,9 @@ def resolve(changed: list[str], carte: dict) -> tuple[set[str], list[str]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--file", help="файл со списком путей; по умолчанию stdin")
-    parser.add_argument("--explain", action="store_true", help="печатать разбор каждого пути в stderr")
+    parser = argparse.ArgumentParser(description=msg("areas_cli"))
+    parser.add_argument("--file", help=msg("areas_cli_file"))
+    parser.add_argument("--explain", action="store_true", help=msg("areas_cli_explain"))
     args = parser.parse_args()
 
     source = open(args.file, encoding="utf-8") if args.file else sys.stdin

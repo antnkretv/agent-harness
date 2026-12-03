@@ -136,6 +136,28 @@ def js_surface(files: dict[str, str]) -> list[Violation]:
 PY_PRINTERS = {"print", "exit", "error", "fail", "die", "warn", "warning", "say", "log", "write"}
 PY_DECLARATION_KWARGS = {"help", "description", "epilog", "metavar", "prog", "usage"}
 PY_REGEX = {"compile", "search", "match", "fullmatch", "sub", "subn", "findall", "finditer", "split"}
+PY_HELP_KWARGS = {"help", "epilog"}
+PY_DESCRIBED = {"ArgumentParser", "add_parser", "add_argument_group", "add_subparsers"}
+HELP_FORMAT = re.compile(r"%\([^)]*\)[a-z]")
+
+
+def cli_help(name: str, keyword: ast.keyword) -> bool:
+    if not (keyword.arg in PY_HELP_KWARGS or keyword.arg == "description" and name in PY_DESCRIBED):
+        return False
+    if any(isinstance(node, ast.Name) and node.id == "__doc__" for node in ast.walk(keyword.value)):
+        return True
+    return bool(re.search(r"[^\W\d_]", HELP_FORMAT.sub("", py_literal(keyword.value))))
+
+
+def help_literals(path: str, text: str, tree: ast.AST) -> list[Violation]:
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            name = getattr(node.func, "id", getattr(node.func, "attr", ""))
+            found += [Violation(path, kw.value.lineno, msg("textreg_rule_cli_help", kw.arg),
+                                (ast.get_source_segment(text, kw.value) or "").split("\n")[0][:80])
+                      for kw in node.keywords if cli_help(name, kw)]
+    return found
 
 
 def py_literal(node: ast.AST) -> str:
@@ -187,7 +209,7 @@ def python_file(path: str, text: str) -> list[Violation]:
                 isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) in PY_PRINTERS
                 for n in ast.walk(node)):
             printers.add(node.name)
-    found = []
+    found = help_literals(path, text, tree)
 
     def check(node: ast.AST, rule: str):
         text_part = py_literal(node)

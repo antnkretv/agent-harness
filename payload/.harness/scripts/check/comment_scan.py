@@ -1,12 +1,3 @@
-"""Слой комментариев: история - в git, трассировка - в спеке, длинный разбор - в runbook.
-
-Стандарт - .agents/rules/code-comments.md.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py                  # изменения против базы
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py --all            # все отслеживаемое дерево
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py --files a.sh b.cs
-"""
-
 from __future__ import annotations
 import argparse
 import functools
@@ -349,14 +340,12 @@ def density(text: str, marked: set[int], counted: int) -> list[tuple[int, str, s
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=msg("comments_cli"))
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help="все отслеживаемые файлы под стандартом")
-    scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список файлов")
-    parser.add_argument("--base", help="база сравнения для режима изменений")
-    parser.add_argument("--worktree", action="store_true", help="добавить незакоммиченные изменения")
+    scope.add_argument("--all", action="store_true", help=msg("comments_cli_all"))
+    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
+    parser.add_argument("--base", help=msg("help_base"))
+    parser.add_argument("--worktree", action="store_true", help=msg("help_worktree"))
     args = parser.parse_args()
 
     if not RULES:
