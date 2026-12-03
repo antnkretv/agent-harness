@@ -138,15 +138,16 @@ PY_DECLARATION_KWARGS = {"help", "description", "epilog", "metavar", "prog", "us
 PY_REGEX = {"compile", "search", "match", "fullmatch", "sub", "subn", "findall", "finditer", "split"}
 PY_HELP_KWARGS = {"help", "epilog"}
 PY_DESCRIBED = {"ArgumentParser", "add_parser", "add_argument_group", "add_subparsers"}
+PY_HELP_POSITIONS = {"ArgumentParser": {2: "description", 3: "epilog"}, "add_argument_group": {1: "description"}}
 HELP_FORMAT = re.compile(r"%\([^)]*\)[a-z]")
 
 
-def cli_help(name: str, keyword: ast.keyword) -> bool:
-    if not (keyword.arg in PY_HELP_KWARGS or keyword.arg == "description" and name in PY_DESCRIBED):
+def cli_help(name: str, arg: str | None, value: ast.AST) -> bool:
+    if not (arg in PY_HELP_KWARGS or arg == "description" and name in PY_DESCRIBED):
         return False
-    if any(isinstance(node, ast.Name) and node.id == "__doc__" for node in ast.walk(keyword.value)):
+    if any(isinstance(node, ast.Name) and node.id == "__doc__" for node in ast.walk(value)):
         return True
-    return bool(re.search(r"[^\W\d_]", HELP_FORMAT.sub("", py_literal(keyword.value))))
+    return bool(re.search(r"[^\W\d_]", HELP_FORMAT.sub("", py_literal(value))))
 
 
 def help_literals(path: str, text: str, tree: ast.AST) -> list[Violation]:
@@ -154,9 +155,12 @@ def help_literals(path: str, text: str, tree: ast.AST) -> list[Violation]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             name = getattr(node.func, "id", getattr(node.func, "attr", ""))
-            found += [Violation(path, kw.value.lineno, msg("textreg_rule_cli_help", kw.arg),
-                                (ast.get_source_segment(text, kw.value) or "").split("\n")[0][:80])
-                      for kw in node.keywords if cli_help(name, kw)]
+            positions = PY_HELP_POSITIONS.get(name, {})
+            arguments = [(kw.arg, kw.value) for kw in node.keywords]
+            arguments += [(positions[at], value) for at, value in enumerate(node.args) if at in positions]
+            found += [Violation(path, value.lineno, msg("textreg_rule_cli_help", arg),
+                                (ast.get_source_segment(text, value) or "").split("\n")[0][:80])
+                      for arg, value in arguments if cli_help(name, arg, value)]
     return found
 
 
