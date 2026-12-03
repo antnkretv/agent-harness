@@ -15,7 +15,7 @@
 
 - **Попутная находка:** ошибку, недоделку или огрех вне постановки, свою или чужую, чини в текущем PR
   при любом объеме, если человек не попросил ее отложить. Отдельную задачу заводи только по просьбе
-  человека: [`CONTRIBUTING.md` §10](payload/.harness/CONTRIBUTING.md#10-находки-по-пути).
+  человека: [`scope-findings.md`](payload/.agents/rules/scope-findings.md).
 - Ветки, коммиты, PR и способ мержа - [`payload/.harness/CONTRIBUTING.md`](payload/.harness/CONTRIBUTING.md);
   выпуск комплекта - раздел "Выпуск" [MAINTAINING.md](MAINTAINING.md#выпуск).
 - Issue, PR, коммиты, комментарии и ответы агента - по [стандарту текста](payload/.agents/rules/text.md).
