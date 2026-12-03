@@ -197,6 +197,10 @@ def methodology(path: str = ""):
     return node
 
 
+def skills() -> dict[str, dict]:
+    return {name: entry for name, entry in methodology("entries").items() if entry.get("kind") == "skill"}
+
+
 def catalog_module(name: str) -> dict:
     return (_data(CATALOG).get("modules") or {}).get(name) or {}
 
