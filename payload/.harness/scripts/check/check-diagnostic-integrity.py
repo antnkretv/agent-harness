@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Проверяет отключение диагностики и показывает изменения исполняемой политики."""
-
 from __future__ import annotations
 
 import argparse
@@ -139,7 +137,7 @@ def severities(text: str) -> dict[tuple[str, str], str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=msg("integrity_cli"))
     parser.add_argument("--base", default=BASE_BRANCH)
     args = parser.parse_args()
     run_strict("git", "rev-parse", "--verify", args.base, unread=msg("gate_tree_unread"))
