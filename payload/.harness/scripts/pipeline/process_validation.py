@@ -64,7 +64,8 @@ OPEN_TOOLS = re.compile(r"Bash\(|mcp__")
 
 KEEP_ON_COMMIT = re.compile(r"^[ \t]+on_new_commit:[ \t]*none\b", re.M)
 
-EFFORTS = {level for spec in KINDS.values() for level in spec["efforts"]}
+PROVIDER_FIELDS = ("binary", "model", "efforts", "commonPrompt")
+EFFORTS = {level for spec in KINDS.values() for level in spec.get("efforts", {})}
 
 FIELD_REFERENCE = re.compile(r"\b(?:processes|pipelines|policies|review|tokens|runners|rules)(?:\.[A-Za-z0-9_*~-]+|\[[A-Za-z0-9_*~-]*\])+")
 
@@ -529,7 +530,7 @@ def check_contract(problems: list[str]) -> None:
 def check_references(methodology: dict, problems: list[str]) -> None:
     known = methodology["runners"]
     for name, runner in known.items():
-        if runner["effort"] not in EFFORTS:
+        if "effort" in runner and runner["effort"] not in EFFORTS:
             problems.append(msg("pipeline_runner_effort", name, runner["effort"], ", ".join(sorted(EFFORTS))))
     declared = methodology["processes"]
     referenced = [("runner", methodology["runner"]), ("auditRunner", methodology["auditRunner"])]
@@ -539,6 +540,11 @@ def check_references(methodology: dict, problems: list[str]) -> None:
     for where, name in referenced:
         if name not in known:
             problems.append(msg("pipeline_contract_runner", where, "runner", name))
+        elif "effort" not in known[name]:
+            problems.append(msg("pipeline_runner_no_effort", where, name))
+    if methodology["review"]["fallback"]["runner"] not in known:
+        problems.append(msg("pipeline_contract_runner", "review.fallback.runner", "runner",
+                            methodology["review"]["fallback"]["runner"]))
     rules = {rule["id"]: rule for rule in methodology["rules"]}
     for name, process in declared.items():
         for step in process["steps"]:
@@ -999,12 +1005,13 @@ def diverged(problems: list[str]) -> int:
 
 def check_prompts(problems: list[str]) -> None:
     for kind, spec in KINDS.items():
-        if spec.get("commonPrompt"):
+        missing = [field for field in PROVIDER_FIELDS if field not in spec]
+        if missing:
+            problems.append(msg("pipeline_provider_unset", kind, kind, ", ".join(missing)))
+        else:
             check_target(spec["commonPrompt"], msg("pipeline_where_agent_prompt", kind), problems)
     for item in agent_prompts():
         check_target(item["prompt"], msg("pipeline_where_agent_prompt", item["id"]), problems)
-        if "commonPrompt" in item:
-            check_target(item["commonPrompt"], msg("pipeline_where_agent_prompt", item["id"]), problems)
         for key in ("allow", "deny"):
             if not tools(item["id"])[key]:
                 problems.append(msg("pipeline_agent_tools_unset", item["id"], key))

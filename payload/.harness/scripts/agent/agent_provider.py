@@ -10,6 +10,7 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from ci_common import REVIEW_SCHEMA, ROOT, annotation, forge, linked, msg
+from manifest import catalog_module
 from executables import command as executable_command
 from agent_models import Session, SessionError
 from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_denies
@@ -19,27 +20,34 @@ SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
 CODEX_UNATTENDED = ("exec", "--json", "--sandbox", "danger-full-access", "--config", 'approval_policy="never"')
 
-KINDS = {
-    "claude-code": {"binary": "claude", "denies": (), "model": "claude-opus-5-5",
-                    "efforts": {"medium": "medium", "high": "high", "max": "max"},
+CLI = {
+    "claude-code": {"denies": (),
                     "delegate": {"start": ("-p", "--session-id", "{id}"), "resume": ("-p", "--resume", "{id}"),
                                  "mode": "--permission-mode"}},
-    "codex": {"binary": "codex", "denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
-              "model": "gpt-6.1-sol", "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
-              "commonPrompt": ".harness/kit/prompts/agent/unattended-codex.md",
+    "codex": {"denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
               "delegate": {"start": CODEX_UNATTENDED, "resume": (*CODEX_UNATTENDED, "resume", "{id}"), "learn": "thread_id"}},
-    "cursor": {"binary": "cursor-agent", "denies": (), "model": "grok-4.7", "efforts": {},
+    "cursor": {"denies": (),
                "delegate": {"create": ("create-chat",), "start": ("-p", "--force", "--trust", "--resume", "{id}"),
                             "resume": ("-p", "--force", "--trust", "--resume", "{id}")}},
 }
 
-BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}
 
-CREDENTIALS = {
-    "claude-code": ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"),
-    "codex": ("CODEX_API_KEY",),
-    "cursor": ("CURSOR_API_KEY",),
-}
+def extension(module: str, kind: str) -> dict:
+    return (catalog_module(module).get("extensions") or {}).get(kind) or {}
+
+
+def credentials(kind: str) -> tuple[str, ...]:
+    spec = extension("ci-agent", kind)
+    chosen = [name for setting in (spec.get("settings") or {}).values()
+              for names in (setting.get("secrets") or {}).values() for name in names]
+    return tuple(dict.fromkeys([*spec.get("secrets", []), *chosen, *spec.get("credentials", [])]))
+
+
+KINDS = {kind: {**extension("agents", kind).get("provider", {}), **spec} for kind, spec in CLI.items()}
+
+BINARIES = {kind: spec.get("binary", "") for kind, spec in KINDS.items()}
+
+CREDENTIALS = {kind: credentials(kind) for kind in KINDS}
 
 
 def session_link() -> str:

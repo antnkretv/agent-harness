@@ -44,7 +44,7 @@ def emit_provider(name: str) -> int:
 def emit_prompt(name: str) -> int:
     entry = next((item for item in agent_prompts() if item["id"] == name), None)
     if entry is not None:
-        text = agent_text(entry)
+        text = agent_text(entry, selected_runner(name))
     elif name in phrases():
         text = phrase(name)
     else:

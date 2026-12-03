@@ -17,7 +17,7 @@
   Новый промпт клади в каталог своей роли. Файл действует, только если его объявили
   `runners`, раздел `review`, раздел `session`, поле `doc` или `prompts` шага процесса манифеста методологии
   `.harness/kit/methodology.json` либо
-  `KINDS` в `agent_provider.py`; по каталогу конвейер файлы не подхватывает.
+  `provider.commonPrompt` расширения модуля `agents` каталога `modules.json`; по каталогу конвейер файлы не подхватывает.
   Каркасы, которые код дописывает к промпту, лежат там же и собираются `text_templates.prompt`:
   задание стадии `stage/execute.md`, `stage/audit.md` и `stage/process-audit.md`, контракт ответа
   `review/output.md` и `stage/audit-output.md`, ответ на событие `agent/event-reply.md` и `agent/event-reply-retry.md`,
@@ -29,8 +29,8 @@
 - **Фразы:** разделы `## <id>` файла `.harness/kit/prompts/review/phrases.md` - короткие фразы, которые конвейер подставляет
   в промпт и файлы данных, например на месте отсутствующего каталога входов.
 - `.harness/kit/scripts/review/review.schema.json` - схема ответа прохода и аудита.
-- **Модель, усилие:** `KINDS` в `.harness/kit/scripts/agent/agent_provider.py` - модель и общий промпт
-  (`commonPrompt`) провайдера, `runners.<исполнитель>.effort` манифеста методологии - усилие исполнителя,
+- **Модель, усилие:** `provider` расширения модуля `agents` каталога `modules.json` - модель, перевод усилия и
+  общий промпт (`commonPrompt`) провайдера, `runners.<исполнитель>.effort` манифеста методологии - усилие исполнителя,
   `runners.<исполнитель>.tools` - его инструменты; настройка `tools` модуля `issue-agent` или `alert-triage`
   манифеста проекта дополняет инструменты агента задач и разбора алертов.
 
@@ -40,7 +40,7 @@
 | --- | --- | --- | --- |
 | Проход ревью в CI | `review/common.md`, промпт прохода `review/<проход>.md`, контракт ответа, схема | `${ReviewType}`, `${ReviewBase}`, `${ChangeLink}`, `${ReviewInput}`, `${ReviewDecided}`, `${ReviewBodyChars}` | JSON по схеме: исполнитель получает схему через CLI, разбирает `agent_results.py` с пределом тела `review.limits.bodyChars` и проверкой языка, публикует `review_verdict.py` |
 | Локальный круг ревью | То же, затем `review/local.md` и список входов | плюс `${LocalReason}`, `${LocalBaseRef}`, `${LocalContext}`, `${LocalContextMissing}`, `${LocalInputs}` из `review/local-inputs.md` | JSON или текст с последней строкой `VERDICT:`, `review_local.py` |
-| Агент задач и разбора алертов | Свой промпт (`agent/issue.md`, `agent/alert-triage.md`), затем общий промпт провайдера: `agent/unattended-codex.md` у Codex из `KINDS`, `agent/unattended.md` из `prompts.agents` у остальных | Данные события (`${EventKind}`, `${EventTarget}`, `${EventRef}`, `${EventNumber}`) или номер issue алерта (`${ISSUE}` из окружения), `${BashPrefixes}`, метки круга ревью `${ReviewLabel}` и `${ManagedLabel}`, переменные окружения | Без машинного формата; маркеры результата разбора алерта читает скрипт разбора |
+| Агент задач и разбора алертов | Свой промпт (`agent/issue.md`, `agent/alert-triage.md`), затем общий промпт провайдера `provider.commonPrompt` расширения `agents/<провайдер>`: `agent/unattended-codex.md` у Codex, `agent/unattended.md` у остальных | Данные события (`${EventKind}`, `${EventTarget}`, `${EventRef}`, `${EventNumber}`) или номер issue алерта (`${ISSUE}` из окружения), `${BashPrefixes}`, метки круга ревью `${ReviewLabel}` и `${ManagedLabel}`, переменные окружения | Без машинного формата; маркеры результата разбора алерта читает скрипт разбора |
 | Исполнитель стадии `pipeline-run.py` | Задание `stage/execute.md`: снимок, поручение, инструкции стадии: документ процесса и промпт шага из поля `doc`, каждый файл или раздел по якорю один раз | `${StageKey}`, `${StageSnapshot}`, `${StageTask}`, `${StageSections}`, `${StageInstructions}` | Подтверждение стадии по журналу команд |
 | Аудитор стадии | Задание `stage/audit.md` с теми же блоками, у аудита процесса - `stage/process-audit.md` с определением процесса и наблюдениями конвейера, контракт `stage/audit-output.md`, схема | те же и у аудита процесса `${StageDefinition}`, `${StageObservations}` | JSON по схеме с описанием свидетельств, `pipeline_execution.py` |
 | Агент сессии конвейера | Инструкция шага от `pipeline-run.py next change` и хука `agent-gate.py`: промпт варианта шага `steps/<процесс>/<шаг>/<вариант>.md` или общий промпт `session/`, у `draft-pr` - со вставкой `description.md`; к шагу-команде код дописывает хвост журнала | `${StepKey}`, `${StepDoc}`, `${GateCommand}`, `${SessionId}`, `${Head}`, `${WorkTree}`, `${ChangeNumber}` и прочие значения шага | Отметки шага флагами команды шлюза; шаг засчитывается по фактам Git и PR, [сессия конвейера](../../payload/.harness/README.md#сессия-конвейера) |

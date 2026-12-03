@@ -76,7 +76,9 @@ def local_config(reader, base: str) -> dict:
         say_err(msg("local_block_from_pr"))
         read = methodology
     markers = read("tokens.passMarkers")
-    return {**read("review.fallback"), "label": read("review.labels.local"), "mark": read("tokens.localRound"),
+    fallback = read("review.fallback")
+    return {**fallback, "tools": read(f"runners.{fallback['runner']}.tools"), "label": read("review.labels.local"),
+            "mark": read("tokens.localRound"),
             "passes": [{**entry, "marker": markers[entry["id"]]} for entry in read("review.passes")]}
 
 

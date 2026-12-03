@@ -400,6 +400,16 @@
       "extensions": {
         "claude-code": {
           "title": "Claude Code",
+          "provider": {
+            "binary": "claude",
+            "model": "claude-opus-5-5",
+            "efforts": {
+              "medium": "medium",
+              "high": "high",
+              "max": "max"
+            },
+            "commonPrompt": ".harness/kit/prompts/agent/unattended.md"
+          },
           "policies": {
             "authorship": {
               "signatures": [
@@ -423,6 +433,16 @@
         },
         "codex": {
           "title": "Codex",
+          "provider": {
+            "binary": "codex",
+            "model": "gpt-6.1-sol",
+            "efforts": {
+              "medium": "medium",
+              "high": "high",
+              "max": "xhigh"
+            },
+            "commonPrompt": ".harness/kit/prompts/agent/unattended-codex.md"
+          },
           "policies": {
             "authorship": {
               "agentEnv": [
@@ -440,6 +460,12 @@
         },
         "cursor": {
           "title": "Cursor",
+          "provider": {
+            "binary": "cursor-agent",
+            "model": "grok-4.7",
+            "efforts": {},
+            "commonPrompt": ".harness/kit/prompts/agent/unattended.md"
+          },
           "policies": {
             "authorship": {
               "agentEnv": [
@@ -597,6 +623,9 @@
           "title": "Claude Code",
           "secrets": [
             "CLAUDE_CODE_OAUTH_TOKEN"
+          ],
+          "credentials": [
+            "ANTHROPIC_API_KEY"
           ]
         },
         "codex": {

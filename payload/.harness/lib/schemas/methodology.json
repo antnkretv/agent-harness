@@ -32,11 +32,9 @@
     "runner": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["effort"],
       "properties": {
         "effort": {"$ref": "#/$defs/text"},
         "prompt": {"$ref": "#/$defs/path"},
-        "commonPrompt": {"$ref": "#/$defs/path"},
         "tools": {"$ref": "#/$defs/tools"}
       }
     },
@@ -304,16 +302,16 @@
         "fallback": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["doc", "script", "prompt", "waitMinutes", "pollMinutes", "retries", "timeoutMinutes", "tools"],
+          "required": ["doc", "script", "runner", "prompt", "waitMinutes", "pollMinutes", "retries", "timeoutMinutes"],
           "properties": {
             "doc": {"$ref": "#/$defs/path"},
             "script": {"$ref": "#/$defs/path"},
+            "runner": {"$ref": "#/$defs/id"},
             "prompt": {"$ref": "#/$defs/path"},
             "waitMinutes": {"$ref": "#/$defs/count"},
             "pollMinutes": {"$ref": "#/$defs/count"},
             "retries": {"type": "integer", "minimum": 0},
-            "timeoutMinutes": {"$ref": "#/$defs/count"},
-            "tools": {"$ref": "#/$defs/tools"}
+            "timeoutMinutes": {"$ref": "#/$defs/count"}
           }
         }
       }

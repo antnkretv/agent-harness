@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import concurrent.futures as cf
 import importlib
 import json
@@ -457,10 +456,11 @@ def positive(cast, wanted: str):
 
 def review_model(tree: str) -> str:
     """Модель проб - модель комплекта для Claude Code в пробном проекте: та, что ведет ревью у поставки."""
-    source = read(os.path.join(tree, ".harness", "kit", "scripts", "agent", "agent_provider.py"))
-    kinds = next((node.value for node in ast.parse(source).body if isinstance(node, ast.Assign)
-                  and any(isinstance(target, ast.Name) and target.id == "KINDS" for target in node.targets)), None)
-    model = ast.literal_eval(kinds).get("claude-code", {}).get("model") if kinds is not None else None
+    try:
+        catalog = json.loads(read(os.path.join(tree, ".harness", "kit", "state", "modules.json")))
+        model = catalog["modules"]["agents"]["extensions"]["claude-code"]["provider"]["model"]
+    except (OSError, ValueError, KeyError, TypeError):
+        model = None
     if not model:
         raise ProbeError("harness", msg("probe_no_model"))
     return model

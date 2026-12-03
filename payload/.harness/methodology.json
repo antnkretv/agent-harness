@@ -343,7 +343,6 @@
     "issue-agent": {
       "effort": "high",
       "prompt": ".harness/kit/prompts/agent/issue.md",
-      "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
       "tools": {
         "allow": [
           "Read",
@@ -369,7 +368,6 @@
     "alert-triage": {
       "effort": "high",
       "prompt": ".harness/kit/prompts/agent/alert-triage.md",
-      "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
       "tools": {
         "allow": [
           "Read",
@@ -400,6 +398,29 @@
           "Bash(python3 .harness/kit/lib/tracker.py update:*)",
           "Bash(python3 .harness/kit/lib/forge.py ready:*)",
           "Bash(python3 .harness/kit/lib/forge.py tag:*)"
+        ]
+      }
+    },
+    "review-local": {
+      "tools": {
+        "allow": [
+          "Read",
+          "Grep",
+          "Glob",
+          "TodoWrite",
+          "Bash(git diff:*)",
+          "Bash(git log:*)",
+          "Bash(git show:*)",
+          "Bash(git status:*)"
+        ],
+        "deny": [
+          "Edit",
+          "Write",
+          "NotebookEdit",
+          "WebFetch",
+          "WebSearch",
+          "Bash(git push:*)",
+          "Bash(git commit:*)"
         ]
       }
     }
@@ -1168,32 +1189,12 @@
     "fallback": {
       "doc": ".agents/skills/ah-review/SKILL.md",
       "script": ".harness/kit/scripts/review/review-local.py",
+      "runner": "review-local",
       "prompt": ".harness/kit/prompts/review/local.md",
       "waitMinutes": 45,
       "pollMinutes": 5,
       "retries": 1,
-      "timeoutMinutes": 30,
-      "tools": {
-        "allow": [
-          "Read",
-          "Grep",
-          "Glob",
-          "TodoWrite",
-          "Bash(git diff:*)",
-          "Bash(git log:*)",
-          "Bash(git show:*)",
-          "Bash(git status:*)"
-        ],
-        "deny": [
-          "Edit",
-          "Write",
-          "NotebookEdit",
-          "WebFetch",
-          "WebSearch",
-          "Bash(git push:*)",
-          "Bash(git commit:*)"
-        ]
-      }
+      "timeoutMinutes": 30
     }
   },
   "tokens": {
