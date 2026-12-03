@@ -475,6 +475,9 @@
     "FixLines": {
       "about": "предел строк диффа правки после апрува всех проходов без нового круга: policies.postApprovalFix.lines"
     },
+    "FixDoc": {
+      "about": "раздел документа с полными условиями правки после апрува: policies.postApprovalFix.doc"
+    },
     "ChangeFixes": {
       "about": "список правок после апрува всех проходов: коммиты, принятые без нового круга; без них пусто",
       "part": "parts/change-fixes"
