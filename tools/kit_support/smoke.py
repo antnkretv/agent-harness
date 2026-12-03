@@ -1321,6 +1321,8 @@ class Smoke:
         self.write("notes/draft.md", "черновик\n")
         done = run(self.harness("upgrade", "--version", version), self.repo)
         self.check(msg("smoke_upgrade_no_terminal"), done.returncode == 0 and not done.stdout.strip() and not done.stderr.strip())
+        if done.returncode or done.stdout.strip() or done.stderr.strip():
+            print(done.stdout + done.stderr, flush=True)
         self.check(msg("smoke_upgraded"), self.read_json(LOCK)["kit"]["version"] == version
                    and self.read(EDITED).endswith("smoke-kit-line\n")
                    and run(["git", "branch", "--show-current"], self.repo).stdout.strip() == "smoke/own-work"

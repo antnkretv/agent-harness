@@ -92,7 +92,7 @@ def upgraded(root: Path, installed: dict, archive: Path) -> int:
 def touched(root: Path, shipped: dict) -> list[str]:
     written = {LOCK, PROJECT} | {visible_path(path) for path, meta in {**prior_files(root, read_lock(root)), **shipped.get("files", {})}.items()
                                  if meta.get("role") in ("json", "block") or meta.get("role") == "managed" and meta.get("place") == "shell"}
-    listed = git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+    listed = run("git status", ["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], root).stdout
     return sorted({line[3:] for line in listed.split("\0") if line[3:]} & written)
 
 
