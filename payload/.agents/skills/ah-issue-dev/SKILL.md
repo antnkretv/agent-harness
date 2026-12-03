@@ -14,7 +14,8 @@ Git-стандарт и имена веток: [`.harness/kit/CONTRIBUTING.md`](
 параметры review: [`.harness/kit/methodology.json`](../../../.harness/methodology.json).
 
 Стадии исполняет и проверяет
-[`pipeline-run.py`](../../../.harness/README.md#исполнение-и-подтверждения-стадий). Начни с
+[`pipeline-run.py`](../../../.harness/README.md#исполнение-и-подтверждения-стадий). Флаг завершения
+от агента не заменяет журнал команд, результат аудита или перечитанное состояние PR. Начни с
 `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change` и выполняй шаги, которые
 он называет ([сессия конвейера](../../../.harness/README.md#сессия-конвейера)).
 
