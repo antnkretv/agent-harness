@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import filecmp
 import os
 import re
@@ -150,7 +151,9 @@ def ensure(root: Path) -> None:
 
 
 def main() -> int:
-    root = Path(sys.argv[1])
+    parser = argparse.ArgumentParser(description=msg("agent_links_cli"))
+    parser.add_argument("root", help=msg("agent_links_cli_root"))
+    root = Path(parser.parse_args().root)
     try:
         ensure(root)
     except OSError as error:

@@ -14,11 +14,11 @@
 # приносит npm, вшитый в Node, - этот шаг меняет его на требуемый.
 #
 # Код возврата: 0 - npm подходит; 1 - не подошел и поставить не удалось.
-set -uo pipefail
+set -euo pipefail
 
-HARNESS_SAY_PREFIX="npm: "
+export HARNESS_SAY_PREFIX="npm: "
 # shellcheck source=../lib/shell-common.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/shell-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 
 CHECK=0
 
@@ -42,14 +42,14 @@ major_of() {
 . "$(dirname "${BASH_SOURCE[0]}")/toolchain-env.sh"
 
 installed=""
-have npm && installed="$(npm --version 2>/dev/null)"
+have npm && installed="$(npm --version 2>/dev/null || true)"
 if [ -z "$installed" ]; then
   [ "$CHECK" = "1" ] && exit 1
   die @npm_no_node
 fi
 
 RANGE="$(node -p 'const p = require(process.argv[1]); (p.devEngines && p.devEngines.packageManager && p.devEngines.packageManager.version) || ""' \
-  "$(harness_project_root)/package.json")"
+  "$(harness_project_root)/package.json")" || RANGE=""
 if [ -z "$RANGE" ]; then
   [ "$CHECK" = "1" ] || say @npm_no_engines "$installed"
   exit 0

@@ -32,12 +32,14 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 
 import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
+from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from manifest import get, get_list, get_map, get_record, get_records, harness_file, module_paths, root, rules, secrets, setting  # noqa: E402,F401
 
 ROOT = root()
+UNCHECKED = 3
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
@@ -295,8 +297,8 @@ def base_tree(base: str) -> str | None:
     done = install_kit(tree)
     if done is not None and done.returncode:
         print((done.stderr or done.stdout).strip(), file=sys.stderr)
-        print(msg("gate_tree_unread"))
-        sys.exit(2)
+        print(msg("gate_tree_unread"), file=sys.stderr)
+        sys.exit(UNCHECKED)
     return tree
 
 
@@ -418,9 +420,9 @@ def run_strict(*args: str, unread: str) -> str:
     done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
         why = done.stderr.strip().splitlines()
-        print(f"x {' '.join(args)}: {why[0] if why else msg('gate_exit_code', done.returncode)}")
-        print(unread)
-        sys.exit(2)
+        print(f"x {' '.join(args)}: {why[0] if why else msg('gate_exit_code', done.returncode)}", file=sys.stderr)
+        print(unread, file=sys.stderr)
+        sys.exit(UNCHECKED)
     return done.stdout
 
 
@@ -558,12 +560,11 @@ def workflow_files() -> list[str]:
 
 
 MESSAGES = os.path.join(SCRIPTS, "messages.env")
-MESSAGE_LINE = platform_messages.LINE
-TEMPLATES = {**platform_messages.TEMPLATES, **platform_messages.load(MESSAGES), **platform_messages.PROJECT_TEMPLATES}
+TEMPLATES = {**platform_messages.TEMPLATES, **load(MESSAGES), **platform_messages.PROJECT_TEMPLATES}
 
 
 def msg(key: str, *args: object) -> str:
-    return platform_messages.format_message(TEMPLATES, key, *args)
+    return format_message(TEMPLATES, key, *args)
 
 
 GLOSSARY = ".agents/rules/product-terms.md"

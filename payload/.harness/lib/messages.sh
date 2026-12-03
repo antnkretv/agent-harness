@@ -9,7 +9,7 @@ if [ -n "$_HARNESS_ROOT" ] && [ -r "$_HARNESS_ROOT/.harness/project/messages.env
   . "$_HARNESS_ROOT/.harness/project/messages.env"
 fi
 
-platform_msg() {
+msg() {
   local key="${1#@}" ref
   ref="MSG_$key"
   shift
@@ -22,6 +22,7 @@ platform_msg() {
   printf -- "${!ref}" "$@"
 }
 
-platform_say() { printf '%s%s\n' "${PLATFORM_SAY_PREFIX:-}" "$(platform_msg "$@")"; }
-platform_warn() { printf '%s\n' "$(platform_msg "$@")" >&2; }
-platform_die() { platform_warn "$@"; exit 1; }
+say() { [ "${QUIET:-0}" = 1 ] || printf '%s%s\n' "${HARNESS_SAY_PREFIX:-}" "$(msg "$@")" >&"${HARNESS_SAY_FD:-1}"; }
+warn() { printf '%s%s\n' "${HARNESS_SAY_PREFIX:-}" "$(msg "$@")" >&2; }
+die() { warn "$@"; exit 1; }
+usage_die() { warn "$@"; exit 2; }

@@ -15,7 +15,7 @@ from urllib.request import url2pathname
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, annotation, msg, setting, tracked  # noqa: E402
+from ci_common import ROOT, UNCHECKED, annotation, msg, setting, tracked  # noqa: E402
 from generated_sources import generated as owned_generated  # noqa: E402
 from tool_pins import solution_projects  # noqa: E402
 
@@ -132,7 +132,7 @@ def main() -> int:
     paths = logs(args.configuration, args.project)
     if not paths:
         print(annotation("error", "diag_no_logs", LOG_NAME, args.configuration))
-        return 2
+        return UNCHECKED
 
     found = sorted({item for path in paths for item in diagnostics(path)})
     for file, line, column, level, rule, text, about in found:

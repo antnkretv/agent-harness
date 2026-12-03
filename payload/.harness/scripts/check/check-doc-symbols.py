@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import LIVE_DOC_PREFIXES, ROOT, generated, get_list, kit_owned, msg, skill_path, tracked  # noqa: E402
+from ci_common import LIVE_DOC_PREFIXES, ROOT, UNCHECKED, generated, get_list, kit_owned, msg, skill_path, tracked  # noqa: E402
 from generated_sources import authored  # noqa: E402
 
 SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/docs/" for path in get_list("apps[].path", [])
@@ -86,8 +86,8 @@ def main() -> int:
         if args.files:
             print(msg("symbols_nothing"))
             return 0
-        print(msg("symbols_scope_empty"))
-        return 2
+        print(msg("symbols_scope_empty"), file=sys.stderr)
+        return UNCHECKED
 
     sources, known = code_tokens(code_files(files))
     wanted = {name for path in docs for name in names(path)}

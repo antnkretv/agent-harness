@@ -314,7 +314,7 @@ class Smoke:
         broken = json.loads(json.dumps(project))
         broken["modules"]["forge"]["extensions"]["github"]["repo"] = ""
         self.write_json(PROJECT, broken)
-        self.expect(msg("smoke_bad_manifest"), self.apply(), 2, reason="forge/github.repo")
+        self.expect(msg("smoke_bad_manifest"), self.apply(), 1, reason="forge/github.repo")
         self.check(msg("smoke_bad_manifest_untouched"), self.read(LOCK) == lock)
         self.write_json(PROJECT, project)
         (self.repo / TEAM_NOTES).unlink()
@@ -407,7 +407,7 @@ class Smoke:
 
     def change_gates(self) -> None:
         """Гейты данных запроса входят в план только с PR_NUMBER: Check в CI его не передает, прогон конвейера передает."""
-        listed = [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base, "--list"]
+        listed = [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base, "--list", "--json"]
         for title, extra, wanted in ((msg("smoke_change_gate_skipped"), {"GITHUB_ACTIONS": "true"}, False),
                                      (msg("smoke_change_gate_run"), {"GITHUB_ACTIONS": "true", "PR_NUMBER": "1"}, True)):
             done = run(listed, self.repo, extra)
@@ -538,7 +538,7 @@ class Smoke:
         project = self.read_json(PROJECT)
         project.setdefault("docs", {})["generatedSegments"] = [converted]
         self.write_json(PROJECT, project)
-        self.expect(msg("smoke_msys_manifest"), self.apply(), 2, reason=WINDOWS_REASON)
+        self.expect(msg("smoke_msys_manifest"), self.apply(), 1, reason=WINDOWS_REASON)
         self.restore()
 
     def push_line_endings(self) -> None:
@@ -1322,7 +1322,7 @@ class Smoke:
         shell = ".harness/hooks/dispatch.py"
         kept = self.read(shell)
         self.write(shell, kept + "# правка проекта\n")
-        self.expect(msg("smoke_upgrade_dirty"), self.harness("upgrade", "--version", version), 2,
+        self.expect(msg("smoke_upgrade_dirty"), self.harness("upgrade", "--version", version), 1,
                     reason=kit_msg("upgrade_dirty", self.repo, shell))
         self.write(shell, kept)
         self.write("README.md", self.read("README.md") + "Незакоммиченная строка.\n")
@@ -1408,7 +1408,7 @@ class Smoke:
                                                                           "--target", str(self.repo)], kit_msg("prompt_terminal", "init"))
         self.seed(dict(pair.split("=", 1) for pair in self.answers()))
         run(["git", "remote", "rename", "origin", "upstream"], self.repo)
-        self.answered(msg("smoke_init_no_origin"), self.init(), 2, kit_msg("init_no_origin", self.repo))
+        self.answered(msg("smoke_init_no_origin"), self.init(), 1, kit_msg("init_no_origin", self.repo))
         self.check(msg("smoke_init_no_origin"), not (self.repo / LOCK).exists())
         run(["git", "remote", "rename", "upstream", "origin"], self.repo)
         if not self.answered(msg("smoke_init"), self.init()):
@@ -1431,9 +1431,9 @@ class Smoke:
                        == ["code-comments", "docs", "text-registry"] and "off" not in modules.get("test-usefulness", {"off": 1}))
 
     def untouched(self, title: str, command: list[str], reason: str, env: dict[str, str] | None = None) -> None:
-        """Команда без терминала: отказ с кодом 2 и причиной, рабочая копия не изменилась."""
+        """Команда без терминала: отказ с кодом 1 и причиной, рабочая копия не изменилась."""
         done = run(command, self.repo, env)
-        passed = done.returncode == 2 and reason in done.stdout + done.stderr and self.clean()
+        passed = done.returncode == 1 and reason in done.stdout + done.stderr and self.clean()
         self.check(title, passed)
         if not passed:
             print(done.stdout + done.stderr, flush=True)
@@ -1488,7 +1488,7 @@ class Smoke:
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
         self.untouched(msg("smoke_script_no_terminal"), script, "только в терминале", env)
         checksum.write_text(f"{'0' * 64}  {published.name}\n")
-        self.answered(msg("smoke_script_sha"), self.terminal(script, env=env), 2, "sha256")
+        self.answered(msg("smoke_script_sha"), self.terminal(script, env=env), 1, "sha256")
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
         self.seed(dict(pair.split("=", 1) for pair in self.answers()))
         if self.answered(msg("smoke_script"), self.terminal(script, env=env)):

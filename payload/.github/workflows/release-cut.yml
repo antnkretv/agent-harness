@@ -30,7 +30,7 @@ jobs:
       - name: Resolve release token
         id: token
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py --secret-slots release/tag-flow --slots 1 >> "$GITHUB_OUTPUT"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py slots release/tag-flow --slots 1 >> "$GITHUB_OUTPUT"
 
       - name: Cut release
         env:

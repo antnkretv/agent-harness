@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Setup script окружения облачного агента: ставит toolchain в снапшот окружения.
 # Набор шагов задает манифест .harness/project/manifest.json.
-set -uo pipefail
+set -euo pipefail
 
-HARNESS_SAY_PREFIX="web-setup: "
+export HARNESS_SAY_PREFIX="web-setup: "
 # shellcheck source=../lib/shell-common.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/shell-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 
 case "${1:-}" in
   -h|--help) print_header_help "$0"; exit 0 ;;
 esac
 
 REPO_ROOT="$(harness_project_root)"
-cd "$REPO_ROOT" || { say_err @cd_failed "$REPO_ROOT"; exit 1; }
+cd "$REPO_ROOT" || { warn @cd_failed "$REPO_ROOT"; exit 1; }
 say @web_setup_repo "$REPO_ROOT"
 
 scripts=.harness/kit/provisioning/scripts
@@ -23,26 +23,26 @@ failed=0
 
 if [ -x "$scripts/ensure-vale.sh" ]; then
   say @web_setup_vale
-  "$scripts/ensure-vale.sh" >/dev/null || { say_err @check_failed ensure-vale.sh; failed=1; }
+  "$scripts/ensure-vale.sh" >/dev/null || { warn @check_failed ensure-vale.sh; failed=1; }
 fi
 
 if [ -x "$scripts/ensure-shellcheck.sh" ]; then
   say @web_setup_shellcheck
-  "$scripts/ensure-shellcheck.sh" >/dev/null || { say_err @check_failed ensure-shellcheck.sh; failed=1; }
+  "$scripts/ensure-shellcheck.sh" >/dev/null || { warn @check_failed ensure-shellcheck.sh; failed=1; }
 fi
 
 if [ -n "$solution" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
   say @web_setup_dotnet
-  "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")" || { say_err @check_failed ensure-dotnet-sdk.sh; failed=1; }
+  "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")" || { warn @check_failed ensure-dotnet-sdk.sh; failed=1; }
   say @web_setup_pwsh
   "$scripts/ensure-pwsh.sh" >/dev/null || warn @web_setup_optional_failed ensure-pwsh.sh
 fi
 
 if [ -f .node-version ] && [ -x "$scripts/ensure-node.sh" ]; then
   say @web_setup_node
-  "$scripts/ensure-node.sh" || { say_err @check_failed ensure-node.sh; failed=1; }
+  "$scripts/ensure-node.sh" || { warn @check_failed ensure-node.sh; failed=1; }
   say @web_setup_npm
-  "$scripts/ensure-npm.sh" || { say_err @check_failed ensure-npm.sh; failed=1; }
+  "$scripts/ensure-npm.sh" || { warn @check_failed ensure-npm.sh; failed=1; }
 fi
 
 if [ -x "$scripts/ensure-lsp.sh" ]; then
@@ -50,16 +50,16 @@ if [ -x "$scripts/ensure-lsp.sh" ]; then
   "$scripts/ensure-lsp.sh" || warn @web_setup_optional_failed ensure-lsp.sh
 fi
 
-"$scripts/ensure-toolchain-profile.sh" || { say_err @check_failed ensure-toolchain-profile.sh; failed=1; }
+"$scripts/ensure-toolchain-profile.sh" || { warn @check_failed ensure-toolchain-profile.sh; failed=1; }
 
 while IFS= read -r step; do
   [ -n "$step" ] || continue
   say @web_setup_step "$step"
-  bash -c "$step" </dev/null || { say_err @check_failed "$step"; failed=1; }
+  bash -c "$step" </dev/null || { warn @check_failed "$step"; failed=1; }
 done <<<"$steps"
 
 if [ "$failed" = "1" ]; then
-  say_err @web_setup_partial
+  warn @web_setup_partial
 fi
 
 exit "$failed"

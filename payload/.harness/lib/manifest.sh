@@ -8,7 +8,7 @@ _manifest_raw() {
   local out
   [ -r "$_HARNESS_ROOT/.harness/${2:-project/manifest.json}" ] || return 1
 
-  out="$(harness_python "$_MANIFEST_PY" "${2:-project/manifest.json}" "$1" 2>/dev/null | tr -d '\r')" || out=""
+  out="$(harness_python "$_MANIFEST_PY" get "${2:-project/manifest.json}" "$1" 2>/dev/null | tr -d '\r')" || out=""
 
   [ -n "$out" ] || return 1
   printf '%s\n' "$out"

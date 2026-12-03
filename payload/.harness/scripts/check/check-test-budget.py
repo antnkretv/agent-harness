@@ -11,7 +11,7 @@ import argparse  # noqa: E402
 import re  # noqa: E402
 from collections import Counter  # noqa: E402
 
-from ci_common import BASE_BRANCH, TEST_PATH, annotation, msg, payload, run_strict  # noqa: E402
+from ci_common import BASE_BRANCH, TEST_PATH, UNCHECKED, annotation, msg, payload, run_strict  # noqa: E402
 
 ARCHITECTURE_GATES = re.compile(r"(^|/)Architecture\.Tests/")
 
@@ -81,7 +81,7 @@ def main() -> int:
 
     if not args.range and not has_ref(args.base):
         print(annotation("warning", "budget_no_base", args.base))
-        return 0
+        return UNCHECKED
 
     span = args.range if args.range else [f"{args.base}...HEAD"]
     diff = run_strict(

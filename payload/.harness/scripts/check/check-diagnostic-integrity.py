@@ -15,7 +15,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import ci_common  # noqa: E402
-from ci_common import BASE_BRANCH, HARNESS_BLOCK, KIT_ROLES, ROOT, app_prefix, forge, get_records, msg, payload, run_strict, tracked  # noqa: E402
+from ci_common import BASE_BRANCH, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, msg, payload, run_strict, tracked  # noqa: E402
 from generated_sources import generated  # noqa: E402
 import tool_pins  # noqa: E402
 
@@ -258,8 +258,8 @@ def main() -> int:
         print(f"{path}:{line}: {reason}")
     print(msg("integrity_failed", len(failures)) if failures else msg("integrity_unread", len(unread)) if unread
           else msg("integrity_clean", len(paths)))
-    return 1 if failures else 2 if unread else 0
+    return 1 if failures else UNCHECKED if unread else 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

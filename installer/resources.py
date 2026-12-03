@@ -13,7 +13,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
-LINE = re.compile(r"^MSG_([a-z][a-z0-9_]*)='([^']*)'", re.MULTILINE)
+_FORMAT = importlib.util.spec_from_file_location("harness_message_format", HERE / "payload" / ".harness" / "lib" / "message_format.py")
+_FORMATTER = importlib.util.module_from_spec(_FORMAT)
+_FORMAT.loader.exec_module(_FORMATTER)
+LINE, format_message = _FORMATTER.LINE, _FORMATTER.format_message
 ENTRY = re.compile(r"^MSG_([a-z][a-z0-9_]*)='[^']*'\n?", re.MULTILINE)
 
 try:
@@ -22,15 +25,8 @@ except OSError:
     TEMPLATES = {}
 
 
-def fill(templates: dict[str, str], key: str, *args: object) -> str:
-    template = templates.get(key)
-    if template is None:
-        return " ".join(["@" + key, *map(str, args)])
-    return template % args
-
-
 def msg(key: str, *args: object) -> str:
-    return fill(TEMPLATES, key, *args)
+    return format_message(TEMPLATES, key, *args)
 
 
 def say(key: str, *args: object) -> None:

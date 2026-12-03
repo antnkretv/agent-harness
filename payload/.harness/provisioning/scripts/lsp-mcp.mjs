@@ -11,6 +11,8 @@ const script = fileURLToPath(import.meta.url);
 const root = projectRoot();
 
 function projectRoot() {
+  const kit = path.resolve(path.dirname(script), "../..");
+  if (path.basename(kit) === "kit" && path.basename(path.dirname(kit)) === ".harness") return path.dirname(path.dirname(kit));
   for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
     if (fs.existsSync(path.join(dir, ".git"))) return dir;
     if (path.dirname(dir) === dir) break;

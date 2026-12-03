@@ -329,33 +329,43 @@ def slot_names(paths: list[str]) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys(found["secret"])), list(dict.fromkeys(found["env"]))
 
 
-def _print_slots(argv: list[str]) -> int:
+def main() -> int:
     import argparse
+    import json
 
     from platform_messages import msg
 
-    parser = argparse.ArgumentParser(prog="manifest.py --secret-slots")
-    parser.add_argument("paths", nargs="+", metavar="ПУТЬ")
-    parser.add_argument("--slots", type=int, default=3, help=msg("manifest_cli_slots"))
-    args = parser.parse_args(argv)
+    parser = argparse.ArgumentParser(description=msg("manifest_cli"))
+    commands = parser.add_subparsers(dest="command", required=True)
+    got = commands.add_parser("get", help=msg("manifest_cli_get"))
+    got.add_argument("file", metavar="ФАЙЛ")
+    got.add_argument("path", metavar="ПУТЬ")
+    slotted = commands.add_parser("slots", help=msg("manifest_cli_slots_command"))
+    slotted.add_argument("paths", nargs="+", metavar="ПУТЬ")
+    slotted.add_argument("--slots", type=int, default=3, help=msg("manifest_cli_slots"))
+    slotted.add_argument("--json", action="store_true", help=msg("help_json"))
+    args = parser.parse_args()
+    if args.command == "get":
+        found = values(args.path, args.file)
+        if not found:
+            return 1
+        for item in found:
+            if item is not None:
+                print(item if not isinstance(item, bool) else str(item).lower())
+        return 0
     names, variables = slot_names(args.paths)
     for kind, found in (("secret", names), ("var", variables)):
         if len(found) > args.slots:
             print(msg("manifest_slots_over", kind, len(found), args.slots, ", ".join(found)), file=sys.stderr)
             return 1
+    if args.json:
+        print(json.dumps({"secret": names, "var": variables}, ensure_ascii=False))
+        return 0
     for kind, found in (("secret", names), ("var", variables)):
         for number, name in enumerate(found, 1):
             print(f"{kind}-{number}={name}")
     return 0
 
 
-if __name__ == "__main__" and sys.argv[1:2] == ["--secret-slots"]:
-    raise SystemExit(_print_slots(sys.argv[2:]))
-
 if __name__ == "__main__":
-    _found = values(sys.argv[2], sys.argv[1])
-    if not _found:
-        raise SystemExit(1)
-    for _item in _found:
-        if _item is not None:
-            print(_item if not isinstance(_item, bool) else str(_item).lower())
+    sys.exit(main())

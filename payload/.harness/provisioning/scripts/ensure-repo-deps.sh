@@ -16,11 +16,11 @@
 # не работает вовсе, поэтому шаг npm пропускается с отказом.
 #
 # Код возврата: 0 - зависимости поставлены; 1 - хотя бы одна установка упала.
-set -uo pipefail
+set -euo pipefail
 
-HARNESS_SAY_PREFIX="repo-deps: "
+export HARNESS_SAY_PREFIX="repo-deps: "
 # shellcheck source=../lib/shell-common.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/shell-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 
 REPO=""
 CLEAN=0
@@ -40,20 +40,13 @@ done
 [ -n "$REPO" ] || REPO="$(harness_project_root)"
 cd "$REPO" || die @no_dir "$REPO"
 
-solution=""
-apps=""
+solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
+apps="$(manifest_list '.apps[].path' '')"
 steps=""
-lib="$REPO/.harness/kit/lib/manifest.sh"
-if [ -r "$lib" ]; then
-  # shellcheck disable=SC1090
-  . "$lib"
-  solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
-  apps="$(manifest_list '.apps[].path' '')"
-  [ "$STEPS" = 0 ] || steps="$(manifest_list '.setup.session' '')"
-fi
+[ "$STEPS" = 0 ] || steps="$(manifest_list '.setup.session' '')"
 
 # shellcheck source=./toolchain-env.sh
-. "$REPO/.harness/kit/provisioning/scripts/toolchain-env.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/toolchain-env.sh"
 
 run_steps() {
   local failed=0 step
@@ -74,28 +67,28 @@ status=0
 
 if [ -n "$solution" ]; then
   say @repo_deps_root_command "dotnet restore $solution"
-  dotnet restore "$solution" || { say_err @check_failed "dotnet restore"; status=1; }
+  dotnet restore "$solution" || { warn @check_failed "dotnet restore"; status=1; }
 else
   say @repo_deps_no_solution
 fi
 
 # shellcheck disable=SC2086
 for app in $apps; do
-  [ -d "$app" ] || { say_err @check_failed "$(msg repo_deps_no_app_dir "$app")"; status=1; }
+  [ -d "$app" ] || { warn @check_failed "$(msg repo_deps_no_app_dir "$app")"; status=1; }
 done
 
 npm_gate="$REPO/.harness/kit/provisioning/scripts/ensure-npm.sh"
 if [ ! -f package.json ]; then
   say @repo_deps_no_npm
 elif [ -f "$npm_gate" ] && ! bash "$npm_gate" --check; then
-  say_err @repo_deps_npm_mismatch
+  warn @repo_deps_npm_mismatch
   status=1
 elif [ "$CLEAN" = "1" ] && [ -f "package-lock.json" ]; then
   say @repo_deps_root_command "npm ci"
-  npm ci --no-audit --no-fund || { say_err @check_failed "npm ci"; status=1; }
+  npm ci --no-audit --no-fund || { warn @check_failed "npm ci"; status=1; }
 else
   say @repo_deps_root_command "npm install"
-  npm install --no-audit --no-fund || { say_err @check_failed "npm install"; status=1; }
+  npm install --no-audit --no-fund || { warn @check_failed "npm install"; status=1; }
 fi
 
 run_steps || true

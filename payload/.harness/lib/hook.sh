@@ -16,12 +16,12 @@ sys.stdout.write(str(value or ''))
 }
 
 hook_skip() {
-  platform_warn @hook_skip "$HOOK_NAME" "$(platform_msg "$@")"
+  warn @hook_skip "$HOOK_NAME" "$(msg "$@")"
   exit 0
 }
 
 hook_gate_unusable() {
-  platform_warn @hook_gate_unusable "$HOOK_NAME" "$1"
+  warn @hook_gate_unusable "$HOOK_NAME" "$1"
   printf '%s\n' "$2" >&2
   exit 0
 }
@@ -29,7 +29,7 @@ hook_gate_unusable() {
 hook_block() {
   local out="$1"
   shift
-  platform_warn "$@"
+  warn "$@"
   printf '\n%s\n' "$out" >&2
   exit 2
 }

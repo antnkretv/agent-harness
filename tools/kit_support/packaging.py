@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -56,8 +57,8 @@ def build(args: argparse.Namespace) -> int:
             try:
                 packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
             except Refusal as refusal:
-                print(refusal)
-                return 2
+                print(refusal, file=sys.stderr)
+                return 1
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
         return 0
     folder = stage(kit, out)
