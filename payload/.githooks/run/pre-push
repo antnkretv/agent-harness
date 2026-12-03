@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel)"
+# shellcheck source=../../scripts/ci-common.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/ci-common.sh"
+root="$(harness_project_root)"
 cd "$root"
-
-# shellcheck source=../../.harness/scripts/ci-common.sh
-. "$root/.harness/kit/scripts/ci-common.sh"
 
 base="$(harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --push --print-base | tr -d '\r')"
 if [ -z "$base" ]; then

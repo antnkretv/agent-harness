@@ -897,6 +897,10 @@
       "module": "core",
       "role": "managed"
     },
+    ".harness/lib/message_format.py": {
+      "module": "core",
+      "role": "managed"
+    },
     ".harness/lib/platform_messages.py": {
       "module": "core",
       "role": "managed"

@@ -11,7 +11,7 @@ import argparse  # noqa: E402
 import re  # noqa: E402
 import textwrap  # noqa: E402
 
-from ci_common import BASE_BRANCH, ROOT, annotation, msg, run_strict, tracked  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, msg, run_strict, tracked  # noqa: E402
 
 REGISTRY = "docs/platform/requirements/registry.md"
 
@@ -144,15 +144,19 @@ def main() -> int:
 
     if not args.changed and not has_ref(args.base):
         print(annotation("warning", "reqs_no_base", args.base))
-        return 0
+        return UNCHECKED
 
     dropped = gone(args.base, args.changed)
     evidence, absent, unclear, aggregate = evidence_map(
         suffix_index(tracked()), suffix_index(dropped)
     )
-    if not evidence:
+    if not evidence and not aggregate:
+        with open(os.path.join(ROOT, REGISTRY), encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+        if sum(line.startswith("|") for line in lines) <= 2 or any(ROW.match(line) for line in lines):
+            return 0
         print(annotation("warning", "reqs_unparsed", REGISTRY))
-        return 0
+        return UNCHECKED
 
     changed = list(dict.fromkeys(changed_files(args.base, args.changed) + dropped))
     hits: dict[str, list[str]] = {}

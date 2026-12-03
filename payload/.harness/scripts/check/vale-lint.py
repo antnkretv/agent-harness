@@ -20,6 +20,7 @@ from ci_common import (  # noqa: E402
     GLOSSARY,
     LIVE_DOC_PREFIXES,
     ROOT,
+    UNCHECKED,
     base_ref,
     changed_files,
     generated,
@@ -122,7 +123,7 @@ def write_glossary_rule() -> None:
 
 
 def say(message: str) -> None:
-    print(f"vale-lint: {message}", file=sys.stderr)
+    print(msg("vale_say", message), file=sys.stderr)
 
 
 def find_vale() -> str | None:
@@ -228,7 +229,7 @@ def run_vale(vale: str, args: list[str], stdin_text: str | None = None) -> str:
     stdout, stderr = result.stdout.decode("utf-8"), result.stderr.decode("utf-8", "replace")
     if result.returncode not in (0, 1):
         print(msg("vale_runtime_failed", stdout or stderr), file=sys.stderr)
-        raise SystemExit(2)
+        raise SystemExit(UNCHECKED)
     return stdout
 
 
@@ -443,7 +444,7 @@ def main() -> int:
         base = base_ref(args.base)
         if not base:
             say(msg("gate_no_base"))
-            return 0
+            return UNCHECKED
         candidates = changed_files(base, args.worktree)
         if touches_inputs(candidates):
             say(msg("vale_inputs_changed"))

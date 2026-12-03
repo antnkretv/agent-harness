@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import functools
 import json
 import os
@@ -291,6 +292,7 @@ def documented_versions() -> list[str]:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("pins_cli")).parse_args()
     failures: list[str] = []
     active = stacks()
     agent_findings, agent_seen = agent_workflow_pins()

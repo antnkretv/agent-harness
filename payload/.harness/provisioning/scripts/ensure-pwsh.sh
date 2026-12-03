@@ -8,12 +8,12 @@
 # --ci отдает каталог в PATH следующих шагов CI, --force переставляет уже стоящую версию.
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="pwsh: "
+export HARNESS_SAY_PREFIX="pwsh: "
 # shellcheck source=../lib/shell-common.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/shell-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 
 # shellcheck source=../lib/pinned-binary.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/pinned-binary.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/pinned-binary.sh"
 
 VERSION="${PWSH_VERSION:-7.6.6}"
 case "${1:-}" in -h|--help) print_header_help "$0"; exit 0 ;; esac

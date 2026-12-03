@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from installer.catalog import load_catalog
-from installer.resources import KIT_DOCUMENTS, LINE, fill, runtime_files
+from installer.resources import KIT_DOCUMENTS, LINE, format_message, runtime_files
 
 KIT = Path(__file__).resolve().parents[2]
 SHIPPED = (*KIT_DOCUMENTS, *runtime_files(KIT))
@@ -14,7 +14,7 @@ TEMPLATES = dict(LINE.findall((KIT / "tools" / "messages.env").read_text(encodin
 
 
 def msg(key: str, *args: object) -> str:
-    return fill(TEMPLATES, key, *args)
+    return format_message(TEMPLATES, key, *args)
 
 
 def manifest() -> dict:

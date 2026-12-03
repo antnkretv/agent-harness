@@ -3,9 +3,9 @@
 #   ensure-toolchain-profile.sh
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="toolchain-profile: "
+export HARNESS_SAY_PREFIX="toolchain-profile: "
 # shellcheck source=../lib/shell-common.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/shell-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 
 case "${1:-}" in
   "") ;;

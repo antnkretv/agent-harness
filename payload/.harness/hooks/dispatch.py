@@ -27,6 +27,7 @@ MSG_hook_runner='ah: хук %s не запущен: %s'
 MSG_start_unplaced='ah: слой комплекта не поставлен, сессия идет без него: %s'
 MSG_settings_read='Чтение .harness/settings.env закрыто агентам: файл держит токены и личные настройки человека. Нужную настройку назовите человеку, значение он задает сам.'
 MSG_no_git_dir='ah: в %s нет каталога .git'
+MSG_hook_error='ah: %s'
 
 
 def msg(key: str, *args: object) -> str:
@@ -183,7 +184,7 @@ def main(args: list[str]) -> int:
     try:
         script = ready(name, network)
     except (SystemExit, Exception) as error:
-        reason = str(error.code) if isinstance(error, SystemExit) else "ah: " + (str(error) or type(error).__name__)
+        reason = str(error.code) if isinstance(error, SystemExit) else msg("hook_error", str(error) or type(error).__name__)
         if name != START:
             return refused(msg("hook_refused", reason), name, rest)
         if rest[:1] == ["claude"]:

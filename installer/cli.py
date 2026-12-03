@@ -78,4 +78,4 @@ def main() -> int:
         return args.handler(args)
     except Refusal as refusal:
         print(str(refusal), file=sys.stderr)
-        return 2
+        return 1
