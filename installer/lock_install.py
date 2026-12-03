@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import argparse
 import dataclasses
 import json
@@ -14,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .catalog import enabled, load_catalog
+from .catalog import effective, enabled, load_catalog
 from .documents import json_text
 from .render import plan
 from .resources import (GITHOOKS, KIT_LINK, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
@@ -29,6 +31,7 @@ AGENT_RULES = ".harness/scripts/agent/agent-rules.py"
 EXCLUDE = "info/exclude"
 SECTION = "# harness:begin ", "# harness:end "
 LOCK_TRIES, LOCK_PAUSE, LOCK_STALE = 300, 0.05, 10
+INSTALL_LOCK, INSTALL_WAIT, INSTALL_STALE = "harness/install.lock", 600, 300
 
 
 def archive_build(archive: Path) -> tuple[str, dict, str]:
@@ -85,20 +88,31 @@ def listed(name: str, common: str, live: set[str]) -> bool:
     return os.path.normcase(os.path.realpath(os.path.dirname(pointer))) in live
 
 
-def claimed(lock: Path) -> int:
-    for _ in range(LOCK_TRIES):
+def claimed(lock: Path, tries: int = LOCK_TRIES, stale: float = LOCK_STALE) -> int:
+    for _ in range(tries):
         try:
             return os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
         except FileExistsError:
             try:
                 seen = lock.stat()
-                if time.time() - seen.st_mtime > LOCK_STALE and lock.stat().st_ino == seen.st_ino:
+                if time.time() - seen.st_mtime > stale and lock.stat().st_ino == seen.st_ino:
                     lock.unlink()
                     continue
             except FileNotFoundError:
                 continue
             time.sleep(LOCK_PAUSE)
-    raise Refusal(msg("install_exclude_busy", lock))
+    raise Refusal(msg("install_lock_busy", lock))
+
+
+@contextmanager
+def serialized(root: Path):
+    lock = git_file(root, INSTALL_LOCK)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    os.close(claimed(lock, int(INSTALL_WAIT / LOCK_PAUSE), INSTALL_STALE))
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
 
 
 def exclude(root: Path, paths: list[str]) -> None:
@@ -288,24 +302,25 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
 def install(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
-    project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     every = plan(kit_root(), kit, load_catalog(), project, root, lock)
     layer = "\n".join(item.path for item in every if item.place == "lock")
     planned = subprocess.run([sys.executable, "-B", str(kit_root() / "payload" / AGENT_RULES), "--root", str(root), "--dry-run", "--layer"],
                              cwd=root, input=layer, capture_output=True, text=True, encoding="utf-8")
     if planned.returncode:
         raise Refusal(planned.stderr.strip())
-    installer = place_files(root, every, kit)
-    hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
-    if "githooks" in enabled(project) and hooks != GITHOOKS:
-        git(root, "config", "core.hooksPath", GITHOOKS, check=False)
-    moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8")
-    print(moved.stdout, end="")
-    if moved.returncode:
-        raise Refusal(moved.stderr.strip())
-    agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8")
-    if agents.returncode:
-        print(agents.stderr.strip(), file=sys.stderr)
+    with serialized(root):
+        installer = place_files(root, every, kit)
+        hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
+        if "githooks" in enabled(project) and hooks != GITHOOKS:
+            git(root, "config", "core.hooksPath", GITHOOKS, check=False)
+        moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8")
+        print(moved.stdout, end="")
+        if moved.returncode:
+            raise Refusal(moved.stderr.strip())
+        agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8")
+        if agents.returncode:
+            print(agents.stderr.strip(), file=sys.stderr)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")
     if installer.report:

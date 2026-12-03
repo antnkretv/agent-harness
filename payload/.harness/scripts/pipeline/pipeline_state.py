@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 
 from ci_common import base_read, linked, msg, placed_digest, process_definitions, processes
-from manifest import get_record
+from manifest import MANIFEST, get_record, project_values
 from file_lock import Busy, locked as file_locked
 
 
@@ -70,7 +70,8 @@ def base_manifest(base: str, name: str) -> dict:
     found = base_read(base, f".harness/{name}") if base else None
     if found is None:
         raise Blocked(msg('runtime_unsupported_audit_composition'))
-    return json.loads(found)
+    loaded = json.loads(found)
+    return project_values(loaded) if name == MANIFEST else loaded
 
 
 def base_definitions(base: str) -> tuple[dict, dict]:

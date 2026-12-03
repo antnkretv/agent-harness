@@ -11,7 +11,7 @@ import sys
 import tomllib
 from ci_common import HARNESS_BLOCK, LOCK, ROOT, forge, heading_anchor, get, get_list, msg, process_definitions, platform_messages, workflow_files
 from kit_paths import visible_path
-from manifest import get_record, harness_file, module_paths, rule_records
+from manifest import get_record, harness_file, module_paths, project_values, rule_records
 from pipeline_state import MERGE_FACTS
 from agent_provider import KINDS
 from process_config import METHODOLOGY, RUNNER_KINDS, agent_prompts, fallback, passes, phrase, phrases, pass_values, process_entries, prompt_text, tools
@@ -301,11 +301,12 @@ def check_fact_copies(problems: list[str]) -> None:
         with open(harness_file(PIPELINES), encoding="utf-8") as handle:
             compositions = json.load(handle)
         facts = process_facts(declared, compositions)
-        manifest_path = os.path.join(ROOT, ".harness", "project/manifest.json")
+        manifest_path = harness_file("project/manifest.json")
         project = {}
         if os.path.isfile(manifest_path):
             with open(manifest_path, encoding="utf-8") as handle:
                 project = json.load(handle)
+        project = project_values(project)
     except (OSError, ValueError, KeyError) as error:
         problems.append(msg("pipeline_contract_document", ROOT, error))
         return
@@ -594,7 +595,7 @@ def check_contract(problems: list[str]) -> None:
             problems.append(msg("pipeline_contract_document", name, error))
     if len(documents) != 3:
         return
-    methodology, project = documents[METHODOLOGY], documents["project/manifest.json"]
+    methodology, project = documents[METHODOLOGY], project_values(documents["project/manifest.json"])
     declared = methodology.get("processes")
     if not isinstance(declared, dict) or not declared:
         problems.append(msg("pipeline_contract_field", "methodology.processes"))

@@ -52,6 +52,7 @@ INSTALLED_FILES = ".harness/state/files.json"
 INSTALLER = '"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py"'
 GLOSSARY_RULE_TOOL = ".harness/scripts/check/vale-lint.py"
 CATALOG = "modules.json"
+MANIFEST_DEFAULTS = ".harness/lib/manifest_defaults.py"
 KIT_DOCUMENTS = ("README.md", "PARAMETERS.md")
 PROJECT = ".harness/project/manifest.json"
 METHODOLOGY = ".harness/methodology.json"
@@ -234,7 +235,7 @@ def prune(root: Path, path: Path) -> None:
         folder.rmdir()
 
 
-def manifest_rewritten(root: Path, edit, by: str) -> None:
+def manifest_rewritten(root: Path, edit) -> None:
     from .documents import json_indent, json_text
 
     manifest = root / PROJECT
@@ -242,24 +243,9 @@ def manifest_rewritten(root: Path, edit, by: str) -> None:
         return
     raw = manifest.read_bytes()
     project = json.loads(raw)
-    answered = edit(project)
-    if answered is None:
+    if edit(project) is None:
         return
-    text = json_text(project, json_indent(raw))
-    manifest.write_text(text, encoding="utf-8", newline="\n")
-    answers = root / ANSWERS
-    if answers.is_file():
-        from .configure import read_answers, write_answers
-
-        state = read_answers(root)
-        entries, keys = state.setdefault("answers", {}), set(state.get("manifestKeys", []))
-        for key, value in answered.items():
-            entries[key] = {"value": value, "by": by}
-            keys.add(key)
-        state["manifestKeys"] = sorted(keys)
-        if state.get("manifest") == sha256(raw):
-            state["manifest"] = sha256(text.encode("utf-8"))
-        write_answers(root, state)
+    manifest.write_text(json_text(project, json_indent(raw)), encoding="utf-8", newline="\n")
 
 
 def read_lock(root: Path) -> dict:
@@ -300,13 +286,13 @@ def app_roles() -> tuple[str, ...]:
     return layer_manifest()["APP_ROLES"]
 
 
-DOCS = {"index": "docs/README.md", "instructionRoots": [""],
-        "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/",
-                                ".harness/hooks/", ".harness/kit/"],
-        "liveDocPrefixes": ["docs/features/"], "typedPrefixes": ["docs/"],
-        "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
-        "historicalPrefixes": [], "generatedPrefixes": [], "comments": {}, "checks": []}
-DOCS_KEYS = ("generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes")
+@functools.cache
+def load_catalog_file() -> dict:
+    return json.loads((HERE / CATALOG).read_text(encoding="utf-8"))
+
+
+DOCS = load_catalog_file()["docs"]["defaults"]
+DOCS_KEYS = tuple(load_catalog_file()["docs"]["paths"])
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:

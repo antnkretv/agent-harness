@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .catalog import (
     branch_problems,
+    effective,
     enabled,
     entries_shape,
     inapplicable,
@@ -16,6 +17,7 @@ from .catalog import (
     modules_of,
     own_reason,
     package_scripts,
+    stripped,
     unmet,
     validate,
     waivers_shape,
@@ -41,7 +43,6 @@ from .questions import (
     setting_parser,
 )
 from .resources import (
-    ANSWERS,
     APP_FIELDS,
     BRANCH,
     BRANCH_CONVENTIONS,
@@ -67,7 +68,6 @@ from .resources import (
     git,
     load_json,
     msg,
-    sha256,
     slug,
 )
 
@@ -637,50 +637,13 @@ def known_id(key: str, catalog: dict) -> None:
     raise Refusal(msg("configure_unknown_id", key))
 
 
-def read_answers(root: Path) -> dict:
-    path = root / ANSWERS
-    return load_json(path, msg("answers_broken", path)) if path.exists() else {"answers": {}}
-
-
-def manifest_stale(root: Path, state: dict) -> bool:
+def owned(root: Path, catalog: dict) -> dict:
     target = root / PROJECT
-    return target.is_file() and sha256(target.read_bytes()) != state.get("manifest")
-
-
-def stamped(state: dict, data: bytes, found: dict) -> None:
-    state["manifest"], state["manifestKeys"] = sha256(data), sorted(found)
-
-
-def imported(root: Path, state: dict, catalog: dict) -> None:
-    answers, target = state.setdefault("answers", {}), root / PROJECT
+    if not target.is_file():
+        return {}
     found = answers_from(load_json(target, msg("no_project", target)), catalog)
-    for key in set(state.get("manifestKeys", [])) - set(found):
-        answers.pop(key, None)
-    for key, value in found.items():
-        if answers.get(key, {}).get("value") != value:
-            answers[key] = {"value": value, "by": "owner"}
-    for key in [key for key in answers if key in TREE_ONLY or STAND.fullmatch(key)]:
-        del answers[key]
-    stamped(state, target.read_bytes(), found)
-
-
-def followed(root: Path, catalog: dict) -> dict | None:
-    state = read_answers(root) if (root / ANSWERS).is_file() else None
-    if state is None or not manifest_stale(root, state):
-        return None
-    imported(root, state, catalog)
-    return state
-
-
-def write_answers(root: Path, state: dict) -> None:
-    data = {}
-    if state.get("manifest"):
-        data["manifest"], data["manifestKeys"] = state["manifest"], state.get("manifestKeys", [])
-    data["answers"] = dict(sorted(state["answers"].items()))
-    if state.get("reopened"):
-        data["reopened"] = dict(sorted(state["reopened"].items()))
-    (root / ANSWERS).parent.mkdir(parents=True, exist_ok=True)
-    (root / ANSWERS).write_text(json_text(data), encoding="utf-8", newline="\n")
+    return {key: {"value": value, "by": "owner"} for key, value in found.items()
+            if key not in TREE_ONLY and not STAND.fullmatch(key)}
 
 
 def packed_decisions() -> dict:
@@ -697,20 +660,15 @@ def tree_ids(catalog: dict, root: Path, answers: dict) -> set[str]:
     return session.asked
 
 
-def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple[Question | None, list[str]]:
+def settle(root: Path, given: dict | None = None, change: bool = False, state: dict | None = None) -> tuple[Question | None, list[str]]:
     given = dict(given or {})
     catalog = load_catalog()
-    state = read_answers(root)
-    answers, reopened = state.setdefault("answers", {}), state.setdefault("reopened", {})
+    if state is None:
+        state = {}
+    if "answers" not in state:
+        state["answers"] = owned(root, catalog)
+    answers, reopened = state["answers"], state.setdefault("reopened", {})
     existing = (root / PROJECT).is_file()
-    for entries in (answers, reopened):
-        for key in list(entries):
-            try:
-                known_id(key, catalog)
-            except Refusal:
-                del entries[key]
-    if manifest_stale(root, state):
-        imported(root, state, catalog)
     packed = packed_decisions()
     for key, value in packed.items():
         if key not in answers and key not in reopened:
@@ -731,12 +689,10 @@ def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple
     except Pending as stop:
         pending = stop.question
     if project is not None:
-        target, text = root / PROJECT, json_text(project)
+        target, text = root / PROJECT, json_text(stripped(project))
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.is_file() or target.read_text(encoding="utf-8") != text:
             target.write_text(text, encoding="utf-8", newline="\n")
-        stamped(state, text.encode("utf-8"), answers_from(project, catalog))
-        problems = validate(project, root, catalog)
+        problems = validate(effective(project), root, catalog)
         reopened.clear()
-    write_answers(root, state)
     return pending, problems

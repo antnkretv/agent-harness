@@ -15,6 +15,7 @@ import tarfile
 import tempfile
 from urllib.parse import urlsplit
 
+from .catalog import effective
 from .documents import json_text
 from .resources import BRANCH_CONVENTIONS, PROJECT, Refusal, agent_links, git as runtime_git, msg, sha256
 
@@ -209,7 +210,7 @@ def run(args: argparse.Namespace) -> int:
     admin = control / ".review-admin"
     with tempfile.TemporaryDirectory(prefix="harness-review-kit-") as directory:
         kit = unpack(archive, args.sha256, Path(directory))
-        raw = json.loads(git(root, "show", f"HEAD:{PROJECT}"))
+        raw = effective(json.loads(git(root, "show", f"HEAD:{PROJECT}")))
         config = project(raw, git(root, "remote", "get-url", "origin"))
         config["git"]["baseBranch"] = base_ref
         documents = policy_documents(kit, config, root, initial["base_sha"])

@@ -2,7 +2,7 @@
 
 | Файл | Что объявляет |
 | --- | --- |
-| [project/](project/manifest.json) | Расширения проекта, которые `apply` после создания не пишет: манифест `manifest.json` (идентичность и ветки, пути документации, приложения, модули harness и их настройки, [справочник]({{harness.docs}}/harness-parameters.md)), ответы настройки `answers.json`, карта областей `area-map.json`, сообщения `messages.env`, гейты `checks/` и шаги подготовки окружения - списки `setup` манифеста |
+| [project/](project/manifest.json) | Расширения проекта, которые `apply` после создания не пишет: манифест `manifest.json` (идентичность и ветки, пути документации, приложения, модули harness и их настройки, [справочник]({{harness.docs}}/harness-parameters.md)), карта областей `area-map.json`, сообщения `messages.env`, гейты `checks/` и шаги подготовки окружения - списки `setup` манифеста |
 | [settings.defaults.env](settings.defaults.env) | Настройки машины человека со значениями по умолчанию; свои значения и секреты - в `settings.env` вне git ([настройки окружения]({{harness.docs}}/harness-parameters.md#настройки-окружения)) |
 | [methodology.json](methodology.json) | Реестр правил `modules`, процессы `processes`, промпты `prompts` и политики `policies.findings`, `policies.size`, `policies.postApprovalFix`, `policies.authorship`, `policies.permissions`, `policies.text`, `policies.issues` |
 | [pipelines.json](pipelines.json) | Только именованные композиции процессов, их зависимости и переходы: `change`, `release` |
@@ -10,7 +10,7 @@
 | [messages.env](messages.env) | Сообщения хуков и их адаптеров. Shell берет их `platform_msg` из [lib/messages.sh](lib/messages.sh), python - `msg` из [lib/platform_messages.py](lib/platform_messages.py) |
 | [scripts/](scripts) | Команды и модули конвейера по ролям: `check/` - гейты, `pipeline/` - конвейер и рабочие копии задач, `review/` - круг ревью, `agent/` - запуск агента и журнал сессии, `text/` - шаблоны текстов и затраты, `release/` - релиз и настройка площадки; общие `ci_common.py`, `ci-common.sh`, `with-file-lock.py`, `script_paths.py` и словарь `messages.env` лежат в корне. Путь поиска модулей задает [script_paths.py](scripts/script_paths.py): команда первой строкой кладет в путь корень `scripts/` и импортирует его, а он добавляет папки ролей и `lib/` |
 | [hooks/](hooks) | Общая реализация хуков; каталоги конкретных агентов содержат только адаптеры событий и переменных среды |
-| [lib/manifest.sh](lib/manifest.sh) - [lib/manifest.py](lib/manifest.py) | Читатели манифеста для shell и python. Разбор пути живет в python-читателе, shell зовет его, когда в системе нет jq |
+| [lib/manifest.sh](lib/manifest.sh) - [lib/manifest.py](lib/manifest.py) | Читатели манифеста для shell и python. Разбор пути и умолчания комплекта живут в python-читателе, shell зовет его |
 | [lib/hook.sh](lib/hook.sh) | Рамка хуков по одному файлу: корень, разбор ввода, объясненный пропуск, решение агенту |
 | [lib/forge.py](lib/forge.py), [lib/tracker.py](lib/tracker.py) | Интерфейсы поставщика кода и трекера задач для python, обертка `forge.sh` - для shell; реализацию дает адаптер включенного расширения |
 | [project/lock.json](project/lock.json) | Запись установки harness: версия комплекта и объект git манифеста. Установщик в проект не ставится и запускается из архива комплекта |
@@ -528,8 +528,8 @@ change/description --session <id>`, а маркер описания храни�
 }
 ```
 
-Раздел `rules` - часть манифеста: правку руками `python3 .harness/ah.py apply` ставит без вопросов и
-переносит в ответы настройки, как и другие правки манифеста.
+Раздел `rules` - часть манифеста: правку руками `python3 .harness/ah.py apply` ставит без вопросов, как и
+другие правки манифеста.
 
 Гейты реестра запускает `check-all.py` в CI и при ручном локальном запуске ([гейт проекта]({{harness.docs}}/gates.md#гейт-проекта)): выключение правила действует в CI, а замена встроенной полной проверки оформляется двумя записями.
 

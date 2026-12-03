@@ -41,8 +41,8 @@ curl -fsSL https://github.com/antnkretv/agent-harness/releases/latest/download/i
 irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.ps1 | iex
 ```
 
-Установщик проверяет контрольную сумму архива, задает вопросы по конфигурации (ответы сохраняет
-в `.harness/project/answers.json`) и ставит комплект.
+Установщик проверяет контрольную сумму архива, задает вопросы по конфигурации (ответы, отличные от
+умолчаний комплекта, сохраняет в `.harness/project/manifest.json`) и ставит комплект.
 
 ### 2. Ветка и PR установки через агента
 

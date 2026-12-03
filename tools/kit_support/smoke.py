@@ -10,6 +10,7 @@ import tomllib
 from pathlib import Path
 
 from installer.archive import archive
+from installer.catalog import effective
 from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (ANSWERS, INSTALLED_CATALOG, LOADER, CONFIG, GUIDES, LOCK, METHODOLOGY, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
@@ -163,6 +164,7 @@ class Smoke:
         self.repo = work / "project"
         self.problems: list[str] = []
         self.archives: dict[Path, Path] = {}
+        self.owner_answers: dict[str, str] = {}
 
     def installer(self, kit: Path | None = None) -> list[str]:
         return [sys.executable, str((kit or self.kit) / "ah.py")]
@@ -176,7 +178,7 @@ class Smoke:
         return stack_answers(self.adapters) + list(FORGE_ANSWERS) + list(TOOL_ANSWERS) + list(SMOKE_ANSWERS)
 
     def configure(self, title: str, *answers: str, kit: Path | None = None) -> bool:
-        """Установка, как у владельца: ответы сценария в answers.json, затем ah init в терминале с ответом по
+        """Установка, как у владельца: ответы сценария флагами --answer, затем ah init в терминале с ответом по
         умолчанию на каждый вопрос."""
         self.seed(dict(pair.split("=", 1) for pair in answers))
         return self.answered(title, self.init(kit))
@@ -189,10 +191,14 @@ class Smoke:
     def init(self, kit: Path | None = None, keys: dict | None = None) -> Dialog:
         """ah init архивом сборки в терминале."""
         kit = kit or self.kit
-        return self.terminal(self.installer(kit) + ["init", "--archive", str(self.archive_of(kit)), "--target", str(self.repo)], keys)
+        return self.terminal(self.installer(kit) + ["init", "--archive", str(self.archive_of(kit)), "--target", str(self.repo),
+                                                    *self.flags()], keys)
+
+    def flags(self) -> list[str]:
+        return [f"--answer={key}={value}" for key, value in self.owner_answers.items()]
 
     def change(self, kit: Path | None = None, keys: dict | None = None) -> Dialog:
-        return self.terminal(self.installer(kit or self.kit) + ["change", "--target", str(self.repo)], keys)
+        return self.terminal(self.installer(kit or self.kit) + ["change", "--target", str(self.repo), *self.flags()], keys)
 
     def answered(self, title: str, done: Dialog, code: int = 0, reason: str = "") -> bool:
         passed = done.code == code and reason in done.output
@@ -326,6 +332,13 @@ class Smoke:
             self.expect(msg("smoke_entries_unset"), self.harness("verify", "--no-gates"), 1,
                         reason=kit_msg("verify_entries_unset", bare["apps"][0]["id"], "test"))
             self.write(PROJECT, saved)
+        saved = self.read(PROJECT)
+        project = json.loads(saved)
+        project["agents"] = {key: meta["default"] for key, meta in catalog()["agents"].items()}
+        self.write_json(PROJECT, project)
+        self.expect(msg("smoke_manifest_default"), self.harness("verify", "--no-gates"), 1,
+                    reason=kit_msg("verify_manifest_default", PROJECT, "agents"))
+        self.write(PROJECT, saved)
         return self.expect(msg("smoke_verify"), self.harness("verify"))
 
     def isolated(self, kit: dict) -> None:
@@ -524,7 +537,7 @@ class Smoke:
         """Путь Windows с буквой диска вместо пути от корня отклоняет apply в манифесте."""
         converted = "C:/Users/smoke/AppData/Local/Programs/Git/node_modules/"
         project = self.read_json(PROJECT)
-        project["docs"]["generatedSegments"] = [converted]
+        project.setdefault("docs", {})["generatedSegments"] = [converted]
         self.write_json(PROJECT, project)
         self.expect(msg("smoke_msys_manifest"), self.apply(), 2, reason=WINDOWS_REASON)
         self.restore()
@@ -643,9 +656,9 @@ class Smoke:
                    "Path(harness_kit.kit_file('methodology.json')).is_file())\n")
         self.commit("chore: прежние пути комплекта")
         done = run(self.apply(), self.repo)
-        prefixes = self.read_json(PROJECT)["docs"]["machineTextPrefixes"]
-        self.check(msg("smoke_kit_moved"), done.returncode == 0 and ".harness/kit/prompts/" in prefixes
-                   and ".harness/prompts/" not in prefixes and ".harness/scripts/" in prefixes
+        prefixes = self.read_json(PROJECT).get("docs", {}).get("machineTextPrefixes", [])
+        self.check(msg("smoke_kit_moved"), done.returncode == 0 and ".harness/prompts/" not in prefixes
+                   and ".harness/kit/prompts/" not in prefixes and ".harness/scripts/" in prefixes
                    and "tools/own.sh" in done.stdout and ".harness/scripts/own/check.py" in done.stdout)
         own = run([sys.executable, "tools/own.py"], self.repo)
         self.check(msg("smoke_kit_entry"), own.returncode == 0 and own.stdout.split() == ["True", "True"])
@@ -664,8 +677,10 @@ class Smoke:
         lock.update({"_": ["служебная заметка"], "modules": ["core"], "absent": []})
         self.write_json(".harness/state/lock.json", lock)
         (self.repo / LOCK).unlink()
-        for path in (PROJECT, ANSWERS):
-            self.write_json(path, {"_": ["служебная заметка"], **self.read_json(path)})
+        defaults = catalog()["agents"]
+        self.write_json(PROJECT, {"_": ["служебная заметка"], **self.read_json(PROJECT),
+                                  "agents": {key: meta["default"] for key, meta in defaults.items()}})
+        self.write_json(ANSWERS, {"_": ["служебная заметка"], "answers": {}})
         self.commit("chore: файлы прежней версии комплекта")
         done = run(self.apply(), self.repo)
         self.check(msg("smoke_retired_kept"), done.returncode == 0 and not (self.repo / ".cursor/RETIRED-same.md").exists()
@@ -673,7 +688,7 @@ class Smoke:
                    and kit_msg("state_retired_kept") in done.stdout)
         self.check(msg("smoke_lock_trimmed"), sorted(self.read_json(LOCK)) == ["kit", "manifest"]
                    and not (self.repo / ".harness/state").exists()
-                   and not any("_" in self.read_json(path) for path in (PROJECT, ANSWERS))
+                   and not {"_", "agents"} & set(self.read_json(PROJECT)) and not (self.repo / ANSWERS).exists()
                    and (self.repo / kit_path(".harness/state/files.json")).is_file())
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
@@ -922,7 +937,8 @@ class Smoke:
         self.write(".agents/skills/team-skill/SKILL.md", skill + "\nСм. `.cursor/rules/team/gone.mdc`, [other.md](gone.md),"
                    " `SmokeGoneType.SmokeGoneMethod()`.\n")
         live = self.read_json(PROJECT)
-        live["docs"]["liveDocPrefixes"] = [*live["docs"].get("liveDocPrefixes", []), ".agents/skills/"]
+        docs_entry = live.setdefault("docs", {})
+        docs_entry["liveDocPrefixes"] = [*docs_entry.get("liveDocPrefixes", []), ".agents/skills/"]
         self.write_json(PROJECT, live)
         gates = [docs, [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--area", "docs", "--retired-specs"],
                  [sys.executable, ".harness/kit/scripts/check/check-doc-symbols.py", "--all"],
@@ -964,16 +980,9 @@ class Smoke:
         self.expect(msg("smoke_manifest_moved"), self.harness("verify", "--no-gates"), -1, reason=moved)
         self.expect(msg("smoke_manifest_moved_gate"), [sys.executable, ".harness/kit/scripts/check/check-pipeline.py"], -1,
                     reason=PROJECT)
-        lock, answers = self.read(LOCK), self.read(ANSWERS)
-        self.write(ANSWERS, "<<<<<<< smoke\n" + answers)
-        self.expect(msg("smoke_answers_broken"), self.apply(self.installed), 2, reason=ANSWERS)
-        self.check(msg("smoke_answers_broken_untouched"), self.read(LOCK) == lock)
-        self.write(ANSWERS, answers)
         self.expect(msg("smoke_apply_again"), self.apply(self.installed))
-        self.check(msg("smoke_reconfigure"), "smoke-release" in self.read(".harness/kit/CONTRIBUTING.md"))
-        state = self.read_json(ANSWERS)
-        self.check(msg("smoke_reconfigure_answers"), state["manifest"] == sha256((self.repo / PROJECT).read_bytes())
-                   and state["answers"].get("git.releaseBranch") == {"value": "smoke-release", "by": "owner"})
+        self.check(msg("smoke_reconfigure"), "smoke-release" in self.read(".harness/kit/CONTRIBUTING.md")
+                   and not (self.repo / ANSWERS).exists())
         self.expect(msg("smoke_reconfigure_verify"), self.harness("verify", "--no-gates"))
         self.restore()
 
@@ -1322,17 +1331,20 @@ class Smoke:
         kept = "worktrees/tree-cursor" in exclude.read_text(encoding="utf-8")
         away.rename(trees[2])
         run(["git", "worktree", "unlock", str(trees[2])], self.repo)
-        passed = True
+        failed = []
         for _ in range(3):
             exclude.write_text("", encoding="utf-8")
-            started = [subprocess.Popen([sys.executable, str(tree / LOADER), "install"], cwd=tree, env=ENV,
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for tree in trees * 2]
-            passed &= all(process.wait() == 0 for process in started)
+            started = [subprocess.Popen([sys.executable, str(tree / LOADER), "install"], cwd=tree, env=ENV, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for tree in trees * 2]
+            outputs = [(process.communicate()[0], process.returncode) for process in started]
+            failed += [f"code {code}: {output}" for output, code in outputs if code]
         text = exclude.read_text(encoding="utf-8")
+        dirty = {str(tree): found for tree in trees if (found := run(["git", "status", "--porcelain"], tree).stdout.strip())}
         self.check(msg("smoke_exclude_locked"), kept)
-        self.check(msg("smoke_exclude_parallel"), pruned and passed and text.count("# harness:begin ") == len(trees)
-                   and not exclude.with_name("exclude.lock").exists()
-                   and all(not run(["git", "status", "--porcelain"], tree).stdout.strip() for tree in trees))
+        self.check(msg("smoke_exclude_parallel"), pruned and not failed and text.count("# harness:begin ") == len(trees)
+                   and not exclude.with_name("exclude.lock").exists() and not dirty)
+        if not pruned or failed or dirty or text.count("# harness:begin ") != len(trees):
+            print(f"pruned={pruned} dirty={dirty}\n{text}\n" + "\n".join(failed[:2]), flush=True)
 
     def released(self, newer: Path) -> None:
         """Выпуск площадки - каталог file://: загрузчик скачивает архив версии lock в пустой кеш и
@@ -1420,7 +1432,7 @@ class Smoke:
             self.check(msg("smoke_stage_explicit"), ids == ["diagnostic-integrity", "tool-pins"])
 
     def initialized(self) -> None:
-        """init без терминала отказывает и ничего не пишет; init в терминале с ответами в answers.json
+        """init без терминала отказывает и ничего не пишет; init в терминале с ответами флагами --answer
         ставит оболочку, манифест, lock и версию в кеше, а повторный init ничего не меняет."""
         self.bootstrap()
         self.untouched(msg("smoke_init_no_terminal"), self.installer() + ["init", "--archive", str(self.archive_of(self.kit)),
@@ -1432,19 +1444,18 @@ class Smoke:
         run(["git", "remote", "rename", "upstream", "origin"], self.repo)
         if not self.answered(msg("smoke_init"), self.init()):
             return
-        stored = self.read_json(ANSWERS)["answers"]
+        stored = self.read_json(PROJECT)
         self.check(msg("smoke_init_state"), self.read_json(LOCK)["kit"].get("tree") == archive_build(self.archive_of(self.kit))[2]
-                   and self.linked() and (self.repo / PROJECT).is_file()
-                   and "project.name" in stored
-                   and all(stored.get(key, {}).get("by") == "default" for key in ("agents.cli", "agents.tools")))
+                   and self.linked() and stored.get("project", {}).get("name") and "agents" not in stored
+                   and not (self.repo / ANSWERS).exists())
         self.commit("chore: установка комплекта")
         if self.answered(msg("smoke_init_again"), self.init()):
             self.check(msg("smoke_init_idempotent"), self.clean())
-        state, installed = self.read_json(ANSWERS), self.read_json(kit_path(INSTALLED_CATALOG))
+        state, installed = self.read_json(PROJECT), self.read_json(kit_path(INSTALLED_CATALOG))
         for name in ("check-text", "test-usefulness"):
-            state["answers"].pop(f"modules.{name}", None)
+            state["modules"].pop(name, None)
             installed["modules"].pop(name, None)
-        self.write_json(ANSWERS, state)
+        self.write_json(PROJECT, state)
         self.write_json(kit_path(INSTALLED_CATALOG), installed)
         if self.answered(msg("smoke_init_checks_kept"), self.init()):
             modules = self.read_json(PROJECT)["modules"]
@@ -1464,24 +1475,18 @@ class Smoke:
         приходит только по выбранному ответу, change задает дерево заново с прежними ответами."""
         self.bootstrap()
         found = self.init(keys={"modules.review": UP + b"\r"})
-        stored = self.read_json(ANSWERS)["answers"] if (self.repo / ANSWERS).is_file() else {}
+        stored = self.read_json(PROJECT).get("modules", {}) if (self.repo / PROJECT).is_file() else {}
         order = ["project.name", "git.baseBranch", "git.releaseBranch", "modules.ci-check", "modules.tracker", "modules.agents", "modules.review",
                  "extras", "modules.ci-agent"]
         self.check(msg("smoke_prompt"), found.code == 0 and (self.repo / PROJECT).is_file()
-                   and stored.get("modules.review") == {"value": "on", "by": "owner"}
-                   and stored.get("modules.agents.settings.review", {}).get("value") == "ci")
+                   and "off" not in stored.get("review", {"off": 1})
+                   and stored.get("agents", {}).get("settings", {}).get("review") == "ci")
         self.check(msg("smoke_prompt_tree"), len(found.asked) == len(order) and labelled(found) and all(
             line.startswith(question_text(key)) for line, key in zip(found.asked, order)))
         manifest = self.read(PROJECT) if (self.repo / PROJECT).is_file() else ""
         changed = self.change()
         self.check(msg("smoke_prompt_change"), changed.code == 0 and all(asked(changed, key) for key in order)
                    and self.read(PROJECT) == manifest)
-        state = self.read_json(ANSWERS)
-        state["reopened"] = {"modules.agents": state["answers"].pop("modules.agents")["value"]}
-        self.write_json(ANSWERS, state)
-        resumed = self.change()
-        self.check(msg("smoke_prompt_resume"), resumed.code == 0 and resumed.asked[:1] != []
-                   and resumed.asked[0].startswith(question_text("modules.agents")) and self.read(PROJECT) == manifest)
         project = self.read_json(PROJECT)
         rule = {"id": "prose", "reason": msg("smoke_off_reason"), "replacement": msg("smoke_off_reason")}
         project["rules"] = {"disabled": [rule]}
@@ -1489,15 +1494,13 @@ class Smoke:
         again = [self.change(), self.change()]
         self.check(msg("smoke_prompt_rules"), all(done.code == 0 for done in again)
                    and self.read_json(PROJECT).get("rules", {}).get("disabled") == [rule]
-                   and asked(again[1], "extras") and not self.read_json(ANSWERS).get("reopened"))
+                   and asked(again[1], "extras"))
         script = "tools/env.sh"
         self.write(script, "#!/usr/bin/env bash\n")
         self.seed({"modules.agents.settings.envScript": script})
         self.init()
         fact = self.change()
-        stored = self.read_json(ANSWERS)["answers"].get("modules.agents.settings.envScript", {})
         self.check(msg("smoke_prompt_fact"), fact.code == 0 and not any("envScript" in line for line in fact.asked)
-                   and stored.get("value") == script
                    and self.read_json(PROJECT)["modules"]["agents"]["settings"]["envScript"] == script)
 
     def scripted(self) -> None:
@@ -1539,9 +1542,11 @@ class Smoke:
         first = walks[0][0] if walks[0] else Dialog(1, "", [])
         self.check(msg("smoke_next_static"), labelled(first) and not any(
             "agents" in line and "cli" in line for line in first.asked))
-        stored = self.read_json(ANSWERS)["answers"] if walks[1] else {}
-        self.check(msg("smoke_next_empty"), stored.get("modules.alert-triage.settings.environment") == {"value": "", "by": "default"})
-        self.check(msg("smoke_next_setting"), stored.get("modules.agents.settings.pushback", {}).get("value") == "full")
+        stored = self.read_json(PROJECT).get("modules", {}) if walks[1] else {}
+        self.check(msg("smoke_next_empty"), walks[1] is not None
+                   and "environment" not in stored.get("alert-triage", {}).get("settings", {}))
+        self.check(msg("smoke_next_setting"), walks[1] is not None
+                   and "pushback" not in stored.get("agents", {}).get("settings", {}))
 
     def runner_roles(self) -> None:
         """Раннеры следуют из поставщика кода без вопроса: метки ролей - только у включенных ролей."""
@@ -1549,33 +1554,28 @@ class Smoke:
         scripted = dict(pair.split("=", 1) for pair in (SMOKE_ANSWERS[0], *FORGE_ANSWERS[:2], "modules.ci-agent=off",
                                                         "modules.release=off"))
         walked = self.walk(scripted)
-        runners = self.read_json(PROJECT)["modules"]["runners"].get("extensions", {}) if walked else {}
+        project = effective(self.read_json(PROJECT)) if walked else {}
+        runners = project.get("modules", {}).get("runners", {}).get("extensions", {})
         self.check(msg("smoke_runner_roles"), walked is not None and list(runners) == ["github-actions"]
                    and set(runners["github-actions"]) == {"check", "variables"})
 
     def forget(self) -> None:
-        for path in (PROJECT, ANSWERS):
-            (self.repo / path).unlink(missing_ok=True)
+        (self.repo / PROJECT).unlink(missing_ok=True)
+        self.owner_answers.clear()
 
     def seed(self, scripted: dict) -> None:
-        """Ответы сценария владелец записал в answers.json: терминал подставляет их, а init не спрашивает."""
-        path = self.repo / ANSWERS
-        state = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-        state.setdefault("answers", {}).update({key: {"raw": value, "by": "owner"} for key, value in scripted.items()})
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        """Ответы сценария владелец передает флагами --answer: init их не спрашивает."""
+        self.owner_answers.update(scripted)
 
     def walk(self, scripted: dict, keys: dict | None = None) -> tuple[Dialog, str] | None:
-        """Установка с нуля: дерево без слоя, ответы сценария в answers.json, ah init в терминале. Итог - диалог и
-        манифест; ответ сценария остается ответом владельца."""
+        """Установка с нуля: дерево без слоя, ответы сценария флагами --answer, ah init в терминале. Итог - диалог и
+        манифест."""
         self.restore()
         self.forget()
         self.seed(scripted)
         done = self.init(keys=keys)
-        stored = self.read_json(ANSWERS).get("answers", {}) if (self.repo / ANSWERS).is_file() else {}
-        lost = [key for key in scripted if stored.get(key, {}).get("by") != "owner" or "value" not in stored[key]]
-        if done.code or lost:
-            print(done.output[-4000:] + "\n" + msg("smoke_answers_lost", ", ".join(lost)), flush=True)
+        if done.code:
+            print(done.output[-4000:], flush=True)
             return None
         return done, self.read(PROJECT)
 
@@ -1606,7 +1606,7 @@ class Smoke:
         self.seed(dict(pair.split("=", 1) for pair in (*STACK_ANSWERS["dotnet"][1:], "apps=dotnet", *FORGE_ANSWERS[1:2],
                                                         *FORGE_ANSWERS[3:])))
         first = self.init(kit)
-        named = self.read_json(ANSWERS)["answers"].get("project.name", {}).get("by") if first.code == 0 else None
+        named = self.read_json(PROJECT).get("project", {}).get("name") if first.code == 0 else None
         self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in BACKEND_DECISIONS) and named is not None)
         if self.answered(msg("smoke_pack_init"), first):
             self.installed = kit

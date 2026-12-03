@@ -8,10 +8,10 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-from .configure import read_answers, settle
+from .configure import settle
 from .lock_install import loader
 from .questions import Question, value_text
-from .resources import ANSWERS, HERE, PROJECT, Refusal, msg, say, sha256
+from .resources import HERE, PROJECT, Refusal, msg, say, sha256
 
 REQUIREMENTS = HERE / "installer" / "requirements.txt"
 
@@ -67,11 +67,11 @@ def asked(library, question: Question):
     return library.text(text, default=value_text(question.default), validate=validator(question)).unsafe_ask()
 
 
-def answered(root: Path, change: bool = False) -> list[str]:
+def answered(root: Path, change: bool = False, scripted: dict | None = None) -> list[str]:
     library, alone = None, not terminal()
     command = "change" if change else os.environ.get("AGENT_HARNESS_COMMAND") or "init"
-    kept = {path: path.read_bytes() if path.is_file() else None for path in (root / ANSWERS, root / PROJECT)}
-    folders = [folder for folder in (root / ANSWERS).parents if folder != root and root in folder.parents and not folder.exists()]
+    kept = {path: path.read_bytes() if path.is_file() else None for path in (root / PROJECT,)}
+    folders = [folder for folder in (root / PROJECT).parents if folder != root and root in folder.parents and not folder.exists()]
 
     def refused() -> Refusal:
         for path, data in kept.items():
@@ -83,10 +83,10 @@ def answered(root: Path, change: bool = False) -> list[str]:
             with suppress(OSError):
                 folder.rmdir()
         return Refusal(msg("prompt_terminal", command))
-    given, first = {}, not read_answers(root).get("reopened")
+    given, first, state = dict(scripted or {}), True, {}
     while True:
         try:
-            pending, problems = settle(root, given, change and first)
+            pending, problems = settle(root, given, change and first, state)
         except Refusal as error:
             if not given:
                 raise
@@ -102,7 +102,7 @@ def answered(root: Path, change: bool = False) -> list[str]:
         try:
             given = {pending.id: asked(library, pending)}
         except KeyboardInterrupt:
-            raise Refusal(msg("prompt_aborted", ANSWERS)) from None
+            raise Refusal(msg("prompt_aborted", PROJECT)) from None
         except Exception as error:
             if type(error).__name__ == "NoConsoleScreenBufferError":
                 raise refused() from None

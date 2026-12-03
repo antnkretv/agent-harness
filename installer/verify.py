@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import enabled, load_catalog, lookup, validate, wanted
+from .catalog import defaulted, effective, enabled, load_catalog, lookup, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, app_prefix, plan
 from .resources import (
@@ -243,7 +243,7 @@ def doctor(args: argparse.Namespace) -> int:
     root = repository(args.target)
     kit = load_json(HERE / "kit.json", msg("no_kit", HERE))
     project_path = root / PROJECT
-    project = load_json(project_path, msg("no_project", project_path)) if project_path.exists() else {}
+    project = effective(load_json(project_path, msg("no_project", project_path))) if project_path.exists() else {}
     rows = requirements(kit, project, args.ci, root)
     width = max(len(row.name) for row in rows)
     for row in rows:
@@ -481,9 +481,11 @@ def project_files(root: Path, kit: dict, catalog: dict, project: dict, lock: dic
 def verify(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
-    project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    raw = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    project = effective(raw)
     catalog = load_catalog()
     findings = [Finding("error", line) for line in validate(project, root, catalog)]
+    findings += [Finding("error", msg("verify_manifest_default", PROJECT, key)) for key in defaulted(raw)]
     if findings:
         return reported(lock, findings)
     if manifest_moved(root, lock):
@@ -526,7 +528,7 @@ def reported(lock: dict, findings: list) -> int:
 def status(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
-    project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     installer = Installer(root, True)
     installer.shipped = frozenset(kit["files"])
     installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)

@@ -33,6 +33,21 @@
       "static": true
     }
   },
+  "docs": {
+    "defaults": {
+      "index": "docs/README.md",
+      "instructionRoots": [""],
+      "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/", ".harness/hooks/", ".harness/kit/"],
+      "liveDocPrefixes": ["docs/features/"],
+      "typedPrefixes": ["docs/"],
+      "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
+      "historicalPrefixes": [],
+      "generatedPrefixes": [],
+      "comments": {},
+      "checks": []
+    },
+    "paths": ["generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes"]
+  },
   "extras": [
     "ci-agent",
     "issue-agent",

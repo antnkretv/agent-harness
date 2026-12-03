@@ -38,6 +38,9 @@ def parser() -> argparse.ArgumentParser:
     initialized.set_defaults(handler=init)
     changed = commands.add_parser("change", help="сменить настройки: все вопросы с прежними ответами, затем apply")
     changed.set_defaults(handler=change)
+    for command in (initialized, changed):
+        command.add_argument("--answer", action="append", default=[], metavar="KEY=VALUE",
+                             help="ответ владельца на вопрос настройки без терминала, повторяемый")
     upgraded = commands.add_parser("upgrade", help="новая версия комплекта: ветка задачи, apply новой версией, lock и PR")
     chosen = upgraded.add_mutually_exclusive_group()
     chosen.add_argument("--version", help="версия выпуска; без нее - последний выпуск")

@@ -5,7 +5,12 @@ import json
 import os
 import sys
 
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from manifest_defaults import effective  # noqa: E402
+
 MANIFEST = "project/manifest.json"
+CATALOG = "state/modules.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
@@ -53,7 +58,17 @@ def _data(file: str) -> dict:
         _CACHE[file] = loaded if isinstance(loaded, dict) else {}
     except Exception:
         _CACHE[file] = {}
+    if file == MANIFEST:
+        _CACHE[file] = project_values(_CACHE[file])
     return _CACHE[file]
+
+
+def project_values(raw: dict) -> dict:
+    return effective(raw, _data(CATALOG))
+
+
+def project() -> dict:
+    return _data(MANIFEST)
 
 
 def _walk(path: str, file: str):
@@ -213,7 +228,7 @@ def _settings(path: str) -> tuple[dict, dict] | None:
     entry = _walk(f"modules.{name}", MANIFEST)
     if not module_on(entry):
         return None
-    spec = (_data("state/modules.json").get("modules") or {}).get(name) or {}
+    spec = (_data(CATALOG).get("modules") or {}).get(name) or {}
     if extension:
         values = extensions(name).get(extension)
         spec = (spec.get("extensions") or {}).get(extension) or {}
@@ -223,7 +238,7 @@ def _settings(path: str) -> tuple[dict, dict] | None:
 
 
 def _known_extensions(module: str) -> dict:
-    return ((_data("state/modules.json").get("modules") or {}).get(module) or {}).get("extensions") or {}
+    return ((_data(CATALOG).get("modules") or {}).get(module) or {}).get("extensions") or {}
 
 
 def extension_value(module: str, field: str) -> str:
@@ -311,7 +326,7 @@ def secrets(path: str) -> list[str]:
 def secrets_use(path: str) -> str:
     found = _settings(path)
     name = path.partition("/")[0]
-    module = (_data("state/modules.json").get("modules") or {}).get(name) or {}
+    module = (_data(CATALOG).get("modules") or {}).get(name) or {}
     return str((found[1] if found else {}).get("secretsUse") or module.get("secretsUse") or "")
 
 
