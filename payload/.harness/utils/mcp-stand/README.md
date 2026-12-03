@@ -83,7 +83,7 @@ pod и логи Kubernetes читаются только из пространс
 проекта:
 
 ```bash
-S=.harness/kit/mcp-stand
+S=.harness/kit/utils/mcp-stand
 ./.harness/hooks/python.cmd $S/stand.py password       # {"password": ..., "oauth": {...}}: пароль владельцу, oauth - в stand.json
 ./.harness/hooks/python.cmd $S/stand.py snapshot --repository . --ref origin/main --out /etc/mcp-stand/app-production/repository.zip
 ./.harness/hooks/python.cmd $S/stand.py check /etc/mcp-stand/app-production/stand.json
@@ -113,7 +113,7 @@ ssh-keygen -q -t ed25519 -N "" -C mcp-stand-app-production -f /etc/mcp-stand/app
 printf '192.0.2.10 %s\n' "$(ssh root@192.0.2.10 cat /etc/ssh/ssh_host_ed25519_key.pub)" > /etc/mcp-stand/app-production/known_hosts
 ```
 
-На хосте стенда от root, из копии каталога `.harness/kit/mcp-stand` с `stand.json`, `stand.env` и
+На хосте стенда от root, из копии каталога `.harness/kit/utils/mcp-stand` с `stand.json`, `stand.env` и
 `id_ed25519.pub` стенда. Нужны `python3`, `sudo` и программы включенных разделов: `docker`, команда
 `workloads.kubernetes.command`, `systemctl`.
 
@@ -176,7 +176,7 @@ Codex - `codex mcp login <имя>`, Cursor - кнопка входа в наст
   "mcpServers": {
     "app-production": {
       "command": "python3",
-      "args": [".harness/kit/mcp-stand/server.py", "--config", "/etc/mcp-stand/app-production/stand.json", "--transport", "stdio"]
+      "args": [".harness/kit/utils/mcp-stand/server.py", "--config", "/etc/mcp-stand/app-production/stand.json", "--transport", "stdio"]
     }
   }
 }
@@ -188,7 +188,7 @@ Codex - `codex mcp login <имя>`, Cursor - кнопка входа в наст
 `Authorization: Bearer`.
 
 ```bash
-./.harness/hooks/python.cmd .harness/kit/mcp-stand/stand.py token          # {"token": ..., "sha256": ...}
+./.harness/hooks/python.cmd .harness/kit/utils/mcp-stand/stand.py token          # {"token": ..., "sha256": ...}
 ```
 
 `sha256` добавь в переменную `static_tokens_env` экземпляра через запятую и перезапусти экземпляр.
@@ -198,7 +198,7 @@ Codex - `codex mcp login <имя>`, Cursor - кнопка входа в наст
 ## Проверка
 
 ```bash
-STAND_TOKEN=<статический токен> ./.harness/hooks/python.cmd .harness/kit/mcp-stand/stand.py verify https://mcp.example.com \
+STAND_TOKEN=<статический токен> ./.harness/hooks/python.cmd .harness/kit/utils/mcp-stand/stand.py verify https://mcp.example.com \
   --token-env STAND_TOKEN --service prometheus
 ```
 

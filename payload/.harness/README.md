@@ -14,7 +14,7 @@
 | [lib/manifest.py](lib/manifest.py), [lib/manifest.sh](lib/manifest.sh) | Читатели манифеста для python и shell; shell зовет python-читатель |
 | [lib/hook.sh](lib/hook.sh) | Рамка хуков по одному файлу: корень, разбор ввода, объясненный пропуск, решение агенту |
 | [lib/forge.py](lib/forge.py), [lib/tracker.py](lib/tracker.py) | Интерфейсы поставщика кода и трекера задач для python, обертка `forge.sh` - для shell; реализацию дает адаптер включенного расширения |
-| [provisioning/](provisioning/scripts/cloud-setup.sh) | Подготовка окружения сессии агента и раннера: установщики тулчейна |
+| [utils/provisioning/](utils/provisioning/scripts/cloud-setup.sh) | Подготовка окружения сессии агента и раннера: установщики тулчейна |
 | [dotnet/](dotnet/Harness.Build.targets) | Адаптер стека .NET: журнал диагностик SARIF для гейта `build-diagnostics` ([gates.md]({{harness.docs}}/gates.md#net)); ставится с расширением `backend/dotnet` |
 
 Поле `apps[].check` в `project/manifest.json` задает полный гейт приложения для CI и ручного
@@ -340,5 +340,5 @@ git-хук `post-merge`, `start` и `pipeline-run.py run change` после ме
 Скиллы `.agents/skills/` - комплекта (`ah-*` и скиллы включенных модулей, например `speckit-*`) и проекта;
 скиллы проекта перечисляет [индекс проекта](../.agents/skills/README.md).
 
-Разбор Markdown использует закрепленные pure-Python архивы из [vendor/libraries.json](vendor/libraries.json): они
+Разбор Markdown использует закрепленные pure-Python архивы из [utils/vendor/libraries.json](utils/vendor/libraries.json): они
 загружаются без pip, перед импортом сверяется SHA-256.
