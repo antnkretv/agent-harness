@@ -42,7 +42,7 @@ class Target:
 
 
 def say(message: str, stream=None) -> None:
-    print(f"review-verdict: {message}", file=stream or sys.stdout, flush=True)
+    print(msg("verdict_say", message), file=stream or sys.stdout, flush=True)
 
 
 def entry(name: str) -> dict:

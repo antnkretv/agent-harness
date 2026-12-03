@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import sys
@@ -23,6 +24,7 @@ def replace_block(current: str, marker: str, text: str) -> str:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("notify_forge_cli")).parse_args()
     change = os.environ["NOTIFY_FORGE_CHANGE"]
     marker = os.environ.get("NOTIFY_FORGE_MARKER", "")
     placement = os.environ.get("NOTIFY_FORGE_PLACEMENT", "comment")

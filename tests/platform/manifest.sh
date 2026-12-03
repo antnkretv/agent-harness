@@ -108,7 +108,7 @@ eq "python-читатель держится своего слоя" "$live_name"
 out="$(cd "$mimic" && bash -c '. .review-base/.harness/kit/lib/manifest.sh; manifest_get ".project.name" "ЗАПАСНОЕ"' 2>/dev/null)"
 eq "shell-читатель держится своего слоя" "$live_name" "$out"
 
-out="$(cd "$mimic" && harness_python .review-base/.harness/kit/lib/manifest.py methodology.json 'processes.review.steps[].id' 2>/dev/null \
+out="$(cd "$mimic" && harness_python .review-base/.harness/kit/lib/manifest.py get methodology.json 'processes.review.steps[].id' 2>/dev/null \
   | tr -d '\r' | tr '\n' ' ' | sed 's/ $//')"
 eq "состав проходов приходит из своего слоя" "$live_passes" "$out"
 

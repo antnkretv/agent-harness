@@ -11,7 +11,7 @@ import sys
 import tempfile
 import shutil
 
-from ci_common import BASE_BRANCH, ROOT, forge, tracker, msg
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, forge, tracker, msg
 from pipeline_execution import Pipeline
 from pipeline_state import Blocked, Pending, locked, stages
 from task_workspace import Workspace
@@ -93,7 +93,7 @@ def main() -> int:
         return result
     except Pending as error:
         print(msg("pipeline_run_pending", error), file=sys.stderr)
-        return 2
+        return UNCHECKED
     except (RuntimeError, OSError, ValueError, KeyError, forge.ForgeError, tracker.TrackerError) as error:
         print(msg("pipeline_run_blocked", error), file=sys.stderr)
         return 1

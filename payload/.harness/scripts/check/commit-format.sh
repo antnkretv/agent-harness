@@ -12,7 +12,7 @@ project="$(manifest_get '.project.name' '')"
 
 header="$(grep -vE '^[[:space:]]*#' "$msg_file" | grep -vE '^[[:space:]]*$' | head -n1)" || header=""
 
-fault="$(harness_python "$root/.harness/kit/lib/commit_text.py" --header "$header" 2>/dev/null | tr -d '\r')" || fault=""
+fault="$(harness_python "$root/.harness/kit/lib/commit_text.py" header -- "$header" 2>/dev/null | tr -d '\r')" || fault=""
 case "$fault" in
   exempt) printf 'exempt\n'; exit 0 ;;
   format) die @commit_bad_header "$project" "${header:-$(msg @value_empty)}" ;;
@@ -26,7 +26,7 @@ case "$fault" in
   *) die @commit_header_unchecked "$fault" ;;
 esac
 
-language="$(harness_python "$root/.harness/kit/lib/commit_text.py" --language "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')" || language=""
+language="$(harness_python "$root/.harness/kit/lib/commit_text.py" language "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')" || language=""
 case "$language" in
   ok) ;;
   foreign)
@@ -38,7 +38,7 @@ case "$language" in
   *) die @commit_language_unchecked "$language" ;;
 esac
 
-counted="$(harness_python "$root/.harness/kit/lib/commit_text.py" "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')" || counted=""
+counted="$(harness_python "$root/.harness/kit/lib/commit_text.py" words "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')" || counted=""
 case "$counted" in
   [0-9]*" "[0-9]*) ;;
   *) die @commit_body_uncounted "$counted" ;;

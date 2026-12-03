@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -9,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, app_prefix, generated_path, get_records, harness_file, msg, setting, tracked  # noqa: E402
+from ci_common import ROOT, UNCHECKED, app_prefix, generated_path, get_records, harness_file, msg, setting, tracked  # noqa: E402
 from manifest import waived  # noqa: E402
 
 CONFIGS = ("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts")
@@ -112,6 +113,7 @@ def check_app(app: dict, files: list[str]) -> list[str]:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("node_adapter_cli")).parse_args()
     apps = [app for app in get_records("apps", []) if app.get("stack") == "node"]
     files = tracked()
     problems, unread = [], []
@@ -124,7 +126,7 @@ def main() -> int:
         print(f"  {problem}")
     if problems or unread:
         print(msg("node_adapter_failed", len(problems) + len(unread)))
-        return 1 if problems else 2
+        return 1 if problems else UNCHECKED
     print(msg("node_adapter_clean", len(apps)))
     return 0
 

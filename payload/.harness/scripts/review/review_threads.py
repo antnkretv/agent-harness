@@ -11,7 +11,7 @@ MARKUP = re.compile(r"<!--.*?-->", re.S)
 
 
 def fail(message: str, code: int = 1) -> None:
-    print(f"pr-threads: {message}", file=sys.stderr)
+    print(msg("threads_say", message), file=sys.stderr)
     raise SystemExit(code)
 
 

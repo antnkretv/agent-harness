@@ -33,7 +33,12 @@ def main() -> int:
     parser.add_argument("--phase", default="")
     parser.add_argument("--session", default="")
     parser.add_argument("--detach", action="store_true")
+    parser.add_argument("--json", action="store_true", help=msg("help_json"))
     args = parser.parse_args()
+
+    def emit(data: dict) -> None:
+        print(json.dumps(data, ensure_ascii=False) if args.json else "\n".join(f"{key}={value}" for key, value in data.items()))
+
     from pipeline_state import Blocked
     from task_workspace import Workspace, check_ci, check_local, git, zero
 
@@ -46,9 +51,9 @@ def main() -> int:
             data = workspace.start(issue=args.issue, key=args.key, kind=args.type, base=args.base, change=args.change)
             if args.session:
                 attach(root, args.session, data)
-            print(json.dumps(data, ensure_ascii=False))
+            emit(data)
         elif args.command == "handoff":
-            print(json.dumps(Workspace(root).handoff(), ensure_ascii=False))
+            emit(Workspace(root).handoff())
         elif args.command == "check":
             lines = sys.stdin.read().split("\n") if args.push else []
             lines = [line.split() for line in lines if line.strip()]
@@ -68,7 +73,10 @@ def main() -> int:
             return await_merge(root, args.change, args.detach)
         elif args.command == "cleanup":
             workspace = Workspace(root)
-            print(json.dumps(workspace.cleanup(args.change), ensure_ascii=False) if args.change else "\n".join(workspace.reap()))
+            if args.change:
+                emit(workspace.cleanup(args.change))
+            else:
+                print("\n".join(workspace.reap()))
         elif args.command == "refs" and args.phase == "prepared" and os.environ.get("HARNESS_TASK_BRANCH"):
             allowed = "refs/heads/" + os.environ["HARNESS_TASK_BRANCH"]
             for line in sys.stdin:
@@ -83,4 +91,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

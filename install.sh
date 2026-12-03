@@ -8,7 +8,7 @@ url="$repository/releases/download/v$version/$name-$version.tar.gz"
 
 fail() {
   printf 'agent-harness: %s\n' "$1" >&2
-  exit 2
+  exit 1
 }
 
 case "${OS:-}:${OSTYPE:-}" in

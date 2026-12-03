@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -142,12 +143,15 @@ def restore() -> int:
     return 0
 
 
-def main(argv: list[str]) -> int:
+def main() -> int:
+    parser = argparse.ArgumentParser(description=msg("link_cli"))
+    parser.add_argument("--restore", action="store_true", help=msg("link_cli_restore"))
+    args = parser.parse_args()
     problem = tracker.missing() or forge.missing()
     if problem:
         fail("link_unavailable", problem)
 
-    if "--restore" in argv:
+    if args.restore:
         return restore()
 
     branch = os.environ.get("BRANCH", "").strip()
@@ -245,4 +249,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

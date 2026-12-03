@@ -383,4 +383,4 @@ def main() -> int:
 
 
 def say(message: str) -> None:
-    print(f"check-comments: {message}", file=sys.stderr)
+    print(msg("comments_say", message), file=sys.stderr)

@@ -20,7 +20,7 @@ def main() -> int:
     args = parser.parse_args()
     base = base_ref(args.base)
     if base is None:
-        print(msg("commits_no_base"))
+        print(msg("commits_no_base"), file=sys.stderr)
         return 0
     installed = git("log", "--format=%H", "--diff-filter=A", "HEAD", "--", LOCK).split()
     older = ["--not", installed[-1] + "^@"] if installed else []

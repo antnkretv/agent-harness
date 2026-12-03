@@ -29,10 +29,11 @@ from collections import defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(KIT, "tools"))
+sys.path.insert(0, os.path.join(KIT, "payload", ".harness", "lib"))
 from kit_support.terminal import dialog  # noqa: E402
+from platform_messages import LINE, format_message  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures")
-LINE = re.compile(r"^MSG_([a-z][a-z0-9_]*)='([^']*)'", re.MULTILINE)
 with open(os.path.join(HERE, "messages.env"), encoding="utf-8") as _messages:
     TEMPLATES = dict(LINE.findall(_messages.read()))
 with open(os.path.join(FIXTURES, "inputs.json"), encoding="utf-8") as _inputs:
@@ -40,7 +41,7 @@ with open(os.path.join(FIXTURES, "inputs.json"), encoding="utf-8") as _inputs:
 
 
 def msg(key: str, *args: object) -> str:
-    return TEMPLATES[key] % args
+    return format_message(TEMPLATES, key, *args)
 
 
 VARIANTS = {"before": "baseline", "after": "v1"}

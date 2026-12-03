@@ -38,6 +38,7 @@ from kit_paths import KIT_LINK  # noqa: E402
 from manifest import get, get_list, get_map, get_record, get_records, harness_file, module_paths, root, rules, secrets, setting  # noqa: E402,F401
 
 ROOT = root()
+UNCHECKED = 3
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
@@ -295,8 +296,8 @@ def base_tree(base: str) -> str | None:
     done = install_kit(tree)
     if done is not None and done.returncode:
         print((done.stderr or done.stdout).strip(), file=sys.stderr)
-        print(msg("gate_tree_unread"))
-        sys.exit(2)
+        print(msg("gate_tree_unread"), file=sys.stderr)
+        sys.exit(UNCHECKED)
     return tree
 
 
@@ -418,9 +419,9 @@ def run_strict(*args: str, unread: str) -> str:
     done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
         why = done.stderr.strip().splitlines()
-        print(f"x {' '.join(args)}: {why[0] if why else msg('gate_exit_code', done.returncode)}")
-        print(unread)
-        sys.exit(2)
+        print(f"x {' '.join(args)}: {why[0] if why else msg('gate_exit_code', done.returncode)}", file=sys.stderr)
+        print(unread, file=sys.stderr)
+        sys.exit(UNCHECKED)
     return done.stdout
 
 

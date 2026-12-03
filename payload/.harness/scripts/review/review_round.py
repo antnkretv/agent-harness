@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import GIT_LOW_SPEED, ROOT, bash, agent_run_command, forge, get, harness_file, linked, msg, place_trusted, placed_digest, tracker
+from ci_common import GIT_LOW_SPEED, ROOT, UNCHECKED, bash, agent_run_command, forge, get, harness_file, linked, msg, place_trusted, placed_digest, tracker
 
 PIPELINE = "methodology.json"
 
@@ -58,7 +58,7 @@ class OwnerUnread(RoundError):
 
 
 def say(message: str) -> None:
-    print(f"review-round: {message}", flush=True)
+    print(msg("round_say", message), flush=True)
 
 
 def report(level: str, text: str) -> None:
@@ -862,7 +862,7 @@ def main() -> int:
             return 0 if load_plan(args.plan).get("yielded") else 1
         except RoundError as error:
             report("error", str(error))
-            return 2
+            return UNCHECKED
     if args.command == "pass":
         return run_pass(args)
     return guard(args)

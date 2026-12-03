@@ -32,6 +32,7 @@ import subprocess  # noqa: E402
 import time  # noqa: E402
 
 from ci_common import (  # noqa: E402
+    UNCHECKED,
     place_trusted,
     log_tail,
     agent_run_command,
@@ -497,11 +498,11 @@ def command_session(args: argparse.Namespace) -> int:
                 code = subprocess.run(phase, cwd=args.workdir, stdout=output, stderr=subprocess.STDOUT, check=False).returncode
                 if code:
                     break
-    if code not in (0, 2):
+    if code not in (0, UNCHECKED):
         print(log_tail(args.log), end="", file=sys.stderr, flush=True)
-    waiting = code == 2
-    result = {"type": "result", "subtype": "success" if code in (0, 2) else "error",
-              "is_error": code not in (0, 2), "result": msg("event_pipeline_waiting") if waiting else
+    waiting = code == UNCHECKED
+    result = {"type": "result", "subtype": "success" if code in (0, UNCHECKED) else "error",
+              "is_error": code not in (0, UNCHECKED), "result": msg("event_pipeline_waiting") if waiting else
               msg("event_pipeline_verified") if code == 0 else msg("event_pipeline_failed"),
               "duration_ms": (time.monotonic() - started) * 1000, **stage_spent(Path(args.workdir), since)}
     with open(args.log, "a", encoding="utf-8") as output:

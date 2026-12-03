@@ -560,7 +560,7 @@ def check_session_gate() -> None:
             fail(f"session gate must refuse --rounds abc: exit={code}, stderr={stderr!r}")
         allowed(edit(repo / "file.txt", free), "same edit from a session outside the pipeline")
 
-        copy = Path(json.loads(tool("task-worktree.py", "start", "--type", "chore", "--key", "probe", "--session", led))["path"])
+        copy = Path(json.loads(tool("task-worktree.py", "start", "--type", "chore", "--key", "probe", "--session", led, "--json"))["path"])
         refused(edit(copy / "file.txt"), instruction("session/clarify"), "edit before clarify")
         tool("pipeline-run.py", "next", "change", "--session", led, "--clarified")
         allowed(edit(copy / "file.txt"), "edit in the task copy after clarify")

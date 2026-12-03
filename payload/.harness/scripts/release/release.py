@@ -328,7 +328,7 @@ def report_arguments(report: argparse.ArgumentParser) -> None:
     report.add_argument("--body-file", default="", help=msg("release_cli_body_file"))
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description=msg("release_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -359,7 +359,8 @@ def main() -> None:
 
     args = parser.parse_args()
     args.handler(args)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -8,12 +8,15 @@ import os
 import re
 import runpy
 import subprocess
+import sys
 import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
-LINE = re.compile(r"^MSG_([a-z][a-z0-9_]*)='([^']*)'", re.MULTILINE)
+sys.path.insert(0, str(HERE / "payload" / ".harness" / "lib"))
+from platform_messages import LINE, format_message  # noqa: E402
+
 ENTRY = re.compile(r"^MSG_([a-z][a-z0-9_]*)='[^']*'\n?", re.MULTILINE)
 
 try:
@@ -22,15 +25,8 @@ except OSError:
     TEMPLATES = {}
 
 
-def fill(templates: dict[str, str], key: str, *args: object) -> str:
-    template = templates.get(key)
-    if template is None:
-        return " ".join(["@" + key, *map(str, args)])
-    return template % args
-
-
 def msg(key: str, *args: object) -> str:
-    return fill(TEMPLATES, key, *args)
+    return format_message(TEMPLATES, key, *args)
 
 
 def say(key: str, *args: object) -> None:

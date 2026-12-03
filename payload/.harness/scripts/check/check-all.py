@@ -15,7 +15,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, annotation, bash, changed_since, executable, forge, get_record, get_records, git, modules, msg, setting, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_record, get_records, git, modules, msg, setting, shell_scripts  # noqa: E402
 from manifest import own_entries, unset_roles  # noqa: E402
 
 
@@ -290,6 +290,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=msg("all_cli"))
     parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
     parser.add_argument("--list", action="store_true", help=msg("all_cli_list"))
+    parser.add_argument("--json", action="store_true", help=msg("help_json"))
     parser.add_argument("--since", help=msg("all_cli_since"))
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--gates-only", action="store_true",
@@ -306,8 +307,8 @@ def main() -> int:
 
     if subprocess.run(["git", "rev-parse", "--verify", "--quiet", args.base], cwd=ROOT,
                       capture_output=True).returncode != 0:
-        print(msg("all_no_base", args.base))
-        return 2
+        print(msg("all_no_base", args.base), file=sys.stderr)
+        return UNCHECKED
     os.environ["HARNESS_BASE"] = args.base
     changed = changed_since(args.base)
     since = args.since if args.since and descends(args.since) else None
@@ -323,9 +324,16 @@ def main() -> int:
     if args.gates_only or args.tree or args.docs or args.change:
         apps = []
     if args.list:
-        print(json.dumps({"changed": len(changed), "since": since, "gates": [g.module or g.title for g in gates if g.unset is None],
-                          "apps": [app["id"] for app in apps],
-                          "unset": {g.title: g.unset for g in gates if g.unset is not None}}, ensure_ascii=False, indent=2))
+        planned = {"changed": len(changed), "since": since, "gates": [g.module or g.title for g in gates if g.unset is None],
+                   "apps": [app["id"] for app in apps], "unset": {g.title: g.unset for g in gates if g.unset is not None}}
+        if args.json:
+            print(json.dumps(planned, ensure_ascii=False))
+            return 0
+        print(msg("all_list_changed", planned["changed"]))
+        print(msg("all_list_gates", ", ".join(planned["gates"]) or "-"))
+        print(msg("all_list_apps", ", ".join(planned["apps"]) or "-"))
+        for title, missing in planned["unset"].items():
+            print(msg("all_list_unset", title, ", ".join(missing)))
         return 0
     outcomes = execute(gates, apps)
     if args.stage:

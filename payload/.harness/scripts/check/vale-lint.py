@@ -20,6 +20,7 @@ from ci_common import (  # noqa: E402
     GLOSSARY,
     LIVE_DOC_PREFIXES,
     ROOT,
+    UNCHECKED,
     base_ref,
     changed_files,
     generated,
@@ -228,7 +229,7 @@ def run_vale(vale: str, args: list[str], stdin_text: str | None = None) -> str:
     stdout, stderr = result.stdout.decode("utf-8"), result.stderr.decode("utf-8", "replace")
     if result.returncode not in (0, 1):
         print(msg("vale_runtime_failed", stdout or stderr), file=sys.stderr)
-        raise SystemExit(2)
+        raise SystemExit(UNCHECKED)
     return stdout
 
 

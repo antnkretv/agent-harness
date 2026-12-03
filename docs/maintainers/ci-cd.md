@@ -218,7 +218,7 @@ Claude Code, `.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Аге
 OAuth экземпляра ([mcp-stand](../../payload/.harness/mcp-stand/README.md)).
 
 У GitHub секреты, которые называют настройки манифеста (`{"secret": ИМЯ}`, `{"env": ИМЯ}`), шаг GitHub
-Actions получает слотами: `./.harness/hooks/python.cmd .harness/kit/lib/manifest.py --secret-slots <путь>...
+Actions получает слотами: `./.harness/hooks/python.cmd .harness/kit/lib/manifest.py slots <путь>...
 [--slots N]` печатает `secret-<n>=ИМЯ` и `var-<n>=ИМЯ`, шаг берет пары `SECRET_NAME_<n>`/`SECRET_VALUE_<n>` из `secrets[...]` и `VAR_NAME_<n>`/`VAR_VALUE_<n>` из
 `vars[...]`. Если переменной с именем ссылки нет, значение ссылки настройки читается из пары слота.
 Слоты используют проход требований, агент задач и [задание закрытия задач](#закрытие-задач) - для `tracker`. Секреты разбора алертов

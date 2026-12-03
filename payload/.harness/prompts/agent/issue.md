@@ -40,7 +40,7 @@
 файл задачи - заготовка `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form IssueText --out <файл>` с заполненными слотами и сборка `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`; собранный файл не правь:
 текст без маркера данных проверка текста отклонит.
 
-Треды ревью: `./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py list <номер>`
+Треды ревью: `./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py list <номер> --json`
 показывает незакрытые треды с их id,
 `./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py reply <id> --body-file <файл> --resolve`
 отвечает и закрывает. Файл ответа собирает

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -45,13 +46,18 @@ def main(argv: list[str]) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from platform_messages import msg
 
-    if argv[1:2] == ["--folder"]:
-        folder = Path(argv[2]).resolve()
-        root = Path(argv[3]).resolve() if len(argv) > 3 else folder
+    parser = argparse.ArgumentParser(description=msg("dotnet_sdk_cli"))
+    parser.add_argument("--folder", action="store_true", help=msg("dotnet_sdk_cli_folder"))
+    parser.add_argument("path", help=msg("dotnet_sdk_cli_path"))
+    parser.add_argument("root", nargs="?", help=msg("dotnet_sdk_cli_root"))
+    args = parser.parse_args(argv)
+    if args.folder:
+        folder = Path(args.path).resolve()
+        root = Path(args.root).resolve() if args.root else folder
         found = pin_folder(folder, root)
     else:
         root = Path.cwd()
-        found = pin(root / argv[1], root)
+        found = pin(root / args.path, root)
     if found.problem:
         where = found.path.relative_to(root).as_posix()
         if found.problem == "form":
@@ -69,4 +75,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    sys.exit(main(sys.argv[1:]))

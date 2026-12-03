@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import argparse
+import os
 import re
 import sys
 
@@ -60,18 +62,30 @@ def foreign(text: str, template: bool = False) -> bool:
     return foreign_prose("\n".join(lines))
 
 
-def main(argv: list[str]) -> int:
-    if argv[1:2] == ["--header"]:
-        print(header_fault(argv[2] if len(argv) > 2 else ""))
+def main() -> int:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from platform_messages import msg
+
+    parser = argparse.ArgumentParser(description=msg("commit_text_cli"))
+    commands = parser.add_subparsers(dest="command", required=True)
+    header = commands.add_parser("header", help=msg("commit_text_cli_header"))
+    header.add_argument("text", help=msg("commit_text_cli_text"))
+    for name in ("language", "words"):
+        command = commands.add_parser(name, help=msg("commit_text_cli_" + name))
+        command.add_argument("file", help=msg("commit_text_cli_file"))
+        command.add_argument("--stored", action="store_true", help=msg("commit_text_cli_stored"))
+    args = parser.parse_args()
+    if args.command == "header":
+        print(header_fault(args.text))
         return 0
-    if argv[1:2] == ["--language"]:
-        with open(argv[2], encoding="utf-8", errors="replace") as handle:
-            print("foreign" if foreign(handle.read(), template="--stored" not in argv[3:]) else "ok")
-        return 0
-    with open(argv[1], encoding="utf-8", errors="replace") as handle:
-        print(body_words(handle.read(), template="--stored" not in argv[2:]), BODY_WORDS)
+    with open(args.file, encoding="utf-8", errors="replace") as handle:
+        text = handle.read()
+    if args.command == "language":
+        print("foreign" if foreign(text, template=not args.stored) else "ok")
+    else:
+        print(body_words(text, template=not args.stored), BODY_WORDS)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main())
