@@ -835,7 +835,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
 
     first = commands.add_parser("prepare", help=msg("round_cli_prepare"))
-    first.add_argument("--change", required=True, type=int, help=msg("round_cli_change"))
+    first.add_argument("--change", required=True, type=int, help=msg("help_pr"))
     first.add_argument("--plan", required=True, help=msg("round_cli_plan_out"))
     first.add_argument("--outputs", action="store_true", help=msg("round_cli_outputs"))
 
@@ -846,7 +846,7 @@ def main() -> int:
                         help=msg("round_cli_defer"))
 
     last = commands.add_parser("guard", help=msg("round_cli_guard"))
-    last.add_argument("--change", required=True, type=int, help=msg("round_cli_change"))
+    last.add_argument("--change", required=True, type=int, help=msg("help_pr"))
     last.add_argument("--prepare-job", required=True, help=msg("round_cli_prepare_job"))
     last.add_argument("--plan", required=True, help=msg("round_cli_plan"))
     last.add_argument("--publish-deferred", action="store_true",

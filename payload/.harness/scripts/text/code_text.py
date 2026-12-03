@@ -134,34 +134,35 @@ def js_surface(files: dict[str, str]) -> list[Violation]:
 
 
 PY_PRINTERS = {"print", "exit", "error", "fail", "die", "warn", "warning", "say", "log", "write"}
-PY_DECLARATION_KWARGS = {"help", "description", "epilog", "metavar", "prog", "usage"}
+PY_DECLARATION_KWARGS = {"metavar", "prog", "usage"}
 PY_REGEX = {"compile", "search", "match", "fullmatch", "sub", "subn", "findall", "finditer", "split"}
-PY_HELP_KWARGS = {"help", "epilog"}
-PY_DESCRIBED = {"ArgumentParser", "add_parser", "add_argument_group", "add_subparsers"}
-PY_HELP_POSITIONS = {"ArgumentParser": {2: "description", 3: "epilog"}, "add_argument_group": {1: "description"}}
+PY_HELP_ARGUMENTS = {
+    "": {"help": None, "epilog": None},
+    "ArgumentParser": {"description": 2, "epilog": 3},
+    "add_parser": {"description": None},
+    "add_subparsers": {"title": None, "description": None},
+    "add_argument_group": {"title": 0, "description": 1},
+}
 HELP_FORMAT = re.compile(r"%\([^)]*\)[a-z]")
 
 
-def cli_help(name: str, arg: str | None, value: ast.AST) -> bool:
-    if not (arg in PY_HELP_KWARGS or arg == "description" and name in PY_DESCRIBED):
-        return False
+def help_arguments(node: ast.Call) -> list[tuple[str, ast.AST]]:
+    table = {**PY_HELP_ARGUMENTS[""], **PY_HELP_ARGUMENTS.get(getattr(node.func, "id", getattr(node.func, "attr", "")), {})}
+    found = [(kw.arg, kw.value) for kw in node.keywords if kw.arg in table]
+    return found + [(arg, node.args[at]) for arg, at in table.items() if at is not None and at < len(node.args)]
+
+
+def cli_help(value: ast.AST) -> bool:
     if any(isinstance(node, ast.Name) and node.id == "__doc__" for node in ast.walk(value)):
         return True
     return bool(re.search(r"[^\W\d_]", HELP_FORMAT.sub("", py_literal(value))))
 
 
 def help_literals(path: str, text: str, tree: ast.AST) -> list[Violation]:
-    found = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            name = getattr(node.func, "id", getattr(node.func, "attr", ""))
-            positions = PY_HELP_POSITIONS.get(name, {})
-            arguments = [(kw.arg, kw.value) for kw in node.keywords]
-            arguments += [(positions[at], value) for at, value in enumerate(node.args) if at in positions]
-            found += [Violation(path, value.lineno, msg("textreg_rule_cli_help", arg),
-                                (ast.get_source_segment(text, value) or "").split("\n")[0][:80])
-                      for arg, value in arguments if cli_help(name, arg, value)]
-    return found
+    return [Violation(path, value.lineno, msg("textreg_rule_cli_help", arg),
+                      (ast.get_source_segment(text, value) or "").split("\n")[0][:80])
+            for node in ast.walk(tree) if isinstance(node, ast.Call)
+            for arg, value in help_arguments(node) if cli_help(value)]
 
 
 def py_literal(node: ast.AST) -> str:
@@ -190,6 +191,8 @@ def python_exempt(tree: ast.AST) -> set[int]:
         inner: list[ast.AST] = []
         if isinstance(node, ast.keyword) and node.arg in PY_DECLARATION_KWARGS:
             inner = [node.value]
+        elif isinstance(node, ast.Call) and help_arguments(node):
+            inner = [value for _, value in help_arguments(node)]
         elif isinstance(node, ast.Call) and getattr(node.func, "attr", "") in PY_REGEX \
                 and getattr(getattr(node.func, "value", None), "id", "") == "re":
             inner = node.args[:1]
@@ -224,11 +227,10 @@ def python_file(path: str, text: str) -> list[Violation]:
         if isinstance(node, ast.Call):
             name = getattr(node.func, "id", getattr(node.func, "attr", ""))
             if name in printers and name != "msg":
-                for arg in node.args:
-                    check(arg, msg("textreg_rule_literal", name))
-                for kw in node.keywords:
-                    if kw.arg not in PY_DECLARATION_KWARGS:
-                        check(kw.value, msg("textreg_rule_literal", name))
+                declared = {id(value) for _, value in help_arguments(node)}
+                for value in [*node.args, *(kw.value for kw in node.keywords if kw.arg not in PY_DECLARATION_KWARGS)]:
+                    if id(value) not in declared:
+                        check(value, msg("textreg_rule_literal", name))
         elif isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
             for arg in node.exc.args:
                 check(arg, msg("textreg_rule_raise"))
