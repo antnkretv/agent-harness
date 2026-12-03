@@ -51,6 +51,8 @@ def main() -> int:
     parser.add_argument("path", help=msg("dotnet_sdk_cli_path"))
     parser.add_argument("root", nargs="?", help=msg("dotnet_sdk_cli_root"))
     args = parser.parse_args()
+    if args.root and not args.folder:
+        parser.error(msg("dotnet_sdk_cli_root_folder"))
     if args.folder:
         folder = Path(args.path).resolve()
         root = Path(args.root).resolve() if args.root else folder

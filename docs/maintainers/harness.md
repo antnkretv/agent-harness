@@ -475,8 +475,9 @@ GitLab, `jira_adapter.py` у Jira. Выключенный трекер оста�
   каталог над своим слоем: модуль `manifest` вычисляет корень при импорте. Хук PowerShell и
   `lsp-mcp.mjs` повторяют первое правило.
 - **Сообщения:** текст - запись реестра `messages.env` своего корня. Python форматирует его
-  `platform_messages.format_message`, shell - `msg`, `say`, `warn`, `die` и `usage_die` из
-  `lib/messages.sh`. Префикс имени скрипта - тоже запись реестра или `HARNESS_SAY_PREFIX` в shell.
+  `format_message` из `lib/message_format.py`, shell - `msg`, `say`, `warn`, `die` и `usage_die` из
+  `lib/messages.sh`. `platform_messages` дает `msg` слоя и при импорте ищет корень проекта, поэтому код
+  вне слоя - установщик, `kit.py`, пробы промптов - берет `message_format` напрямую. Префикс имени скрипта - тоже запись реестра или `HARNESS_SAY_PREFIX` в shell.
 - **Shell:** исполняемый скрипт начинается с `#!/usr/bin/env bash` и `set -euo pipefail`. Модуль слоя
   он подключает путем от своего файла: `. "$(dirname "${BASH_SOURCE[0]}")/<путь>"`. Подключаемая
   библиотека `set` не задает.
@@ -489,9 +490,7 @@ GitLab, `jira_adapter.py` у Jira. Выключенный трекер оста�
   `dispatcher.py` отвечает по SSH документом JSON, а не справкой `argparse`.
 - Хуки агента (`agent-deny.py`, `agent-gate.py`, `cursor-relay.py`, `forge-text-lint.py`) читают вход
   агента из stdin и не разбирают аргументы `argparse`: отказ разбора с кодом 2 заблокировал бы действие агента.
-- Заглушки git-хуков `.githooks/*` и `.githooks/task/*` написаны на POSIX sh: они ищут bash вне `PATH`
-  клиента git или работают до установки слоя.
-- Git-хуки `.githooks/run/*` лежат в проекте, а не в слое: корень - вершина рабочей копии, которую называет
-  git, и модули слоя они подключают от нее.
+- Заглушки git-хуков на POSIX sh: `githooks/task/*` ищут bash вне `PATH` клиента git, `post-checkout` и
+  `post-merge` только зовут Python.
 - `provisioning/scripts/toolchain-env.sh` подключается и в профиль оболочки, поэтому `set` не задает
   и путь к себе берет из `BASH_SOURCE` или `$0`.

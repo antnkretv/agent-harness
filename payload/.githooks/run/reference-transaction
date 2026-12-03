@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [ "${1:-}" = prepared ] && [ -n "${HARNESS_TASK_BRANCH:-}" ] || exit 0
-root="$(git rev-parse --show-toplevel)" || exit 1
-. "$root/.harness/kit/scripts/ci-common.sh"
+# shellcheck source=../../scripts/ci-common.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/ci-common.sh"
+root="$(harness_project_root)"
 harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" refs --phase "$1"

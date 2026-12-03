@@ -4,10 +4,9 @@ set -euo pipefail
 msg_file="$1"
 [ ! -s "$msg_file" ] || [ -z "$(tail -c 1 "$msg_file")" ] || printf '\n' >> "$msg_file"
 
-root="$(git rev-parse --show-toplevel)"
-
-# shellcheck source=../../.harness/scripts/ci-common.sh
-. "$root/.harness/kit/scripts/ci-common.sh"
+# shellcheck source=../../scripts/ci-common.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/ci-common.sh"
+root="$(harness_project_root)"
 
 harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --message "$msg_file" || exit 1
 

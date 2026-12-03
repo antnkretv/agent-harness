@@ -164,6 +164,11 @@ def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str
 
 def engine(admin: Path):
     sys.dont_write_bytecode = True
+    layer = (admin / KIT_LINK).resolve()
+    for name, module in list(sys.modules.items()):
+        found = getattr(module, "__file__", None)
+        if found and "/.harness/" in Path(found).as_posix() and not Path(found).resolve().is_relative_to(layer):
+            del sys.modules[name]
     runpy.run_path(str(admin / KIT_LINK / "scripts/script_paths.py"))
     import review_local
     return review_local
