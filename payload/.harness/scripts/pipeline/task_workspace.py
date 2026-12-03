@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-from ci_common import forge, get, git_auth, install_kit, linked, msg, record_files, release_flow, tracker
+from ci_common import LOCK, MOVED_LOCK, forge, get, git_auth, install_kit, linked, msg, record_files, release_flow, tracker
 from authorship import agent_commit, session_agent
 from kit_paths import GITHOOKS_TASK
 from manifest import extensions
@@ -861,7 +861,7 @@ def check_ci(root: Path, base: str, branch: str) -> None:
     cutoff, agent, legacy = 0, set(), ""
     convention = canonical(branch)
     if convention:
-        introduced = first_change(root, base, ("--diff-filter=A",), ".harness/kit/scripts/pipeline/task_workspace.py")
+        introduced = first_change(root, base, ("--diff-filter=A",), LOCK, MOVED_LOCK)
         adopted = first_change(root, base, ("-S", '"branchConvention"'), ".harness/project/manifest.json")
         cutoff = introduced and max(introduced, adopted)
         people = dict(line.split("\0", 1) for line in git(root, "log", "--no-merges", "--format=%H%x00%ae%x00%ce",

@@ -229,8 +229,9 @@ STALE_BASE_SECONDS = 6 * 3600
 
 def install_kit(tree: str) -> subprocess.CompletedProcess | None:
     loader = os.path.join(tree, LOADER)
+    lock = LOCK if os.path.isfile(os.path.join(tree, LOCK)) else MOVED_LOCK
     try:
-        with open(os.path.join(tree, LOCK), encoding="utf-8") as handle:
+        with open(os.path.join(tree, lock), encoding="utf-8") as handle:
             pinned = json.load(handle).get("kit", {}).get("tree")
     except (OSError, ValueError, AttributeError):
         pinned = None

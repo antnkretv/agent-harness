@@ -39,7 +39,7 @@ from .resources import (
     say,
     visible_path,
 )
-from .lock_install import archive_build, place_files, record_path, recorded, serialized
+from .lock_install import archive_build, placed_layer, record_path, recorded
 from .state import Installer
 from .verify import run_gate
 
@@ -167,7 +167,7 @@ PROJECT_AREAS = (".harness/project/",)
 def kit_squatters(root: Path, planned: list) -> list[str]:
     own = {item.path for item in planned if item.place != "lock"}
     return [path for path in index_modes(root)
-            if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own]
+            if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own and path != MOVED_LOCK]
 
 
 def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
@@ -245,10 +245,9 @@ def apply(args: argparse.Namespace) -> int:
         untracked = sorted(path for path in index_modes(root) if path in outside)
         if untracked:
             git(root, "rm", "-q", "--cached", "--", *untracked)
-        with serialized(root):
-            moved = place_files(root, planned, kit)
+        moved = placed_layer(root, planned, kit, tree)
         installer.report += moved.report + [(path, msg("state_updated")) for path in [*relocated, *noted]]
-        if relocated:
+        if (root / MOVED_LOCK).is_file():
             installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, target)]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged

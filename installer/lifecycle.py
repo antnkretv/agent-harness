@@ -13,7 +13,7 @@ from .configure import origin_url
 from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
-from .resources import LOCK, PROJECT, Refusal, git, kit_root, load_json, msg, read_lock, repository, say, sha256
+from .resources import LOADER, LOCK, PROJECT, Refusal, git, kit_root, load_json, msg, read_lock, repository, say, sha256
 
 
 def init(args: argparse.Namespace) -> int:
@@ -75,6 +75,7 @@ def upgraded(root: Path, installed: dict, archive: Path) -> int:
     _, shipped, tree = archive_build(archive)
     if tree == installed.get("tree"):
         return 0
+    run("ah.py install", [sys.executable, str(root / LOADER), "install"], root)
     busy = touched(root, shipped)
     if busy:
         raise Refusal(msg("upgrade_dirty", root, ", ".join(busy)))
