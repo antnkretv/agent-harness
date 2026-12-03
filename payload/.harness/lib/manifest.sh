@@ -5,8 +5,12 @@
 _MANIFEST_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -L)/manifest.py"
 
 _manifest_raw() {
-  local out
-  [ -r "$_HARNESS_ROOT/.harness/${2:-project/manifest.json}" ] || return 1
+  local out file="${2:-project/manifest.json}" place
+  case "$file" in
+    project/* | settings.env) place=".harness/$file" ;;
+    *) place=".harness/kit/$file" ;;
+  esac
+  [ -r "$_HARNESS_ROOT/$place" ] || return 1
 
   out="$(harness_python "$_MANIFEST_PY" get "${2:-project/manifest.json}" "$1" 2>/dev/null | tr -d '\r')" || out=""
 

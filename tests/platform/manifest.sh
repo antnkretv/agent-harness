@@ -65,6 +65,8 @@ eq "список читается" "$live_apps" "$(manifest_list '.apps[].id' '�
 eq "пустой путь отдает запасное" "a b" "$(manifest_list '.nope[].id' 'a b' | tr '\n' ' ' | sed 's/ $//')"
 eq "массив без итератора читается по элементу" "$live_prefixes" \
   "$(manifest_list '.docs.machineTextPrefixes' 'ЗАПАСНОЕ' | tr '\n' ' ' | sed 's/ $//')"
+live_doc="$(live 'data["processes"]["develop"]["doc"]' kit/methodology.json)"
+eq "файл комплекта читается из .harness/kit" "$live_doc" "$(manifest_get '.processes.develop.doc' 'ЗАПАСНОЕ' methodology.json)"
 
 sandbox="$(mktemp -d)"
 mimic="$(mktemp -d)"
