@@ -9,8 +9,8 @@ import shutil
 import subprocess
 import sys
 
-from ci_common import forge, get, git_auth, install_kit, linked, msg, record_files, tracker
-from authorship import session_agent
+from ci_common import LOCK, forge, get, git_auth, install_kit, linked, msg, record_files, tracker
+from authorship import agent_commit, session_agent
 from kit_paths import GITHOOKS_TASK
 from manifest import extensions
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
@@ -75,10 +75,11 @@ def only(branches: set[str]) -> str:
     return next(iter(branches), "")
 
 
-def commits(root: Path, revisions: str) -> list[tuple[str, list[str]]]:
-    fields = git(root, "log", "--no-merges", "--format=%H%x00%(trailers:key=Task-Branch,valueonly,unfold)%x00",
+def commits(root: Path, revisions: str) -> list[tuple[str, str, list[str]]]:
+    fields = git(root, "log", "--no-merges", "--format=%H%x00%(trailers:key=Task-Branch,valueonly,unfold)%x00%B%x00",
                  revisions).split("\0")
-    return [(fields[offset].lstrip("\n"), fields[offset + 1].splitlines()) for offset in range(0, len(fields) - 1, 2)]
+    return [(fields[offset].lstrip("\n"), fields[offset + 2], fields[offset + 1].splitlines())
+            for offset in range(0, len(fields) - 1, 3)]
 
 
 def canonical(branch: str) -> bool:
@@ -197,7 +198,7 @@ class Workspace:
         return True
 
     def owned(self, branch: str, base_sha: str, head: str) -> bool:
-        return all(marks == [branch] for _, marks in commits(self.root, base_sha + ".." + head))
+        return all(marks == [branch] for _, _, marks in commits(self.root, base_sha + ".." + head))
 
     def recover(self, data: dict, path: Path) -> None:
         branch, expected = data["branch"], data["allocationHead"]
@@ -794,8 +795,21 @@ def check_ci(root: Path, base: str, branch: str) -> None:
     if not branch or branch.startswith("release/") or not hooked():
         return
     entries = commits(root, base + "..HEAD")
-    foreign = {marks[0] for _, marks in entries if len(marks) == 1 and marks[0] != branch}
+    agent = set()
+    if Workspace(root).paths(branch)[0].is_file() and git(root, "log", "-1", "--format=%H", base, "--", LOCK):
+        people = dict(line.split("\0", 1) for line in git(root, "log", "--no-merges", "--format=%H%x00%ae%x00%ce",
+                                                          base + "..HEAD").splitlines() if "\0" in line)
+        agent = {sha for sha, body, _ in entries if agent_commit(body, tuple(people.get(sha, "").split("\0")))}
+    foreign = {marks[0] for _, _, marks in entries if len(marks) == 1 and marks[0] != branch}
     inherited = inherited_commits(root, base, foreign) if foreign else set()
-    for sha, marks in entries:
-        if marks and marks != [branch] and not (branch not in marks and sha in inherited):
+    for sha, body, marks in entries:
+        if branch not in marks and sha in inherited:
+            continue
+        if not marks and sha in agent:
+            number = forge.change_in_message(body)
+            merged = forge.change(number) if number else None
+            if (merged and merged.state == "merged" and not merged.cross_repo and merged.base == branch
+                    and sha in (merged.merge_sha, merged.squash_sha)):
+                continue
+        if marks != [branch] and (marks or sha in agent):
             raise Blocked(msg("workspace_ci_invalid", branch))

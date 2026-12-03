@@ -24,6 +24,14 @@ def signed(text: str, marks: list[str] | None = None) -> bool:
     return bool(meaningful) and any(meaningful[-1].startswith(mark) for mark in shown if mark)
 
 
+def agent_commit(body: str, emails: tuple[str, ...] = ()) -> bool:
+    trailers = [mark.lower() for mark in get_list("policies.authorship.commitTrailers", [], file="methodology.json") if mark]
+    known = {mail.lower() for mail in get_list("policies.authorship.commitEmails", [], file="methodology.json") if mail}
+    text = body.lower()
+    return (any(line.strip().startswith(mark) for line in text.splitlines() for mark in trailers)
+            or any(mail.lower() in known for mail in emails) or any(mail in text for mail in known))
+
+
 def session_agent() -> str:
     for pair in get_list("policies.authorship.agentEnv", [], file="methodology.json"):
         name, _, agent = str(pair).partition("=")

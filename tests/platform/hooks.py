@@ -400,7 +400,8 @@ def check_agent_branches() -> None:
     """Вне конвейера commit-msg и pre-push сессию агента не проверяют: она коммитит без трейлера Task-Branch и
     пушит любую ветку - и невыделенную ветку конвенции, и общую. В конвейере - ветка с записью реестра задач
     или HARNESS_TASK_BRANCH - commit-msg ставит Task-Branch, pre-push пропускает только эту ветку, а ветку без
-    записи commit-msg отклоняет."""
+    записи commit-msg отклоняет, стадии без копии (HARNESS_TASK_DETACHED) pre-push сверяет refs. Check отклоняет
+    коммит агента без Task-Branch только в ветке с записью реестра."""
     if not shutil.which("git"):
         print("SKIP agent branches: git is unavailable")
         return
@@ -445,6 +446,26 @@ def check_agent_branches() -> None:
             fail(f"commit-msg must mark Task-Branch in a held task copy: {committed.stderr.strip()}")
         if pushed.returncode == 0:
             fail("pre-push must refuse a foreign branch from a held task copy")
+        _, pushed, _ = check("release/probe", HARNESS_TASK_DETACHED="1")
+        if pushed.returncode == 0:
+            fail("pre-push must refuse a foreign ref from a pipeline stage without a task copy")
+
+        def git(*args: str) -> None:
+            if run(["git", "-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
+                    *args], cwd=repo, env=probe_env()).returncode != 0:
+                fail(f"agent branch probe repository: git {args[0]} failed")
+
+        git("switch", "-q", "develop")
+        git("add", "-f", ".harness/project/lock.json")
+        git("commit", "-q", "-m", "chore: lock")
+        for name, refused in ((branch, True), ("chore/probe-free", False)):
+            git("switch", "-q", "-C", name)
+            git("commit", "-q", "--allow-empty", "-m", "chore: agent\n\nCo-authored-by: Claude <noreply@anthropic.com>")
+            verdict = run([sys.executable, script, "ci", "--base", "develop"], cwd=repo,
+                          env=probe_env(PYTHONIOENCODING="utf-8", PR_BRANCH=name))
+            if (verdict.returncode != 0) != refused:
+                fail(f"Check must {'refuse' if refused else 'accept'} an agent commit without Task-Branch in {name}: "
+                     f"{verdict.stderr.strip()}")
 
 
 def check_session_gate() -> None:

@@ -54,8 +54,8 @@ def main() -> int:
             if args.print_base and data:
                 print(data["base"])
             current = git(root, "branch", "--show-current") if lines else ""
-            held = data or os.environ.get("HARNESS_TASK_DETACHED")
-            if lines and held and (canonical(current) or os.environ.get("HARNESS_TASK_BRANCH")):
+            if lines and (data and (canonical(current) or os.environ.get("HARNESS_TASK_BRANCH"))
+                          or os.environ.get("HARNESS_TASK_DETACHED")):
                 target, sha = current, git(root, "rev-parse", "HEAD")
                 for local, local_sha, remote, remote_sha in lines:
                     if remote != "refs/heads/" + target or local_sha != sha:
