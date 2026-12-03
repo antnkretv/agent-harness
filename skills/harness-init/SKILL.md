@@ -7,15 +7,15 @@ description: Первая установка комплекта agent-harness в
 
 Скилл - вход из чата в процедуру `INSTALL.md` комплекта. Порядок, коды и критерии готовности - там.
 Агент выполняет его из каталога `skills/` распакованного архива: скилл никуда не копируется. После
-команды установки выпуска (`install.sh`, `install.ps1`) этот каталог - `.harness/kit/skills/` рабочей
-копии: ссылка на версию в кеше, которую загрузчик сверил с lock.
+команды установки выпуска (`install.sh`, `install.ps1`) этот каталог - `${AGENT_HARNESS_CACHE:-~/.cache}/agent-harness-<версия>/kit/skills/`:
+версия в кеше, которую загрузчик сверил с lock.
 На Windows выполняй ее из Git Bash в Git for Windows с Windows Python и поставляемым `python.cmd`; вопросы
 `ah init` владелец отвечает в PowerShell (`INSTALL.md`, начало).
 
 ## 1. Архив
 
 Если владелец уже поставил проект командой установки выпуска (в клоне есть незакоммиченный
-`.harness/project/lock.json`), архив не нужен: `KIT` - `$(cd .harness/kit && pwd -P)`, шаг 2 пропусти.
+`.harness/project/lock.json`), архив не нужен: `KIT` - `${AGENT_HARNESS_CACHE:-$HOME/.cache}/agent-harness-<версия>/kit`, шаг 2 пропусти.
 Иначе путь к архиву `agent-harness-<версия>.tar.gz` или `agent-harness-<версия>-<решения>.tar.gz` и его
 sha256 - аргументы вызова. Чего нет - спроси владельца одним вопросом; архив по диску не угадывай.
 
@@ -23,8 +23,8 @@ sha256 - аргументы вызова. Чего нет - спроси вла�
 
 ```bash
 sha256sum <архив>                                   # не совпало с данным sha256 - стоп
-KIT="$HOME/.cache/harness/$(basename <архив> .tar.gz)"
-rm -rf "$KIT" && mkdir -p "$HOME/.cache/harness" && tar -xzf <архив> -C "$HOME/.cache/harness"
+KIT="${AGENT_HARNESS_CACHE:-$HOME/.cache}/agent-harness-<версия>/kit"
+rm -rf "$KIT" && mkdir -p "$KIT" && tar -xzf <архив> -C "$KIT" --strip-components=1
 ```
 
 Каталог распаковки лежит вне репозитория проекта.

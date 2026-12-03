@@ -84,8 +84,8 @@
 
 ```bash
 sha256sum {{harness.archive}}          # сверить с данным sha256; не совпало - стоп, архив не тот
-KIT="$HOME/.cache/harness/$(basename {{harness.archive}} .tar.gz)"
-rm -rf "$KIT" && mkdir -p "$HOME/.cache/harness" && tar -xzf {{harness.archive}} -C "$HOME/.cache/harness"
+KIT="${AGENT_HARNESS_CACHE:-$HOME/.cache}/agent-harness-{{harness.kitVersion}}/kit"
+rm -rf "$KIT" && mkdir -p "$KIT" && tar -xzf {{harness.archive}} -C "$KIT" --strip-components=1
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" --help
 ```
 
