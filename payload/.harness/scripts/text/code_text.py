@@ -153,9 +153,16 @@ def help_arguments(node: ast.Call) -> list[tuple[str, ast.AST]]:
 
 
 def cli_help(value: ast.AST) -> bool:
-    if any(isinstance(node, ast.Name) and node.id == "__doc__" for node in ast.walk(value)):
-        return True
-    return bool(re.search(r"[^\W\d_]", HELP_FORMAT.sub("", py_literal(value))))
+    pending = [value]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "msg":
+            continue
+        if isinstance(node, ast.Name) and node.id == "__doc__" or isinstance(node, ast.Constant) \
+                and isinstance(node.value, str) and re.search(r"[^\W\d_]", HELP_FORMAT.sub("", node.value)):
+            return True
+        pending.extend(ast.iter_child_nodes(node))
+    return False
 
 
 def help_literals(path: str, text: str, tree: ast.AST) -> list[Violation]:
