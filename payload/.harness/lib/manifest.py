@@ -7,7 +7,7 @@ import sys
 
 MANIFEST = "project/manifest.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECT_FILES = ("project/", "state/lock.json", "settings.env")
+PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
 
 

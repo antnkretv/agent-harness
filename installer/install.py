@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import suppress
 import json
 import re
 import shutil
@@ -18,6 +19,7 @@ from .resources import (
     GLOSSARY_RULE_TOOL,
     LOADER,
     LOCK,
+    MOVED_LOCK,
     PROJECT,
     Refusal,
     SETTINGS,
@@ -53,6 +55,11 @@ def write_lock(root: Path, kit: dict, tree: str) -> None:
     }
     (root / LOCK).parent.mkdir(parents=True, exist_ok=True)
     (root / LOCK).write_text(json_text(lock), encoding="utf-8", newline="\n")
+    moved = root / MOVED_LOCK
+    if moved.is_file():
+        moved.unlink()
+        with suppress(OSError):
+            moved.parent.rmdir()
 
 
 def case_collisions(root: Path, paths: list[str]) -> list[str]:
@@ -159,7 +166,7 @@ def kit_mentioned(root: Path, kit: dict) -> list[str]:
     return left
 
 
-PROJECT_AREAS = (".harness/project/", ".harness/state/")
+PROJECT_AREAS = (".harness/project/",)
 
 
 def kit_squatters(root: Path, planned: list) -> list[str]:

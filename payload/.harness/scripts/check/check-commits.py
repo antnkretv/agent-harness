@@ -9,7 +9,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import BASE_BRANCH, ROOT, base_ref, bash, git, msg, run_strict  # noqa: E402
+from ci_common import BASE_BRANCH, LOCK, MOVED_LOCK, ROOT, base_ref, bash, git, msg, run_strict  # noqa: E402
 
 CHECK = os.path.join(ROOT, ".harness", "kit", "scripts", "check", "commit-format.sh")
 EXEMPT = 3
@@ -23,7 +23,7 @@ def main() -> int:
     if base is None:
         print(msg("commits_no_base"))
         return 0
-    installed = git("log", "--format=%H", "--diff-filter=A", "HEAD", "--", ".harness/state/lock.json").split()
+    installed = git("log", "--format=%H", "--diff-filter=A", "HEAD", "--", LOCK, MOVED_LOCK).split()
     older = ["--not", installed[-1] + "^@"] if installed else []
     log = run_strict("git", "log", "--no-merges", "--reverse", "--format=%H%x00%B%x1e", f"{base}..HEAD", *older,
                      unread=msg("commits_unread", base))

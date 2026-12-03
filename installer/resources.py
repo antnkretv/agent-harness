@@ -41,7 +41,8 @@ class Refusal(Exception):
     pass
 
 
-LOCK = ".harness/state/lock.json"
+LOCK = ".harness/project/lock.json"
+MOVED_LOCK = ".harness/state/lock.json"
 LOADER = ".harness/ah.py"
 INSTALLED_CATALOG = ".harness/state/modules.json"
 INSTALLED_ABSENT = ".harness/state/absent.json"
@@ -262,7 +263,7 @@ def manifest_rewritten(root: Path, edit, by: str) -> None:
 
 
 def read_lock(root: Path) -> dict:
-    path = root / LOCK
+    path = root / LOCK if (root / LOCK).exists() or not (root / MOVED_LOCK).exists() else root / MOVED_LOCK
     if not path.exists():
         return {}
     return load_json(path, msg("lock_broken", path))

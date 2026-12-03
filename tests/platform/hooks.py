@@ -665,7 +665,7 @@ def load_loader(root: Path):
     entry.ROOT, entry.HOOKS, entry.loader = root, root / ".harness" / "kit" / "hooks", lambda: ah
     (root / ".harness" / "kit" / "hooks").mkdir(parents=True, exist_ok=True)
     (root / ".harness" / "kit" / "hooks" / "probe.py").write_text("", encoding="utf-8")
-    (root / ".harness" / "state").mkdir(parents=True, exist_ok=True)
+    (root / ".harness" / "project").mkdir(parents=True, exist_ok=True)
     return ah, entry
 
 
@@ -708,7 +708,7 @@ def kit_home(module, root: Path) -> str:
     tree = module.tree_digest([("ah.py", b"")])
     lock = {"kit": {"name": "agent-harness", "version": "0", "tree": tree}}
     shutil.copytree(root / "kit", module.home_of(lock["kit"]), dirs_exist_ok=True)
-    (root / ".harness" / "state" / "lock.json").write_text(json.dumps(lock), encoding="utf-8")
+    (root / ".harness" / "project" / "lock.json").write_text(json.dumps(lock), encoding="utf-8")
     return tree
 
 
@@ -720,12 +720,12 @@ def check_loader() -> None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         root = Path(work).resolve()
         ah, entry = load_loader(root)
-        lock = root / ".harness" / "state" / "lock.json"
+        lock = root / ".harness" / "project" / "lock.json"
         for raw, key in ((b"\xef\xbb\xbf{}", "lock_bom"), (b"{", "lock_broken"), (b'{"kit": 1}', "lock_kit"),
                          (b"[]", "lock_kit")):
             lock.write_bytes(raw)
             expect_refusal(ah, entry, ah.MSG_lock_bom if key == "lock_bom" else ah.MSG_lock_kit if key == "lock_kit"
-                           else ".harness/state/lock.json - не JSON", key)
+                           else ".harness/project/lock.json - не JSON", key)
         lock.write_text(json.dumps({"kit": {"name": "agent-harness"}}), encoding="utf-8")
         if entry.ready("probe", False) != entry.HOOKS / "probe.py":
             fail("loader must run a hook on the placed layer when lock has no kit.tree")
@@ -825,7 +825,7 @@ def pipeline_modes() -> None:
         (root / ".git").mkdir()
         (root / ".harness" / "kit" / "methodology.json").write_text(json.dumps(
             {"processes": {"develop": {"doc": ".agents/skills/ah-issue-dev/SKILL.md"}}}), encoding="utf-8")
-        lock = root / ".harness" / "state" / "lock.json"
+        lock = root / ".harness" / "project" / "lock.json"
         lock.write_text(json.dumps({"kit": {"name": "agent-harness", "tree": "0" * 64,
                                             "repository": (root / "missing").as_uri()}}), encoding="utf-8")
         led = "probe-led"

@@ -1,4 +1,4 @@
-"""Загрузчик agent-harness: ставит в кеш архив версии из .harness/state/lock.json и передает команду утилите ah.
+"""Загрузчик agent-harness: ставит в кеш архив версии из .harness/project/lock.json и передает команду утилите ah.
 
     python3 .harness/ah.py install [--archive <архив>]   # Windows: py -3 .harness/ah.py install
     python3 .harness/ah.py upgrade [--version <версия> | --new-archive <архив>]  # ветка, lock и PR
@@ -27,18 +27,19 @@ ROOT = Path(__file__).resolve().parents[1]
 OWN_ARCHIVE = ("init", "apply", "review")
 CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache")
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
-LOCK = ".harness/state/lock.json"
-MSG_unpinned='ah: в .harness/state/lock.json нет kit.tree: комплект ставится командой apply --archive'
+LOCK = ".harness/project/lock.json"
+MOVED_LOCK = ".harness/state/lock.json"
+MSG_unpinned='ah: в .harness/project/lock.json нет kit.tree: комплект ставится командой apply --archive'
 MSG_no_archive='ah: после --archive нужен путь к архиву'
 MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
 MSG_built='ah: файлы архива %s не сходятся с kit.tree %s из lock.json'
 MSG_uncached='ah: версии %s нет в кеше %s, а адреса выпуска в lock.json нет: передайте архив флагом --archive'
 MSG_download='ah: архив выпуска %s не скачан: %s. Передайте архив флагом --archive'
 MSG_offline='версии %s нет в кеше %s, а этот хук сеть не использует'
-MSG_lock_unread='ah: .harness/state/lock.json не прочитан: %s'
-MSG_lock_bom='ah: .harness/state/lock.json начинается с BOM: сохраните без BOM'
-MSG_lock_broken='ah: .harness/state/lock.json - не JSON в UTF-8: %s'
-MSG_lock_kit='ah: в .harness/state/lock.json поле kit - не объект'
+MSG_lock_unread='ah: .harness/project/lock.json не прочитан: %s'
+MSG_lock_bom='ah: .harness/project/lock.json начинается с BOM: сохраните без BOM'
+MSG_lock_broken='ah: .harness/project/lock.json - не JSON в UTF-8: %s'
+MSG_lock_kit='ah: в .harness/project/lock.json поле kit - не объект'
 MSG_old_python='ah: Python %s не распаковывает архив безопасно: нужен Python 3.11.4 или новее'
 MSG_junction='ah: ссылка %s на версию в кеше не создана: %s'
 MSG_link_busy='ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
@@ -135,7 +136,7 @@ def downloaded(kit: dict) -> Path:
 
 def locked() -> dict:
     try:
-        raw = (ROOT / LOCK).read_bytes()
+        raw = (ROOT / (LOCK if (ROOT / LOCK).is_file() or not (ROOT / MOVED_LOCK).is_file() else MOVED_LOCK)).read_bytes()
     except OSError as error:
         sys.exit(msg("lock_unread", error))
     if raw.startswith(b"\xef\xbb\xbf"):

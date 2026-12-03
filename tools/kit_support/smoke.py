@@ -659,10 +659,11 @@ class Smoke:
         lock = self.read_json(LOCK)
         for name, text in (("same", "# прежний файл\n"), ("edited", "# прежний файл\n")):
             self.write(f".cursor/RETIRED-{name}.md", text)
-            lock["files"][f".cursor/RETIRED-{name}.md"] = {"role": "managed", "module": "core", "sha256": sha256(text.encode("utf-8"))}
+            lock.setdefault("files", {})[f".cursor/RETIRED-{name}.md"] = {"role": "managed", "module": "core", "sha256": sha256(text.encode("utf-8"))}
         self.write(".cursor/RETIRED-edited.md", "# прежний файл с правкой команды\n")
         lock.update({"_": ["служебная заметка"], "modules": ["core"], "absent": []})
-        self.write_json(LOCK, lock)
+        self.write_json(".harness/state/lock.json", lock)
+        (self.repo / LOCK).unlink()
         for path in (PROJECT, ANSWERS):
             self.write_json(path, {"_": ["служебная заметка"], **self.read_json(path)})
         self.commit("chore: файлы прежней версии комплекта")
@@ -671,6 +672,7 @@ class Smoke:
                    and (self.repo / ".cursor/RETIRED-edited.md").is_file() and ".cursor/RETIRED-edited.md" in done.stdout
                    and kit_msg("state_retired_kept") in done.stdout)
         self.check(msg("smoke_lock_trimmed"), sorted(self.read_json(LOCK)) == ["kit", "manifest"]
+                   and not (self.repo / ".harness/state").exists()
                    and not any("_" in self.read_json(path) for path in (PROJECT, ANSWERS))
                    and (self.repo / kit_path(".harness/state/files.json")).is_file())
         run(["git", "reset", "-q", "--hard", head], self.repo)

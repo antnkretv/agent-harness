@@ -13,7 +13,7 @@
 | [lib/manifest.sh](lib/manifest.sh) - [lib/manifest.py](lib/manifest.py) | Читатели манифеста для shell и python. Разбор пути живет в python-читателе, shell зовет его, когда в системе нет jq |
 | [lib/hook.sh](lib/hook.sh) | Рамка хуков по одному файлу: корень, разбор ввода, объясненный пропуск, решение агенту |
 | [lib/forge.py](lib/forge.py), [lib/tracker.py](lib/tracker.py) | Интерфейсы поставщика кода и трекера задач для python, обертка `forge.sh` - для shell; реализацию дает адаптер включенного расширения |
-| [state/](state/lock.json) | Запись установки harness: `lock.json` с версией комплекта и объектом git манифеста. Установщик в проект не ставится и запускается из архива комплекта |
+| [project/lock.json](project/lock.json) | Запись установки harness: версия комплекта и объект git манифеста. Установщик в проект не ставится и запускается из архива комплекта |
 | [provisioning/](provisioning/scripts/cloud-setup.sh) | Подготовка окружения сессии агента и раннера: установщики тулчейна и их реестр сообщений |
 | [dotnet/](dotnet/Harness.Build.targets) | Адаптер стека .NET: журнал диагностик SARIF для гейта `build-diagnostics` ([gates.md]({{harness.docs}}/gates.md#net)); ставится с расширением `backend/dotnet` |
 
@@ -526,7 +526,7 @@ change/description --session <id>`, а маркер описания храни�
 ## Установка и обновление
 
 Слой ставит и обновляет комплект harness: установщик раскладывает файлы, пишет
-[`state/lock.json`](state/lock.json) и пишет файлы и блоки комплекта его версией. Новую версию из выпуска ставит
+[`project/lock.json`](project/lock.json) и пишет файлы и блоки комплекта его версией. Новую версию из выпуска ставит
 `python3 .harness/ah.py upgrade`: ветка задачи, `apply` новой версией и PR, который открывает
 `scripts/pipeline/kit-upgrade.py` с описанием по шаблону `change/kit-upgrade`.
 

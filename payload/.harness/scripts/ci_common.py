@@ -184,7 +184,8 @@ def modules() -> dict[str, dict]:
     return {record["id"]: record for record in rules() if record.get("id")}
 
 
-LOCK = ".harness/state/lock.json"
+LOCK = ".harness/project/lock.json"
+MOVED_LOCK = ".harness/state/lock.json"
 INSTALLED = "harness/installed.json"
 KIT_LINK = ".harness/kit"
 FILES_STATE = "state/files.json"
@@ -409,7 +410,7 @@ TEST_PATH = re.compile(
     r"(^|/)[A-Za-z0-9_.]*Tests/|\.(test|spec)\.[cm]?[jt]sx?$|^e2e/|/prometheus/tests/.*\.ya?ml$"
 )
 
-PAYLOAD_PREFIXES = tuple(get_list("docs.payloadPrefixes", ())) + (".harness/state/",)
+PAYLOAD_PREFIXES = tuple(get_list("docs.payloadPrefixes", ())) + (LOCK,)
 SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")
 SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
 
