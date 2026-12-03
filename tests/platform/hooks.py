@@ -94,8 +94,11 @@ def check_configs() -> None:
 
     if (ROOT / ".codex" / "hooks.json").is_file():
         native = read_json(ROOT / ".codex" / "hooks.json").get("hooks", {})
+        expect_hook(flatten(native.get("SessionStart", [])), "--fetch session-start codex", "Codex SessionStart")
         for event in ("UserPromptSubmit", "PreToolUse", "Stop"):
             expect_hook(flatten(native.get(event, [])), "agent-gate codex", "Codex " + event)
+        if any("--fetch" in str(hook) for hook in flatten(native.get("UserPromptSubmit", []))):
+            fail("Codex UserPromptSubmit must not install the kit: the layer is placed by SessionStart")
 
     if (ROOT / ".claude").is_dir():
         claude_hooks = read_json(ROOT / ".claude" / "settings.json").get("hooks", {})
