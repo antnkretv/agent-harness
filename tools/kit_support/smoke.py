@@ -628,6 +628,18 @@ class Smoke:
             self.write(f".cursor/RETIRED-{name}.md", text)
             lock.setdefault("files", {})[f".cursor/RETIRED-{name}.md"] = {"role": "managed", "module": "core", "sha256": sha256(text.encode("utf-8"))}
         self.write(".cursor/RETIRED-edited.md", "# прежний файл с правкой команды\n")
+        claude, codex = ".claude/settings.json", ".codex/rules/harness.rules"
+        shipped = {"/permissions/ask": ["Bash(git push --force*)"],
+                   "/permissions/deny": ["Read(./" + SETTINGS + ")", "Bash(git add -A*)"]}
+        settings = self.read_json(claude)
+        settings["permissions"] = {**settings["permissions"], "ask": shipped["/permissions/ask"],
+                                   "deny": [*shipped["/permissions/deny"], "Bash(smoke-own-deny)"]}
+        settings["permissions"]["allow"] = [*settings["permissions"].get("allow", []), "Bash(smoke-own-allow)"]
+        self.write_json(claude, settings)
+        lock["files"][claude] = {"role": "json", "module": "agents/claude-code", "lists": shipped}
+        rules = 'prefix_rule(pattern = ["git", "add", "-A"], decision = "forbidden")\n'
+        self.write(codex, rules)
+        lock["files"][codex] = {"role": "managed", "module": "agents/codex", "sha256": sha256(rules.encode("utf-8"))}
         lock.update({"_": ["служебная заметка"], "modules": ["core"], "absent": []})
         self.write_json(".harness/state/lock.json", lock)
         (self.repo / LOCK).unlink()
@@ -640,6 +652,10 @@ class Smoke:
         self.check(msg("smoke_retired_kept"), done.returncode == 0 and not (self.repo / ".cursor/RETIRED-same.md").exists()
                    and (self.repo / ".cursor/RETIRED-edited.md").is_file() and ".cursor/RETIRED-edited.md" in done.stdout
                    and kit_msg("state_retired_kept") in done.stdout)
+        permissions = self.read_json(claude)["permissions"]
+        self.check(msg("smoke_native_denies_dropped"), not (self.repo / codex).exists() and "ask" not in permissions
+                   and "Bash(smoke-own-allow)" in permissions.get("allow", [])
+                   and permissions["deny"] == ["Read(./" + SETTINGS + ")", "Bash(smoke-own-deny)"])
         self.check(msg("smoke_lock_trimmed"), sorted(self.read_json(LOCK)) == ["kit", "manifest"]
                    and not (self.repo / ".harness/state").exists()
                    and not {"_", "agents"} & set(self.read_json(PROJECT)) and not (self.repo / ANSWERS).exists()

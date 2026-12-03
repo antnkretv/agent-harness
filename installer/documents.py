@@ -33,13 +33,23 @@ def scalar_list(value) -> bool:
 
 def overlay_json(kit, mine, shipped: dict | None = None, path: str = ""):
     if isinstance(kit, dict) and isinstance(mine, dict):
-        return {**{key: overlay_json(kit[key], value, shipped, f"{path}/{key}") if key in kit else value
-                   for key, value in mine.items()},
+        kept = {key: overlay_json(kit[key], value, shipped, f"{path}/{key}") if key in kit
+                else unshipped(value, shipped or {}, f"{path}/{key}") for key, value in mine.items()}
+        return {**{key: value for key, value in kept.items() if value is not None},
                 **{key: value for key, value in kit.items() if key not in mine}}
     if shipped is not None and scalar_list(kit) and scalar_list(mine):
         retired = shipped.get(path, [])
         return kit + [item for item in mine if item not in kit and item not in retired]
     return kit
+
+
+def unshipped(mine, shipped: dict, path: str):
+    if isinstance(mine, dict) and mine:
+        kept = {key: rest for key, value in mine.items() if (rest := unshipped(value, shipped, f"{path}/{key}")) is not None}
+        return kept or None
+    if path in shipped and scalar_list(mine):
+        return [item for item in mine if item not in shipped[path]] or None
+    return mine
 
 
 def kit_lists(data, path: str = "") -> dict[str, list]:

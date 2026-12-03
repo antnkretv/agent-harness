@@ -258,7 +258,6 @@ from ci_common import msg  # noqa: E402
 ```
 
 - `harness_kit.kit_file("<путь>")` - путь файла комплекта, например `provisioning/messages.env`.
-- Bash: `. "$ROOT/.harness/harness_kit.sh"` дает функцию `harness_python` и путь комплекта `HARNESS_KIT`.
 - Python скрипт проекта запускает `./.harness/hooks/python.cmd`.
 
 `apply` называет в предупреждениях файлы git проекта, которые лежат в папках комплекта или называют файл

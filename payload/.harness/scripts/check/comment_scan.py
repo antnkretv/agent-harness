@@ -29,11 +29,7 @@ SETTINGS = {} if MISSING else RULES
 HASH_SUFFIXES = (".sh", ".bash", ".ps1", ".psm1", ".yml", ".yaml", ".py", ".toml")
 CONSTANT_SUFFIXES = (".cs", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
 SLASH_SUFFIXES = CONSTANT_SUFFIXES + (".vue", ".css", ".scss")
-JSON_SUFFIXES = (".json",)
-
-JSON_COMMENT = re.compile(r'^"_"\s*:\s*(.*)$')
-
-LINTED_SUFFIXES = HASH_SUFFIXES + SLASH_SUFFIXES + JSON_SUFFIXES
+LINTED_SUFFIXES = HASH_SUFFIXES + SLASH_SUFFIXES
 
 PRAGMA = re.compile(r"comments-check:\s*(off|on)\b")
 
@@ -73,8 +69,6 @@ def family(path: str, text: str) -> str | None:
         return "hash"
     if path.endswith(SLASH_SUFFIXES):
         return "slash"
-    if path.endswith(JSON_SUFFIXES):
-        return "json" if '"_"' in text else None
     head = text.splitlines()[0] if text else ""
     if "." not in os.path.basename(path) and SHEBANG.match(head):
         return "hash"
@@ -97,8 +91,6 @@ def selectable(paths: list[str]) -> list[str]:
 def comment_lines(path: str, text: str) -> list[tuple[int, str, str]]:
     found: list[tuple[int, str, str]] = []
     kind = family(path, text)
-    if kind == "json":
-        return manifest_comment_lines(text)
     hashed = kind == "hash"
     enabled = True
     block: str | None = None
@@ -137,34 +129,6 @@ def comment_lines(path: str, text: str) -> list[tuple[int, str, str]]:
             if "*/" not in line[2:]:
                 block = kind
     return found
-
-
-def manifest_comment_lines(text: str) -> list[tuple[int, str, str]]:
-    found: list[tuple[int, str, str]] = []
-    inside = False
-    for number, raw in enumerate(text.splitlines(), start=1):
-        line = raw.strip()
-        if inside:
-            if line.startswith("]"):
-                inside = False
-                continue
-            found.append((number, manifest_text(line), "plain"))
-            continue
-        match = JSON_COMMENT.match(line)
-        if not match:
-            continue
-        rest = match.group(1).strip()
-        if rest.startswith("["):
-            inside = not rest.endswith(("]", "],"))
-            rest = rest[1:].strip()
-        body = manifest_text(rest)
-        if body:
-            found.append((number, body, "plain"))
-    return found
-
-
-def manifest_text(line: str) -> str:
-    return line.strip().rstrip(",").strip().strip('"')
 
 
 def trailing_comments(text: str) -> list[tuple[int, str]]:

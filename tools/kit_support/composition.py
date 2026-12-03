@@ -78,11 +78,9 @@ def heading_slugs(path: Path) -> set[str]:
 def composition(kit: dict) -> list[str]:
     problems = []
     files = tree_files()
-    declared = {f"payload/{path}" for path, meta in kit["files"].items() if not meta.get("compiled")}
+    declared = {f"payload/{path}" for path in kit["files"]}
     present = {path for path in files if path.startswith("payload/")}
-    compiled = {f"payload/{path}" for path, meta in kit["files"].items() if meta.get("compiled")}
-    problems += [msg("kit_compiled_shipped", path) for path in sorted(present & compiled)]
-    problems += [msg("kit_undeclared", path) for path in sorted(present - declared - compiled)]
+    problems += [msg("kit_undeclared", path) for path in sorted(present - declared)]
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
     problems += internal_docs([*files, *SHIPPED])
     modules = catalog()

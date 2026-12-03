@@ -363,7 +363,6 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     solution = setting(project, "backend/dotnet", "solution")
     if solution:
         items.append(dotnet_wiring(root, posixpath.dirname(solution)))
-    compile_agent_permissions(kit_dir, project, items)
     items.append(Item(INSTALLED_FILES, "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
     return items
 
@@ -386,24 +385,6 @@ def shell_state(items: list[Item]) -> dict:
             entry["extend"] = item.extend
         state[item.path] = entry
     return dict(sorted(state.items()))
-
-
-def compile_agent_permissions(kit_dir: Path, project: dict, items: list[Item]) -> None:
-    scripts = kit_dir / "payload" / ".harness" / "scripts"
-    runpy.run_path(str(scripts / "script_paths.py"))
-    from agent_permissions import CLIENT_PATHS, compile_configs
-
-    planned = {item.path: item for item in items}
-    policy = json.loads(planned[METHODOLOGY].content)["policies"]["permissions"]
-    clients = list(modules_of(project)["agents"]["extensions"])
-    native_paths = [*CLIENT_PATHS.values(), ".cursor/hooks.json"]
-    configs = {path: planned[path].content.decode("utf-8") for path in native_paths if path in planned}
-    try:
-        compiled = compile_configs(policy, clients, configs)
-    except (ValueError, RuntimeError) as error:
-        raise Refusal(str(error)) from error
-    for path, text in compiled.items():
-        planned[path].content = text.encode("utf-8")
 
 
 DOTNET_TARGETS = "Directory.Build.targets"

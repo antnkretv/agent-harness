@@ -252,9 +252,11 @@ def check_release_merge() -> None:
 def check_pipeline_deny() -> None:
     """В сессии конвейера настоящий agent-deny за dispatch.py отказывает на запрет методологии и на способ мержа."""
     environment = probe_env(PYTHONIOENCODING="utf-8", HARNESS_AGENT_RUN="1")
+    declared = read_json(ROOT / ".harness" / "kit" / "methodology.json")["policies"]["permissions"]["deny"]
+    shells = [record["bash"] for record in declared]
     for agent in ("claude", "codex", "cursor"):
         key = "conversation_id" if agent == "cursor" else "session_id"
-        for command in ("git add -A", "gh pr merge 1 --rebase"):
+        for command in (*shells, *("cd . && " + shell for shell in shells), "gh pr merge 1 --rebase"):
             given = json.dumps({key: "probe-piped", "tool_name": "Bash", "tool_input": {"command": command}})
             done = run([sys.executable, str(ROOT / DISPATCH), "agent-deny", agent], cwd=ROOT, env=environment, input=given)
             if not (done.returncode == 2 or '"deny"' in done.stdout):

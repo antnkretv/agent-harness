@@ -382,8 +382,8 @@ GitHub закрывает сам.
 | Расширение | Что ставит |
 | --- | --- |
 | `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов модуля `forge` подключают настройки. Ссылки `.claude/skills` и `.claude/rules/<подкаталог>/harness-*.md` на `.agents/` - [правила и ссылки агентов](#правила-и-ссылки-агентов) |
-| `agents/codex` | `.codex/`: агент упрощения, хуки, в том числе хук запретов `agent-deny.py`; общие запреты команд в `rules/harness.rules`. Скиллы Codex читает из `.agents/skills` сам |
-| `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/<подкаталог>/harness-*.mdc` на правила `.agents/rules/` с теми же подкаталогами - [правила и ссылки агентов](#правила-и-ссылки-агентов); общие запреты CLI в `cli.json`, shell-проверка IDE/cloud хуком `preToolUse` в сессии конвейера, запрет чтения `settings.env` хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
+| `agents/codex` | `.codex/`: агент упрощения, хуки, в том числе хук запретов `agent-deny.py`. Скиллы Codex читает из `.agents/skills` сам |
+| `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/<подкаталог>/harness-*.mdc` на правила `.agents/rules/` с теми же подкаталогами - [правила и ссылки агентов](#правила-и-ссылки-агентов); shell-проверка IDE/cloud хуком `preToolUse` в сессии конвейера, запрет чтения `settings.env` правилом `deny` в `cli.json` и хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |

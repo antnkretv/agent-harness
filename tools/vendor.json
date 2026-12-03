@@ -1,7 +1,4 @@
 {
-  "_": [
-    "Первоисточник Spec Kit и закрепленный коммит: поставку из него пишет kit.py vendor."
-  ],
   "sources": [
     {
       "module": "sdd/speckit",

@@ -135,8 +135,6 @@ EXPLICIT_PLACES = ("shell",)
 
 
 def shipped_bytes(kit_dir: Path, kit: dict, path: str, meta: dict) -> bytes:
-    if meta.get("compiled"):
-        return b""
     data = (kit_dir / "payload" / path).read_bytes()
     if DOCS_TOKEN.encode() in data:
         data = data.replace(DOCS_TOKEN.encode(), docs_url(kit, tracked_meta(meta)).encode())

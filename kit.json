@@ -1,8 +1,4 @@
 {
-  "_": [
-    "Состав комплекта harness: файлы, их модули и роли.",
-    "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
-  ],
   "name": "agent-harness",
   "version": "1.0.13",
   "repository": "https://github.com/antnkretv/agent-harness",
@@ -362,11 +358,6 @@
       "role": "managed",
       "place": "shell"
     },
-    ".harness/harness_kit.sh": {
-      "module": "core",
-      "role": "managed",
-      "place": "shell"
-    },
     ".harness/lib/file_lock.py": {
       "module": "core",
       "role": "managed"
@@ -488,12 +479,6 @@
         "agents/codex"
       ],
       "role": "block"
-    },
-    ".codex/rules/harness.rules": {
-      "module": "agents/codex",
-      "role": "managed",
-      "compiled": true,
-      "place": "shell"
     },
     ".config/eslint-boundaries.js": {
       "module": "stack/node",
@@ -1439,10 +1424,6 @@
       "module": "core",
       "role": "managed"
     },
-    ".harness/scripts/agent/agent_permissions.py": {
-      "module": "core",
-      "role": "managed"
-    },
     ".harness/scripts/agent/agent_provider.py": {
       "module": "core",
       "role": "managed"
@@ -1472,11 +1453,6 @@
     ".harness/scripts/text/change_cost.py": {
       "module": "core",
       "role": "managed"
-    },
-    ".harness/scripts/check/check-agent-permissions.py": {
-      "module": "core",
-      "role": "managed",
-      "executable": true
     },
     ".harness/scripts/check/check-all.py": {
       "module": "core",
