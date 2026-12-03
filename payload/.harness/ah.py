@@ -1,7 +1,7 @@
 """Загрузчик agent-harness: ставит в кеш архив версии из .harness/project/lock.json и передает команду утилите ah.
 
     python3 .harness/ah.py install [--archive <архив>]   # Windows: py -3 .harness/ah.py install
-    python3 .harness/ah.py upgrade [--version <версия> | --new-archive <архив>]  # ветка, lock и PR
+    python3 .harness/ah.py upgrade [--version <версия> | --new-archive <архив>]  # новая версия в текущей ветке
     python3 .harness/ah.py change                         # смена настроек в терминале: вопросы с прежними ответами, затем apply
     python3 .harness/ah.py apply                          # правка манифеста: слой и ответы по манифесту, без вопросов
     python3 .harness/ah.py doctor                         # зависимости комплекта против машины

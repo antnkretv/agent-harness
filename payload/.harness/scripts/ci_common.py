@@ -103,7 +103,7 @@ GIT_LOW_SPEED = (("http.lowSpeedLimit", "1024"), ("http.lowSpeedTime", "60"))
 
 def git_auth() -> dict | None:
     forge = importlib.import_module("forge")
-    return forge.git_env() if forge.name and any(os.environ.get(name) for name in forge.token_names) else None
+    return forge.git_env() if any(os.environ.get(name) for name in forge.token_names) else None
 
 
 def head_checks(head: str) -> dict:
