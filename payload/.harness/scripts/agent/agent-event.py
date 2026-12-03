@@ -5,7 +5,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from pipeline_state import journals, stage_ids  # noqa: E402
+import pipeline_engine  # noqa: E402
+from pipeline_state import journals  # noqa: E402
 from task_workspace import Workspace  # noqa: E402
 from text_data import inert  # noqa: E402
 from session_results import session_result  # noqa: E402
@@ -473,7 +474,8 @@ def command_session(args: argparse.Namespace) -> int:
         except forge.ForgeError as error:
             print(forge.annotation("error", str(error)))
             return 1
-    command = [sys.executable, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline", "pipeline-run.py"), "run", "change",
+    command = [sys.executable, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline", "pipeline-run.py"), "run",
+               pipeline_engine.entries()[AGENT]["pipeline"],
                "--task", prompt_file, "--workdir", args.workdir, "--reviewer", args.reviewer,
                "--required-check", check_context(),
                "--required-check", "pipeline/ready", "--ignore-check", agent_context()]
@@ -491,8 +493,8 @@ def command_session(args: argparse.Namespace) -> int:
             del ready[task_flag:task_flag + 2]
             code = subprocess.run(ready, cwd=args.workdir, stdout=output, stderr=subprocess.STDOUT, check=False).returncode
         if event.kind != "round" or code == 1:
-            draft, review = stage_ids("change", "draft-pr")
-            for mode, until in (("run", draft), ("verify", draft), ("run", review)):
+            stops = pipeline_engine.entries()[AGENT]["until"]
+            for mode, until in [*((mode, stop) for stop in stops[:-1] for mode in ("run", "verify")), ("run", stops[-1])]:
                 phase = [*command, "--until", until]
                 phase[2] = mode
                 code = subprocess.run(phase, cwd=args.workdir, stdout=output, stderr=subprocess.STDOUT, check=False).returncode

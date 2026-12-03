@@ -97,9 +97,10 @@ def fallback(key: str):
     return methodology(f"review.fallback.{key}")
 
 
-def gate_paths(step: dict) -> list[str]:
+def gate_paths(step: dict) -> list[tuple[str, bool]]:
     known = rules_by_id()
-    return [known[name]["gate"] for name in step.get("gates", []) if known.get(name, {}).get("gate")]
+    return [(known[name]["gate"], bool(known[name].get("base"))) for name in step.get("gates", [])
+            if known.get(name, {}).get("gate")]
 
 
 def prompt_text(entry: dict) -> str:

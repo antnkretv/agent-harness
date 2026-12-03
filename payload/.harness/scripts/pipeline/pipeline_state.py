@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 import subprocess
 
-from ci_common import KIT_LINK, base_read, linked, msg, placed_digest, processes, step_docs
-from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, methodology, project_values
+from ci_common import KIT_LINK, base_read, linked, msg, placed_digest, step_docs
+from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, project_values
 from file_lock import Busy, locked as file_locked
 
 
@@ -31,46 +31,6 @@ def write_json(path: Path, data: object) -> None:
     temporary.replace(path)
 
 
-MERGE_FACTS = frozenset({"merged", "master-push", "base-merge"})
-
-
-def produced_by(steps: list[dict], processes: dict, fact: str) -> tuple[dict, dict] | None:
-    return next(((stage, step) for stage in steps for step in processes.get(stage["process"], {}).get("steps", [])
-                 if fact in step.get("produces", [])), None)
-
-
-def stage_ids(pipeline: str, fact: str) -> tuple[str, str]:
-    found = stages(pipeline)
-    produced = next((stage["id"] for stage in found for step in stage["definition"]["steps"]
-                     if fact in step.get("produces", [])), "")
-    review = next((stage["id"] for stage in found if stage["process"] == "review"), "")
-    if not produced or not review:
-        raise Blocked(msg("runtime_unsupported_audit_composition") + ": " + pipeline)
-    return produced, review
-
-
-def stage_list(names: list[str], declared: dict) -> list[dict]:
-    found, seen = [], {}
-    for name in names:
-        if name not in declared:
-            raise Blocked(msg("runtime_missing_process_definition") + name)
-        seen[name] = seen.get(name, 0) + 1
-        process = declared[name]
-        transitions = {state: dict(transition) for step in process["steps"]
-                       for state, transition in step.get("transitions", {}).items()}
-        found.append({"id": name if seen[name] == 1 else f"{name}.{seen[name]}", "process": name,
-                      "requires": [found[-1]["id"]] if found else [], "transitions": transitions,
-                      "definition": {**process, "steps": ordered(process["steps"])}})
-    return found
-
-
-def stages(pipeline: str) -> list[dict]:
-    names = methodology("pipelines").get(pipeline)
-    if not names:
-        raise Blocked(msg("runtime_unknown_or_empty_pipeline") + pipeline)
-    return stage_list(names, processes())
-
-
 def file_hash(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -84,25 +44,9 @@ def base_manifest(base: str, name: str) -> dict:
     return project_values(loaded) if name == MANIFEST else loaded
 
 
-def base_definitions(base: str) -> tuple[list[str], dict]:
+def base_definitions(base: str, pipeline: str) -> tuple[list[str], dict]:
     declared = base_manifest(base, METHODOLOGY)
-    return declared["pipelines"]["change"], step_docs(declared["processes"])
-
-
-def ordered(entries: list[dict]) -> list[dict]:
-    by_id = {entry["id"]: entry for entry in entries}
-    if len(by_id) != len(entries):
-        raise Blocked(msg('runtime_duplicate_step_id'))
-    result, pending = [], dict(by_id)
-    while pending:
-        ready = [entry for entry in pending.values()
-                 if all(key in {item["id"] for item in result} for key in entry.get("requires", []))]
-        if not ready:
-            raise Blocked(msg('runtime_missing_dependency_or_unbounded_dependency_cycle'))
-        for entry in ready:
-            result.append(entry)
-            del pending[entry["id"]]
-    return result
+    return declared["pipelines"][pipeline], step_docs(declared["processes"])
 
 
 @contextmanager

@@ -16,7 +16,8 @@
       "id": "commit-format",
       "module": "core",
       "doc": ".harness/kit/CONTRIBUTING.md",
-      "gate": ".harness/kit/scripts/check/check-commits.py"
+      "gate": ".harness/kit/scripts/check/check-commits.py",
+      "base": true
     },
     {
       "id": "findings-in-pr",
@@ -185,7 +186,8 @@
       "id": "project-gate",
       "module": "core",
       "doc": "{{harness.docs}}/gates.md#гейт-проекта",
-      "gate": ".harness/kit/scripts/check/check-all.py"
+      "gate": ".harness/kit/scripts/check/check-all.py",
+      "base": true
     },
     {
       "id": "code-review",
@@ -349,6 +351,52 @@
       "commonPrompt": ".harness/kit/prompts/agent/unattended.md"
     }
   },
+  "entries": {
+    "ah-issue-dev": {
+      "pipeline": "change",
+      "workspace": "task",
+      "until": [
+        "merge/ready"
+      ],
+      "delegate": ".agents/skills/ah-issue-dev/delegated-task.md",
+      "flags": {
+        "base": ".+",
+        "review": "ci|local",
+        "rounds": "0|[1-9][0-9]*|max",
+        "merge": "human|agent"
+      }
+    },
+    "ah-release": {
+      "pipeline": "release",
+      "workspace": "main",
+      "module": "release/tag-flow",
+      "flags": {
+        "merge": "human|agent"
+      }
+    },
+    "issue-agent": {
+      "pipeline": "change",
+      "workspace": "task",
+      "until": [
+        "draft-pr",
+        "review"
+      ]
+    }
+  },
+  "session": {
+    "ack": ".harness/kit/prompts/session/agent-step.md",
+    "command": ".harness/kit/prompts/session/command-step.md",
+    "handoff": {
+      "prompt": ".harness/kit/prompts/session/handoff.md",
+      "id": "handoff",
+      "run": "handoff",
+      "action": "handoff"
+    },
+    "watch": ".harness/kit/prompts/session/watch.md",
+    "report": ".harness/kit/prompts/session/report.md",
+    "delegate": ".harness/kit/prompts/session/delegate.md",
+    "wrongCopy": ".harness/kit/prompts/session/wrong-copy.md"
+  },
   "pipelines": {
     "change": [
       "develop",
@@ -365,6 +413,13 @@
       "release-merge",
       "release-deliver",
       "release-back-merge"
+    ],
+    "release-fix": [
+      "release-fix",
+      "release-close"
+    ],
+    "release-hotfix": [
+      "release-fix"
     ]
   },
   "processes": {
@@ -374,44 +429,67 @@
       "steps": [
         {
           "id": "claim",
-          "actor": "agent",
-          "produces": [
-            "branch"
-          ]
+          "executor": "agent",
+          "done": [
+            "task-branch"
+          ],
+          "guard": true,
+          "prompts": {
+            "claim": ".harness/kit/prompts/steps/develop/claim/claim.md"
+          }
         },
         {
           "id": "clarify",
-          "actor": "agent",
-          "requires": [
-            "claim"
+          "executor": "agent",
+          "needs": [
+            "task-branch"
           ],
-          "produces": [
+          "done": [
             "clarified"
           ],
-          "session": true
+          "interactive": true,
+          "guard": true,
+          "prompts": {
+            "ask": ".harness/kit/prompts/steps/develop/clarify/ask.md",
+            "wait": {
+              "prompt": ".harness/kit/prompts/steps/develop/clarify/wait.md",
+              "id": "clarify-wait"
+            },
+            "answered": {
+              "prompt": ".harness/kit/prompts/steps/develop/clarify/answered.md",
+              "id": "clarify-answered"
+            }
+          }
         },
         {
           "id": "sync-base",
-          "actor": "agent",
-          "requires": [
-            "clarify"
+          "executor": "agent",
+          "needs": [
+            "clarified"
           ],
-          "produces": [
-            "merged-base"
-          ]
+          "done": [
+            "base-merged"
+          ],
+          "prompts": {
+            "merge": ".harness/kit/prompts/steps/develop/sync-base/merge.md"
+          }
         },
         {
           "id": "implement",
-          "actor": "agent",
-          "requires": [
-            "sync-base"
+          "executor": "agent",
+          "needs": [
+            "base-merged"
           ],
-          "produces": [
-            "commits"
+          "done": [
+            "committed"
           ],
           "gates": [
             "commit-format"
-          ]
+          ],
+          "prompts": {
+            "commit": ".harness/kit/prompts/session/commit.md",
+            "implement": ".harness/kit/prompts/steps/develop/implement/implement.md"
+          }
         }
       ]
     },
@@ -421,20 +499,23 @@
       "steps": [
         {
           "id": "test-audit",
-          "actor": "agent"
+          "executor": "agent",
+          "needs": [
+            "committed"
+          ]
         },
         {
           "id": "finding-audit",
-          "actor": "agent",
-          "requires": [
-            "test-audit"
+          "executor": "agent",
+          "needs": [
+            "committed"
           ]
         },
         {
           "id": "pre-draft-audit",
-          "actor": "agent",
-          "requires": [
-            "finding-audit"
+          "executor": "agent",
+          "needs": [
+            "committed"
           ]
         }
       ]
@@ -445,21 +526,27 @@
       "steps": [
         {
           "id": "simplify",
-          "actor": "agent",
+          "executor": "agent",
+          "needs": [
+            "committed"
+          ],
           "scope": "round"
         },
         {
           "id": "checkpoint",
-          "actor": "agent",
-          "requires": [
-            "simplify"
+          "executor": "agent",
+          "needs": [
+            "committed"
           ],
-          "produces": [
-            "simplification-checkpoint"
+          "done": [
+            "clean"
           ],
           "gates": [
             "commit-format"
-          ]
+          ],
+          "prompts": {
+            "commit": ".harness/kit/prompts/session/commit.md"
+          }
         }
       ]
     },
@@ -468,15 +555,29 @@
       "steps": [
         {
           "id": "draft-pr",
-          "actor": "agent",
-          "produces": [
-            "pushed-head",
-            "draft-pr"
+          "executor": "agent",
+          "needs": [
+            "clean"
+          ],
+          "done": [
+            "pushed",
+            "draft-open"
           ],
           "gates": [
             "project-gate",
             "pr-issue-link"
-          ]
+          ],
+          "prompts": {
+            "push": ".harness/kit/prompts/steps/draft-pr/draft-pr/push.md",
+            "draft": [
+              ".harness/kit/prompts/steps/draft-pr/draft-pr/draft.md",
+              ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
+            ],
+            "stats": [
+              ".harness/kit/prompts/steps/draft-pr/draft-pr/stats.md",
+              ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
+            ]
+          }
         }
       ]
     },
@@ -485,11 +586,47 @@
       "steps": [
         {
           "id": "review",
-          "actor": "pipeline",
+          "executor": "script",
+          "workflow": "review",
+          "needs": [
+            "draft-open"
+          ],
+          "done": [
+            "reviewed"
+          ],
           "transitions": {
             "changes": {
               "target": "develop",
               "limit": 5
+            }
+          },
+          "prompts": {
+            "request": {
+              "prompt": ".harness/kit/prompts/steps/review/review/request.md",
+              "run": "review",
+              "action": "review-round"
+            },
+            "retry": {
+              "prompt": ".harness/kit/prompts/steps/review/review/retry.md",
+              "run": "review",
+              "action": "review-round"
+            },
+            "carry": {
+              "prompt": ".harness/kit/prompts/steps/review/review/carry.md",
+              "run": "review",
+              "action": "review-round"
+            },
+            "wait": {
+              "prompt": ".harness/kit/prompts/steps/review/review/wait.md",
+              "id": "review-wait"
+            },
+            "local": {
+              "prompt": ".harness/kit/prompts/steps/review/review/local.md",
+              "id": "local-review"
+            },
+            "fix": {
+              "prompt": ".harness/kit/prompts/steps/review/review/fix.md",
+              "id": "fix"
             }
           }
         }
@@ -500,15 +637,31 @@
       "steps": [
         {
           "id": "gates",
-          "actor": "command",
-          "produces": [
-            "verified-head"
+          "executor": "script",
+          "needs": [
+            "reviewed"
+          ],
+          "done": [
+            "ci-green"
           ],
           "command": [
             "python3",
             ".harness/kit/scripts/check/check-all.py",
             "--change"
-          ]
+          ],
+          "base": true,
+          "since": true,
+          "prompts": {
+            "fix": ".harness/kit/prompts/steps/final-gates/gates/fix.md",
+            "wait": {
+              "prompt": ".harness/kit/prompts/steps/final-gates/gates/wait.md",
+              "id": "gates-wait"
+            },
+            "missing": {
+              "prompt": ".harness/kit/prompts/steps/final-gates/gates/missing.md",
+              "id": "gates-missing"
+            }
+          }
         }
       ]
     },
@@ -517,9 +670,12 @@
       "steps": [
         {
           "id": "ready",
-          "actor": "agent",
-          "produces": [
-            "ready-pr"
+          "executor": "agent",
+          "needs": [
+            "ci-green"
+          ],
+          "done": [
+            "ready"
           ],
           "readiness": [
             {
@@ -539,43 +695,70 @@
               "reader": "threads",
               "doc": ".agents/rules/scope-findings.md"
             }
-          ]
+          ],
+          "prompts": {
+            "ready": ".harness/kit/prompts/steps/merge/ready/ready.md",
+            "unreviewed": {
+              "prompt": ".harness/kit/prompts/steps/merge/ready/unreviewed.md",
+              "id": "ready-local",
+              "run": "ready",
+              "action": "mark-ready"
+            },
+            "local": {
+              "prompt": ".harness/kit/prompts/steps/merge/ready/local.md",
+              "id": "ready-local",
+              "run": "ready",
+              "action": "mark-ready"
+            }
+          }
         },
         {
           "id": "before-merge",
-          "actor": "human",
-          "requires": [
+          "executor": "human",
+          "needs": [
             "ready"
           ],
-          "produces": [
-            "merge-authorization"
+          "done": [
+            "merge-authorized"
           ]
         },
         {
           "id": "merge",
-          "actor": "human",
-          "requires": [
-            "before-merge"
+          "executor": "human",
+          "needs": [
+            "merge-authorized"
           ],
-          "produces": [
+          "done": [
             "merged"
           ],
           "handoff": {
             "label": "merge-by-agent",
             "actor": "agent"
           },
-          "method": "squash"
+          "method": "squash",
+          "merges": {
+            "into": [
+              "base",
+              "production"
+            ]
+          },
+          "prompts": {
+            "merge": ".harness/kit/prompts/steps/merge/merge/merge.md"
+          }
         },
         {
           "id": "after-merge",
-          "actor": "agent",
-          "requires": [
-            "merge"
+          "executor": "agent",
+          "needs": [
+            "merged"
           ],
-          "produces": [
-            "closed-issue",
-            "retired-workspace"
-          ]
+          "done": [
+            "issue-closed",
+            "workspace-retired"
+          ],
+          "prompts": {
+            "cleanup": ".harness/kit/prompts/steps/merge/after-merge/cleanup.md"
+          }
         }
       ]
     },
@@ -584,11 +767,18 @@
       "steps": [
         {
           "id": "cut",
-          "actor": "pipeline",
-          "produces": [
+          "executor": "script",
+          "done": [
             "release-pr"
           ],
-          "doc": ".agents/skills/ah-release/SKILL.md"
+          "doc": ".agents/skills/ah-release/SKILL.md",
+          "prompts": {
+            "cut": {
+              "prompt": ".harness/kit/prompts/steps/release-cut/cut/cut.md",
+              "id": "release-cut",
+              "done": "release-cut"
+            }
+          }
         }
       ]
     },
@@ -597,9 +787,12 @@
       "steps": [
         {
           "id": "ready",
-          "actor": "agent",
-          "produces": [
-            "ready-pr"
+          "executor": "agent",
+          "needs": [
+            "release-pr"
+          ],
+          "done": [
+            "release-ready"
           ],
           "workflow": "check",
           "readiness": [
@@ -607,19 +800,65 @@
               "id": "checks",
               "reader": "checks"
             }
-          ]
+          ],
+          "prompts": {
+            "fix": {
+              "prompt": ".harness/kit/prompts/steps/release-merge/ready/fix.md",
+              "id": "release-fix",
+              "detour": {
+                "pipeline": "release-fix",
+                "into": "base",
+                "abandon": true,
+                "resume": "restart",
+                "command": [
+                  "python3",
+                  ".harness/kit/scripts/check/check-all.py",
+                  "--tree"
+                ]
+              }
+            },
+            "wait": {
+              "prompt": ".harness/kit/prompts/session/release-wait.md",
+              "id": "release-wait"
+            },
+            "ready": {
+              "prompt": ".harness/kit/prompts/steps/release-merge/ready/ready.md",
+              "id": "release-ready",
+              "run": "ready",
+              "action": "release-ready"
+            }
+          }
         },
         {
           "id": "merge",
-          "actor": "human",
-          "requires": [
-            "ready"
+          "executor": "human",
+          "needs": [
+            "release-ready"
           ],
-          "produces": [
-            "master-push"
+          "done": [
+            "merged"
           ],
           "method": "merge",
-          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс"
+          "merges": {
+            "into": [
+              "production"
+            ],
+            "from": [
+              "base",
+              "cut"
+            ]
+          },
+          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+          "prompts": {
+            "merge": {
+              "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
+              "id": "release-merge"
+            },
+            "wait": {
+              "prompt": ".harness/kit/prompts/session/release-wait.md",
+              "id": "release-wait"
+            }
+          }
         }
       ]
     },
@@ -628,13 +867,41 @@
       "steps": [
         {
           "id": "deliver",
-          "actor": "pipeline",
-          "produces": [
-            "version-tag",
-            "release-notice"
+          "executor": "script",
+          "needs": [
+            "merged"
+          ],
+          "done": [
+            "release-delivered"
           ],
           "workflow": "release",
-          "doc": ".agents/skills/ah-release/SKILL.md"
+          "doc": ".agents/skills/ah-release/SKILL.md",
+          "prompts": {
+            "wait": {
+              "prompt": ".harness/kit/prompts/session/release-wait.md",
+              "id": "release-wait"
+            },
+            "accept": {
+              "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/accept.md",
+              "id": "release-accept",
+              "done": "release-accept"
+            },
+            "hotfix": {
+              "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/hotfix.md",
+              "id": "release-hotfix",
+              "done": "release-accept",
+              "detour": {
+                "pipeline": "release-hotfix",
+                "into": "production",
+                "resume": "none",
+                "command": [
+                  "python3",
+                  ".harness/kit/scripts/check/check-all.py",
+                  "--tree"
+                ]
+              }
+            }
+          }
         }
       ]
     },
@@ -643,23 +910,128 @@
       "steps": [
         {
           "id": "back-merge",
-          "actor": "pipeline",
-          "produces": [
-            "back-merge-pr"
+          "executor": "script",
+          "needs": [
+            "release-delivered"
           ],
+          "workflow": "release",
           "doc": ".agents/skills/ah-release/SKILL.md"
         },
         {
           "id": "merge",
-          "actor": "human",
-          "requires": [
-            "back-merge"
-          ],
-          "produces": [
-            "base-merge"
+          "executor": "human",
+          "done": [
+            "merged"
           ],
           "method": "merge",
-          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс"
+          "merges": {
+            "into": [
+              "base"
+            ],
+            "from": [
+              "production",
+              "back"
+            ]
+          },
+          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+          "prompts": {
+            "merge": {
+              "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
+              "id": "release-merge"
+            },
+            "wait": {
+              "prompt": ".harness/kit/prompts/session/release-wait.md",
+              "id": "release-wait"
+            }
+          }
+        }
+      ]
+    },
+    "release-fix": {
+      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "steps": [
+        {
+          "id": "checks",
+          "executor": "agent",
+          "done": [
+            "fix-green"
+          ],
+          "doc": ".agents/skills/ah-release/SKILL.md",
+          "prompts": {
+            "fix": {
+              "prompt": ".harness/kit/prompts/steps/release-fix/checks/fix.md",
+              "id": "release-fix-checks"
+            }
+          }
+        },
+        {
+          "id": "review",
+          "executor": "agent",
+          "needs": [
+            "fix-green"
+          ],
+          "done": [
+            "fix-ready-status"
+          ],
+          "doc": ".agents/skills/ah-release/SKILL.md",
+          "prompts": {
+            "review": {
+              "prompt": ".harness/kit/prompts/steps/release-fix/review/review.md",
+              "id": "release-fix-review",
+              "run": "review",
+              "action": "fix-review"
+            },
+            "wait": {
+              "prompt": ".harness/kit/prompts/session/release-wait.md",
+              "id": "release-wait"
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "executor": "human",
+          "needs": [
+            "fix-ready-status"
+          ],
+          "done": [
+            "merged"
+          ],
+          "method": "squash",
+          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+          "prompts": {
+            "merge": {
+              "prompt": ".harness/kit/prompts/steps/release-fix/merge/merge.md",
+              "id": "release-merge-fix"
+            },
+            "wait": {
+              "prompt": ".harness/kit/prompts/session/release-wait.md",
+              "id": "release-wait"
+            }
+          }
+        }
+      ]
+    },
+    "release-close": {
+      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "steps": [
+        {
+          "id": "close",
+          "executor": "agent",
+          "needs": [
+            "merged"
+          ],
+          "done": [
+            "release-closed"
+          ],
+          "doc": ".agents/skills/ah-release/SKILL.md",
+          "prompts": {
+            "close": {
+              "prompt": ".harness/kit/prompts/steps/release-close/close/close.md",
+              "id": "release-close",
+              "run": "close",
+              "action": "release-close"
+            }
+          }
         }
       ]
     }

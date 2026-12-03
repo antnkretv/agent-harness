@@ -25,7 +25,8 @@
         "gate": {"$ref": "#/$defs/path"},
         "command": {"$ref": "#/$defs/argv"},
         "inputs": {"$ref": "#/$defs/paths"},
-        "copies": {"$ref": "#/$defs/paths"}
+        "copies": {"$ref": "#/$defs/paths"},
+        "base": {"const": true}
       }
     },
     "runner": {
@@ -53,14 +54,16 @@
     "step": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "actor"],
+      "required": ["id", "executor"],
       "properties": {
         "id": {"$ref": "#/$defs/id"},
-        "actor": {"enum": ["agent", "command", "pipeline", "human"]},
-        "requires": {"$ref": "#/$defs/ids"},
-        "produces": {"$ref": "#/$defs/ids"},
+        "executor": {"enum": ["agent", "script", "human"]},
+        "needs": {"$ref": "#/$defs/ids"},
+        "done": {"$ref": "#/$defs/ids"},
         "gates": {"$ref": "#/$defs/ids"},
         "command": {"$ref": "#/$defs/argv"},
+        "base": {"const": true},
+        "since": {"const": true},
         "workflow": {"enum": ["check", "review", "release"]},
         "readiness": {"type": "array", "items": {"$ref": "#/$defs/readiness"}, "minItems": 1, "uniqueKeys": "id"},
         "handoff": {
@@ -71,7 +74,6 @@
         },
         "method": {"enum": ["squash", "merge", "rebase"]},
         "scope": {"enum": ["round"]},
-        "session": {"const": true},
         "transitions": {
           "type": "object",
           "additionalProperties": false,
@@ -84,7 +86,20 @@
             }
           }
         },
-        "doc": {"$ref": "#/$defs/path"}
+        "doc": {"$ref": "#/$defs/path"},
+        "prompts": {
+          "type": "object",
+          "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+          "additionalProperties": {"$ref": "#/$defs/variant"}
+        },
+        "interactive": {"const": true},
+        "guard": {"const": true},
+        "merges": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["into"],
+          "properties": {"into": {"$ref": "#/$defs/roles"}, "from": {"$ref": "#/$defs/roles"}}
+        }
       }
     },
     "process": {
@@ -109,21 +124,66 @@
         "job": {"$ref": "#/$defs/id"},
         "threads": {"const": true},
         "context": {"const": true},
-        "prose": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {"except": {"$ref": "#/$defs/paths"}}
-        },
+        "prose": {"type": "object", "additionalProperties": false, "properties": {"except": {"$ref": "#/$defs/paths"}}},
         "doc": {"$ref": "#/$defs/path"},
         "prompt": {"$ref": "#/$defs/path"},
         "runner": {"$ref": "#/$defs/id"}
       }
     },
-    "chars": {"type": "integer", "minimum": 200}
+    "chars": {"type": "integer", "minimum": 200},
+    "detour": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pipeline", "into", "resume", "command"],
+      "properties": {
+        "pipeline": {"$ref": "#/$defs/id"},
+        "into": {"enum": ["base", "production"]},
+        "abandon": {"const": true},
+        "resume": {"enum": ["restart", "none"]},
+        "command": {"$ref": "#/$defs/argv"}
+      }
+    },
+    "variant": {
+      "anyOf": [
+        {"$ref": "#/$defs/path"},
+        {"$ref": "#/$defs/paths"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["prompt"],
+          "properties": {
+            "prompt": {"$ref": "#/$defs/path"},
+            "id": {"$ref": "#/$defs/id"},
+            "run": {"$ref": "#/$defs/id"},
+            "action": {"$ref": "#/$defs/id"},
+            "done": {"$ref": "#/$defs/id"},
+            "detour": {"$ref": "#/$defs/detour"}
+          }
+        }
+      ]
+    },
+    "roles": {
+      "type": "array",
+      "items": {"enum": ["base", "production", "cut", "back"]},
+      "minItems": 1,
+      "uniqueItems": true
+    }
   },
   "type": "object",
   "additionalProperties": false,
-  "required": ["rules", "runner", "auditRunner", "runners", "pipelines", "processes", "review", "tokens", "policies"],
+  "required": [
+    "rules",
+    "runner",
+    "auditRunner",
+    "runners",
+    "entries",
+    "session",
+    "pipelines",
+    "processes",
+    "review",
+    "tokens",
+    "policies"
+  ],
   "properties": {
     "rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}, "minItems": 1, "uniqueKeys": "id"},
     "runner": {"$ref": "#/$defs/id"},
@@ -133,14 +193,50 @@
       "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
       "additionalProperties": {"$ref": "#/$defs/runner"}
     },
-    "pipelines": {
+    "entries": {
+      "type": "object",
+      "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pipeline", "workspace"],
+        "properties": {
+          "pipeline": {"$ref": "#/$defs/id"},
+          "workspace": {"enum": ["task", "main"]},
+          "flags": {
+            "type": "object",
+            "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+            "additionalProperties": {"$ref": "#/$defs/text"}
+          },
+          "until": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "[a-z][a-z0-9-]*(\\.[0-9]+)?(/[a-z][a-z0-9-]*)?"},
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "delegate": {"$ref": "#/$defs/path"},
+          "module": {"type": "string", "pattern": "[a-z][a-z0-9-]*(/[a-z0-9-]+)?"}
+        }
+      }
+    },
+    "session": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["change", "release"],
+      "required": ["ack", "command", "handoff", "watch", "report", "delegate", "wrongCopy"],
       "properties": {
-        "change": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 1},
-        "release": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 1}
+        "ack": {"$ref": "#/$defs/variant"},
+        "command": {"$ref": "#/$defs/variant"},
+        "handoff": {"$ref": "#/$defs/variant"},
+        "watch": {"$ref": "#/$defs/variant"},
+        "report": {"$ref": "#/$defs/variant"},
+        "delegate": {"$ref": "#/$defs/variant"},
+        "wrongCopy": {"$ref": "#/$defs/variant"}
       }
+    },
+    "pipelines": {
+      "type": "object",
+      "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+      "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 1}
     },
     "processes": {
       "type": "object",
@@ -193,7 +289,12 @@
           "additionalProperties": false,
           "required": ["suffixes"],
           "properties": {
-            "suffixes": {"type": "array", "items": {"type": "string", "pattern": "\\.[a-z0-9]+"}, "minItems": 1, "uniqueItems": true},
+            "suffixes": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "\\.[a-z0-9]+"},
+              "minItems": 1,
+              "uniqueItems": true
+            },
             "also": {"$ref": "#/$defs/paths"},
             "except": {"$ref": "#/$defs/paths"},
             "machineTextExcept": {"$ref": "#/$defs/paths"}
@@ -260,10 +361,32 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": ["commit"],
-                "properties": {"commit": {"enum": ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert"]}}
+                "properties": {
+                  "commit": {
+                    "enum": [
+                      "feat",
+                      "fix",
+                      "docs",
+                      "refactor",
+                      "arch",
+                      "perf",
+                      "test",
+                      "build",
+                      "ci",
+                      "chore",
+                      "style",
+                      "revert"
+                    ]
+                  }
+                }
               }
             },
-            "priorities": {"type": "array", "items": {"type": "string", "pattern": "[A-Za-z][A-Za-z0-9-]*"}, "minItems": 1, "uniqueItems": true}
+            "priorities": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "[A-Za-z][A-Za-z0-9-]*"},
+              "minItems": 1,
+              "uniqueItems": true
+            }
           }
         },
         "findings": {
@@ -272,7 +395,12 @@
           "required": ["doc", "defer"],
           "properties": {
             "doc": {"$ref": "#/$defs/path"},
-            "defer": {"type": "array", "items": {"type": "string", "pattern": "[^A-ZА-ЯЁ]*\\S"}, "minItems": 1, "uniqueItems": true}
+            "defer": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "[^A-ZА-ЯЁ]*\\S"},
+              "minItems": 1,
+              "uniqueItems": true
+            }
           }
         },
         "size": {

@@ -14,7 +14,10 @@ from kit_paths import visible_path
 from manifest import CATALOG, METHODOLOGY, harness_file, module_paths, project as manifest_project, project_values, rule_records
 from message_format import load as load_messages
 from pipeline_facts import registry
-from pipeline_state import MERGE_FACTS, Blocked, stage_list
+import pipeline_engine as engine
+import pipeline_facts
+from pipeline_state import Blocked
+import text_templates
 from agent_provider import KINDS
 from process_config import PHRASES, RUNNER_KINDS, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
 from text_templates import fill
@@ -122,12 +125,15 @@ def check_calls(path: str, where: str, problems: list[str]) -> None:
 
 
 def check_paths(problems: list[str]) -> None:
+    declared = load_methodology() or {}
+    places = reachable(declared)[0] if declared else {}
+    tasks = {process for pipeline, place in places.items() if place == "task" for process in declared["pipelines"][pipeline]}
     for name, process in processes().items():
         where = msg("pipeline_where_pipeline", name)
         check_target(process["doc"], where, problems)
         for step in process["steps"]:
             step_where = msg("pipeline_where_step", where, step["id"])
-            if step["actor"] == "agent" and not re.fullmatch(STEP_PROMPT, step["doc"]):
+            if name in tasks and step["executor"] == "agent" and not re.fullmatch(STEP_PROMPT, step["doc"]):
                 problems.append(platform_messages.msg("pipeline_agent_section", step_where))
             check_target(step["doc"], step_where, problems)
             for item in step.get("readiness", []):
@@ -502,7 +508,7 @@ def check_tool_copies(problems: list[str]) -> None:
                 problems.append(msg("pipeline_workflow_label_literal", relative, text.count("\n", 0, found.start()) + 1,
                                     found.group(1), ", ".join(sorted(allowed)) or "-"))
     method = next((step["method"] for process in processes().values() for step in process["steps"]
-                   if "merged" in step.get("produces", []) and step.get("method")), "")
+                   if "merged" in step.get("done", []) and step.get("method")), "")
     path = os.path.join(ROOT, ".codex", "config.toml")
     if method and os.path.exists(path):
         with open(path, encoding="utf-8") as handle:
@@ -558,39 +564,21 @@ def check_references(methodology: dict, problems: list[str]) -> None:
         if name not in known:
             problems.append(msg("pipeline_contract_runner", where, "runner", name))
     rules = {rule["id"]: rule for rule in methodology["rules"]}
-    facts = registry()
-    produced = set()
     for name, process in declared.items():
-        where = f"processes.{name}"
-        check_dependencies(process["steps"], where, problems)
         for step in process["steps"]:
-            stage = f"{where}.{step['id']}"
+            stage = f"processes.{name}.{step['id']}"
             for gate in step.get("gates", []):
                 if not rules.get(gate, {}).get("gate"):
                     problems.append(msg("pipeline_step_gate", stage, gate))
-            for fact in step.get("produces", []):
-                produced.add(fact)
-                if fact not in facts:
-                    problems.append(msg("pipeline_fact_unknown", stage, fact))
-            if MERGE_FACTS & set(step.get("produces", [])) and step["actor"] == "human" and "method" not in step:
+            if any(fact.monotonic for fact in facts_of(step)) and step["executor"] == "human" and "method" not in step:
                 problems.append(platform_messages.msg("pipeline_step_method", stage + ".method", "-", "squash, merge, rebase"))
-            if step["actor"] == "command" and "command" not in step:
-                problems.append(msg("pipeline_contract_field", f"{stage}.command"))
-            if step.get("handoff", {}).get("actor") == step["actor"]:
+            if step.get("handoff", {}).get("actor") == step["executor"]:
                 problems.append(msg("pipeline_handoff_same_actor", msg("pipeline_where_handoff_step", step["id"]),
-                                    repr(step["actor"])))
-    problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced)]
-    for pipeline, names in methodology["pipelines"].items():
-        try:
-            stages = stage_list(names, {name: {**process, "steps": process["steps"]} for name, process in declared.items()})
-        except Blocked as error:
-            problems.append(f"pipelines.{pipeline}: {error}")
-            continue
-        keys = {stage["id"] for stage in stages}
-        for stage in stages:
-            for state, transition in stage["transitions"].items():
-                if transition["target"] not in keys:
-                    problems.append(msg("pipeline_contract_transition", f"pipelines.{pipeline}.{stage['id']}", state))
+                                    repr(step["executor"])))
+            for flag in ("base", "since"):
+                if step.get(flag) and not step.get("command"):
+                    problems.append(msg("pipeline_contract_field", f"{stage}.command"))
+    check_processes(methodology, problems)
     ids = [entry["id"] for entry in methodology["review"]["passes"]]
     if set(methodology["tokens"]["passMarkers"]) != set(ids):
         problems.append(msg("pipeline_pass_markers", ", ".join(sorted(methodology["tokens"]["passMarkers"])), ", ".join(ids)))
@@ -598,6 +586,144 @@ def check_references(methodology: dict, problems: list[str]) -> None:
     if words[0] == words[1]:
         problems.append(msg("pipeline_verdict_words", repr(words)))
     check_titles(methodology, problems)
+
+
+def facts_of(step: dict) -> list:
+    known = registry()
+    return [known[name] for name in step.get("done", []) if name in known]
+
+
+def variant_of(value) -> dict:
+    if isinstance(value, str):
+        return {"prompt": [value]}
+    if isinstance(value, list):
+        return {"prompt": list(value)}
+    return {**value, "prompt": [value["prompt"]]}
+
+
+def reachable(methodology: dict) -> tuple[dict[str, str], list[str]]:
+    pipelines, processes_found = methodology["pipelines"], methodology["processes"]
+    places: dict[str, str] = {}
+    broken: list[str] = []
+    pending = [(entry["pipeline"], entry["workspace"], f"entries.{name}") for name, entry in methodology["entries"].items()]
+    while pending:
+        pipeline, place, where = pending.pop(0)
+        if pipeline not in pipelines:
+            broken.append(msg("pipeline_unknown", where, pipeline))
+            continue
+        if pipeline in places:
+            continue
+        places[pipeline] = place
+        for process in pipelines[pipeline]:
+            for step in processes_found.get(process, {}).get("steps", []):
+                for label, value in step.get("prompts", {}).items():
+                    detour = variant_of(value).get("detour")
+                    if detour:
+                        pending.append((detour["pipeline"], place, f"processes.{process}.{step['id']}.prompts.{label}"))
+    return places, broken
+
+
+def check_processes(methodology: dict, problems: list[str]) -> None:
+    import pipeline_next
+
+    declared = methodology["processes"]
+    places, broken = reachable(methodology)
+    problems += broken
+    problems += [msg("pipeline_unreachable", "pipelines." + name) for name in methodology["pipelines"] if name not in places]
+    used = {process for name in places for process in methodology["pipelines"][name]}
+    problems += [msg("pipeline_unreachable", "processes." + name) for name in declared if name not in used]
+    facts = registry()
+    actions = pipeline_facts.actions()
+    produced: set[str] = set()
+    session = {name: variant_of(value) for name, value in methodology["session"].items()}
+    referenced = {path for spec in session.values() for path in spec["prompt"]}
+    for pipeline, place in places.items():
+        try:
+            stages = engine.stage_list(methodology["pipelines"][pipeline], declared)
+        except Blocked as error:
+            problems.append(f"pipelines.{pipeline}: {error}")
+            continue
+        kind = pipeline_next.SESSIONS[place]
+        keys = {stage["id"] for stage in stages}
+        for stage in stages:
+            for state, transition in stage["transitions"].items():
+                if transition["target"] not in keys:
+                    problems.append(msg("pipeline_contract_transition", f"pipelines.{pipeline}.{stage['id']}", state))
+        steps = [step for stage in stages for step in stage["definition"]["steps"]]
+        have: set[str] = set()
+        for stage in stages:
+            for step in stage["definition"]["steps"]:
+                where = f"pipelines.{pipeline}: processes.{stage['process']}.{step['id']}"
+                for need in step.get("needs", []):
+                    if need not in have:
+                        problems.append(msg("pipeline_need_unreached", where, need))
+                for fact in step.get("done", []):
+                    produced.add(fact)
+                    if fact not in facts:
+                        problems.append(msg("pipeline_fact_unknown", where, fact))
+                have.update(step.get("done", []))
+                checked = [facts[name] for name in step.get("done", []) if name in facts and facts[name].check]
+                offered: dict[str, tuple[str, ...]] = {}
+                for fact in checked:
+                    offered.update(fact.variants)
+                if not checked or any(fact.delegates for fact in checked):
+                    offered.update(kind.executor_variants(step, steps))
+                prompts = step.get("prompts", {})
+                for label in sorted(set(prompts) - set(offered)):
+                    problems.append(msg("pipeline_variant_unused", where, label))
+                for label, values in offered.items():
+                    if label not in prompts and label not in session:
+                        problems.append(msg("pipeline_variant_prompt", where, label))
+                        continue
+                    spec = variant_of(prompts[label]) if label in prompts else session[label]
+                    referenced.update(spec["prompt"])
+                    check_variant(spec, set(kind.VALUES) | set(values), f"{where}.prompts.{label}", actions, problems)
+    problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced)]
+    for name, values in (("report", ("SessionId", "GateCommand", "PipelineState")),
+                         ("delegate", ("SessionId", "GateCommand", "DelegateDoc")), ("wrongCopy", ("WorkTree",))):
+        check_variant(session[name], set(values), f"session.{name}", actions, problems)
+    check_entries(methodology, problems)
+    check_prompt_files(referenced, problems)
+
+
+def check_variant(spec: dict, values: set[str], where: str, actions: dict, problems: list[str]) -> None:
+    for path in spec["prompt"]:
+        try:
+            with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+                text = handle.read()
+        except OSError:
+            problems.append(msg("pipeline_path_missing", where, path))
+            continue
+        for name in sorted(set(text_templates.names(text)) - values):
+            problems.append(msg("pipeline_variant_value", where, path, name))
+    action = spec.get("action") or spec.get("run")
+    if action and action not in actions:
+        problems.append(msg("pipeline_variant_action", where, action))
+
+
+def check_entries(methodology: dict, problems: list[str]) -> None:
+    for name, entry in methodology["entries"].items():
+        pipeline = methodology["pipelines"].get(entry["pipeline"])
+        if pipeline is None:
+            continue
+        stages = engine.stage_list(pipeline, methodology["processes"])
+        stops = {stage["id"] for stage in stages}
+        stops.update(f"{stage['id']}/{step['id']}" for stage in stages for step in stage["definition"]["steps"])
+        stops.update(step["id"] for stage in stages for step in stage["definition"]["steps"])
+        for stop in entry.get("until", []):
+            if stop not in stops:
+                problems.append(msg("pipeline_entry_stop", f"entries.{name}.until", stop))
+        if entry.get("delegate"):
+            check_target(entry["delegate"], f"entries.{name}.delegate", problems)
+
+
+def check_prompt_files(referenced: set[str], problems: list[str]) -> None:
+    folder = os.path.join(ROOT, text_templates.PROMPTS)
+    found = sorted(glob.glob(os.path.join(folder, "session", "*.md")) + glob.glob(os.path.join(folder, "steps", "*", "*", "*.md")))
+    named = {os.path.normpath(os.path.join(ROOT, path)) for path in referenced}
+    for path in found:
+        if os.path.normpath(path) not in named:
+            problems.append(msg("prompt_uncalled", os.path.relpath(path, ROOT).replace(os.sep, "/")))
 
 
 def titled(methodology: dict) -> list[str]:
@@ -619,28 +745,6 @@ def check_titles(methodology: dict, problems: list[str]) -> None:
     kit = load_messages(platform_messages.REGISTRY)
     problems += [msg("pipeline_title_unused", key, platform_messages.REGISTRY)
                  for key in sorted(kit) if key.startswith("title_") and key not in wanted]
-
-
-def check_dependencies(steps: list[dict], where: str, problems: list[str]) -> None:
-    known = {step["id"] for step in steps}
-    edges = {step["id"]: step.get("requires", []) for step in steps}
-    visited: set[str] = set()
-
-    def walk(name: str, trail: tuple[str, ...]) -> None:
-        if name in trail:
-            problems.append(msg("pipeline_graph_cycle", where, " => ".join((*trail, name))))
-            return
-        if name in visited:
-            return
-        visited.add(name)
-        for need in edges.get(name, []):
-            if need not in known:
-                problems.append(msg("pipeline_graph_dangling", where, name, need))
-            else:
-                walk(need, (*trail, name))
-
-    for name in edges:
-        walk(name, ())
 
 
 def workflow_jobs(text: str) -> dict[str, str]:

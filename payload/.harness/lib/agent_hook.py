@@ -14,7 +14,7 @@ DISPATCH_FILE = SIBLING if SIBLING.is_file() else Path(project_root()) / ".harne
 DISPATCH_SPEC = importlib.util.spec_from_file_location("harness_dispatch", DISPATCH_FILE)
 DISPATCH = importlib.util.module_from_spec(DISPATCH_SPEC)
 DISPATCH_SPEC.loader.exec_module(DISPATCH)
-RELEASE_SKILL, PIPELINE_RUN, EDITS = DISPATCH.RELEASE_SKILL, DISPATCH.PIPELINE_RUN, DISPATCH.EDITS
+PIPELINE_RUN, EDITS = DISPATCH.PIPELINE_RUN, DISPATCH.EDITS
 harness_root, sessions_dir, session_file = DISPATCH.harness_root, DISPATCH.sessions_dir, DISPATCH.session_file
 skill_call, tool = DISPATCH.skill_call, DISPATCH.tool
 

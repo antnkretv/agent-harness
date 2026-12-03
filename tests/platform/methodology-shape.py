@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Отрицательные пробы схемы методологии: гейт check-pipeline отказывает на каждом классе нарушения формы.
+"""Отрицательные пробы методологии: гейт check-pipeline отказывает на каждом классе нарушения формы и смысла.
 
 Каждая проба меняет одно место копии `.harness/kit/methodology.json` и зовет проверку контракта гейта
-(`process_validation.check_contract`), которую check-pipeline.py запускает первой. Отказ должен назвать место.
+(`process_validation.check_contract`), которую check-pipeline.py запускает первой: форму по схеме, затем смысл
+процессов - граф композиций, входные факты, реестр фактов, варианты шагов и их промпты, объезды и входы. Отказ
+должен назвать место.
 
     python3 .harness/tests/methodology-shape.py
 """
@@ -46,8 +48,8 @@ def wrong_type(data: dict) -> str:
 
 
 def missing_required(data: dict) -> str:
-    del data["processes"]["develop"]["steps"][0]["actor"]
-    return "processes.develop.steps[0].actor"
+    del data["processes"]["develop"]["steps"][0]["executor"]
+    return "processes.develop.steps[0].executor"
 
 
 def bad_reference(data: dict) -> str:
@@ -56,12 +58,78 @@ def bad_reference(data: dict) -> str:
 
 
 def unknown_fact(data: dict) -> str:
-    data["processes"]["develop"]["steps"][0]["produces"].append("no-such-fact")
+    data["processes"]["develop"]["steps"][0]["done"].append("no-such-fact")
     return "no-such-fact"
 
 
+def step(data: dict, process: str, name: str) -> dict:
+    return next(item for item in data["processes"][process]["steps"] if item["id"] == name)
+
+
+def need_unreached(data: dict) -> str:
+    step(data, "develop", "claim")["needs"] = ["committed"]
+    return "processes.develop.claim"
+
+
+def dead_fact(data: dict) -> str:
+    step(data, "merge", "after-merge")["done"] = ["workspace-retired"]
+    return "issue-closed"
+
+
+def variant_without_prompt(data: dict) -> str:
+    del step(data, "develop", "sync-base")["prompts"]["merge"]
+    return "processes.develop.sync-base"
+
+
+def variant_unused(data: dict) -> str:
+    step(data, "develop", "sync-base")["prompts"]["extra"] = step(data, "develop", "sync-base")["prompts"]["merge"]
+    return "prompts.extra"
+
+
+def value_uncovered(data: dict) -> str:
+    step(data, "develop", "claim")["prompts"]["claim"] = step(data, "merge", "after-merge")["prompts"]["cleanup"]
+    return "ChangeNumber"
+
+
+def unknown_action(data: dict) -> str:
+    step(data, "merge", "ready")["prompts"]["local"]["action"] = "no-such-action"
+    return "no-such-action"
+
+
+def transition_target(data: dict) -> str:
+    step(data, "review", "review")["transitions"]["changes"]["target"] = "no-such-stage"
+    return "pipelines.change.review"
+
+
+def detour_unknown(data: dict) -> str:
+    step(data, "release-merge", "ready")["prompts"]["fix"]["detour"]["pipeline"] = "no-such-pipeline"
+    return "no-such-pipeline"
+
+
+def pipeline_unreachable(data: dict) -> str:
+    data["pipelines"]["orphan"] = ["review"]
+    return "pipelines.orphan"
+
+
+def entry_stop(data: dict) -> str:
+    data["entries"]["ah-issue-dev"]["until"] = ["no-such-stop"]
+    return "no-such-stop"
+
+
+def prompt_unreferenced(data: dict) -> str:
+    del step(data, "develop", "claim")["prompts"]["claim"]
+    step(data, "develop", "claim")["prompts"]["claim"] = data["session"]["watch"]
+    return "prompts/steps/develop/claim/claim.md"
+
+
 PROBES = {"неизвестный ключ": unknown_key, "неверный тип": wrong_type, "пропуск обязательного": missing_required,
-          "гейт не называет правило": bad_reference, "факт вне реестра": unknown_fact}
+          "гейт не называет правило": bad_reference, "факт вне реестра": unknown_fact,
+          "входной факт раньше не производится": need_unreached, "мертвый факт реестра": dead_fact,
+          "вариант без промпта": variant_without_prompt, "лишний вариант": variant_unused,
+          "значение промпта не дает вариант": value_uncovered, "действие вне реестра": unknown_action,
+          "переход в пустоту": transition_target, "объезд в неизвестный конвейер": detour_unknown,
+          "конвейер вне входов": pipeline_unreachable, "остановка входа вне конвейера": entry_stop,
+          "промпт без ссылки": prompt_unreferenced}
 
 
 def contract(data: dict) -> list[str]:

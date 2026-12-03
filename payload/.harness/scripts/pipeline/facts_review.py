@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+from functools import cache
+import hashlib
+import sys
+
+import change_cost
 from ci_common import check_context, ci_checked, forge, head_checks, moment, msg
-from pipeline_facts import checks, observes
-from pipeline_next import Step, unreviewed
-from pipeline_state import MERGE_FACTS, Blocked
+from facts_change import draft_values
+from pipeline_facts import EXECUTOR, Outcome, act, action, checks, end, judges, observes, prepares, settles, wait
+from pipeline_state import Blocked, Pending
+from process_config import fallback
 import review_policy
 import text_templates
 
@@ -70,24 +76,227 @@ def pending_passes(pull, current: dict, events: list[tuple[str, str, str]]) -> l
             and not (entry["id"] in missing and review_policy.prose_only(entry, files))]
 
 
-@checks("ready-pr")
-def ready(context, step: dict):
+def local_reason(last: dict, wait: int) -> tuple[str, str]:
+    key = last.get("reason") or "timeout"
+    return key, last.get("error") or (msg("gate_local_timeout", wait) if key == "timeout"
+                                      else text_templates.choice("LocalReason", key))
+
+
+def carried(head: str, current: dict) -> bool:
+    import review_verdict
+    states = forge.commit_results(head)
+    return all(getattr(states.get(review_verdict.context(name)), "state", "") == "success" for name in current)
+
+
+def carry(context) -> Outcome:
+    state, head, current = context.state, context.head, context.current
+    answered = max((moment(item["at"]) for item in current.values() if item["sha"] == head), default=0)
+    rounds = [item for item in state["rounds"] if item["head"] == head and moment(item["at"]) > answered]
+    wait_minutes = fallback("waitMinutes")
+    last = rounds[-1] if rounds else {}
+    values = {"WaitMinutes": wait_minutes}
+    if last.get("mode") == "remote" and next_module().time.time() - moment(last["at"]) < wait_minutes * 60:
+        return wait("wait", values)
+    if not rounds or last["mode"] == "remote" and len(rounds) <= fallback("retries"):
+        return act("carry", values)
+    return end("blocked", msg("gate_carry_failed", local_reason(last, wait_minutes)[1]))
+
+
+def round_outcome(context) -> Outcome | None:
+    import review_evidence
+    engine = next_module()
+    state, pull, head, current, pending = context.state, context.pull, context.head, context.current, context.pending
+
+    @cache
+    def task() -> str:
+        return review_evidence.task_context(pull.number)
+
+    def fresh(verdict: dict) -> bool:
+        known = verdict.get("task")
+        return verdict["sha"] == head and (not known or known == hashlib.sha256(task().encode()).hexdigest())
+
+    if not pending:
+        if not current or any(item["source"] != "remote" for item in current.values()) or carried(head, current):
+            return None
+        return carry(context)
+    fixes = [entry["id"] for entry in pending
+             if current.get(entry["id"], {}).get("state") == "changes" and fresh(current[entry["id"]])]
+    limit = engine.round_limit(state)
+    if limit is not None and len(context.returned) >= limit and (fixes or head not in context.returned):
+        return end("blocked", msg("gate_round_limit", len(context.returned), limit))
+    if fixes:
+        return act("fix", {"ReviewPasses": ", ".join(fixes), "ChangeLink": pull.url})
+    values = {"ReviewPasses": ", ".join(entry["id"] for entry in pending)}
+    answered = max((moment(current[entry["id"]]["at"]) for entry in pending
+                    if current.get(entry["id"], {}).get("sha") == head), default=0)
+    rounds = [item for item in state["rounds"] if item["head"] == head and moment(item["at"]) > answered]
+    if not rounds:
+        return act("request", values)
+    last = rounds[-1]
+    wait_minutes = fallback("waitMinutes")
+    values.update(WaitMinutes=wait_minutes, RoundReason=msg("gate_local_timeout", wait_minutes))
+    if last["mode"] == "remote" and engine.time.time() - moment(last["at"]) < wait_minutes * 60:
+        return wait("wait", values)
+    if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries"):
+        return act("retry", values)
+    path = engine.state_file(context.root, state["session"]).with_suffix(f".{head[:9]}.context.md")
+    path.write_text(task(), encoding="utf-8")
+    key, why = local_reason(last, wait_minutes)
+    agent = engine.agent_kind(state["agent"])
+    return act("local", {**values, "RoundReason": why.splitlines()[0][:160], "WorkTree": context.data["path"],
+                         "ChangeNumber": pull.number, "LocalReasonKey": key, "LocalContext": path,
+                         "PassFlags": " ".join("--pass " + entry["id"] for entry in pending),
+                         "SessionAgent": agent, "ReviewModel": engine.local_model(agent)})
+
+
+def next_module():
+    import pipeline_next
+
+    return pipeline_next
+
+
+@checks("reviewed", variants={
+    "request": ("ReviewPasses",), "retry": ("ReviewPasses", "WaitMinutes", "RoundReason"), "carry": ("WaitMinutes",),
+    "wait": ("WaitMinutes",), "fix": ("ReviewPasses", "ChangeLink"),
+    "local": ("ReviewPasses", "WaitMinutes", "RoundReason", "WorkTree", "ChangeNumber", "LocalReasonKey", "LocalContext",
+              "PassFlags", "SessionAgent", "ReviewModel")})
+def reviewed(context, stage: dict, step: dict):
+    found = None if next_module().unreviewed(context.state) else round_outcome(context)
+    if found is None and context.state.get("costed") != context.head:
+        context.cost("costed", context.head, lambda: change_cost.publish(context.pull.number, context.state))
+    return found
+
+
+@prepares("reviewed")
+def round_result(context) -> None:
+    if next_module().unreviewed(context.state):
+        return
+    try:
+        done = list(context.current.values()) if context.pull and context.pull.state == "open" else []
+        head = max(done, key=lambda item: moment(item["at"]))["sha"] if done else ""
+        verdict = "changes" if any(item["sha"] == head and item["state"] == "changes" for item in done) \
+            else "" if not done or context.pending else "approve"
+    except forge.ForgeError as error:
+        print(msg("gate_cost_unwritten", error), file=sys.stderr)
+        return
+    if verdict and context.state.get("resulted") != [head, verdict]:
+        context.cost("resulted", [head, verdict],
+                     lambda: change_cost.round_result(context.pull.number, context.state, head, verdict))
+
+
+@judges("reviewed")
+def judged(pipeline, request: bool = False) -> str:
+    import review_evidence
+    import review_verdict
+
+    if pipeline.args.command != 'check-ready':
+        pipeline.require_clean()
+    change = pipeline.change()
+    if pipeline.args.command != 'check-ready' and change.head_sha != pipeline.runtime.git('rev-parse', 'HEAD'):
+        raise Blocked(msg('runtime_the_checkout_differs_from_the_pr_head'))
+    files = forge.change_files(change.number)
+    if files is None:
+        raise Blocked(msg('runtime_changed_files_are_unavailable'))
+    login = pipeline.args.reviewer or (forge.login() if forge.in_ci() else '')
+    if not login:
+        raise Blocked(msg('runtime_review_verification_requires_reviewer_with_the_protected_publishe'))
+    task = review_evidence.task_hash(change.number)
+    policy = review_evidence.policy_hash(change.base_sha)
+    marks = []
+    for item in reversed(forge.reviews(change.number)):
+        mark = review_evidence.review_mark(change.number, item, review_policy.headline(item.body), item.body) if item.author == login else None
+        if mark:
+            marks.append(mark)
+    marks.reverse()
+    routes = review_policy.route(marks, list(files), change.head_sha, change.base_sha, policy, task,
+                                 change.fetch_ref, change.base)
+    if not routes:
+        raise Blocked(msg('runtime_no_mandatory_review_passes_configured'))
+    states = forge.commit_results(change.head_sha)
+    missing = [route for route in routes if route.outcome not in ('approved', 'not-applicable')]
+    if not missing:
+        snapshot = {'head': change.head_sha, 'base': change.base_sha, 'policy': policy, 'task': task}
+        settled = True
+        for route in routes:
+            check = states.get(review_verdict.context(route.name))
+            if not check or check.state == 'pending':
+                settled = False
+            elif check.state != 'success' or getattr(check, 'author', '') != login or (not review_evidence.trusted_status(change.number, check, snapshot, route.name, marks)):
+                raise Blocked(msg('runtime_missing_successful_trusted_review_check') + route.name)
+        if settled:
+            return 'approved'
+    else:
+        current_marks = [mark for mark in marks if mark.sha == change.head_sha and mark.base == change.base_sha and (mark.policy == policy) and (mark.task == task)]
+        if any((review_policy.counts(current_marks, review_policy.marker(entry), change.head_sha, change.base_sha, policy, task)[1] == review_policy.BLOCK for entry in review_policy.passes())):
+            return 'changes'
+        if any((route.outcome == 'budget-exhausted' for route in missing)):
+            raise Blocked(msg('runtime_review_budget_exhausted_without_a_current_approval'))
+    waiting = {'head': change.head_sha, 'base': change.base_sha, 'policy': policy, 'task': task}
+    if request and pipeline.state.get('review-request') != waiting:
+        forge.request_review(change.number)
+        pipeline.state['review-request'] = waiting
+        pipeline.save()
+    raise Pending(msg('runtime_mandatory_review_results_are_pending_resume_after_the_trusted_rev'))
+
+
+@action("review-round", owned=False)
+def request_round(context, step, args, head: str = ""):
+    pull = context.pull
+    if pull is None:
+        draft = next(((stage, item) for stage, item in context.steps if "draft-open" in item.get("done", [])))
+        raise RuntimeError(context.answer(*draft, act("draft", draft_values(context))).text)
+    ordered = context.state.get("entry", {}).get("review") == "local" and context.pending
+    local = args.local or ("direct" if ordered else "")
+    if local:
+        text_templates.choice("LocalReason", local)
+    entry = {"head": head, "at": next_module().now(), "mode": "local", "reason": local}
+    if not local:
+        try:
+            forge.request_review(pull.number)
+            entry.update(mode="remote", reason="")
+        except forge.ForgeUnsettled as error:
+            entry.update(mode="remote", reason="unavailable", error=str(error))
+        except (forge.ForgeError, RuntimeError, OSError) as error:
+            entry.update(reason="unavailable", error=str(error))
+    return lambda fresh: fresh["rounds"].append(entry)
+
+
+@checks("ci-green", variants=dict.fromkeys(("fix", "wait", "missing"), (
+    "ChangeNumber", "CheckName", "CheckUrl", "FixLines", "FixDoc")), delegates=True)
+def verified(context, stage: dict, step: dict):
+    if not ci_checked():
+        return EXECUTOR
+    check = head_checks(context.head).get(check_context())
+    state = getattr(check, "state", "")
+    if state == "success" and getattr(check, "kind", "") == "job":
+        return EXECUTOR
+    import post_approval
+
+    policy = post_approval.policy()
+    values = {"ChangeNumber": context.pull.number, "CheckName": check_context(), "CheckUrl": getattr(check, "url", ""),
+              "FixLines": policy["lines"], "FixDoc": policy["doc"]}
+    if state == "pending":
+        return wait("wait", values)
+    if state in ("", "skipped", "success"):
+        return wait("missing", values, counted=True)
+    return act("fix", values)
+
+
+@checks("ready", variants=dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)))
+def ready(context, stage: dict, step: dict):
     if not context.pull.draft:
         return None
-    skipped = unreviewed(context.state)
+    skipped = next_module().unreviewed(context.state)
+    values = {"ChangeNumber": context.pull.number}
     if not skipped and all(item["source"] == "remote" for item in context.current.values()):
-        return context.step(step, text_templates.prompt("session/ready",
-                                                        context.values(step, ChangeNumber=context.pull.number)))
+        return act("ready", values)
     if skipped or context.state.get("entry", {}).get("review") == "local" and all(
             item.get("direct") for item in context.current.values() if item["source"] == "local"):
-        values = context.values(step, ChangeNumber=context.pull.number)
-        text = (text_templates.prompt("session/ready-unreviewed", values) if skipped
-                else text_templates.prompt("session/ready-local", values))
-        return Step("ready-local", text, head=context.head)
+        return act("unreviewed" if skipped else "local", values)
     return None
 
 
-@observes("ready-pr", act=True)
+@observes("ready", "release-ready", act=True)
 def observe_ready(pipeline) -> dict:
     pipeline.readiness.ready_inputs()
     change = pipeline.change()
@@ -96,29 +305,26 @@ def observe_ready(pipeline) -> dict:
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 
 
-@checks("verified-head")
-def verified(context, step: dict):
-    if not ci_checked():
-        return context.by_actor(step)
-    check = head_checks(context.head).get(check_context())
-    state = getattr(check, "state", "")
-    if state == "success" and getattr(check, "kind", "") == "job":
-        return context.by_actor(step)
-    import post_approval
-
-    policy = post_approval.policy()
-    values = context.values(step, ChangeNumber=context.pull.number, CheckName=check_context(),
-                            CheckUrl=getattr(check, "url", ""), FixLines=policy["lines"],
-                            FixDoc=policy["doc"])
-    if state == "pending":
-        return Step("gates-wait", text_templates.prompt("session/gates-wait", values), head=context.head,
-                    counted=False)
-    if state in ("", "skipped", "success"):
-        return Step("gates-missing", text_templates.prompt("session/gates-missing", values), head=context.head)
-    return context.step(step, text_templates.prompt("session/gates-fix", values))
+def owned_ready(context, head: str) -> None:
+    engine = next_module()
+    engine.confirmed(context.pull, head, context.state.get("entry", {}).get("review") == "local"
+                     or engine.unreviewed(context.state))
 
 
-@observes("merge-authorization", history=True)
+@action("mark-ready")
+def mark_ready(context, step, args, head: str = ""):
+    owned_ready(context, head)
+    next_module().mark_ready(context.pull.number, head)
+
+
+@action("handoff")
+def handoff(context, step, args, head: str = ""):
+    owned_ready(context, head)
+    forge.add_label(context.pull.number, context.merge_label())
+    return lambda fresh: fresh["acks"].update({"handoff": {"head": head}})
+
+
+@observes("merge-authorized", history=True)
 def observe_authorized(pipeline) -> dict:
     pipeline.readiness.ready_inputs()
     change = pipeline.change()
@@ -127,12 +333,21 @@ def observe_authorized(pipeline) -> dict:
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 
 
-@checks("merged")
-def merged(context, step: dict):
-    return None if context.pull.state == "merged" else context.by_actor(step)
+@checks("merged", delegates=True)
+def merged(context, stage: dict, step: dict):
+    return None if context.subject.state == "merged" else EXECUTOR
 
 
-@observes(*sorted(MERGE_FACTS), history=True)
+@settles("merged")
+def settled(context):
+    if not (context.path and not context.dirty and context.committed and context.pull):
+        return None
+    if context.pull.state == "closed":
+        return end("done", msg("gate_outcome_closed"), head="")
+    return context.pull.state == "merged"
+
+
+@observes("merged", history=True)
 def observe_merged(pipeline) -> dict:
     change = pipeline.change()
     if change.state != 'merged':

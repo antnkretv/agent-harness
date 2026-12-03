@@ -5,7 +5,6 @@ from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from functools import cache, cached_property
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,14 +14,15 @@ import subprocess
 import sys
 import time
 
-from agent_hook import RELEASE_SKILL, harness_root, session_file, sessions_dir, skill_call
-from ci_common import (BASE_BRANCH, CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, ci_checked,
-                       failing, forge, head_checks, log_tail, moment, msg, opened_into, protected_status, release_branches,
-                       runs_finished, threads_resolved)
+from agent_hook import harness_root, session_file, sessions_dir, skill_call
+from ci_common import (BASE_BRANCH, CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state,
+                       ci_checked, failing, forge, head_checks, log_tail, moment, msg, opened_into, protected_status,
+                       release_branches, threads_resolved)
 from executables import executable
-from manifest import methodology, module_on, module_paths, workflow
+from manifest import module_on, module_paths
+import pipeline_engine as engine
 import pipeline_facts
-from pipeline_state import Blocked, base_manifest, digest, locked, stages, write_json
+from pipeline_state import Blocked, base_manifest, digest, locked, write_json
 from process_config import fallback
 import change_cost
 import session_cost
@@ -30,20 +30,16 @@ import text_data
 import text_templates
 from task_workspace import Workspace, dirty, git
 
-NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change --session {}"
-RELEASE_NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next release --session {}"
+NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next {} --session {}"
 WATCH_SECONDS = 300
 WATCH_DAYS = 14
 WAIT_SECONDS = 100
 STALL = 3
-ENTRY = {"base": re.compile(r".+"), "review": re.compile(r"ci|local"), "rounds": re.compile(r"0|[1-9][0-9]*|max"),
-         "merge": re.compile(r"human|agent")}
-RELEASE_ENTRY = ("merge",)
-WAITS = ("review-wait", "gates-wait", "gates-missing", "release-wait")
 RELEASE_START_MINUTES = 180
 BACKGROUND_HOURS = 2
 PIPELINE_COMMANDS = ("pipeline-run.py", "review-local.py")
 NOTIFIED = re.compile(r"<tool-use-id>([^<\\]+)</tool-use-id>")
+INTERACTIVE_FLAGS = ("question", "assume", "clarified", "sdd")
 
 
 @dataclass(frozen=True)
@@ -55,6 +51,9 @@ class Step:
     counted: bool = True
     anchor: str = ""
     report: dict | None = None
+    poll: bool = False
+    key: str = ""
+    spec: dict | None = None
 
 
 def agent_kind(agent: str) -> str:
@@ -191,12 +190,28 @@ def background(transcript: str) -> bool:
     return bool(launched - notified)
 
 
-def develop_doc() -> str:
-    return methodology("processes.develop.doc")
+def pipeline_of(entry: dict) -> str:
+    return entry.get("pipeline") or engine.skills()[engine.default_skill()]["pipeline"]
 
 
-def pipeline_skill(release: bool) -> str:
-    return RELEASE_SKILL if release else Path(develop_doc()).parent.name
+def state_pipeline(state: dict) -> str:
+    return pipeline_of(state.get("entry", {}))
+
+
+def spec_of(state: dict) -> dict:
+    return engine.entry_of(state_pipeline(state))
+
+
+def releasing(state: dict) -> bool:
+    return spec_of(state).get("workspace") == "main"
+
+
+def pipeline_skill(pipeline: str) -> str:
+    return engine.skill_of(pipeline)
+
+
+def next_command(state: dict, pipeline: str = "") -> str:
+    return NEXT.format(pipeline or state_pipeline(state), state["session"])
 
 
 def launches(words: list[str]) -> bool:
@@ -204,7 +219,7 @@ def launches(words: list[str]) -> bool:
                      or words[0].startswith("-") and words[0] != "-"):
         words = words[1:]
     return (len(words) >= 3 and re.search(r"(^|[/\\])pipeline-run\.py$", words[0]) is not None
-            and words[1] == "next" and words[2] in ("change", "release")
+            and words[1] == "next" and words[2] in engine.entry_pipelines()
             and not any(word.split("=", 1)[0] in ("--report", "--delegate") for word in words))
 
 
@@ -230,24 +245,8 @@ def starts(command) -> bool:
     return False
 
 
-def plan() -> list[dict]:
-    seen: set[str] = set()
-    found = []
-    for stage in stages("change"):
-        for step in ([{"id": stage["id"], "review": True}] if stage["process"] == "review"
-                     else stage["definition"]["steps"]):
-            if step["id"] not in seen:
-                seen.add(step["id"])
-                found.append(step)
-    return found
-
-
-def acked(step: dict) -> bool:
-    return step.get("actor") == "agent" and not step.get("review") and not pipeline_facts.checked(step)
-
-
 def session_values(state: dict) -> dict:
-    return {"SessionId": state["session"], "GateCommand": NEXT.format(state["session"])}
+    return {"SessionId": state["session"], "GateCommand": next_command(state)}
 
 
 def step_values(state: dict, key: str, head: str = "", **extra) -> dict:
@@ -261,31 +260,8 @@ def terms(state: dict) -> str:
                entry.get("rounds") or round_limit(state) or "max", entry.get("merge") or "human")
 
 
-def claim(state: dict, steps: list[dict]) -> str:
-    return (text_templates.prompt("session/claim", {**session_values(state), "StepDoc": producer(steps, "branch").get("doc", "")})
-            + "\n" + terms(state))
-
-
 def reported(state: dict, outcome: str) -> str:
-    return text_templates.prompt("session/report", {**session_values(state), "PipelineState": outcome})
-
-
-def described(text: str, flags: str) -> str:
-    return text + "\n" + text_templates.prompt("session/description", {"DescriptionFlags": flags})
-
-
-def drafted(state: dict, data: dict, step: dict) -> str:
-    return described(text_templates.prompt("session/draft", step_values(
-        state, step["id"], StepDoc=step.get("doc", ""), BaseBranch=data["base"].removeprefix("origin/"))),
-        "--session " + state["session"])
-
-
-def merge_label(steps: list[dict]) -> str:
-    return producer(steps, "merged").get("handoff", {}).get("label", "")
-
-
-def producer(steps: list[dict], fact: str) -> dict:
-    return next((step for step in steps if fact in step.get("produces", [])), {"id": fact})
+    return engine.render(engine.session("report"), {**session_values(state), "PipelineState": outcome})
 
 
 def bound(workspace: Workspace, state: dict) -> dict | None:
@@ -305,15 +281,22 @@ def spoken(root: Path, prompt: str) -> dict | None:
     called = skill_call(prompt, root)
     if not called:
         return None
-    release = called.group("skill") == RELEASE_SKILL
-    words, entry = prompt[called.end():].split(), {"release": True} if release else {}
+    spec = engine.skills()[called.group("skill")]
+    words = prompt[called.end():].split()
+    entry = {} if spec["pipeline"] == pipeline_of({}) else {"pipeline": spec["pipeline"]}
     while words and words[0].startswith("--"):
         flag, value = words[0][2:], "".join(words[1:2])
-        if flag not in ENTRY or not ENTRY[flag].fullmatch(value) or release and flag not in RELEASE_ENTRY:
+        if flag not in spec["flags"] or not re.fullmatch(spec["flags"][flag], value):
             return {"error": " ".join(words[:2])}
         entry[flag] = value
         words = words[2:]
     return entry
+
+
+def entry_module(pipeline: str) -> None:
+    module = engine.entry_of(pipeline).get("module")
+    if module and module not in module_paths():
+        raise RuntimeError(msg("gate_entry_module", pipeline_skill(pipeline), module))
 
 
 def enter(root: Path, state: dict) -> dict:
@@ -332,16 +315,15 @@ def enter(root: Path, state: dict) -> dict:
         if "base" in heard:
             heard["base"] = "origin/" + heard["base"].removeprefix("origin/")
         known = state.get("entry", {})
-        if heard.get("release") and "release/tag-flow" not in module_paths():
-            raise RuntimeError(msg("gate_release_module"))
-        if known and bool(known.get("release")) != bool(heard.get("release")):
-            leave = (RELEASE_NEXT if known.get("release") else NEXT).format(state["session"]) + " --leave"
-            raise RuntimeError(msg("gate_entry_pipeline", pipeline_skill(bool(heard.get("release"))), leave))
+        entry_module(pipeline_of(heard))
+        if known and pipeline_of(known) != pipeline_of(heard):
+            leave = next_command(state, pipeline_of(known)) + " --leave"
+            raise RuntimeError(msg("gate_entry_pipeline", pipeline_skill(pipeline_of(heard)), leave))
         entry = {**known, **heard}
         pin(root, state, heard=heard)
         if entry != known:
             if state.get("branch"):
-                raise RuntimeError(msg("gate_entry_bound", state["branch"], NEXT.format(state["session"]) + " --leave"))
+                raise RuntimeError(msg("gate_entry_bound", state["branch"], next_command(state) + " --leave"))
             pin(root, state, entry=entry)
     except BaseException:
         with suppress(FileExistsError):
@@ -413,102 +395,15 @@ def watching(root: Path, change: int) -> bool:
     return bool(beat) and time.time() - moment(beat) < 3 * WATCH_SECONDS
 
 
-def clarify_step(state: dict, step: dict, path: Path) -> Step | None:
-    clarify = state["clarify"]
-    if clarify.get("done") or clarify.get("sdd") and (path / clarify["sdd"] / "spec.md").is_file():
-        return None
-    values = step_values(state, step["id"], StepDoc=step.get("doc", ""),
-                         ClarifyQuestions="\n".join("- " + item for item in clarify.get("questions", [])))
-    if clarify.get("questions") and not clarify.get("answered"):
-        return Step(step["id"] + "-wait", text_templates.prompt("session/clarify-wait", values), terminal=True)
-    if clarify.get("questions"):
-        return Step(step["id"] + "-answered", text_templates.prompt("session/clarify-answered", values))
-    return Step(step["id"], text_templates.prompt("session/clarify", values))
-
-
 def round_limit(state: dict) -> int | None:
     rounds = state.get("entry", {}).get("rounds", "")
     if rounds:
         return None if rounds == "max" else int(rounds)
-    review = next((stage for stage in stages("change") if stage["process"] == "review"), {})
-    return review.get("transitions", {}).get("changes", {}).get("limit")
+    return engine.transition(state_pipeline(state)).get("limit")
 
 
-def review_step(root: Path, state: dict, data: dict, pull, head: str, current: dict, returned: set[str],
-                pending: list[dict], stage: str) -> Step | None:
-    import review_evidence
-    values = step_values(state, stage, head)
-
-    @cache
-    def context() -> str:
-        return review_evidence.task_context(pull.number)
-
-    def fresh(verdict: dict) -> bool:
-        task = verdict.get("task")
-        return verdict["sha"] == head and (not task or task == hashlib.sha256(context().encode()).hexdigest())
-
-    if not pending:
-        if not current or any(item["source"] != "remote" for item in current.values()) or carried(head, current):
-            return None
-        return carry_step(state, pull, current, head, stage)
-    fixes = [entry["id"] for entry in pending
-             if current.get(entry["id"], {}).get("state") == "changes" and fresh(current[entry["id"]])]
-    limit = round_limit(state)
-    if limit is not None and len(returned) >= limit and (fixes or head not in returned):
-        return final("blocked", state, pull, current, msg("gate_round_limit", len(returned), limit))
-    if fixes:
-        return Step("fix", text_templates.prompt("session/fix", {**values, "ReviewPasses": ", ".join(fixes),
-                                                                 "ChangeLink": pull.url}))
-    values["ReviewPasses"] = ", ".join(entry["id"] for entry in pending)
-    answered = max((moment(current[entry["id"]]["at"]) for entry in pending
-                    if current.get(entry["id"], {}).get("sha") == head), default=0)
-    rounds = [item for item in state["rounds"] if item["head"] == head and moment(item["at"]) > answered]
-    if not rounds:
-        return Step("review", text_templates.prompt("session/review", values))
-    last = rounds[-1]
-    wait = fallback("waitMinutes")
-    values.update(WaitMinutes=wait, RoundReason=msg("gate_local_timeout", wait))
-    if last["mode"] == "remote" and time.time() - moment(last["at"]) < wait * 60:
-        return Step("review-wait", text_templates.prompt("session/review-wait", values), counted=False)
-    if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries"):
-        return Step("review", text_templates.prompt("session/review-retry", values))
-    path = state_file(root, state["session"]).with_suffix(f".{head[:9]}.context.md")
-    path.write_text(context(), encoding="utf-8")
-    key, why = local_reason(last, wait)
-    passes = " ".join("--pass " + entry["id"] for entry in pending)
-    agent = agent_kind(state["agent"])
-    model = local_model(agent)
-    return Step("local-review", text_templates.prompt("session/local-review", {
-        **values, "RoundReason": why.splitlines()[0][:160], "WorkTree": data["path"], "ChangeNumber": pull.number,
-        "LocalReasonKey": key, "LocalContext": path, "PassFlags": passes, "SessionAgent": agent,
-        "ReviewModel": model}))
-
-
-def local_reason(last: dict, wait: int) -> tuple[str, str]:
-    key = last.get("reason") or "timeout"
-    return key, last.get("error") or (msg("gate_local_timeout", wait) if key == "timeout"
-                                      else text_templates.choice("LocalReason", key))
-
-
-def carried(head: str, current: dict) -> bool:
-    import review_verdict
-    states = forge.commit_results(head)
-    return all(getattr(states.get(review_verdict.context(name)), "state", "") == "success" for name in current)
-
-
-def carry_step(state: dict, pull, current: dict, head: str, stage: str) -> Step:
-    answered = max((moment(item["at"]) for item in current.values() if item["sha"] == head), default=0)
-    rounds = [item for item in state["rounds"] if item["head"] == head and moment(item["at"]) > answered]
-    wait = fallback("waitMinutes")
-    last = rounds[-1] if rounds else {}
-    values = step_values(state, stage, head, WaitMinutes=wait)
-    if last.get("mode") == "remote" and time.time() - moment(last["at"]) < wait * 60:
-        return Step("review-wait", text_templates.prompt("session/review-wait", values), counted=False)
-    if not rounds or last["mode"] == "remote" and len(rounds) <= fallback("retries"):
-        return Step("review", text_templates.prompt("session/carry", values))
-    why = local_reason(last, wait)[1]
-    outcome = msg("gate_carry_failed", why)
-    return final("blocked", state, pull, current, outcome)
+def unreviewed(state: dict) -> bool:
+    return round_limit(state) == 0
 
 
 def report(state: dict, pull, current: dict | None, outcome: str) -> dict:
@@ -517,7 +412,8 @@ def report(state: dict, pull, current: dict | None, outcome: str) -> dict:
     else:
         lines = ", ".join(f"{name}: {item['state']} ({item['source']}, {item['sha'][:9]})"
                           for name, item in sorted(current.items())) or msg("value_no")
-    return {"PipelineState": outcome, "EntryTerms": "" if releasing(state) else terms(state), "ChangeLink": forge.change_link(pull.number) if pull else str(state.get("change") or "-"),
+    return {"PipelineState": outcome, "EntryTerms": "" if releasing(state) else terms(state),
+            "ChangeLink": forge.change_link(pull.number) if pull else str(state.get("change") or "-"),
             "ReviewVerdicts": lines,
             "Assumptions": "\n".join("- " + item for item in state["assumptions"]) or msg("value_no")}
 
@@ -548,9 +444,99 @@ def stalled(state: dict, step: Step) -> bool:
     return stall.get("key") == key_of(step) and stall.get("count", 0) >= STALL
 
 
-class Context:
-    def __init__(self, root: Path, state: dict, workspace: Workspace, data: dict | None, steps: list[dict]):
-        self.root, self.state, self.workspace, self.data, self.steps = root, state, workspace, data, steps
+class Session:
+
+    VALUES = ("SessionId", "GateCommand", "StepKey", "Head", "StepDoc", "WorkTree")
+
+    def __init__(self, root: Path, state: dict):
+        self.root, self.state = root, state
+        self.pipeline = state_pipeline(state)
+        self.stages = engine.stages(self.pipeline)
+        self.steps = engine.pairs(self.stages)
+
+    head = ""
+    path = None
+    pull = None
+    current: dict | None = None
+
+    @property
+    def subject(self):
+        return self.pull
+
+    def ack(self, stage: dict, step: dict) -> dict:
+        return self.state["acks"].get(engine.key(stage, step), {})
+
+    def values(self, step: dict, **extra) -> dict:
+        return step_values(self.state, step["id"], self.head, StepDoc=step.get("doc", ""), WorkTree=self.path, **extra)
+
+    def final(self, kind: str, outcome: str, **fields) -> Step:
+        return final(kind, self.state, self.pull, self.current, outcome, **fields)
+
+    def answer(self, stage: dict, step: dict, outcome: pipeline_facts.Outcome) -> Step:
+        head = self.head if outcome.head is None else outcome.head
+        if outcome.kind == "end":
+            return self.final(outcome.verdict, outcome.reason, head=head)
+        spec = engine.variant(step, outcome.variant)
+        text = engine.render(spec, {**self.values(step), **outcome.values})
+        waiting = outcome.kind == "wait"
+        return Step(spec.get("id", step["id"]), text + ("\n" + outcome.tail if outcome.tail else ""),
+                    terminal=outcome.kind == "pause", head=head,
+                    counted=(not waiting) if outcome.counted is None else outcome.counted,
+                    poll=waiting if outcome.poll is None else outcome.poll, key=engine.key(stage, step), spec=spec)
+
+    def outcome(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
+        known = pipeline_facts.checked(step)
+        for fact in known:
+            found = fact.check(self, stage, step)
+            if found is not None:
+                return self.executor(stage, step) if found.kind == "executor" else found
+        return None if known else self.executor(stage, step)
+
+    def evaluate(self, stage: dict, step: dict) -> Step | None:
+        found = self.outcome(stage, step)
+        return None if found is None else self.answer(stage, step, found)
+
+    def executor(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
+        kind = step["executor"]
+        ack = self.ack(stage, step)
+        if kind == "script":
+            if "command" not in step or ack.get("head") == self.head and ack.get("ok"):
+                return None
+            return pipeline_facts.act("command", tail=ack.get("tail", ""))
+        if kind == "agent":
+            epoch = len({item["head"] for item in self.state["rounds"] if item["head"] != self.head})
+            if (ack.get("epoch") == epoch) if step.get("scope") == "round" else (ack.get("head") == self.head):
+                return None
+            return pipeline_facts.act("ack")
+        return self.human(stage, step)
+
+    def human(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
+        raise NotImplementedError
+
+    @classmethod
+    def executor_variants(cls, step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
+        if step["executor"] == "agent":
+            return {"ack": ()}
+        if step["executor"] == "script":
+            return {"command": ()} if step.get("command") else {}
+        return cls.human_variants(step, steps)
+
+    @classmethod
+    def human_variants(cls, step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
+        raise NotImplementedError
+
+    def walk(self, found: list[tuple[dict, dict]]) -> Step | None:
+        return engine.walk(found, self.evaluate)
+
+    def report_parts(self) -> tuple:
+        return self.pull, self.current
+
+
+class TaskSession(Session):
+
+    def __init__(self, root: Path, state: dict, workspace: Workspace, data: dict | None):
+        super().__init__(root, state)
+        self.workspace, self.data = workspace, data
         self.path = Path(data["path"]) if data else None
 
     @cached_property
@@ -591,81 +577,32 @@ class Context:
 
     @cached_property
     def labels(self) -> set[str]:
-        return {step["handoff"]["label"] for step in self.steps if step.get("handoff", {}).get("label")}
+        return {step["handoff"]["label"] for _, step in self.steps if step.get("handoff", {}).get("label")}
 
-    def values(self, step: dict, **extra) -> dict:
-        return step_values(self.state, step["id"], self.head, **{"StepDoc": step.get("doc", ""), "WorkTree": self.path, **extra})
+    @classmethod
+    def human_variants(cls, step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
+        found = {"handoff": ("MergeLabel", "ChangeNumber")} if any(item.get("handoff") for item in steps) else {}
+        if step.get("handoff"):
+            found["merge"] = ("MergeLabel", "MergeMethod", "ChangeNumber", "MergeHead")
+        return {**found, "watch": ("ChangeNumber",)}
 
-    def step(self, step: dict, text: str, **fields) -> Step:
-        return Step(step["id"], text, head=self.head, **fields)
+    def merge_label(self) -> str:
+        return next(iter(sorted(self.labels)), "")
 
-    def final(self, kind: str, outcome: str, **fields) -> Step:
-        return final(kind, self.state, self.pull, self.current, outcome, **fields)
-
-    def by_actor(self, step: dict) -> Step | None:
-        name, actor = step["id"], step.get("actor")
-        ack = self.state["acks"].get(name, {})
-        if actor == "command":
-            if ack.get("head") == self.head and ack.get("ok"):
-                return None
-            tail = "\n" + ack["tail"] if ack.get("tail") else ""
-            return self.step(step, text_templates.prompt("session/command-step", self.values(step)) + tail)
-        if actor == "agent":
-            epoch = len({item["head"] for item in self.state["rounds"] if item["head"] != self.head})
-            if (ack.get("epoch") == epoch) if step.get("scope") == "round" else (ack.get("head") == self.head):
-                return None
-            return self.step(step, text_templates.prompt("session/agent-step", self.values(
-                step, StepDoc=step.get("doc", ""))))
-        if actor != "human":
-            return None
-        label = merge_label(self.steps)
+    def human(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
+        label = self.merge_label()
         handed = self.state["acks"].get("handoff", {}).get("head")
         if (label and self.state.get("entry", {}).get("merge") == "agent" and not self.pull.draft
                 and not handed == self.pull.head_sha == self.head):
-            return Step("handoff", text_templates.prompt("session/handoff", self.values(
-                step, MergeLabel=label, ChangeNumber=self.pull.number)), head=self.head)
+            return pipeline_facts.act("handoff", {"MergeLabel": label, "ChangeNumber": self.pull.number})
         if self.labels & set(self.pull.labels):
             handoff = step.get("handoff", {})
-            return self.step(step, text_templates.prompt("session/merge", self.values(
-                step, MergeLabel=handoff["label"], MergeMethod=step.get("method", ""),
-                ChangeNumber=self.pull.number, MergeHead=self.pull.head_sha))) \
-                if handoff.get("label") else None
+            return pipeline_facts.act("merge", {
+                "MergeLabel": handoff["label"], "MergeMethod": step.get("method", ""),
+                "ChangeNumber": self.pull.number, "MergeHead": self.pull.head_sha}) if handoff.get("label") else None
         if watching(self.root, self.pull.number):
-            return self.final(step["id"], msg("gate_outcome_waiting"), head=self.head)
-        return self.step(step, text_templates.prompt("session/watch", self.values(step, ChangeNumber=self.pull.number)))
-
-
-class Flow(Context):
-    def check(self, step: dict) -> Step | None:
-        if step.get("review"):
-            if not self.pull:
-                return self.opened(step)
-            found = None if unreviewed(self.state) else review_step(
-                self.root, self.state, self.data, self.pull, self.head, self.current, self.returned, self.pending, step["id"])
-            if found is None and self.state.get("costed") != self.head:
-                self.cost("costed", self.head, lambda: change_cost.publish(self.pull.number, self.state))
-            return found
-        known = pipeline_facts.checked(step)
-        for fact in known:
-            found = fact.check(self, step)
-            if found:
-                return found
-        return None if known else self.by_actor(step)
-
-    def result(self) -> None:
-        if unreviewed(self.state):
-            return
-        try:
-            done = list(self.current.values()) if self.pull and self.pull.state == "open" else []
-            head = max(done, key=lambda item: moment(item["at"]))["sha"] if done else ""
-            verdict = "changes" if any(item["sha"] == head and item["state"] == "changes" for item in done) \
-                else "" if not done or self.pending else "approve"
-        except forge.ForgeError as error:
-            print(msg("gate_cost_unwritten", error), file=sys.stderr)
-            return
-        if verdict and self.state.get("resulted") != [head, verdict]:
-            self.cost("resulted", [head, verdict],
-                      lambda: change_cost.round_result(self.pull.number, self.state, head, verdict))
+            return pipeline_facts.end(step["id"], msg("gate_outcome_waiting"))
+        return pipeline_facts.act("watch", {"ChangeNumber": self.pull.number})
 
     def cost(self, flag: str, key: object, write) -> None:
         if change_cost.pending(self.state):
@@ -678,59 +615,72 @@ class Flow(Context):
             return
         self.state = update(self.root, self.state["session"], lambda fresh: fresh.update({flag: key})) or self.state
 
-    def ended(self) -> Step | None:
-        if not (self.path and not self.dirty and self.committed and self.pull):
-            return None
-        if self.pull.state == "closed":
-            return self.final("done", msg("gate_outcome_closed"))
-        if self.pull.state != "merged":
-            return None
-        merge = next(index for index, step in enumerate(self.steps) if "merged" in step.get("produces", []))
-        return next(filter(None, map(self.check, self.steps[merge + 1:])), None)
+    def settled(self) -> Step | None:
+        for index, (stage, step) in enumerate(self.steps):
+            for fact in pipeline_facts.facts(step):
+                if not fact.settle:
+                    continue
+                found = fact.settle(self)
+                if isinstance(found, pipeline_facts.Outcome):
+                    return self.answer(stage, step, found)
+                if found:
+                    return self.walk(self.steps[index + 1:])
+        return None
 
     def next(self) -> Step:
         if self.data:
-            self.result()
-        for step in self.steps:
-            found = self.check(step)
-            if found:
-                return self.ended() or (replace(found, head=self.head) if found.head == "" and self.path else found)
+            for _, step in self.steps:
+                for fact in pipeline_facts.facts(step):
+                    if fact.prepare:
+                        fact.prepare(self)
+        found = self.walk(self.steps)
+        if found:
+            return self.settled() or found
         return final("done", self.state, self.pull, self.current, msg("gate_outcome_done"))
 
 
-def unreviewed(state: dict) -> bool:
-    return round_limit(state) == 0
+class MainSession(Session):
 
-
-def releasing(state: dict) -> bool:
-    return bool(state.get("entry", {}).get("release"))
-
-
-class Release:
+    VALUES = ("SessionId", "GateCommand", "ProductionBranch", "BaseBranch", "ChangeNumber", "ChangeLink", "FixRef",
+              "PollMinutes")
 
     def __init__(self, root: Path, state: dict):
-        self.root, self.state = root, state
+        super().__init__(root, state)
         self.branch, self.base = release_branches()
         self.found: dict[str, dict] = {}
+        self.detouring = False
+
+    def remembered(self, name: str, default=None):
+        return self.state.get("facts", {}).get(name, default)
+
+    def keep(self, **fields) -> None:
+        pin(self.root, self.state, facts={**self.state.get("facts", {}), **fields})
 
     @cached_property
     def pull(self):
-        number = self.state.get("release", 0)
+        number = self.remembered("release", 0)
         if number:
             return forge.change(number)
         found = opened_into(self.branch, CUT_PREFIX)
         if found:
-            pin(self.root, self.state, release=found[0].number)
+            self.keep(release=found[0].number)
         return found[0] if found else None
+
+    @property
+    def detour(self) -> dict:
+        return self.state.get("detour") or {}
 
     @cached_property
     def fix(self):
-        return forge.change(self.state["fix"]) if self.state.get("fix") else None
+        return forge.change(self.detour["change"]) if self.detour else None
 
-    def values(self, **extra) -> dict:
+    @property
+    def subject(self):
+        return self.fix if self.detouring else self.pull
+
+    def values(self, step: dict, **extra) -> dict:
         pull, fix = self.pull, self.fix
-        return {**session_values(self.state), "GateCommand": RELEASE_NEXT.format(self.state["session"]),
-                "ProductionBranch": self.branch, "BaseBranch": self.base,
+        return {**session_values(self.state), "ProductionBranch": self.branch, "BaseBranch": self.base,
                 "ChangeNumber": pull.number if pull else "", "ChangeLink": forge.change_link(pull.number) if pull else "",
                 "FixRef": forge.change_ref(fix.number) if fix else "", "PollMinutes": fallback("pollMinutes"),
                 **extra}
@@ -744,139 +694,49 @@ class Release:
     def failed(checks: dict) -> str:
         return ", ".join(f"{check.name} ({check.url})" if check.url else check.name for check in failing(checks, skipped))
 
-    def cut(self, head: str = "") -> Step:
-        return Step("release-cut", text_templates.prompt("session/release-cut", self.values()), head=head)
+    @classmethod
+    def human_variants(cls, step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
+        return {"merge": (), "wait": ("ReleaseState",)}
 
-    def outcome(self, kind: str, text: str) -> Step:
-        return final(kind, self.state, self.pull, None, text)
+    def target(self, into: str) -> str:
+        return self.branch if into == "production" else self.base
 
-    def wait(self, sha: str, waited: str) -> Step:
-        return Step("release-wait", text_templates.prompt("session/release-wait", self.values(ReleaseState=waited)),
-                    head=sha, counted=False)
+    def human(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
+        pull = self.subject
+        checks = self.checks(pull.head_sha, False)
+        ready = not pull.draft and not checks_state(checks, skipped) and green(checks)
+        if ready and self.state.get("entry", {}).get("merge") == "agent":
+            return pipeline_facts.act("merge", head=pull.head_sha)
+        waited = msg("gate_release_fix", forge.change_ref(pull.number)) if self.detouring else msg("gate_release_merge")
+        return pipeline_facts.wait("wait", {"ReleaseState": waited}, head=pull.head_sha)
 
-    def next(self) -> Step:
-        acks, pull = self.state["acks"], self.pull
-        if pull is None:
-            if "release-cut" in acks:
-                if self.cuttable():
-                    return self.outcome("blocked", msg("gate_release_cut_missing", self.base))
-                return self.outcome("done", msg("gate_release_empty"))
-            return self.cut()
-        if self.fix is not None and not (pull.state == "merged" and self.fix.base == self.base):
-            return self.fixing(self.fix)
-        if pull.state == "closed":
-            return self.outcome("done", msg("gate_outcome_closed"))
-        if pull.state == "open":
-            return self.opened(pull)
-        return self.delivered(pull.merge_sha)
-
-    def cuttable(self) -> bool:
-        from release import plan
-        git(self.root, "fetch", "--quiet", "--tags", "origin", self.base, optional=True)
-        return plan(git(self.root, "rev-parse", f"origin/{self.base}^{{commit}}"), major=False)["mode"] == "release"
-
-    def opened(self, pull) -> Step:
-        sha = pull.head_sha
-        checks = self.checks(sha, False)
-        check = checks.get(check_context())
-        if getattr(check, "state", "") == "failure":
-            return Step("release-fix", text_templates.prompt(
-                "session/release-fix", self.values(FailedChecks=self.failed(checks))), head=sha)
-        state = checks_state(checks, skipped)
-        if state == "failure":
-            return self.wait(sha, msg("gate_release_red", self.failed(checks)))
-        checked = (not ci_checked() or getattr(check, "state", "") == "success") and green(checks) and not state
-        if checked and pull.draft:
-            from pipeline_readiness import cut_of
-            if not cut_of(sha, self.base):
-                return self.outcome("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), self.base))
-            return Step("release-ready", text_templates.prompt("session/release-ready", self.values()), head=sha)
-        if checked and self.state.get("entry", {}).get("merge") == "agent":
-            return Step("release-merge", text_templates.prompt("session/release-merge", self.values()), head=sha)
-        return self.wait(sha, msg("gate_release_merge") if checked else msg("gate_release_checks"))
-
-    def fixing(self, fix) -> Step:
-        if fix.state == "closed":
-            return self.outcome("done", msg("gate_release_fix_closed", forge.change_ref(fix.number)))
-        if fix.state == "open":
-            checks = self.checks(fix.head_sha, False)
-            state = checks_state(checks, skipped)
-            if state == "failure":
-                return Step("release-fix-checks", text_templates.prompt("session/release-fix-checks", self.values(
-                    FailedChecks=self.failed(self.checks(fix.head_sha, False)))), head=fix.head_sha)
-            if fix.base == self.base and getattr(checks.get(READY_STATUS), "state", "") != "success":
-                return self.reviewing(fix, checks)
-            ready = not fix.draft and not state and green(checks)
-            if ready and self.state.get("entry", {}).get("merge") == "agent":
-                return Step("release-merge-fix", text_templates.prompt("session/release-merge-fix", self.values()),
-                            head=fix.head_sha)
-            return self.wait(fix.head_sha, msg("gate_release_fix", forge.change_ref(fix.number)))
-        if fix.base == self.branch:
-            return self.delivered(fix.merge_sha)
-        if self.pull.state == "open" or git(self.root, "ls-remote", "--heads", "origin", "refs/heads/" + self.pull.head):
-            return Step("release-close", text_templates.prompt("session/release-close", self.values()), head=fix.merge_sha)
-
-        def recut(fresh: dict) -> None:
-            for key in ("release", "fix", "started", "fix_round"):
-                fresh.pop(key, None)
+    def restart(self) -> None:
+        def clear(fresh: dict) -> None:
+            for name in ("facts", "detour"):
+                fresh.pop(name, None)
             fresh["acks"] = {}
 
-        update(self.root, self.state["session"], recut)
-        recut(self.state)
-        return self.cut(fix.merge_sha)
+        update(self.root, self.state["session"], clear)
+        clear(self.state)
 
-    def reviewing(self, fix, checks: dict) -> Step:
-        mark = self.state.get("fix_round") or {}
-        if mark.get("head") != fix.head_sha:
-            mark = {"head": fix.head_sha, "tries": 0}
-        pending = any(protected_status(name) and check.state == "pending" for name, check in checks.items()) \
-            and not mark.get("retry")
-        if pending and not mark.get("started"):
-            mark = {**mark, "started": True, "since": mark.get("since") or now()}
-            pin(self.root, self.state, fix_round=mark)
-        if pending or mark.get("since") and not mark.get("started"):
-            if time.time() - moment(mark["since"]) <= fallback("waitMinutes") * 60:
-                return self.wait(fix.head_sha, msg("gate_release_fix_round", forge.change_ref(fix.number)))
-            if mark["tries"] >= fallback("retries"):
-                return self.outcome("blocked", msg("gate_release_fix_stalled", forge.change_ref(fix.number)))
-            pin(self.root, self.state, fix_round={"head": fix.head_sha, "tries": mark["tries"] + 1, "retry": True})
-        return Step("release-fix-review", text_templates.prompt("session/release-fix-review", self.values()),
-                    head=fix.head_sha)
+    def next(self) -> Step:
+        detour = self.detour
+        if detour and not (detour.get("abandon") and self.pull is not None and self.pull.state == "merged"):
+            self.detouring = True
+            found = self.walk(engine.pairs(engine.stages(detour["pipeline"])))
+            self.detouring = False
+            if found:
+                return found
+            if detour["resume"] == "restart":
+                head = self.fix.merge_sha
+                self.restart()
+                found = MainSession(self.root, self.state).next()
+                return found if found.head else replace(found, head=head)
+        found = self.walk(self.steps)
+        return found or final("done", self.state, self.pull, None, msg("gate_outcome_done"))
 
-    def released(self, sha: str) -> dict:
-        role = next((step["workflow"] for step in methodology("processes.release-deliver.steps")
-                     if step["id"] == "deliver" and step.get("workflow")), "")
-        path = workflow(role) if role else ""
-        paths: dict[str, str] = {}
-
-        def own(check) -> bool:
-            run = forge.run_of(check.url)
-            if run and run not in paths:
-                paths[run] = forge.run_path(run)
-            return not run or paths[run] == path
-
-        return {name: check for name, check in self.checks(sha, True).items() if own(check)}
-
-    def delivered(self, sha: str) -> Step:
-        found = self.released(sha)
-        if not found:
-            started = self.state.get("started", {}).get(sha) or now()
-            if time.time() - moment(started) > RELEASE_START_MINUTES * 60:
-                return self.outcome("done", msg("gate_release_missing", sha[:9], RELEASE_START_MINUTES))
-            pin(self.root, self.state, started={sha: started})
-        state = checks_state(found, skipped)
-        if not found or state == "pending" or not runs_finished(found):
-            return self.wait(sha, msg("gate_release_running"))
-        if state == "failure":
-            return self.accepted(sha) or Step("release-hotfix", text_templates.prompt("session/release-hotfix", self.values(
-                FailedChecks=self.failed(found), SHA=sha)), head=sha)
-        return self.accepted(sha) or Step("release-accept", text_templates.prompt("session/release-accept", self.values(
-            SHA=sha, ReleaseJobs=", ".join(sorted(found)))), head=sha)
-
-    def accepted(self, sha: str) -> Step | None:
-        if self.state["acks"].get("release-accept", {}).get("head") == sha:
-            return self.outcome("done", msg("gate_release_done"))
-        return None
+    def report_parts(self) -> tuple:
+        return self.pull, None
 
 
 def skipped(name: str) -> bool:
@@ -887,102 +747,41 @@ def green(found: dict) -> bool:
     return not ci_checked() or getattr(found.get(check_context()), "kind", "") == "job"
 
 
-RELEASE_DONE = ("release-cut", "release-accept")
-RELEASE_RUN = {"ready": "release-ready", "close": "release-close", "review": "release-fix-review"}
-FIXED = ("release-fix", "release-hotfix")
+SESSIONS = {"task": TaskSession, "main": MainSession}
 
 
-def release_act(root: Path, state: dict, args: argparse.Namespace) -> None:
-    if args.local or args.question or args.assume or args.clarified or args.sdd or args.run and args.run not in RELEASE_RUN \
-            or args.done and args.done not in RELEASE_DONE:
-        raise RuntimeError(msg("gate_release_flag"))
-    if not (args.done or args.run or args.fix):
-        return
-    flow = Release(root, state)
-    step = flow.next()
-    if args.done == "release-cut" and flow.pull is not None:
-        return
-    wanted = FIXED if args.fix else ("release-accept", "release-hotfix") if args.done == "release-accept" \
-        else (args.done or RELEASE_RUN[args.run],)
-    if step.id not in wanted:
-        raise RuntimeError(msg("gate_release_early", " / ".join(wanted)) + "\n" + step.text)
-    pull = flow.pull
-    if args.fix:
-        fix = forge.change(args.fix)
-        target = flow.branch if step.id == "release-hotfix" else flow.base
-        if fix is None or fix.state != "open" or fix.base != target:
-            raise RuntimeError(msg("gate_release_fix_target", args.fix, target))
-        head = git(root, "rev-parse", "HEAD")
-        if head != fix.head_sha:
-            raise RuntimeError(msg("gate_release_fix_head", args.fix, head, fix.head_sha))
-        env = {**os.environ, **change_env(fix)}
-        if subprocess.run([executable("python3"), ".harness/kit/scripts/check/check-all.py", "--tree", "--base",
-                           "origin/" + target], cwd=root, env=env, check=False).returncode:
-            raise RuntimeError(msg("gate_release_fix_gates", args.fix))
-
-    def ack(name: str, **fields) -> None:
-        update(root, state["session"], lambda fresh: fresh["acks"].update({name: {"head": step.head, **fields}}))
-
-    if args.run == "ready":
-        mark_ready(pull.number, step.head)
-    elif args.run == "review":
-        fix = flow.fix
-        forge.request_review(fix.number)
-        mark = state.get("fix_round") or {}
-        pin(root, state, fix_round={"head": fix.head_sha, "tries": mark.get("tries", 0) if mark.get("head") == fix.head_sha else 0,
-                                    "since": now()})
-    elif args.done:
-        ack(args.done)
-    elif args.fix:
-        pin(root, state, fix=args.fix)
-    else:
-        if pull.state == "open":
-            failed = flow.failed(flow.checks(pull.head_sha, False))
-            fix = forge.change_ref(flow.fix.number)
-            forge.close_noted(pull.number, text_templates.published(forge.CLOSE_NOTE, text_templates.render("comment/close-note", {
-                "CloseReason": msg("gate_release_close_reason", failed), "CloseSuccessor": msg("gate_release_close_next", fix),
-                "CloseKept": msg("gate_release_close_kept", fix), "CloseRemaining": msg("gate_release_close_left")})))
-        try:
-            forge.delete_branch(pull.head)
-        except forge.ForgeError as error:
-            if error.status != 404:
-                raise
+def session_for(root: Path, state: dict, workspace: Workspace | None = None) -> Session:
+    if releasing(state):
+        return MainSession(root, state)
+    workspace = workspace or Workspace(root)
+    return TaskSession(root, state, workspace, bound(workspace, state))
 
 
 def waited(root: Path, state: dict, args: argparse.Namespace) -> Step:
     wait = fallback("waitMinutes") * 60 if args.background else WAIT_SECONDS
     deadline, poll = time.time() + wait, min(fallback("pollMinutes") * 60, wait / 4)
     step = evaluate(root, state)
-    while args.wait and step.id in WAITS and time.time() < deadline:
+    while args.wait and step.poll and time.time() < deadline:
         time.sleep(max(1.0, min(poll, deadline - time.time())))
         step = evaluate(root, state)
     return step
 
 
 def evaluate(root: Path, state: dict, reporting: bool = False) -> Step:
-    if releasing(state):
-        try:
-            release = Release(root, state)
-            step = release.next()
-            if reporting and step.report is None and stalled(state, step):
-                step = replace(step, report=report(state, release.pull, None, msg("gate_stall", step.id, STALL)))
-            return step
-        except forge.ForgeError as error:
-            return final("blocked", state, None, None, msg("gate_blocked", error))
-    workspace = Workspace(root)
-    flow = Flow(root, state, workspace, bound(workspace, state), plan())
-    data = flow.data
-    if data and (data.get("phase") == "retired" or not data["path"] or not Path(data["path"]).is_dir()):
-        if not reporting:
-            return final("done", state, None, {}, msg("gate_outcome_done"))
-        try:
-            return flow.final("done", msg("gate_outcome_done"))
-        except forge.ForgeError:
-            return final("done", state, None, None, msg("gate_outcome_done"))
+    flow = session_for(root, state)
+    if isinstance(flow, TaskSession):
+        data = flow.data
+        if data and (data.get("phase") == "retired" or not data["path"] or not Path(data["path"]).is_dir()):
+            if not reporting:
+                return final("done", state, None, {}, msg("gate_outcome_done"))
+            try:
+                return flow.final("done", msg("gate_outcome_done"))
+            except forge.ForgeError:
+                return final("done", state, None, None, msg("gate_outcome_done"))
     try:
         step = flow.next()
         if reporting and step.report is None and stalled(state, step):
-            pull, current = (flow.pull, flow.current) if flow.data else (None, {})
+            pull, current = flow.report_parts() if isinstance(flow, MainSession) or flow.data else (None, {})
             step = replace(step, report=report(state, pull, current, msg("gate_stall", step.id, STALL)))
         return step
     except forge.ForgeError as error:
@@ -1002,22 +801,25 @@ def before_edit(root: Path, state: dict, paths: list[Path]) -> str:
     folders = [workspace.common.parent] + ([folder] if folder else [])
     if paths and not any(path.resolve().is_relative_to(place) for path in paths for place in folders):
         return ""
-    steps = plan()
-    if data is None:
-        return claim(state, steps)
-    if not data["path"]:
+    flow = TaskSession(root, state, workspace, data)
+    if data and not data["path"]:
         return ""
-    waiting = clarify_step(state, producer(steps, "clarified"), Path(data["path"]))
-    track = state["clarify"].get("sdd")
-    if waiting and not (track and paths and all(path.resolve().is_relative_to(folder / track) for path in paths)):
-        return waiting.text
+    for stage, step in flow.steps:
+        if not step.get("guard"):
+            continue
+        found = flow.outcome(stage, step)
+        if found is None:
+            continue
+        if not (found.edits and paths and all(path.resolve().is_relative_to(folder / found.edits) for path in paths)):
+            return flow.answer(stage, step, found).text
     if paths and not all(path.resolve().is_relative_to(folder) for path in paths):
-        return text_templates.prompt("session/wrong-copy", {"WorkTree": data["path"]})
+        return engine.render(engine.session("wrongCopy"), {"WorkTree": data["path"]})
     return ""
 
 
 def delegation(state: dict) -> str:
-    return text_templates.prompt("session/delegate", {**session_values(state), "DelegateDoc": Path(develop_doc()).with_name("delegated-task.md").as_posix()})
+    doc = next(entry["delegate"] for entry in engine.entries().values() if entry.get("delegate"))
+    return engine.render(engine.session("delegate"), {**session_values(state), "DelegateDoc": doc})
 
 
 def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", mode: str = "") -> str:
@@ -1027,7 +829,7 @@ def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", 
     if ended and human:
         if entry and "error" in entry:
             return msg("gate_entry_flag", entry["error"])
-        kept = entry is None or not entry and not ended.get("entry", {}).get("release")
+        kept = entry is None or not entry and pipeline_of(ended.get("entry", {})) == pipeline_of({})
         called = {} if kept else {"entry": entry, "defaulted": []}
         renewed = {**ended, **called, "mode": mode}
         save(root, renewed)
@@ -1061,9 +863,9 @@ def after_close(root: Path, session: str, starting: bool, paths: list[Path]) -> 
 
 def inherited(state: dict) -> str:
     entry = {flag: value for flag, value in state.get("entry", {}).items() if flag not in state.get("defaulted", [])}
-    skill = pipeline_skill(bool(entry.get("release")))
+    skill = pipeline_skill(pipeline_of(entry))
     flags = [f"--{flag} {str(entry[flag]).removeprefix('origin/') if flag == 'base' else entry[flag]}"
-             for flag in ENTRY if flag in entry]
+             for flag in engine.skills()[skill]["flags"] if flag in entry]
     return " ".join([("$" if agent_kind(state.get("agent", "")) == "codex" else "/") + skill, *flags])
 
 
@@ -1203,21 +1005,20 @@ def resolve(root: Path, session: str) -> dict:
 
 def run_command(step: dict, data: dict, log: Path, green: str = "") -> dict:
     command = [executable(part) if part == "python3" else part for part in step["command"]]
+    if step.get("base"):
+        command += ["--base", data["base"]]
+    if step.get("since") and green:
+        command += ["--since", green]
     env = dict(os.environ)
-    if ".harness/kit/scripts/check/check-all.py" in command:
-        command += ["--base", data["base"], *(["--since", green] if green else [])]
-        change = forge.change(int(data["change"])) if data.get("change") else None
-        if change is not None:
-            env.update(change_env(change))
+    change = forge.change(int(data["change"])) if data.get("change") else None
+    if change is not None:
+        env.update(change_env(change))
     with log.open("w", encoding="utf-8") as handle:
         code = subprocess.run(command, cwd=data["path"], env=env, stdout=handle, stderr=subprocess.STDOUT,
                               check=False).returncode
     tail = log_tail(log, 15).rstrip()
     print(tail)
     return {"ok": code == 0, "tail": tail}
-
-
-OWNED = {"ready": "ready-local", "handoff": "handoff"}
 
 
 def confirmed(pull, head: str, local: bool) -> None:
@@ -1238,17 +1039,6 @@ def confirmed(pull, head: str, local: bool) -> None:
         raise RuntimeError(msg("runtime_current_protected_process_readiness_does_not_match_the_review_rou"))
 
 
-def own(flow: Flow, action: str, head: str) -> None:
-    step, pull = flow.next(), flow.pull
-    if step.id != OWNED[action]:
-        raise RuntimeError(msg("gate_owned_early", action) + "\n" + step.text)
-    confirmed(pull, head, flow.state.get("entry", {}).get("review") == "local" or unreviewed(flow.state))
-    if action == "handoff":
-        forge.add_label(pull.number, merge_label(flow.steps))
-        return
-    mark_ready(pull.number, head)
-
-
 def mark_ready(number: int, head: str) -> None:
     forge.mark_ready(number)
     seen = forge.change(number)
@@ -1258,9 +1048,171 @@ def mark_ready(number: int, head: str) -> None:
         raise RuntimeError(msg("gate_ready_kept"))
 
 
+@dataclass(frozen=True)
+class Offer:
+
+    acks: dict[str, tuple[dict, dict]]
+    marks: dict[str, list[str]]
+    runs: dict[str, list[dict]]
+    commands: dict[str, tuple[dict, dict]]
+    detours: list[str]
+    interactive: bool
+
+    @classmethod
+    def of(cls, pipeline: str) -> "Offer":
+        acks, commands = {}, {}
+        for stage, step in engine.pairs(engine.stages(pipeline)):
+            if step["executor"] == "agent" and not pipeline_facts.checked(step):
+                acks[step["id"]] = (stage, step)
+            if step["executor"] == "script" and step.get("command"):
+                commands[step["id"]] = (stage, step)
+        marks: dict[str, list[str]] = {}
+        runs: dict[str, list[dict]] = {}
+        detours = []
+        for stage, step, _, spec in engine.declared(pipeline):
+            if spec.get("done"):
+                marks.setdefault(spec["done"], []).append(spec.get("id", step["id"]))
+            if spec.get("run"):
+                runs.setdefault(spec["run"], []).append(spec)
+            if spec.get("detour"):
+                detours.append(spec.get("id", step["id"]))
+        if any(step.get("handoff") for _, step in engine.pairs(engine.stages(pipeline))):
+            spec = engine.session("handoff")
+            runs.setdefault(spec["run"], []).append(spec)
+        interactive = any(step.get("interactive") for _, step in engine.pairs(engine.stages(pipeline)))
+        return cls(acks, marks, runs, commands, detours, interactive)
+
+    def names(self) -> list[str]:
+        return [*self.acks, *self.marks]
+
+    def run_names(self) -> list[str]:
+        return [*self.runs, *self.commands]
+
+    def free(self, run: str) -> bool:
+        actions = pipeline_facts.actions()
+        return run in self.commands or all(not actions[spec.get("action", run)].owned for spec in self.runs.get(run, []))
+
+
+def act_flags(args: argparse.Namespace) -> list[str]:
+    return [f"--{flag}" for flag in INTERACTIVE_FLAGS if getattr(args, flag)]
+
+
+def validate(offer: Offer, pipeline: str, args: argparse.Namespace) -> None:
+    foreign = act_flags(args) if not offer.interactive else []
+    if args.local and "review-round" not in {spec.get("action") for specs in offer.runs.values() for spec in specs}:
+        foreign.append("--local")
+    if args.fix and not offer.detours:
+        foreign.append("--fix")
+    if foreign:
+        raise RuntimeError(msg("gate_flag_foreign", pipeline, ", ".join(foreign)))
+    if args.done and args.done not in offer.names():
+        raise RuntimeError(msg("gate_step_unknown", args.done, ", ".join(sorted(offer.names()))))
+    if args.run and args.run not in offer.run_names():
+        raise RuntimeError(msg("gate_step_unknown", args.run, ", ".join(offer.run_names())))
+
+
+def owned(step: Step, run: str) -> dict:
+    if not step.spec or step.spec.get("run") != run:
+        raise RuntimeError(msg("gate_owned_early", run) + "\n" + step.text)
+    return step.spec
+
+
+def detoured(root: Path, flow: Session, step: Step, args: argparse.Namespace) -> dict:
+    detour = (step.spec or {}).get("detour")
+    if not detour:
+        offer = Offer.of(flow.pipeline)
+        raise RuntimeError(msg("gate_release_early", " / ".join(offer.detours)) + "\n" + step.text)
+    fix = forge.change(args.fix)
+    target = flow.target(detour["into"])
+    if fix is None or fix.state != "open" or fix.base != target:
+        raise RuntimeError(msg("gate_release_fix_target", args.fix, target))
+    head = git(root, "rev-parse", "HEAD")
+    if head != fix.head_sha:
+        raise RuntimeError(msg("gate_release_fix_head", args.fix, head, fix.head_sha))
+    env = {**os.environ, **change_env(fix)}
+    command = [executable(part) if part == "python3" else part for part in detour["command"]]
+    if subprocess.run([*command, "--base", "origin/" + target], cwd=root, env=env, check=False).returncode:
+        raise RuntimeError(msg("gate_release_fix_gates", args.fix))
+    return {**detour, "change": args.fix, "from": step.key}
+
+
+def main_act(root: Path, state: dict, offer: Offer, args: argparse.Namespace) -> None:
+    if not (args.done or args.run or args.fix):
+        return
+    flow = MainSession(root, state)
+    step = flow.next()
+    if args.done:
+        wanted = offer.marks[args.done]
+        declaring = [(stage, item) for stage, item in flow.steps
+                     if any(engine.variant_spec(value).get("done") == args.done for value in item.get("prompts", {}).values())]
+        at = step.key if any(engine.key(*pair) == step.key for pair in flow.steps) else flow.detour.get("from")
+        position = next((index for index, pair in enumerate(flow.steps) if engine.key(*pair) == at), None)
+        if position is not None and declaring and all(flow.steps.index(pair) < position for pair in declaring):
+            return
+        if not step.spec or step.spec.get("done") != args.done:
+            raise RuntimeError(msg("gate_release_early", " / ".join(wanted)) + "\n" + step.text)
+        update(root, state["session"], lambda fresh: fresh["acks"].update({step.key: {"head": step.head}}))
+        return
+    if args.fix:
+        detour = detoured(root, flow, step, args)
+        pin(root, state, detour=detour)
+        return
+    spec = owned(step, args.run)
+    pipeline_facts.actions()[spec.get("action", args.run)].run(flow, step, args)
+
+
+def task_act(root: Path, state: dict, offer: Offer, args: argparse.Namespace) -> dict:
+    workspace = Workspace(root)
+    data = bound(workspace, state)
+    flow = TaskSession(root, state, workspace, data)
+    if (args.done or args.run) and not (data and data["path"]):
+        unbound = TaskSession(root, state, workspace, None)
+        raise RuntimeError(engine.walk((pair for pair in unbound.steps if pair[1].get("guard")), unbound.evaluate).text)
+    validate(offer, flow.pipeline, args)
+    head = git(Path(data["path"]), "rev-parse", "HEAD") if args.done or args.run else ""
+    actions = pipeline_facts.actions()
+    changes = []
+    if args.run in offer.runs and not offer.free(args.run):
+        step = flow.next()
+        spec = owned(step, args.run)
+        change = actions[spec.get("action", args.run)].run(flow, step, args, head=head)
+        changes.append(change)
+    elif args.run in offer.runs:
+        spec = offer.runs[args.run][0]
+        changes.append(actions[spec.get("action", args.run)].run(flow, None, args, head=head))
+    outcome = clean = None
+    if args.run in offer.commands:
+        stage, step = offer.commands[args.run]
+        name = engine.key(stage, step)
+        green = state["acks"].get(name, {}).get("green", "")
+        clean = not dirty(Path(data["path"]))
+        outcome = run_command(step, data, state_file(root, state["session"]).with_suffix(f".{args.run}.log"), green)
+        changes.append(lambda fresh: fresh["acks"].update(
+            {name: {"head": head, **outcome, "green": head if outcome["ok"] and clean else green}}))
+
+    def change(fresh: dict) -> None:
+        clarify = fresh["clarify"]
+        if args.question:
+            clarify.update(questions=clarify.get("questions", []) + args.question, answered=False)
+        if args.sdd:
+            clarify["sdd"] = args.sdd
+        if args.clarified:
+            clarify["done"] = True
+        fresh["assumptions"] += args.assume
+        if args.done:
+            stage, step = offer.acks[args.done]
+            fresh["acks"][engine.key(stage, step)] = {
+                "head": head, "epoch": len({item["head"] for item in fresh["rounds"] if item["head"] != head})}
+        for item in changes:
+            if item:
+                item(fresh)
+
+    return update(root, state["session"], change)
+
+
 def cli(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="pipeline-run.py next", description=msg("gate_cli"))
-    parser.add_argument("pipeline", choices=("change", "release"))
+    parser.add_argument("pipeline", choices=engine.entry_pipelines())
     parser.add_argument("--session", default="")
     parser.add_argument("--done", default="")
     parser.add_argument("--run", default="", metavar="STEP")
@@ -1290,78 +1242,19 @@ def cli(argv: list[str]) -> int:
             print(msg("gate_left", state["session"]))
             return 0
         state = enter(root, state)
-        if args.pipeline == "release" and not releasing(state):
-            if "release/tag-flow" not in module_paths():
-                raise RuntimeError(msg("gate_release_module"))
+        if args.pipeline != state_pipeline(state) and args.pipeline != pipeline_of({}):
+            entry_module(args.pipeline)
             if state.get("branch"):
-                raise RuntimeError(msg("gate_entry_bound", state["branch"], NEXT.format(state["session"]) + " --leave"))
-            pin(root, state, entry={**state.get("entry", {}), "release": True})
-        if args.fix and not releasing(state):
-            raise RuntimeError(msg("gate_release_flag"))
+                raise RuntimeError(msg("gate_entry_bound", state["branch"], next_command(state) + " --leave"))
+            pin(root, state, entry={**state.get("entry", {}), "pipeline": args.pipeline})
+        pipeline = state_pipeline(state)
+        offer = Offer.of(pipeline)
         if releasing(state):
-            release_act(root, state, args)
+            validate(offer, pipeline, args)
+            main_act(root, state, offer, args)
             print(waited(root, live(root, state["session"]), args).text)
             return 0
-        workspace = Workspace(root)
-        data = bound(workspace, state)
-        steps = plan()
-        if (args.done or args.run) and not (data and data["path"]):
-            raise RuntimeError(claim(state, steps))
-        head = git(Path(data["path"]), "rev-parse", "HEAD") if args.done or args.run else ""
-        commands = {step["id"]: step for step in steps if step.get("actor") == "command"}
-        named = {step["id"] for step in steps if acked(step)}
-        if args.done and args.done not in named:
-            raise RuntimeError(msg("gate_step_unknown", args.done, ", ".join(sorted(named))))
-        if args.run and args.run not in ("review", *OWNED, *commands):
-            raise RuntimeError(msg("gate_step_unknown", args.run, ", ".join(["review", *OWNED, *commands])))
-        flow = Flow(root, state, workspace, data, steps) if args.run in ("review", *OWNED) else None
-        if args.run in OWNED:
-            own(flow, args.run, head)
-        green = state["acks"].get(args.run, {}).get("green", "")
-        outcome = clean = None
-        if args.run in commands:
-            clean = not dirty(Path(data["path"]))
-            outcome = run_command(commands[args.run], data,
-                                  state_file(root, state["session"]).with_suffix(f".{args.run}.log"), green)
-        entry = None
-        if args.run == "review":
-            pull = flow.pull
-            if pull is None:
-                raise RuntimeError(drafted(state, data, producer(steps, "draft-pr")))
-            ordered = state.get("entry", {}).get("review") == "local" and flow.pending
-            local = args.local or ("direct" if ordered else "")
-            if local:
-                text_templates.choice("LocalReason", local)
-            entry = {"head": head, "at": now(), "mode": "local", "reason": local}
-            if not local:
-                try:
-                    forge.request_review(pull.number)
-                    entry.update(mode="remote", reason="")
-                except forge.ForgeUnsettled as error:
-                    entry.update(mode="remote", reason="unavailable", error=str(error))
-                except (forge.ForgeError, RuntimeError, OSError) as error:
-                    entry.update(reason="unavailable", error=str(error))
-
-        def change(fresh: dict) -> None:
-            clarify = fresh["clarify"]
-            if args.question:
-                clarify.update(questions=clarify.get("questions", []) + args.question, answered=False)
-            if args.sdd:
-                clarify["sdd"] = args.sdd
-            if args.clarified:
-                clarify["done"] = True
-            fresh["assumptions"] += args.assume
-            if args.done:
-                fresh["acks"][args.done] = {
-                    "head": head, "epoch": len({item["head"] for item in fresh["rounds"] if item["head"] != head})}
-            if outcome is not None:
-                fresh["acks"][args.run] = {"head": head, **outcome, "green": head if outcome["ok"] and clean else green}
-            if args.run == "handoff":
-                fresh["acks"]["handoff"] = {"head": head}
-            if entry:
-                fresh["rounds"].append(entry)
-
-        state = update(root, state["session"], change)
+        state = task_act(root, state, offer, args)
         print(waited(root, state, args).text)
         return 0
     except (RuntimeError, OSError, ValueError, KeyError, forge.ForgeError) as error:

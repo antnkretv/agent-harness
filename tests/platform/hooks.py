@@ -226,27 +226,31 @@ def check_release_merge() -> None:
     красный Check ведет к правке, а не к мержу."""
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
     import script_paths  # noqa: F401
+    import facts_release
     import pipeline_next
     from types import SimpleNamespace
 
     context = pipeline_next.check_context()
     pull = SimpleNamespace(number=7, head_sha="a" * 40, draft=False, state="open", head="develop")
     forge = pipeline_next.forge
-    saved = (pipeline_next.head_checks, pipeline_next.ci_checked, forge.change_link, forge.change_ref)
+    saved = (pipeline_next.head_checks, pipeline_next.ci_checked, facts_release.ci_checked, forge.change_link,
+             forge.change_ref)
     try:
-        pipeline_next.ci_checked = lambda: True
+        pipeline_next.ci_checked = facts_release.ci_checked = lambda: True
         forge.change_link = forge.change_ref = lambda number: f"#{number}"
         for merge, state, expected in (("agent", "success", "release-merge"), ("", "success", "release-wait"),
                                        ("human", "success", "release-wait"), ("agent", "failure", "release-fix")):
             pipeline_next.head_checks = lambda sha, state=state: {
                 context: SimpleNamespace(name=context, state=state, kind="job", url="")}
-            release = pipeline_next.Release(ROOT, {"session": "probe-release", "entry": {"merge": merge} if merge else {}})
+            entry = {"pipeline": "release", **({"merge": merge} if merge else {})}
+            release = pipeline_next.MainSession(ROOT, {"session": "probe-release", "entry": entry, "acks": {}})
             release.__dict__.update(pull=pull, fix=None)
-            found = release.opened(pull).id
+            found = release.walk(release.steps[1:3]).id
             if found != expected:
                 fail(f"release PR with --merge {merge or '-'} and Check {state} must lead to {expected}, got {found}")
     finally:
-        pipeline_next.head_checks, pipeline_next.ci_checked, forge.change_link, forge.change_ref = saved
+        (pipeline_next.head_checks, pipeline_next.ci_checked, facts_release.ci_checked, forge.change_link,
+         forge.change_ref) = saved
 
 
 def check_pipeline_deny() -> None:
@@ -273,7 +277,9 @@ def check_merge_gate() -> None:
     pulls = {"1": ("feature/probe", base), "2": ("fix/probe", release), "3": (base, release),
              "4": (merge_policy.CUT_PREFIX + "v9.9.9", release), "5": (release, base),
              "6": (merge_policy.BACK_PREFIX + "v9.9.9", base)}
-    task, cut, back = (merge_policy.declared(name) for name in ("merge", "release-merge", "release-back-merge"))
+    declared = read_json(ROOT / ".harness" / "kit" / "methodology.json")["processes"]
+    task, cut, back = (next(step["method"] for step in declared[name]["steps"] if step["id"] == "merge")
+                       for name in ("merge", "release-merge", "release-back-merge"))
     wanted = {"1": task, "2": task, "3": cut, "4": cut, "5": back, "6": back}
     method = registry(".harness/kit/messages.env", "perms_merge_method")
     tools = merge_policy.forge.tools
@@ -533,7 +539,7 @@ def check_session_gate() -> None:
         allowed(edit(repo / "file.txt"), "session outside the pipeline")
         allowed(hook("tool", {"session_id": led, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}),
                 "first pipeline call")
-        refused(edit(repo / "file.txt"), instruction("session/claim"), "edit before claim")
+        refused(edit(repo / "file.txt"), instruction("steps/develop/claim/claim"), "edit before claim")
 
         # Условия входа задает сообщение человека, которое начинается с вызова скилла: остальное их не меняет.
         asked = "probe-entry-session"
@@ -558,7 +564,7 @@ def check_session_gate() -> None:
         allowed(edit(repo / "file.txt", free), "same edit from a session outside the pipeline")
 
         copy = Path(json.loads(tool("task-worktree.py", "start", "--type", "chore", "--key", "probe", "--session", led, "--json"))["path"])
-        refused(edit(copy / "file.txt"), instruction("session/clarify"), "edit before clarify")
+        refused(edit(copy / "file.txt"), instruction("steps/develop/clarify/ask"), "edit before clarify")
         tool("pipeline-run.py", "next", "change", "--session", led, "--clarified")
         allowed(edit(copy / "file.txt"), "edit in the task copy after clarify")
         refused(edit(repo / "file.txt"), instruction("session/wrong-copy"), "edit outside the task copy")
@@ -660,7 +666,7 @@ def check_session_gate() -> None:
                     "message": {"content": [{"type": "tool_result", "tool_use_id": use}]}}
             return json.dumps(call) + "\n" + json.dumps(done) + "\n"
 
-        implement = instruction("session/implement")
+        implement = instruction("steps/develop/implement/implement")
         stop = {"session_id": led, "transcript_path": str(journal)}
         journal.write_text(launch("toolu_server", "npm run dev"), encoding="utf-8")
         if not implement.fullmatch(hook("stop", stop)[0].get("reason", "")):
@@ -904,7 +910,7 @@ def pipeline_modes() -> None:
         ah, entry = load_loader(root)
         (root / ".git").mkdir()
         (root / ".harness" / "kit" / "methodology.json").write_text(json.dumps(
-            {"processes": {"develop": {"doc": ".agents/skills/ah-issue-dev/SKILL.md"}}}), encoding="utf-8")
+            {"entries": {"ah-issue-dev": {"pipeline": "change", "workspace": "task", "flags": {}}}}), encoding="utf-8")
         lock = root / ".harness" / "project" / "lock.json"
         lock.write_text(json.dumps({"kit": {"name": "agent-harness", "tree": "0" * 64,
                                             "repository": (root / "missing").as_uri()}}), encoding="utf-8")

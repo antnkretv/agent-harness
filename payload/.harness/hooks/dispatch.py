@@ -15,7 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".harness" / "kit" / "hooks"
 START = "session-start"
-RELEASE_SKILL = "ah-release"
 PIPELINE_RUN = "pipeline-run.py"
 AGENT_RUN = "HARNESS_AGENT_RUN"
 EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
@@ -63,11 +62,12 @@ def session_file(root: Path, session: str) -> Path:
 
 def skill_call(prompt: str, root: Path) -> "re.Match | None":
     try:
-        doc = json.loads((root / ".harness" / "kit" / "methodology.json").read_text(encoding="utf-8"))["processes"]["develop"]["doc"]
-    except (OSError, ValueError, LookupError, TypeError):
+        entries = json.loads((root / ".harness" / "kit" / "methodology.json").read_text(encoding="utf-8"))["entries"]
+        skills = [name for name, entry in entries.items() if "flags" in entry]
+    except (OSError, ValueError, LookupError, TypeError, AttributeError):
         return None
-    names = "|".join(re.escape(name) for name in (Path(str(doc)).parent.name, RELEASE_SKILL) if name)
-    return re.match(rf"\s*[/$](?P<skill>{names})(?=\s|$)", prompt) if doc else None
+    names = "|".join(re.escape(str(name)) for name in skills)
+    return re.match(rf"\s*[/$](?P<skill>{names})(?=\s|$)", prompt) if names else None
 
 
 def tool(payload: dict) -> str:

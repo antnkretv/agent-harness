@@ -4,215 +4,340 @@
    {
     "stage": "develop",
     "step": "claim",
-    "actor": "agent",
-    "facts": [
-     "branch"
+    "executor": "agent",
+    "needs": [],
+    "done": [
+     "task-branch"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": true,
+    "prompts": {
+     "claim": ".harness/kit/prompts/steps/develop/claim/claim.md"
+    }
    },
    {
     "stage": "develop",
     "step": "clarify",
-    "actor": "agent",
-    "facts": [
+    "executor": "agent",
+    "needs": [
+     "task-branch"
+    ],
+    "done": [
      "clarified"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": true
+    "interactive": true,
+    "guard": true,
+    "prompts": {
+     "ask": ".harness/kit/prompts/steps/develop/clarify/ask.md",
+     "wait": {
+      "prompt": ".harness/kit/prompts/steps/develop/clarify/wait.md",
+      "id": "clarify-wait"
+     },
+     "answered": {
+      "prompt": ".harness/kit/prompts/steps/develop/clarify/answered.md",
+      "id": "clarify-answered"
+     }
+    }
    },
    {
     "stage": "develop",
     "step": "sync-base",
-    "actor": "agent",
-    "facts": [
-     "merged-base"
+    "executor": "agent",
+    "needs": [
+     "clarified"
+    ],
+    "done": [
+     "base-merged"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": ".harness/kit/prompts/steps/develop/sync-base/merge.md"
+    }
    },
    {
     "stage": "develop",
     "step": "implement",
-    "actor": "agent",
-    "facts": [
-     "commits"
+    "executor": "agent",
+    "needs": [
+     "base-merged"
+    ],
+    "done": [
+     "committed"
     ],
     "gates": [
      "commit-format"
     ],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "commit": ".harness/kit/prompts/session/commit.md",
+     "implement": ".harness/kit/prompts/steps/develop/implement/implement.md"
+    }
    },
    {
     "stage": "verification",
     "step": "test-audit",
-    "actor": "agent",
-    "facts": [],
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
    },
    {
     "stage": "verification",
     "step": "finding-audit",
-    "actor": "agent",
-    "facts": [],
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
    },
    {
     "stage": "verification",
     "step": "pre-draft-audit",
-    "actor": "agent",
-    "facts": [],
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
    },
    {
     "stage": "simplification",
     "step": "simplify",
-    "actor": "agent",
-    "facts": [],
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "round",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
    },
    {
     "stage": "simplification",
     "step": "checkpoint",
-    "actor": "agent",
-    "facts": [
-     "simplification-checkpoint"
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [
+     "clean"
     ],
     "gates": [
      "commit-format"
     ],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "commit": ".harness/kit/prompts/session/commit.md"
+    }
    },
    {
     "stage": "verification.2",
     "step": "test-audit",
-    "actor": "agent",
-    "facts": [],
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
    },
    {
     "stage": "verification.2",
     "step": "finding-audit",
-    "actor": "agent",
-    "facts": [],
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
    },
    {
     "stage": "verification.2",
     "step": "pre-draft-audit",
-    "actor": "agent",
-    "facts": [],
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
    },
    {
     "stage": "draft-pr",
     "step": "draft-pr",
-    "actor": "agent",
-    "facts": [
-     "pushed-head",
-     "draft-pr"
+    "executor": "agent",
+    "needs": [
+     "clean"
+    ],
+    "done": [
+     "pushed",
+     "draft-open"
     ],
     "gates": [
      "project-gate",
      "pr-issue-link"
     ],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "push": ".harness/kit/prompts/steps/draft-pr/draft-pr/push.md",
+     "draft": [
+      ".harness/kit/prompts/steps/draft-pr/draft-pr/draft.md",
+      ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
+     ],
+     "stats": [
+      ".harness/kit/prompts/steps/draft-pr/draft-pr/stats.md",
+      ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
+     ]
+    }
    },
    {
     "stage": "review",
     "step": "review",
-    "actor": "",
-    "facts": [],
+    "executor": "script",
+    "needs": [
+     "draft-open"
+    ],
+    "done": [
+     "reviewed"
+    ],
     "gates": [],
-    "workflow": "",
+    "workflow": "review",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {
      "changes": {
       "target": "develop",
@@ -220,33 +345,88 @@
      }
     },
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "request": {
+      "prompt": ".harness/kit/prompts/steps/review/review/request.md",
+      "run": "review",
+      "action": "review-round"
+     },
+     "retry": {
+      "prompt": ".harness/kit/prompts/steps/review/review/retry.md",
+      "run": "review",
+      "action": "review-round"
+     },
+     "carry": {
+      "prompt": ".harness/kit/prompts/steps/review/review/carry.md",
+      "run": "review",
+      "action": "review-round"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/steps/review/review/wait.md",
+      "id": "review-wait"
+     },
+     "local": {
+      "prompt": ".harness/kit/prompts/steps/review/review/local.md",
+      "id": "local-review"
+     },
+     "fix": {
+      "prompt": ".harness/kit/prompts/steps/review/review/fix.md",
+      "id": "fix"
+     }
+    }
    },
    {
     "stage": "final-gates",
     "step": "gates",
-    "actor": "command",
-    "facts": [
-     "verified-head"
+    "executor": "script",
+    "needs": [
+     "reviewed"
+    ],
+    "done": [
+     "ci-green"
     ],
     "gates": [],
     "workflow": "",
+    "command": [
+     "python3",
+     ".harness/kit/scripts/check/check-all.py",
+     "--change"
+    ],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "fix": ".harness/kit/prompts/steps/final-gates/gates/fix.md",
+     "wait": {
+      "prompt": ".harness/kit/prompts/steps/final-gates/gates/wait.md",
+      "id": "gates-wait"
+     },
+     "missing": {
+      "prompt": ".harness/kit/prompts/steps/final-gates/gates/missing.md",
+      "id": "gates-missing"
+     }
+    }
    },
    {
     "stage": "merge",
     "step": "ready",
-    "actor": "agent",
-    "facts": [
-     "ready-pr"
+    "executor": "agent",
+    "needs": [
+     "ci-green"
+    ],
+    "done": [
+     "ready"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [
      "approvals",
      "threads",
@@ -255,162 +435,553 @@
     ],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "ready": ".harness/kit/prompts/steps/merge/ready/ready.md",
+     "unreviewed": {
+      "prompt": ".harness/kit/prompts/steps/merge/ready/unreviewed.md",
+      "id": "ready-local",
+      "run": "ready",
+      "action": "mark-ready"
+     },
+     "local": {
+      "prompt": ".harness/kit/prompts/steps/merge/ready/local.md",
+      "id": "ready-local",
+      "run": "ready",
+      "action": "mark-ready"
+     }
+    }
    },
    {
     "stage": "merge",
     "step": "before-merge",
-    "actor": "human",
-    "facts": [
-     "merge-authorization"
+    "executor": "human",
+    "needs": [
+     "ready"
+    ],
+    "done": [
+     "merge-authorized"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
    },
    {
     "stage": "merge",
     "step": "merge",
-    "actor": "human",
-    "facts": [
+    "executor": "human",
+    "needs": [
+     "merge-authorized"
+    ],
+    "done": [
      "merged"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "squash",
     "handoff": {
      "label": "merge-by-agent",
      "actor": "agent"
     },
+    "merges": {
+     "into": [
+      "base",
+      "production"
+     ]
+    },
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": ".harness/kit/prompts/steps/merge/merge/merge.md"
+    }
    },
    {
     "stage": "merge",
     "step": "after-merge",
-    "actor": "agent",
-    "facts": [
-     "closed-issue",
-     "retired-workspace"
+    "executor": "agent",
+    "needs": [
+     "merged"
+    ],
+    "done": [
+     "issue-closed",
+     "workspace-retired"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "cleanup": ".harness/kit/prompts/steps/merge/after-merge/cleanup.md"
+    }
    }
   ],
   "release": [
    {
     "stage": "release-cut",
     "step": "cut",
-    "actor": "pipeline",
-    "facts": [
+    "executor": "script",
+    "needs": [],
+    "done": [
      "release-pr"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "cut": {
+      "prompt": ".harness/kit/prompts/steps/release-cut/cut/cut.md",
+      "id": "release-cut",
+      "done": "release-cut"
+     }
+    }
    },
    {
     "stage": "release-merge",
     "step": "ready",
-    "actor": "agent",
-    "facts": [
-     "ready-pr"
+    "executor": "agent",
+    "needs": [
+     "release-pr"
+    ],
+    "done": [
+     "release-ready"
     ],
     "gates": [],
     "workflow": "check",
+    "command": [],
     "readiness": [
      "checks"
     ],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "fix": {
+      "prompt": ".harness/kit/prompts/steps/release-merge/ready/fix.md",
+      "id": "release-fix",
+      "detour": {
+       "pipeline": "release-fix",
+       "into": "base",
+       "abandon": true,
+       "resume": "restart",
+       "command": [
+        "python3",
+        ".harness/kit/scripts/check/check-all.py",
+        "--tree"
+       ]
+      }
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     },
+     "ready": {
+      "prompt": ".harness/kit/prompts/steps/release-merge/ready/ready.md",
+      "id": "release-ready",
+      "run": "ready",
+      "action": "release-ready"
+     }
+    }
    },
    {
     "stage": "release-merge",
     "step": "merge",
-    "actor": "human",
-    "facts": [
-     "master-push"
+    "executor": "human",
+    "needs": [
+     "release-ready"
+    ],
+    "done": [
+     "merged"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "merge",
     "handoff": {},
+    "merges": {
+     "into": [
+      "production"
+     ],
+     "from": [
+      "base",
+      "cut"
+     ]
+    },
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
+      "id": "release-merge"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
    },
    {
     "stage": "release-deliver",
     "step": "deliver",
-    "actor": "pipeline",
-    "facts": [
-     "version-tag",
-     "release-notice"
+    "executor": "script",
+    "needs": [
+     "merged"
+    ],
+    "done": [
+     "release-delivered"
     ],
     "gates": [],
     "workflow": "release",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     },
+     "accept": {
+      "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/accept.md",
+      "id": "release-accept",
+      "done": "release-accept"
+     },
+     "hotfix": {
+      "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/hotfix.md",
+      "id": "release-hotfix",
+      "done": "release-accept",
+      "detour": {
+       "pipeline": "release-hotfix",
+       "into": "production",
+       "resume": "none",
+       "command": [
+        "python3",
+        ".harness/kit/scripts/check/check-all.py",
+        "--tree"
+       ]
+      }
+     }
+    }
    },
    {
     "stage": "release-back-merge",
     "step": "back-merge",
-    "actor": "pipeline",
-    "facts": [
-     "back-merge-pr"
+    "executor": "script",
+    "needs": [
+     "release-delivered"
     ],
+    "done": [],
     "gates": [],
-    "workflow": "",
+    "workflow": "release",
+    "command": [],
     "readiness": [],
     "method": "",
     "handoff": {},
+    "merges": {},
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
    },
    {
     "stage": "release-back-merge",
     "step": "merge",
-    "actor": "human",
-    "facts": [
-     "base-merge"
+    "executor": "human",
+    "needs": [],
+    "done": [
+     "merged"
     ],
     "gates": [],
     "workflow": "",
+    "command": [],
     "readiness": [],
     "method": "merge",
     "handoff": {},
+    "merges": {
+     "into": [
+      "base"
+     ],
+     "from": [
+      "production",
+      "back"
+     ]
+    },
     "transition": {},
     "scope": "",
-    "session": false
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
+      "id": "release-merge"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   }
+  ],
+  "release-fix": [
+   {
+    "stage": "release-fix",
+    "step": "checks",
+    "executor": "agent",
+    "needs": [],
+    "done": [
+     "fix-green"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "fix": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/checks/fix.md",
+      "id": "release-fix-checks"
+     }
+    }
+   },
+   {
+    "stage": "release-fix",
+    "step": "review",
+    "executor": "agent",
+    "needs": [
+     "fix-green"
+    ],
+    "done": [
+     "fix-ready-status"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "review": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/review/review.md",
+      "id": "release-fix-review",
+      "run": "review",
+      "action": "fix-review"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   },
+   {
+    "stage": "release-fix",
+    "step": "merge",
+    "executor": "human",
+    "needs": [
+     "fix-ready-status"
+    ],
+    "done": [
+     "merged"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "squash",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/merge/merge.md",
+      "id": "release-merge-fix"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   },
+   {
+    "stage": "release-close",
+    "step": "close",
+    "executor": "agent",
+    "needs": [
+     "merged"
+    ],
+    "done": [
+     "release-closed"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "close": {
+      "prompt": ".harness/kit/prompts/steps/release-close/close/close.md",
+      "id": "release-close",
+      "run": "close",
+      "action": "release-close"
+     }
+    }
+   }
+  ],
+  "release-hotfix": [
+   {
+    "stage": "release-fix",
+    "step": "checks",
+    "executor": "agent",
+    "needs": [],
+    "done": [
+     "fix-green"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "fix": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/checks/fix.md",
+      "id": "release-fix-checks"
+     }
+    }
+   },
+   {
+    "stage": "release-fix",
+    "step": "review",
+    "executor": "agent",
+    "needs": [
+     "fix-green"
+    ],
+    "done": [
+     "fix-ready-status"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "review": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/review/review.md",
+      "id": "release-fix-review",
+      "run": "review",
+      "action": "fix-review"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   },
+   {
+    "stage": "release-fix",
+    "step": "merge",
+    "executor": "human",
+    "needs": [
+     "fix-ready-status"
+    ],
+    "done": [
+     "merged"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "squash",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/merge/merge.md",
+      "id": "release-merge-fix"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
    }
   ]
  },
@@ -2376,12 +2947,12 @@
     "counted": true,
     "poll": false,
     "report": "a886f769d115",
-    "text": "18316e6a239a"
+    "text": "27239f96c578"
    },
    {
     "do": "--done release-accept",
     "exit": 1,
-    "error": "b5c140d0a5cc"
+    "error": "ef7b03697841"
    }
   ],
   "release/cut-missing": [
@@ -2393,7 +2964,7 @@
     "counted": true,
     "poll": false,
     "report": "f6b453820807",
-    "text": "4c8cde3252d2"
+    "text": "a58d9f20d999"
    }
   ],
   "release/human": [
@@ -2495,7 +3066,7 @@
     "counted": true,
     "poll": false,
     "report": "ba424600af97",
-    "text": "7f854b006ccb"
+    "text": "7cabe6f60c6b"
    },
    {
     "do": "accepted",
@@ -2505,7 +3076,7 @@
     "counted": true,
     "poll": false,
     "report": "ba424600af97",
-    "text": "7f854b006ccb"
+    "text": "7cabe6f60c6b"
    }
   ],
   "release/agent": [
@@ -2629,7 +3200,7 @@
     "counted": true,
     "poll": false,
     "report": "16c83a1c370f",
-    "text": "6e24d93c743b"
+    "text": "a61bfc861180"
    },
    {
     "do": "fix approved",
@@ -2691,7 +3262,7 @@
     "counted": true,
     "poll": false,
     "report": "39257f13eb51",
-    "text": "86e8f3aee1f4"
+    "text": "c743fd230feb"
    }
   ],
   "release/hotfix": [
@@ -2753,7 +3324,7 @@
     "counted": true,
     "poll": false,
     "report": "809a4df93fc6",
-    "text": "be816047f951"
+    "text": "54e1e73e59ca"
    },
    {
     "do": "accepted",
@@ -2763,7 +3334,7 @@
     "counted": true,
     "poll": false,
     "report": "809a4df93fc6",
-    "text": "be816047f951"
+    "text": "54e1e73e59ca"
    }
   ],
   "release/delivery-missing": [
@@ -2805,7 +3376,7 @@
     "counted": true,
     "poll": false,
     "report": "b91a3877b08d",
-    "text": "0c08c7b558b0"
+    "text": "79eb7501e97e"
    }
   ]
  }

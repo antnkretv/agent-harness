@@ -346,7 +346,9 @@ class Bench:
         import task_workspace
         import tracker
 
-        self.forge_module, self.engine, self.tasks = forge, pipeline_next, task_workspace
+        from manifest import methodology
+
+        self.forge_module, self.engine, self.tasks, self.methodology = forge, pipeline_next, task_workspace, methodology
         self.forge, self.tracker = fakes(forge, tracker, self.names, self.origin)
         forge.active = lambda: self.forge
         tracker.active = lambda: self.tracker
@@ -394,7 +396,7 @@ class Bench:
     def record(self, label: str, step) -> None:
         self.trace.append({"do": label, "id": step.id, "head": self.names(step.head) if step.head else "",
                            "terminal": step.terminal, "counted": step.counted,
-                           "poll": step.id in self.engine.WAITS,
+                           "poll": step.poll,
                            "report": self.names.digest(json.dumps(step.report, sort_keys=True, ensure_ascii=False))
                            if step.report is not None else None,
                            "text": self.names.digest(step.text)})
@@ -436,7 +438,7 @@ class Bench:
         return code
 
     def entry(self, release: bool = False, **flags: str) -> str:
-        skill = self.engine.pipeline_skill(release)
+        skill = self.engine.pipeline_skill("release" if release else "change")
         return " ".join(["/" + skill, *(f"--{key} {value}" for key, value in flags.items()), "задача"])
 
     # ---------------------------------------------------------------- задача
@@ -474,7 +476,7 @@ class Bench:
         """Вердикты проходов: удаленные - ревью площадки, локальные - заметки агента с меткой локального круга."""
         import review_policy
 
-        tokens = self.engine.methodology("tokens")
+        tokens = self.methodology("tokens")
         mark = tokens["localRound"]
         for entry in review_policy.passes():
             state = states.get(entry["id"])
@@ -690,7 +692,8 @@ def scenario_label(bench: Bench) -> None:
     remote_approve(bench, number, head)
     to_gates(bench, head)
     bench.forge.mark_ready(number)
-    bench.forge.add_label(number, bench.engine.merge_label(bench.engine.plan()))
+    bench.forge.add_label(number, next(step["handoff"]["label"] for _, step in bench.engine.engine.pairs(
+        bench.engine.engine.stages("change")) if step.get("handoff")))
     bench.look("label set by human")
 
 
@@ -936,22 +939,22 @@ def scenario_delivery_missing(bench: Bench) -> None:
 
 
 def plan_projection(bench: Bench) -> dict:
-    """Состав конвейеров, который читает движок: стадия, шаг, исполнитель, факты, гейты и переходы."""
-    from pipeline_state import stages
+    """Состав конвейеров, который читает движок: стадия, шаг, исполнитель, факты, гейты, варианты и переходы."""
+    from pipeline_engine import stages
 
     found = {}
-    for pipeline in ("change", "release"):
+    for pipeline in bench.methodology("pipelines"):
         rows = []
         for stage in stages(pipeline):
-            steps = [{"id": stage["id"], "review": True}] if stage["process"] == "review" else stage["definition"]["steps"]
-            for step in steps:
-                rows.append({"stage": stage["id"], "step": step["id"], "actor": step.get("actor", ""),
-                             "facts": step.get("produces", []), "gates": step.get("gates", []),
-                             "workflow": step.get("workflow", ""),
+            for step in stage["definition"]["steps"]:
+                rows.append({"stage": stage["id"], "step": step["id"], "executor": step["executor"],
+                             "needs": step.get("needs", []), "done": step.get("done", []), "gates": step.get("gates", []),
+                             "workflow": step.get("workflow", ""), "command": step.get("command", []),
                              "readiness": [item.get("id") for item in step.get("readiness", [])],
                              "method": step.get("method", ""), "handoff": step.get("handoff", {}),
-                             "transition": stage.get("transitions", {}), "scope": step.get("scope", ""),
-                             "session": bool(step.get("session"))})
+                             "merges": step.get("merges", {}), "transition": stage.get("transitions", {}),
+                             "scope": step.get("scope", ""), "interactive": bool(step.get("interactive")),
+                             "guard": bool(step.get("guard")), "prompts": step.get("prompts", {})})
         found[pipeline] = rows
     return found
 

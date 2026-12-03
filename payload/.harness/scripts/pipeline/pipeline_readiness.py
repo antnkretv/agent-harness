@@ -15,7 +15,8 @@ import time
 
 from ci_common import ROOT, checks_state, ci_checked, forge, head_checks, msg, protected_status, release_change, threads_resolved
 from manifest import METHODOLOGY, entry_extensions
-from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest, produced_by
+import pipeline_engine as engine
+from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest
 
 CHECK_RUNS = 'checks'
 
@@ -37,7 +38,7 @@ class Readiness:
         return {'reviews': self.ready_reviews, 'threads': self.ready_threads, CHECK_RUNS: self.ready_checks}
 
     def reviewed(self) -> bool:
-        return any(entry['process'] == 'review' for entry in self.pipeline.steps)
+        return bool(self.pipeline.judged_steps())
 
     def release_change(self, change) -> bool:
         try:
@@ -59,9 +60,9 @@ class Readiness:
             raise Blocked(msg('runtime_unsupported_audit_composition') + ': ' + ', '.join(sorted(map(str, mismatch))))
 
     def ready_step(self) -> tuple[dict, dict]:
-        found = produced_by(self.pipeline.steps, self.pipeline.processes, 'ready-pr')
+        found = engine.readiness_step(self.pipeline.steps)
         if not found:
-            raise Blocked(msg('runtime_missing_process_definition') + 'ready-pr')
+            raise Blocked(msg('runtime_missing_process_definition') + self.pipeline.args.pipeline)
         return found
 
     def ready_inputs(self) -> None:
@@ -74,7 +75,7 @@ class Readiness:
             readers[reader](change)
 
     def ready_reviews(self, change) -> None:
-        if self.pipeline.review() != 'approved':
+        if self.pipeline.verdict(self.pipeline.judged_steps()[0][0]['definition']) != 'approved':
             raise Blocked(msg('runtime_review_requested_changes'))
 
     def ready_threads(self, change) -> None:
@@ -166,7 +167,7 @@ class Readiness:
             live_task = review_evidence.task_context(change.number) if live_task is None else live_task
             required = sorted({name for name in self.pipeline.args.required_check if not protected_status(name)})
             snapshot = {'head': change.head_sha, 'base': change.base_sha, 'policy': review_evidence.policy_hash(change.base_sha), 'task': hashlib.sha256(live_task.encode()).hexdigest()}
-            composition, processes = base_definitions(change.base_sha)
+            composition, processes = base_definitions(change.base_sha, self.pipeline.args.pipeline)
             audited_processes = self.pipeline.supported_audit_processes(composition, processes)
             evidence = forge.review_run(change.number, proof.url, snapshot)
             if not any((job.get('name') == 'pipeline-readiness' and job.get('conclusion') == 'success' for job in evidence['jobs'])):
@@ -174,7 +175,7 @@ class Readiness:
             files = forge.review_artifact(proof.url, 'review-pipeline-audit')
             report = json.loads(files.get('pipeline-audit.json', b''))
             audited = report.get('snapshot', {})
-            if report.get('v') != 1 or report.get('kind') != 'pipeline-audit' or report.get('pipeline') != 'change' or (report.get('change') != change.number) or (report.get('run') != proof.url) or any((audited.get(key) != snapshot[key] for key in ('head', 'base', 'policy'))) or (audited.get('composition') != digest(composition)) or (audited.get('task') != digest([live_task, 'change', '', change.number, required])) or (report.get('taskContext') != digest(live_task)) or (report.get('requiredChecks') != required) or (proof.description != review_evidence.readiness_fingerprint(change, digest(live_task), policy=snapshot['policy'])) or (set(report.get('processes', {})) != set(audited_processes)):
+            if report.get('v') != 1 or report.get('kind') != 'pipeline-audit' or report.get('pipeline') != self.pipeline.args.pipeline or (report.get('change') != change.number) or (report.get('run') != proof.url) or any((audited.get(key) != snapshot[key] for key in ('head', 'base', 'policy'))) or (audited.get('composition') != digest(composition)) or (audited.get('task') != digest([live_task, self.pipeline.args.pipeline, '', change.number, required])) or (report.get('taskContext') != digest(live_task)) or (report.get('requiredChecks') != required) or (proof.description != review_evidence.readiness_fingerprint(change, digest(live_task), policy=snapshot['policy'])) or (set(report.get('processes', {})) != set(audited_processes)):
                 return False
             for name, audit in report['processes'].items():
                 invocation = audit.get('invocation', {})

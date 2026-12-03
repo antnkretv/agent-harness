@@ -4,17 +4,16 @@ import subprocess
 
 import change_cost
 from ci_common import msg, tracker
-from pipeline_facts import checks, finishes, observes
-from pipeline_next import Step, claim, clarify_step, described, drafted
+from pipeline_facts import act, checks, finishes, observes, pause
+from pipeline_next import terms
 from pipeline_state import Blocked
 import review_evidence
 from task_workspace import Workspace, git
-import text_templates
 
 
-@checks("branch")
-def branch(context, step: dict):
-    return None if context.data else Step(step["id"], claim(context.state, context.steps))
+@checks("task-branch", variants={"claim": ()})
+def branch(context, stage: dict, step: dict):
+    return None if context.data else act("claim", tail=terms(context.state))
 
 
 def evidence_claim(pipeline) -> dict:
@@ -22,28 +21,37 @@ def evidence_claim(pipeline) -> dict:
     return pipeline.claim(change.head, change)
 
 
-@observes("branch", history=True, first=True, evidence=evidence_claim)
+@observes("task-branch", history=True, first=True, evidence=evidence_claim)
 def observe_claim(pipeline) -> dict:
     change = pipeline.change() if pipeline.args.change or pipeline.state.get('change') else None
     return pipeline.claim(pipeline.runtime.git('branch', '--show-current'), change, actor=True)
 
 
-@checks("clarified")
-def clarified(context, step: dict):
-    return clarify_step(context.state, step, context.path)
+@checks("clarified", variants=dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)))
+def clarified(context, stage: dict, step: dict):
+    clarify = context.state["clarify"]
+    if clarify.get("done") or clarify.get("sdd") and (context.path / clarify["sdd"] / "spec.md").is_file():
+        return None
+    values = {"ClarifyQuestions": "\n".join("- " + item for item in clarify.get("questions", []))}
+    track = clarify.get("sdd", "")
+    if clarify.get("questions") and not clarify.get("answered"):
+        return pause("wait", values, edits=track)
+    if clarify.get("questions"):
+        return act("answered", values, edits=track)
+    return act("ask", values, edits=track)
 
 
-@checks("merged-base")
-def merged_base(context, step: dict):
+@checks("base-merged", variants={"merge": ("BaseRef",)})
+def merged_base(context, stage: dict, step: dict):
     base = context.data["base"]
     behind = subprocess.run(["git", "-C", str(context.path), "merge-base", "--is-ancestor", base, "HEAD"],
                             capture_output=True, check=False).returncode == 1
     if not behind or context.committed and context.pull and context.pull.state == "open" and context.pending:
         return None
-    return context.step(step, text_templates.prompt("session/sync-base", context.values(step, BaseRef=base)))
+    return act("merge", {"BaseRef": base})
 
 
-@observes("merged-base", history=True, first=True, evidence=True)
+@observes("base-merged", history=True, first=True, evidence=True)
 def observe_base(pipeline) -> dict:
     base = pipeline.snapshot()['base']
     result = subprocess.run(['git', '-C', pipeline.runtime.path, 'merge-base', '--is-ancestor', base, 'HEAD'], check=False)
@@ -52,16 +60,14 @@ def observe_base(pipeline) -> dict:
     return {'base': base}
 
 
-@checks("commits")
-def commits(context, step: dict):
+@checks("committed", variants={"commit": (), "implement": ()})
+def commits(context, stage: dict, step: dict):
     if context.dirty:
-        return context.step(step, text_templates.prompt("session/commit", context.values(step)))
-    if context.committed:
-        return None
-    return context.step(step, text_templates.prompt("session/implement", context.values(step)))
+        return act("commit")
+    return None if context.committed else act("implement")
 
 
-@observes("commits", history=True, evidence=True)
+@observes("committed", history=True, evidence=True)
 def observe_commits(pipeline) -> dict:
     pipeline.require_clean()
     if not pipeline.runtime.git('rev-list', pipeline.snapshot()['base'] + '..HEAD'):
@@ -69,33 +75,39 @@ def observe_commits(pipeline) -> dict:
     return {'head': pipeline.runtime.git('rev-parse', 'HEAD')}
 
 
-@checks("simplification-checkpoint")
-def clean(context, step: dict):
-    return context.step(step, text_templates.prompt("session/commit", context.values(step))) if context.dirty else None
+@checks("clean", variants={"commit": ()})
+def clean(context, stage: dict, step: dict):
+    return act("commit") if context.dirty else None
 
 
-@observes("simplification-checkpoint", history=True, first=True)
+@observes("clean", history=True, first=True)
 def observe_clean(pipeline) -> dict:
     pipeline.require_clean()
     return {'head': pipeline.runtime.git('rev-parse', 'HEAD')}
 
 
-@checks("pushed-head")
-def pushed(context, step: dict):
+@checks("pushed", variants={"push": ("TaskBranch",)})
+def pushed(context, stage: dict, step: dict):
     remote = git(context.path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + context.data["branch"],
                  optional=True)
-    return None if remote == context.head else context.step(step, text_templates.prompt(
-        "session/push", context.values(step, TaskBranch=context.data["branch"])))
+    return None if remote == context.head else act("push", {"TaskBranch": context.data["branch"]})
 
 
-@checks("draft-pr")
-def opened(context, step: dict):
+def draft_values(context) -> dict:
+    return {"BaseBranch": context.data["base"].removeprefix("origin/"),
+            "DescriptionFlags": "--session " + context.state["session"]}
+
+
+@checks("draft-open", variants={"draft": ("BaseBranch", "DescriptionFlags"),
+                                 "stats": ("ChangeNumber", "DescriptionFlags")})
+def opened(context, stage: dict, step: dict):
     if not context.pull:
-        return context.step(step, drafted(context.state, context.data, step))
+        return act("draft", draft_values(context))
     kept = change_cost.kept(context.pull.body)
     if not kept or kept[0] == context.state["session"] and change_cost.missing(kept[1]) and change_cost.journaled(context.state):
-        text = text_templates.prompt("session/draft-stats", context.values(step, ChangeNumber=context.pull.number))
-        return context.step(step, described(text, f"--change {context.pull.number} --session {context.state['session']}"))
+        number = context.pull.number
+        return act("stats", {"ChangeNumber": number,
+                             "DescriptionFlags": f"--change {number} --session {context.state['session']}"})
     return None
 
 
@@ -110,12 +122,12 @@ def current_draft(pipeline, bind: bool = False) -> dict:
     return {'change': change.number, 'head': change.head_sha}
 
 
-@observes("draft-pr", history=True, first=True)
+@observes("draft-open", history=True, first=True)
 def observe_draft(pipeline) -> dict:
     return current_draft(pipeline, bind=True)
 
 
-@observes("closed-issue", history=True, first=True)
+@observes("issue-closed", history=True, first=True)
 def observe_closed(pipeline) -> dict:
     change = pipeline.change()
     key = pipeline.related_issue(change.head, change)
@@ -126,10 +138,9 @@ def observe_closed(pipeline) -> dict:
     return {'change': change.number, 'issue': issue.key if issue else '', 'closing': closing, 'open': issue.open if issue else None}
 
 
-@checks("retired-workspace")
-def retired(context, step: dict):
-    return context.step(step, text_templates.prompt("session/cleanup", context.values(
-        step, ChangeNumber=context.pull.number, MainClone=context.workspace.common.parent)))
+@checks("workspace-retired", variants={"cleanup": ("ChangeNumber", "MainClone")})
+def retired(context, stage: dict, step: dict):
+    return act("cleanup", {"ChangeNumber": context.pull.number, "MainClone": context.workspace.common.parent})
 
 
-finishes("retired-workspace")
+finishes("workspace-retired")
