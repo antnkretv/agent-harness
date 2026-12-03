@@ -574,7 +574,8 @@ Git-хуки harness. С включенным модулем `apply` стави�
 переключения ветки, `post-merge` - после мержа и очищает завершенные рабочие копии. Оба ничего не
 печатают и не завершаются ошибкой. Хуки расширений ниже стоят только в рабочих копиях задач: выделение
 `task-worktree.py start` ставит копии `core.hooksPath` = `.harness/kit/githooks/task`
-(`extensions.worktreeConfig`). Все хуки запускаются через `/bin/sh`; хуки расширений берут bash по
+(`extensions.worktreeConfig`), а скиллы `harness-init` и `harness-sync` коммитят и пушат с
+`-c core.hooksPath=.harness/kit/githooks/task`. Все хуки запускаются через `/bin/sh`; хуки расширений берут bash по
 абсолютному пути из стандартных каталогов, а bash из PATH - последним.
 
 | Расширение | Что ставит в копию задачи |
