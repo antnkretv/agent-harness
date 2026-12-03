@@ -143,6 +143,15 @@ def kit_mentioned(root: Path, kit: dict) -> list[str]:
     return left
 
 
+PROJECT_AREAS = (".harness/project/", ".harness/state/")
+
+
+def kit_squatters(root: Path, planned: list) -> list[str]:
+    own = {item.path for item in planned if item.place != "lock"}
+    return [path for path in index_modes(root)
+            if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own]
+
+
 def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
     base = "origin/" + str(project.get("git", {}).get("baseBranch") or "develop")
     if not git(root, "rev-parse", "--verify", "--quiet", base, check=False):
@@ -221,6 +230,7 @@ def apply(args: argparse.Namespace) -> int:
         moved = place_files(root, planned, kit)
         installer.report += moved.report + [(path, msg("state_updated")) for path in [*entries, *relocated]]
         installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, kit)]
+        installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, catalog, enabled(project), files, tree)
         if answers is not None:
