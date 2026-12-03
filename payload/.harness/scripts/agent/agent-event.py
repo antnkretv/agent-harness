@@ -40,15 +40,15 @@ from ci_common import (  # noqa: E402
     agent_context,
     check_context,
     forge,
-    get,
     msg,
     tracker,
+    workflow,
 )
 from manifest import module_paths  # noqa: E402
 from pipeline_state import digest  # noqa: E402
 
 AGENT = "issue-agent"
-MANAGED = forge.review_label("managedLabel")
+MANAGED = forge.review_label("managed")
 
 pipeline = process_config
 
@@ -81,7 +81,7 @@ def account(agent: str = "") -> str:
 
 
 def guard_job() -> str:
-    jobs = process_validation.ci_jobs(get("processes.review.workflow", "", file="methodology.json"))
+    jobs = process_validation.ci_jobs(workflow("review"))
     return process_validation.calling(process_validation.round_jobs(jobs), "guard")
 
 
@@ -172,7 +172,7 @@ def invalidate(change) -> None:
                              for review in reversed(reviews) if review.author == login
                              and review_evidence.trusted_review(change.number, review) == review_evidence.TRUSTED]
                     marks.reverse()
-                approved = review_policy.counts(marks, entry.get("marker", ""), target.head, target.base,
+                approved = review_policy.counts(marks, review_policy.marker(entry), target.head, target.base,
                                                  target.policy, target.task)[1] == review_policy.OK
                 stale = not (approved and review_evidence.trusted_status(change.number, proof, snapshot, name, marks))
                 continue

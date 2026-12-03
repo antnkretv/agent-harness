@@ -440,18 +440,6 @@ def validate(project: dict, root: Path, catalog: dict) -> list[str]:
 
 
 SECTIONS = ("project", "git", "docs", "agents", "apps", "modules", *OWN_SECTIONS)
-def off_texts(catalog: dict, project: dict, path: str) -> tuple[str, str]:
-    name, _, extension = path.partition("/")
-    if name == "stack":
-        return msg("off_stack", extension), msg("off_stack_replacement")
-    off = catalog["modules"][name].get("off", {})
-    entry = modules_of(project).get(name)
-    if extension and is_on(entry):
-        return msg("off_extension", extension, name), msg("off_extension_replacement")
-    reason = entry["off"] if isinstance(entry, dict) and entry.get("off") else off.get("reason", msg("off_module", name))
-    return reason, off["replacement"]
-
-
 def inside(root: Path, value, present) -> bool:
     return isinstance(value, str) and bool(value) and value == posixpath.normpath(value) and not value.startswith("/") \
         and (root / value).resolve().is_relative_to(root.resolve()) and present(root / value)

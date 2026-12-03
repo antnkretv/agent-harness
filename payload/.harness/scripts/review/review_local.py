@@ -22,12 +22,10 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, get_records, msg
-from process_config import RUNNER_KINDS, dev_kind
+from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, methodology, msg
+from process_config import RUNNER_KINDS, dev_kind, joined, phrases
 from authorship import session_agent, sign, signed
 from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, admin_of, DELEGATION, FETCH_TIMEOUT, base_runner, current_base, delegate, fetch, git, install_kit, pushed, say, say_err, snapshot
-
-PIPELINE = "methodology.json"
 
 GATE = "check-pipeline.py"
 
@@ -36,7 +34,7 @@ INPUT_DIR = "input"
 
 VERDICT = re.compile(r"^\s*[#*_>\s]*VERDICT:\s*(approve|changes)\b", re.I | re.M)
 
-STATE_WORD = {state: get(f"processes.review.verdicts.{state}", state, file=PIPELINE) for state in ("approve", "changes")}
+STATE_WORD = methodology("tokens.verdicts")
 
 PLAIN = {0x2010: "-", 0x2011: "-", 0x2012: "-", 0x2013: "-", 0x2014: "-", 0x2015: "-",
          0x2018: "'", 0x2019: "'", 0x201C: '"', 0x201D: '"', 0x00AB: '"', 0x00BB: '"',
@@ -66,30 +64,24 @@ def on_base(base: str) -> bool:
     return base_script(base, Path(RUNNER).name) is not None
 
 
-def fallback_reader(reader, base: str):
-    if reader.get("processes.review.fallback.label", "", file=PIPELINE):
-        return reader.get
-    if on_base(base):
-        raise RuntimeError(msg("local_base_without_block"))
-    say_err(msg("local_block_from_pr"))
-    return get
+def local_config(reader, base: str) -> dict:
+    read = getattr(reader, "methodology", None)
+    try:
+        if read is None:
+            raise KeyError("methodology")
+        read("review.fallback")
+    except KeyError:
+        if on_base(base):
+            raise RuntimeError(msg("local_base_without_block")) from None
+        say_err(msg("local_block_from_pr"))
+        read = methodology
+    markers = read("tokens.passMarkers")
+    return {**read("review.fallback"), "label": read("review.labels.local"), "mark": read("tokens.localRound"),
+            "passes": [{**entry, "marker": markers[entry["id"]]} for entry in read("review.passes")]}
 
 
-def setting(reader, key: str, default):
-    return reader(f"processes.review.fallback.{key}", default, file=PIPELINE)
-
-
-def denies(reader) -> str:
-    return reader("processes.review.disallowedTools", "", file=PIPELINE)
-
-
-def phrase(reader, name: str) -> str:
-    for records in (reader.get_records("prompts.phrases", [], file=PIPELINE),
-                    get_records("prompts.phrases", [], file=PIPELINE)):
-        found = next((item.get("text", "") for item in records if item.get("id") == name), "")
-        if found:
-            return found
-    return ""
+def phrase(base: str, name: str) -> str:
+    return phrases(base).get(name) or phrases().get(name, "")
 
 
 def bound(pr: str) -> str:
@@ -310,9 +302,8 @@ def collect_native(args: argparse.Namespace) -> int:
             or snapshot(base) != plan.get("base_snapshot")):
 
         raise RuntimeError(msg("local_diverged", args.pr))
-    reader = base_reader(base)
-    values = fallback_reader(reader, base)
-    entries = {entry["id"]: entry for entry in reader.get_records("processes.review.steps", [], file=PIPELINE)}
+    values = local_config(base_reader(base), base)
+    entries = {entry["id"]: entry for entry in values["passes"]}
     names = [item["id"] for item in plan["passes"]]
     if not names or len(names) != len(set(names)) or set(names) - entries.keys():
         raise RuntimeError(msg("local_unknown_passes", ", ".join(names)))
@@ -323,14 +314,14 @@ def collect_native(args: argparse.Namespace) -> int:
         response = os.path.join(work, f"{name}.response.md")
         try:
             with open(response, encoding="utf-8") as handle:
-                result = answer(entries[name], handle.read(), plan["provider"], setting(values, "mark", ""),
+                result = answer(entries[name], handle.read(), plan["provider"], values["mark"],
                                 plan["reason"], work, head, stamp)
             results.append(result)
         except OSError as error:
             results.append({"id": name, "state": "", "problem": str(error)})
     failed = report(results, work)
     if args.publish:
-        publish(int(args.pr), results, setting(values, "label", ""))
+        publish(int(args.pr), results, values["label"])
     if failed or args.keep or not args.publish:
         say(msg("local_trees_kept", head))
     else:
@@ -426,8 +417,8 @@ def run(args: argparse.Namespace) -> int:
 
 def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, jobs: list) -> int:
     reason = text_templates.choice("LocalReason", args.reason)
-    reader = base_reader(base)
-    entries = reader.get_records("processes.review.steps", [], file=PIPELINE)
+    values = local_config(base_reader(base), base)
+    entries = values["passes"]
     if not entries:
         say_err(msg("local_no_passes"))
         return 1
@@ -439,13 +430,12 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
         return 1
     entries = [entry for entry in entries if entry.get("id") in wanted]
 
-    values = fallback_reader(reader, base)
-    mark = setting(values, "mark", "")
-    missing = phrase(reader, "local-context-missing")
-    prompt_path = setting(values, "prompt", ".harness/kit/prompts/review/local.md")
-    allowed = setting(values, "allowedTools", "Read,Grep,Glob")
-    disallowed = denies(values)
-    minutes = setting(values, "timeoutMinutes", 30)
+    mark = values["mark"]
+    missing = phrase(base, "local-context-missing")
+    prompt_path = values["prompt"]
+    allowed = joined(values["tools"]["allow"])
+    disallowed = joined(values["tools"]["deny"])
+    minutes = values["timeoutMinutes"]
 
     data = os.path.join(work, INPUT_DIR)
     context = ""
@@ -473,7 +463,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
                 "base_sha": git("rev-parse", "HEAD", repo=base), "head": head, "base": base,
                 "snapshot": snapshot(head), "base_snapshot": snapshot(base),
                 "task_hash": original[2],
-                "reason": reason, "reason_key": args.reason, "label": setting(values, "label", ""), "mark": mark,
+                "reason": reason, "reason_key": args.reason, "label": values["label"], "mark": mark,
                 "timeout_minutes": minutes, "provider": args.provider,
                 "passes": [{"id": entry["id"],
                             "prompt": os.path.join(work, f"{entry['id']}.prompt.md"),
@@ -495,7 +485,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
         return 1
     failed = report(results, work)
     if args.publish:
-        publish(int(args.pr), results, setting(values, "label", ""))
+        publish(int(args.pr), results, values["label"])
     return failed
 
 
@@ -510,7 +500,7 @@ def delegated(args: argparse.Namespace, work: str, code: int) -> int:
     for result in results:
         path = Path(result["path"])
         result["state"] = path.is_file() and signed(path.read_text(encoding="utf-8"))
-    publish(int(args.pr), results, get("processes.review.fallback.label", "", file=PIPELINE))
+    publish(int(args.pr), results, methodology("review.labels.local"))
     if not code and not args.keep and all(result["state"] for result in results):
         tree = os.path.join(work, "head")
         drop_tree(tree, os.path.join(tree, BASE_CONFIG))

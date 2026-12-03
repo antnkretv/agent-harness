@@ -25,7 +25,7 @@ SHELLS = {"shell", "bash", "runterminalcmd", "runterminalcommand"}
 SHELL_ENTRY = re.compile(r"^Bash\((.+)\)$")
 
 
-def deny_entries(spec: str) -> list[str]:
+def tool_entries(spec: str) -> list[str]:
     entries, depth, current = [], 0, ""
     for char in spec:
         depth += (char == "(") - (char == ")")

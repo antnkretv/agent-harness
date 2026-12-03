@@ -87,7 +87,6 @@
     },
     {
       "prefixes": [
-        ".harness/kit/pipelines.json",
         ".harness/kit/prompts/",
         ".harness/kit/templates/",
         ".harness/kit/README.md",

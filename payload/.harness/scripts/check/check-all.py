@@ -15,13 +15,13 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_record, get_records, git, modules, msg, setting, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_record, get_records, git, msg, rules_by_id, setting, shell_scripts  # noqa: E402
 from manifest import own_entries, unset_roles  # noqa: E402
 
 
 @dataclass
 class Gate:
-    module: str
+    rule: str
     command: list[str]
     code: bool = False
     prepare: Callable[[], None] | None = None
@@ -38,7 +38,7 @@ class Outcome:
     seconds: float = 0.0
     note: str = ""
     off: str = ""
-    module: str = ""
+    rule: str = ""
     code: int | None = None
 
 
@@ -48,7 +48,7 @@ CODE_GATES = ("secret-scan", "diagnostic-integrity", "tool-pins", "shell-scripts
 
 
 def prose_needed(changed: list[str]) -> bool:
-    if modules().get("prose", {}).get("enabled", True) is False:
+    if "off" in rules_by_id()["prose"]:
         return True
     return bool(subprocess.run([sys.executable, ".harness/kit/scripts/check/vale-lint.py", "--scope"], cwd=ROOT, input="\n".join(changed),
                           capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip())
@@ -172,8 +172,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
         gates.append(Gate(CHANGE_GATES[0], [python, ".harness/kit/scripts/pipeline/task-worktree.py", "ci", "--base", base]))
         gates.append(Gate(CHANGE_GATES[1], [python, scripts + "check-pr-issue-link.py"]))
         gates.append(Gate(CHANGE_GATES[2], [python, scripts + "check-pr-size.py", "--base", base]))
-    gates += [Gate(module, record["command"] if isinstance(record["command"], list) else [])
-              for module, record in modules().items() if record.get("command")]
+    gates += [Gate(rule, record["command"]) for rule, record in rules_by_id().items() if record.get("command")]
 
     apps = [app for app in get_records("apps", [], file="project/manifest.json")
             if (every or app.get("id") in code_raised) and app.get("check")]
@@ -224,28 +223,28 @@ def timed(title: str, command: list[str], cwd: str) -> Outcome:
 def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
     if gate.unset is not None:
         return Outcome(gate.title, "unset", note=msg("all_roles_unset", ", ".join(gate.unset)))
-    if not gate.module:
+    if not gate.rule:
         return timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd))
-    title = f"{gate.module}: {label(gate.command)}"
-    record = registry.get(gate.module)
+    title = f"{gate.rule}: {label(gate.command)}"
+    record = registry.get(gate.rule)
     if record is None:
-        return Outcome(title, "error", note=msg("all_module_missing", gate.module))
-    if not record.get("enabled", True):
-        reason, replacement = record.get("disabledReason", ""), record.get("replacement", "")
-        if not (reason and replacement):
-            return Outcome(title, "error", note=msg("all_disabled_no_reason", gate.module))
-        return Outcome(title, "skipped", note=msg("all_disabled", reason, replacement), off=record.get("disabledBy", ""))
+        return Outcome(title, "error", note=msg("all_module_missing", gate.rule))
+    if "off" in record:
+        off = record["off"]
+        if not (off["reason"] and off["replacement"]):
+            return Outcome(title, "error", note=msg("all_disabled_no_reason", gate.rule))
+        return Outcome(title, "skipped", note=msg("all_disabled", off["reason"], off["replacement"]), off=off["module"])
     if not gate.command:
-        return Outcome(title, "error", note=msg("all_no_runner", gate.module))
+        return Outcome(title, "error", note=msg("all_no_runner", gate.rule))
     if gate.prepare:
         gate.prepare()
     outcome = timed(title, gate.command, ROOT)
-    outcome.module = gate.module
+    outcome.rule = gate.rule
     return outcome
 
 
 def execute(gates: list[Gate], apps: list[dict]) -> list[Outcome]:
-    registry = modules()
+    registry = rules_by_id()
     outcomes = []
     if os.path.isfile(os.path.join(ROOT, "package.json")) and not os.path.isdir(os.path.join(ROOT, "node_modules")):
         outcomes.append(timed("npm ci", ["npm", "ci", "--no-audit", "--no-fund"], ROOT))
@@ -275,8 +274,8 @@ def report(outcomes: list[Outcome]) -> int:
 
 
 def staged(outcomes: list[Outcome], path: str) -> None:
-    failed = sorted({o.module for o in outcomes if o.module in CODE_GATES and o.status == "failed" and o.code == 1})
-    left = [f"{o.title} - {o.note}" for o in outcomes if o.status in ("failed", "error") and o.module not in failed]
+    failed = sorted({o.rule for o in outcomes if o.rule in CODE_GATES and o.status == "failed" and o.code == 1})
+    left = [f"{o.title} - {o.note}" for o in outcomes if o.status in ("failed", "error") and o.rule not in failed]
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"failed": failed, "left": left}, handle, ensure_ascii=False, indent=2)
 
@@ -320,11 +319,11 @@ def main() -> int:
     if args.docs:
         gates = [gate for gate in gates if gate.docs]
     if args.change:
-        gates = [gate for gate in gates if gate.module in CHANGE_GATES]
+        gates = [gate for gate in gates if gate.rule in CHANGE_GATES]
     if args.gates_only or args.tree or args.docs or args.change:
         apps = []
     if args.list:
-        planned = {"changed": len(changed), "since": since, "gates": [g.module or g.title for g in gates if g.unset is None],
+        planned = {"changed": len(changed), "since": since, "gates": [g.rule or g.title for g in gates if g.unset is None],
                    "apps": [app["id"] for app in apps], "unset": {g.title: g.unset for g in gates if g.unset is not None}}
         if args.json:
             print(json.dumps(planned, ensure_ascii=False))

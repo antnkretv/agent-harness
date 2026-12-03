@@ -15,7 +15,7 @@ from collections.abc import Sequence
 import forge
 import rest
 import tracker
-from manifest import get, root
+from manifest import root, workflow
 from platform_messages import msg
 
 MAX_DESCRIPTION = 140
@@ -496,13 +496,13 @@ class GitHubForge(forge.Forge):
             if (str(run.get("id")) != self.run_id() or run.get("event") != event_name
                     or (run.get("repository") or {}).get("full_name") != self.repo()
                     or str(run.get("run_attempt")) != self.run_attempt()
-                    or run.get("path") != get("processes.review.workflow", "", file="methodology.json")):
+                    or run.get("path") != workflow("review")):
                 return msg("github_publisher_run", self.run_id())
             if event_name == "pull_request_target":
                 pull = event.get("pull_request") or {}
                 stamp = os.environ.get("GITHUB_WORKFLOW_SHA", "")
                 default = self.default_branch()
-                workflow = get("processes.review.workflow", "", file="methodology.json")
+                review = workflow("review")
                 checkout = subprocess.run(["git", "-C", root(),
                                            "rev-parse", "HEAD"], capture_output=True, text=True, check=False, timeout=10)
                 if not (event.get("action") in ("labeled", "edited")
@@ -511,7 +511,7 @@ class GitHubForge(forge.Forge):
                         and (pull.get("base") or {}).get("sha") == base and run.get("head_sha") in (head, base)
                         and re.fullmatch(r"[0-9a-f]{40}", stamp) and os.environ.get("GITHUB_SHA") == stamp
                         and default and os.environ.get("GITHUB_WORKFLOW_REF") ==
-                        f"{self.repo()}/{workflow}@refs/heads/{default}"
+                        f"{self.repo()}/{review}@refs/heads/{default}"
                         and checkout.returncode == 0 and checkout.stdout.strip() == base):
                     return msg("github_publisher_target", number)
                 if (pull.get("base") or {}).get("ref") == default:

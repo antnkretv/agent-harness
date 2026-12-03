@@ -20,7 +20,7 @@ from ci_common import (BASE_BRANCH, CUT_PREFIX, READY_STATUS, agent_context, cha
                        failing, forge, head_checks, log_tail, moment, msg, opened_into, protected_status, release_branches,
                        runs_finished, threads_resolved)
 from executables import executable
-from manifest import get_record, get_records, module_on, module_paths
+from manifest import methodology, module_on, module_paths, workflow
 import pipeline_facts
 from pipeline_state import Blocked, base_manifest, digest, locked, stages, write_json
 from process_config import fallback
@@ -192,7 +192,7 @@ def background(transcript: str) -> bool:
 
 
 def develop_doc() -> str:
-    return get_record("processes.develop", {}, file="methodology.json").get("doc", "")
+    return methodology("processes.develop.doc")
 
 
 def pipeline_skill(release: bool) -> str:
@@ -431,7 +431,7 @@ def round_limit(state: dict) -> int | None:
     if rounds:
         return None if rounds == "max" else int(rounds)
     review = next((stage for stage in stages("change") if stage["process"] == "review"), {})
-    return review.get("transitions", {}).get("changes", {}).get("maxVisits")
+    return review.get("transitions", {}).get("changes", {}).get("limit")
 
 
 def review_step(root: Path, state: dict, data: dict, pull, head: str, current: dict, returned: set[str],
@@ -466,11 +466,11 @@ def review_step(root: Path, state: dict, data: dict, pull, head: str, current: d
     if not rounds:
         return Step("review", text_templates.prompt("session/review", values))
     last = rounds[-1]
-    wait = fallback("waitMinutes", 45)
+    wait = fallback("waitMinutes")
     values.update(WaitMinutes=wait, RoundReason=msg("gate_local_timeout", wait))
     if last["mode"] == "remote" and time.time() - moment(last["at"]) < wait * 60:
         return Step("review-wait", text_templates.prompt("session/review-wait", values), counted=False)
-    if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries", 1):
+    if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries"):
         return Step("review", text_templates.prompt("session/review-retry", values))
     path = state_file(root, state["session"]).with_suffix(f".{head[:9]}.context.md")
     path.write_text(context(), encoding="utf-8")
@@ -499,12 +499,12 @@ def carried(head: str, current: dict) -> bool:
 def carry_step(state: dict, pull, current: dict, head: str, stage: str) -> Step:
     answered = max((moment(item["at"]) for item in current.values() if item["sha"] == head), default=0)
     rounds = [item for item in state["rounds"] if item["head"] == head and moment(item["at"]) > answered]
-    wait = fallback("waitMinutes", 45)
+    wait = fallback("waitMinutes")
     last = rounds[-1] if rounds else {}
     values = step_values(state, stage, head, WaitMinutes=wait)
     if last.get("mode") == "remote" and time.time() - moment(last["at"]) < wait * 60:
         return Step("review-wait", text_templates.prompt("session/review-wait", values), counted=False)
-    if not rounds or last["mode"] == "remote" and len(rounds) <= fallback("retries", 1):
+    if not rounds or last["mode"] == "remote" and len(rounds) <= fallback("retries"):
         return Step("review", text_templates.prompt("session/carry", values))
     why = local_reason(last, wait)[1]
     outcome = msg("gate_carry_failed", why)
@@ -732,7 +732,7 @@ class Release:
         return {**session_values(self.state), "GateCommand": RELEASE_NEXT.format(self.state["session"]),
                 "ProductionBranch": self.branch, "BaseBranch": self.base,
                 "ChangeNumber": pull.number if pull else "", "ChangeLink": forge.change_link(pull.number) if pull else "",
-                "FixRef": forge.change_ref(fix.number) if fix else "", "PollMinutes": fallback("pollMinutes", 5),
+                "FixRef": forge.change_ref(fix.number) if fix else "", "PollMinutes": fallback("pollMinutes"),
                 **extra}
 
     def checks(self, sha: str, merged: bool) -> dict:
@@ -835,24 +835,25 @@ class Release:
             mark = {**mark, "started": True, "since": mark.get("since") or now()}
             pin(self.root, self.state, fix_round=mark)
         if pending or mark.get("since") and not mark.get("started"):
-            if time.time() - moment(mark["since"]) <= fallback("waitMinutes", 45) * 60:
+            if time.time() - moment(mark["since"]) <= fallback("waitMinutes") * 60:
                 return self.wait(fix.head_sha, msg("gate_release_fix_round", forge.change_ref(fix.number)))
-            if mark["tries"] >= fallback("retries", 1):
+            if mark["tries"] >= fallback("retries"):
                 return self.outcome("blocked", msg("gate_release_fix_stalled", forge.change_ref(fix.number)))
             pin(self.root, self.state, fix_round={"head": fix.head_sha, "tries": mark["tries"] + 1, "retry": True})
         return Step("release-fix-review", text_templates.prompt("session/release-fix-review", self.values()),
                     head=fix.head_sha)
 
     def released(self, sha: str) -> dict:
-        steps = get_records("processes.release-deliver.steps", [], file="methodology.json")
-        workflow = next((gate for step in steps if step.get("id") == "deliver" for gate in step.get("gates", [])), "")
+        role = next((step["workflow"] for step in methodology("processes.release-deliver.steps")
+                     if step["id"] == "deliver" and step.get("workflow")), "")
+        path = workflow(role) if role else ""
         paths: dict[str, str] = {}
 
         def own(check) -> bool:
             run = forge.run_of(check.url)
             if run and run not in paths:
                 paths[run] = forge.run_path(run)
-            return not run or paths[run] == workflow
+            return not run or paths[run] == path
 
         return {name: check for name, check in self.checks(sha, True).items() if own(check)}
 
@@ -949,8 +950,8 @@ def release_act(root: Path, state: dict, args: argparse.Namespace) -> None:
 
 
 def waited(root: Path, state: dict, args: argparse.Namespace) -> Step:
-    wait = fallback("waitMinutes", 45) * 60 if args.background else WAIT_SECONDS
-    deadline, poll = time.time() + wait, min(fallback("pollMinutes", 5) * 60, wait / 4)
+    wait = fallback("waitMinutes") * 60 if args.background else WAIT_SECONDS
+    deadline, poll = time.time() + wait, min(fallback("pollMinutes") * 60, wait / 4)
     step = evaluate(root, state)
     while args.wait and step.id in WAITS and time.time() < deadline:
         time.sleep(max(1.0, min(poll, deadline - time.time())))

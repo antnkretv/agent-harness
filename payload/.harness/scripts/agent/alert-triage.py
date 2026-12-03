@@ -715,7 +715,7 @@ def fixed(number: str, value: str | None, agent: str, since: str) -> bool:
             note.author == agent and moment(note.created) >= moment(since) and refers(note.body, number)
             for note in forge.notes(change.number)):
         return False
-    return change.state == "merged" or (change.state == "open" and forge.review_label("managedLabel") in change.labels
+    return change.state == "merged" or (change.state == "open" and forge.review_label("managed") in change.labels
                                         and forge.review_requested(change.number, change.head_sha))
 
 

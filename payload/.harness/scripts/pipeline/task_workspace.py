@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from ci_common import LOCK, forge, get, git_auth, install_kit, linked, msg, record_files, tracker
+from ci_common import LOCK, forge, get, git_auth, methodology, install_kit, linked, msg, record_files, tracker
 from authorship import agent_commit, session_agent
 from kit_paths import GITHOOKS_TASK
 from manifest import extensions
@@ -95,8 +95,8 @@ def named(branch: str, issue: str = "", key: str = "", kind: str = "", base: str
 
 
 def issue_type(issue) -> str:
-    found = [get(f"policies.issues.types.{label}.commit", "", "methodology.json") for label in issue.labels]
-    return next((value for value in found if value), "fix")
+    types = methodology("policies.issues.types")
+    return next((types[label]["commit"] for label in issue.labels if label in types), "fix")
 
 
 class Workspace:

@@ -98,7 +98,7 @@ def composition(kit: dict) -> list[str]:
     if kept != flagged:
         problems.append(msg("kit_loader_archive", ", ".join(sorted(kept)), ", ".join(sorted(flagged))))
     rules = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
-    problems += [msg("kit_rule_twice", METHODOLOGY, name) for name in twice(rules)]
+    problems += [msg("kit_rule_twice", METHODOLOGY, name) for name in twice(rules["rules"])]
     paths = catalog_paths(modules)
     sided = sorted(path.split("/", 1)[1] for path in paths if path.startswith("stack/"))
     if sided != sorted(STACKS_WITH_ADAPTER):
@@ -117,13 +117,13 @@ def composition(kit: dict) -> list[str]:
             extensions = modules["modules"].get(owner(meta), {}).get("extensions", {})
             if not extensions or any(meta["at"] not in spec for spec in extensions.values()):
                 problems.append(msg("kit_at_unknown", path, meta["at"]))
-    # Модуль правила с гейтом-файлом - модуль этого файла: второе объявление разошлось бы с ним молча.
-    for record in rules["modules"]:
-        if source_of(record.get("gate") or "") in kit["files"]:
-            if "module" in record:
-                problems.append(msg("kit_rule_module_twice", record["id"], record["gate"]))
-        elif record.get("module") not in paths:
-            problems.append(msg("kit_rule_module_unknown", record["id"], record.get("module")))
+    for record in rules["rules"]:
+        meta = kit["files"].get(source_of(record.get("gate") or ""))
+        if record["module"] not in paths:
+            problems.append(msg("kit_rule_module_unknown", record["id"], record["module"]))
+        elif meta is not None and record["module"] not in file_modules(meta):
+            problems.append(msg("kit_rule_module_file", record["id"], record["module"], record["gate"],
+                                ", ".join(file_modules(meta))))
     folders = {fragment_folder(path) for path in paths}
     for path in files:
         if path.startswith("fragments/"):

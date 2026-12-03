@@ -14,10 +14,10 @@ import sys
 import time
 
 from ci_common import ROOT, checks_state, ci_checked, forge, head_checks, msg, protected_status, release_change, threads_resolved
-from manifest import entry_extensions
+from manifest import METHODOLOGY, entry_extensions
 from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest, produced_by
 
-CHECK_RUNS = 'pull_request_read:get_check_runs'
+CHECK_RUNS = 'checks'
 
 
 def cut_of(head: str, source: str) -> bool:
@@ -34,7 +34,7 @@ class Readiness:
         self.pipeline = pipeline
 
     def ready_readers(self) -> dict:
-        return {'pull_request_read:get_status': self.ready_reviews, 'pull_request_read:get_review_comments': self.ready_threads, CHECK_RUNS: self.ready_checks}
+        return {'reviews': self.ready_reviews, 'threads': self.ready_threads, CHECK_RUNS: self.ready_checks}
 
     def reviewed(self) -> bool:
         return any(entry['process'] == 'review' for entry in self.pipeline.steps)
@@ -42,8 +42,8 @@ class Readiness:
     def release_change(self, change) -> bool:
         try:
             project = base_manifest(change.base_sha, 'project/manifest.json')
-            composition = base_manifest(change.base_sha, 'pipelines.json').get(self.pipeline.args.pipeline)
-        except (Blocked, AttributeError, ValueError):
+            composition = base_manifest(change.base_sha, METHODOLOGY)['pipelines'].get(self.pipeline.args.pipeline)
+        except (Blocked, AttributeError, KeyError, ValueError):
             return False
         git, flow = project.get('git', {}), entry_extensions(project.get('modules', {}).get('release'))
         release, source = git.get('releaseBranch'), git.get('baseBranch')
@@ -54,7 +54,7 @@ class Readiness:
 
     def require_readers(self, ready: dict) -> None:
         required = set(self.ready_readers()) if self.reviewed() else {CHECK_RUNS}
-        mismatch = {item.get('check') for item in ready.get('readiness', [])} ^ required
+        mismatch = {item['reader'] for item in ready.get('readiness', [])} ^ required
         if mismatch:
             raise Blocked(msg('runtime_unsupported_audit_composition') + ': ' + ', '.join(sorted(map(str, mismatch))))
 
@@ -70,8 +70,8 @@ class Readiness:
         _, ready = self.ready_step()
         self.require_readers(ready)
         readers = self.ready_readers()
-        for check in dict.fromkeys(item['check'] for item in ready['readiness']):
-            readers[check](change)
+        for reader in dict.fromkeys(item['reader'] for item in ready['readiness']):
+            readers[reader](change)
 
     def ready_reviews(self, change) -> None:
         if self.pipeline.review() != 'approved':

@@ -28,9 +28,9 @@ def scripts() -> None:
 
 def declared() -> list[str]:
     scripts()
-    from manifest import get_records
+    from manifest import methodology
     from permission_policy import declared_denies
-    return declared_denies(get_records("policies.permissions.deny", [], file="methodology.json"))
+    return declared_denies(methodology("policies.permissions.deny"))
 
 
 def heredoc_end(row: str) -> str | None:
@@ -90,7 +90,7 @@ def main() -> int:
     agent, spec = (sys.argv[1:3] + ["", ""])[:2]
     payload: object = {}
     try:
-        entries = agent_hook.deny_entries(spec) if spec else declared()
+        entries = agent_hook.tool_entries(spec) if spec else declared()
         if not entries:
             raise ValueError(msg("perms_hook_no_denies"))
         payload = json.load(sys.stdin)

@@ -3,7 +3,7 @@ import json
 import re
 import shlex
 from ci_common import msg
-from agent_hook import SHELL_ENTRY, WRITE_TOOLS, deny_entries
+from agent_hook import SHELL_ENTRY, WRITE_TOOLS, tool_entries
 from agent_models import SessionError
 
 PREFIX_SUFFIX = re.compile(r"(?::\*| ?\*)$")
@@ -36,7 +36,7 @@ def declared_denies(records: list[dict]) -> list[str]:
 
 
 def executable_denies(spec: str, review: bool, provider: str = "codex") -> str:
-    entries = deny_entries(spec)
+    entries = tool_entries(spec)
     if review:
         enforced = (*WRITE_TOOLS, "WebFetch", "WebSearch") if provider == "codex" else WRITE_TOOLS
         entries = [entry for entry in entries if entry not in enforced]
@@ -45,7 +45,7 @@ def executable_denies(spec: str, review: bool, provider: str = "codex") -> str:
 
 def codex_deny(spec: str) -> list[str]:
     rules, skipped = [], []
-    for entry in deny_entries(spec):
+    for entry in tool_entries(spec):
         command = shell_command(entry)
         try:
             words = shlex.split(command)
@@ -75,7 +75,7 @@ def cursor_shell(entry: str) -> str:
 
 def cursor_allow(spec: str) -> list[str]:
     allow, skipped = [], []
-    for entry in deny_entries(spec):
+    for entry in tool_entries(spec):
         shell = cursor_shell(entry) if not GLOB.search(shell_command(entry)) else ""
         if shell:
             allow.append(shell)
@@ -94,7 +94,7 @@ def cursor_allow(spec: str) -> list[str]:
 
 def cursor_deny(spec: str) -> list[str]:
     deny, skipped = [], []
-    for entry in deny_entries(spec):
+    for entry in tool_entries(spec):
         shell = cursor_shell(entry)
         if shell:
             deny.append(shell)

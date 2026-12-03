@@ -96,37 +96,34 @@ def modes(root: Path, lock: dict, kit: dict) -> list[Finding]:
             if files.get(path, {}).get("executable") and index.get(path) == "100644"]
 
 
-def twice(data: dict) -> list[str]:
-    counts = Counter(m.get("id") for m in data.get("modules", []) if isinstance(m, dict))
+def twice(rules: list[dict]) -> list[str]:
+    counts = Counter(rule.get("id") for rule in rules)
     return sorted((name for name, count in counts.items() if count > 1), key=str)
 
 
-def rule_registry(methodology: dict, project: dict) -> dict:
-    return {"modules": shipped_module("lib/manifest.py").rule_records(methodology, project)}
+def rule_registry(methodology: dict, project: dict, catalog: dict) -> list[dict]:
+    return shipped_module("lib/manifest.py").rule_records(methodology, project, catalog)
 
 
-def registry(root: Path, methodology: dict, project: dict, data: dict) -> list[Finding]:
-    known = {rule.get("id") for rule in methodology.get("modules", []) if isinstance(rule, dict)}
+def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) -> list[Finding]:
+    known = {rule["id"] for rule in methodology.get("rules", [])}
     own = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     found = [Finding("error", msg("verify_disabled_unknown", entry.get("id"))) for entry in own.get("disabled", [])
              if not isinstance(entry, dict) or entry.get("id") not in known]
-    found += [Finding("error", msg("verify_module_twice", name)) for name in twice(data)]
-    modules = {m.get("id"): m for m in data.get("modules", []) if isinstance(m, dict)}
-    for module in modules.values():
-        command = module.get("command")
+    found += [Finding("error", msg("verify_module_twice", name)) for name in twice(rules)]
+    for rule in rules:
+        command = rule.get("command")
         if command is not None and not (isinstance(command, list) and command and all(isinstance(a, str) for a in command)
-                                        and module.get("gate") in command):
-            found.append(Finding("error", msg("verify_command_invalid", module.get("id"))))
-        if module.get("enabled", True):
-            gate = module.get("gate")
+                                        and rule.get("gate") in command):
+            found.append(Finding("error", msg("verify_command_invalid", rule.get("id"))))
+        if "off" not in rule:
+            gate = rule.get("gate")
             if gate and not (root / gate).exists():
-                found.append(Finding("error", msg("verify_gate_missing", module.get("id"), gate)))
-        elif not module.get("disabledReason") or not module.get("replacement"):
-            found.append(Finding("error", msg("verify_disabled_silent", module.get("id"))))
+                found.append(Finding("error", msg("verify_gate_missing", rule.get("id"), gate)))
+        elif not rule["off"]["reason"] or not rule["off"]["replacement"]:
+            found.append(Finding("error", msg("verify_disabled_silent", rule.get("id"))))
     shipped = load_json(HERE / "payload" / METHODOLOGY, msg("no_methodology", HERE))
-    for rule in shipped.get("modules", []):
-        if isinstance(rule, dict) and rule.get("id") not in modules:
-            found.append(Finding("error", msg("verify_module_missing", rule.get("id"))))
+    found += [Finding("error", msg("verify_module_missing", rule["id"])) for rule in shipped["rules"] if rule["id"] not in known]
     return found
 
 
@@ -305,9 +302,8 @@ def stack_files(root: Path, project: dict) -> list[Finding]:
     return []
 
 
-def disabled_gates(data: dict) -> dict[str, str]:
-    return {module["gate"]: module.get("id", "") for module in data.get("modules", [])
-            if isinstance(module, dict) and module.get("gate") and not module.get("enabled", True)}
+def disabled_gates(rules: list[dict]) -> dict[str, str]:
+    return {rule["gate"]: rule["id"] for rule in rules if rule.get("gate") and "off" in rule}
 
 
 def gate_off(title: str, script: str, off: dict[str, str], found: list[Finding]) -> bool:
@@ -491,7 +487,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += modes(root, lock, kit)
     findings += outside_blocks(root, lock)
     methodology = load_json(root / kit_path(METHODOLOGY), msg("no_methodology", root))
-    rules = rule_registry(methodology, project)
+    rules = rule_registry(methodology, project, catalog)
     findings += registry(root, methodology, project, rules)
     findings += area_map(root, project)
     findings += app_entries(root, project)

@@ -18,9 +18,7 @@ from .catalog import (
     is_on,
     load_catalog,
     lookup,
-    missing_path,
     modules_of,
-    off_texts,
     owner,
     setting,
     setting_or_default,
@@ -42,7 +40,6 @@ from .resources import (
     Item,
     LEFTOVER,
     MARKDOWN_LINK,
-    METHODOLOGY,
     PLACEHOLDER,
     Refusal,
     kit_path,
@@ -123,28 +120,6 @@ def render(text: str, project: dict, extra: dict[str, str], where: str) -> str:
         return str(found)
 
     return PLACEHOLDER.sub(value, text)
-
-
-def rule_condition(record: dict, files: dict) -> dict:
-    return files.get(source_of(record.get("gate") or ""), record)
-
-
-def disabled_modules(text: str, kit: dict, catalog: dict, project: dict) -> str:
-    data = json.loads(text)
-    paths = enabled(project)
-    for module in data.get("modules", []):
-        missing = missing_path(rule_condition(module, {**kit.get("absent", {}), **kit["files"]}), paths)
-        if missing is None:
-            continue
-        module["enabled"] = False
-        module["disabledReason"], module["replacement"] = off_texts(catalog, project, missing)
-        module["disabledBy"] = missing
-    absent = absent_paths(kit, paths, catalog)
-    for step in data.get("processes", {}).get("review", {}).get("steps", []):
-        prose = step.get("prose", {})
-        if "except" in prose:
-            prose["except"] = [path for path in prose["except"] if path not in absent]
-    return json_text(data)
 
 
 def app_prefix(path: str) -> str:
@@ -340,8 +315,6 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         if path.endswith(".md") and absent:
             data = relink(data.decode("utf-8"), path, absent).encode("utf-8")
         data = prune(path, data)
-        if path == METHODOLOGY:
-            data = disabled_modules(data.decode("utf-8"), kit, catalog, project).encode("utf-8")
         if path == AREA_MAP:
             data = app_areas(data.decode("utf-8"), project).encode("utf-8")
         if path in AGENT_SERVERS:

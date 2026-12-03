@@ -17,7 +17,7 @@ def verdicts(pull) -> tuple[dict[str, dict], set[str], list[tuple[str, str, str]
 
     def owner(headline: str) -> str:
         return next((entry["id"] for entry in entries
-                     if review_policy.mine(review_policy.Mark("", headline, ""), entry.get("marker", ""))), "")
+                     if review_policy.mine(review_policy.Mark("", headline, ""), review_policy.marker(entry))), "")
 
     for item in reversed(forge.reviews(pull.number)):
         headline = review_policy.headline(item.body)
@@ -108,8 +108,8 @@ def verified(context, step: dict):
 
     policy = post_approval.policy()
     values = context.values(step, ChangeNumber=context.pull.number, CheckName=check_context(),
-                            CheckUrl=getattr(check, "url", ""), FixLines=policy.get("lines", 0),
-                            FixDoc=policy.get("doc", ""))
+                            CheckUrl=getattr(check, "url", ""), FixLines=policy["lines"],
+                            FixDoc=policy["doc"])
     if state == "pending":
         return Step("gates-wait", text_templates.prompt("session/gates-wait", values), head=context.head,
                     counted=False)

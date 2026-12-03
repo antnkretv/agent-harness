@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import os
 
-from manifest import get_list
+from manifest import methodology
 from markdown_text import without_code
 
 
 def signatures() -> list[str]:
-    return [mark for mark in get_list("policies.authorship.signatures", [], file="methodology.json") if mark]
+    return methodology("policies.authorship.signatures")
 
 
 def plain(text: str) -> str:
@@ -25,18 +25,17 @@ def signed(text: str, marks: list[str] | None = None) -> bool:
 
 
 def agent_commit(body: str, emails: tuple[str, ...] = ()) -> bool:
-    trailers = [mark.lower() for mark in get_list("policies.authorship.commitTrailers", [], file="methodology.json") if mark]
-    known = {mail.lower() for mail in get_list("policies.authorship.commitEmails", [], file="methodology.json") if mail}
+    trailers = [mark.lower() for mark in methodology("policies.authorship.commitTrailers")]
+    known = {mail.lower() for mail in methodology("policies.authorship.commitEmails")}
     text = body.lower()
     return (any(line.strip().startswith(mark) for line in text.splitlines() for mark in trailers)
             or any(mail.lower() in known for mail in emails) or any(mail in text for mail in known))
 
 
 def session_agent() -> str:
-    for pair in get_list("policies.authorship.agentEnv", [], file="methodology.json"):
-        name, _, agent = str(pair).partition("=")
-        if os.environ.get(name):
-            return agent or name
+    for pair in methodology("policies.authorship.agentEnv"):
+        if os.environ.get(pair["var"]):
+            return pair["agent"]
     return ""
 
 

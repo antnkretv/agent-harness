@@ -8,10 +8,9 @@ import subprocess
 import time
 from dataclasses import dataclass
 
-from ci_common import GIT_LOW_SPEED, ROOT, check_context, get_record, git_auth, msg
+from ci_common import GIT_LOW_SPEED, ROOT, check_context, git_auth, methodology, msg
 from text_scan import TESTS
 
-PIPELINE = "methodology.json"
 DEPTH = 100
 TRIES = 3
 SUMMARY = re.compile(r"(OK  |SKIP|FAIL|ERR |NONE) (.+?) \(\d+ s\)")
@@ -28,7 +27,7 @@ class Fix:
 
 
 def policy() -> dict:
-    return get_record("policies.postApprovalFix", {}, file=PIPELINE)
+    return methodology("policies.postApprovalFix")
 
 
 def git(*args: str) -> subprocess.CompletedProcess:
@@ -141,15 +140,15 @@ def mentioned(path: str, text: str) -> bool:
 
 
 def built(path: str, rule: dict) -> bool:
-    return bool(TESTS.search(path)) or any(fnmatch.fnmatch(path, pattern) for pattern in rule.get("build", []))
+    return bool(TESTS.search(path)) or any(fnmatch.fnmatch(path, pattern) for pattern in rule["build"])
 
 
 @functools.cache
 def judge(approved: str, head: str, fetch: str = "", branch: str = "") -> Fix:
     rule = policy()
-    limit = rule.get("lines", 0)
+    limit = rule["lines"]
     unreadable = Fix(False, msg("fix_unreadable", approved[:9], head[:9]))
-    if not limit or not fetched(approved, head, fetch):
+    if not fetched(approved, head, fetch):
         return unreadable
     if git("merge-base", "--is-ancestor", approved, head).returncode:
         return Fix(False, msg("fix_rewritten", approved[:9], head[:9]))

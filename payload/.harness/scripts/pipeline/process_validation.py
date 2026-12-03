@@ -9,17 +9,20 @@ import re
 import subprocess
 import sys
 import tomllib
-from ci_common import HARNESS_BLOCK, LOCK, ROOT, forge, heading_anchor, get, get_list, msg, process_definitions, platform_messages, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, ROOT, forge, heading_anchor, msg, platform_messages, processes, rules_by_id, title_key, workflow, workflow_files
 from kit_paths import visible_path
-from manifest import get_record, harness_file, module_paths, project as manifest_project, project_values, rule_records
-from pipeline_state import MERGE_FACTS
+from manifest import CATALOG, METHODOLOGY, harness_file, module_paths, project as manifest_project, project_values, rule_records
+from message_format import load as load_messages
+from pipeline_facts import registry
+from pipeline_state import MERGE_FACTS, Blocked, stage_list
 from agent_provider import KINDS
-from process_config import METHODOLOGY, RUNNER_KINDS, agent_prompts, fallback, passes, phrase, phrases, pass_values, process_entries, prompt_text, tools
+from process_config import PHRASES, RUNNER_KINDS, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
 from text_templates import fill
+import shape
 
-PIPELINES = "pipelines.json"
-MANIFEST = harness_file(PIPELINES)
 STEP_PROMPT = r"\.harness/kit/prompts/steps/[a-z0-9-]+/[a-z0-9-]+\.md"
+REQUIRED_PHRASES = ("decided-missing", "decided-empty", "decided-cut", "decided-resolved", "input-missing",
+                    "input-diff", "input-context", "input-context-cut", "local-context-missing")
 
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 GITLAB_JOB_LINE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*):\s*$")
@@ -59,11 +62,9 @@ OPEN_TOOLS = re.compile(r"Bash\(|mcp__")
 
 KEEP_ON_COMMIT = re.compile(r"^[ \t]+on_new_commit:[ \t]*none\b", re.M)
 
-MERGE_METHODS = ("squash", "merge", "rebase")
-
 EFFORTS = {level for spec in KINDS.values() for level in spec["efforts"]}
 
-FIELD_REFERENCE = re.compile(r"\b(?:processes|pipelines|policies|prompts)(?:\.[A-Za-z0-9_*~-]+|\[[A-Za-z0-9_*~-]*\])+")
+FIELD_REFERENCE = re.compile(r"\b(?:processes|pipelines|policies|review|tokens|runners|rules)(?:\.[A-Za-z0-9_*~-]+|\[[A-Za-z0-9_*~-]*\])+")
 
 STEP_HEADING = re.compile(r"^#{1,6}[ ]+`?([^` ]+)`?[ ]*$")
 
@@ -121,34 +122,56 @@ def check_calls(path: str, where: str, problems: list[str]) -> None:
 
 
 def check_paths(problems: list[str]) -> None:
-    for pipeline in process_entries():
-        where = msg("pipeline_where_pipeline", pipeline.get('id'))
-        check_target(pipeline.get("doc", ""), where, problems)
-        for step in pipeline.get("steps", []):
-            step_where = msg("pipeline_where_step", where, step.get('id'))
-            if step.get("actor") == "agent" and not re.fullmatch(STEP_PROMPT, step.get("doc", "")):
+    for name, process in processes().items():
+        where = msg("pipeline_where_pipeline", name)
+        check_target(process["doc"], where, problems)
+        for step in process["steps"]:
+            step_where = msg("pipeline_where_step", where, step["id"])
+            if step["actor"] == "agent" and not re.fullmatch(STEP_PROMPT, step["doc"]):
                 problems.append(platform_messages.msg("pipeline_agent_section", step_where))
-            check_target(step.get("doc", ""), step_where, problems)
-            for gate in step.get("gates", []):
-                check_target(gate, msg("pipeline_where_gate", step_where), problems)
-                check_calls(gate, msg("pipeline_where_gate", step_where), problems)
+            check_target(step["doc"], step_where, problems)
             for item in step.get("readiness", []):
                 if item.get("doc"):
-                    check_target(item["doc"], msg("pipeline_where_readiness", step_where, item.get('id')), problems)
+                    check_target(item["doc"], msg("pipeline_where_readiness", step_where, item["id"]), problems)
+            if step.get("workflow"):
+                path = workflow(step["workflow"])
+                check_target(path, msg("pipeline_where_gate", step_where), problems)
+                check_calls(path, msg("pipeline_where_gate", step_where), problems)
 
-    check_target(get("processes.review.doc", "", file=METHODOLOGY), msg("pipeline_where_review"), problems)
-    check_target(get("processes.review.workflow", "", file=METHODOLOGY), msg("pipeline_where_review_workflow"), problems)
-    check_target(get("processes.review.commonPrompt", "", file=METHODOLOGY), msg("pipeline_where_review_common"), problems)
-    check_target(get("processes.review.verdict", "", file=METHODOLOGY), msg("pipeline_where_review_verdict"), problems)
+    review = methodology_review()
+    check_target(review["doc"], msg("pipeline_where_review"), problems)
+    check_target(workflow(review["workflow"]), msg("pipeline_where_review_workflow"), problems)
+    check_target(review["commonPrompt"], msg("pipeline_where_review_common"), problems)
+    check_target(review["verdict"], msg("pipeline_where_review_verdict"), problems)
+    check_target(PHRASES, msg("pipeline_where_phrases"), problems)
     for entry in passes():
-        where = msg("pipeline_where_pass", entry.get('id'))
-        check_target(entry.get("doc", ""), where, problems)
-        check_target(entry.get("prompt", ""), msg("pipeline_where_pass_prompt", where), problems)
+        where = msg("pipeline_where_pass", entry["id"])
+        check_target(entry["doc"], where, problems)
+        check_target(entry["prompt"], msg("pipeline_where_pass_prompt", where), problems)
         check_prompt(entry, where, problems)
 
-    check_target(fallback("doc", ""), msg("pipeline_where_fallback"), problems)
-    check_target(fallback("runner", ""), msg("pipeline_where_fallback_runner"), problems)
-    check_target(fallback("prompt", ""), msg("pipeline_where_fallback_prompt"), problems)
+    check_target(fallback("doc"), msg("pipeline_where_fallback"), problems)
+    check_target(fallback("script"), msg("pipeline_where_fallback_runner"), problems)
+    check_target(fallback("prompt"), msg("pipeline_where_fallback_prompt"), problems)
+    for rule in rules_by_id().values():
+        if "off" in rule:
+            continue
+        for path in (rule["doc"], *([rule["gate"]] if rule.get("gate") else [])):
+            check_target(path, msg("pipeline_where_rule", rule["id"]), problems)
+    for name in ("findings", "size", "postApprovalFix", "authorship", "issues"):
+        check_target(methodology_policy(name)["doc"], msg("pipeline_where_policy", name), problems)
+
+
+def methodology_review() -> dict:
+    from manifest import methodology
+
+    return methodology("review")
+
+
+def methodology_policy(name: str) -> dict:
+    from manifest import methodology
+
+    return methodology(f"policies.{name}")
 
 
 def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
@@ -157,14 +180,14 @@ def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
     except OSError:
         return
 
-    marker = entry.get("marker", "")
-    if marker and marker in text:
+    word = marker(entry["id"])
+    if word and word in text:
         problems.append(msg("pipeline_prompt_marker_copy", where))
-    if marker and "${ReviewType}" not in text:
+    if "${ReviewType}" not in text:
         problems.append(msg("pipeline_prompt_marker_missing", where))
 
-    bar = entry.get("doc", "")
-    if bar and "${ReviewBase}/" + bar not in text:
+    bar = entry["doc"]
+    if "${ReviewBase}/" + bar not in text:
         problems.append(msg("pipeline_prompt_bar_not_base", where, bar))
 
     if "${ReviewDecided}" not in text:
@@ -180,24 +203,16 @@ def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
 
 
 def check_fallback(problems: list[str]) -> None:
-    for key in ("waitMinutes", "pollMinutes", "timeoutMinutes"):
-        value = fallback(key, None)
-        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-            problems.append(msg("pipeline_fallback_minutes", key, repr(value)))
-    retries = fallback("retries", None)
-    if not isinstance(retries, int) or isinstance(retries, bool) or retries < 0:
-        problems.append(msg("pipeline_fallback_retries", repr(retries)))
-
-    wait, work = fallback("waitMinutes", 0), fallback("timeoutMinutes", 0)
-    if isinstance(wait, int) and isinstance(work, int) and 0 < wait < work:
+    wait, work = fallback("waitMinutes"), fallback("timeoutMinutes")
+    if wait < work:
         problems.append(msg("pipeline_fallback_wait_short", wait, work))
 
-    if fallback("label", "") in (get("processes.review.label", "", file=METHODOLOGY),
-                                 get("processes.review.failedLabel", "", file=METHODOLOGY)):
+    labels = methodology_review()["labels"]
+    if labels["local"] in (labels["request"], labels["failed"]):
         problems.append(msg("pipeline_fallback_label_clash"))
 
     try:
-        with open(os.path.join(ROOT, fallback("prompt", "")), encoding="utf-8") as handle:
+        with open(os.path.join(ROOT, fallback("prompt")), encoding="utf-8") as handle:
             text = handle.read()
     except OSError:
         return
@@ -273,19 +288,19 @@ def include_items(text: str) -> list[str]:
 
 
 def check_docs_free_of_markers(problems: list[str]) -> None:
-    markers = [(entry.get("marker", ""), entry.get("id")) for entry in passes()]
-    targets = {get("processes.review.doc", "", file=METHODOLOGY)}
-    targets.update(entry.get("doc", "") for entry in passes())
-    targets.update(pipeline.get("doc", "") for pipeline in process_entries())
+    markers = [(marker(entry["id"]), entry["id"]) for entry in passes()]
+    targets = {methodology_review()["doc"]}
+    targets.update(entry["doc"] for entry in passes())
+    targets.update(process["doc"] for process in processes().values())
 
-    for target in sorted(t for t in targets if t):
+    for target in sorted(targets):
         try:
             with open(os.path.join(ROOT, target), encoding="utf-8") as handle:
                 text = handle.read()
         except OSError:
             continue
-        for marker, name in markers:
-            if marker and f"{marker}." in text:
+        for word, name in markers:
+            if f"{word}." in text:
                 problems.append(msg("pipeline_doc_marker_copy", target, name))
 
 
@@ -298,11 +313,10 @@ def check_fact_copies(problems: list[str]) -> None:
     try:
         with open(harness_file(METHODOLOGY), encoding="utf-8") as handle:
             methodology = json.load(handle)
-        declared = process_definitions(methodology["processes"])
-        with open(harness_file(PIPELINES), encoding="utf-8") as handle:
-            compositions = json.load(handle)
-        facts = process_facts(declared, compositions)
+        facts = process_facts(methodology)
         project = manifest_project()
+        with open(harness_file(CATALOG), encoding="utf-8") as handle:
+            catalog = json.load(handle)
     except (OSError, ValueError, KeyError) as error:
         problems.append(msg("pipeline_contract_document", ROOT, error))
         return
@@ -316,8 +330,8 @@ def check_fact_copies(problems: list[str]) -> None:
             checks.append((field, anchors(value, numbers), compiled[field, value]))
     words = sorted(marks.union(*(found for _, found, _ in checks)), key=len, reverse=True)
     scan = Scan(re.compile("|".join(map(re.escape, words))), marks, numbered, checks,
-                {step["id"] for process in declared.values() for step in process["steps"]})
-    patterns = [pattern for record in rule_records(methodology, project) if record.get("enabled", True)
+                {step["id"] for process in methodology["processes"].values() for step in process["steps"]})
+    patterns = [pattern for record in rule_records(methodology, project, catalog) if "off" not in record
                 for pattern in record.get("copies", [])]
     for path in sorted({path for pattern in patterns for path in glob.glob(os.path.join(ROOT, pattern))}):
         with open(path, "rb") as handle:
@@ -386,26 +400,23 @@ class Literals(ast.NodeVisitor):
         return visitor.found
 
 
-def process_facts(declared: dict, compositions: dict) -> list[tuple[str, object]]:
-    review = declared["review"]
-    facts = [("processes.review." + key, review[key]) for key in ("label", "failedLabel", "managedLabel")]
-    facts += [("processes.review.fallback.label", review["fallback"]["label"])]
-    facts += [("processes.review.stallRounds", review["stallRounds"])]
-    facts += [(f"processes.review.steps[{step['id']}].budget", step["budget"]) for step in review["steps"]]
-    for name, process in declared.items():
+def process_facts(methodology: dict) -> list[tuple[str, object]]:
+    review = methodology["review"]
+    facts = [("review.labels." + key, label) for key, label in review["labels"].items()]
+    facts += [("review.limits.stallRounds", review["limits"]["stallRounds"])]
+    facts += [(f"review.passes[{entry['id']}].budget", entry["budget"]) for entry in review["passes"]]
+    for name, process in methodology["processes"].items():
         for step in process["steps"]:
             where = f"processes.{name}.steps[{step['id']}]"
             if "method" in step:
                 facts.append((where + ".method", step["method"]))
-            if "label" in step.get("handoff", {}):
+            if "handoff" in step:
                 facts.append((where + ".handoff.label", step["handoff"]["label"]))
-            facts += [(where + ".readiness", item["title"]) for item in step.get("readiness", [])]
-    facts += [("processes.review.fallback." + key, value) for key, value in review["fallback"].items()
-              if type(value) is int]
-    for name, composition in compositions.items():
-        for step in composition["steps"]:
-            facts += [(f"pipelines.{name}.steps[{step['id']}].transitions.{state}.maxVisits", transition["maxVisits"])
+            facts += [(where + ".readiness", platform_messages.msg(title_key("readiness", item["id"])))
+                      for item in step.get("readiness", [])]
+            facts += [(f"{where}.transitions.{state}.limit", transition["limit"])
                       for state, transition in step.get("transitions", {}).items()]
+    facts += [("review.fallback." + key, value) for key, value in review["fallback"].items() if type(value) is int]
     return [(field, value) for field, value in facts if value or value == 0]
 
 
@@ -438,7 +449,7 @@ def fact_contexts() -> dict[str, str]:
             "waitMinutes": platform_messages.msg("pipeline_fact_waitminutes"),
             "pollMinutes": platform_messages.msg("pipeline_fact_pollminutes"),
             "timeoutMinutes": platform_messages.msg("pipeline_fact_timeoutminutes"),
-            "maxVisits": platform_messages.msg("pipeline_fact_maxvisits")}
+            "limit": platform_messages.msg("pipeline_fact_limit")}
 
 
 def fact_pattern(field: str, value, numbers: list[str], contexts: dict[str, str]) -> re.Pattern[str] | None:
@@ -477,10 +488,9 @@ def codex_merge_methods(text: str) -> list[str]:
 
 
 def check_tool_copies(problems: list[str]) -> None:
-    processes = process_definitions(get_record("processes", {}, file=METHODOLOGY))
-    labels = forge.declared_labels(processes)
-    label = processes.get("review", {}).get("label", "")
-    review = get("processes.review.workflow", "", file=METHODOLOGY)
+    labels = forge.declared_labels()
+    label = methodology_review()["labels"]["request"]
+    review = workflow(methodology_review()["workflow"])
     for path in workflow_files():
         relative = os.path.relpath(path, ROOT).replace(os.sep, "/")
         with open(path, encoding="utf-8") as handle:
@@ -491,7 +501,7 @@ def check_tool_copies(problems: list[str]) -> None:
             if found.group(1) not in allowed:
                 problems.append(msg("pipeline_workflow_label_literal", relative, text.count("\n", 0, found.start()) + 1,
                                     found.group(1), ", ".join(sorted(allowed)) or "-"))
-    method = next((step["method"] for process in processes.values() for step in process.get("steps", [])
+    method = next((step["method"] for process in processes().values() for step in process["steps"]
                    if "merged" in step.get("produces", []) and step.get("method")), "")
     path = os.path.join(ROOT, ".codex", "config.toml")
     if method and os.path.exists(path):
@@ -501,264 +511,119 @@ def check_tool_copies(problems: list[str]) -> None:
                     problems.append(msg("pipeline_codex_merge_method", found, method))
 
 
-def check_handoff(problems: list[str]) -> None:
-    for pipeline in process_entries():
-        for step in pipeline.get("steps", []):
-            handoff = step.get("handoff")
-            if handoff is None:
-                continue
-            where = msg("pipeline_where_handoff_step", step.get('id'))
-            if not isinstance(handoff, dict):
-                problems.append(msg("pipeline_handoff_not_record", where, repr(handoff)))
-                continue
-            for field in ("label", "actor"):
-                if not handoff.get(field):
-                    problems.append(msg("pipeline_handoff_field_unset", where, field))
-            if handoff.get("actor") and handoff.get("actor") == step.get("actor"):
-                problems.append(msg("pipeline_handoff_same_actor", where, repr(step.get('actor'))))
-
-
-def check_findings(problems: list[str]) -> None:
-    doc = get("policies.findings.doc", "", file=METHODOLOGY)
-    waiver = get("policies.findings.waiver", "", file=METHODOLOGY)
-    phrases = get_list("policies.findings.defer", [], file=METHODOLOGY)
-    if not doc and not waiver and not phrases:
-        return
-
-    check_target(doc, msg("pipeline_where_findings"), problems)
-    if not waiver:
-        problems.append(msg("pipeline_findings_no_waiver"))
-    if not phrases:
-        problems.append(msg("pipeline_findings_empty"))
-    seen = set()
-    for phrase in phrases:
-        if not isinstance(phrase, str) or not phrase.strip():
-            problems.append(msg("pipeline_findings_phrase_empty", repr(phrase)))
-            continue
-        if phrase != phrase.lower().strip():
-            problems.append(msg("pipeline_findings_phrase_case", repr(phrase)))
-        if phrase in seen:
-            problems.append(msg("pipeline_findings_phrase_twice", repr(phrase)))
-        seen.add(phrase)
-
-
-def check_authorship(problems: list[str]) -> None:
-    doc = get("policies.authorship.doc", "", file=METHODOLOGY)
-    signatures = get_list("policies.authorship.signatures", [], file=METHODOLOGY)
-    emails = get_list("policies.authorship.commitEmails", [], file=METHODOLOGY)
-    trailers = get_list("policies.authorship.commitTrailers", [], file=METHODOLOGY)
-    env = get_list("policies.authorship.agentEnv", [], file=METHODOLOGY)
-    if not doc and not signatures and not emails and not trailers and not env:
-        return
-
-    check_target(doc, msg("pipeline_where_authorship"), problems)
-    for name, values in (("signatures", signatures), ("commitEmails", emails), ("commitTrailers", trailers)):
-        if not values or not all(isinstance(v, str) and v.strip() for v in values):
-            problems.append(msg("pipeline_authorship_list_empty", name))
-    for pair in env:
-        if not isinstance(pair, str) or not re.fullmatch(r"[A-Z_][A-Z0-9_]*=[a-z0-9-]+", pair):
-            problems.append(msg("pipeline_authorship_env_form", repr(pair)))
+def load_methodology() -> dict | None:
+    try:
+        with open(harness_file(METHODOLOGY), encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return None
 
 
 def check_contract(problems: list[str]) -> None:
-    documents = {}
-    for name in (PIPELINES, METHODOLOGY, "project/manifest.json"):
-        try:
-            with open(harness_file(name), encoding="utf-8") as handle:
-                document = json.load(handle)
-            if not isinstance(document, dict) or not document:
-                raise ValueError(name)
-            documents[name] = document
-        except (OSError, ValueError) as error:
-            problems.append(msg("pipeline_contract_document", name, error))
-    if len(documents) != 3:
+    methodology = load_methodology()
+    if not isinstance(methodology, dict):
+        problems.append(msg("pipeline_contract_document", METHODOLOGY, harness_file(METHODOLOGY)))
         return
-    methodology, project = documents[METHODOLOGY], project_values(documents["project/manifest.json"])
-    declared = methodology.get("processes")
-    if not isinstance(declared, dict) or not declared:
-        problems.append(msg("pipeline_contract_field", "methodology.processes"))
-        declared = {}
+    found = shape.checked(methodology, "methodology")
+    if found:
+        problems += [f"{METHODOLOGY}: {line}" for line in found]
+        return
+    check_references(methodology, problems)
     try:
-        if not all(isinstance(process, dict) and isinstance(process.get("steps"), list)
-                   and all(isinstance(step, dict) for step in process["steps"])
-                   for process in declared.values()):
-            raise ValueError(msg("pipeline_contract_field", "methodology.processes"))
-        declared = process_definitions(declared)
-    except (ValueError, AttributeError, TypeError) as error:
-        problems.append(str(error))
+        with open(harness_file("project/manifest.json"), encoding="utf-8") as handle:
+            project = project_values(json.load(handle))
+    except (OSError, ValueError) as error:
+        problems.append(msg("pipeline_contract_document", "project/manifest.json", error))
         return
-    agents = project.get("agents")
-    if not isinstance(agents, dict):
-        agents = {}
+    agents = project.get("agents") if isinstance(project.get("agents"), dict) else {}
     if not isinstance(agents.get("cli"), dict) or not agents["cli"]:
         problems.append(msg("pipeline_contract_field", "project.agents.cli"))
-    if "runners" in agents:
-        problems.append(msg("pipeline_contract_field", "project.agents.runners"))
-    efforts = methodology.get("efforts") if isinstance(methodology.get("efforts"), dict) else {}
-    if not efforts or any(not isinstance(level, str) or level not in EFFORTS for level in efforts.values()):
-        problems.append(msg("pipeline_contract_field", "methodology.efforts"))
-    runners = set(efforts)
-    granted = agents.get("tools") if isinstance(agents.get("tools"), dict) else {}
-    for name, configured in granted.items():
-        if name not in runners or not isinstance(configured, dict) or set(configured) - {"allowedTools", "disallowedTools"}:
+    for name, configured in (agents.get("tools") if isinstance(agents.get("tools"), dict) else {}).items():
+        if name not in methodology["runners"] or not isinstance(configured, dict) \
+                or set(configured) - {"allowedTools", "disallowedTools"}:
             problems.append(msg("pipeline_contract_field", f"project.agents.tools.{name}"))
-    policies = methodology.get("policies")
-    if not isinstance(policies, dict):
-        policies = {}
-    for name in ("findings", "authorship", "permissions", "text"):
-        if not isinstance(policies.get(name), dict):
-            problems.append(msg("pipeline_contract_field", f"methodology.policies.{name}"))
-    text_policy = policies.get("text")
-    machine = text_policy.get("machineMessages") if isinstance(text_policy, dict) else None
-    if not isinstance(machine, list) or not all(isinstance(key, str) and re.fullmatch(r"[a-z][a-z0-9_]*", key)
-                                               for key in machine):
-        problems.append(msg("pipeline_contract_field", "methodology.policies.text.machineMessages"))
-    permissions = policies.get("permissions") if isinstance(policies.get("permissions"), dict) else {}
-    if not isinstance(permissions.get("deny"), list):
-        problems.append(msg("pipeline_contract_field", "methodology.policies.permissions.deny"))
-    for key in ("agentCli", "runners", "review", "findings", "authorship", "permissions"):
-        if key in methodology:
-            problems.append(msg("pipeline_contract_field", f"methodology.{key}"))
-    prompts = methodology.get("prompts")
-    if not isinstance(prompts, dict):
-        prompts = {}
-    prompt_ids = set()
-    for group in ("agents", "phrases"):
-        entries = prompts.get(group)
-        if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
-            problems.append(msg("pipeline_contract_field", f"methodology.prompts.{group}"))
-            continue
-        for entry in entries:
-            identity = entry.get("id")
-            where = f"methodology.prompts.{group}.{identity}"
-            if not isinstance(identity, str) or not identity or identity in prompt_ids:
-                problems.append(msg("pipeline_contract_field", f"{where}.id"))
-            else:
-                prompt_ids.add(identity)
-            required = ("prompt",) if group == "agents" else ("text",)
-            for field in (*required, *(key for key in ("commonPrompt", "runner") if key in entry)):
-                if not isinstance(entry.get(field), str) or not entry[field]:
-                    problems.append(msg("pipeline_contract_field", f"{where}.{field}"))
-            if "runner" in entry and (not isinstance(entry["runner"], str) or entry["runner"] not in runners):
-                problems.append(msg("pipeline_contract_runner", where, "runner", repr(entry["runner"])))
 
+
+def check_references(methodology: dict, problems: list[str]) -> None:
+    known = methodology["runners"]
+    for name, runner in known.items():
+        if runner["effort"] not in EFFORTS:
+            problems.append(msg("pipeline_runner_effort", name, runner["effort"], ", ".join(sorted(EFFORTS))))
+    declared = methodology["processes"]
+    referenced = [("runner", methodology["runner"]), ("auditRunner", methodology["auditRunner"])]
+    referenced += [(f"processes.{name}.{field}", process[field]) for name, process in declared.items()
+                   for field in ("runner", "auditRunner") if field in process]
+    referenced += [(f"review.passes[{entry['id']}].runner", entry["runner"]) for entry in methodology["review"]["passes"]]
+    for where, name in referenced:
+        if name not in known:
+            problems.append(msg("pipeline_contract_runner", where, "runner", name))
+    rules = {rule["id"]: rule for rule in methodology["rules"]}
+    facts = registry()
+    produced = set()
     for name, process in declared.items():
-        where = f"methodology.processes.{name}"
-        if not isinstance(process, dict):
-            problems.append(msg("pipeline_contract_field", where))
+        where = f"processes.{name}"
+        check_dependencies(process["steps"], where, problems)
+        for step in process["steps"]:
+            stage = f"{where}.{step['id']}"
+            for gate in step.get("gates", []):
+                if not rules.get(gate, {}).get("gate"):
+                    problems.append(msg("pipeline_step_gate", stage, gate))
+            for fact in step.get("produces", []):
+                produced.add(fact)
+                if fact not in facts:
+                    problems.append(msg("pipeline_fact_unknown", stage, fact))
+            if MERGE_FACTS & set(step.get("produces", [])) and step["actor"] == "human" and "method" not in step:
+                problems.append(platform_messages.msg("pipeline_step_method", stage + ".method", "-", "squash, merge, rebase"))
+            if step["actor"] == "command" and "command" not in step:
+                problems.append(msg("pipeline_contract_field", f"{stage}.command"))
+            if step.get("handoff", {}).get("actor") == step["actor"]:
+                problems.append(msg("pipeline_handoff_same_actor", msg("pipeline_where_handoff_step", step["id"]),
+                                    repr(step["actor"])))
+    problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced)]
+    for pipeline, names in methodology["pipelines"].items():
+        try:
+            stages = stage_list(names, {name: {**process, "steps": process["steps"]} for name, process in declared.items()})
+        except Blocked as error:
+            problems.append(f"pipelines.{pipeline}: {error}")
             continue
-        if not isinstance(process.get("doc"), str) or not process["doc"]:
-            problems.append(msg("pipeline_contract_field", f"{where}.doc"))
-        steps = process.get("steps")
-        if not isinstance(steps, list) or not steps or not all(isinstance(step, dict) for step in steps):
-            problems.append(msg("pipeline_contract_field", f"{where}.steps"))
-            continue
-        if name != "review":
-            check_dependencies(steps, where, problems)
-        else:
-            for field in ("workflow", "commonPrompt", "allowedTools", "disallowedTools", "label",
-                          "failedLabel", "managedLabel", "verdict", "statusPrefix"):
-                if not isinstance(process.get(field), str) or not process[field]:
-                    problems.append(msg("pipeline_contract_field", f"{where}.{field}"))
-            verdicts = process.get("verdicts")
-            if (not isinstance(verdicts, dict)
-                    or not all(isinstance(verdicts.get(state), str) and verdicts[state] for state in ("approve", "changes"))):
-                problems.append(msg("pipeline_contract_field", f"{where}.verdicts"))
-            local = process.get("fallback")
-            if not isinstance(local, dict):
-                problems.append(msg("pipeline_contract_field", f"{where}.fallback"))
-            else:
-                for field in ("doc", "runner", "prompt", "label", "mark", "allowedTools"):
-                    if not isinstance(local.get(field), str) or not local[field]:
-                        problems.append(msg("pipeline_contract_field", f"{where}.fallback.{field}"))
-            seen = set()
-            for step in steps:
-                identity = step.get("id")
-                if not isinstance(identity, str) or not identity or identity in seen:
-                    problems.append(msg("pipeline_contract_field", f"{where}.steps.id"))
-                else:
-                    seen.add(identity)
-                for field in ("marker", "job", "prompt"):
-                    if not isinstance(step.get(field), str) or not step[field]:
-                        problems.append(msg("pipeline_pass_field_unset", identity, field))
-                budget = step.get("budget")
-                if type(budget) is not int or budget < 1:
-                    problems.append(msg("pipeline_pass_budget", identity, repr(budget)))
-        for entry in (process, *steps):
-            for field in ("runner", "auditRunner"):
-                if field not in entry:
-                    continue
-                reference = entry[field]
-                if not isinstance(reference, str) or reference not in runners:
-                    problems.append(msg("pipeline_contract_runner", where, field, repr(reference)))
-        for step in steps:
-            stage = f"{where}.{step.get('id')}"
-            for field in ("doc", "prompt"):
-                if field in step and (not isinstance(step[field], str) or field == "prompt" and name != "review"):
-                    problems.append(msg("pipeline_contract_field", f"{stage}.{field}"))
-            for field in ("gates", "produces"):
-                values = step.get(field, [])
-                if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
-                    problems.append(msg("pipeline_contract_field", f"{stage}.{field}"))
-            readiness = step.get("readiness", [])
-            if not isinstance(readiness, list) or not all(isinstance(item, dict) for item in readiness):
-                problems.append(msg("pipeline_contract_field", f"{stage}.readiness"))
-            if name != "review" and step.get("actor") not in ("agent", "command", "pipeline", "human"):
-                problems.append(msg("pipeline_contract_field", f"{stage}.actor"))
-            if "method" in step or MERGE_FACTS & set(step.get("produces", [])) and step.get("actor") == "human":
-                if step.get("method") not in MERGE_METHODS:
-                    problems.append(platform_messages.msg("pipeline_step_method", stage + ".method", repr(step.get("method")), ", ".join(MERGE_METHODS)))
-            if step.get("actor") == "command":
-                command = step.get("command")
-                if not isinstance(command, list) or not command or not all(isinstance(arg, str) and arg for arg in command):
-                    problems.append(msg("pipeline_contract_field", f"{stage}.command"))
+        keys = {stage["id"] for stage in stages}
+        for stage in stages:
+            for state, transition in stage["transitions"].items():
+                if transition["target"] not in keys:
+                    problems.append(msg("pipeline_contract_transition", f"pipelines.{pipeline}.{stage['id']}", state))
+    ids = [entry["id"] for entry in methodology["review"]["passes"]]
+    if set(methodology["tokens"]["passMarkers"]) != set(ids):
+        problems.append(msg("pipeline_pass_markers", ", ".join(sorted(methodology["tokens"]["passMarkers"])), ", ".join(ids)))
+    words = list(methodology["tokens"]["verdicts"].values())
+    if words[0] == words[1]:
+        problems.append(msg("pipeline_verdict_words", repr(words)))
+    check_titles(methodology, problems)
 
-    for name, composition in documents[PIPELINES].items():
-        where = f"pipelines.{name}"
-        if not isinstance(composition, dict) or set(composition) != {"steps"}:
-            problems.append(msg("pipeline_contract_field", where))
-            continue
-        steps = composition["steps"]
-        if not isinstance(steps, list) or not steps or not all(isinstance(step, dict) for step in steps):
-            problems.append(msg("pipeline_contract_field", f"{where}.steps"))
-            continue
-        known = {step.get("id") for step in steps if isinstance(step.get("id"), str)}
-        check_dependencies(steps, where, problems)
-        for step in steps:
-            stage = f"{where}.{step.get('id')}"
-            if set(step) - {"id", "process", "requires", "transitions"}:
-                problems.append(msg("pipeline_contract_field", stage))
-            if not isinstance(step.get("process"), str) or step["process"] not in declared:
-                problems.append(msg("pipeline_contract_process", stage, repr(step.get("process"))))
-            transitions = step.get("transitions", {})
-            if not isinstance(transitions, dict):
-                problems.append(msg("pipeline_contract_field", f"{stage}.transitions"))
-                continue
-            for state, transition in transitions.items():
-                if (state not in {"changes", "approve", "blocked", "error"}
-                        or not isinstance(transition, dict)
-                        or set(transition) != {"target", "maxVisits"}
-                        or not isinstance(transition.get("target"), str)
-                        or transition["target"] not in known
-                        or type(transition.get("maxVisits")) is not int
-                        or transition["maxVisits"] < 1):
-                    problems.append(msg("pipeline_contract_transition", stage, state))
+
+def titled(methodology: dict) -> list[str]:
+    keys = [title_key("rule", rule["id"]) for rule in methodology["rules"]]
+    for name, process in methodology["processes"].items():
+        keys.append(title_key("process", name))
+        keys += [title_key("step", f"{name}_{step['id']}") for step in process["steps"]]
+        keys += [title_key("readiness", item["id"]) for step in process["steps"] for item in step.get("readiness", [])]
+    keys += [title_key("pass", entry["id"]) for entry in methodology["review"]["passes"]]
+    keys += [title_key("issue_type", name) for name in methodology["policies"]["issues"]["types"]]
+    keys += [title_key("priority", name) for name in methodology["policies"]["issues"]["priorities"]]
+    return list(dict.fromkeys(keys))
+
+
+def check_titles(methodology: dict, problems: list[str]) -> None:
+    wanted = titled(methodology)
+    known = platform_messages.TEMPLATES
+    problems += [msg("pipeline_title_missing", key, platform_messages.REGISTRY) for key in wanted if key not in known]
+    kit = load_messages(platform_messages.REGISTRY)
+    problems += [msg("pipeline_title_unused", key, platform_messages.REGISTRY)
+                 for key in sorted(kit) if key.startswith("title_") and key not in wanted]
 
 
 def check_dependencies(steps: list[dict], where: str, problems: list[str]) -> None:
-    known: set[str] = set()
-    edges: dict[str, list[str]] = {}
-    for step in steps:
-        name = step.get("id")
-        if not isinstance(name, str) or not name or name in known:
-            problems.append(msg("pipeline_contract_field", f"{where}.steps.id"))
-            continue
-        known.add(name)
-        needs = step.get("requires")
-        if not isinstance(needs, list) or not all(isinstance(need, str) for need in needs):
-            problems.append(msg("pipeline_contract_field", f"{where}.{name}.requires"))
-            continue
-        edges[name] = needs
+    known = {step["id"] for step in steps}
+    edges = {step["id"]: step.get("requires", []) for step in steps}
     visited: set[str] = set()
 
     def walk(name: str, trail: tuple[str, ...]) -> None:
@@ -971,7 +836,7 @@ def check_deferred(relative: str, jobs: dict[str, str], calls: dict[str, list[tu
 
 
 def check_workflow(problems: list[str]) -> None:
-    relative = get("processes.review.workflow", "", file=METHODOLOGY)
+    relative = workflow(methodology_review()["workflow"])
     path = os.path.join(ROOT, relative)
     if not relative or not os.path.exists(path):
         return
@@ -999,7 +864,7 @@ def check_workflow(problems: list[str]) -> None:
     if guard and prepare and prepare not in waited:
         problems.append(msg("pipeline_guard_no_prepare", guard, prepare))
 
-    declared = {entry.get("id") for entry in passes()}
+    declared = {entry["id"] for entry in passes()}
     for job, found in calls.items():
         for command, name in found:
             if command == "pass" and name not in declared:
@@ -1007,8 +872,8 @@ def check_workflow(problems: list[str]) -> None:
     check_deferred(relative, jobs, calls, prepare, guard, problems)
 
     for entry in passes():
-        name, marker = entry.get("id"), entry.get("marker", "")
-        job = entry.get("job")
+        name, word = entry["id"], marker(entry["id"])
+        job = entry["job"]
         if job not in jobs:
             problems.append(msg("pipeline_pass_no_job", name, job))
         elif ("pass", name) not in calls[job]:
@@ -1017,20 +882,20 @@ def check_workflow(problems: list[str]) -> None:
             problems.append(msg("pipeline_prepare_no_run", name, prepare, name))
         if job and guard and job not in waited:
             problems.append(msg("pipeline_guard_not_waiting", name, guard, job))
-        if marker and marker in text:
+        if word in text:
             problems.append(msg("pipeline_workflow_marker_copy", name))
 
     if prepare:
-        expected_outputs = {"run_audit", *(f"run_{entry.get('id')}" for entry in passes())}
+        expected_outputs = {"run_audit", *(f"run_{entry['id']}" for entry in passes())}
         for extra in sorted(set(re.findall(r"^\s+(run_[a-z0-9_-]+):", jobs[prepare], re.M)) - expected_outputs):
             problems.append(msg("pipeline_prepare_extra_output", prepare, extra))
-    for extra in sorted(waited - {prepare} - {entry.get("job") for entry in passes()}):
+    for extra in sorted(waited - {prepare} - {entry["job"] for entry in passes()}):
         problems.append(msg("pipeline_guard_extra_job", guard, extra))
     for extra in sorted(set(re.findall(r"^\s+((?:RUN|RESULT)_[A-Z0-9_]+):", jobs.get(guard, ""), re.M))):
         problems.append(msg("pipeline_guard_env_pass", guard, extra, prepare))
 
-    label = get("processes.review.label", "", file=METHODOLOGY)
-    if not gitlab and label and label not in text:
+    label = methodology_review()["labels"]["request"]
+    if not gitlab and label not in text:
         problems.append(msg("pipeline_workflow_literal_missing", relative, msg("pipeline_what_label"), label))
 
     check_trusted(relative, text, jobs, gitlab, problems)
@@ -1047,49 +912,17 @@ def check_workflow(problems: list[str]) -> None:
 
 def check_review(problems: list[str]) -> None:
     for entry in passes():
-        declared_prose = entry.get("prose")
-        if declared_prose is None:
-            continue
-        where = msg("pipeline_where_pass", entry.get('id'))
-        if not isinstance(declared_prose, dict) or not declared_prose.get("suffixes"):
-            problems.append(msg("pipeline_prose_not_record", where, repr(declared_prose)))
-            continue
-        for suffix in sorted(declared_prose.get("suffixes", [])):
-            if not isinstance(suffix, str) or not suffix.startswith(".") or len(suffix) < 2:
-                problems.append(msg("pipeline_prose_suffix", where, repr(suffix)))
-        for item in sorted(declared_prose.get("except", [])):
-            if not isinstance(item, str) or not item:
-                problems.append(msg("pipeline_prose_except_form", where, repr(item)))
-            elif not os.path.exists(os.path.join(ROOT, item)):
+        where = msg("pipeline_where_pass", entry["id"])
+        for item in sorted(entry.get("prose", {}).get("except", [])):
+            if item not in absent() and not os.path.exists(os.path.join(ROOT, item)):
                 problems.append(msg("pipeline_prose_except_missing", where, item))
+        opened = [tool for tool in tools(entry["runner"])["allow"] if OPEN_TOOLS.match(tool)]
+        if opened:
+            problems.append(msg("pipeline_review_tools_forge", entry["runner"], ", ".join(opened)))
 
-    chars = get("processes.review.decidedChars", None, file=METHODOLOGY)
-    if not isinstance(chars, int) or isinstance(chars, bool) or chars < 200:
-        problems.append(msg("pipeline_decided_chars", repr(chars)))
-
-    chars = get("processes.review.contextChars", None, file=METHODOLOGY)
-    if not isinstance(chars, int) or isinstance(chars, bool) or chars < 200:
-        problems.append(msg("pipeline_context_chars", repr(chars)))
-
-    chars = get("processes.review.bodyChars", None, file=METHODOLOGY)
-    if not isinstance(chars, int) or isinstance(chars, bool) or chars < 200:
-        problems.append(msg("pipeline_body_chars", repr(chars)))
-
-    maps = get_record("processes.review.maps", {}, file=METHODOLOGY)
-    for key in ("entries", "places", "frequent"):
-        value = maps.get(key)
-        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-            problems.append(msg("pipeline_review_maps", key, repr(value)))
-
-    opened = OPEN_TOOLS.search(get("processes.review.allowedTools", "", file=METHODOLOGY))
-    if opened:
-        problems.append(msg("pipeline_review_tools_forge", opened.group(0)))
-
-    stall = get("processes.review.stallRounds", None, file=METHODOLOGY)
-    budgets = [entry.get("budget") for entry in passes() if isinstance(entry.get("budget"), int)]
-    if not isinstance(stall, int) or isinstance(stall, bool) or stall < 1:
-        problems.append(msg("pipeline_stall_form", repr(stall)))
-    elif budgets and stall <= max(budgets):
+    stall = methodology_review()["limits"]["stallRounds"]
+    budgets = [entry["budget"] for entry in passes()]
+    if stall <= max(budgets):
         problems.append(msg("pipeline_stall_low", stall, max(budgets)))
 
 
@@ -1100,35 +933,23 @@ def diverged(problems: list[str]) -> int:
     return 1
 
 
-def check_agent_tools(name: str, runner: dict, problems: list[str]) -> None:
-    for key in ("allowedTools", "disallowedTools"):
-        if not isinstance(runner.get(key), str) or not runner[key].strip():
-            problems.append(msg("pipeline_agent_tools_unset", name, key))
-
-
 def check_prompts(problems: list[str]) -> None:
     for kind, spec in KINDS.items():
         if spec.get("commonPrompt"):
             check_target(spec["commonPrompt"], msg("pipeline_where_agent_prompt", kind), problems)
     for item in agent_prompts():
-        check_target(item.get("prompt", ""), msg("pipeline_where_agent_prompt", item.get("id")), problems)
+        check_target(item["prompt"], msg("pipeline_where_agent_prompt", item["id"]), problems)
         if "commonPrompt" in item:
-            check_target(item["commonPrompt"], msg("pipeline_where_agent_prompt", item.get("id")), problems)
-        if "runner" not in item:
-            continue
-        check_agent_tools(item.get("id"), tools(item["runner"]), problems)
-    for item in phrases():
-        if not isinstance(item.get("text"), str) or not item.get("text").strip():
-            problems.append(msg("pipeline_phrase_empty", item.get("id")))
-            continue
+            check_target(item["commonPrompt"], msg("pipeline_where_agent_prompt", item["id"]), problems)
+        for key in ("allow", "deny"):
+            if not tools(item["id"])[key]:
+                problems.append(msg("pipeline_agent_tools_unset", item["id"], key))
+    found = phrases()
+    for name, text in found.items():
         try:
-            fill(item["text"], {"ChangeRef": ""})
+            fill(text, {"ChangeRef": ""})
         except ValueError as error:
-            problems.append(f"{item.get('id')}: {error}")
-    for name in ("decided-missing", "input-missing"):
-        if not phrase(name):
-            problems.append(msg("pipeline_phrase_missing", name))
-
-    words = [get(f"processes.review.verdicts.{state}", "", file=METHODOLOGY) for state in ("approve", "changes")]
-    if not all(words) or words[0] == words[1] or any(w != w.strip().lower() for w in words):
-        problems.append(msg("pipeline_verdict_words", repr(words)))
+            problems.append(f"{name}: {error}")
+    for name in REQUIRED_PHRASES:
+        if not found.get(name):
+            problems.append(msg("pipeline_phrase_missing", name, PHRASES))

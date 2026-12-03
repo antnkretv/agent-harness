@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 import subprocess
 
-from ci_common import KIT_LINK, base_read, linked, msg, placed_digest, process_definitions, processes
-from manifest import MANIFEST, PROJECT_FILES, get_record, project_values
+from ci_common import KIT_LINK, base_read, linked, msg, placed_digest, processes, step_docs
+from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, methodology, project_values
 from file_lock import Busy, locked as file_locked
 
 
@@ -49,17 +49,26 @@ def stage_ids(pipeline: str, fact: str) -> tuple[str, str]:
     return produced, review
 
 
-def stages(pipeline: str) -> list[dict]:
-    composition = get_record(pipeline, {}, file="pipelines.json")
-    if not composition:
-        raise Blocked(msg("runtime_unknown_or_empty_pipeline") + pipeline)
-    declared = processes()
-    found = []
-    for stage in ordered(composition["steps"]):
-        process = declared[stage["process"]]
-        steps = process["steps"] if stage["process"] == "review" else ordered(process["steps"])
-        found.append({**stage, "definition": {**process, "steps": steps}})
+def stage_list(names: list[str], declared: dict) -> list[dict]:
+    found, seen = [], {}
+    for name in names:
+        if name not in declared:
+            raise Blocked(msg("runtime_missing_process_definition") + name)
+        seen[name] = seen.get(name, 0) + 1
+        process = declared[name]
+        transitions = {state: dict(transition) for step in process["steps"]
+                       for state, transition in step.get("transitions", {}).items()}
+        found.append({"id": name if seen[name] == 1 else f"{name}.{seen[name]}", "process": name,
+                      "requires": [found[-1]["id"]] if found else [], "transitions": transitions,
+                      "definition": {**process, "steps": ordered(process["steps"])}})
     return found
+
+
+def stages(pipeline: str) -> list[dict]:
+    names = methodology("pipelines").get(pipeline)
+    if not names:
+        raise Blocked(msg("runtime_unknown_or_empty_pipeline") + pipeline)
+    return stage_list(names, processes())
 
 
 def file_hash(path: str | Path) -> str:
@@ -75,9 +84,9 @@ def base_manifest(base: str, name: str) -> dict:
     return project_values(loaded) if name == MANIFEST else loaded
 
 
-def base_definitions(base: str) -> tuple[dict, dict]:
-    return (base_manifest(base, "pipelines.json")["change"],
-            process_definitions(base_manifest(base, "methodology.json")["processes"]))
+def base_definitions(base: str) -> tuple[list[str], dict]:
+    declared = base_manifest(base, METHODOLOGY)
+    return declared["pipelines"]["change"], step_docs(declared["processes"])
 
 
 def ordered(entries: list[dict]) -> list[dict]:

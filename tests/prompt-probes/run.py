@@ -314,14 +314,14 @@ def probe_review(cfg: dict, side: str, work: str, trace: list) -> tuple[dict, di
     base = os.path.join(tree, harness.trust.BASE_CONFIG)
     git("worktree", "add", "--detach", base, base_sha, cwd=tree)
     try:
-        values = local.fallback_reader(local.base_reader(base), base)
+        values = local.local_config(local.base_reader(base), base)
         data = os.path.join(tree, local.INPUT_DIR)
         fields = local.emit_pass(base, "code", INPUTS["review_change"], "claude-code", data)
         harness.maps.write_inputs(tree, data, base_sha, head_sha)
-        prompt = local.pass_prompt(fields["prompt"], base, local.setting(values, "prompt", ""), base_sha,
+        prompt = local.pass_prompt(fields["prompt"], base, values["prompt"], base_sha,
                                    INPUTS["review_reason"], "", "", data)
-        reply = claude(cfg, tree, prompt, trace, sources="user", tools=local.setting(values, "allowedTools", ""),
-                       deny=local.denies(values), effort=fields["effort"], timeout=3600)
+        reply = claude(cfg, tree, prompt, trace, sources="user", tools=",".join(values["tools"]["allow"]),
+                       deny=",".join(values["tools"]["deny"]), effort=fields["effort"], timeout=3600)
         return grade_review(harness, reply["text"]), meta(reply, artifact=reply["text"])
     finally:
         git("worktree", "remove", "--force", base, cwd=tree, check=False)

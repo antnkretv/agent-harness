@@ -21,7 +21,6 @@ from text_primitives import Violation, line_of  # noqa: E402
 FOLDER = text_forms.FOLDER
 REGISTRY = FOLDER + "variables.json"
 PROMPTS = ".harness/kit/prompts/"
-METHODOLOGY = ".harness/kit/methodology.json"
 OLD = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 PRINTF = re.compile(r"%s")
 INLINE = re.compile(r"`[^`\n]*`")
@@ -242,15 +241,7 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
 
 
 def prompts(files: Mapping[str, str]) -> dict[str, str]:
-    try:
-        phrases = json.loads(files.get(METHODOLOGY, "") or "{}").get("prompts", {}).get("phrases", [])
-    except (ValueError, AttributeError):
-        phrases = []
-    found = {path: text for path, text in files.items() if path.endswith(".md") and path.startswith(PROMPTS)}
-    phrase = "\n".join(str(item.get("text", "")) for item in phrases if isinstance(item, dict))
-    if phrase:
-        found[METHODOLOGY] = phrase
-    return found
+    return {path: text for path, text in files.items() if path.endswith(".md") and path.startswith(PROMPTS)}
 
 
 def headings(lines: list[str]):

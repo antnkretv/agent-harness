@@ -7,10 +7,11 @@ import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from manifest_defaults import effective, module_on  # noqa: E402
+from manifest_defaults import effective, enabled, module_on  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 CATALOG = "state/modules.json"
+METHODOLOGY = "methodology.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
@@ -182,23 +183,66 @@ def unset_roles(app: dict) -> list[str]:
     return [role for role in APP_ROLES if role not in entries and not waived(app, role)]
 
 
-def rule_records(methodology: dict, project: dict) -> list[dict]:
+def methodology(path: str = ""):
+    node = _data(METHODOLOGY)
+    for step in path.split(".") if path else ():
+        if not isinstance(node, dict) or step not in node:
+            from platform_messages import msg
+
+            raise KeyError(msg("methodology_key_missing", path, step))
+        node = node[step]
+    return node
+
+
+WORKFLOWS = {
+    "github": {"check": ".github/workflows/check.yml", "review": ".github/workflows/code-review.yml",
+               "release": ".github/workflows/release.yml"},
+    "gitlab": {"check": ".gitlab/ci/harness.yml", "review": ".gitlab/ci/review-round.yml",
+               "release": ".gitlab/ci/release.yml"},
+}
+
+
+def workflow(role: str) -> str:
+    return next((WORKFLOWS[name][role] for name in extensions("forge") if name in WORKFLOWS), "")
+
+
+def off_texts(catalog: dict, project: dict, path: str) -> dict:
+    from platform_messages import msg
+
+    name, _, extension = path.partition("/")
+    if name == "stack":
+        return {"reason": msg("off_stack", extension), "replacement": msg("off_stack_replacement"), "module": path}
+    entry = (project.get("modules") or {}).get(name)
+    if extension and module_on(entry):
+        return {"reason": msg("off_extension", extension, name), "replacement": msg("off_extension_replacement"),
+                "module": path}
+    off = ((catalog.get("modules") or {}).get(name) or {}).get("off") or {}
+    reason = entry["off"] if isinstance(entry, dict) and entry.get("off") else off.get("reason", msg("off_module", name))
+    return {"reason": reason, "replacement": off.get("replacement", ""), "module": path}
+
+
+def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
     own = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     disabled = {entry.get("id"): entry for entry in own.get("disabled", []) if isinstance(entry, dict)}
+    paths = enabled(project)
     records = []
-    for record in methodology.get("modules", []):
-        if not isinstance(record, dict):
-            continue
+    for record in methodology.get("rules", []):
+        record = dict(record)
         if record.get("id") in disabled:
             entry = disabled[record["id"]]
-            record = {key: value for key, value in record.items() if key != "disabledBy"}
-            record.update(enabled=False, disabledReason=entry.get("reason", ""), replacement=entry.get("replacement", ""))
+            record["off"] = {"reason": entry.get("reason", ""), "replacement": entry.get("replacement", ""), "module": ""}
+        elif record.get("module") not in paths:
+            record["off"] = off_texts(catalog, project, str(record.get("module")))
         records.append(record)
     return records + [record for record in own.get("own", []) if isinstance(record, dict)]
 
 
 def rules() -> list[dict]:
-    return rule_records(_data("methodology.json"), _data(MANIFEST))
+    return rule_records(_data(METHODOLOGY), _data(MANIFEST), _data(CATALOG))
+
+
+def rules_by_id() -> dict[str, dict]:
+    return {record["id"]: record for record in rules() if record.get("id")}
 
 
 def entry_extensions(entry: object) -> dict[str, dict]:

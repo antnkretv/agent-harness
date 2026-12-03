@@ -5,9 +5,9 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, skill_path, tracked
+from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, generated, get_record, git, listed, machine_text, msg, payload, rules_by_id, skill_path, tracked
 
-STANDARD = modules().get("comment-layer", {}).get("doc") or ".agents/rules/code-comments.md"
+STANDARD = rules_by_id()["comment-layer"]["doc"]
 
 RULES = get_record("docs.comments", {})
 RULE_KEYS = ("plain", "doc", "density", "constantFloor", "traceability", "moodGuard", "history", "failure")

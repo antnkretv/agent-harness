@@ -2,37 +2,25 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import UNCHECKED, forge, harness_file, module_paths, msg, release_branches, secrets, setting  # noqa: E402
+from ci_common import UNCHECKED, forge, methodology, module_paths, msg, release_branches, secrets, setting, title  # noqa: E402
 from manifest import secrets_use  # noqa: E402
 
-METHODOLOGY = harness_file("methodology.json")
 EVENT_READERS = {"review", "issue-agent"}
 
 
-def load(path: str) -> dict:
-    try:
-        with open(path, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def wanted_labels() -> dict[str, str]:
-    data = load(METHODOLOGY)
-    labels = dict.fromkeys(forge.declared_labels(data), msg("setup_label_description"))
+    labels = dict.fromkeys(forge.declared_labels(), msg("setup_label_description"))
     if "alert-triage" in module_paths():
         labels[str(setting("alert-triage", "label", "alert"))] = msg("setup_label_description")
     if "tracker/github-issues" in module_paths():
-        issues = data.get("policies", {}).get("issues", {})
-        labels.update({**{name: label["about"] for name, label in issues.get("types", {}).items()},
-                       **issues.get("priorities", {})})
+        issues = methodology("policies.issues")
+        labels.update({**{name: title("issue_type", name) for name in issues["types"]},
+                       **{name: title("priority", name) for name in issues["priorities"]}})
     return labels
 
 

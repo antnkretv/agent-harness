@@ -12,14 +12,14 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from ci_common import annotation, msg
-from manifest import get_records
+from manifest import methodology
 from agent_lifecycle import execute, on_signal
 from agent_hook import DENIALS_ENV
 import agent_links
 from agent_models import Outcome, Session, SessionError, Stopped
 from agent_provider import BINARIES, KINDS, SCHEMA, claude_command, codex_command, cursor_command, environment, identity, read_prompt
 from agent_results import codex_outcome, coverage, coverage_report, events, stream_outcome, verdict
-from permission_policy import WRITE_TOOLS, declared_denies, deny_entries
+from permission_policy import WRITE_TOOLS, declared_denies, tool_entries
 from pipeline_state import Blocked
 from task_workspace import Workspace
 import session_cost
@@ -50,9 +50,7 @@ def run(args: argparse.Namespace) -> int:
     for name in ("SIGINT", "SIGTERM"):
         signal.signal(getattr(signal, name), on_signal)
     try:
-        declared = get_records("policies.permissions.deny", [], file="methodology.json")
-        if not declared:
-            raise SessionError(msg("perms_policy_missing"))
+        declared = methodology("policies.permissions.deny")
         prompt = read_prompt(args.prompt_file)
         if args.mode == "review":
             contract = text_templates.prompt("stage/audit-output" if args.review_purpose == "process-audit"
@@ -83,7 +81,7 @@ def run(args: argparse.Namespace) -> int:
         if args.mode == "reply":
             args.disallowed_tools = ",".join(filter(None, [args.disallowed_tools, *WRITE_TOOLS]))
         args.disallowed_tools = ",".join(dict.fromkeys([*declared_denies(declared), *KINDS[args.provider]["denies"],
-                                                        *deny_entries(args.disallowed_tools)]))
+                                                        *tool_entries(args.disallowed_tools)]))
         session = Session(args, prompt, env, workdir, temp)
         env[DENIALS_ENV] = str(session.denials)
         with (workspace.session(workdir) if data else nullcontext()) as held:

@@ -8,11 +8,11 @@ import os
 import re
 import sys
 
-from ci_common import LOCK, REVIEW_SCHEMA as SCHEMA, ROOT, base_paths, base_read, forge, get, msg, named_scripts, tracker
+from ci_common import LOCK, REVIEW_SCHEMA as SCHEMA, ROOT, base_paths, base_read, forge, methodology, msg, named_scripts, tracker
 from authorship import signed
 import change_cost
 from markdown_text import without_code
-from review_policy import Mark, OK, PIPELINE, counts, headline, mine, passes, prose_only, round_paths
+from review_policy import PHRASES, Mark, OK, counts, headline, marker, mine, passes, prose_only, round_paths
 
 KIT = ".harness/kit/scripts/agent/agent_provider.py"
 PINNED = (SCHEMA, KIT)
@@ -105,9 +105,10 @@ def policy_hash(base: str = "") -> str:
         raw = read(".harness/kit/methodology.json")
         if not raw:
             raise RuntimeError(msg('runtime_trusted_base_methodology_is_unavailable'))
-        review = json.loads(raw).get("processes", {}).get("review", {})
-        paths.update(path.partition("#")[0] for entry in [review, *review.get("steps", []), review.get("fallback", {})]
+        review = json.loads(raw).get("review", {})
+        paths.update(path.partition("#")[0] for entry in [review, *review.get("passes", []), review.get("fallback", {})]
                      for key in ("doc", "prompt", "commonPrompt") if (path := entry.get(key)))
+        paths.add(PHRASES)
     else:
         paths |= {*PINNED, *round_paths()}
     for path in [path for path in sorted(paths) if path.endswith(".md")]:
@@ -193,10 +194,10 @@ def trusted_review(number: int, item) -> str:
     if not review_author(item):
         return UNTRUSTED
     head = headline(item.body)
-    entries = [entry for entry in passes() if mine(Mark(item.state, head, item.sha), entry.get("marker", ""))]
+    entries = [entry for entry in passes() if mine(Mark(item.state, head, item.sha), marker(entry))]
     if len(entries) != 1:
         return UNTRUSTED
-    name = entries[0].get("id", "")
+    name = entries[0]["id"]
     snapshot = receipt(item.body)
     rounds = re.findall(re.escape(forge.ROUND_MARK) + r" (\S+) (\S+) -->", item.body)
     if (set(snapshot) != {"head", "base", "policy", "task"} or snapshot.get("head") != item.sha
@@ -215,8 +216,8 @@ def trusted_review(number: int, item) -> str:
 
 
 def verdict_review(entry: dict, headline: str, state: str, decision: str) -> bool:
-    word = get(f"processes.review.verdicts.{decision}", "", file=PIPELINE)
-    return (headline == f"{entry.get('marker', '')}. {word}."
+    word = methodology(f"tokens.verdicts.{decision}")
+    return (headline == f"{marker(entry)}. {word}."
             and state in (("approved", "commented") if decision == "approve" else ("changes", "commented")))
 
 
@@ -230,20 +231,20 @@ def trusted_status(number: int, check, snapshot: dict, name: str, marks: list[Ma
     try:
         evidence = forge.review_run(number, check.url, snapshot)
         planned = [entry for entry in evidence["plan"]["passes"] if entry.get("id") == name]
-        entry = next(entry for entry in passes() if entry.get("id") == name)
+        entry = next(entry for entry in passes() if entry["id"] == name)
         if len(planned) != 1 or planned[0].get("result") != check.name:
             return False
         if planned[0].get("run"):
             return evidence_decision(number, check.url, snapshot, name) == "approve"
         outcome = planned[0].get("outcome")
         if outcome == "approved":
-            return counts(marks, entry.get("marker", ""), snapshot["head"], snapshot["base"],
+            return counts(marks, marker(entry), snapshot["head"], snapshot["base"],
                           snapshot["policy"], snapshot["task"])[1] == OK
         changed = evidence["plan"].get("changed")
         return outcome == "not-applicable" and isinstance(changed, list) and prose_only(entry, changed)
     except forge.ForgeExpired:
-        marker = next((entry.get("marker", "") for entry in passes() if entry.get("id") == name), "")
-        return counts(marks, marker, snapshot["head"])[1] == OK
+        found = next((marker(entry) for entry in passes() if entry["id"] == name), "")
+        return counts(marks, found, snapshot["head"])[1] == OK
     except (forge.ForgeError, KeyError, TypeError, ValueError, StopIteration) as error:
         print(msg("evidence_unchecked", name, error), file=sys.stderr)
         return False

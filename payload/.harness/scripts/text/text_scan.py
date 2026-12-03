@@ -21,6 +21,7 @@ TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__)/|\.test\.|(^|/)test_[^/]*\.py
 
 SHARED_REGISTRY = ".harness/kit/utils/provisioning/messages.env"
 PROJECT_REGISTRY = ".harness/project/messages.env"
+NAMED_KEYS = "title_"
 LAYER_ROOTS = (".harness/", ".github/", ".gitlab/", ".gitlab-ci.yml")
 
 BORROWED_REGISTRY = {
@@ -242,7 +243,7 @@ def registry_surface(files: dict[str, str]) -> list[Violation]:
                 found.append(Violation(path, number, msg("textreg_key_undeclared"), key))
     for path, entries in registries.items():
         for key, number in entries.items():
-            if key not in used:
+            if key not in used and not key.startswith(NAMED_KEYS):
                 found.append(Violation(path, number, msg("textreg_key_unused"), key))
     return found
 

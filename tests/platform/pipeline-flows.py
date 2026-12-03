@@ -474,14 +474,14 @@ class Bench:
         """Вердикты проходов: удаленные - ревью площадки, локальные - заметки агента с меткой локального круга."""
         import review_policy
 
-        words = self.engine.get_record("processes.review", {}, file="methodology.json")
-        mark = words["fallback"]["mark"]
+        tokens = self.engine.methodology("tokens")
+        mark = tokens["localRound"]
         for entry in review_policy.passes():
             state = states.get(entry["id"])
             if not state:
                 continue
             self.clock.later(1)
-            data = {"ReviewType": entry["marker"], "ReviewVerdict": words["verdicts"][state], "SHA": sha}
+            data = {"ReviewType": tokens["passMarkers"][entry["id"]], "ReviewVerdict": tokens["verdicts"][state], "SHA": sha}
             if local:
                 data.update(ReviewMode=mark, LocalReasonKey="direct" if direct else "timeout")
                 body = "Вердикт\n\n" + self.engine.text_templates.mark("review/verdict", data)
@@ -947,6 +947,7 @@ def plan_projection(bench: Bench) -> dict:
             for step in steps:
                 rows.append({"stage": stage["id"], "step": step["id"], "actor": step.get("actor", ""),
                              "facts": step.get("produces", []), "gates": step.get("gates", []),
+                             "workflow": step.get("workflow", ""),
                              "readiness": [item.get("id") for item in step.get("readiness", [])],
                              "method": step.get("method", ""), "handoff": step.get("handoff", {}),
                              "transition": stage.get("transitions", {}), "scope": step.get("scope", ""),

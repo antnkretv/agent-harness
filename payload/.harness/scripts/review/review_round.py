@@ -21,9 +21,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import GIT_LOW_SPEED, ROOT, UNCHECKED, bash, agent_run_command, forge, get, harness_file, linked, msg, place_trusted, placed_digest, tracker
+from ci_common import GIT_LOW_SPEED, ROOT, UNCHECKED, bash, agent_run_command, forge, harness_file, methodology, title, linked, msg, place_trusted, placed_digest, tracker
 
-PIPELINE = "methodology.json"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -106,7 +105,7 @@ def registry(number: int, reviewer: str, notes: list) -> list:
         reviews = forge.reviews(number)
     except forge.ForgeError as error:
         raise RoundError(msg("round_reviews_failed", forge.change_ref(number), error)) from None
-    words = "|".join(re.escape(get(f"processes.review.verdicts.{state}", "", file=PIPELINE)) for state in ("approve", "changes"))
+    words = "|".join(re.escape(word) for word in methodology("tokens.verdicts").values())
     decision = re.compile(rf"\b(?:{words})[.\s]*$")
     rows = [mark for item in reversed(reviews) if item.author == reviewer and item.state in VERDICT_STATES
             and (mark := review_evidence.review_mark(number, item, planner.headline(item.body), flat(item.body)))]
@@ -152,21 +151,20 @@ def newest(lines: list[str], budget: int, cut: str) -> list[str]:
 
 
 def decided(entry: dict, marks: list, texts: dict[str, str], closed: list[str]) -> str:
-    marker = entry.get("marker", "")
-    depth = get("processes.review.stallRounds", 0, file=PIPELINE)
-    chars = get("processes.review.decidedChars", 0, file=PIPELINE)
+    marker = planner.marker(entry)
+    depth = methodology("review.limits.stallRounds")
+    chars = methodology("review.limits.decidedChars")
     kept = []
     for mark in marks:
         if not planner.mine(mark, marker):
             continue
-        body = mark.body[:chars] + " " + texts["decided-cut"] if 0 < chars < len(mark.body) else mark.body
+        body = mark.body[:chars] + " " + texts["decided-cut"] if chars < len(mark.body) else mark.body
         kept.append(f"- {mark.state} ({mark.sha[:7]}) {mark.headline}: {body}")
-    if depth > 0:
-        kept = kept[-depth:]
+    kept = kept[-depth:]
     text = "\n".join(kept) or texts["decided-empty"]
     if entry.get("threads") and closed:
         text += "\n\n" + texts["decided-resolved"] + "\n" + "\n".join(newest(closed, chars * depth, texts["decided-cut"]))
-    say(msg("round_decided_count", entry.get("id", ""), text.count("\n") + 1))
+    say(msg("round_decided_count", entry["id"], text.count("\n") + 1))
     return text
 
 
@@ -192,8 +190,8 @@ def compose(number: int, label: str, failed: str) -> dict:
         say(why)
         return {"v": PLAN_VERSION, "change": number, "head": change.head_sha, "base": change.base,
                 "fetch": change.fetch_ref, "reviewer": "", "url": forge.run_url(), "yielded": why,
-                "passes": [{"id": entry.get("id", ""), "title": entry.get("title", ""), "job": entry.get("job", ""),
-                            "result": verdict.context(entry.get("id", "")), "run": False,
+                "passes": [{"id": entry["id"], "title": title("pass", entry["id"]), "job": entry["job"],
+                            "result": verdict.context(entry["id"]), "run": False,
                             "why": why, "decided": ""}
                            for entry in planner.passes()]}
     forge.remove_label(number, label)
@@ -210,15 +208,10 @@ def compose(number: int, label: str, failed: str) -> dict:
         raise RoundError(msg("round_passes_empty"))
     if not agent_provider.authorized(provider):
         raise RoundError(msg("round_no_auth", provider, ", ".join(agent_provider.CREDENTIALS.get(provider, ())) or "-"))
-    if not all(get(f"processes.review.verdicts.{state}", "", file=PIPELINE) for state in ("approve", "changes")):
-        raise RoundError(msg("round_verdict_words"))
     texts = {name: pipeline.phrase(name) for name in ("decided-missing", "decided-empty", "decided-cut",
                                                       "decided-resolved")}
     if not all(texts.values()):
         raise RoundError(msg("round_phrases_missing"))
-    for key in ("allowedTools", "disallowedTools"):
-        if not get(f"processes.review.{key}", "", file=PIPELINE):
-            raise RoundError(msg("round_tools_unset", key))
 
     reviewer = forge.login()
     if change.author == reviewer:
@@ -269,14 +262,14 @@ def compose(number: int, label: str, failed: str) -> dict:
         "reviewer": reviewer,
         "url": forge.run_url(),
         "passes": [{
-            "id": entry.get("id", ""),
-            "title": entry.get("title", ""),
-            "job": entry.get("job", ""),
-            "result": verdict.context(entry.get("id", "")),
-            "run": routes[entry.get("id", "")].run,
-            "why": routes[entry.get("id", "")].why,
-            "outcome": routes[entry.get("id", "")].outcome,
-            "since": routes[entry.get("id", "")].since,
+            "id": entry["id"],
+            "title": title("pass", entry["id"]),
+            "job": entry["job"],
+            "result": verdict.context(entry["id"]),
+            "run": routes[entry["id"]].run,
+            "why": routes[entry["id"]].why,
+            "outcome": routes[entry["id"]].outcome,
+            "since": routes[entry["id"]].since,
             "decided": decided(entry, marks, texts, closed),
         } for entry in entries],
     }
@@ -291,7 +284,7 @@ def compose(number: int, label: str, failed: str) -> dict:
 
 def prepare(args: argparse.Namespace) -> int:
     label = forge.review_label()
-    failed = forge.review_label("failedLabel")
+    failed = forge.review_label("failed")
     try:
         plan = compose(args.change, label, failed)
         os.makedirs(os.path.dirname(os.path.abspath(args.plan)), exist_ok=True)
@@ -414,8 +407,8 @@ def converse(name: str, found: dict, tree: str, data: str, work: str, log: str) 
         handle.write(found["prompt"])
     command = agent_run_command(found["kind"], "review", found["model"], found.get("effort", ""), prompt, log,
                                 workdir=tree, add_dirs=(ROOT, data),
-                                allowed=get("processes.review.allowedTools", "", file=PIPELINE),
-                                disallowed=get("processes.review.disallowedTools", "", file=PIPELINE),
+                                allowed=pipeline.joined(found["tools"]["allow"]),
+                                disallowed=pipeline.joined(found["tools"]["deny"]),
                                 minutes=SESSION_MINUTES, inputs=data)
     say(msg("round_session_start", name, found["kind"], found["model"], found.get("effort") or "-"))
     return subprocess.run(command, check=False).returncode
@@ -800,7 +793,7 @@ def publish_deferred(plan: dict, path: str) -> None:
 
 
 def guard(args: argparse.Namespace) -> int:
-    failed = forge.review_label("failedLabel")
+    failed = forge.review_label("failed")
     try:
         try:
             plan = load_plan(args.plan)

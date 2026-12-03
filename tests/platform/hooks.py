@@ -306,10 +306,11 @@ def check_merge_gate() -> None:
 
 def check_findings_gate() -> None:
     """Отсрочка находки: отказ на объявлении, пропуск на цитате и на оговорке."""
-    findings = read_json(ROOT / ".harness" / "kit" / "methodology.json").get("policies", {}).get("findings", {})
-    waiver = findings.get("waiver", "")
+    methodology = read_json(ROOT / ".harness" / "kit" / "methodology.json")
+    findings, tokens = methodology["policies"]["findings"], methodology["tokens"]
+    waiver = tokens["findingsWaiver"]
     phrase = "отдельной задачей"
-    if not waiver or phrase not in findings.get("defer", []):
+    if phrase not in findings["defer"]:
         print("SKIP findings gate: словаря отсрочки в манифесте нет")
         return
 
@@ -327,7 +328,7 @@ def check_findings_gate() -> None:
     announced = f"Правка чинит отбор проходов. Найденную опечатку в скрипте беру {phrase}."
     denied = expect_json(SHARED_LINT, payload(announced))
     # Документ правила сверяется с объявленным, а не с копией строки в тесте.
-    if denied.get("deny") is not True or findings.get("doc", "") not in denied.get("reason", ""):
+    if denied.get("deny") is not True or findings["doc"] not in denied.get("reason", ""):
         fail("shared forge text hook did not refuse a deferred finding")
 
     expect_silent(SHARED_LINT, payload(f"{announced}\n{waiver} #12"))
@@ -336,14 +337,10 @@ def check_findings_gate() -> None:
     expect_silent(SHARED_LINT, payload(announced, tools.prefix + tools.documents[0]))
 
     # Вердикт круга пишет ревьюер: отказ от совета его словами автору не переписать.
-    methodology = read_json(ROOT / ".harness" / "kit" / "methodology.json")
-    review = methodology.get("processes", {}).get("review", {})
-    signature = (methodology.get("policies", {}).get("authorship", {}).get("signatures") or [""])[0]
-    mark = (review.get("fallback") or {}).get("mark", "")
-    marker = next((entry.get("marker", "") for entry in review.get("steps", []) if entry.get("marker")), "")
-    if mark and marker:
-        expect_silent(SHARED_LINT, payload(f"{marker}. {mark}\n\n{announced}", template="review/verdict",
-                                           data={"ReviewMode": mark}))
+    mark = tokens["localRound"]
+    marker = next(iter(tokens["passMarkers"].values()))
+    expect_silent(SHARED_LINT, payload(f"{marker}. {mark}\n\n{announced}", template="review/verdict",
+                                       data={"ReviewMode": mark}))
 
 
 def check_marker_gate() -> None:
@@ -1112,7 +1109,7 @@ def check_powershell_hook() -> None:
 def main() -> int:
     try:
         for path in (".harness/ah.py", ".harness/project/manifest.json", ".harness/kit/methodology.json",
-                     ".harness/kit/pipelines.json", ".harness/kit/lib/manifest.py", ".harness/kit/lib/hook.sh"):
+                     ".harness/kit/lib/manifest.py", ".harness/kit/lib/hook.sh"):
             if not (ROOT / path).is_file():
                 fail(f"Installed harness file is missing: {ROOT / path}")
         check_configs()

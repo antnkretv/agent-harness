@@ -17,16 +17,12 @@ import subprocess
 import sys
 import tempfile
 
-from ci_common import ROOT, bash, agent_run_command, change_env, forge, get, tracker, msg, named_scripts, log_tail
+from ci_common import ROOT, bash, agent_run_command, change_env, forge, tracker, msg, named_scripts, log_tail, workflow
 from task_workspace import Workspace
-from manifest import get_record
+from manifest import methodology
 from pipeline_facts import journaled as facts
-from pipeline_state import Blocked, Pending, SourceTree, Journal, digest, file_hash, ordered, produced_by, MERGE_FACTS
+from pipeline_state import Blocked, Pending, SourceTree, Journal, digest, file_hash, ordered, produced_by, stage_list, stages, MERGE_FACTS
 from pipeline_readiness import CHECK_RUNS, Readiness
-
-
-def workflow_gate(gate: str) -> bool:
-    return gate.endswith(('.yml', '.yaml'))
 
 
 class Pipeline:
@@ -35,13 +31,13 @@ class Pipeline:
         self.runtime = SourceTree(worktree)
         self.readiness = Readiness(self)
         self.args = args
-        self.composition = get_record(args.pipeline, {}, file='pipelines.json')
+        self.composition = methodology('pipelines').get(args.pipeline)
         self.processes = process_config.processes()
-        if not self.composition or not self.composition.get('steps'):
+        if not self.composition:
             raise Blocked(msg('runtime_unknown_or_empty_pipeline') + args.pipeline)
         if args.command in ('audit', 'check-ready', 'ready') and args.pipeline != 'change':
             raise Blocked(msg('runtime_stage_needs_an_external_executor') + args.pipeline)
-        self.steps = ordered(self.composition['steps'])
+        self.steps = stages(args.pipeline)
         if args.command in ('audit', 'check-ready', 'ready'):
             self.audit_processes = self.supported_audit_processes()
         if not args.until:
@@ -74,14 +70,14 @@ class Pipeline:
             self.state = self.journal.load()
         self.records = self.state["records"]
 
-    def supported_audit_processes(self, composition: dict | None=None, processes: dict | None=None) -> tuple[str, ...]:
-        steps = ordered(composition['steps']) if composition is not None else self.steps
+    def supported_audit_processes(self, composition: list | None=None, processes: dict | None=None) -> tuple[str, ...]:
         processes = self.processes if processes is None else processes
+        steps = stage_list(composition, processes) if composition is not None else self.steps
         references = [step['process'] for step in steps]
-        audited = [name for name in references if processes.get(name, {}).get('audit')]
+        audited = list(dict.fromkeys(name for name in references if processes.get(name, {}).get('audit')))
         draft = produced_by(steps, processes, 'draft-pr')
         ready = produced_by(steps, processes, 'ready-pr')
-        if len(set(references)) != len(references) or references.count('review') != 1 or not audited or not draft:
+        if references.count('review') != 1 or not audited or not draft:
             raise Blocked(msg('runtime_unsupported_audit_composition'))
         known_gates = ('check-all.py', 'check-commits.py', 'check-pr-issue-link.py')
         for name in [*audited, draft[0]['process']]:
@@ -89,8 +85,8 @@ class Pipeline:
             if not definition.get('steps'):
                 raise Blocked(msg('runtime_missing_process_definition') + name)
             for step in definition['steps']:
-                actor = step.get('actor', definition.get('actor', 'agent'))
-                gates = step.get('gates', [])
+                actor = step['actor']
+                gates = process_config.gate_paths(step)
                 command = step.get('command') or []
                 if (actor not in ('agent', 'command') or any(not any(named_scripts([gate], name) for name in known_gates) for gate in gates)
                         or actor == 'command' and (command[:1] != ['python3'] or len(command) != 2 or not named_scripts(command[1:], 'check-all.py'))):
@@ -176,7 +172,7 @@ class Pipeline:
                 return 'approved'
         else:
             current_marks = [mark for mark in marks if mark.sha == change.head_sha and mark.base == change.base_sha and (mark.policy == policy) and (mark.task == task)]
-            if any((review_policy.counts(current_marks, entry.get('marker', ''), change.head_sha, change.base_sha, policy, task)[1] == review_policy.BLOCK for entry in review_policy.passes())):
+            if any((review_policy.counts(current_marks, review_policy.marker(entry), change.head_sha, change.base_sha, policy, task)[1] == review_policy.BLOCK for entry in review_policy.passes())):
                 return 'changes'
             if any((route.outcome == 'budget-exhausted' for route in missing)):
                 raise Blocked(msg('runtime_review_budget_exhausted_without_a_current_approval'))
@@ -253,8 +249,9 @@ class Pipeline:
         return {'argv': argv, 'exit': result.returncode, 'log': str(path), 'sha256': file_hash(path)}
 
     def agent(self, definition: dict, step: dict, key: str, audit: bool) -> dict:
-        reference = step.get('auditRunner' if audit else 'runner') or definition.get('auditRunner' if audit else 'runner')
-        if not reference or not process_config.effort(str(reference)):
+        field = 'auditRunner' if audit else 'runner'
+        reference = definition.get(field) or methodology(field)
+        if not process_config.effort(reference):
             raise Blocked(msg('runtime_missing_agent_runner') + str(reference))
         selected = process_config.selected_runner(str(reference))
         kind = selected['kind']
@@ -276,8 +273,8 @@ class Pipeline:
         path = self.work / (key.replace('/', '-') + ('.audit' if audit else '.agent'))
         prompt_file, log = (str(path) + '.prompt.md', str(path) + '.jsonl')
         Path(prompt_file).write_text(text, encoding='utf-8')
-        allowed = get('processes.review.allowedTools', '', file='methodology.json') if audit else selected.get('allowedTools', '')
-        disallowed = ','.join(filter(None, [selected.get('disallowedTools', ''), get('processes.review.disallowedTools', '', file='methodology.json') if audit else '']))
+        allowed = process_config.joined(selected['tools']['allow'])
+        disallowed = process_config.joined(selected['tools']['deny'])
         argv = agent_run_command(kind, 'review' if audit else 'agent', selected['model'], selected.get('effort', ''), prompt_file, log, workdir=self.runtime.path, allowed=allowed, disallowed=disallowed, minutes=self.args.timeout_minutes,
                                 detached=getattr(self.args, "unallocated", True), purpose='process-audit' if audit else '')
         Path(log).unlink(missing_ok=True)
@@ -325,16 +322,14 @@ class Pipeline:
                 return False
         return bool(record.get('commands') or audit or record.get('external'))
 
-    def observed_gates(self, step: dict) -> set:
-        if not any(item.get('check') == CHECK_RUNS for item in step.get('readiness', [])):
-            return set()
-        return {gate for gate in step.get('gates', []) if workflow_gate(gate)}
+    def observed(self, step: dict) -> bool:
+        return any(item['reader'] == CHECK_RUNS for item in step.get('readiness', []))
 
     def run_step(self, definition: dict, step: dict, key: str) -> str:
         if step.get('session'):
             return 'success'
-        actor = step.get('actor', definition.get('actor', 'agent'))
-        observed_gates = self.observed_gates(step)
+        actor = step['actor']
+        gates = process_config.gate_paths(step)
         if actor in ('human', 'pipeline') and (not self.external(step)):
             raise Blocked(msg('runtime_stage_needs_an_external_executor') + key)
         record = self.records.get(key, {})
@@ -349,16 +344,16 @@ class Pipeline:
             stable_transform = step.get('scope') == 'round' and record.get('snapshot', {}).get('source') == snapshot['source']
             if (observed or stable_transform) and ancestry is not None and (ancestry.returncode == 0):
                 return 'success'
-        origin, _, name = step.get('ref', '').partition('/')
-        if origin and any(self.valid(self.records.get(stage['id'] + '/' + name, {}), snapshot)
-                          for stage in self.steps if stage['process'] == origin):
+        stage, name = key.split('/', 1)
+        process = next(entry['process'] for entry in self.steps if entry['id'] == stage)
+        if any(self.valid(self.records.get(entry['id'] + '/' + name, {}), snapshot)
+               for entry in self.steps if entry['process'] == process and entry['id'] != stage):
             return 'success'
-        actor = step.get('actor', definition.get('actor', 'agent'))
         expected = bool(record.get('audit')) if actor == 'agent' and not acts else True
         if actor == 'command':
             argv = self.based(step.get('command', []))
             expected = any(command.get('argv') == argv for command in record.get('commands', []))
-        expected = expected and len(record.get('commands', [])) >= len(set(step.get('gates', [])) - observed_gates)
+        expected = expected and len(record.get('commands', [])) >= len(set(gates))
         if expected and self.valid(record, snapshot):
             if acts:
                 self.external(step)
@@ -368,7 +363,6 @@ class Pipeline:
         record = {'outcome': 'running', 'input': snapshot, 'snapshot': snapshot, 'commands': []}
         self.records[key] = record
         self.save()
-        actor = step.get('actor', definition.get('actor', 'agent'))
         if actor in ('human', 'pipeline'):
             record['external'] = self.external(step)
             if not record['external']:
@@ -401,11 +395,11 @@ class Pipeline:
                 return record['outcome']
         else:
             raise Blocked(msg('runtime_stage_needs_an_external_executor') + key)
-        for gate in step.get('gates', []):
-            if gate in step.get('command', []) or gate in observed_gates:
+        if step.get('workflow') and not self.observed(step):
+            raise Blocked(msg('runtime_workflow_completion_must_be_observed_externally') + workflow(step['workflow']))
+        for gate in gates:
+            if gate in step.get('command', []):
                 continue
-            if workflow_gate(gate):
-                raise Blocked(msg('runtime_workflow_completion_must_be_observed_externally') + gate)
             argv = self.based([sys.executable, gate] if gate.endswith('.py') else [bash(), gate])
             before = self.snapshot()
             record['commands'].append(self.command(argv, key + '-gate-' + Path(gate).stem))
@@ -472,7 +466,7 @@ class Pipeline:
                 if not transition or self.args.command == 'verify':
                     raise Blocked(msg('runtime_changes_require_implementation') + name)
                 visits = self.state['transitions'].get(name, 0) + 1
-                if visits >= transition.get('maxVisits', 0):
+                if visits >= transition['limit']:
                     raise Blocked(msg('runtime_bounded_changes_budget_exhausted'))
                 self.state['transitions'][name] = visits
                 target = transition['target']

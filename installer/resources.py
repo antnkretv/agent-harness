@@ -17,7 +17,7 @@ _FORMAT = importlib.util.spec_from_file_location("harness_message_format", HERE 
 _FORMATTER = importlib.util.module_from_spec(_FORMAT)
 _FORMAT.loader.exec_module(_FORMATTER)
 LINE, format_message = _FORMATTER.LINE, _FORMATTER.format_message
-ENTRY = re.compile(r"^MSG_([a-z][a-z0-9_]*)='[^']*'\n?", re.MULTILINE)
+ENTRY = re.compile(rf"^MSG_([a-z][a-z0-9_]*)='[^']*'(?:[ \t]+{_FORMATTER.MACHINE_MARK})?\n?", re.MULTILINE)
 
 try:
     TEMPLATES = dict(LINE.findall((HERE / "messages.env").read_text(encoding="utf-8")))
