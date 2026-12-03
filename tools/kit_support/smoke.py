@@ -1326,17 +1326,20 @@ class Smoke:
         kept = "worktrees/tree-cursor" in exclude.read_text(encoding="utf-8")
         away.rename(trees[2])
         run(["git", "worktree", "unlock", str(trees[2])], self.repo)
-        passed = True
+        failed = []
         for _ in range(3):
             exclude.write_text("", encoding="utf-8")
-            started = [subprocess.Popen([sys.executable, str(tree / LOADER), "install"], cwd=tree, env=ENV,
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for tree in trees * 2]
-            passed &= all(process.wait() == 0 for process in started)
+            started = [subprocess.Popen([sys.executable, str(tree / LOADER), "install"], cwd=tree, env=ENV, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for tree in trees * 2]
+            outputs = [(process.communicate()[0], process.returncode) for process in started]
+            failed += [f"code {code}: {output}" for output, code in outputs if code]
         text = exclude.read_text(encoding="utf-8")
+        dirty = {str(tree): found for tree in trees if (found := run(["git", "status", "--porcelain"], tree).stdout.strip())}
         self.check(msg("smoke_exclude_locked"), kept)
-        self.check(msg("smoke_exclude_parallel"), pruned and passed and text.count("# harness:begin ") == len(trees)
-                   and not exclude.with_name("exclude.lock").exists()
-                   and all(not run(["git", "status", "--porcelain"], tree).stdout.strip() for tree in trees))
+        self.check(msg("smoke_exclude_parallel"), pruned and not failed and text.count("# harness:begin ") == len(trees)
+                   and not exclude.with_name("exclude.lock").exists() and not dirty)
+        if not pruned or failed or dirty or text.count("# harness:begin ") != len(trees):
+            print(f"pruned={pruned} dirty={dirty}\n{text}\n" + "\n".join(failed[:2]), flush=True)
 
     def released(self, newer: Path) -> None:
         """Выпуск площадки - каталог file://: загрузчик скачивает архив версии lock в пустой кеш и

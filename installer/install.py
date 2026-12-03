@@ -39,7 +39,7 @@ from .resources import (
     say,
     visible_path,
 )
-from .lock_install import archive_build, place_files, record_path, recorded
+from .lock_install import archive_build, place_files, record_path, recorded, serialized
 from .state import Installer
 from .verify import run_gate
 
@@ -263,7 +263,8 @@ def apply(args: argparse.Namespace) -> int:
         untracked = sorted(path for path in index_modes(root) if path in outside)
         if untracked:
             git(root, "rm", "-q", "--cached", "--", *untracked)
-        moved = place_files(root, planned, kit)
+        with serialized(root):
+            moved = place_files(root, planned, kit)
         installer.report += moved.report + [(path, msg("state_updated")) for path in [*entries, *relocated, *noted]]
         installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, kit)]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
