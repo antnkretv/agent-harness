@@ -7,7 +7,7 @@ import sys
 
 MANIFEST = "project/manifest.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECT_FILES = ("project/", "state/lock.json", "settings.env")
+PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
 
 
@@ -346,6 +346,10 @@ def _print_slots(argv: list[str]) -> int:
 
 if __name__ == "__main__" and sys.argv[1:2] == ["--secret-slots"]:
     raise SystemExit(_print_slots(sys.argv[2:]))
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--modules"]:
+    print("\n".join(module_paths()))
+    raise SystemExit(0)
 
 if __name__ == "__main__":
     _found = values(sys.argv[2], sys.argv[1])

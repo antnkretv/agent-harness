@@ -9,8 +9,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import (BASE_BRANCH, LOCK, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
-                       lock_entries, lock_files, msg, release_change, run_strict)
+from ci_common import (BASE_BRANCH, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
+                       shell_files, msg, release_change, run_strict)
 from generated_sources import authored  # noqa: E402
 from manifest import get_record  # noqa: E402
 from markdown_text import without_code  # noqa: E402
@@ -86,7 +86,7 @@ def main() -> int:
         print(msg("size_unset"))
         return 1
     fork = run_strict("git", "merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
-    entries = {**lock_entries(git_text("show", f"{fork}:{LOCK}")), **lock_files()}
+    entries = shell_files()
     blocks = {path for path, entry in entries.items() if entry.get("role") == "block"}
     rows = [row for row in numstat(fork) if authored(row[0], kit_owned(entries), policy.get("exclude", []))]
     project = project_lines(fork, [path for path, _ in rows if path in blocks])

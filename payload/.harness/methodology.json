@@ -986,7 +986,7 @@
         "*.lock.json",
         "*-lock.json",
         "*-lock.yaml",
-        ".harness/state/*"
+        ".harness/project/lock.json"
       ]
     },
     "postApprovalFix": {

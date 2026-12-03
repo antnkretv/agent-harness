@@ -13,7 +13,7 @@ import os
 import posixpath
 import re
 from collections.abc import Set
-from ci_common import ROOT, generated_path, lock_files, msg, skill_path, tracked as listed
+from ci_common import ROOT, generated_path, shell_files, msg, skill_path, tracked as listed
 from generated_sources import VENDORED
 from code_text import frontend_surface, js_surface, powershell_surface, python_surface
 from shell_text import MSG_LINE, WORKFLOW_ROOT, balanced, lex, shell_surface, workflow_surface
@@ -223,7 +223,7 @@ def registry_surface(files: dict[str, str]) -> list[Violation]:
 
     used: set[str] = set()
     dependencies: dict[str, set[str]] = {}
-    kit_files = set(lock_files())
+    kit_files = set(shell_files())
     for path, text in files.items():
         if not (is_shell(path, text) or path.endswith((".py", ".ps1", ".yml", ".yaml"))
                 or os.path.basename(path) == "Dockerfile"):

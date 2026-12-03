@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from ci_common import HARNESS_BLOCK, ROOT, forge, heading_anchor, get, get_list, msg, process_definitions, platform_messages, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, ROOT, forge, heading_anchor, get, get_list, msg, process_definitions, platform_messages, workflow_files
 from kit_paths import visible_path
 from manifest import get_record, harness_file, module_paths, rule_records
 from pipeline_state import MERGE_FACTS
@@ -83,8 +83,8 @@ def anchors_of(path: str) -> set[str]:
 @functools.cache
 def absent() -> frozenset[str]:
     try:
-        with open(os.path.join(ROOT, ".harness", "state", "lock.json"), encoding="utf-8") as handle:
-            return frozenset(visible_path(path) for path in json.load(handle).get("absent", []))
+        with open(harness_file("state/absent.json"), encoding="utf-8") as handle:
+            return frozenset(visible_path(path) for path in json.load(handle))
     except (OSError, ValueError):
         return frozenset()
 
@@ -211,7 +211,7 @@ def check_fallback(problems: list[str]) -> None:
 
 def check_installed_manifest(problems: list[str]) -> None:
     try:
-        with open(os.path.join(ROOT, ".harness", "state", "lock.json"), encoding="utf-8") as handle:
+        with open(os.path.join(ROOT, LOCK), encoding="utf-8") as handle:
             recorded = json.load(handle).get("manifest")
     except (OSError, ValueError, AttributeError):
         return
@@ -220,7 +220,7 @@ def check_installed_manifest(problems: list[str]) -> None:
     done = subprocess.run(["git", "hash-object", "--", ".harness/project/manifest.json"], cwd=ROOT, capture_output=True,
                           text=True, encoding="utf-8")
     if done.returncode == 0 and done.stdout.strip() != recorded:
-        problems.append(msg("pipeline_manifest_moved", ".harness/project/manifest.json", ".harness/state/lock.json"))
+        problems.append(msg("pipeline_manifest_moved", ".harness/project/manifest.json", LOCK))
 
 
 def check_gitlab_root(problems: list[str]) -> None:

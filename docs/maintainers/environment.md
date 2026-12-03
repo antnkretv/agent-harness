@@ -92,7 +92,7 @@ Bash. Поэтому хук старта дописывает то же окру
 
 - **`ah install`:** после файлов слоя. Отказ скрипта установка называет и не останавливается: хуки
   агента работают и без ссылок;
-- **`session-start.sh`:** первым шагом каждого старта сессии: `SessionStart` Claude Code,
+- **`session-start.sh`:** первым шагом каждого старта сессии: `SessionStart` Claude Code и Codex,
   `sessionStart` и `workspaceOpen` Cursor. Отказ останавливает старт с кодом 1 до подготовки
   удаленной сессии, и тулчейн с зависимостями не ставятся. Такой отказ дает, например, каталог на
   месте ссылки - копия скиллов в `.claude/skills/`: перенесите свои скиллы в `.agents/skills/` и
@@ -111,7 +111,7 @@ Bash. Поэтому хук старта дописывает то же окру
 | --- | --- | --- |
 | Claude Code (web), `agents/claude-code` | поле setup script окружения на claude.ai/code: [сниппет](#setup-script-облачного-окружения) | хук `SessionStart` в [`.claude/settings.json`](../../payload/.claude/settings.json) |
 | Cursor Cloud, `agents/cursor` | `install` в [`.cursor/environment.json`](../../payload/.cursor/environment.json) | `start` - [`.cursor/start.sh`](../../payload/.cursor/start.sh); хуки `sessionStart` и `workspaceOpen` в [`.cursor/hooks.json`](../../payload/.cursor/hooks.json) |
-| Codex, `agents/codex` | поле setup script облачного окружения Codex: тот же [сниппет](#setup-script-облачного-окружения) | хука старта сессии нет: слой ставит хук промпта в [`.codex/hooks.json`](../../payload/.codex/hooks.json) |
+| Codex, `agents/codex` | поле setup script облачного окружения Codex: тот же [сниппет](#setup-script-облачного-окружения) | хук `SessionStart` в [`.codex/hooks.json`](../../payload/.codex/hooks.json) |
 
 Каждый хук агента вызывает `.harness/hooks/python.cmd .harness/hooks/dispatch.py <хук>`. В сессии
 конвейера вход хуков ставит слой версии lock загрузчиком, если слоя нет или он устарел, и запускает

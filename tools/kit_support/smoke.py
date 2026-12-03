@@ -19,6 +19,8 @@ from installer.lock_install import archive_build, git_file, loader
 from installer.verify import run_gate
 
 from .context import KIT, catalog, msg
+
+ABSENT = ".harness/kit/state/absent.json"
 from .fixtures import (
     BACKEND_DECISIONS,
     FORGE_ANSWERS,
@@ -657,14 +659,22 @@ class Smoke:
         lock = self.read_json(LOCK)
         for name, text in (("same", "# прежний файл\n"), ("edited", "# прежний файл\n")):
             self.write(f".cursor/RETIRED-{name}.md", text)
-            lock["files"][f".cursor/RETIRED-{name}.md"] = {"role": "managed", "module": "core", "sha256": sha256(text.encode("utf-8"))}
+            lock.setdefault("files", {})[f".cursor/RETIRED-{name}.md"] = {"role": "managed", "module": "core", "sha256": sha256(text.encode("utf-8"))}
         self.write(".cursor/RETIRED-edited.md", "# прежний файл с правкой команды\n")
-        self.write_json(LOCK, lock)
+        lock.update({"_": ["служебная заметка"], "modules": ["core"], "absent": []})
+        self.write_json(".harness/state/lock.json", lock)
+        (self.repo / LOCK).unlink()
+        for path in (PROJECT, ANSWERS):
+            self.write_json(path, {"_": ["служебная заметка"], **self.read_json(path)})
         self.commit("chore: файлы прежней версии комплекта")
         done = run(self.apply(), self.repo)
         self.check(msg("smoke_retired_kept"), done.returncode == 0 and not (self.repo / ".cursor/RETIRED-same.md").exists()
                    and (self.repo / ".cursor/RETIRED-edited.md").is_file() and ".cursor/RETIRED-edited.md" in done.stdout
                    and kit_msg("state_retired_kept") in done.stdout)
+        self.check(msg("smoke_lock_trimmed"), sorted(self.read_json(LOCK)) == ["kit", "manifest"]
+                   and not (self.repo / ".harness/state").exists()
+                   and not any("_" in self.read_json(path) for path in (PROJECT, ANSWERS))
+                   and (self.repo / kit_path(".harness/state/files.json")).is_file())
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
 
@@ -1168,9 +1178,9 @@ class Smoke:
         answers = ["modules.agents=" + ",".join(agents), *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS]
         if not self.configure(msg("smoke_side_configure", shape), *answers):
             return
-        lock = self.read_json(LOCK)
-        self.check(msg("smoke_side_absent", shape), all(not (self.repo / path).exists() and source_of(path) in lock["absent"]
-                                                        for path in absent))
+        unplaced = self.read_json(ABSENT)
+        self.check(msg("smoke_side_absent", shape), all(not (self.repo / path).exists() and source_of(path) in unplaced
+                                                        for path in absent) and "absent" not in self.read_json(LOCK))
         self.check(msg("smoke_side_lsp", shape),
                    [server["id"] for server in self.read_json(LSP_CONFIG)["servers"]] == SIDE_LSP[shape]
                    and self.agent_mcp("lsp") and ("cursor" not in agents or (self.repo / ".cursor" / "cli.json").is_file())
@@ -1263,6 +1273,12 @@ class Smoke:
                            and (root / HOOKED).is_file() and not run(["git", "status", "--porcelain"], root).stdout.strip())
                 if agent == "cursor":
                     self.check(msg("smoke_hook_rules", root.name), any((root / ".cursor/rules").glob("harness-*.mdc")))
+        clone = self.work / "clone-codex-start"
+        run(["git", "clone", "-q", str(self.repo), str(clone)], self.work)
+        start = json.loads((clone / ".codex/hooks.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        done = run(["bash", "-c", start + " </dev/null"], clone)
+        self.check(msg("smoke_hook_codex_start"), done.returncode == 0 and (clone / HOOKED).is_file()
+                   and not run(["git", "status", "--porcelain"], clone).stdout.strip())
         clone = self.work / "clone-claude"
         lock = json.loads((clone / LOCK).read_text(encoding="utf-8"))
         lock["kit"].pop("tree")
@@ -1596,7 +1612,7 @@ class Smoke:
         self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in BACKEND_DECISIONS) and named is not None)
         if self.answered(msg("smoke_pack_init"), first):
             self.installed = kit
-            self.check(msg("smoke_pack_absent"), {source_of(path) for path in NODE_FILES} <= set(self.read_json(LOCK)["absent"]))
+            self.check(msg("smoke_pack_absent"), {source_of(path) for path in NODE_FILES} <= set(self.read_json(ABSENT)))
             if full:
                 self.expect(msg("smoke_pack_verify"), self.harness("verify", "--no-gates"))
 

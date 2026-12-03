@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .catalog import enabled, load_catalog, lookup, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
-from .render import app_prefix, plan
+from .render import absent_paths, app_prefix, plan
 from .resources import (
     AREA_MAP,
     HERE,
@@ -40,6 +40,7 @@ from .resources import (
     kit_path,
     link_of,
     visible_path,
+    prior_files,
     read_lock,
     repository,
     say,
@@ -60,7 +61,7 @@ class Finding:
 
 def integrity(root: Path, lock: dict) -> list[Finding]:
     found = []
-    files = lock.get("files", {})
+    files = prior_files(root, lock)
     managed = "".join(path + "\0" for path, entry in files.items()
                       if entry.get("role") != "seed" or (root / path).is_file())
     done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root, input=managed.encode("utf-8"),
@@ -80,7 +81,7 @@ def integrity(root: Path, lock: dict) -> list[Finding]:
 
 def outside_blocks(root: Path, lock: dict) -> list[Finding]:
     found = []
-    for path, entry in sorted(lock.get("files", {}).items()):
+    for path, entry in sorted(prior_files(root, lock).items()):
         target = root / path
         if entry.get("role") == "block" and target.is_file() and outside_text(
                 path, target.read_text(encoding="utf-8", errors="replace"), entry.get("block", "core")):
@@ -92,7 +93,7 @@ def modes(root: Path, lock: dict, kit: dict) -> list[Finding]:
     if tracks_modes(root):
         return []
     index, files = index_modes(root), kit.get("files", {})
-    return [Finding("error", msg("verify_mode", path)) for path in sorted(lock.get("files", {}))
+    return [Finding("error", msg("verify_mode", path)) for path in sorted(prior_files(root, lock))
             if files.get(path, {}).get("executable") and index.get(path) == "100644"]
 
 
@@ -504,7 +505,7 @@ def verify(args: argparse.Namespace) -> int:
     if HARNESS_FILES not in off:
         findings += edited(root, kit, catalog, project, lock)
     findings += project_files(root, kit, catalog, project, lock)
-    absent = frozenset(visible_path(path) for path in lock.get("absent", []))
+    absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:
@@ -523,6 +524,7 @@ def status(args: argparse.Namespace) -> int:
     lock, kit = installed_kit(root)
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     installer = Installer(root, True)
+    installer.shipped = frozenset(kit["files"])
     installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")

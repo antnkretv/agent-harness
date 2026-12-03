@@ -78,7 +78,7 @@ python3 .harness/ah.py install   # Windows: py -3 .harness/ah.py install
 
 - **В git проекта:**
   - настройки `.harness/project/`;
-  - версия комплекта `.harness/state/lock.json`;
+  - версия комплекта `.harness/project/lock.json`;
   - загрузчик `.harness/ah.py` и `.harness/hooks/python.cmd`;
   - `AGENTS.md` и `CLAUDE.md`;
   - настройки агентов и workflow CI;
