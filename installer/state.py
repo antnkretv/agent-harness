@@ -20,6 +20,7 @@ from .resources import (
     git,
     index_modes,
     msg,
+    prior_files,
     prune,
     sha256,
     tracks_modes,
@@ -50,11 +51,12 @@ class Installer:
     def run(self, planned: list[Item], lock: dict, kept: frozenset[str] = frozenset()) -> dict:
         files = {}
         handlers = {"managed": self.managed, "json": self.managed, "seed": self.seed, "block": self.block}
+        prior = prior_files(self.root, lock)
         for item in planned:
-            files[item.path] = handlers[item.role](item, lock.get("files", {}).get(item.path, {}))
+            files[item.path] = handlers[item.role](item, prior.get(item.path, {}))
             if item.role in ("managed", "json"):
                 self.set_mode(item.path, item.executable)
-        for path, entry in lock.get("files", {}).items():
+        for path, entry in prior.items():
             if path not in files and path not in kept and entry.get("role") != "seed":
                 self.retire(path, entry)
         return files
@@ -120,8 +122,8 @@ class Installer:
             start = span[0] if text[start:span[0]].strip() else start
             stop = span[1] + 1 if text[span[1]:span[1] + 1] == "\n" else span[1]
             rest = text[:start] + text[stop:]
-            found = layout(path, text, entry.get("block", "core"))
-            if entry.get("created") and not found.mine and not "".join(found.outside).strip():
+            found = layout(path, rest, entry.get("block", "core"))
+            if not found.mine and not found.title and not "".join(found.outside).strip():
                 rest = None
         elif (self.shipped and path not in self.shipped and entry.get("sha256")
               and sha256(target.read_bytes()) != entry["sha256"]):
@@ -172,7 +174,7 @@ class Installer:
         template = item.content.decode("utf-8", "replace")
         content = seeded(item.path, template).encode("utf-8") if markers(item.path, PROJECT_BLOCK)[0] in template \
             else item.content
-        entry = {"role": "seed", "module": item.module, "edition": sha256(content)}
+        entry = {"role": "seed", "module": item.module}
         if target.exists() and not previous and unwired(item.path, target.read_text(encoding="utf-8", errors="replace")):
             text = converted(item.path, target.read_text(encoding="utf-8"), template)
             self.write(item.path, text.encode("utf-8"), item.executable)
@@ -180,16 +182,13 @@ class Installer:
         elif target.exists() and item.path in self.placed and not previous:
             self.write(item.path, content, item.executable)
             self.report.append((item.path, msg("state_seed_adopted")))
-        elif target.exists() and previous.get("edition") not in (None, entry["edition"]):
-            self.notes.append((item.path, msg("state_seed_newer")))
         elif target.exists():
             if previous:
                 self.unchanged += 1
             else:
                 self.notes.append((item.path, msg("state_seed_kept")))
         elif previous:
-            self.notes.append((item.path, msg("state_seed_removed")))
-            entry = {key: value for key, value in {**entry, "edition": previous.get("edition")}.items() if value}
+            self.unchanged += 1
         else:
             self.write(item.path, content, item.executable)
             self.report.append((item.path, msg("state_created")))
@@ -206,12 +205,10 @@ class Installer:
         entry = {"role": "block", "block": item.block, "module": item.module, "sha256": sha256(new_block.encode("utf-8"))}
         if item.extend:
             entry["extend"] = item.extend
-        if previous.get("created"):
-            entry["created"] = True
         if not target.exists():
             self.write(item.path, compose(item.path, text, text, item.block).encode("utf-8"), item.executable)
             self.report.append((item.path, msg("state_created")))
-            return {**entry, "created": True}
+            return entry
         current = target.read_text(encoding="utf-8")
         found = block_of(current, begin, end)
         clashes = server_clashes(current, new_block) if found is None and AGENT_SERVERS.get(item.path) == "codex" else []

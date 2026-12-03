@@ -130,7 +130,7 @@ def configured(s: Session) -> dict:
     extras_of(s, agents, review == ON)
     modules = module_entries(s)
     own = {key: s.value(key, object_parser, {}, decision=False) for key in OWN_SECTIONS}
-    return {"_": [msg("project_note_1"), msg("project_note_2")], **identity,
+    return {**identity,
             "docs": docs_entries(s, modules), "agents": agent_entries(s), "apps": apps, "modules": modules,
             **{key: value for key, value in own.items() if value}}
 
@@ -673,7 +673,7 @@ def followed(root: Path, catalog: dict) -> dict | None:
 
 
 def write_answers(root: Path, state: dict) -> None:
-    data = {"_": [msg("answers_note_1"), msg("answers_note_2")]}
+    data = {}
     if state.get("manifest"):
         data["manifest"], data["manifestKeys"] = state["manifest"], state.get("manifestKeys", [])
     data["answers"] = dict(sorted(state["answers"].items()))

@@ -34,7 +34,7 @@ import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
-from manifest import get, get_list, get_map, get_record, get_records, module_paths, root, rules, secrets, setting  # noqa: E402,F401
+from manifest import get, get_list, get_map, get_record, get_records, harness_file, module_paths, root, rules, secrets, setting  # noqa: E402,F401
 
 ROOT = root()
 
@@ -187,17 +187,10 @@ def modules() -> dict[str, dict]:
 LOCK = ".harness/state/lock.json"
 INSTALLED = "harness/installed.json"
 KIT_LINK = ".harness/kit"
+FILES_STATE = "state/files.json"
 
 
 KIT_ROLES = ("managed", "json")
-
-
-def lock_entries(text: str) -> dict[str, dict]:
-    try:
-        found = json.loads(text or "{}").get("files", {})
-    except (ValueError, AttributeError):
-        return {}
-    return {path: entry for path, entry in found.items() if isinstance(entry, dict)} if isinstance(found, dict) else {}
 
 
 def kit_of(text: str) -> dict:
@@ -216,12 +209,13 @@ def lock_kit() -> dict:
         return {}
 
 
-def lock_files() -> dict[str, dict]:
+def shell_files() -> dict[str, dict]:
     try:
-        with open(os.path.join(ROOT, LOCK), encoding="utf-8") as handle:
-            entries = lock_entries(handle.read())
-    except OSError:
+        with open(harness_file(FILES_STATE), encoding="utf-8") as handle:
+            found = json.load(handle)
+    except (OSError, ValueError):
         return {}
+    entries = {path: entry for path, entry in found.items() if isinstance(entry, dict)} if isinstance(found, dict) else {}
     for path in installed_files():
         entries.setdefault(path, {"role": "managed", "sha256": installed_record()["files"][path], "installed": True})
     return entries
@@ -366,7 +360,7 @@ def installed_files() -> tuple[str, ...]:
 
 
 def kit_owned(files: Mapping[str, dict] | None = None) -> set[str]:
-    return {path for path, entry in (lock_files() if files is None else files).items() if entry.get("role") in KIT_ROLES}
+    return {path for path, entry in (shell_files() if files is None else files).items() if entry.get("role") in KIT_ROLES}
 
 
 def block_lines(text: str) -> set[int]:

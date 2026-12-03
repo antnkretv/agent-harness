@@ -15,7 +15,7 @@ from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
-from .resources import ANSWERS, GITHOOKS_TASK, LOADER, LOCK, PROJECT, Refusal, git, hidden, kit_path, kit_root, kit_tree, load_json, msg, read_lock, repository, say, sha256, slug
+from .resources import ANSWERS, GITHOOKS_TASK, LOADER, prior_files, LOCK, PROJECT, Refusal, git, hidden, kit_path, kit_root, kit_tree, load_json, msg, read_lock, repository, say, sha256, slug
 
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
 UPGRADE_KEY = "harness-update"
@@ -102,7 +102,7 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
             return 0
     listed = run("git status", ["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], work).stdout
     changed = [line[3:] for line in listed.split("\0") if line[1:2] not in ("", " ")]
-    forced = [path for path, *_ in hidden(work, read_lock(work).get("files", {}))]
+    forced = [path for path, *_ in hidden(work, prior_files(work, read_lock(work)))]
     title = msg("upgrade_title", version)
     if changed:
         git(work, "add", "--", *changed)

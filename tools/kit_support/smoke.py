@@ -661,12 +661,18 @@ class Smoke:
             self.write(f".cursor/RETIRED-{name}.md", text)
             lock["files"][f".cursor/RETIRED-{name}.md"] = {"role": "managed", "module": "core", "sha256": sha256(text.encode("utf-8"))}
         self.write(".cursor/RETIRED-edited.md", "# прежний файл с правкой команды\n")
+        lock.update({"_": ["служебная заметка"], "modules": ["core"], "absent": []})
         self.write_json(LOCK, lock)
+        for path in (PROJECT, ANSWERS):
+            self.write_json(path, {"_": ["служебная заметка"], **self.read_json(path)})
         self.commit("chore: файлы прежней версии комплекта")
         done = run(self.apply(), self.repo)
         self.check(msg("smoke_retired_kept"), done.returncode == 0 and not (self.repo / ".cursor/RETIRED-same.md").exists()
                    and (self.repo / ".cursor/RETIRED-edited.md").is_file() and ".cursor/RETIRED-edited.md" in done.stdout
                    and kit_msg("state_retired_kept") in done.stdout)
+        self.check(msg("smoke_lock_trimmed"), sorted(self.read_json(LOCK)) == ["kit", "manifest"]
+                   and not any("_" in self.read_json(path) for path in (PROJECT, ANSWERS))
+                   and (self.repo / kit_path(".harness/state/files.json")).is_file())
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
 

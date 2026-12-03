@@ -40,6 +40,7 @@ from .resources import (
     kit_path,
     link_of,
     visible_path,
+    prior_files,
     read_lock,
     repository,
     say,
@@ -60,7 +61,7 @@ class Finding:
 
 def integrity(root: Path, lock: dict) -> list[Finding]:
     found = []
-    files = lock.get("files", {})
+    files = prior_files(root, lock)
     managed = "".join(path + "\0" for path, entry in files.items()
                       if entry.get("role") != "seed" or (root / path).is_file())
     done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root, input=managed.encode("utf-8"),
@@ -80,7 +81,7 @@ def integrity(root: Path, lock: dict) -> list[Finding]:
 
 def outside_blocks(root: Path, lock: dict) -> list[Finding]:
     found = []
-    for path, entry in sorted(lock.get("files", {}).items()):
+    for path, entry in sorted(prior_files(root, lock).items()):
         target = root / path
         if entry.get("role") == "block" and target.is_file() and outside_text(
                 path, target.read_text(encoding="utf-8", errors="replace"), entry.get("block", "core")):
@@ -92,7 +93,7 @@ def modes(root: Path, lock: dict, kit: dict) -> list[Finding]:
     if tracks_modes(root):
         return []
     index, files = index_modes(root), kit.get("files", {})
-    return [Finding("error", msg("verify_mode", path)) for path in sorted(lock.get("files", {}))
+    return [Finding("error", msg("verify_mode", path)) for path in sorted(prior_files(root, lock))
             if files.get(path, {}).get("executable") and index.get(path) == "100644"]
 
 

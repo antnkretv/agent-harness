@@ -79,7 +79,7 @@ def flatten(groups: list[dict]) -> list[dict]:
 def check_configs() -> None:
     # Каталога агента может не быть: слой переносят в проект с одним агентом, и
     # там прогон обязан оставаться зеленым (.harness/kit/README.md).
-    if "agents/cursor" in read_json(ROOT / ".harness" / "state" / "lock.json").get("modules", []):
+    if (ROOT / ".cursor" / "hooks.json").is_file():
         codex = read_json(ROOT / ".cursor" / "hooks.json")
         if codex.get("version") != 1:
             fail(".cursor/hooks.json must use schema version 1")

@@ -150,7 +150,7 @@ def main() -> int:
     diffed = {*ci_common.with_kit(run_strict("git", "diff", "--name-only", args.base, unread=msg("gate_tree_unread")).splitlines(),
                                   args.base), *untracked}
     sources = []
-    files = ci_common.lock_files()
+    files = ci_common.shell_files()
     installing = first_install(args.base)
     node = "node" in tool_pins.stacks()
     for path in sorted(set(paths)):

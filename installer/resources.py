@@ -45,6 +45,7 @@ LOCK = ".harness/state/lock.json"
 LOADER = ".harness/ah.py"
 INSTALLED_CATALOG = ".harness/state/modules.json"
 INSTALLED_ABSENT = ".harness/state/absent.json"
+INSTALLED_FILES = ".harness/state/files.json"
 
 
 INSTALLER = '"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py"'
@@ -263,8 +264,18 @@ def manifest_rewritten(root: Path, edit, by: str) -> None:
 def read_lock(root: Path) -> dict:
     path = root / LOCK
     if not path.exists():
-        return {"files": {}}
+        return {}
     return load_json(path, msg("lock_broken", path))
+
+
+def prior_files(root: Path, lock: dict) -> dict:
+    if isinstance(lock.get("files"), dict) and lock["files"]:
+        return lock["files"]
+    try:
+        found = json.loads((root / kit_path(INSTALLED_FILES)).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
 
 
 ANSWERS = ".harness/project/answers.json"
