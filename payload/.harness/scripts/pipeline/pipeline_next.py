@@ -21,10 +21,10 @@ from ci_common import (BASE_BRANCH, CUT_PREFIX, READY_STATUS, agent_context, cha
                        runs_finished, threads_resolved)
 from executables import executable
 from manifest import get_record, get_records, module_on, module_paths
+import pipeline_facts
 from pipeline_state import Blocked, base_manifest, digest, locked, stages, write_json
 from process_config import fallback
 import change_cost
-import review_policy
 import session_cost
 import text_data
 import text_templates
@@ -243,8 +243,7 @@ def plan() -> list[dict]:
 
 
 def acked(step: dict) -> bool:
-    return step.get("actor") == "agent" and not step.get("review") and not any(
-        name in FACTS for name in step.get("produces", []))
+    return step.get("actor") == "agent" and not step.get("review") and not pipeline_facts.checked(step)
 
 
 def session_values(state: dict) -> dict:
@@ -413,68 +412,6 @@ def change_of(workspace: Workspace, data: dict, state: dict):
     return opened[0]
 
 
-def verdicts(pull) -> tuple[dict[str, dict], set[str], list[tuple[str, str, str]]]:
-    import review_evidence
-    entries = review_policy.passes()
-    found: dict[str, dict] = {}
-    returned: set[str] = set()
-    events: list[tuple[str, str, str, str]] = []
-
-    def owner(headline: str) -> str:
-        return next((entry["id"] for entry in entries
-                     if review_policy.mine(review_policy.Mark("", headline, ""), entry.get("marker", ""))), "")
-
-    for item in reversed(forge.reviews(pull.number)):
-        headline = review_policy.headline(item.body)
-        name = owner(headline)
-        if not name or review_policy.local(headline):
-            continue
-        if name in found:
-            state = review_policy.verdict(item.state, headline)
-            if state and review_evidence.review_author(item):
-                events.append((item.created, name, state, item.sha))
-                if state == "changes":
-                    returned.add(item.sha)
-            continue
-        mark = review_evidence.review_mark(pull.number, item, headline, item.body)
-        state = review_policy.verdict(mark.state, headline) if mark else ""
-        if state:
-            events.append((item.created, name, state, mark.sha))
-            found[name] = {"state": state, "sha": mark.sha, "at": mark.created, "source": "remote",
-                           "task": mark.task}
-            if state == "changes":
-                returned.add(mark.sha)
-    login = forge.login()
-    for note in forge.notes(pull.number):
-        headline = review_policy.headline(note.body)
-        name, sha = owner(headline), review_policy.head_of(note.body)
-        state, task = review_policy.verdict("", headline), review_policy.task_of(note.body)
-        if not (name and sha and state and note.author == login and review_policy.local(headline)):
-            continue
-        events.append((note.created, name, state, sha))
-        if state == "changes":
-            returned.add(sha)
-        if moment(note.created) >= moment(found.get(name, {}).get("at", "")):
-            found[name] = {"state": state, "sha": sha, "at": note.created, "source": "local",
-                           "task": task, "direct": review_policy.directed(note.body)}
-    events.sort(key=lambda item: moment(item[0]))
-    return found, returned, [event[1:] for event in events]
-
-
-def pending_passes(pull, current: dict, events: list[tuple[str, str, str]]) -> list[dict]:
-    import post_approval
-
-    entries = review_policy.passes()
-    approved = review_policy.covered(events)
-    missing = {entry["id"] for entry in entries if entry["id"] not in current}
-    files = (forge.change_files(pull.number) or []) if missing else []
-    return [entry for entry in entries
-            if entry["id"] in approved and post_approval.stale(approved[entry["id"]], pull.head_sha, pull.fetch_ref,
-                                                                     pull.base)
-            or entry["id"] not in approved and current.get(entry["id"], {}).get("state") != "approve"
-            and not (entry["id"] in missing and review_policy.prose_only(entry, files))]
-
-
 def watching(root: Path, change: int) -> bool:
     beat = read_json(watch_file(root, change), {}).get("beat", "")
     return bool(beat) and time.time() - moment(beat) < 3 * WATCH_SECONDS
@@ -615,7 +552,7 @@ def stalled(state: dict, step: Step) -> bool:
     return stall.get("key") == key_of(step) and stall.get("count", 0) >= STALL
 
 
-class Flow:
+class Context:
     def __init__(self, root: Path, state: dict, workspace: Workspace, data: dict | None, steps: list[dict]):
         self.root, self.state, self.workspace, self.data, self.steps = root, state, workspace, data, steps
         self.path = Path(data["path"]) if data else None
@@ -638,6 +575,8 @@ class Flow:
 
     @cached_property
     def history(self) -> tuple[dict, set[str], list[tuple[str, str, str]]]:
+        from facts_review import verdicts
+
         return verdicts(self.pull) if self.pull else ({}, set(), [])
 
     @cached_property
@@ -650,6 +589,8 @@ class Flow:
 
     @cached_property
     def pending(self) -> list[dict]:
+        from facts_review import pending_passes
+
         return pending_passes(self.pull, self.current, self.history[2]) if self.pull and not unreviewed(self.state) else []
 
     @cached_property
@@ -664,87 +605,6 @@ class Flow:
 
     def final(self, kind: str, outcome: str, **fields) -> Step:
         return final(kind, self.state, self.pull, self.current, outcome, **fields)
-
-    def branch(self, step: dict) -> Step | None:
-        return None if self.data else Step(step["id"], claim(self.state, self.steps))
-
-    def clarified(self, step: dict) -> Step | None:
-        return clarify_step(self.state, step, self.path)
-
-    def merged_base(self, step: dict) -> Step | None:
-        base = self.data["base"]
-        behind = subprocess.run(["git", "-C", str(self.path), "merge-base", "--is-ancestor", base, "HEAD"],
-                                capture_output=True, check=False).returncode == 1
-        if not behind or self.committed and self.pull and self.pull.state == "open" and self.pending:
-            return None
-        return self.step(step, text_templates.prompt("session/sync-base", self.values(step, BaseRef=base)))
-
-    def commits(self, step: dict) -> Step | None:
-        if self.dirty:
-            return self.step(step, text_templates.prompt("session/commit", self.values(step)))
-        if self.committed:
-            return None
-        return self.step(step, text_templates.prompt("session/implement", self.values(step)))
-
-    def clean(self, step: dict) -> Step | None:
-        return self.step(step, text_templates.prompt("session/commit", self.values(step))) if self.dirty else None
-
-    def pushed(self, step: dict) -> Step | None:
-        remote = git(self.path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + self.data["branch"],
-                     optional=True)
-        return None if remote == self.head else self.step(step, text_templates.prompt(
-            "session/push", self.values(step, TaskBranch=self.data["branch"])))
-
-    def opened(self, step: dict) -> Step | None:
-        if not self.pull:
-            return self.step(step, drafted(self.state, self.data, step))
-        kept = change_cost.kept(self.pull.body)
-        if not kept or kept[0] == self.state["session"] and change_cost.missing(kept[1]) and change_cost.journaled(self.state):
-            text = text_templates.prompt("session/draft-stats", self.values(step, ChangeNumber=self.pull.number))
-            return self.step(step, described(text, f"--change {self.pull.number} --session {self.state['session']}"))
-        return None
-
-    def ready(self, step: dict) -> Step | None:
-        if not self.pull.draft:
-            return None
-        skipped = unreviewed(self.state)
-        if not skipped and all(item["source"] == "remote" for item in self.current.values()):
-            return self.step(step, text_templates.prompt("session/ready",
-                                                         self.values(step, ChangeNumber=self.pull.number)))
-        if skipped or self.state.get("entry", {}).get("review") == "local" and all(
-                item.get("direct") for item in self.current.values() if item["source"] == "local"):
-            values = self.values(step, ChangeNumber=self.pull.number)
-            text = (text_templates.prompt("session/ready-unreviewed", values) if skipped
-                    else text_templates.prompt("session/ready-local", values))
-            return Step("ready-local", text, head=self.head)
-        return None
-
-    def verified(self, step: dict) -> Step | None:
-        if not ci_checked():
-            return self.by_actor(step)
-        check = head_checks(self.head).get(check_context())
-        state = getattr(check, "state", "")
-        if state == "success" and getattr(check, "kind", "") == "job":
-            return self.by_actor(step)
-        import post_approval
-
-        policy = post_approval.policy()
-        values = self.values(step, ChangeNumber=self.pull.number, CheckName=check_context(),
-                             CheckUrl=getattr(check, "url", ""), FixLines=policy.get("lines", 0),
-                             FixDoc=policy.get("doc", ""))
-        if state == "pending":
-            return Step("gates-wait", text_templates.prompt("session/gates-wait", values), head=self.head,
-                        counted=False)
-        if state in ("", "skipped", "success"):
-            return Step("gates-missing", text_templates.prompt("session/gates-missing", values), head=self.head)
-        return self.step(step, text_templates.prompt("session/gates-fix", values))
-
-    def merged(self, step: dict) -> Step | None:
-        return None if self.pull.state == "merged" else self.by_actor(step)
-
-    def retired(self, step: dict) -> Step | None:
-        return self.step(step, text_templates.prompt("session/cleanup", self.values(
-            step, ChangeNumber=self.pull.number, MainClone=self.workspace.common.parent)))
 
     def by_actor(self, step: dict) -> Step | None:
         name, actor = step["id"], step.get("actor")
@@ -778,6 +638,8 @@ class Flow:
             return self.final(step["id"], msg("gate_outcome_waiting"), head=self.head)
         return self.step(step, text_templates.prompt("session/watch", self.values(step, ChangeNumber=self.pull.number)))
 
+
+class Flow(Context):
     def check(self, step: dict) -> Step | None:
         if step.get("review"):
             if not self.pull:
@@ -787,9 +649,9 @@ class Flow:
             if found is None and self.state.get("costed") != self.head:
                 self.cost("costed", self.head, lambda: change_cost.publish(self.pull.number, self.state))
             return found
-        known = [name for name in step.get("produces", []) if name in FACTS]
-        for name in known:
-            found = FACTS[name](self, step)
+        known = pipeline_facts.checked(step)
+        for fact in known:
+            found = fact.check(self, step)
             if found:
                 return found
         return None if known else self.by_actor(step)
@@ -838,11 +700,6 @@ class Flow:
             if found:
                 return self.ended() or (replace(found, head=self.head) if found.head == "" and self.path else found)
         return final("done", self.state, self.pull, self.current, msg("gate_outcome_done"))
-
-
-FACTS = {"branch": Flow.branch, "clarified": Flow.clarified, "merged-base": Flow.merged_base,
-         "commits": Flow.commits, "simplification-checkpoint": Flow.clean, "pushed-head": Flow.pushed,
-         "draft-pr": Flow.opened, "ready-pr": Flow.ready, "verified-head": Flow.verified, "merged": Flow.merged, "retired-workspace": Flow.retired}
 
 
 def unreviewed(state: dict) -> bool:

@@ -9,7 +9,6 @@ import session_cost
 import session_log
 import text_templates
 import argparse
-from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -21,44 +20,13 @@ import tempfile
 from ci_common import ROOT, bash, agent_run_command, change_env, forge, get, tracker, msg, named_scripts, log_tail
 from task_workspace import Workspace
 from manifest import get_record
+from pipeline_facts import journaled as facts
 from pipeline_state import Blocked, Pending, SourceTree, Journal, digest, file_hash, ordered, produced_by, MERGE_FACTS
 from pipeline_readiness import CHECK_RUNS, Readiness
 
 
 def workflow_gate(gate: str) -> bool:
     return gate.endswith(('.yml', '.yaml'))
-
-
-@dataclass(frozen=True)
-class Fact:
-    observe: str = ''
-    history: bool = False
-    first: bool = False
-    act: bool = False
-    finish: bool = False
-    evidence: str = ''
-
-
-FACTS = {
-    'branch': Fact('observe_claim', history=True, first=True, evidence='evidence_claim'),
-    'merged-base': Fact('observe_base', history=True, first=True, evidence='observe_base'),
-    'commits': Fact('observe_commits', history=True, evidence='observe_commits'),
-    'simplification-checkpoint': Fact('observe_clean', history=True, first=True),
-    'draft-pr': Fact('observe_draft', history=True, first=True),
-    'release-pr': Fact('observe_release'),
-    'ready-pr': Fact('observe_ready', act=True),
-    'merge-authorization': Fact('observe_authorized', history=True),
-    **{name: Fact('observe_merged', history=True) for name in MERGE_FACTS},
-    'closed-issue': Fact('observe_closed', history=True, first=True),
-    'retired-workspace': Fact(finish=True),
-    'version-tag': Fact('observe_delivery'),
-    'release-notice': Fact('observe_delivery'),
-    'back-merge-pr': Fact('observe_delivery'),
-}
-
-
-def facts(step: dict) -> list[Fact]:
-    return [FACTS[name] for name in step.get('produces', []) if name in FACTS]
 
 
 class Pipeline:
@@ -254,85 +222,15 @@ class Pipeline:
         found = {}
         for fact in facts(step):
             if fact.observe:
-                found.update(getattr(self, fact.observe)())
+                found.update(fact.observe(self))
         return found
 
     def evidence(self, step: dict) -> dict:
         found = {}
         for fact in facts(step):
             if fact.evidence:
-                found.update(getattr(self, fact.evidence)())
+                found.update(fact.evidence(self))
         return found
-
-    def observe_claim(self) -> dict:
-        change = self.change() if self.args.change or self.state.get('change') else None
-        return self.claim(self.runtime.git('branch', '--show-current'), change, actor=True)
-
-    def evidence_claim(self) -> dict:
-        change = self.change()
-        return self.claim(change.head, change)
-
-    def observe_base(self) -> dict:
-        base = self.snapshot()['base']
-        result = subprocess.run(['git', '-C', self.runtime.path, 'merge-base', '--is-ancestor', base, 'HEAD'], check=False)
-        if result.returncode:
-            raise Blocked(msg('runtime_current_base_has_not_been_merged_into_head'))
-        return {'base': base}
-
-    def observe_commits(self) -> dict:
-        self.require_clean()
-        if not self.runtime.git('rev-list', self.snapshot()['base'] + '..HEAD'):
-            raise Blocked(msg('runtime_no_implementation_commits_relative_to_base'))
-        return {'head': self.runtime.git('rev-parse', 'HEAD')}
-
-    def observe_clean(self) -> dict:
-        self.require_clean()
-        return {'head': self.runtime.git('rev-parse', 'HEAD')}
-
-    def observe_release(self, bind: bool = False) -> dict:
-        self.require_clean()
-        change = self.change()
-        if change.state != 'open' or not change.draft or change.head_sha != self.runtime.git('rev-parse', 'HEAD'):
-            raise Blocked(msg('runtime_the_forge_does_not_confirm_the_current_draft_pr'))
-        self.claim(change.head, change)
-        if bind:
-            Workspace(self.runtime.path).bind(change.number)
-        return {'change': change.number, 'head': change.head_sha}
-
-    def observe_draft(self) -> dict:
-        return self.observe_release(bind=True)
-
-    def observe_ready(self) -> dict:
-        self.readiness.ready_inputs()
-        change = self.change()
-        if change.draft:
-            raise Blocked(msg('runtime_the_pr_is_still_draft'))
-        return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
-
-    def observe_authorized(self) -> dict:
-        self.readiness.ready_inputs()
-        change = self.change()
-        if change.state != 'open' or change.draft:
-            raise Blocked(msg('runtime_before_merge_requires_the_current_open_ready_pr'))
-        return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
-
-    def observe_merged(self) -> dict:
-        change = self.change()
-        if change.state != 'merged':
-            raise Blocked(msg('runtime_merge_requires_a_separate_human_authorization_and_an_observed_mer'))
-        return {'change': change.number, 'state': 'merged', 'head': change.head_sha}
-
-    def observe_closed(self) -> dict:
-        change = self.change()
-        key = self.related_issue(change.head, change)
-        issue = tracker.issue(key) if key else None
-        closing = bool(key and review_evidence.task_references(change).get(key))
-        if change.state != 'merged' or (key and (issue is None or (closing and issue.open))):
-            raise Blocked(msg('runtime_merged_pr_and_any_linked_task_closure_have_not_both_been_observed'))
-        return {'change': change.number, 'issue': issue.key if issue else '', 'closing': closing, 'open': issue.open if issue else None}
-
-    def observe_delivery(self) -> dict:
-        raise Blocked(msg('runtime_release_completion_requires_observed_release_workflow_and_back_me'))
 
     def based(self, argv: list[str]) -> list[str]:
         if any(named_scripts(argv[1:2], name) for name in ('check-all.py', 'check-commits.py')):
@@ -549,7 +447,7 @@ class Pipeline:
             if ready.get('external', {}).get('head') != self.change().head_sha:
                 raise Blocked(msg('runtime_merged_head_differs_from_the_previously_verified_ready_head'))
             merged = next(position for position, item in enumerate(self.processes[stage['process']]['steps'])
-                          if any(fact.observe == 'observe_merged' for fact in facts(item)))
+                          if MERGE_FACTS & set(item.get('produces', [])))
             before = tuple(item['id'] for item in self.processes[stage['process']]['steps'][:merged])
             for entry in self.steps[index:]:
                 skipped = before if entry is stage else ()

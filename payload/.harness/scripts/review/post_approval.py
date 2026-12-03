@@ -182,14 +182,14 @@ def stale(approved: str, head: str, fetch: str = "", branch: str = "") -> Fix | 
 
 
 def accepted(number: int) -> tuple[tuple[str, str], ...]:
+    import facts_review
     import forge
-    import pipeline_next
     import review_policy
 
     pull = forge.change(number)
     if pull is None:
         return ()
-    approved = review_policy.covered(pipeline_next.verdicts(pull)[2])
+    approved = review_policy.covered(facts_review.verdicts(pull)[2])
     fixes = [judge(sha, pull.head_sha, pull.fetch_ref, pull.base) for sha in set(approved.values()) - {pull.head_sha}]
     if not fixes or not all(fix.accepted for fix in fixes):
         return ()

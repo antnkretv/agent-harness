@@ -1619,6 +1619,19 @@ prose
   попытки.
 - У удаления ветки нет предусловия по SHA, поэтому голову ветки перечитывают перед удалением.
 
+### `payload/.harness/scripts/pipeline/pipeline_facts.py`
+
+- **Реестр фактов:** факт `produces` шага объявляется один раз декораторами в `facts_change.py`,
+  `facts_review.py` и `facts_release.py`: `checks` - проверка в сессии (`pipeline-run.py next`, контекст -
+  `pipeline_next.Context`), `observes` - наблюдение в журнале `run` и `verify` (контекст -
+  `pipeline_execution.Pipeline`) с признаками `history`, `first`, `act` и `evidence`, `finishes` - факт,
+  после которого `run` завершает копию задачи. Шаг агента без проверки в сессии агент подтверждает
+  флагом `--done`.
+- Модули фактов импортируют `pipeline_next`, поэтому `registry()` подгружает их при первом вызове, а не
+  при импорте движка: иначе импорт был бы циклическим.
+- Сверка решений движка с эталоном - `tests/platform/pipeline-flows.py`; правка реестра или проверки факта
+  без задуманной смены поведения эталон не меняет.
+
 ### `payload/.harness/scripts/pipeline/pipeline_next.py`
 
 - **Инструкция шага:** ее шлюз сессии дает агенту из промпта `.harness/kit/prompts/session/<шаг>.md`.
