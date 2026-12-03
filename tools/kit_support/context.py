@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from installer.catalog import load_catalog
+from installer.catalog import load_catalog, load_kit
 from installer.resources import KIT_DOCUMENTS, LINE, format_message, runtime_files
 
 KIT = Path(__file__).resolve().parents[2]
@@ -20,7 +20,7 @@ def msg(key: str, *args: object) -> str:
 def manifest() -> dict:
     """Шаблоны следов проекта, который шлет правки в комплект, лежат вне репозитория: их файл называет
     AGENT_HARNESS_LEAKS, и сверка добавляет их к шаблонам kit.json."""
-    kit = json.loads((KIT / "kit.json").read_text(encoding="utf-8"))
+    kit = load_kit(KIT)
     extra = os.environ.get("AGENT_HARNESS_LEAKS")
     if extra:
         kit["leaks"] = kit["leaks"] + json.loads(Path(extra).read_text(encoding="utf-8"))

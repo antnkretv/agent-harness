@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import functools
 import json
+import os
 import posixpath
 import re
 from pathlib import Path
@@ -30,6 +31,8 @@ from .resources import (
     load_json,
     msg,
     docs_url,
+    git,
+    POSIX_MODES,
     tracked_meta,
 )
 
@@ -159,6 +162,52 @@ def owner(meta: dict) -> str:
 def file_modules(meta: dict) -> list[str]:
     module = meta.get("module", "core")
     return [module] if isinstance(module, str) else list(module)
+
+
+FILE_FIELDS = ("module", "also", "at", "role", "place", "render", "extend", "listed", "executable")
+
+
+@functools.cache
+def path_pattern(glob: str) -> re.Pattern[str]:
+    parts = re.split(r"(\*\*/|\*\*|\*|\?)", glob)
+    wild = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
+    return re.compile("".join(wild.get(part, re.escape(part)) for part in parts) + r"\Z")
+
+
+def kit_files(kit: dict, modes: dict[str, bool]) -> dict[str, dict]:
+    table = {}
+    for path in sorted(set(modes) | set(kit["files"])):
+        meta, covered = {"role": "managed"}, path in kit["files"]
+        for rule in kit["rules"]:
+            if path_pattern(rule["glob"]).match(path):
+                meta.update((key, value) for key, value in rule.items() if key != "glob")
+                covered = True
+        meta.update(kit["files"].get(path, {}))
+        meta.pop("executable", None)
+        if modes.get(path):
+            meta["executable"] = True
+        if covered:
+            table[path] = {key: meta[key] for key in FILE_FIELDS if key in meta}
+    return table
+
+
+def payload_modes(folder: Path) -> dict[str, bool]:
+    modes = {}
+    for line in git(folder, "ls-files", "-s", "-z", "--", "payload").split("\0"):
+        if "\t" in line:
+            meta, path = line.split("\t", 1)
+            modes[path] = meta.startswith("100755")
+    for path in git(folder, "ls-files", "-z", "--others", "--exclude-standard", "--", "payload").split("\0"):
+        if path:
+            modes[path] = POSIX_MODES and os.access(folder / path, os.X_OK)
+    return {path.removeprefix("payload/"): executable for path, executable in modes.items() if (folder / path).is_file()}
+
+
+def load_kit(folder: Path) -> dict:
+    kit = load_json(folder / "kit.json", msg("no_kit", folder))
+    if "rules" in kit:
+        kit["files"] = kit_files(kit, payload_modes(folder))
+    return kit
 
 
 def reference(spec: dict, value):
