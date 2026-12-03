@@ -375,6 +375,7 @@ class Smoke:
         self.expect(msg("smoke_self_text_forms"), [sys.executable, ".harness/tests/text-forms.py"])
         self.expect(msg("smoke_self_forge_setup"), [sys.executable, ".harness/tests/forge-setup.py"])
         self.expect(msg("smoke_self_pipeline_flows"), [sys.executable, ".harness/tests/pipeline-flows.py"])
+        self.expect(msg("smoke_self_methodology_shape"), [sys.executable, ".harness/tests/methodology-shape.py"])
         self.restore()
         self.change_gates()
         self.kit_weakening()
