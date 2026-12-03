@@ -288,7 +288,7 @@ def setting(path: str, key: str, default=None):
     return default if value is None else value
 
 
-def references(path: str, kind: str, record: str | None = None) -> list[str]:
+def references(path: str, kind: str) -> list[str]:
     found = _settings(path)
     if found is None:
         return []
@@ -298,10 +298,6 @@ def references(path: str, kind: str, record: str | None = None) -> list[str]:
         value = values.get(key, spec.get("default"))
         if _reference(spec, value) == kind:
             names.append(str(value[kind]))
-        elif kind == "secret" and spec.get("shape") == "records" and isinstance(value, list):
-            fields = (spec.get("fields") or {}).get("secrets") or []
-            names += [item[field] for item in value if isinstance(item, dict) and record in (None, item.get("name"))
-                      for field in fields if isinstance(item.get(field), str) and item[field]]
     return names
 
 
@@ -327,11 +323,9 @@ def secrets_use(path: str) -> str:
 
 
 def slot_names(paths: list[str]) -> tuple[list[str], list[str]]:
-    wanted = [(path, record if separator else None)
-              for path, separator, record in (item.partition(":") for item in paths)]
-    chosen = [(enabled, record) for enabled in module_paths() for path, record in wanted
+    chosen = [enabled for enabled in module_paths() for path in paths
               if enabled == path or "/" not in path and enabled.startswith(path + "/")]
-    found = {kind: [name for path, record in chosen for name in references(path, kind, record)] for kind in _SLOTS}
+    found = {kind: [name for path in chosen for name in references(path, kind)] for kind in _SLOTS}
     return list(dict.fromkeys(found["secret"])), list(dict.fromkeys(found["env"]))
 
 
@@ -341,7 +335,7 @@ def _print_slots(argv: list[str]) -> int:
     from platform_messages import msg
 
     parser = argparse.ArgumentParser(prog="manifest.py --secret-slots")
-    parser.add_argument("paths", nargs="+", metavar="ПУТЬ[:ЗАПИСЬ]")
+    parser.add_argument("paths", nargs="+", metavar="ПУТЬ")
     parser.add_argument("--slots", type=int, default=3, help=msg("manifest_cli_slots"))
     args = parser.parse_args(argv)
     names, variables = slot_names(args.paths)

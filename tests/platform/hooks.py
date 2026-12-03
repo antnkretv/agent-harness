@@ -396,11 +396,15 @@ def instruction(name: str) -> re.Pattern[str]:
     return shape(path.read_text(encoding="utf-8").rstrip("\n"), text_templates.Prompt.pattern)
 
 
-def check_kit_branch() -> None:
-    """Ветку установки и обновления комплекта сессия агента ведет в основном клоне без выделенной копии: хук
-    commit-msg ставит ей Task-Branch, а ветку задачи без копии по-прежнему отклоняет."""
+def check_agent_branches() -> None:
+    """Вне конвейера commit-msg и pre-push сессию агента не проверяют: она коммитит без трейлера Task-Branch и
+    пушит любую ветку - и невыделенную ветку конвенции, и общую. В конвейере - ветка с записью реестра задач
+    или HARNESS_TASK_BRANCH - commit-msg ставит Task-Branch, pre-push пропускает только эту ветку, а ветку без
+    записи commit-msg отклоняет, стадии без копии (HARNESS_TASK_DETACHED) pre-push сверяет refs. Check отклоняет
+    коммит агента без Task-Branch только в ветке конвейера: с записью реестра или, как на раннере CI без реестра,
+    с коммитом, чей Task-Branch называет эту ветку."""
     if not shutil.which("git"):
-        print("SKIP kit branch: git is unavailable")
+        print("SKIP agent branches: git is unavailable")
         return
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         repo = platform_copy(work)
@@ -409,18 +413,70 @@ def check_kit_branch() -> None:
                         ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
                          "commit", "-q", "-m", "chore: probe"]):
             if run(["git", *command], cwd=repo, env=probe_env()).returncode != 0:
-                fail(f"kit branch probe repository: git {command[0]} failed")
+                fail(f"agent branch probe repository: git {command[0]} failed")
+        script = str(repo / ".harness/kit/scripts/pipeline/task-worktree.py")
         message = repo / ".git" / "probe-message"
-        for branch, allowed in (("chore/harness-install", True), ("chore/harness-update-1-0-11", True),
-                                ("chore/probe-task", False)):
-            run(["git", "switch", "-q", "-c", branch], cwd=repo, env=probe_env())
+        head = run(["git", "rev-parse", "HEAD"], cwd=repo, env=probe_env()).stdout.strip()
+
+        def check(branch: str, **extra: str) -> tuple[subprocess.CompletedProcess, subprocess.CompletedProcess, str]:
+            run(["git", "switch", "-q", "-C", branch], cwd=repo, env=probe_env())
+            environment = probe_env(AGENT_RUN, CLAUDECODE="1", PYTHONIOENCODING="utf-8", **extra)
             message.write_text("chore: probe\n", encoding="utf-8")
-            done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/task-worktree.py"), "check", "--message",
-                        str(message)], cwd=repo, env=probe_env(AGENT_RUN, CLAUDECODE="1", PYTHONIOENCODING="utf-8"))
-            if allowed and (done.returncode != 0 or f"Task-Branch: {branch}" not in message.read_text(encoding="utf-8")):
-                fail(f"commit-msg must take kit branch {branch} without a task copy: {done.stderr.strip()}")
-            if not allowed and done.returncode == 0:
-                fail(f"commit-msg must refuse task branch {branch} without a task copy")
+            committed = run([sys.executable, script, "check", "--message", str(message)], cwd=repo, env=environment)
+            pushed = run([sys.executable, script, "check", "--push"], cwd=repo, env=environment,
+                         input=f"refs/heads/{branch} {head} refs/heads/probe-foreign {'0' * 40}\n")
+            return committed, pushed, message.read_text(encoding="utf-8")
+
+        for branch in ("chore/probe-task", "chore/harness-update-1-0-11", "develop"):
+            committed, pushed, text = check(branch)
+            if committed.returncode != 0 or "Task-Branch" in text:
+                fail(f"commit-msg must stay silent for an agent outside the pipeline in {branch}: {committed.stderr.strip()}")
+            if pushed.returncode != 0:
+                fail(f"pre-push must stay silent for an agent outside the pipeline in {branch}: {pushed.stderr.strip()}")
+        committed, _, _ = check("chore/probe-task", HARNESS_TASK_BRANCH="chore/probe-task")
+        if committed.returncode == 0:
+            fail("commit-msg must refuse a pipeline author in a branch without a task record")
+        branch = "chore/probe-held"
+        run(["git", "switch", "-q", "-C", branch], cwd=repo, env=probe_env())
+        probe = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import script_paths; "
+                 "from task_workspace import Workspace; print(Workspace('.').paths(sys.argv[1])[0])")
+        record = Path(run([sys.executable, "-c", probe, branch], cwd=repo, env=probe_env()).stdout.strip())
+        record.write_text(json.dumps({"branch": branch, "path": str(repo), "phase": "active"}), encoding="utf-8")
+        committed, pushed, text = check(branch)
+        if committed.returncode != 0 or f"Task-Branch: {branch}" not in text:
+            fail(f"commit-msg must mark Task-Branch in a held task copy: {committed.stderr.strip()}")
+        if pushed.returncode == 0:
+            fail("pre-push must refuse a foreign branch from a held task copy")
+        loose = "probe-held"
+        run(["git", "switch", "-q", "-C", loose], cwd=repo, env=probe_env())
+        record = Path(run([sys.executable, "-c", probe, loose], cwd=repo, env=probe_env()).stdout.strip())
+        record.write_text(json.dumps({"branch": loose, "path": str(repo), "phase": "active"}), encoding="utf-8")
+        _, pushed, _ = check(loose)
+        if pushed.returncode == 0:
+            fail("pre-push must refuse a foreign branch from a held task copy outside the branch convention")
+        _, pushed, _ = check("release/probe", HARNESS_TASK_DETACHED="1")
+        if pushed.returncode == 0:
+            fail("pre-push must refuse a foreign ref from a pipeline stage without a task copy")
+
+        def git(*args: str) -> None:
+            if run(["git", "-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
+                    *args], cwd=repo, env=probe_env()).returncode != 0:
+                fail(f"agent branch probe repository: git {args[0]} failed")
+
+        git("switch", "-q", "develop")
+        git("add", "-f", ".harness/project/lock.json")
+        git("commit", "-q", "-m", "chore: lock")
+        for name, refused, marked in ((branch, True, False), ("chore/probe-runner", True, True),
+                                      ("chore/probe-free", False, False)):
+            git("switch", "-q", "-C", name, "develop")
+            if marked:
+                git("commit", "-q", "--allow-empty", "-m", f"chore: marked\n\nTask-Branch: {name}")
+            git("commit", "-q", "--allow-empty", "-m", "chore: agent\n\nCo-authored-by: Claude <noreply@anthropic.com>")
+            verdict = run([sys.executable, script, "ci", "--base", "develop"], cwd=repo,
+                          env=probe_env(PYTHONIOENCODING="utf-8", PR_BRANCH=name))
+            if (verdict.returncode != 0) != refused:
+                fail(f"Check must {'refuse' if refused else 'accept'} an agent commit without Task-Branch in {name}: "
+                     f"{verdict.stderr.strip()}")
 
 
 def check_session_gate() -> None:
@@ -1064,7 +1120,7 @@ def main() -> int:
         check_pipeline_deny()
         check_release_merge()
         check_marker_gate()
-        check_kit_branch()
+        check_agent_branches()
         check_session_gate()
         check_hook_faults()
         check_loader()

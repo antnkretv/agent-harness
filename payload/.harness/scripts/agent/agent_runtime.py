@@ -17,7 +17,7 @@ from agent_lifecycle import execute, on_signal
 from agent_hook import DENIALS_ENV
 import agent_links
 from agent_models import Outcome, Session, SessionError, Stopped
-from agent_provider import BINARIES, KINDS, SCHEMA, claude_command, codex_command, cursor_command, environment, identity, read_prompt, read_servers
+from agent_provider import BINARIES, KINDS, SCHEMA, claude_command, codex_command, cursor_command, environment, identity, read_prompt
 from agent_results import codex_outcome, coverage, coverage_report, events, stream_outcome, verdict
 from permission_policy import WRITE_TOOLS, declared_denies, deny_entries
 from pipeline_state import Blocked
@@ -53,13 +53,12 @@ def run(args: argparse.Namespace) -> int:
         declared = get_records("policies.permissions.deny", [], file="methodology.json")
         if not declared:
             raise SessionError(msg("perms_policy_missing"))
-        servers = read_servers(args.mcp_config)
         prompt = read_prompt(args.prompt_file)
         if args.mode == "review":
             contract = text_templates.prompt("stage/audit-output" if args.review_purpose == "process-audit"
                                              else "review/output")
             prompt += "\n\n" + contract + "\n\n" + SCHEMA.read_text(encoding="utf-8")
-        env = environment(args, servers)
+        env = environment(args)
         if not shutil.which(BINARIES[args.provider], path=env.get("PATH")):
             raise SessionError(msg("agent_run_no_cli", BINARIES[args.provider], args.provider))
         workdir = Path(args.workdir or os.getcwd()).resolve()
@@ -78,14 +77,14 @@ def run(args: argparse.Namespace) -> int:
                 workspace.hooks()
                 prompt += "\n\n" + text_templates.prompt("agent/read-only", {"ReadOnlyReason": error})
                 args.mode = "reply"
-                env = environment(args, servers)
+                env = environment(args)
         if data:
             workdir = Path(data["path"])
         if args.mode == "reply":
             args.disallowed_tools = ",".join(filter(None, [args.disallowed_tools, *WRITE_TOOLS]))
         args.disallowed_tools = ",".join(dict.fromkeys([*declared_denies(declared), *KINDS[args.provider]["denies"],
                                                         *deny_entries(args.disallowed_tools)]))
-        session = Session(args, prompt, env, workdir, servers, temp)
+        session = Session(args, prompt, env, workdir, temp)
         env[DENIALS_ENV] = str(session.denials)
         with (workspace.session(workdir) if data else nullcontext()) as held:
             if data:
@@ -157,7 +156,6 @@ def main() -> int:
     parser.add_argument("--allowed-tools", default="", help=msg("runtime_cli_allowed_tools"))
     parser.add_argument("--disallowed-tools", default="",
                         help=msg("runtime_cli_disallowed_tools"))
-    parser.add_argument("--mcp-config", default="")
     parser.add_argument("--timeout-minutes", type=float, default=0)
     args = parser.parse_args()
     if args.mode != "review" and args.review_purpose != "review":

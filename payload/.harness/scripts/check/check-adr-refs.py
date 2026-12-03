@@ -103,7 +103,7 @@ def main() -> int:
 
     for item in problems:
         print(item)
-    print(msg("adr_failed", len(problems), ADR_TREE))
+    print(msg("adr_failed", len(problems)))
     return 1
 
 

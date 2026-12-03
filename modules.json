@@ -461,12 +461,12 @@
       "extensions": {
         "mcp-stand": {
           "title": "mcp-stand",
-          "about": "сервер MCP только для чтения: экземпляр на стенд, вход OAuth владельца или токен CI",
+          "about": "сервер MCP только для чтения: экземпляр на стенд, вход OAuth владельца",
           "settings": {
             "list": {
-              "shape": "records", "fields": {"required": ["name", "url"], "optional": ["token"], "secrets": ["token"]}, "kind": "decision", "default": [],
+              "shape": "records", "fields": {"required": ["name", "url"]}, "kind": "decision", "default": [],
               "title": "Стенды",
-              "rule": "записи с полями: name - имя сервера MCP у агентов, url - адрес <public_url>/mcp экземпляра, token - необязательное имя секрета CI с токеном агентов в CI; например {\"name\": \"app-production\", \"url\": \"https://stand.example.com/mcp\"}; пусто - серверов стендов нет"
+              "rule": "записи с полями: name - имя сервера MCP у агентов, url - адрес <public_url>/mcp экземпляра; например {\"name\": \"app-production\", \"url\": \"https://stand.example.com/mcp\"}; пусто - серверов стендов нет"
             }
           }
         }
@@ -583,7 +583,7 @@
         "replacement": "формат коммитов PR и гейты дерева проверяет Check: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py; привязку Task-Branch без хука commit-msg Check не проверяет"
       },
       "extensions": {
-        "commit-msg": {"title": "commit-msg", "about": "проверяет формат сообщения и выделенную копию агента в ветках конвенции, дописывает трейлеры Issue, PR, Agent, Task-Branch"},
+        "commit-msg": {"title": "commit-msg", "about": "проверяет формат сообщения и ветку копии задачи у агента в конвейере, дописывает трейлеры Issue, PR, Agent, Task-Branch"},
         "pre-push": {"title": "pre-push", "about": "проверяет git diff --check, отправляемые refs сессии агента и ее копию в конвейере; добавляет хук reference-transaction"}
       }
     },
