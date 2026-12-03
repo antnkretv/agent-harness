@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ссылка на решение несет область: счетчик номеров сквозной, каталог областной.
 
-Правило - реестр docs/platform/adr/README.md.
+Правило - .agents/rules/documentation.md, раздел "Правило нумерации".
 
     ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-adr-refs.py                 # все отслеживаемое дерево
     ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-adr-refs.py --files a.cs b.md
