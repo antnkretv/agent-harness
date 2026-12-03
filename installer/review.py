@@ -167,7 +167,8 @@ def engine(admin: Path):
     layer = (admin / KIT_LINK).resolve()
     for name, module in list(sys.modules.items()):
         found = getattr(module, "__file__", None)
-        if found and "/.harness/" in Path(found).as_posix() and not Path(found).resolve().is_relative_to(layer):
+        if found and not name.startswith("installer") and "/.harness/" in Path(found).as_posix() \
+                and not Path(found).resolve().is_relative_to(layer):
             del sys.modules[name]
     runpy.run_path(str(admin / KIT_LINK / "scripts/script_paths.py"))
     import review_local

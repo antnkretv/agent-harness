@@ -152,8 +152,8 @@ def main() -> int:
     )
     if not evidence:
         with open(os.path.join(ROOT, REGISTRY), encoding="utf-8") as handle:
-            rows = sum(line.startswith("|") for line in handle) > 2
-        if not rows:
+            lines = handle.read().splitlines()
+        if sum(line.startswith("|") for line in lines) <= 2 or any(ROW.match(line) for line in lines):
             return 0
         print(annotation("warning", "reqs_unparsed", REGISTRY))
         return UNCHECKED

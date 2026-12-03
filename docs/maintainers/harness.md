@@ -477,7 +477,8 @@ GitLab, `jira_adapter.py` у Jira. Выключенный трекер оста�
 - **Сообщения:** текст - запись реестра `messages.env` своего корня. Python форматирует его
   `format_message` из `lib/message_format.py`, shell - `msg`, `say`, `warn`, `die` и `usage_die` из
   `lib/messages.sh`. `platform_messages` дает `msg` слоя и при импорте ищет корень проекта, поэтому код
-  вне слоя - установщик, `kit.py`, пробы промптов - берет `message_format` напрямую. Префикс имени скрипта - тоже запись реестра или `HARNESS_SAY_PREFIX` в shell.
+  вне слоя - установщик, `kit.py`, пробы промптов - берет `message_format` напрямую. Префикс имени
+  скрипта - тоже запись реестра или `HARNESS_SAY_PREFIX` в shell.
 - **Shell:** исполняемый скрипт начинается с `#!/usr/bin/env bash` и `set -euo pipefail`. Модуль слоя
   он подключает путем от своего файла: `. "$(dirname "${BASH_SOURCE[0]}")/<путь>"`. Подключаемая
   библиотека `set` не задает.
@@ -491,6 +492,7 @@ GitLab, `jira_adapter.py` у Jira. Выключенный трекер оста�
 - Хуки агента (`agent-deny.py`, `agent-gate.py`, `cursor-relay.py`, `forge-text-lint.py`) читают вход
   агента из stdin и не разбирают аргументы `argparse`: отказ разбора с кодом 2 заблокировал бы действие агента.
 - Заглушки git-хуков на POSIX sh: `githooks/task/*` ищут bash вне `PATH` клиента git, `post-checkout` и
-  `post-merge` только зовут Python.
+  `post-merge` только зовут Python. Корень они берут у git: библиотеку shell слоя не подключают, а git
+  запускает хук внутри рабочей копии.
 - `provisioning/scripts/toolchain-env.sh` подключается и в профиль оболочки, поэтому `set` не задает
   и путь к себе берет из `BASH_SOURCE` или `$0`.
