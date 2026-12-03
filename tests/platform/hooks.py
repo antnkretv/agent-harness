@@ -228,6 +228,34 @@ def check_close_gate() -> None:
                 fail(f"{agent}: agent gate refused an allowed call: {payload}")
 
 
+def check_release_merge() -> None:
+    """Release PR в Ready с зеленым Check вливает агент только при --merge agent: без флага сессия ждет человека,
+    красный Check ведет к правке, а не к мержу."""
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
+    import script_paths  # noqa: F401
+    import pipeline_next
+    from types import SimpleNamespace
+
+    context = pipeline_next.check_context()
+    pull = SimpleNamespace(number=7, head_sha="a" * 40, draft=False, state="open", head="develop")
+    forge = pipeline_next.forge
+    saved = (pipeline_next.head_checks, pipeline_next.ci_checked, forge.change_link, forge.change_ref)
+    try:
+        pipeline_next.ci_checked = lambda: True
+        forge.change_link = forge.change_ref = lambda number: f"#{number}"
+        for merge, state, expected in (("agent", "success", "release-merge"), ("", "success", "release-wait"),
+                                       ("human", "success", "release-wait"), ("agent", "failure", "release-fix")):
+            pipeline_next.head_checks = lambda sha, state=state: {
+                context: SimpleNamespace(name=context, state=state, kind="job", url="")}
+            release = pipeline_next.Release(ROOT, {"session": "probe-release", "entry": {"merge": merge} if merge else {}})
+            release.__dict__.update(pull=pull, fix=None)
+            found = release.opened(pull).id
+            if found != expected:
+                fail(f"release PR with --merge {merge or '-'} and Check {state} must lead to {expected}, got {found}")
+    finally:
+        pipeline_next.head_checks, pipeline_next.ci_checked, forge.change_link, forge.change_ref = saved
+
+
 def check_merge_gate() -> None:
     """Способ мержа по направлению: отказ на неверный способ у инструмента площадки и gh pr merge в каждом направлении."""
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
@@ -1054,6 +1082,7 @@ def main() -> int:
         check_findings_gate()
         check_close_gate()
         check_merge_gate()
+        check_release_merge()
         check_marker_gate()
         check_kit_branch()
         check_session_gate()
