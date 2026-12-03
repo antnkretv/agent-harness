@@ -248,8 +248,7 @@ def apply(args: argparse.Namespace) -> int:
             git(root, "rm", "-q", "--cached", "--", *untracked)
         moved = placed_layer(root, planned, kit, tree, quiet)
         installer.report += moved.report + [(path, msg("state_updated")) for path in [*relocated, *noted]]
-        if (root / MOVED_LOCK).is_file():
-            installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, target)]
+        installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, target)]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, tree)
