@@ -51,6 +51,12 @@ def problems(value, schema: dict, where: str = "", root: dict | None = None) -> 
         if any(not problems(value, option, where, root) for option in schema["anyOf"]):
             return []
         return [(where, "any", ())]
+    if "if" in schema:
+        branch = schema.get("else" if problems(value, schema["if"], where, root) else "then")
+        if branch is not None:
+            found = problems(value, branch, where, root)
+            if found:
+                return found
     expected = schema.get("type")
     if expected and not any(_typed(value, name) for name in ([expected] if isinstance(expected, str) else expected)):
         return [(where, "type", (expected if isinstance(expected, str) else "|".join(expected),))]
@@ -109,5 +115,5 @@ def schema(name: str) -> dict:
         return json.load(handle)
 
 
-def checked(value, name: str, where: str = "") -> list[str]:
-    return described(problems(value, schema(name), where))
+def checked(value, name: str | dict, where: str = "") -> list[str]:
+    return described(problems(value, schema(name) if isinstance(name, str) else name, where))

@@ -12,7 +12,7 @@ from installer.render import payload_scripts
 from .context import KIT, SHIPPED, msg
 from .source import git, tree_files
 
-TOOL_COMMENT = re.compile(r"(?:harness|project):(?:begin|end)\b|^(?:-\*-|pragma|ruff:|fmt:|isort:|mypy:|pyright:|requires\s|"
+TOOL_COMMENT = re.compile(r"^(?:-\*-|pragma|ruff:|fmt:|isort:|mypy:|pyright:|requires\s|"
                           r"yaml-language-server:)", re.IGNORECASE)
 LINE_COMMENT = {("#", ";"): (".ini", ".editorconfig"),
                 ("#",): (".env", ".gitattributes", ".gitignore", ".dockerignore"),

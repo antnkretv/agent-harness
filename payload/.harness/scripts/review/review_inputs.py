@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from ci_common import kit_owned, msg, record_files
 from generated_sources import authored, installed
-from manifest import methodology
+from manifest import methodology, policy
 
 
 def body_chars() -> int:
@@ -308,7 +308,7 @@ def expected(data: str) -> list[str]:
             paths += PLACE.findall(handle.read())
     except FileNotFoundError:
         pass
-    owned, exclude = kit_owned(), methodology("policies.size.exclude")
+    owned, exclude = kit_owned(), policy("size.exclude")
     return sorted({path for path in paths if authored(path, owned, exclude)})
 
 

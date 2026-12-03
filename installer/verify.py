@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import defaulted, effective, enabled, load_catalog, load_kit, lookup, validate, wanted
+from .catalog import defaulted, effective, enabled, load_catalog, load_kit, lookup, setting, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, app_prefix, plan
 from .resources import (
@@ -107,9 +107,9 @@ def rule_registry(methodology: dict, project: dict, catalog: dict) -> list[dict]
 
 def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) -> list[Finding]:
     known = {rule["id"] for rule in methodology.get("rules", [])}
-    own = project.get("rules") if isinstance(project.get("rules"), dict) else {}
-    found = [Finding("error", msg("verify_disabled_unknown", entry.get("id"))) for entry in own.get("disabled", [])
-             if not isinstance(entry, dict) or entry.get("id") not in known]
+    given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
+    found = [Finding("error", msg("verify_disabled_unknown", name)) for name, entry in given.items()
+             if isinstance(entry, dict) and "off" in entry and name not in known]
     found += [Finding("error", msg("verify_module_twice", name)) for name in twice(rules)]
     for rule in rules:
         command = rule.get("command")
@@ -120,7 +120,7 @@ def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) ->
             gate = rule.get("gate")
             if gate and not (root / gate).exists():
                 found.append(Finding("error", msg("verify_gate_missing", rule.get("id"), gate)))
-        elif not rule["off"]["reason"] or not rule["off"]["replacement"]:
+        elif not rule["off"]["reason"]:
             found.append(Finding("error", msg("verify_disabled_silent", rule.get("id"))))
     shipped = load_json(HERE / "payload" / METHODOLOGY, msg("no_methodology", HERE))
     found += [Finding("error", msg("verify_module_missing", rule["id"])) for rule in shipped["rules"] if rule["id"] not in known]
@@ -293,7 +293,7 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
 
 
 def stack_files(root: Path, project: dict) -> list[Finding]:
-    solution = lookup(project, "modules.backend.extensions.dotnet.solution", "")
+    solution = lookup(project, "modules.stack.extensions.dotnet.settings.solution", "")
     if not isinstance(solution, str) or not solution:
         return []
     found = shipped_module("lib/dotnet_sdk.py").pin(root / solution, root)
@@ -393,7 +393,7 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
             ("check-pr-issue-link.py", [python, ".harness/kit/scripts/check/check-pr-issue-link.py"],
              {"PR_BRANCH": branch, "PR_NUMBER": "", "PR_BODY": msg("probe_pr_body")}, None, "pr_issue_missing"),
         ]
-        history = project.get("docs", {}).get("comments", {}).get("history", [])
+        history = setting(project, "check-text/code-comments", "history", [])
         if any(re.search(pattern, msg("probe_history_comment"), re.IGNORECASE) for pattern in history):
             cases.append(("check-comments.py", [python, ".harness/kit/scripts/check/check-comments.py", "--files", str(bad_comment)],
                           {}, None, "comments_failed"))
@@ -482,7 +482,7 @@ def verify(args: argparse.Namespace) -> int:
     raw = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     project = effective(raw)
     catalog = load_catalog()
-    findings = [Finding("error", line) for line in validate(project, root, catalog)]
+    findings = [Finding("error", line) for line in validate(raw, root, catalog)]
     findings += [Finding("error", msg("verify_manifest_default", PROJECT, key)) for key in defaulted(raw)]
     if findings:
         return reported(lock, findings)

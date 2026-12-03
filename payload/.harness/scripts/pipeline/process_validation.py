@@ -11,7 +11,7 @@ import sys
 import tomllib
 from ci_common import HARNESS_BLOCK, LOCK, ROOT, forge, heading_anchor, msg, platform_messages, processes, rules_by_id, title_key, workflow, workflow_files
 from kit_paths import visible_path
-from manifest import CATALOG, METHODOLOGY, harness_file, module_paths, project as manifest_project, project_values, rule_records
+from manifest import CATALOG, METHODOLOGY, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
 from pipeline_facts import registry
 from pipeline_state import MERGE_FACTS, Blocked, stage_list
@@ -529,19 +529,7 @@ def check_contract(problems: list[str]) -> None:
         problems += [f"{METHODOLOGY}: {line}" for line in found]
         return
     check_references(methodology, problems)
-    try:
-        with open(harness_file("project/manifest.json"), encoding="utf-8") as handle:
-            project = project_values(json.load(handle))
-    except (OSError, ValueError) as error:
-        problems.append(msg("pipeline_contract_document", "project/manifest.json", error))
-        return
-    agents = project.get("agents") if isinstance(project.get("agents"), dict) else {}
-    if not isinstance(agents.get("cli"), dict) or not agents["cli"]:
-        problems.append(msg("pipeline_contract_field", "project.agents.cli"))
-    for name, configured in (agents.get("tools") if isinstance(agents.get("tools"), dict) else {}).items():
-        if name not in methodology["runners"] or not isinstance(configured, dict) \
-                or set(configured) - {"allowedTools", "disallowedTools"}:
-            problems.append(msg("pipeline_contract_field", f"project.agents.tools.{name}"))
+    problems += [f"project/manifest.json: {line}" for line in manifest_problems()]
 
 
 def check_references(methodology: dict, problems: list[str]) -> None:

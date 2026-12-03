@@ -15,7 +15,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_record, get_records, git, msg, rules_by_id, setting, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, msg, rules_by_id, setting, shell_scripts  # noqa: E402
 from manifest import own_entries, unset_roles  # noqa: E402
 
 
@@ -155,8 +155,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
         Gate("review-label", [python, scripts + "check-review-label.py"]),
         Gate("shell-scripts", [bash(), scripts + "check-shell.sh", *shell_scripts()]),
         Gate("area-profiles", [python, scripts + "check-area-profiles.py"]),
-        Gate("comment-layer", [python, scripts + "check-comments.py", "--all"])
-        if get_record("docs.comments", {}) else Gate("", [], title="comment-layer", unset=["docs.comments"]),
+        Gate("comment-layer", [python, scripts + "check-comments.py", "--all"]),
         Gate("adr-reference", [python, scripts + "check-adr-refs.py", *(["--docs"] if docs else [])], docs=True),
         Gate("tool-pins", [python, scripts + "check-tool-pins.py"]),
     ]
@@ -179,10 +178,10 @@ def plan(base: str, changed: list[str], docs: bool = False,
     stacks = {app.get("stack") for app in apps}
     if "node" in stacks:
         gates.append(Gate("node-adapter", [python, scripts + "check-node-adapter.py"], code=True))
-    if setting("backend/dotnet", "solution") and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
+    if setting("stack/dotnet", "solution") and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
         gates.append(Gate("dotnet-format", [python, scripts + "check-dotnet-format.py"], code=True))
     if "dotnet" in stacks:
-        configuration = setting("backend/dotnet", "configuration")
+        configuration = setting("stack/dotnet", "configuration")
         gates.append(Gate("build-diagnostics", [python, scripts + "check-build-diagnostics.py", "--configuration", configuration], code=True))
     for app in apps:
         gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"],
@@ -231,9 +230,10 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
         return Outcome(title, "error", note=msg("all_module_missing", gate.rule))
     if "off" in record:
         off = record["off"]
-        if not (off["reason"] and off["replacement"]):
+        if not off["reason"]:
             return Outcome(title, "error", note=msg("all_disabled_no_reason", gate.rule))
-        return Outcome(title, "skipped", note=msg("all_disabled", off["reason"], off["replacement"]), off=off["module"])
+        note = msg("all_disabled", off["reason"], off["replacement"]) if off["replacement"] else off["reason"]
+        return Outcome(title, "skipped", note=note, off=off["module"])
     if not gate.command:
         return Outcome(title, "error", note=msg("all_no_runner", gate.rule))
     if gate.prepare:

@@ -293,7 +293,7 @@
           "properties": {
             "doc": {"$ref": "#/$defs/path"},
             "lines": {"$ref": "#/$defs/count"},
-            "build": {"$ref": "#/$defs/texts"}
+            "build": {"type": "array", "items": {"$ref": "#/$defs/text"}, "uniqueItems": true}
           }
         },
         "authorship": {
@@ -305,7 +305,6 @@
             "signatures": {"$ref": "#/$defs/texts"},
             "agentEnv": {
               "type": "array",
-              "minItems": 1,
               "uniqueKeys": "var",
               "items": {
                 "type": "object",
@@ -317,7 +316,7 @@
                 }
               }
             },
-            "commitEmails": {"$ref": "#/$defs/texts"},
+            "commitEmails": {"type": "array", "items": {"$ref": "#/$defs/text"}, "uniqueItems": true},
             "commitTrailers": {"$ref": "#/$defs/texts"}
           }
         },

@@ -21,7 +21,7 @@ if [ "${AGENT_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
-solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
+solution="$(manifest_get '.modules.stack.extensions.dotnet.settings.solution' '')"
 
 scripts=.harness/kit/utils/provisioning/scripts
 status=0

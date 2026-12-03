@@ -82,7 +82,8 @@ def project(raw: dict, remote: str) -> dict:
     declared = raw.get("modules", {}).get("forge", {}).get("extensions", {})
     if len(declared) != 1 or next(iter(declared)) not in ("github", "gitlab"):
         raise Refusal(msg("review_bootstrap_forge"))
-    kind, settings = next(iter(declared.items()))
+    kind, holder = next(iter(declared.items()))
+    settings = holder.get("settings", {}) if isinstance(holder, dict) else {}
     forge_key = "repo" if kind == "github" else "project"
     declared_url = urlsplit(str(settings.get("url") or ""))
     if (address.scheme == "ssh" and declared_url.scheme == "https" and declared_url.hostname == address.hostname
@@ -90,21 +91,21 @@ def project(raw: dict, remote: str) -> dict:
         server = "https://" + declared_url.netloc
     if settings.get(forge_key) != repository or settings.get("url", server).rstrip("/") != server:
         raise Refusal(msg("review_bootstrap_authority"))
-    modules = {"forge": {"extensions": {kind: {forge_key: repository, "url": server}}}}
-    cli = raw.get("agents", {}).get("cli", {})
+    modules = {"forge": {"extensions": {kind: {"settings": {forge_key: repository, "url": server}}}}}
+    cli = raw.get("modules", {}).get("agents", {}).get("settings", {}).get("cli", {})
     if not cli or set(cli) - {"codexVersion", "claudeVersion", "cursorVersion", "nodeVersion"} or any(
             not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", value) for value in cli.values()):
         raise Refusal(msg("review_bootstrap_cli"))
     trackers = raw.get("modules", {}).get("tracker", {}).get("extensions", {})
     if "github-issues" in trackers:
-        if kind != "github" or trackers["github-issues"].get("repo") != repository:
+        if kind != "github" or trackers["github-issues"].get("settings", {}).get("repo") != repository:
             raise Refusal(msg("review_bootstrap_tracker"))
-        modules["tracker"] = {"extensions": {"github-issues": {"repo": repository}}}
+        modules["tracker"] = {"extensions": {"github-issues": {"settings": {"repo": repository}}}}
     convention = raw.get("git", {}).get("branchConvention")
     branches = {"baseBranch": "develop", "releaseBranch": "master",
                 "branchConvention": convention if convention in BRANCH_CONVENTIONS else BRANCH_CONVENTIONS[0]}
     return {"project": {"gitConfigPrefix": prefix, "name": prefix}, "git": branches,
-            "agents": {"cli": cli}, "modules": modules}
+            "modules": {**modules, "agents": {"settings": {"cli": cli}}}}
 
 
 def overlay(kit: Path, target: Path, config: dict) -> None:
