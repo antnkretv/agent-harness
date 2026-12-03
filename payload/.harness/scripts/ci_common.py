@@ -32,6 +32,7 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 
 import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
+from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
@@ -559,12 +560,11 @@ def workflow_files() -> list[str]:
 
 
 MESSAGES = os.path.join(SCRIPTS, "messages.env")
-MESSAGE_LINE = platform_messages.LINE
-TEMPLATES = {**platform_messages.TEMPLATES, **platform_messages.load(MESSAGES), **platform_messages.PROJECT_TEMPLATES}
+TEMPLATES = {**platform_messages.TEMPLATES, **load(MESSAGES), **platform_messages.PROJECT_TEMPLATES}
 
 
 def msg(key: str, *args: object) -> str:
-    return platform_messages.format_message(TEMPLATES, key, *args)
+    return format_message(TEMPLATES, key, *args)
 
 
 GLOSSARY = ".agents/rules/product-terms.md"

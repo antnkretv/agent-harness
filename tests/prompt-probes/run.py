@@ -31,7 +31,7 @@ KIT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(KIT, "tools"))
 sys.path.insert(0, os.path.join(KIT, "payload", ".harness", "lib"))
 from kit_support.terminal import dialog  # noqa: E402
-from platform_messages import LINE, format_message  # noqa: E402
+from message_format import LINE, format_message  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures")
 with open(os.path.join(HERE, "messages.env"), encoding="utf-8") as _messages:

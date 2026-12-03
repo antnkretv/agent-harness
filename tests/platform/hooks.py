@@ -376,7 +376,7 @@ def shape(text: str, placeholder: re.Pattern[str]) -> re.Pattern[str]:
 def registry(path: str, key: str) -> re.Pattern[str]:
     """Сообщение реестра как шаблон: отказ сверяется с ключом."""
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
-    from platform_messages import load
+    from message_format import load
 
     template = load(str(ROOT / path)).get(key)
     if template is None:

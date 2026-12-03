@@ -48,7 +48,7 @@ def main() -> int:
     listing = commands.add_parser("list", help=msg("threads_cli_list"))
     listing.add_argument("pr", type=int)
     listing.add_argument("--all", action="store_true", help=msg("threads_cli_all"))
-    listing.add_argument("--json", action="store_true", help=msg("threads_cli_json"))
+    listing.add_argument("--json", action="store_true", help=msg("help_json"))
     listing.add_argument(
         "--resolved-context",
         action="store_true",
@@ -90,7 +90,7 @@ def main() -> int:
                 for line in resolved_context(items, args.author):
                     print(line)
             elif args.json:
-                print(json.dumps([dataclasses.asdict(thread) for thread in items], ensure_ascii=False, indent=2))
+                print(json.dumps([dataclasses.asdict(thread) for thread in items], ensure_ascii=False))
             elif items:
                 show(items)
             else:

@@ -20,7 +20,7 @@ FETCH_TIMEOUT = 120
 
 
 def say(message: str, stream=None) -> None:
-    print(f"{os.path.splitext(os.path.basename(RUNNER))[0]}: {message}", file=stream or sys.stdout, flush=True)
+    print(msg("local_say", message), file=stream or sys.stdout, flush=True)
 
 
 def say_err(message: str) -> None:

@@ -444,7 +444,7 @@ def main() -> int:
         base = base_ref(args.base)
         if not base:
             say(msg("gate_no_base"))
-            return 0
+            return UNCHECKED
         candidates = changed_files(base, args.worktree)
         if touches_inputs(candidates):
             say(msg("vale_inputs_changed"))

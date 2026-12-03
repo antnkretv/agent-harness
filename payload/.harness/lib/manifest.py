@@ -329,7 +329,7 @@ def slot_names(paths: list[str]) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys(found["secret"])), list(dict.fromkeys(found["env"]))
 
 
-def main(argv: list[str]) -> int:
+def main() -> int:
     import argparse
     import json
 
@@ -344,7 +344,7 @@ def main(argv: list[str]) -> int:
     slotted.add_argument("paths", nargs="+", metavar="ПУТЬ")
     slotted.add_argument("--slots", type=int, default=3, help=msg("manifest_cli_slots"))
     slotted.add_argument("--json", action="store_true", help=msg("help_json"))
-    args = parser.parse_args(argv)
+    args = parser.parse_args()
     if args.command == "get":
         found = values(args.path, args.file)
         if not found:
@@ -368,4 +368,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

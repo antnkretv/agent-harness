@@ -5,7 +5,7 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, TEST_PATH, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, skill_path, tracked
+from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, skill_path, tracked
 
 STANDARD = modules().get("comment-layer", {}).get("doc") or ".agents/rules/code-comments.md"
 
@@ -362,7 +362,7 @@ def main() -> int:
         base = base_ref(args.base)
         if not base:
             say(msg("gate_no_base"))
-            return 0
+            return UNCHECKED
         candidates = changed_files(base, args.worktree)
 
     files = selectable(candidates)

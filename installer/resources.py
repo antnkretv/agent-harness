@@ -8,15 +8,15 @@ import os
 import re
 import runpy
 import subprocess
-import sys
 import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(HERE / "payload" / ".harness" / "lib"))
-from platform_messages import LINE, format_message  # noqa: E402
-
+_FORMAT = importlib.util.spec_from_file_location("harness_message_format", HERE / "payload" / ".harness" / "lib" / "message_format.py")
+_FORMATTER = importlib.util.module_from_spec(_FORMAT)
+_FORMAT.loader.exec_module(_FORMATTER)
+LINE, format_message = _FORMATTER.LINE, _FORMATTER.format_message
 ENTRY = re.compile(r"^MSG_([a-z][a-z0-9_]*)='[^']*'\n?", re.MULTILINE)
 
 try:

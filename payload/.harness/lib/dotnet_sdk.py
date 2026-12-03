@@ -42,7 +42,7 @@ def pin_folder(folder: Path, root: Path) -> Pin:
     return Pin(found, version, sdk.get("rollForward") in EXACT, "")
 
 
-def main(argv: list[str]) -> int:
+def main() -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from platform_messages import msg
 
@@ -50,7 +50,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--folder", action="store_true", help=msg("dotnet_sdk_cli_folder"))
     parser.add_argument("path", help=msg("dotnet_sdk_cli_path"))
     parser.add_argument("root", nargs="?", help=msg("dotnet_sdk_cli_root"))
-    args = parser.parse_args(argv)
+    args = parser.parse_args()
     if args.folder:
         folder = Path(args.path).resolve()
         root = Path(args.root).resolve() if args.root else folder
@@ -75,4 +75,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -uo pipefail
+set -euo pipefail
 [ "${1:-}" = prepared ] && [ -n "${HARNESS_TASK_BRANCH:-}" ] || exit 0
 root="$(git rev-parse --show-toplevel)" || exit 1
 . "$root/.harness/kit/scripts/ci-common.sh"
