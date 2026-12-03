@@ -485,7 +485,7 @@ def declared_labels(node) -> set[str]:
 def active() -> Forge:
     found = adapter("forge")
     if found is None:
-        raise ForgeUnavailable(msg("forge_unset"))
+        sys.exit(msg("forge_unset"))
     return found
 
 
