@@ -30,7 +30,7 @@ manifest_get() {
 }
 
 manifest_installed() {
-  harness_python "$(_manifest_root)/.harness/kit/lib/manifest.py" state/lock.json modules 2>/dev/null | tr -d '\r' | grep -qxF "$1"
+  harness_python "$(_manifest_root)/.harness/kit/lib/manifest.py" --modules 2>/dev/null | tr -d '\r' | grep -qxF "$1"
 }
 
 manifest_list() {

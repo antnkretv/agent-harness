@@ -3,7 +3,7 @@
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 [ -f "$root/.harness/ah.py" ] || exit 0
 git ls-files --error-unmatch .harness/kit/methodology.json >/dev/null 2>&1 && exit 0
-git diff --quiet "$1" "$2" -- .harness/state/lock.json .harness/project/manifest.json 2>/dev/null \
+git diff --quiet "$1" "$2" -- .harness/project/lock.json .harness/state/lock.json .harness/project/manifest.json 2>/dev/null \
   && [ -e "$(git rev-parse --git-path harness/installed.json)" ] && exit 0
 python=$(command -v python3 || command -v python) || exit 0
 "$python" "$root/.harness/ah.py" install >/dev/null 2>&1

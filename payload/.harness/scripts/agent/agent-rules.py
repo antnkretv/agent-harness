@@ -13,7 +13,7 @@
 путь к перенесенному файлу или каталогу скилла, освобожденный каталог агента (.cursor/skills), шаблон
 путей правил агента и имя перенесенного правила, если
 другого файла с таким именем нет, указывают на новое место. Матчер правила, под который попадал перенесенный файл, получает его новый путь; матчер, который
-держал только старые пути, снимается. Файлы комплекта по lock.json и .harness/state скрипт не трогает.
+держал только старые пути, снимается. Файлы комплекта и .harness/project/lock.json скрипт не трогает.
 
 Правку пути в манифесте проекта ставит apply: скрипт называет его следующим шагом.
 
@@ -368,7 +368,7 @@ def compose(plan: Plan) -> dict[str, str]:
     mentions = Mentions(plan, after)
     written: dict[str, str] = {}
     for path in sorted(set(plan.files) | set(plan.moves)):
-        if (path in plan.owned or path.startswith(".harness/state/")
+        if (path in plan.owned or path == ".harness/project/lock.json"
                 or posixpath.basename(path).endswith("ignore")):
             continue
         original = textual(path)

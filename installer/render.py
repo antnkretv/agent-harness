@@ -28,7 +28,7 @@ from .catalog import (
     waived,
     wanted,
 )
-from .documents import json_indent, json_text, markers, merge_json
+from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json
 from .resources import (
     PROJECT_BLOCK,
     AREA_MAP,
@@ -36,6 +36,8 @@ from .resources import (
     ENTRY,
     HASH_MARKERS,
     CATALOG,
+    INSTALLED_ABSENT,
+    INSTALLED_FILES,
     INSTALLED_CATALOG,
     Item,
     LEFTOVER,
@@ -46,6 +48,8 @@ from .resources import (
     docs_url,
     kit_path,
     kit_root,
+    prior_files,
+    sha256,
     source_of,
     visible_path,
     layer_manifest,
@@ -264,7 +268,7 @@ def absent_paths(kit: dict, paths: frozenset[str], catalog: dict) -> set[str]:
 
 
 def removed_seeds(kit: dict, lock: dict, root: Path) -> set[str]:
-    return {path for path, entry in lock.get("files", {}).items()
+    return {path for path, entry in prior_files(root, lock).items()
             if entry.get("role") == "seed" and path.endswith(".md") and path in kit["files"] and not (root / path).exists()}
 
 
@@ -325,6 +329,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     paths = enabled(project)
     extra = computed(kit, project)
     absent = absent_paths(kit, paths, catalog)
+    unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
     absent |= removed_seeds(kit, lock, root)
     servers = agent_servers(kit, project, paths)
@@ -359,11 +364,33 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         items.append(Item(destination, meta.get("role", "managed"), owner(meta), data, executable,
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
     items.append(Item(INSTALLED_CATALOG, "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
+    items.append(Item(INSTALLED_ABSENT, "managed", "core", json_text(unplaced).encode("utf-8"), False))
     solution = setting(project, "backend/dotnet", "solution")
     if solution:
         items.append(dotnet_wiring(root, posixpath.dirname(solution)))
     compile_agent_permissions(kit_dir, project, items)
+    items.append(Item(INSTALLED_FILES, "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
     return items
+
+
+def shell_state(items: list[Item]) -> dict:
+    state = {}
+    for item in items:
+        if item.place != "shell":
+            continue
+        entry = {"role": item.role, "module": item.module}
+        if item.role == "managed":
+            entry["sha256"] = sha256(item.content)
+        elif item.role == "json":
+            entry["lists"] = kit_lists(json.loads(item.content))
+        elif item.role == "block":
+            text = item.content.decode("utf-8")
+            span = block_of(text, *markers(item.path, item.block))
+            entry.update(block=item.block, sha256=sha256(text[span[0]:span[1]].encode("utf-8")) if span else "")
+        if item.extend:
+            entry["extend"] = item.extend
+        state[item.path] = entry
+    return dict(sorted(state.items()))
 
 
 def compile_agent_permissions(kit_dir: Path, project: dict, items: list[Item]) -> None:

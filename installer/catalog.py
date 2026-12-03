@@ -434,7 +434,7 @@ def validate(project: dict, root: Path, catalog: dict) -> list[str]:
     return problems
 
 
-SECTIONS = ("_", "project", "git", "docs", "agents", "apps", "modules", *OWN_SECTIONS)
+SECTIONS = ("project", "git", "docs", "agents", "apps", "modules", *OWN_SECTIONS)
 def off_texts(catalog: dict, project: dict, path: str) -> tuple[str, str]:
     name, _, extension = path.partition("/")
     if name == "stack":
