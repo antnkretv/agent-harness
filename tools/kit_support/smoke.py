@@ -1567,7 +1567,7 @@ class Smoke:
         self.check(msg("smoke_pack_trimmed"), not any((kit / "payload" / source_of(path)).exists() for path in NODE_FILES)
                    and all((kit / "payload" / source_of(path)).is_file() for path in DOTNET_FILES)
                    and all((kit / path).is_file() for path in (CONFIG, "skills/harness-init/SKILL.md"))
-                   and (kit / "INSTALL.md").read_bytes() == (KIT / "INSTALL.md").read_bytes())
+                   and (kit / "INSTALL.md").read_bytes() == (self.kit / "INSTALL.md").read_bytes())
         self.adapters = ["dotnet"]
         self.archives[kit] = archives[0]
         self.bootstrap()
