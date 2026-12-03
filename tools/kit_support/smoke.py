@@ -1263,6 +1263,12 @@ class Smoke:
                            and (root / HOOKED).is_file() and not run(["git", "status", "--porcelain"], root).stdout.strip())
                 if agent == "cursor":
                     self.check(msg("smoke_hook_rules", root.name), any((root / ".cursor/rules").glob("harness-*.mdc")))
+        clone = self.work / "clone-codex-start"
+        run(["git", "clone", "-q", str(self.repo), str(clone)], self.work)
+        start = json.loads((clone / ".codex/hooks.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        done = run(["bash", "-c", start + " </dev/null"], clone)
+        self.check(msg("smoke_hook_codex_start"), done.returncode == 0 and (clone / HOOKED).is_file()
+                   and not run(["git", "status", "--porcelain"], clone).stdout.strip())
         clone = self.work / "clone-claude"
         lock = json.loads((clone / LOCK).read_text(encoding="utf-8"))
         lock["kit"].pop("tree")

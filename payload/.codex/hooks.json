@@ -1,12 +1,23 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py --fetch session-start codex",
+            "timeout": 900
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py --fetch agent-gate codex prompt",
-            "timeout": 900
+            "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate codex prompt",
+            "timeout": 60
           }
         ]
       }
