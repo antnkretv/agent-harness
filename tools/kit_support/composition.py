@@ -70,7 +70,7 @@ def internal_docs(shipped: list[str]) -> list[str]:
     delivered = set(shipped)
     for path in KIT_DOCUMENTS:
         for found in LOCAL_LINK.finditer((KIT / path).read_text(encoding="utf-8")):
-            name, anchor = found.group(1).rstrip("/"), found.group(2)
+            name, anchor = posixpath.normpath(found.group(1)), found.group(2)
             target = KIT / name
             inside = name in delivered or any(item.startswith(name + "/") for item in delivered)
             if not inside or anchor and target.is_file() and anchor not in heading_slugs(target):
