@@ -44,7 +44,6 @@ from ci_common import (  # noqa: E402
     base_ref,
     changed_files,
     generated,
-    git,
     listed,
     glossary_patterns,
     get_list,

@@ -23,7 +23,6 @@ from ci_common import (  # noqa: E402
     generated_path,
     get,
     get_list,
-    get_records,
     heading_anchor,
     kit_owned,
     linked,

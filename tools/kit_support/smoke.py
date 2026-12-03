@@ -12,7 +12,7 @@ from pathlib import Path
 from installer.archive import archive
 from installer.catalog import effective
 from installer.documents import block_of, compose, json_text, markers
-from installer.resources import (INSTALLED_CATALOG, INSTALLED_FILES, LOADER, CONFIG, LOCK, METHODOLOGY, POSIX_MODES,
+from installer.resources import (INSTALLED_ABSENT, INSTALLED_CATALOG, INSTALLED_FILES, LOADER, CONFIG, LOCK, METHODOLOGY, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
 from installer.resources import GITHOOKS, kit_path, payload_module, source_of, unpack
@@ -21,7 +21,6 @@ from installer.verify import run_gate
 
 from .context import KIT, catalog, msg
 
-ABSENT = ".harness/kit/state/absent.json"
 from .fixtures import (
     BACKEND_DECISIONS,
     FORGE_ANSWERS,
@@ -1138,7 +1137,7 @@ class Smoke:
         answers = ["modules.agents=" + ",".join(agents), *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS]
         if not self.configure(msg("smoke_side_configure", shape), *answers):
             return
-        unplaced = self.read_json(ABSENT)
+        unplaced = self.read_json(INSTALLED_ABSENT)
         self.check(msg("smoke_side_absent", shape), all(not (self.repo / path).exists() and source_of(path) in unplaced
                                                         for path in absent) and "absent" not in self.read_json(LOCK))
         self.check(msg("smoke_side_lsp", shape),
@@ -1337,8 +1336,10 @@ class Smoke:
                    and run(["git", "branch", "--show-current"], self.repo).stdout.strip() == "smoke/own-work"
                    and run(["git", "rev-parse", "HEAD"], self.repo).stdout == run(["git", "rev-parse", branch], self.repo).stdout
                    and self.read("README.md").endswith("Незакоммиченная строка.\n") and (self.repo / "notes/draft.md").is_file())
+        status = run(["git", "status", "--porcelain"], self.repo).stdout
         again = run([sys.executable, str(self.repo / LOADER), "upgrade", "--new-archive", str(self.archive_of(newer))], self.repo)
-        self.check(msg("smoke_upgrade_current"), again.returncode == 0 and not again.stdout.strip())
+        self.check(msg("smoke_upgrade_current"), again.returncode == 0 and not again.stdout.strip()
+                   and run(["git", "status", "--porcelain"], self.repo).stdout == status)
 
     def bare(self) -> None:
         """Голая установка: ah init на пустом репозитории без ответов ставит только ядро, verify - без ошибок."""
@@ -1577,7 +1578,7 @@ class Smoke:
         self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in BACKEND_DECISIONS) and named is not None)
         if self.answered(msg("smoke_pack_init"), first):
             self.installed = kit
-            self.check(msg("smoke_pack_absent"), {source_of(path) for path in NODE_FILES} <= set(self.read_json(ABSENT)))
+            self.check(msg("smoke_pack_absent"), {source_of(path) for path in NODE_FILES} <= set(self.read_json(INSTALLED_ABSENT)))
             if full:
                 self.expect(msg("smoke_pack_verify"), self.harness("verify", "--no-gates"))
 

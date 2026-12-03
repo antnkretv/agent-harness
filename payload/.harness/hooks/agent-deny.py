@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from pathlib import Path
 import sys
 
@@ -14,16 +15,38 @@ import agent_hook
 from platform_messages import msg
 
 
-sys.path[:0] = [str(KIT / "scripts")]
-import script_paths  # noqa: E402,F401
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
-PREFIXES = {"if", "then", "else", "elif", "do", "while", "until", "{", "!", "time", "nohup", "exec"}
+PREFIXES = {"if", "then", "else", "elif", "do", "while", "until", "{", "!", "time", "nohup", "exec", "env", "command"}
+ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
+DELIMITER = re.compile(r"[A-Za-z_][\w.-]*")
+
+
+def scripts() -> None:
+    if str(KIT / "scripts") not in sys.path:
+        sys.path[:0] = [str(KIT / "scripts")]
+    import script_paths  # noqa: F401
 
 
 def declared() -> list[str]:
+    scripts()
     from manifest import get_records
     from permission_policy import declared_denies
     return declared_denies(get_records("policies.permissions.deny", [], file="methodology.json"))
+
+
+def heredoc_end(row: str) -> str | None:
+    lexer = shlex.shlex(row, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        words = list(lexer)
+    except ValueError:
+        return None
+    for index, word in enumerate(words[:-1]):
+        if word == "<<":
+            rest = words[index + 1:]
+            end = rest[1] if rest[0] == "-" and len(rest) > 1 else rest[0].removeprefix("-")
+            if DELIMITER.fullmatch(end):
+                return end
+    return None
 
 
 def unheredoc(script: str) -> str:
@@ -34,19 +57,19 @@ def unheredoc(script: str) -> str:
                 end = None
             continue
         kept.append(row)
-        found = HEREDOC.search(row)
-        end = found.group(2) if found else None
+        end = heredoc_end(row)
     return "\n".join(kept)
 
 
 def segments(command: str) -> list[str]:
+    scripts()
     from session_log import SHELL_WRAPPERS, shell_command, shell_segments
     script, _ = shell_command(command, False)
     found = []
     for words in shell_segments(unheredoc(script)):
-        while words and words[0] in PREFIXES:
+        while words and (words[0] in PREFIXES or ASSIGNMENT.match(words[0])):
             words = words[1:]
-        if len(words) == 3 and Path(words[0]).name.lower() in SHELL_WRAPPERS and words[1] in ("-c", "-lc"):
+        if len(words) >= 3 and Path(words[0]).name.lower() in SHELL_WRAPPERS and words[1] in ("-c", "-lc"):
             found += segments(words[2])
         elif words:
             found.append(" ".join(words))
@@ -58,6 +81,7 @@ def commands(inputs: dict) -> list:
 
 
 def merge_refusal(payload: dict, name: str, inputs: dict) -> str:
+    scripts()
     import merge_policy
     return merge_policy.refusal(name, inputs, Path(str(payload.get("cwd") or ROOT)), name in agent_hook.SHELLS)
 
