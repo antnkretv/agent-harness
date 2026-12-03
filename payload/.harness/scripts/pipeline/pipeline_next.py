@@ -727,7 +727,8 @@ class Flow:
 
         values = self.values(step, ChangeNumber=self.pull.number, CheckName=check_context(),
                              CheckUrl=getattr(check, "url", ""),
-                             FixLines=post_approval.policy().get("lines", 0))
+                             FixLines=post_approval.policy().get("lines", 0),
+                             FixDoc=post_approval.policy().get("doc", ""))
         if state == "pending":
             return Step("gates-wait", text_templates.prompt("session/gates-wait", values), head=self.head,
                         counted=False)
