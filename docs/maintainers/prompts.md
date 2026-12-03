@@ -10,16 +10,20 @@
 
 - **Каталоги ролей:** `.harness/kit/prompts/<роль>/<имя>.md` - промпты исполнителей по ролям: `review/` -
   проходы ревью и их контракт ответа, его `criteria/` - планки проходов, `agent/` - агенты событий и алертов и общие промпты исполнителя,
-  `steps/<процесс>/<шаг>.md` - канонический текст шага процесса, `stage/` - стадии `pipeline-run.py`,
-  `session/` - инструкции шагов, которые шлюз сессии дает агенту.
+  `steps/<процесс>/<шаг>.md` - канонический текст шага процесса, `steps/<процесс>/<шаг>/<вариант>.md` -
+  инструкции вариантов шага, которые шлюз сессии дает агенту, `stage/` - стадии `pipeline-run.py`,
+  `session/` - общие промпты шлюза: отметка шага, команда шага, передача мержа, ожидание мержа, отчет,
+  передача задачи, копия не та, а также промпты, которые называют несколько шагов.
   Новый промпт клади в каталог своей роли. Файл действует, только если его объявили
-  `runners`, раздел `review` или поле `doc` шага процесса манифеста методологии `.harness/kit/methodology.json` либо
+  `runners`, раздел `review`, раздел `session`, поле `doc` или `prompts` шага процесса манифеста методологии
+  `.harness/kit/methodology.json` либо
   `KINDS` в `agent_provider.py`; по каталогу конвейер файлы не подхватывает.
   Каркасы, которые код дописывает к промпту, лежат там же и собираются `text_templates.prompt`:
   задание стадии `stage/execute.md`, `stage/audit.md` и `stage/process-audit.md`, контракт ответа
   `review/output.md` и `stage/audit-output.md`, ответ на событие `agent/event-reply.md` и `agent/event-reply-retry.md`,
-  вставки `agent/read-only.md` и `review/local-inputs.md`, инструкции шлюза сессии `session/<шаг>.md` и их
-  вставка `session/description.md`.
+  вставки `agent/read-only.md` и `review/local-inputs.md`. Инструкции шлюза сессии код не называет: их
+  выбирает вариант шага в `methodology.json`, вставку описания PR `steps/draft-pr/draft-pr/description.md`
+  варианты `draft` и `stats` называют вторым путем.
 - **Критерии ревью:** `.harness/kit/REVIEW.md`, `.harness/kit/prompts/review/criteria/` и корневой `REVIEW.md`, если он есть.
   Исполнитель читает их сам из базы запроса, поэтому запрос не меняет правила своего ревью.
 - **Фразы:** разделы `## <id>` файла `.harness/kit/prompts/review/phrases.md` - короткие фразы, которые конвейер подставляет
@@ -39,8 +43,8 @@
 | Агент задач и разбора алертов | Свой промпт (`agent/issue.md`, `agent/alert-triage.md`), затем общий промпт провайдера: `agent/unattended-codex.md` у Codex из `KINDS`, `agent/unattended.md` из `prompts.agents` у остальных | Данные события (`${EventKind}`, `${EventTarget}`, `${EventRef}`, `${EventNumber}`) или номер issue алерта (`${ISSUE}` из окружения), `${BashPrefixes}`, метки круга ревью `${ReviewLabel}` и `${ManagedLabel}`, переменные окружения | Без машинного формата; маркеры результата разбора алерта читает скрипт разбора |
 | Исполнитель стадии `pipeline-run.py` | Задание `stage/execute.md`: снимок, поручение, инструкции стадии: документ процесса и промпт шага из поля `doc`, каждый файл или раздел по якорю один раз | `${StageKey}`, `${StageSnapshot}`, `${StageTask}`, `${StageSections}`, `${StageInstructions}` | Подтверждение стадии по журналу команд |
 | Аудитор стадии | Задание `stage/audit.md` с теми же блоками, у аудита процесса - `stage/process-audit.md` с определением процесса и наблюдениями конвейера, контракт `stage/audit-output.md`, схема | те же и у аудита процесса `${StageDefinition}`, `${StageObservations}` | JSON по схеме с описанием свидетельств, `pipeline_execution.py` |
-| Агент сессии конвейера | Инструкция шага от `pipeline-run.py next change` и хука `agent-gate.py`: промпт `session/<шаг>.md`, у `draft-pr` - со вставкой `session/description.md`; к шагу-команде код дописывает хвост журнала | `${StepKey}`, `${StepDoc}`, `${GateCommand}`, `${SessionId}`, `${Head}`, `${WorkTree}`, `${ChangeNumber}` и прочие значения шага | Отметки шага флагами команды шлюза; шаг засчитывается по фактам Git и PR, [сессия конвейера](../../payload/.harness/README.md#сессия-конвейера) |
-| Агент сессии релиза | Инструкция шага от `pipeline-run.py next release` и хука `agent-gate.py` в сессии `/ah-release`: промпт `session/release-<шаг>.md` | `${GateCommand}`, `${ChangeNumber}`, `${ChangeLink}`, `${SHA}`, `${BaseBranch}`, `${ProductionBranch}`, `${FixRef}`, `${FailedChecks}`, `${ReleaseJobs}`, `${ReleaseState}`, `${PollMinutes}` | Отметки `--done`, `--run` и `--fix` команды шлюза; шаг засчитывается по состоянию release PR, PR правки и проверок их коммитов, [сессия релиза](../reference/release.md#сессия-релиза) |
+| Агент сессии конвейера | Инструкция шага от `pipeline-run.py next change` и хука `agent-gate.py`: промпт варианта шага `steps/<процесс>/<шаг>/<вариант>.md` или общий промпт `session/`, у `draft-pr` - со вставкой `description.md`; к шагу-команде код дописывает хвост журнала | `${StepKey}`, `${StepDoc}`, `${GateCommand}`, `${SessionId}`, `${Head}`, `${WorkTree}`, `${ChangeNumber}` и прочие значения шага | Отметки шага флагами команды шлюза; шаг засчитывается по фактам Git и PR, [сессия конвейера](../../payload/.harness/README.md#сессия-конвейера) |
+| Агент сессии релиза | Инструкция шага от `pipeline-run.py next release` и хука `agent-gate.py` в сессии `/ah-release`: промпт варианта шага процессов `release-*` (`steps/release-<процесс>/<шаг>/<вариант>.md`), ожидание - `session/release-wait.md` | `${GateCommand}`, `${ChangeNumber}`, `${ChangeLink}`, `${SHA}`, `${BaseBranch}`, `${ProductionBranch}`, `${FixRef}`, `${FailedChecks}`, `${ReleaseJobs}`, `${ReleaseState}`, `${PollMinutes}` | Отметки `--done`, `--run` и `--fix` команды шлюза; шаг засчитывается по состоянию release PR, PR правки и проверок их коммитов, [сессия релиза](../reference/release.md#сессия-релиза) |
 
 
 У прохода ревью общий промпт идет первым, у агента - последним. Промпт собирает
@@ -72,9 +76,10 @@
   окружения в промпте агента пиши заглавными (`${ISSUE}`). Гейт реестра текстов называет имя вне
   реестра, старые формы `{{UPPER}}` и `%s` (вне кода в обратных кавычках и огражденных блоков) в
   `.harness/kit/prompts/` и в общем промпте исполнителя и вызов `text_templates.prompt` с именем промпта,
-  которого нет; промпт `session/`, который не вызывает код, тоже нарушение. `check-pipeline.py`
-  собирает промпт каждого прохода и запасного круга и называет подстановку, которой код не передает
-  значение.
+  которого нет. `check-pipeline.py` собирает промпт каждого прохода и запасного круга и называет подстановку,
+  которой код не передает значение; так же он сверяет промпты вариантов шагов со значениями, которые дают
+  проверка факта и исполнитель шага, и называет промпт `session/` или `steps/<процесс>/<шаг>/`, которого не
+  называет `methodology.json`.
 
 ## Свои правила проекта
 
