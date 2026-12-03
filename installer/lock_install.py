@@ -269,7 +269,8 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
     build = built(items, kit)
     tracked = {item.path for item in every if item.place != "lock"}
     keep = {link_of(item.path) for item in items} | {item.path for item in items if link_of(item.path)} | tracked
-    for path in retired(root, previous.get("files", {}), keep) + retired(root, previous.get("links", {}), keep):
+    filed = {item.path for item in items if link_of(item.path) == item.path} | tracked
+    for path in retired(root, previous.get("files", {}), filed) + retired(root, previous.get("links", {}), keep):
         installer.report.append((path, msg("state_retired")))
     links = []
     for link in sorted({link_of(item.path) for item in items} - {""}):
