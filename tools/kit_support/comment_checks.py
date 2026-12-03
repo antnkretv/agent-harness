@@ -7,8 +7,10 @@ import re
 import runpy
 import tokenize
 
+from installer.render import payload_scripts
+
 from .context import KIT, SHIPPED, msg
-from .source import tree_files
+from .source import git, tree_files
 
 TOOL_COMMENT = re.compile(r"(?:harness|project):(?:begin|end)\b|^(?:-\*-|pragma|ruff:|fmt:|isort:|mypy:|pyright:|requires\s|"
                           r"yaml-language-server:)", re.IGNORECASE)
@@ -32,14 +34,12 @@ def tool_comment(body: str) -> bool:
 
 
 def python_comments(text: str) -> list[int]:
-    """Комментарии и docstring Python. Docstring модуля, который код читает через __doc__, - справка скрипта."""
     found = [token.start[0] for token in tokenize.generate_tokens(io.StringIO(text).readline)
              if token.type == tokenize.COMMENT and not token.string.startswith("#!")
              and not tool_comment(token.string.lstrip("#").strip())]
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body \
-                and ast.get_docstring(node, clean=False) is not None \
-                and not (isinstance(node, ast.Module) and "__doc__" in text):
+                and ast.get_docstring(node, clean=False) is not None:
             found.append(node.body[0].lineno)
     return found
 
@@ -74,3 +74,14 @@ def comment_problems(kit: dict) -> list[str]:
     return problems
 
 
+def help_problems() -> list[str]:
+    """Справка CLI кода комплекта вне payload - из реестра: установленный проект этот код не проверяет."""
+    payload_scripts(KIT)
+    import code_text
+
+    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.py").decode("utf-8").split("\0")
+    found = []
+    for path in sorted({path for path in listed if path and not path.startswith("payload/") and (KIT / path).is_file()}):
+        text = (KIT / path).read_text(encoding="utf-8")
+        found += [msg("kit_help_literal", v.path, v.line, v.rule, v.snippet) for v in code_text.help_literals(path, text, ast.parse(text))]
+    return found

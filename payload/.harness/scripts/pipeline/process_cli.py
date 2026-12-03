@@ -54,15 +54,15 @@ def emit_prompt(name: str) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Сверка манифеста конвейера с деревом и конвейером круга.")
+    parser = argparse.ArgumentParser(description=msg("process_cli"))
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--emit-pass", metavar="ID", help="JSON сессии одного прохода")
-    group.add_argument("--emit-fallback", action="store_true", help="величины запасного круга")
-    group.add_argument("--emit-prompt", metavar="ID", help="промпт агента или фраза входа модели")
-    group.add_argument("--emit-agent", metavar="ID", help="строки выходов шага CI сессии агента вне ревью")
+    group.add_argument("--emit-pass", metavar="ID", help=msg("process_cli_pass"))
+    group.add_argument("--emit-fallback", action="store_true", help=msg("process_cli_fallback"))
+    group.add_argument("--emit-prompt", metavar="ID", help=msg("process_cli_prompt"))
+    group.add_argument("--emit-agent", metavar="ID", help=msg("process_cli_agent"))
     group.add_argument("--emit-provider", choices=("issue-agent", "alert-triage"),
-                       help="провайдер исполнителя процесса: AGENT_PROVIDER или расширение модуля ci-agent")
-    parser.add_argument("--change", default="", metavar="N", help="номер запроса для промпта прохода; только с --emit-pass")
+                       help=msg("process_cli_provider"))
+    parser.add_argument("--change", default="", metavar="N", help=msg("process_cli_change"))
     args = parser.parse_args()
 
     emitting = args.emit_pass or args.emit_fallback or args.emit_prompt or args.emit_agent or args.emit_provider
