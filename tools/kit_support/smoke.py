@@ -1008,20 +1008,18 @@ class Smoke:
         self.expect(msg("smoke_integrity_late_compile"), gate, -1, reason="src/Late.targets")
         self.restore()
 
-    def without_ci(self) -> None:
-        """Проект без CI: поставщик кода выключен с причиной, модули GitHub неприменимы, приемка идет без их гейтов."""
+    def forge_required(self) -> None:
+        """Поставщик кода обязателен: установка без notifications не ставит рассылку, а манифест с выключенным forge
+        apply отклоняет с именем модуля."""
         self.bootstrap()
-        if not self.configure(msg("smoke_no_ci_configure"), SMOKE_ANSWERS[0]):
+        if not self.configure(msg("smoke_forge_configure"), SMOKE_ANSWERS[0]):
             return
+        self.check(msg("smoke_notify_absent"), not (self.repo / ".harness/kit/notify").exists())
+        self.commit("chore: установка комплекта")
         project = self.read_json(PROJECT)
-        project["modules"]["forge"] = {"off": msg("smoke_no_forge_reason")}
-        project["modules"]["runners"] = {"off": kit_msg("off_inapplicable", "forge")}
-        project["modules"]["ci-check"] = {"off": kit_msg("off_inapplicable", "forge")}
+        project["modules"]["forge"] = {"off": msg("smoke_off_reason")}
         self.write_json(PROJECT, project)
-        if self.expect(msg("smoke_no_ci_configure"), self.apply()):
-            self.check(msg("smoke_notify_absent"), not (self.repo / ".harness/kit/notify").exists())
-            self.commit("chore: установка комплекта")
-            self.expect(msg("smoke_no_ci_verify"), self.harness("verify"))
+        self.expect(msg("smoke_forge_required"), self.apply(), -1, reason="modules.forge")
 
     def gitlab_jira(self) -> None:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, ветка и запрос называют задачу ключом Jira."""
@@ -1278,17 +1276,20 @@ class Smoke:
         kept = "worktrees/tree-cursor" in exclude.read_text(encoding="utf-8")
         away.rename(trees[2])
         run(["git", "worktree", "unlock", str(trees[2])], self.repo)
-        passed = True
+        failed = []
         for _ in range(3):
             exclude.write_text("", encoding="utf-8")
-            started = [subprocess.Popen([sys.executable, str(tree / LOADER), "install"], cwd=tree, env=ENV,
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for tree in trees * 2]
-            passed &= all(process.wait() == 0 for process in started)
+            started = [subprocess.Popen([sys.executable, str(tree / LOADER), "install"], cwd=tree, env=ENV, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for tree in trees * 2]
+            outputs = [(process.communicate()[0], process.returncode) for process in started]
+            failed += [f"code {code}: {output}" for output, code in outputs if code]
         text = exclude.read_text(encoding="utf-8")
+        dirty = {str(tree): found for tree in trees if (found := run(["git", "status", "--porcelain"], tree).stdout.strip())}
         self.check(msg("smoke_exclude_locked"), kept)
-        self.check(msg("smoke_exclude_parallel"), pruned and passed and text.count("# harness:begin ") == len(trees)
-                   and not exclude.with_name("exclude.lock").exists()
-                   and all(not run(["git", "status", "--porcelain"], tree).stdout.strip() for tree in trees))
+        self.check(msg("smoke_exclude_parallel"), pruned and not failed and text.count("# harness:begin ") == len(trees)
+                   and not exclude.with_name("exclude.lock").exists() and not dirty)
+        if not pruned or failed or dirty or text.count("# harness:begin ") != len(trees):
+            print(f"pruned={pruned} dirty={dirty}\n{text}\n" + "\n".join(failed[:2]), flush=True)
 
     def released(self, newer: Path) -> None:
         """Выпуск площадки - каталог file://: загрузчик скачивает архив версии lock в пустой кеш и
@@ -1448,7 +1449,7 @@ class Smoke:
         self.check(msg("smoke_prompt_change"), changed.code == 0 and all(asked(changed, key) for key in order)
                    and self.read(PROJECT) == manifest)
         project = self.read_json(PROJECT)
-        rule = {"id": "prose", "reason": msg("smoke_no_forge_reason"), "replacement": msg("smoke_no_forge_reason")}
+        rule = {"id": "prose", "reason": msg("smoke_off_reason"), "replacement": msg("smoke_off_reason")}
         project["rules"] = {"disabled": [rule]}
         self.write_json(PROJECT, project)
         again = [self.change(), self.change()]
@@ -1603,8 +1604,8 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         script.scripted()
         terminal = Smoke(kit_folder, [], root / "prompt")
         terminal.prompted()
-        offline = Smoke(kit_folder, [], root / "no-ci")
-        offline.without_ci()
+        required = Smoke(kit_folder, [], root / "forge")
+        required.forge_required()
         roles = Smoke(kit_folder, [], root / "roles")
         roles.runner_roles()
         steps = Smoke(kit_folder, adapters, root / "sequence")
@@ -1621,6 +1622,6 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for shape, adapter, absent in (("backend", "dotnet", NODE_FILES), ("frontend", "node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [adapter], root / shape))
             sides[-1].sided(shape, absent)
-        return [problem for each in (scenario, locked, hooked, initialized, bare, staged, script, terminal, offline, roles, steps, packed, hosted, plain, unchecked, *sides) for problem in each.problems]
+        return [problem for each in (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, roles, steps, packed, hosted, plain, unchecked, *sides) for problem in each.problems]
 
 

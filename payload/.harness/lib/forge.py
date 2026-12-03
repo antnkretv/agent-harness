@@ -194,7 +194,7 @@ class Forge:
     token_names: tuple[str, ...] = ()
 
     def missing(self) -> str:
-        return msg("forge_off")
+        return ""
 
     def _refuse(self):
         raise ForgeUnavailable(self.missing() or msg("forge_unsupported", self.name))
@@ -483,7 +483,10 @@ def declared_labels(node) -> set[str]:
 
 @functools.lru_cache(maxsize=None)
 def active() -> Forge:
-    return adapter("forge") or Forge()
+    found = adapter("forge")
+    if found is None:
+        raise ForgeUnavailable(msg("forge_unset"))
+    return found
 
 
 def remember_change(branch: str, change: int, issue: str = "") -> None:
@@ -533,7 +536,7 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("number", type=int)
         return command
 
-    commands.add_parser("comment-tool", help="инструмент агента для реплики в обсуждении; пусто - модуля нет")
+    commands.add_parser("comment-tool", help="инструмент агента для реплики в обсуждении")
     env = commands.add_parser("export-env", help="переменные окружения следующих шагов CI")
     env.add_argument("pairs", nargs="+", metavar="NAME=VALUE")
     path = commands.add_parser("add-path", help="каталоги PATH следующих шагов CI")
@@ -648,17 +651,17 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
 def main() -> int:
     root = parser()
     args = root.parse_args()
-    adapter = active()
-    if args.command in ("comment-tool", "annotation"):
-        if args.command == "comment-tool":
-            found = adapter.tools.prefix + adapter.tools.comments[0] if adapter.tools and adapter.tools.comments else ""
-        else:
-            found = adapter.annotation(args.level, args.text)
-        if not found:
-            return 1
-        print(found)
-        return 0
     try:
+        adapter = active()
+        if args.command in ("comment-tool", "annotation"):
+            if args.command == "comment-tool":
+                found = adapter.tools.prefix + adapter.tools.comments[0] if adapter.tools and adapter.tools.comments else ""
+            else:
+                found = adapter.annotation(args.level, args.text)
+            if not found:
+                return 1
+            print(found)
+            return 0
         return run(adapter, args, root)
     except ForgeError as error:
         print(error, file=sys.stderr)
