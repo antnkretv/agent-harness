@@ -215,6 +215,7 @@ def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
 
 
 def apply(args: argparse.Namespace) -> int:
+    quiet = getattr(args, "quiet", False)
     root = repository(args.target)
     kit_dir = kit_root()
     kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
@@ -282,16 +283,18 @@ def apply(args: argparse.Namespace) -> int:
             git(root, "config", "--unset", "core.hooksPath", check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])
-            print(loaded.stdout, end="")
+            if not quiet:
+                print(loaded.stdout, end="")
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
         if not installed or args.stage_gates:
             say("stage_running", CHECK_ALL)
             staged, left = stage_gates(root, project)
             write_lock(root, kit, tree)
-    for path, state in installer.report + installer.notes:
+    for path, state in ([] if quiet else installer.report) + installer.notes:
         print(f"  {state:<14} {path}")
-    say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
+    if not quiet:
+        say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
     remedies = installer.warnings + (remediation(root, project))
     if remedies:
         say("apply_remediation")
@@ -306,6 +309,6 @@ def apply(args: argparse.Namespace) -> int:
                 print("  - " + line)
         if not staged and not left:
             say("stage_clean")
-    if not args.dry_run:
+    if not args.dry_run and not quiet:
         say("apply_next")
     return 0

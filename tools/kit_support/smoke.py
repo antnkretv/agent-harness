@@ -584,52 +584,6 @@ class Smoke:
                    lines[-2:] == [kit_msg("upgrade_step_failed", "ah.py verify", kit_msg("upgrade_step_above")),
                                   kit_msg("verify_tool_source", "nope", "global.json решения")])
 
-    def upgrade_leftover(self) -> None:
-        """Рабочая копия обновления на сборке другой, чем запущенный комплект (прерванный upgrade с другой целью):
-        комплект с другим деревом строит список правок status сборки проекта из кеша, а без нее в кеше upgrade
-        называет это и не отказывает."""
-        work = self.work / "upgrade-leftover"
-        (work / LOCK).parent.mkdir(parents=True, exist_ok=True)
-        (work / LOCK).write_text(json.dumps({"kit": {"version": "0", "tree": "0" * 64}}), encoding="utf-8")
-        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
-                 "from installer import lifecycle; lifecycle.overwritten(Path(sys.argv[2]))")
-        done = run([sys.executable, "-c", probe, str(self.kit), str(work)], self.work,
-                   env={"AGENT_HARNESS_CACHE": str(work / "cache")})
-        self.check(msg("smoke_upgrade_leftover"), done.stdout.strip() == kit_msg("upgrade_overwrites_unknown", "0" * 12))
-        summary = kit_msg("status_summary", self.read_json(LOCK)["kit"]["version"], "\0", "\0").split("\0")[0]
-        other = variant(self.kit, self.work / "leftover", following(self.kit), lambda text: text + "\nsmoke-leftover\n")
-        lines = run([sys.executable, "-c", probe, str(other), str(self.repo)], self.repo).stdout.strip().splitlines()
-        self.check(msg("smoke_upgrade_cached_status"), bool(lines) and lines[-1].startswith(summary))
-
-    def upgrade_branch(self) -> None:
-        """upgrade ведет обновление в основном клоне: переключает его на ветку обновления от базы, повтор на той же
-        ветке ничего не переключает, а незакоммиченную правку и неотслеживаемый файл не прячет - отказывает."""
-        work = self.work / "upgrade-branch"
-        origin, clone = work / "origin.git", work / "clone"
-        run(["git", "init", "-q", "--bare", "-b", "develop", str(origin)], self.work)
-        run(["git", "clone", "-q", str(origin), str(clone)], self.work)
-        (clone / "file.txt").write_text("base\n", encoding="utf-8")
-        for command in (["add", "file.txt"], ["commit", "-q", "-m", "chore: база"], ["push", "-q", "origin", "HEAD:develop"]):
-            run(["git", "-c", "core.hooksPath=/dev/null", *command], clone)
-        probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
-                 "from installer import lifecycle; from installer.resources import Refusal\n"
-                 "try:\n lifecycle.switched(Path(sys.argv[2]), 'develop', 'chore/harness-update-9-9-9')\n"
-                 "except Refusal as error:\n print(error)")
-        first = run([sys.executable, "-c", probe, str(self.kit), str(clone)], clone)
-        current = run(["git", "branch", "--show-current"], clone).stdout.strip()
-        again = run([sys.executable, "-c", probe, str(self.kit), str(clone)], clone)
-        run(["git", "switch", "-q", "develop"], clone)
-        (clone / "file.txt").write_text("правка\n", encoding="utf-8")
-        dirty = run([sys.executable, "-c", probe, str(self.kit), str(clone)], clone)
-        run(["git", "checkout", "-q", "--", "file.txt"], clone)
-        (clone / "notes.txt").write_text("заметка\n", encoding="utf-8")
-        loose = run([sys.executable, "-c", probe, str(self.kit), str(clone)], clone)
-        self.check(msg("smoke_upgrade_branch"), first.returncode == 0 and not first.stdout.strip()
-                   and current == "chore/harness-update-9-9-9" and not again.stdout.strip()
-                   and dirty.stdout.strip() == kit_msg("upgrade_dirty", clone, "chore/harness-update-9-9-9")
-                   and loose.stdout.strip() == dirty.stdout.strip()
-                   and run(["git", "branch", "--show-current"], clone).stdout.strip() == "develop")
-
     def moved_paths(self) -> None:
         """Путь комплекта прежнего места в манифесте apply переводит на .harness/kit, каталог со своим скриптом
         проекта оставляет, а файл проекта с прежним путем называет. .gitignore Spec Kit лежит файлом, не ссылкой."""
@@ -748,8 +702,6 @@ class Smoke:
 
     def violations(self) -> None:
         self.failure_texts()
-        self.upgrade_leftover()
-        self.upgrade_branch()
         self.line_endings()
         self.push_line_endings()
         self.unquoted_paths()
@@ -1357,12 +1309,26 @@ class Smoke:
         empty = {"AGENT_HARNESS_CACHE": str(self.work / "download-cache")}
         self.expect(msg("smoke_release_download"), [sys.executable, str(self.repo / LOADER), "install"], env=empty)
         self.check(msg("smoke_release_cached"), (self.work / "download-cache" / f"{lock['kit']['name']}-{lock['kit']['version']}" / "kit" / "ah.py").is_file())
-        self.expect(msg("smoke_upgrade_no_terminal"), self.harness("upgrade", "--version", version, "--no-pr"))
+        branch = run(["git", "branch", "--show-current"], self.repo).stdout.strip()
+        run(["git", "switch", "-q", "-c", "smoke/own-work"], self.repo)
+        shell = ".harness/hooks/dispatch.py"
+        kept = self.read(shell)
+        self.write(shell, kept + "# правка проекта\n")
+        self.expect(msg("smoke_upgrade_dirty"), self.harness("upgrade", "--version", version), 2,
+                    reason=kit_msg("upgrade_dirty", self.repo, shell))
+        self.write(shell, kept)
+        self.write("README.md", self.read("README.md") + "Незакоммиченная строка.\n")
+        self.write("notes/draft.md", "черновик\n")
+        done = run(self.harness("upgrade", "--version", version), self.repo)
+        self.check(msg("smoke_upgrade_no_terminal"), done.returncode == 0 and not done.stdout.strip() and not done.stderr.strip())
         self.check(msg("smoke_upgraded"), self.read_json(LOCK)["kit"]["version"] == version
-                   and self.read(EDITED).endswith("smoke-kit-line\n"))
-        self.expect(msg("smoke_upgrade_current"), self.installer(newer) + ["upgrade", "--target", str(self.repo),
-                                                                          "--new-archive", str(self.archive_of(newer)), "--no-pr"],
-                    reason=kit_msg("upgrade_current", version, "\0").split("\0")[0])
+                   and self.read(EDITED).endswith("smoke-kit-line\n")
+                   and run(["git", "branch", "--show-current"], self.repo).stdout.strip() == "smoke/own-work"
+                   and run(["git", "rev-parse", "HEAD"], self.repo).stdout == run(["git", "rev-parse", branch], self.repo).stdout
+                   and self.read("README.md").endswith("Незакоммиченная строка.\n") and (self.repo / "notes/draft.md").is_file())
+        again = run(self.installer(newer) + ["upgrade", "--target", str(self.repo), "--new-archive", str(self.archive_of(newer))],
+                    self.repo)
+        self.check(msg("smoke_upgrade_current"), again.returncode == 0 and not again.stdout.strip())
 
     def bare(self) -> None:
         """Голая установка: ah init на пустом репозитории без ответов ставит только ядро, verify - без ошибок."""
