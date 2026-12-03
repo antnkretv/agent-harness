@@ -55,7 +55,6 @@ AREA_MAP = ".harness/project/area-map.json"
 SETTINGS = ".harness/settings.env"
 SETTINGS_DEFAULTS = ".harness/settings.defaults.env"
 SETUP = "setup"
-SETUP_PHASES = ("snapshot", "session")
 OWN_SECTIONS = ("rules", "policies", SETUP)
 SKILLS = ".agents/skills"
 SOURCES = ("literal", "env", "secret")
@@ -266,10 +265,6 @@ APP_FIELDS = ("path", "stack", "check", "entries", "configs", "waivers", "doc", 
 @functools.cache
 def layer_manifest() -> dict:
     return runpy.run_path(str(HERE / "payload" / ".harness" / "lib" / "manifest.py"))
-
-
-def app_roles() -> tuple[str, ...]:
-    return layer_manifest()["APP_ROLES"]
 
 
 @functools.cache

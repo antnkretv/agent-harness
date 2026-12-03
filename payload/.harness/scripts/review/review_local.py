@@ -23,7 +23,7 @@ import sys
 import tempfile
 import time
 from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, methodology, msg
-from process_config import RUNNER_KINDS, dev_kind, joined, phrases
+from process_config import RUNNER_KINDS, dev_kind, phrases
 from authorship import session_agent, sign, signed
 from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, admin_of, DELEGATION, FETCH_TIMEOUT, base_runner, current_base, delegate, fetch, git, install_kit, pushed, say, say_err, snapshot
 
@@ -433,8 +433,8 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
     mark = values["mark"]
     missing = phrase(base, "local-context-missing")
     prompt_path = values["prompt"]
-    allowed = joined(values["tools"]["allow"])
-    disallowed = joined(values["tools"]["deny"])
+    allowed = ",".join(values["tools"]["allow"])
+    disallowed = ",".join(values["tools"]["deny"])
     minutes = values["timeoutMinutes"]
 
     data = os.path.join(work, INPUT_DIR)

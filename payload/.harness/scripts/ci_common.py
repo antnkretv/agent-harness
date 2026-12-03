@@ -37,7 +37,7 @@ from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E
 from executables import bash, executable  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
-from manifest import get, get_list, get_map, get_record, get_records, harness_file, methodology, module_paths, policy, root, rules, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
+from manifest import get, get_list, get_record, get_records, harness_file, methodology, module_paths, policy, root, rules, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
 
 ROOT = root()
 UNCHECKED = 3

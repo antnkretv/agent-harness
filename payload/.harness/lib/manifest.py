@@ -121,13 +121,6 @@ def get_record(path: str, default, file: str = MANIFEST):
     return value if isinstance(value, dict) else default
 
 
-def get_map(path: str, default, file: str = MANIFEST):
-    value = get_record(path, None, file)
-    if value is not None and all(isinstance(item, dict) for item in value.values()):
-        return value
-    return default
-
-
 def get_records(path: str, default, file: str = MANIFEST):
     value = _walk(path, file)
     if isinstance(value, list) and all(isinstance(i, dict) for i in value):

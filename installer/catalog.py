@@ -32,12 +32,6 @@ def load_catalog() -> dict:
     return load_json(HERE / CATALOG, msg("no_catalog", HERE / CATALOG))
 
 
-@functools.cache
-def reference_link(module: str) -> str:
-    kit = load_json(HERE / "kit.json", msg("no_kit", HERE))
-    return f"{docs_url(kit)}/harness-parameters.md#{module}"
-
-
 def manifest_defaults():
     return payload_module("manifest_defaults", MANIFEST_DEFAULTS)
 

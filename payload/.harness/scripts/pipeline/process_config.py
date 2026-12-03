@@ -64,10 +64,6 @@ def tools(name: str) -> dict[str, list[str]]:
     return {kind: list(dict.fromkeys([*kit.get(kind, []), *own.get(kind, [])])) for kind in ("allow", "deny")}
 
 
-def joined(entries: list[str]) -> str:
-    return ",".join(entries)
-
-
 def runner_for(name: str, kind: str) -> dict:
     if kind not in RUNNER_KINDS:
         raise ValueError(msg("pipeline_runner_kind_unknown", name, repr(kind), ', '.join(RUNNER_KINDS)))
@@ -172,8 +168,8 @@ def agent_session(name: str, values: Mapping[str, str]) -> tuple[dict, str]:
         "kind": chosen["kind"],
         "model": chosen["model"],
         "effort": chosen["effort"],
-        "allowed_tools": joined(chosen["tools"]["allow"]),
-        "disallowed_tools": joined(chosen["tools"]["deny"]),
+        "allowed_tools": ",".join(chosen["tools"]["allow"]),
+        "disallowed_tools": ",".join(chosen["tools"]["deny"]),
     }
     text = agent_text(entry, chosen)
     return fields, fill(text, {**agent_values(entry), **values}, os.environ)

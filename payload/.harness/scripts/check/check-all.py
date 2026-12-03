@@ -173,7 +173,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
         gates.append(Gate(CHANGE_GATES[2], [python, scripts + "check-pr-size.py", "--base", base]))
     gates += [Gate(rule, record["command"]) for rule, record in rules_by_id().items() if record.get("command")]
 
-    apps = [app for app in get_records("apps", [], file="project/manifest.json")
+    apps = [app for app in get_records("apps", [])
             if (every or app.get("id") in code_raised) and app.get("check")]
     stacks = {app.get("stack") for app in apps}
     if "node" in stacks:

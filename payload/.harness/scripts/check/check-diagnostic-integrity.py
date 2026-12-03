@@ -25,7 +25,7 @@ AUTHORED = "HarnessAuthoredCompileFiles"
 
 
 def source_groups(sources: list[str]) -> dict[str, list[str]]:
-    roots = sorted((app_prefix(str(app["path"])) for app in get_records("apps", [], file="project/manifest.json")
+    roots = sorted((app_prefix(str(app["path"])) for app in get_records("apps", [])
                     if app.get("stack") == "node"), key=len, reverse=True)
     groups: dict[str, list[str]] = {}
     for path in sources:
@@ -47,7 +47,7 @@ def project_part(entry: dict, text: str, installing: bool) -> str:
 
 @functools.cache
 def app_configs() -> frozenset[str]:
-    return frozenset(path for app in get_records("apps", [], file="project/manifest.json")
+    return frozenset(path for app in get_records("apps", [])
                      for path in (app.get("configs") if isinstance(app.get("configs"), list) else []) if isinstance(path, str))
 
 

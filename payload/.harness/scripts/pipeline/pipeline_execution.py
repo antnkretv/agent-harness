@@ -19,7 +19,7 @@ from ci_common import ROOT, bash, agent_run_command, change_env, forge, tracker,
 from task_workspace import Workspace
 from manifest import methodology
 import pipeline_engine as engine
-from pipeline_facts import facts as declared_facts, journaled as facts
+import pipeline_facts
 from pipeline_state import Blocked, SourceTree, Journal, digest, file_hash
 from pipeline_readiness import CHECK_RUNS, Readiness
 
@@ -32,8 +32,6 @@ class Pipeline:
         self.args = args
         self.composition = methodology('pipelines').get(args.pipeline)
         self.processes = process_config.processes()
-        if not self.composition:
-            raise Blocked(msg('runtime_unknown_or_empty_pipeline') + args.pipeline)
         self.steps = engine.stages(args.pipeline)
         if args.command in ('audit', 'check-ready', 'ready') and not self.judged_steps():
             raise Blocked(msg('runtime_stage_needs_an_external_executor') + args.pipeline)
@@ -44,11 +42,7 @@ class Pipeline:
             if not stops:
                 raise Blocked(msg('runtime_explicit_stop_required') + args.pipeline)
             args.until = stops[-1]
-        targets = {entry['id'] for entry in self.steps}
-        for entry in self.steps:
-            targets.update((step['id'] for step in self.processes.get(entry['process'], {}).get('steps', [])))
-            targets.update((entry['id'] + '/' + step['id'] for step in self.processes.get(entry['process'], {}).get('steps', [])))
-        if args.until not in targets:
+        if args.until not in engine.stop_ids(self.steps):
             raise Blocked(msg('runtime_missing_process_definition') + args.until)
         self.task = Path(args.task).read_text(encoding='utf-8').strip() if args.task else self.task_context()
         if not self.task:
@@ -69,7 +63,7 @@ class Pipeline:
 
     def judged_steps(self, steps: list | None = None) -> list[tuple[dict, dict]]:
         return [(stage, step) for stage, step in engine.pairs(self.steps if steps is None else steps)
-                if any(fact.verdict for fact in declared_facts(step))]
+                if any(fact.verdict for fact in pipeline_facts.facts(step))]
 
     def supported_audit_processes(self, composition: list | None=None, processes: dict | None=None) -> tuple[str, ...]:
         processes = self.processes if processes is None else processes
@@ -168,14 +162,14 @@ class Pipeline:
 
     def external(self, step: dict) -> dict:
         found = {}
-        for fact in facts(step):
+        for fact in pipeline_facts.journaled(step):
             if fact.observe:
                 found.update(fact.observe(self))
         return found
 
     def evidence(self, step: dict) -> dict:
         found = {}
-        for fact in facts(step):
+        for fact in pipeline_facts.journaled(step):
             if fact.evidence:
                 found.update(fact.evidence(self))
         return found
@@ -223,8 +217,8 @@ class Pipeline:
         path = self.work / (key.replace('/', '-') + ('.audit' if audit else '.agent'))
         prompt_file, log = (str(path) + '.prompt.md', str(path) + '.jsonl')
         Path(prompt_file).write_text(text, encoding='utf-8')
-        allowed = process_config.joined(selected['tools']['allow'])
-        disallowed = process_config.joined(selected['tools']['deny'])
+        allowed = ','.join(selected['tools']['allow'])
+        disallowed = ','.join(selected['tools']['deny'])
         argv = agent_run_command(kind, 'review' if audit else 'agent', selected['model'], selected.get('effort', ''), prompt_file, log, workdir=self.runtime.path, allowed=allowed, disallowed=disallowed, minutes=self.args.timeout_minutes,
                                 detached=getattr(self.args, "unallocated", True), purpose='process-audit' if audit else '')
         Path(log).unlink(missing_ok=True)
@@ -286,7 +280,7 @@ class Pipeline:
             raise Blocked(msg('runtime_stage_needs_an_external_executor') + key)
         record = self.records.get(key, {})
         snapshot = self.snapshot()
-        known = facts(step)
+        known = pipeline_facts.journaled(step)
         acts = any(fact.act for fact in known)
         historical = any(fact.history for fact in known) or step.get('scope') == 'round'
         if historical and self.valid(record, record.get('snapshot', {})) and all((record.get('snapshot', {}).get(field) == snapshot[field] for field in ('task', 'policy', 'composition'))):
@@ -370,7 +364,7 @@ class Pipeline:
             outcome = self.run_step(definition, step, key)
             if outcome != 'success':
                 return outcome, False
-            if any(fact.finish for fact in facts(step)):
+            if any(fact.finish for fact in pipeline_facts.journaled(step)):
                 Workspace(self.runtime.path).finish(self.change().number)
             if self.args.until in (key, step['id']):
                 print(msg('pipeline_run_verified', key))
@@ -378,7 +372,7 @@ class Pipeline:
         return 'success', False
 
     def verdict(self, definition: dict, request: bool = False) -> str | None:
-        judges = [fact.verdict for step in definition.get('steps', []) for fact in declared_facts(step) if fact.verdict]
+        judges = [fact.verdict for step in definition.get('steps', []) for fact in pipeline_facts.facts(step) if fact.verdict]
         return judges[0](self, request) if judges else None
 
     def settled(self) -> int:
@@ -394,7 +388,7 @@ class Pipeline:
             raise Blocked(msg('runtime_merged_head_differs_from_the_previously_verified_ready_head'))
         steps = self.processes[stage['process']]['steps']
         merged = next(position for position, item in enumerate(steps)
-                      if any(fact.monotonic for fact in declared_facts(item)))
+                      if any(fact.monotonic for fact in pipeline_facts.facts(item)))
         before = tuple(item['id'] for item in steps[:merged])
         for entry in self.steps[index:]:
             skipped = before if entry is stage else ()

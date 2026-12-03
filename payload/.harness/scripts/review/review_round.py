@@ -407,8 +407,8 @@ def converse(name: str, found: dict, tree: str, data: str, work: str, log: str) 
         handle.write(found["prompt"])
     command = agent_run_command(found["kind"], "review", found["model"], found.get("effort", ""), prompt, log,
                                 workdir=tree, add_dirs=(ROOT, data),
-                                allowed=pipeline.joined(found["tools"]["allow"]),
-                                disallowed=pipeline.joined(found["tools"]["deny"]),
+                                allowed=",".join(found["tools"]["allow"]),
+                                disallowed=",".join(found["tools"]["deny"]),
                                 minutes=SESSION_MINUTES, inputs=data)
     say(msg("round_session_start", name, found["kind"], found["model"], found.get("effort") or "-"))
     return subprocess.run(command, check=False).returncode

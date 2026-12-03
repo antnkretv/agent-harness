@@ -191,23 +191,15 @@ def background(transcript: str) -> bool:
 
 
 def pipeline_of(entry: dict) -> str:
-    return entry.get("pipeline") or engine.skills()[engine.default_skill()]["pipeline"]
+    return entry.get("pipeline") or next(iter(engine.skills().values()))["pipeline"]
 
 
 def state_pipeline(state: dict) -> str:
     return pipeline_of(state.get("entry", {}))
 
 
-def spec_of(state: dict) -> dict:
-    return engine.entry_of(state_pipeline(state))
-
-
 def releasing(state: dict) -> bool:
-    return spec_of(state).get("workspace") == "main"
-
-
-def pipeline_skill(pipeline: str) -> str:
-    return engine.skill_of(pipeline)
+    return engine.entry_of(state_pipeline(state)).get("workspace") == "main"
 
 
 def next_command(state: dict, pipeline: str = "") -> str:
@@ -247,10 +239,6 @@ def starts(command) -> bool:
 
 def session_values(state: dict) -> dict:
     return {"SessionId": state["session"], "GateCommand": next_command(state)}
-
-
-def step_values(state: dict, key: str, head: str = "", **extra) -> dict:
-    return {**session_values(state), "StepKey": key, "Head": head[:9], **extra}
 
 
 def terms(state: dict) -> str:
@@ -296,7 +284,7 @@ def spoken(root: Path, prompt: str) -> dict | None:
 def entry_module(pipeline: str) -> None:
     module = engine.entry_of(pipeline).get("module")
     if module and module not in module_paths():
-        raise RuntimeError(msg("gate_entry_module", pipeline_skill(pipeline), module))
+        raise RuntimeError(msg("gate_entry_module", engine.skill_of(pipeline), module))
 
 
 def enter(root: Path, state: dict) -> dict:
@@ -318,7 +306,7 @@ def enter(root: Path, state: dict) -> dict:
         entry_module(pipeline_of(heard))
         if known and pipeline_of(known) != pipeline_of(heard):
             leave = next_command(state, pipeline_of(known)) + " --leave"
-            raise RuntimeError(msg("gate_entry_pipeline", pipeline_skill(pipeline_of(heard)), leave))
+            raise RuntimeError(msg("gate_entry_pipeline", engine.skill_of(pipeline_of(heard)), leave))
         entry = {**known, **heard}
         pin(root, state, heard=heard)
         if entry != known:
@@ -467,7 +455,8 @@ class Session:
         return self.state["acks"].get(engine.key(stage, step), {})
 
     def values(self, step: dict, **extra) -> dict:
-        return step_values(self.state, step["id"], self.head, StepDoc=step.get("doc", ""), WorkTree=self.path, **extra)
+        return {**session_values(self.state), "StepKey": step["id"], "Head": self.head[:9], "StepDoc": step.get("doc", ""),
+                "WorkTree": self.path, **extra}
 
     def final(self, kind: str, outcome: str, **fields) -> Step:
         return final(kind, self.state, self.pull, self.current, outcome, **fields)
@@ -863,7 +852,7 @@ def after_close(root: Path, session: str, starting: bool, paths: list[Path]) -> 
 
 def inherited(state: dict) -> str:
     entry = {flag: value for flag, value in state.get("entry", {}).items() if flag not in state.get("defaulted", [])}
-    skill = pipeline_skill(pipeline_of(entry))
+    skill = engine.skill_of(pipeline_of(entry))
     flags = [f"--{flag} {str(entry[flag]).removeprefix('origin/') if flag == 'base' else entry[flag]}"
              for flag in engine.skills()[skill]["flags"] if flag in entry]
     return " ".join([("$" if agent_kind(state.get("agent", "")) == "codex" else "/") + skill, *flags])

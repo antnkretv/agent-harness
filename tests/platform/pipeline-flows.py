@@ -438,7 +438,9 @@ class Bench:
         return code
 
     def entry(self, release: bool = False, **flags: str) -> str:
-        skill = self.engine.pipeline_skill("release" if release else "change")
+        from pipeline_engine import skill_of
+
+        skill = skill_of("release" if release else "change")
         return " ".join(["/" + skill, *(f"--{key} {value}" for key, value in flags.items()), "задача"])
 
     # ---------------------------------------------------------------- задача

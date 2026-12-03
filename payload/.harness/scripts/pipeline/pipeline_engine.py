@@ -16,10 +16,6 @@ def skills() -> dict[str, dict]:
     return {name: entry for name, entry in entries().items() if "flags" in entry}
 
 
-def default_skill() -> str:
-    return next(iter(skills()))
-
-
 def skill_of(pipeline: str) -> str:
     return next((name for name, entry in skills().items() if entry["pipeline"] == pipeline), "")
 
@@ -61,6 +57,14 @@ def stages(pipeline: str) -> list[dict]:
     if not names:
         raise Blocked(msg("runtime_unknown_or_empty_pipeline") + pipeline)
     return stage_list(names, processes())
+
+
+def stop_ids(found: list[dict]) -> set[str]:
+    ids = {stage["id"] for stage in found}
+    for stage in found:
+        for step in stage["definition"]["steps"]:
+            ids.update((step["id"], f"{stage['id']}/{step['id']}"))
+    return ids
 
 
 def key(stage: dict, step: dict) -> str:
