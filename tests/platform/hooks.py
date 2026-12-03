@@ -250,6 +250,30 @@ def check_release_merge() -> None:
         pipeline_next.head_checks, pipeline_next.ci_checked, forge.change_link, forge.change_ref = saved
 
 
+def check_outside_pipeline() -> None:
+    """Вне конвейера хуки агента молчат: способ мержа, закрытие PR в обход forge.py и запреты методологии проверяются
+    только в сессии конвейера. Чтение .harness/settings.env закрыто везде."""
+    calls = [("agent-deny", {"tool_name": "Bash", "tool_input": {"command": "git add -A"}}),
+             ("agent-deny", {"tool_name": "Bash", "tool_input": {"command": "gh pr merge 1 --rebase"}}),
+             ("agent-gate", {"tool_name": "Bash", "tool_input": {"command": "gh pr close 1"}})]
+    for agent in ("claude", "codex", "cursor"):
+        key = "conversation_id" if agent == "cursor" else "session_id"
+        for hook, payload in calls:
+            args = (hook, agent) if hook == "agent-deny" else (hook, agent, "tool")
+            given = json.dumps({key: "probe-outside", **payload})
+            code, stdout, stderr = run_python(DISPATCH, given, *args, drop=AGENT_RUN)
+            if code or '"deny"' in stdout or stderr:
+                fail(f"{agent}: {hook} must stay silent outside the pipeline: {payload}: {code} {stdout!r} {stderr!r}")
+            environment = probe_env(PYTHONIOENCODING="utf-8", HARNESS_AGENT_RUN="1")
+            done = run([sys.executable, str(ROOT / DISPATCH), *args], cwd=ROOT, env=environment, input=given)
+            if not (done.returncode == 2 or '"deny"' in done.stdout):
+                fail(f"{agent}: {hook} must refuse in the pipeline: {payload}: {done.returncode} {done.stdout!r}")
+        secret = {key: "probe-outside", "tool_name": "Bash", "tool_input": {"command": "cat .harness/settings.env"}}
+        code, stdout, _ = run_python(DISPATCH, json.dumps(secret), "agent-deny", agent, drop=AGENT_RUN)
+        if not (code == 2 or '"deny"' in stdout):
+            fail(f"{agent}: reading settings.env must be refused outside the pipeline: {code} {stdout!r}")
+
+
 def check_merge_gate() -> None:
     """Способ мержа по направлению: отказ на неверный способ у инструмента площадки и gh pr merge в каждом направлении."""
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
@@ -1075,6 +1099,7 @@ def main() -> int:
         check_findings_gate()
         check_close_gate()
         check_merge_gate()
+        check_outside_pipeline()
         check_release_merge()
         check_marker_gate()
         check_kit_branch()
