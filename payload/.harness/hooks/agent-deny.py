@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -13,25 +14,50 @@ import agent_hook
 from platform_messages import msg
 
 
+sys.path[:0] = [str(KIT / "scripts")]
+import script_paths  # noqa: E402,F401
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
+PREFIXES = {"if", "then", "else", "elif", "do", "while", "until", "{", "!", "time", "nohup", "exec"}
+
+
 def declared() -> list[str]:
-    sys.path[:0] = [str(KIT / "scripts")]
-    import script_paths  # noqa: F401
     from manifest import get_records
     from permission_policy import declared_denies
     return declared_denies(get_records("policies.permissions.deny", [], file="methodology.json"))
 
 
+def unheredoc(script: str) -> str:
+    kept, end = [], None
+    for row in script.splitlines():
+        if end is not None:
+            if row.strip() == end:
+                end = None
+            continue
+        kept.append(row)
+        found = HEREDOC.search(row)
+        end = found.group(2) if found else None
+    return "\n".join(kept)
+
+
+def segments(command: str) -> list[str]:
+    from session_log import SHELL_WRAPPERS, shell_command, shell_segments
+    script, _ = shell_command(command, False)
+    found = []
+    for words in shell_segments(unheredoc(script)):
+        while words and words[0] in PREFIXES:
+            words = words[1:]
+        if len(words) == 3 and Path(words[0]).name.lower() in SHELL_WRAPPERS and words[1] in ("-c", "-lc"):
+            found += segments(words[2])
+        elif words:
+            found.append(" ".join(words))
+    return found
+
+
 def commands(inputs: dict) -> list:
-    sys.path[:0] = [str(KIT / "scripts")]
-    import script_paths  # noqa: F401
-    from session_log import shell_command, shell_segments
-    script, _ = shell_command(inputs["command"], False)
-    return [inputs, *({**inputs, "command": " ".join(words)} for words in shell_segments(script))]
+    return [inputs, *({**inputs, "command": line} for line in segments(inputs["command"]))]
 
 
 def merge_refusal(payload: dict, name: str, inputs: dict) -> str:
-    sys.path[:0] = [str(KIT / "scripts")]
-    import script_paths  # noqa: F401
     import merge_policy
     return merge_policy.refusal(name, inputs, Path(str(payload.get("cwd") or ROOT)), name in agent_hook.SHELLS)
 
