@@ -9,7 +9,6 @@ import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime
 from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,16 +22,6 @@ from rest import emit  # noqa: E402
 LOG_LINES = 400
 CLOSE_NOTE = "comment/close-note"
 MENTION = re.compile(r"@(?:claude|codex|cursor)\b")
-
-
-def observed_head(sha: str, created: str, before: int) -> str:
-    if not isinstance(sha, str) or re.fullmatch(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?", sha) is None:
-        return ""
-    try:
-        stamp = datetime.fromisoformat(created.replace("Z", "+00:00"))
-        return sha.lower() if stamp.tzinfo is not None and stamp.timestamp() < before else ""
-    except (AttributeError, ValueError, OverflowError, OSError):
-        return ""
 
 
 class ForgeError(RuntimeError):
@@ -355,9 +344,6 @@ class Forge:
 
     def change(self, number: int) -> Change | None:
         self._refuse()
-
-    def historical_heads(self, pull: Change, before: int) -> list[str]:
-        return []
 
     def change_files(self, number: int) -> list[str] | None:
         self._refuse()

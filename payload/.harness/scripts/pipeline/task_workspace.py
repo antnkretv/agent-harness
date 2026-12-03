@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from contextlib import contextmanager, suppress
-from datetime import datetime
 from functools import lru_cache
 import json
 import os
@@ -849,53 +848,19 @@ def inherited_commits(root: Path, base: str, branches: set[str]) -> set[str]:
     return set(git(root, "log", "--no-merges", "--format=%H", *sorted(heads), "--not", base).splitlines()) if heads else set()
 
 
-def first_change(root: Path, base: str, pick: tuple[str, ...], *paths: str) -> int:
-    stamps = git(root, "log", "--first-parent", "-m", *pick, "--format=%ct", base, "--", *paths).splitlines()
-    return min(map(int, stamps), default=0)
-
-
 def check_ci(root: Path, base: str, branch: str) -> None:
     if not branch or branch.startswith("release/") or not hooked():
         return
     entries = commits(root, base + "..HEAD")
-    cutoff, agent, legacy = 0, set(), ""
+    installed, agent = False, set()
     convention = canonical(branch)
     if convention:
-        introduced = first_change(root, base, ("--diff-filter=A",), LOCK, MOVED_LOCK)
-        adopted = first_change(root, base, ("-S", '"branchConvention"'), ".harness/project/manifest.json")
-        cutoff = introduced and max(introduced, adopted)
+        installed = bool(git(root, "log", "-1", "--format=%H", base, "--", LOCK, MOVED_LOCK))
         people = dict(line.split("\0", 1) for line in git(root, "log", "--no-merges", "--format=%H%x00%ae%x00%ce",
                                                           base + "..HEAD").splitlines() if "\0" in line)
         agent = {sha for sha, _, body, _ in entries if agent_commit(body, tuple(people.get(sha, "").split("\0")))}
-    if cutoff and any(not marks and sha in agent for sha, _, _, marks in entries):
-        number = os.environ.get("PR_NUMBER")
-        if not number:
-            prefix = get("project.gitConfigPrefix", "")
-            bindings = git(root, "config", "--get-all", f"branch.{branch}.{prefix}-pr", optional=True).splitlines() if prefix else []
-            common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
-            if (common / "harness" / "tasks").is_dir():
-                workspace = Workspace(root)
-                if workspace.paths(branch)[0].is_file():
-                    change = workspace.read(branch).get("change")
-                    if change:
-                        bindings.append(str(change))
-            number = bindings[0] if bindings and len(set(bindings)) == 1 else None
-        pull = forge.change(int(number)) if number and number.isdecimal() and int(number) > 0 else None
-        if (pull and pull.state == "open" and not pull.cross_repo and pull.created
-                and pull.head == branch and "origin/" + pull.base == base):
-            created = datetime.fromisoformat(pull.created.replace("Z", "+00:00"))
-            if created.tzinfo is not None and created.timestamp() < cutoff:
-                legacy = pull.head_sha
     foreign = {marks[0] for _, _, _, marks in entries if len(marks) == 1 and marks[0] != branch}
     inherited = inherited_commits(root, base, foreign) if foreign else set()
-    legacy_commits = set()
-    if legacy and any(not marks for _, _, _, marks in entries):
-        heads = forge.historical_heads(pull, cutoff)
-        if heads:
-            legacy_commits = set(git(root, "log", "--ignore-missing", "--no-merges", "--format=%H", *heads,
-                                     "--not", base, optional=True).splitlines())
-            legacy_commits.intersection_update(git(root, "log", "--no-merges", "--format=%H", legacy,
-                                                   "--not", base, optional=True).splitlines())
     for sha, _, body, marks in entries:
         if not marks and convention:
             number = forge.change_in_message(body)
@@ -906,7 +871,5 @@ def check_ci(root: Path, base: str, branch: str) -> None:
         if branch not in marks and sha in inherited:
             continue
         authored = sha in agent
-        if legacy and not marks and sha in legacy_commits:
-            continue
-        if (marks or cutoff and authored) and marks != [branch]:
+        if (marks or installed and authored) and marks != [branch]:
             raise Blocked(msg("workspace_ci_invalid", branch))
