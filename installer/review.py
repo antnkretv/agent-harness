@@ -116,7 +116,9 @@ def overlay(kit: Path, target: Path, config: dict) -> None:
         shutil.rmtree(intended)
     shutil.copytree(kit / "payload/.harness", target / KIT_LINK)
     shutil.copytree(kit / "payload/.harness/project", intended / "project")
-    shutil.copyfile(kit / "modules.json", target / kit_path(INSTALLED_CATALOG))
+    catalog = target / kit_path(INSTALLED_CATALOG)
+    catalog.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(kit / "modules.json", catalog)
     (target / PROJECT).write_text(json_text(config), encoding="utf-8", newline="\n")
 
 

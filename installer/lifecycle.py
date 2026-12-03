@@ -75,7 +75,8 @@ def upgraded(root: Path, installed: dict, archive: Path) -> int:
     _, shipped, tree = archive_build(archive)
     if tree == installed.get("tree"):
         return 0
-    run("ah.py install", [sys.executable, str(root / LOADER), "install"], root)
+    if not read_lock(root)["files"]:
+        run("ah.py install", [sys.executable, str(root / LOADER), "install"], root)
     busy = touched(root, shipped)
     if busy:
         raise Refusal(msg("upgrade_dirty", root, ", ".join(busy)))

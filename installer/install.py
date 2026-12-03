@@ -39,7 +39,7 @@ from .resources import (
     say,
     visible_path,
 )
-from .lock_install import archive_build, placed_layer, record_path, recorded
+from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
 from .verify import run_gate
 
@@ -150,7 +150,7 @@ def kit_mentioned(root: Path, target) -> list[str]:
     found = git(root, "grep", "-lzIE", r"\.(harness|githooks)", check=False)
     for path in filter(None, found.split("\0")):
         place = root / path
-        if path == LOCK or not place.is_file() or place.is_symlink() or place.stat().st_size > 1 << 20:
+        if path in (LOCK, MOVED_LOCK) or not place.is_file() or place.is_symlink() or place.stat().st_size > 1 << 20:
             continue
         try:
             text = place.read_bytes().decode("utf-8")
@@ -239,13 +239,14 @@ def apply(args: argparse.Namespace) -> int:
     installer = Installer(root, True, placed, shipped)
     installer.shell(planned, lock)
     if not args.dry_run:
+        layer_checked(root, planned)
         installer = Installer(root, False, placed, shipped)
         installer.shell(planned, lock)
         outside = {item.path for item in planned if item.place != "shell"}
         untracked = sorted(path for path in index_modes(root) if path in outside)
         if untracked:
             git(root, "rm", "-q", "--cached", "--", *untracked)
-        moved = placed_layer(root, planned, kit, tree)
+        moved = placed_layer(root, planned, kit, tree, quiet)
         installer.report += moved.report + [(path, msg("state_updated")) for path in [*relocated, *noted]]
         if (root / MOVED_LOCK).is_file():
             installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, target)]

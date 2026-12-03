@@ -269,7 +269,7 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
     build = built(items, kit)
     tracked = {item.path for item in every if item.place != "lock"}
     keep = {link_of(item.path) for item in items} | {item.path for item in items if link_of(item.path)} | tracked
-    for path in retired(root, previous.get("files", {}), tracked) + retired(root, previous.get("links", {}), keep):
+    for path in retired(root, previous.get("files", {}), keep) + retired(root, previous.get("links", {}), keep):
         installer.report.append((path, msg("state_retired")))
     links = []
     for link in sorted({link_of(item.path) for item in items} - {""}):
@@ -303,16 +303,20 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
     return installer
 
 
-def placed_layer(root: Path, every: list, kit: dict, tree: str) -> Installer:
+def layer_checked(root: Path, every: list) -> None:
     layer = "\n".join(item.path for item in every if item.place == "lock")
     planned = subprocess.run([sys.executable, "-B", str(kit_root() / "payload" / AGENT_RULES), "--root", str(root), "--dry-run", "--layer"],
                              cwd=root, input=layer, capture_output=True, text=True, encoding="utf-8")
     if planned.returncode:
         raise Refusal(planned.stderr.strip())
+
+
+def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False) -> Installer:
     with serialized(root):
         installer = place_files(root, every, kit, tree)
         moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8")
-        print(moved.stdout, end="")
+        if not quiet:
+            print(moved.stdout, end="")
         if moved.returncode:
             raise Refusal(moved.stderr.strip())
         agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8")
@@ -326,6 +330,7 @@ def install(args: argparse.Namespace) -> int:
     lock, kit = installed_kit(root)
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     every = plan(kit_root(), kit, load_catalog(), project, root, lock)
+    layer_checked(root, every)
     installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""))
     hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
     if "githooks" in enabled(project) and hooks != GITHOOKS:
