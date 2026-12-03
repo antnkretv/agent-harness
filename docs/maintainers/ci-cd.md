@@ -215,14 +215,11 @@ npm скрипт сначала ставит Node: версию `.node-version` 
 
 Серверы MCP стендов модуля `stands/mcp-stand` установщик пишет агентам разработки: `.mcp.json` у
 Claude Code, `.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Агент разработки входит через
-OAuth экземпляра ([mcp-stand](../../payload/.harness/mcp-stand/README.md)). Сессия CI получает сервер
-стенда файлом `--mcp-config` с токеном из переменной CI, которую называет поле `token` записи
-стенда.
+OAuth экземпляра ([mcp-stand](../../payload/.harness/mcp-stand/README.md)).
 
-У GitHub секреты, которые называют настройки манифеста (`{"secret": ИМЯ}`, `{"env": ИМЯ}`, поля
-`fields.secrets` записей), шаг GitHub Actions получает слотами: `./.harness/hooks/python.cmd .harness/kit/lib/manifest.py
---secret-slots <путь>[:<имя записи>]... [--slots N]` печатает `secret-<n>=ИМЯ` и `var-<n>=ИМЯ`, шаг
-берет пары `SECRET_NAME_<n>`/`SECRET_VALUE_<n>` из `secrets[...]` и `VAR_NAME_<n>`/`VAR_VALUE_<n>` из
+У GitHub секреты, которые называют настройки манифеста (`{"secret": ИМЯ}`, `{"env": ИМЯ}`), шаг GitHub
+Actions получает слотами: `./.harness/hooks/python.cmd .harness/kit/lib/manifest.py --secret-slots <путь>...
+[--slots N]` печатает `secret-<n>=ИМЯ` и `var-<n>=ИМЯ`, шаг берет пары `SECRET_NAME_<n>`/`SECRET_VALUE_<n>` из `secrets[...]` и `VAR_NAME_<n>`/`VAR_VALUE_<n>` из
 `vars[...]`. Если переменной с именем ссылки нет, значение ссылки настройки читается из пары слота.
 Слоты используют проход требований, агент задач и [задание закрытия задач](#закрытие-задач) - для `tracker`. Секреты разбора алертов
 (`alert-triage.auth` и `alert-triage.notifyToken`) установщик пишет в `alert-triage.yml` по имени.

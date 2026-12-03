@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MCP-сервер чтения одного стенда.
 
-    python3 server.py --config stand.json                     # streamable HTTP: OAuth владельца и токены CI
+    python3 server.py --config stand.json                     # streamable HTTP: OAuth владельца и статические токены
     python3 server.py --config stand.json --transport stdio   # агент на машине экземпляра
 """
 

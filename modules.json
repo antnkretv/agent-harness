@@ -461,12 +461,12 @@
       "extensions": {
         "mcp-stand": {
           "title": "mcp-stand",
-          "about": "сервер MCP только для чтения: экземпляр на стенд, вход OAuth владельца или токен CI",
+          "about": "сервер MCP только для чтения: экземпляр на стенд, вход OAuth владельца",
           "settings": {
             "list": {
-              "shape": "records", "fields": {"required": ["name", "url"], "optional": ["token"], "secrets": ["token"]}, "kind": "decision", "default": [],
+              "shape": "records", "fields": {"required": ["name", "url"]}, "kind": "decision", "default": [],
               "title": "Стенды",
-              "rule": "записи с полями: name - имя сервера MCP у агентов, url - адрес <public_url>/mcp экземпляра, token - необязательное имя секрета CI с токеном агентов в CI; например {\"name\": \"app-production\", \"url\": \"https://stand.example.com/mcp\"}; пусто - серверов стендов нет"
+              "rule": "записи с полями: name - имя сервера MCP у агентов, url - адрес <public_url>/mcp экземпляра; например {\"name\": \"app-production\", \"url\": \"https://stand.example.com/mcp\"}; пусто - серверов стендов нет"
             }
           }
         }

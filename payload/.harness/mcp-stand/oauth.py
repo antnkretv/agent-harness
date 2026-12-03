@@ -204,7 +204,7 @@ class OwnerOAuth:
     async def load_access_token(self, token):
         digest = self.key(token)
         if any(hmac.compare_digest(digest, known) for known in self.digests):
-            return AccessToken(token=token, client_id="static", scopes=[SCOPE], resource=self.resource, subject="ci")
+            return AccessToken(token=token, client_id="static", scopes=[SCOPE], resource=self.resource, subject="static")
         return self.load("access", token, AccessToken)
 
     async def revoke_token(self, token):

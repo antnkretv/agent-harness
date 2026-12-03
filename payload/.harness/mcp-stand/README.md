@@ -29,8 +29,8 @@ pod и логи Kubernetes читаются только из пространс
 
 | Файл | Что это |
 | --- | --- |
-| [server.py](server.py) | Сервер MCP: streamable HTTP с OAuth и токенами CI или stdio |
-| [oauth.py](oauth.py) | Регистрация клиента, согласие паролем владельца, статические токены CI |
+| [server.py](server.py) | Сервер MCP: streamable HTTP с OAuth и статическими токенами или stdio |
+| [oauth.py](oauth.py) | Регистрация клиента, согласие паролем владельца, статические токены |
 | [dispatcher.py](dispatcher.py) | Диспетчер чтения: запрос JSON на stdin, ответ JSON на stdout |
 | [policy.py](policy.py) | Схема конфигурации и пути чтения телеметрии |
 | [entry.sh](entry.sh) | Принудительная команда ключа SSH на хосте стенда |
@@ -70,7 +70,7 @@ pod и логи Kubernetes читаются только из пространс
 | `allowed_hosts`, `allowed_origins` | Допустимые заголовки `Host` и `Origin`; без поля - хост `public_url` и `listen.host:listen.port`, `public_url` |
 | `oauth.password_salt`, `oauth.password_hash` | Для HTTP: соль и PBKDF2-SHA256 пароля владельца в hex |
 | `oauth.redirect_schemes` | Схемы адресов возврата OAuth помимо `https` и loopback `http`: `["cursor"]` |
-| `static_tokens_env` | Переменная со списком sha256 токенов CI в hex через запятую |
+| `static_tokens_env` | Переменная со списком sha256 [статических токенов](#статический-токен) в hex через запятую |
 
 Без `host.backups` раздел `backup_status` возвращает ошибку, без `workloads.docker` и
 `workloads.kubernetes` - раздел `workloads`. Без `host.units` в `host_status` нет поля `services`. Без
@@ -182,29 +182,24 @@ Codex - `codex mcp login <имя>`, Cursor - кнопка входа в наст
 }
 ```
 
-## Доступ CI
+## Статический токен
+
+Статический токен входит без OAuth: его берут `stand.py verify` и клиент MCP, который передает заголовок
+`Authorization: Bearer`.
 
 ```bash
 ./.harness/hooks/python.cmd .harness/kit/mcp-stand/stand.py token          # {"token": ..., "sha256": ...}
 ```
 
-1. `sha256` добавь в переменную `static_tokens_env` экземпляра через запятую и перезапусти экземпляр.
-2. `token` положи в секрет CI, например `STAND_APP_PRODUCTION_TOKEN`, и назови этот секрет в поле `token`
-   записи стенда в `.harness/project/manifest.json`.
-3. Агент CI получает сервер файлом `--mcp-config` скрипта `.harness/kit/scripts/agent/agent-run.py`:
-
-```json
-{"mcpServers": {"app-production": {"url": "https://mcp.example.com/mcp", "bearerTokenEnv": "STAND_APP_PRODUCTION_TOKEN"}}}
-```
-
-Токен CI дает scope `stand:read` без срока действия. Отзыв - удали его `sha256` из переменной и
+`sha256` добавь в переменную `static_tokens_env` экземпляра через запятую и перезапусти экземпляр.
+Токен дает scope `stand:read` без срока действия. Отзыв - удали его `sha256` из переменной и
 перезапусти экземпляр.
 
 ## Проверка
 
 ```bash
-STAND_APP_PRODUCTION_TOKEN=<токен> ./.harness/hooks/python.cmd .harness/kit/mcp-stand/stand.py verify https://mcp.example.com \
-  --token-env STAND_APP_PRODUCTION_TOKEN --service prometheus
+STAND_TOKEN=<статический токен> ./.harness/hooks/python.cmd .harness/kit/mcp-stand/stand.py verify https://mcp.example.com \
+  --token-env STAND_TOKEN --service prometheus
 ```
 
 `verify` проверяет `/healthz` с `allow_write: false`, метаданные OAuth, ответ 401 без токена, пять

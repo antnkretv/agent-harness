@@ -449,10 +449,7 @@ def stands_of(s: Session) -> None:
         name = s.ask(Question(f"stand.{number}.name", "text", msg("q_stand_name"), [], None, present), inferred=old.get("name"))
         url = s.ask(Question(f"stand.{number}.url", "text", msg("q_stand_url"), [], None, matching(r"https?://\S+")),
                     inferred=old.get("url"))
-        record = {"name": name, "url": url}
-        if old.get("token") and old.get("name") == name:
-            record["token"] = old["token"]
-        records.append(record)
+        records.append({"name": name, "url": url})
         more = s.ask(Question(f"stand.{number}.more", "yesno", msg("q_stand_more"), [option(YES, msg("option_yes")),
                                                                                       option(NO, msg("option_no"))],
                               NO, one_of([YES, NO])), inferred=(YES if number < len(known) else NO) if known else None)

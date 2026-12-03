@@ -39,8 +39,7 @@ SMOKE_STAND_URL = "https://mcp.example.com/mcp"
 GITLAB_ANSWERS = ("modules.githooks=commit-msg,pre-push", "modules.ci-agent=cursor", "modules.review=on", "modules.issue-agent=on", "modules.release=tag-flow",
                   "modules.runners=gitlab-runner", "modules.runners.extensions.gitlab-runner.review=docker",
                   "modules.stands=mcp-stand",
-                  'modules.stands.extensions.mcp-stand.list=[{"name": "production", "url": "%s", '
-                  '"token": "STAND_PRODUCTION_TOKEN"}]' % SMOKE_STAND_URL)
+                  'modules.stands.extensions.mcp-stand.list=[{"name": "production", "url": "%s"}]' % SMOKE_STAND_URL)
 LSP_CONFIG = ".lsp-mcp.json"
 SIDE_LSP = {"backend": ["csharp"], "frontend": ["typescript"]}
 GITLAB_PIPELINES = ("harness", "events", "review", "agent", "tracker", "release")

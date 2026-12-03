@@ -2,7 +2,7 @@
 """Подготовка и проверка экземпляра mcp-stand.
 
     python3 stand.py check stand.json                         # конфигурация стенда
-    python3 stand.py token                                    # токен CI и его sha256 для static_tokens_env
+    python3 stand.py token                                    # статический токен и его sha256 для static_tokens_env
     python3 stand.py password                                 # пароль владельца и поля oauth конфигурации
     python3 stand.py snapshot --repository . --ref origin/main --out repository.zip
     python3 stand.py verify https://mcp.example.com --token-env STAND_TOKEN [--service prometheus]
