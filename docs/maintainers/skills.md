@@ -21,7 +21,7 @@
 Свое комплект держит отдельно от поставки:
 
 - шаблоны `plan`, `spec` и `tasks` - переопределения в `.specify/templates/overrides/`, Spec Kit ставит их выше поставочных;
-- **Конфигурация установки:** нумерация треков по времени в `.specify/init-options.json`, шаг `clarify` в `.specify/workflows/speckit/workflow.yml` и `feature.json` в git (строка `.specify/.gitignore`).
+- **Конфигурация установки:** нумерация треков по времени в `.specify/init-options.json`, `verdict_input` шагов ревью в `.specify/workflows/speckit/workflow.yml` (шаги и их порядок, в том числе `clarify`, задает поставка), хук `before_clarify` в `.specify/extensions.yml` и `feature.json` в git (строка `.specify/.gitignore`).
 
 | Скилл | Когда опираться |
 | --- | --- |
