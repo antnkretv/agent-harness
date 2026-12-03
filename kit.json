@@ -357,6 +357,16 @@
       "role": "managed",
       "place": "shell"
     },
+    ".harness/harness_kit.py": {
+      "module": "core",
+      "role": "managed",
+      "place": "shell"
+    },
+    ".harness/harness_kit.sh": {
+      "module": "core",
+      "role": "managed",
+      "place": "shell"
+    },
     ".harness/lib/file_lock.py": {
       "module": "core",
       "role": "managed"

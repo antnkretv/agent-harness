@@ -634,12 +634,19 @@ class Smoke:
         self.write_json(PROJECT, project)
         self.write(".harness/scripts/own/check.py", "print('own')\n")
         self.write("tools/own.sh", "python3 .harness/scripts/check/vale-lint.py\n")
+        self.write("tools/own.py", "import sys\nfrom pathlib import Path\n"
+                   "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.harness'))\n"
+                   "import harness_kit\nfrom ci_common import msg\nfrom manifest import root\n"
+                   "print(Path(root()).resolve() == Path(harness_kit.ROOT).resolve(), "
+                   "Path(harness_kit.kit_file('methodology.json')).is_file())\n")
         self.commit("chore: прежние пути комплекта")
         done = run(self.apply(), self.repo)
         prefixes = self.read_json(PROJECT)["docs"]["machineTextPrefixes"]
         self.check(msg("smoke_kit_moved"), done.returncode == 0 and ".harness/kit/prompts/" in prefixes
                    and ".harness/prompts/" not in prefixes and ".harness/scripts/" in prefixes
-                   and "tools/own.sh" in done.stdout)
+                   and "tools/own.sh" in done.stdout and ".harness/scripts/own/check.py" in done.stdout)
+        own = run([sys.executable, "tools/own.py"], self.repo)
+        self.check(msg("smoke_kit_entry"), own.returncode == 0 and own.stdout.split() == ["True", "True"])
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
 
