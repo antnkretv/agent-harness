@@ -152,17 +152,19 @@ def help_arguments(node: ast.Call) -> list[tuple[str, ast.AST]]:
     return found + [(arg, node.args[at]) for arg, at in table.items() if at is not None and at < len(node.args)]
 
 
-def cli_help(value: ast.AST) -> bool:
+def help_nodes(value: ast.AST):
     pending = [value]
     while pending:
         node = pending.pop()
-        if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "msg":
-            continue
-        if isinstance(node, ast.Name) and node.id == "__doc__" or isinstance(node, ast.Constant) \
-                and isinstance(node.value, str) and re.search(r"[^\W\d_]", HELP_FORMAT.sub("", node.value)):
-            return True
-        pending.extend(ast.iter_child_nodes(node))
-    return False
+        if not (isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "msg"):
+            yield node
+            pending.extend(ast.iter_child_nodes(node))
+
+
+def cli_help(value: ast.AST) -> bool:
+    return any(isinstance(node, ast.Name) and node.id == "__doc__" or isinstance(node, ast.Constant)
+               and isinstance(node.value, str) and re.search(r"[^\W\d_]", HELP_FORMAT.sub("", node.value))
+               for node in help_nodes(value))
 
 
 def help_literals(path: str, text: str, tree: ast.AST) -> list[Violation]:
@@ -199,7 +201,7 @@ def python_exempt(tree: ast.AST) -> set[int]:
         if isinstance(node, ast.keyword) and node.arg in PY_DECLARATION_KWARGS:
             inner = [node.value]
         elif isinstance(node, ast.Call) and help_arguments(node):
-            inner = [value for _, value in help_arguments(node)]
+            exempt.update(id(child) for _, value in help_arguments(node) for child in help_nodes(value))
         elif isinstance(node, ast.Call) and getattr(node.func, "attr", "") in PY_REGEX \
                 and getattr(getattr(node.func, "value", None), "id", "") == "re":
             inner = node.args[:1]
