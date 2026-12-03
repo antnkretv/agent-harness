@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Файлы и блоки комплекта harness совпадают с текстом сборки: sha256 из .harness/kit/state/files.json.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-harness-files.py
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -30,7 +25,7 @@ def written(path: str, entry: dict) -> bytes | None:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    argparse.ArgumentParser(description=msg("kit_files_cli")).parse_args()
     files = shell_files()
     if not files:
         print(msg("harness_files_no_lock", f"{KIT_LINK}/{FILES_STATE}"))

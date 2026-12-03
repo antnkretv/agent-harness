@@ -1,29 +1,3 @@
-"""Сессия агента CI одним входом для claude-code, codex и cursor.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-run.py --provider {claude-code,codex,cursor} --mode {review,agent,reply}
-        --model M [--effort E] --prompt-file F --log L [--workdir D] [--add-dir D]...
-        [--review-purpose {review,process-audit}] [--inputs D] [--allowed-tools T] [--disallowed-tools T]
-        [--timeout-minutes N]
-
-review - только чтение: окружение сессии собирается из белого списка, итог - JSON по
-review.schema.json рядом; --review-purpose process-audit требует тело аудита процесса. Прочитанное
-review берет из журнала инструментов сессии: сессия без чтения файла каталога --workdir - отказ,
-кроме --review-purpose process-audit.
---inputs - каталог входов круга (pr.diff, impact.md): с ним прочитанное сверяется с файлами диффа и
-местами impact.md.
-agent - правка, коммит и push: окружение задания CI целиком и forge.git_env().
---disallowed-tools вида Bash(<команда>:*) и Bash(<команда>) codex получает правилами execpolicy,
-cursor - запретами Shell(<команда>) своей конфигурации; все три исполнителя - общим хуком запретов
-.harness/kit/hooks/agent-deny.py, который дописывает отказы в файл AGENT_DENIALS.
-
-Лог --log - родной JSONL исполнителя, последней строкой - итоговая запись
-{"type": "result", "subtype": "success"|"error", "is_error", "result", "comments", "coverage",
-"duration_ms", "usage", "denials", "provider", "model", "effort"}; denials - отказы хука запретов, null, если хук ни разу не вызывался;
-provider, model и effort - параметры запуска, по ним вердикт печатает строку модели. В review поле result - тело вердикта и строка `VERDICT: approve|changes`,
-comments - построчные находки, coverage - журнал, прочитанное, ожидаемое и непрочитанное
-({"journal", "read", "expected", "unread"}). Код возврата 0 только у успешной записи.
-"""
-
 from __future__ import annotations
 from contextlib import nullcontext
 import argparse
@@ -160,11 +134,11 @@ def run(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=msg("runtime_cli"))
     parser.add_argument("--provider", choices=tuple(BINARIES), required=True)
     parser.add_argument("--mode", choices=("review", "agent", "reply"), required=True)
     parser.add_argument("--review-purpose", choices=("review", "process-audit"), default="review")
-    parser.add_argument("--inputs", default="", help="только review: каталог pr.diff и impact.md круга")
+    parser.add_argument("--inputs", default="", help=msg("runtime_cli_inputs"))
     parser.add_argument("--model", required=True)
     parser.add_argument("--effort", default="")
     parser.add_argument("--prompt-file", required=True)
@@ -175,13 +149,13 @@ def main() -> int:
     parser.add_argument("--task-type", default="")
     parser.add_argument("--change", type=int, default=0)
     parser.add_argument("--base", default="")
-    parser.add_argument("--detached", action="store_true", help="без выделения копии задачи: стадии вне run change")
+    parser.add_argument("--detached", action="store_true", help=msg("runtime_cli_detached"))
     parser.add_argument("--read-only-fallback", action="store_true",
-                        help="при отказе выделения копии вести сессию без правок вместо ошибки")
+                        help=msg("runtime_cli_read_only"))
     parser.add_argument("--add-dir", action="append", default=[])
-    parser.add_argument("--allowed-tools", default="", help="только claude-code")
+    parser.add_argument("--allowed-tools", default="", help=msg("runtime_cli_allowed_tools"))
     parser.add_argument("--disallowed-tools", default="",
-                        help="claude-code целиком; codex и cursor - записи Bash(...), cursor еще Edit и Write")
+                        help=msg("runtime_cli_disallowed_tools"))
     parser.add_argument("--timeout-minutes", type=float, default=0)
     args = parser.parse_args()
     if args.mode != "review" and args.review_purpose != "review":

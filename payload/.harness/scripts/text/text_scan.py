@@ -1,11 +1,3 @@
-"""Текст для людей живет в реестре своего корня.
-
-Поверхность - способ, которым текст доходит до читателя. Каждая поверхность -
-функция из таблицы SURFACES: она обходит свои файлы и возвращает нарушения.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-text-registry.py
-"""
-
 from __future__ import annotations
 import argparse
 import ast
@@ -280,5 +272,5 @@ def check(files: dict[str, str], surfaces) -> int:
 
 
 def main(extra: tuple = ()) -> int:
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    argparse.ArgumentParser(description=msg("textreg_cli")).parse_args()
     return check({path: read(path) for path in tracked()}, (*SURFACES.values(), *extra))

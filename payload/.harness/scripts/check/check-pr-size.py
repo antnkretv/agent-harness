@@ -72,8 +72,8 @@ def reason(body: str, label: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Размер PR против policies.size методологии.")
-    parser.add_argument("--base", default=BASE_BRANCH, help="база сравнения диффа")
+    parser = argparse.ArgumentParser(description=msg("size_cli"))
+    parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
     args = parser.parse_args()
 
     branch = os.environ.get("PR_BRANCH", "").strip()

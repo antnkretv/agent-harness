@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Подготовка и проверка экземпляра mcp-stand.
-
-    python3 stand.py check stand.json                         # конфигурация стенда
-    python3 stand.py token                                    # статический токен и его sha256 для static_tokens_env
-    python3 stand.py password                                 # пароль владельца и поля oauth конфигурации
-    python3 stand.py snapshot --repository . --ref origin/main --out repository.zip
-    python3 stand.py verify https://mcp.example.com --token-env STAND_TOKEN [--service prometheus]
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -141,7 +132,7 @@ def steps(opener, origin: str, headers: dict, service: str | None) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=msg("stand_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check").add_argument("config")
     commands.add_parser("token")

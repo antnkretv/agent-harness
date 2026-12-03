@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Ссылка на решение несет область: счетчик номеров сквозной, каталог областной.
-
-Правило - .agents/rules/documentation.md, раздел "Правило нумерации".
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-adr-refs.py                 # все отслеживаемое дерево
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-adr-refs.py --files a.cs b.md
-
-Номер без области указывает на два разных решения, если один номер занят в
-двух областях. Область снимает догадку, а гейт не дает правилу остаться без
-исполнения: разовый обход за полгода набрал бы те же сотни нарушений.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -101,10 +89,10 @@ def inspect(paths: list[str]) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=msg("adr_refs_cli"))
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список файлов")
-    scope.add_argument("--docs", action="store_true", help="только документы Markdown: перенос документации под включенный модуль")
+    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
+    scope.add_argument("--docs", action="store_true", help=msg("adr_refs_cli_docs"))
     args = parser.parse_args()
 
     paths = args.files or [path for path in listed() if not args.docs or path.endswith((".md", ".mdc"))]
@@ -115,7 +103,7 @@ def main() -> int:
 
     for item in problems:
         print(item)
-    print(msg("adr_failed", len(problems), ADR_TREE))
+    print(msg("adr_failed", len(problems)))
     return 1
 
 
