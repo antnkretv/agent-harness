@@ -262,7 +262,7 @@ def setting_problems(where: str, specs: dict, values) -> list[str]:
         place = f"{where}.{key}"
         if key not in values:
             if spec.get("required"):
-                problems.append(msg("param_fact_missing", place, spec.get("title", ""), module))
+                problems.append(msg("param_fact_missing", place, spec.get("title", ""), module, module))
             continue
         value = values[key]
         kind = reference(spec, value)
@@ -281,7 +281,7 @@ def setting_problems(where: str, specs: dict, values) -> list[str]:
             continue
         problems += shape_problems(place, spec, value)
         if spec.get("required") and value in ("", [], {}):
-            problems.append(msg("param_fact_missing", place, spec.get("title", ""), module))
+            problems.append(msg("param_fact_missing", place, spec.get("title", ""), module, module))
     return problems
 
 
