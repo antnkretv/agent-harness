@@ -1,0 +1,349 @@
+{
+  "$defs": {
+    "id": {"type": "string", "pattern": "[a-z][a-z0-9-]*"},
+    "ids": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 1, "uniqueItems": true},
+    "text": {"type": "string", "minLength": 1},
+    "texts": {"type": "array", "items": {"$ref": "#/$defs/text"}, "minItems": 1, "uniqueItems": true},
+    "path": {"type": "string", "pattern": "[^\\s#]+(#\\S+)?"},
+    "paths": {"type": "array", "items": {"$ref": "#/$defs/path"}, "minItems": 1, "uniqueItems": true},
+    "count": {"type": "integer", "minimum": 1},
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allow", "deny"],
+      "properties": {"allow": {"$ref": "#/$defs/texts"}, "deny": {"$ref": "#/$defs/texts"}}
+    },
+    "argv": {"type": "array", "items": {"$ref": "#/$defs/text"}, "minItems": 1},
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "module", "doc"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "module": {"type": "string", "pattern": "[a-z][a-z0-9-]*(/[a-z0-9-]+)?"},
+        "doc": {"$ref": "#/$defs/path"},
+        "gate": {"$ref": "#/$defs/path"},
+        "command": {"$ref": "#/$defs/argv"},
+        "inputs": {"$ref": "#/$defs/paths"},
+        "copies": {"$ref": "#/$defs/paths"}
+      }
+    },
+    "runner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["effort"],
+      "properties": {
+        "effort": {"$ref": "#/$defs/text"},
+        "prompt": {"$ref": "#/$defs/path"},
+        "commonPrompt": {"$ref": "#/$defs/path"},
+        "tools": {"$ref": "#/$defs/tools"}
+      }
+    },
+    "stage": {"type": "string", "pattern": "[a-z][a-z0-9-]*"},
+    "readiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "reader"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "reader": {"enum": ["reviews", "threads", "checks"]},
+        "doc": {"$ref": "#/$defs/path"}
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "actor"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "actor": {"enum": ["agent", "command", "pipeline", "human"]},
+        "requires": {"$ref": "#/$defs/ids"},
+        "produces": {"$ref": "#/$defs/ids"},
+        "gates": {"$ref": "#/$defs/ids"},
+        "command": {"$ref": "#/$defs/argv"},
+        "workflow": {"enum": ["check", "review", "release"]},
+        "readiness": {"type": "array", "items": {"$ref": "#/$defs/readiness"}, "minItems": 1, "uniqueKeys": "id"},
+        "handoff": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["label", "actor"],
+          "properties": {"label": {"$ref": "#/$defs/text"}, "actor": {"enum": ["agent", "human"]}}
+        },
+        "method": {"enum": ["squash", "merge", "rebase"]},
+        "scope": {"enum": ["round"]},
+        "session": {"const": true},
+        "transitions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "changes": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["target", "limit"],
+              "properties": {"target": {"$ref": "#/$defs/stage"}, "limit": {"$ref": "#/$defs/count"}}
+            }
+          }
+        },
+        "doc": {"$ref": "#/$defs/path"}
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["doc", "steps"],
+      "properties": {
+        "doc": {"$ref": "#/$defs/path"},
+        "audit": {"const": true},
+        "runner": {"$ref": "#/$defs/id"},
+        "auditRunner": {"$ref": "#/$defs/id"},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}, "minItems": 1, "uniqueKeys": "id"}
+      }
+    },
+    "pass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "budget", "job", "doc", "prompt", "runner"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "budget": {"$ref": "#/$defs/count"},
+        "job": {"$ref": "#/$defs/id"},
+        "threads": {"const": true},
+        "context": {"const": true},
+        "prose": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"except": {"$ref": "#/$defs/paths"}}
+        },
+        "doc": {"$ref": "#/$defs/path"},
+        "prompt": {"$ref": "#/$defs/path"},
+        "runner": {"$ref": "#/$defs/id"}
+      }
+    },
+    "chars": {"type": "integer", "minimum": 200}
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rules", "runner", "auditRunner", "runners", "pipelines", "processes", "review", "tokens", "policies"],
+  "properties": {
+    "rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}, "minItems": 1, "uniqueKeys": "id"},
+    "runner": {"$ref": "#/$defs/id"},
+    "auditRunner": {"$ref": "#/$defs/id"},
+    "runners": {
+      "type": "object",
+      "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+      "additionalProperties": {"$ref": "#/$defs/runner"}
+    },
+    "pipelines": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["change", "release"],
+      "properties": {
+        "change": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 1},
+        "release": {"type": "array", "items": {"$ref": "#/$defs/id"}, "minItems": 1}
+      }
+    },
+    "processes": {
+      "type": "object",
+      "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+      "additionalProperties": {"$ref": "#/$defs/process"}
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["doc", "workflow", "commonPrompt", "verdict", "labels", "limits", "prose", "passes", "fallback"],
+      "properties": {
+        "doc": {"$ref": "#/$defs/path"},
+        "workflow": {"const": "review"},
+        "commonPrompt": {"$ref": "#/$defs/path"},
+        "verdict": {"$ref": "#/$defs/path"},
+        "labels": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request", "failed", "managed", "local"],
+          "properties": {
+            "request": {"$ref": "#/$defs/id"},
+            "failed": {"$ref": "#/$defs/id"},
+            "managed": {"$ref": "#/$defs/id"},
+            "local": {"$ref": "#/$defs/id"}
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stallRounds", "decidedChars", "contextChars", "bodyChars", "maps"],
+          "properties": {
+            "stallRounds": {"$ref": "#/$defs/count"},
+            "decidedChars": {"$ref": "#/$defs/chars"},
+            "contextChars": {"$ref": "#/$defs/chars"},
+            "bodyChars": {"$ref": "#/$defs/chars"},
+            "maps": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["entries", "places", "frequent"],
+              "properties": {
+                "entries": {"$ref": "#/$defs/count"},
+                "places": {"$ref": "#/$defs/count"},
+                "frequent": {"$ref": "#/$defs/count"}
+              }
+            }
+          }
+        },
+        "prose": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["suffixes"],
+          "properties": {
+            "suffixes": {"type": "array", "items": {"type": "string", "pattern": "\\.[a-z0-9]+"}, "minItems": 1, "uniqueItems": true},
+            "also": {"$ref": "#/$defs/paths"},
+            "except": {"$ref": "#/$defs/paths"},
+            "machineTextExcept": {"$ref": "#/$defs/paths"}
+          }
+        },
+        "passes": {"type": "array", "items": {"$ref": "#/$defs/pass"}, "minItems": 1, "uniqueKeys": "id"},
+        "fallback": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["doc", "script", "prompt", "waitMinutes", "pollMinutes", "retries", "timeoutMinutes", "tools"],
+          "properties": {
+            "doc": {"$ref": "#/$defs/path"},
+            "script": {"$ref": "#/$defs/path"},
+            "prompt": {"$ref": "#/$defs/path"},
+            "waitMinutes": {"$ref": "#/$defs/count"},
+            "pollMinutes": {"$ref": "#/$defs/count"},
+            "retries": {"type": "integer", "minimum": 0},
+            "timeoutMinutes": {"$ref": "#/$defs/count"},
+            "tools": {"$ref": "#/$defs/tools"}
+          }
+        }
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verdicts", "passMarkers", "localRound", "statusPrefix", "findingsWaiver", "sizeReason"],
+      "properties": {
+        "verdicts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["approve", "changes"],
+          "properties": {
+            "approve": {"type": "string", "pattern": "[^A-ZА-ЯЁ\\s]+"},
+            "changes": {"type": "string", "pattern": "[^A-ZА-ЯЁ\\s]+"}
+          }
+        },
+        "passMarkers": {
+          "type": "object",
+          "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+          "additionalProperties": {"$ref": "#/$defs/text"}
+        },
+        "localRound": {"$ref": "#/$defs/text"},
+        "statusPrefix": {"$ref": "#/$defs/id"},
+        "findingsWaiver": {"$ref": "#/$defs/text"},
+        "sizeReason": {"$ref": "#/$defs/text"}
+      }
+    },
+    "policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issues", "findings", "size", "postApprovalFix", "authorship", "permissions"],
+      "properties": {
+        "issues": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["doc", "types", "priorities"],
+          "properties": {
+            "doc": {"$ref": "#/$defs/path"},
+            "types": {
+              "type": "object",
+              "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["commit"],
+                "properties": {"commit": {"enum": ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert"]}}
+              }
+            },
+            "priorities": {"type": "array", "items": {"type": "string", "pattern": "[A-Za-z][A-Za-z0-9-]*"}, "minItems": 1, "uniqueItems": true}
+          }
+        },
+        "findings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["doc", "defer"],
+          "properties": {
+            "doc": {"$ref": "#/$defs/path"},
+            "defer": {"type": "array", "items": {"type": "string", "pattern": "[^A-ZА-ЯЁ]*\\S"}, "minItems": 1, "uniqueItems": true}
+          }
+        },
+        "size": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["doc", "files", "lines", "exclude"],
+          "properties": {
+            "doc": {"$ref": "#/$defs/path"},
+            "files": {"$ref": "#/$defs/count"},
+            "lines": {"$ref": "#/$defs/count"},
+            "exclude": {"$ref": "#/$defs/texts"}
+          }
+        },
+        "postApprovalFix": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["doc", "lines", "build"],
+          "properties": {
+            "doc": {"$ref": "#/$defs/path"},
+            "lines": {"$ref": "#/$defs/count"},
+            "build": {"$ref": "#/$defs/texts"}
+          }
+        },
+        "authorship": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["doc", "signatures", "agentEnv", "commitEmails", "commitTrailers"],
+          "properties": {
+            "doc": {"$ref": "#/$defs/path"},
+            "signatures": {"$ref": "#/$defs/texts"},
+            "agentEnv": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueKeys": "var",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["var", "agent"],
+                "properties": {
+                  "var": {"type": "string", "pattern": "[A-Z_][A-Z0-9_]*"},
+                  "agent": {"type": "string", "pattern": "[a-z0-9-]+"}
+                }
+              }
+            },
+            "commitEmails": {"$ref": "#/$defs/texts"},
+            "commitTrailers": {"$ref": "#/$defs/texts"}
+          }
+        },
+        "permissions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["deny"],
+          "properties": {
+            "deny": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueKeys": "id",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "bash", "prefix"],
+                "properties": {
+                  "id": {"$ref": "#/$defs/id"},
+                  "bash": {"$ref": "#/$defs/text"},
+                  "prefix": {"type": "boolean"}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
