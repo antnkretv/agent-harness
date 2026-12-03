@@ -24,15 +24,10 @@ def enabled(project: dict) -> frozenset[str]:
     return frozenset(paths)
 
 
-def _met(meta: dict, paths: frozenset[str]) -> bool:
-    stacks = [f"stack/{stack}" for stack in meta.get("stacks", [])]
-    return ((not meta.get("side") or meta["side"] in paths) and (not stacks or any(stack in paths for stack in stacks))
-            and all(required in paths for required in meta.get("requires", [])))
-
-
 def _setting_defaults(spec: dict, paths: frozenset[str]) -> dict:
     return {key: copy.deepcopy(meta["default"]) for key, meta in (spec.get("settings") or {}).items()
-            if isinstance(meta, dict) and "default" in meta and _met(meta, paths)}
+            if isinstance(meta, dict) and "default" in meta
+            and all(required in paths for required in meta.get("requires", []))}
 
 
 def _merged(default, value):

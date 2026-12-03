@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .catalog import effective, enabled, load_catalog, stripped, validate
+from .catalog import effective, enabled, load_catalog, load_kit, stripped, validate
 from .documents import json_indent, json_text
 from .render import plan, remediation
 from .resources import (
@@ -112,7 +112,7 @@ def apply(args: argparse.Namespace) -> int:
     quiet = getattr(args, "quiet", False)
     root = repository(args.target)
     kit_dir = kit_root()
-    kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
+    kit = load_kit(kit_dir)
     catalog = load_catalog()
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     problems = validate(project, root, catalog)

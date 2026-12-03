@@ -601,8 +601,6 @@ def check_contract(problems: list[str]) -> None:
         agents = {}
     if not isinstance(agents.get("cli"), dict) or not agents["cli"]:
         problems.append(msg("pipeline_contract_field", "project.agents.cli"))
-    if "runners" in agents:
-        problems.append(msg("pipeline_contract_field", "project.agents.runners"))
     efforts = methodology.get("efforts") if isinstance(methodology.get("efforts"), dict) else {}
     if not efforts or any(not isinstance(level, str) or level not in EFFORTS for level in efforts.values()):
         problems.append(msg("pipeline_contract_field", "methodology.efforts"))
@@ -625,9 +623,6 @@ def check_contract(problems: list[str]) -> None:
     permissions = policies.get("permissions") if isinstance(policies.get("permissions"), dict) else {}
     if not isinstance(permissions.get("deny"), list):
         problems.append(msg("pipeline_contract_field", "methodology.policies.permissions.deny"))
-    for key in ("agentCli", "runners", "review", "findings", "authorship", "permissions"):
-        if key in methodology:
-            problems.append(msg("pipeline_contract_field", f"methodology.{key}"))
     prompts = methodology.get("prompts")
     if not isinstance(prompts, dict):
         prompts = {}

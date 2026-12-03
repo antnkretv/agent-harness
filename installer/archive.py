@@ -7,7 +7,7 @@ import shutil
 import tarfile
 from pathlib import Path
 
-from .catalog import enabled, shipped_bytes, wanted
+from .catalog import SOURCE_KEYS, enabled, load_kit, shipped_bytes, shipped_entry, wanted
 from .configure import answers_from, configured, known_id
 from .documents import json_text
 from .questions import Pending, Session
@@ -54,7 +54,7 @@ def put(path: Path, data: bytes, executable: bool) -> None:
 
 
 def archive(folder: Path) -> Path:
-    kit = load_json(folder / "kit.json", msg("no_kit", folder / "kit.json"))
+    kit = load_kit(folder)
     executables = {"ah.py"} | {"payload/" + path for path, meta in kit["files"].items() if meta.get("executable")}
     target = folder.with_name(folder.name + ".tar.gz")
     with target.open("wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as zipped, \
@@ -74,7 +74,7 @@ def archive(folder: Path) -> Path:
 
 
 def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
-    kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
+    kit = load_kit(kit_dir)
     if kit.get("packed"):
         raise Refusal(msg("pack_full_kit", kit_dir))
     catalog = load_json(kit_dir / CATALOG, msg("no_catalog", kit_dir / CATALOG))
@@ -93,7 +93,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     for path, meta in sorted(kit["files"].items()):
         if not wanted(meta, paths):
             continue
-        files[path] = dict(meta)
+        files[path] = shipped_entry(meta)
         put(folder / "payload" / path, prune(path, shipped_bytes(kit_dir, kit, path, meta)), bool(meta.get("executable")))
     extras = [*KIT_DOCUMENTS, *runtime_files(kit_dir)]
     extras += sorted(path.relative_to(kit_dir).as_posix() for path in (kit_dir / "skills").rglob("*") if path.is_file())
@@ -103,7 +103,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     for path in extras:
         put(folder / path, (kit_dir / path).read_bytes(), path == "ah.py")
     put(folder / CONFIG, config.encode("utf-8"), False)
-    shipped = {key: value for key, value in kit.items() if key not in ("files", "dependencies")}
+    shipped = {key: value for key, value in kit.items() if key not in ("files", "dependencies", *SOURCE_KEYS)}
     shipped["files"] = files
     shipped["dependencies"] = [item for item in kit.get("dependencies", []) if wanted(item, paths)]
     shipped["absent"] = {path: {key: meta[key] for key in ("module", "also") if key in meta}

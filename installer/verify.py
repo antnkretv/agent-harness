@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import defaulted, effective, enabled, load_catalog, lookup, validate, wanted
+from .catalog import defaulted, effective, enabled, load_catalog, load_kit, lookup, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, app_prefix, plan
 from .resources import (
@@ -185,6 +185,10 @@ class Requirement:
     source: str = ""
 
 
+def purpose_key(name: str) -> str:
+    return "dep_" + re.sub(r"[^a-z0-9]+", "_", name.lower())
+
+
 def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, local: bool = True) -> list[Requirement]:
     rows = []
     paths = enabled(project)
@@ -197,22 +201,23 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             continue
         hard = need == "required" or (need == "ci" and ci)
         miss = "error" if hard else ("warning" if need == "ci" else "info")
+        purpose = msg(purpose_key(item["name"]))
         if "env" in item:
             names = [name for name in item["env"] if os.environ.get(name)]
             rows.append(Requirement(item["name"], need, " | ".join(item["env"]), names[0] if names else "-",
-                                    "ok" if names else miss, item.get("purpose", "")))
+                                    "ok" if names else miss, purpose))
             continue
         if "status" in item:
             ok, detail = status_of(item["status"], root or Path.cwd())
             rows.append(Requirement(item["name"], need, "-", "ok" if ok else "-", "ok" if ok else miss,
-                                    item.get("purpose", ""), detail))
+                                    purpose, detail))
             continue
         if "probe" not in item:
-            rows.append(Requirement(item["name"], need, expected, item.get("source", "-"), "info", item.get("purpose", "")))
+            rows.append(Requirement(item["name"], need, expected, item.get("source", "-"), "info", purpose))
             continue
         version = found_version(item["probe"])
         if version is None and item.get("alternative") and located(item["alternative"]):
-            rows.append(Requirement(item["name"], need, expected, item["alternative"], "ok", item.get("purpose", "")))
+            rows.append(Requirement(item["name"], need, expected, item["alternative"], "ok", purpose))
             continue
         if version is None:
             level = miss
@@ -222,7 +227,7 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             level = "warning"
         else:
             level = "ok"
-        rows.append(Requirement(item["name"], need, expected, version or "-", level, item.get("purpose", ""),
+        rows.append(Requirement(item["name"], need, expected, version or "-", level, purpose,
                                 source=item.get("source", "")))
     return rows
 
@@ -240,7 +245,7 @@ def tools(kit: dict, project: dict) -> list[Finding]:
 
 def doctor(args: argparse.Namespace) -> int:
     root = repository(args.target)
-    kit = load_json(HERE / "kit.json", msg("no_kit", HERE))
+    kit = load_kit(HERE)
     project_path = root / PROJECT
     project = effective(load_json(project_path, msg("no_project", project_path))) if project_path.exists() else {}
     rows = requirements(kit, project, args.ci, root)
@@ -450,7 +455,7 @@ def installed_kit(root: Path) -> tuple[dict, dict]:
     lock = read_lock(root)
     if not lock.get("kit"):
         raise Refusal(msg("verify_no_lock", LOCK))
-    kit = load_json(HERE / "kit.json", msg("no_kit", HERE))
+    kit = load_kit(HERE)
     pinned, running = lock["kit"].get("tree", ""), kit_tree(HERE)
     if lock["kit"].get("version") != kit.get("version") or pinned and running and pinned != running:
         raise Refusal(msg("verify_other_kit", lock["kit"].get("version"), pinned[:12] or "-", kit.get("version"), running[:12] or "-"))

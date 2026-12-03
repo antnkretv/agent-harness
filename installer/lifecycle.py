@@ -9,11 +9,12 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from .catalog import load_kit
 from .configure import origin_url
 from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
-from .resources import LOADER, LOCK, PROJECT, Refusal, kit_root, load_json, msg, read_lock, repository, say, sha256
+from .resources import LOADER, LOCK, PROJECT, Refusal, kit_root, msg, read_lock, repository, say, sha256
 
 
 def init(args: argparse.Namespace) -> int:
@@ -98,7 +99,7 @@ def touched(root: Path, shipped: dict) -> list[str]:
 
 
 def own_kit() -> dict:
-    return load_json(kit_root() / "kit.json", msg("no_kit", kit_root()))
+    return load_kit(kit_root())
 
 
 def latest(source: str) -> str:
