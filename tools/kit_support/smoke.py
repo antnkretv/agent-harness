@@ -672,24 +672,26 @@ class Smoke:
         self.check(msg("smoke_hooks_clone"), quiet and run(["git", "config", "--local", "--get", "core.hooksPath"],
                                                             self.repo).stdout.strip() == GITHOOKS)
         tree = self.work / "task-hooks"
-        run(["git", "worktree", "add", "-q", "--detach", str(tree), "HEAD"], self.repo)
+        run(["git", "worktree", "add", "-q", "-b", "smoke-task-hooks", str(tree), "HEAD"], self.repo)
         try:
             probe = ("import sys; from pathlib import Path; sys.path.insert(0, '.harness/kit/scripts'); import script_paths; "
                      "from task_workspace import Workspace; Workspace.placed(Path(sys.argv[1]))")
             placed = run([sys.executable, "-c", probe, str(tree)], self.repo)
             refused = run(["git", "commit", "-q", "--allow-empty", "-m", "не по формату"], tree)
+            accepted = run(["git", "commit", "-q", "--allow-empty", "-m", "chore: проверка хуков копии задачи"], tree)
             own = run(["git", "config", "--worktree", "--get", "core.hooksPath"], tree).stdout.strip()
             self.check(msg("smoke_hooks_task"), placed.returncode == 0 and own == GITHOOKS + "/task"
-                       and refused.returncode != 0
+                       and refused.returncode != 0 and accepted.returncode == 0
                        and run(["git", "config", "--local", "--get", "core.hooksPath"], self.repo).stdout.strip() == GITHOOKS)
         finally:
             run(["git", "worktree", "remove", "--force", str(tree)], self.repo)
+            run(["git", "branch", "-q", "-D", "smoke-task-hooks"], self.repo)
 
     def trusted_copy(self) -> None:
         """Дерево головы PR получает копию доверенной сборки, а не ссылку на нее: правка в дереве не доходит
         до общей сборки, а свой .harness/kit головы заменяется."""
         tree = self.work / "trusted-tree"
-        run(["git", "worktree", "add", "-q", "--detach", str(tree), "HEAD"], self.repo)
+        run(["git", "worktree", "add", "-q", "-b", "smoke-task-hooks", str(tree), "HEAD"], self.repo)
         try:
             if (tree / ".harness/kit").is_symlink():
                 (tree / ".harness/kit").unlink()

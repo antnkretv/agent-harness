@@ -125,7 +125,8 @@ git switch -c chore/harness-install origin/<base>
 Клон стоит на `<base>` без своих коммитов поверх `origin/<base>` и без незакоммиченных правок проекта. Ветка
 уже есть - `git switch chore/harness-install`. Установка, конфигурация и PR накатки идут в этом клоне на
 этой ветке: коммит и push - оттуда. Основной клон хуков проверки не держит, поэтому коммит идет с набором
-хуков копии задачи: `git -c core.hooksPath=.harness/kit/githooks/task commit -F <файл сообщения>`. Его
+хуков копии задачи: `git -c core.hooksPath=.harness/kit/githooks/task commit -F <файл сообщения>`, push - с тем же
+`-c`. Его
 `commit-msg` в сессии агента принимает ветку `chore/harness-install` без выделенной копии задачи и ставит
 коммиту трейлер `Task-Branch`.
 

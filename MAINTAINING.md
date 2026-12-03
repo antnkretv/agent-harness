@@ -484,8 +484,10 @@ SHA-256 сжатого gzip также зависит от реализации 
   pull. `/bin/sh` Git for Windows сопоставляет своей оболочке. Обертка в `githooks/task/` запускает
   реализацию из `githooks/run/` через `/bin/bash` по абсолютному пути, а bash из PATH берет последним.
   `install` и `verify` читают путь основного клона ключом `--local`: у копии задачи свой путь. Коммит
-  `ah upgrade` в основном клоне идет с `-c core.hooksPath=.harness/kit/githooks/task`, чтобы ветка
-  обновления получила `Task-Branch`.
+  и push `ah upgrade` в основном клоне идут с `-c core.hooksPath=.harness/kit/githooks/task`, чтобы ветка
+  обновления получила `Task-Branch` и проверку отправки. Основной клон свой путь не получает и после
+  `handoff`: `placed` пропускает главную рабочую копию. `extensions.worktreeConfig` понимает git с 2.20;
+  инструмент на старом libgit2 может отказаться открыть такой репозиторий.
 - **CI:** `core.hooksPath` ставит и `ah install`, а не только `apply`. `apply` идет у
   владельца, а клон CI и облачной сессии получает слой командой `install`, и `verify` в нем
   отказывал бы на хуках.

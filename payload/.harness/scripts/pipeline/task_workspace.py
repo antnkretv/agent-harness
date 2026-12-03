@@ -38,7 +38,7 @@ def kit_only(path: Path, entry: Path, placed: set[str]) -> bool:
 
 
 def hooked() -> bool:
-    return "commit-msg" in extensions("githooks")
+    return bool(extensions("githooks"))
 
 
 KIT_INSTALL, KIT_UPDATE = "harness-install", "harness-update"
@@ -563,7 +563,9 @@ class Workspace:
         installed = install_kit(str(path))
         if installed is not None and installed.returncode:
             raise Blocked(msg("workspace_install_failed", path, (installed.stderr or installed.stdout).strip()))
-        if hooked() and git(path, "config", "--worktree", "--get", "core.hooksPath", optional=True) != GITHOOKS_TASK:
+        main = git(path, "rev-parse", "--path-format=absolute", "--git-dir") == git(
+            path, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        if hooked() and not main and git(path, "config", "--worktree", "--get", "core.hooksPath", optional=True) != GITHOOKS_TASK:
             git(path, "config", "extensions.worktreeConfig", "true")
             git(path, "config", "--worktree", "core.hooksPath", GITHOOKS_TASK)
 

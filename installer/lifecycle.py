@@ -112,7 +112,7 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
         run("ah.py verify", new + ["verify", "--target", str(work), "--no-gates"], work, show=True)
         git(work, "-c", f"core.hooksPath={GITHOOKS_TASK}", "commit", "-q", "-m", title)
     if git(work, "rev-parse", "HEAD") != git(work, "rev-parse", f"origin/{branch}", check=False):
-        git(work, "push", "-q", "-u", "origin", branch)
+        git(work, "-c", f"core.hooksPath={GITHOOKS_TASK}", "push", "-q", "-u", "origin", branch)
     files = git(work, "diff", "--name-only", f"origin/{base}...HEAD").splitlines()
     opened = run("kit-upgrade.py", [sys.executable, str(work / kit_path(UPGRADE_CHANGE)), "--head", branch, "--base", base,
                                     "--title", title, "--previous", previous, "--version", version, "--sha", sha,
