@@ -43,13 +43,14 @@ from installer.resources import (
 )
 
 from .catalog_checks import catalog_paths, catalog_problems, setting_holders
-from .context import KIT, REFERENCE, SHIPPED, catalog, msg
+from .context import KIT, KIT_DOCUMENTS, REFERENCE, SHIPPED, catalog, msg
 from .source import git, tree_files
 
 
-INTERNAL_DOCS = ("docs/maintainers/", ".harness/docs/")
-DOCS_LINK = re.compile(re.escape(DOCS_TOKEN) + r"/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
+INTERNAL_DOCS = ("docs/maintainers/",)
+DOCS_LINK = re.compile(r"(?:" + re.escape(DOCS_TOKEN) + r"|\]\(docs/reference)/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
 GIT_READ = (".gitignore", ".gitattributes")
+LOCAL_LINK = re.compile(r"\]\((?!https?:|#|docs/reference/)([^)#\s]+)(?:#([\w-]+))?\)")
 
 
 def internal_docs(shipped: list[str]) -> list[str]:
@@ -66,6 +67,14 @@ def internal_docs(shipped: list[str]) -> list[str]:
                 problems.append(msg("kit_docs_target", path, found.group(0)))
             elif anchor and target.is_file() and anchor not in heading_slugs(target):
                 problems.append(msg("kit_docs_target", path, found.group(0)))
+    delivered = set(shipped)
+    for path in KIT_DOCUMENTS:
+        for found in LOCAL_LINK.finditer((KIT / path).read_text(encoding="utf-8")):
+            name, anchor = posixpath.normpath(found.group(1)), found.group(2)
+            target = KIT / name
+            inside = name in delivered or any(item.startswith(name + "/") for item in delivered)
+            if not inside or anchor and target.is_file() and anchor not in heading_slugs(target):
+                problems.append(msg("kit_local_target", path, found.group(0)))
     return problems
 
 

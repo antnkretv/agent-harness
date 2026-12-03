@@ -373,6 +373,7 @@ class Smoke:
         self.expect(msg("smoke_self_review_plan"), [sys.executable, ".harness/tests/review-plan.py"])
         self.expect(msg("smoke_self_tracker_close"), [sys.executable, ".harness/tests/tracker-close.py"])
         self.expect(msg("smoke_self_text_forms"), [sys.executable, ".harness/tests/text-forms.py"])
+        self.expect(msg("smoke_self_forge_setup"), [sys.executable, ".harness/tests/forge-setup.py"])
         self.restore()
         self.change_gates()
         self.kit_weakening()
@@ -1567,7 +1568,7 @@ class Smoke:
         self.check(msg("smoke_pack_trimmed"), not any((kit / "payload" / source_of(path)).exists() for path in NODE_FILES)
                    and all((kit / "payload" / source_of(path)).is_file() for path in DOTNET_FILES)
                    and all((kit / path).is_file() for path in (CONFIG, "skills/harness-init/SKILL.md"))
-                   and (kit / "INSTALL.md").read_bytes() == (KIT / "INSTALL.md").read_bytes())
+                   and (kit / "INSTALL.md").read_bytes() == (self.kit / "INSTALL.md").read_bytes())
         self.adapters = ["dotnet"]
         self.archives[kit] = archives[0]
         self.bootstrap()

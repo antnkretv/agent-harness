@@ -225,6 +225,50 @@ export default defineConfig(
 
 Скан секретов берет `gitleaks` из PATH или `~/.local/bin`, иначе из образа, закрепленного digest в `check-all.py`. На Linux бинарь копируется из образа. На macOS и Windows скан идет в контейнере над смонтированным деревом и общим каталогом git. Без `gitleaks` и Docker гейт отказывает. Правила и исключения - [`.gitleaks.toml`](../../payload/.gitleaks.toml), исключение точно называет файл и строку. Скан рабочего дерева пропускает файлы, которые git игнорирует: журналы сессий `.sessions/`, локальный `.env` и выходы сборки в коммит не попадают, а скан истории их и так не видит.
 
+## Поэтапное включение гейтов
+
+Гейты кода, красные на коде проекта при первой установке, выключены записями `rules.disabled` с причиной
+"включается отдельным PR" ([как снять правило](../../payload/.harness/README.md#как-снять-правило)).
+Вывод первого `apply` называет их: это план PR. Гейт, которому не хватило инструмента, не выключается
+([флаг `--stage`](#гейт-проекта)); после установки инструмента красные гейты кода дописывает
+`python3 .harness/ah.py apply --stage-gates`.
+
+Один PR - один гейт:
+
+1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type chore --key harness-<гейт> --base origin/<base>`.
+2. Удали запись гейта из `rules.disabled` в `.harness/project/manifest.json`.
+3. Чини код по рецепту из таблицы, пока `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<base>`
+   не станет зеленым.
+4. PR в `<base>` с манифестом и правками кода готов, когда Check зеленый. После мержа - следующий гейт.
+
+Порядок - по таблице: секреты первыми, дальше от механических правок к ручным, чтобы правки следующего PR
+проверял уже включенный гейт.
+
+| Гейт | Рецепт |
+| --- | --- |
+| `secret-scan` | Секрет удаляется из кода и отзывается у владельца. Ложная находка - исключение в `.gitleaks.toml` с файлом и строкой |
+| `dotnet-format` | `dotnet tool restore && dotnet tool run csharpier format .` в корне; в PR только раскладка |
+| `tool-pins` | Node.js - полная версия в `.node-version` корня и `engines.node` корневого `package.json` в значении из вывода гейта; пакеты NuGet - версии из `.csproj` в `Directory.Packages.props` (`ManagePackageVersionsCentrally`), неиспользуемые `PackageVersion` удаляются; SDK .NET - полная `sdk.version` в `global.json` каталога решения. Список расхождений печатает гейт |
+| `shell-scripts` | Замечания `shellcheck` из вывода гейта чинятся в скриптах |
+| `build-diagnostics` | `dotnet build <решение> -c Release` пишет журнал анализаторов. Предупреждение чинится по месту, однотипные - `dotnet format analyzers <решение> --diagnostics <код>` по одному правилу |
+| `diagnostic-integrity` | Подавления снимаются: `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `NoWarn` и выключенные анализаторы в `.csproj` и `.props`; код чинится под правило. Правило, которое проекту не подходит, выключает конфиг проверок приложения из `apps[].configs`, а не исходник |
+| `node-adapter` | Конфиг ESLint приложения подключает правила адаптера: недостающее правило и слой называет гейт |
+| `comment-layer` | Включается с модулем `check-text` по порядку раздела ниже |
+
+### Проверки текстов и бюджет тестов
+
+Модули [`check-text`](harness-parameters.md#check-text) и [`test-usefulness`](harness-parameters.md#test-usefulness)
+установка не включает: на существующем проекте они сразу находят нарушения. Их включает отдельный PR:
+
+1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type chore --key harness-checks --base origin/<base>`.
+2. Владелец в терминале выполняет `python3 .harness/ah.py change` и отмечает пункты "Проверка текстов" и
+   "Полезность тестов" вопроса "Что еще включить?"; `change` сам выполняет `apply`.
+3. `python3 .harness/ah.py verify` и `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<base>`
+   называют нарушения. Их чинят по рецепту гейта в том же PR: ссылки и якоря, перенос сообщений в реестр
+   корня, комментарии. Правило, не применимое к проекту, выключает запись `rules.disabled` с `reason` и
+   `replacement` ([как снять правило](../../payload/.harness/README.md#как-снять-правило)).
+4. PR в `<base>` с манифестом, lock и правками проекта готов, когда `verify` без ошибок и Check зеленый.
+
 ## Коды выхода
 
 Гейты и скрипты комплекта выходят одним набором кодов.
