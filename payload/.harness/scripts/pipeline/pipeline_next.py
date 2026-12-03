@@ -935,6 +935,8 @@ class Release:
             if not cut_of(sha, self.base):
                 return self.outcome("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), self.base))
             return Step("release-ready", text_templates.prompt("session/release-ready", self.values()), head=sha)
+        if checked and self.state.get("entry", {}).get("merge") == "agent":
+            return Step("release-merge", text_templates.prompt("session/release-merge", self.values()), head=sha)
         return self.wait(sha, msg("gate_release_merge") if checked else msg("gate_release_checks"))
 
     def fixing(self, fix) -> Step:

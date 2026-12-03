@@ -1224,6 +1224,10 @@
       "module": "core",
       "role": "managed"
     },
+    ".harness/prompts/session/release-merge.md": {
+      "module": "core",
+      "role": "managed"
+    },
     ".harness/prompts/session/release-merge-fix.md": {
       "module": "core",
       "role": "managed"
