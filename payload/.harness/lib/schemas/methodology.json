@@ -145,22 +145,35 @@
     },
     "variant": {
       "anyOf": [
-        {"$ref": "#/$defs/path"},
-        {"$ref": "#/$defs/paths"},
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["prompt"],
-          "properties": {
-            "prompt": {"$ref": "#/$defs/path"},
-            "id": {"$ref": "#/$defs/id"},
-            "run": {"$ref": "#/$defs/id"},
-            "action": {"$ref": "#/$defs/id"},
-            "done": {"$ref": "#/$defs/id"},
-            "detour": {"$ref": "#/$defs/detour"}
-          }
-        }
+        {"$ref": "#/$defs/single"},
+        {"$ref": "#/$defs/several"}
       ]
+    },
+    "single": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt"],
+      "properties": {
+        "prompt": {"$ref": "#/$defs/path"},
+        "id": {"$ref": "#/$defs/id"},
+        "run": {"$ref": "#/$defs/id"},
+        "action": {"$ref": "#/$defs/id"},
+        "ack": {"$ref": "#/$defs/id"},
+        "detour": {"$ref": "#/$defs/detour"}
+      }
+    },
+    "several": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompts"],
+      "properties": {
+        "prompts": {"$ref": "#/$defs/paths"},
+        "id": {"$ref": "#/$defs/id"},
+        "run": {"$ref": "#/$defs/id"},
+        "action": {"$ref": "#/$defs/id"},
+        "ack": {"$ref": "#/$defs/id"},
+        "detour": {"$ref": "#/$defs/detour"}
+      }
     },
     "roles": {
       "type": "array",

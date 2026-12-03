@@ -437,18 +437,30 @@
     }
   },
   "session": {
-    "ack": ".harness/kit/prompts/session/agent-step.md",
-    "command": ".harness/kit/prompts/session/command-step.md",
+    "ack": {
+      "prompt": ".harness/kit/prompts/session/agent-step.md"
+    },
+    "command": {
+      "prompt": ".harness/kit/prompts/session/command-step.md"
+    },
     "handoff": {
       "prompt": ".harness/kit/prompts/session/handoff.md",
       "id": "handoff",
       "run": "handoff",
       "action": "handoff"
     },
-    "watch": ".harness/kit/prompts/session/watch.md",
-    "report": ".harness/kit/prompts/session/report.md",
-    "delegate": ".harness/kit/prompts/session/delegate.md",
-    "wrongCopy": ".harness/kit/prompts/session/wrong-copy.md"
+    "watch": {
+      "prompt": ".harness/kit/prompts/session/watch.md"
+    },
+    "report": {
+      "prompt": ".harness/kit/prompts/session/report.md"
+    },
+    "delegate": {
+      "prompt": ".harness/kit/prompts/session/delegate.md"
+    },
+    "wrongCopy": {
+      "prompt": ".harness/kit/prompts/session/wrong-copy.md"
+    }
   },
   "pipelines": {
     "change": [
@@ -488,7 +500,9 @@
           ],
           "guard": true,
           "prompts": {
-            "claim": ".harness/kit/prompts/steps/develop/claim/claim.md"
+            "claim": {
+              "prompt": ".harness/kit/prompts/steps/develop/claim/claim.md"
+            }
           }
         },
         {
@@ -503,7 +517,9 @@
           "interactive": true,
           "guard": true,
           "prompts": {
-            "ask": ".harness/kit/prompts/steps/develop/clarify/ask.md",
+            "ask": {
+              "prompt": ".harness/kit/prompts/steps/develop/clarify/ask.md"
+            },
             "wait": {
               "prompt": ".harness/kit/prompts/steps/develop/clarify/wait.md",
               "id": "clarify-wait"
@@ -524,7 +540,9 @@
             "base-merged"
           ],
           "prompts": {
-            "merge": ".harness/kit/prompts/steps/develop/sync-base/merge.md"
+            "merge": {
+              "prompt": ".harness/kit/prompts/steps/develop/sync-base/merge.md"
+            }
           }
         },
         {
@@ -540,8 +558,12 @@
             "commit-format"
           ],
           "prompts": {
-            "commit": ".harness/kit/prompts/session/commit.md",
-            "implement": ".harness/kit/prompts/steps/develop/implement/implement.md"
+            "commit": {
+              "prompt": ".harness/kit/prompts/session/commit.md"
+            },
+            "implement": {
+              "prompt": ".harness/kit/prompts/steps/develop/implement/implement.md"
+            }
           }
         }
       ]
@@ -598,7 +620,9 @@
             "commit-format"
           ],
           "prompts": {
-            "commit": ".harness/kit/prompts/session/commit.md"
+            "commit": {
+              "prompt": ".harness/kit/prompts/session/commit.md"
+            }
           }
         }
       ]
@@ -621,15 +645,21 @@
             "pr-issue-link"
           ],
           "prompts": {
-            "push": ".harness/kit/prompts/steps/draft-pr/draft-pr/push.md",
-            "draft": [
-              ".harness/kit/prompts/steps/draft-pr/draft-pr/draft.md",
-              ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
-            ],
-            "stats": [
-              ".harness/kit/prompts/steps/draft-pr/draft-pr/stats.md",
-              ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
-            ]
+            "push": {
+              "prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/push.md"
+            },
+            "draft": {
+              "prompts": [
+                ".harness/kit/prompts/steps/draft-pr/draft-pr/draft.md",
+                ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
+              ]
+            },
+            "stats": {
+              "prompts": [
+                ".harness/kit/prompts/steps/draft-pr/draft-pr/stats.md",
+                ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
+              ]
+            }
           }
         }
       ]
@@ -705,7 +735,9 @@
           "base": true,
           "since": true,
           "prompts": {
-            "fix": ".harness/kit/prompts/steps/final-gates/gates/fix.md",
+            "fix": {
+              "prompt": ".harness/kit/prompts/steps/final-gates/gates/fix.md"
+            },
             "wait": {
               "prompt": ".harness/kit/prompts/steps/final-gates/gates/wait.md",
               "id": "gates-wait"
@@ -750,7 +782,9 @@
             }
           ],
           "prompts": {
-            "ready": ".harness/kit/prompts/steps/merge/ready/ready.md",
+            "ready": {
+              "prompt": ".harness/kit/prompts/steps/merge/ready/ready.md"
+            },
             "unreviewed": {
               "prompt": ".harness/kit/prompts/steps/merge/ready/unreviewed.md",
               "id": "ready-local",
@@ -796,7 +830,9 @@
             ]
           },
           "prompts": {
-            "merge": ".harness/kit/prompts/steps/merge/merge/merge.md"
+            "merge": {
+              "prompt": ".harness/kit/prompts/steps/merge/merge/merge.md"
+            }
           }
         },
         {
@@ -810,7 +846,9 @@
             "workspace-retired"
           ],
           "prompts": {
-            "cleanup": ".harness/kit/prompts/steps/merge/after-merge/cleanup.md"
+            "cleanup": {
+              "prompt": ".harness/kit/prompts/steps/merge/after-merge/cleanup.md"
+            }
           }
         }
       ]
@@ -829,7 +867,7 @@
             "cut": {
               "prompt": ".harness/kit/prompts/steps/release-cut/cut/cut.md",
               "id": "release-cut",
-              "done": "release-cut"
+              "ack": "release-cut"
             }
           }
         }
@@ -937,12 +975,11 @@
             "accept": {
               "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/accept.md",
               "id": "release-accept",
-              "done": "release-accept"
+              "ack": "release-accept"
             },
             "hotfix": {
               "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/hotfix.md",
               "id": "release-hotfix",
-              "done": "release-accept",
               "detour": {
                 "pipeline": "release-hotfix",
                 "into": "production",
@@ -952,7 +989,8 @@
                   ".harness/kit/scripts/check/check-all.py",
                   "--tree"
                 ]
-              }
+              },
+              "ack": "release-accept"
             }
           }
         }

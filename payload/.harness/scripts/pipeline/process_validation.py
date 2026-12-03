@@ -598,7 +598,7 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
     actions = pipeline_facts.actions()
     produced: set[str] = set()
     session = {name: engine.variant_spec(value) for name, value in methodology["session"].items()}
-    referenced = {path for spec in session.values() for path in spec["prompt"]}
+    referenced = {path for spec in session.values() for path in spec["prompts"]}
     for pipeline, place in places.items():
         try:
             stages = engine.stage_list(methodology["pipelines"][pipeline], declared)
@@ -638,7 +638,7 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
                         problems.append(msg("pipeline_variant_prompt", where, label))
                         continue
                     spec = engine.variant_spec(prompts[label]) if label in prompts else session[label]
-                    referenced.update(spec["prompt"])
+                    referenced.update(spec["prompts"])
                     check_variant(spec, set(kind.VALUES) | set(values), f"{where}.prompts.{label}", actions, problems)
     problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced)]
     for name, values in (("report", ("SessionId", "GateCommand", "PipelineState")),
@@ -649,7 +649,7 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
 
 
 def check_variant(spec: dict, values: set[str], where: str, actions: dict, problems: list[str]) -> None:
-    for path in spec["prompt"]:
+    for path in spec["prompts"]:
         try:
             with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
                 text = handle.read()

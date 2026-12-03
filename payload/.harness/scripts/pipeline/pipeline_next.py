@@ -1059,8 +1059,8 @@ class Offer:
         runs: dict[str, list[dict]] = {}
         detours = []
         for stage, step, _, spec in engine.declared(pipeline):
-            if spec.get("done"):
-                marks.setdefault(spec["done"], []).append(spec.get("id", step["id"]))
+            if spec.get("ack"):
+                marks.setdefault(spec["ack"], []).append(spec.get("id", step["id"]))
             if spec.get("run"):
                 runs.setdefault(spec["run"], []).append(spec)
             if spec.get("detour"):
@@ -1133,12 +1133,12 @@ def main_act(root: Path, state: dict, offer: Offer, args: argparse.Namespace) ->
     if args.done:
         wanted = offer.marks[args.done]
         declaring = [(stage, item) for stage, item in flow.steps
-                     if any(engine.variant_spec(value).get("done") == args.done for value in item.get("prompts", {}).values())]
+                     if any(engine.variant_spec(value).get("ack") == args.done for value in item.get("prompts", {}).values())]
         at = step.key if any(engine.key(*pair) == step.key for pair in flow.steps) else flow.detour.get("from")
         position = next((index for index, pair in enumerate(flow.steps) if engine.key(*pair) == at), None)
         if position is not None and declaring and all(flow.steps.index(pair) < position for pair in declaring):
             return
-        if not step.spec or step.spec.get("done") != args.done:
+        if not step.spec or step.spec.get("ack") != args.done:
             raise RuntimeError(msg("gate_release_early", " / ".join(wanted)) + "\n" + step.text)
         update(root, state["session"], lambda fresh: fresh["acks"].update({step.key: {"head": step.head}}))
         return

@@ -90,12 +90,11 @@ def walk(found: Iterable[tuple[dict, dict]], visit: Callable[[dict, dict], objec
     return None
 
 
-def variant_spec(value) -> dict:
-    if isinstance(value, str):
-        return {"prompt": [value]}
-    if isinstance(value, list):
-        return {"prompt": list(value)}
-    return {**value, "prompt": [value["prompt"]]}
+def variant_spec(value: dict) -> dict:
+    spec = dict(value)
+    if "prompt" in spec:
+        spec["prompts"] = [spec.pop("prompt")]
+    return spec
 
 
 def variant(step: dict, name: str) -> dict:
@@ -106,7 +105,7 @@ def variant(step: dict, name: str) -> dict:
 
 
 def render(spec: dict, values: dict) -> str:
-    return "\n".join(text_templates.prompt_file(path, values) for path in spec["prompt"])
+    return "\n".join(text_templates.prompt_file(path, values) for path in spec["prompts"])
 
 
 def declared(pipeline: str) -> list[tuple[dict, dict, str, dict]]:
