@@ -691,7 +691,7 @@ class Smoke:
         """Дерево головы PR получает копию доверенной сборки, а не ссылку на нее: правка в дереве не доходит
         до общей сборки, а свой .harness/kit головы заменяется."""
         tree = self.work / "trusted-tree"
-        run(["git", "worktree", "add", "-q", "-b", "smoke-task-hooks", str(tree), "HEAD"], self.repo)
+        run(["git", "worktree", "add", "-q", "--detach", str(tree), "HEAD"], self.repo)
         try:
             if (tree / ".harness/kit").is_symlink():
                 (tree / ".harness/kit").unlink()
