@@ -8,7 +8,6 @@
 
 - `git`
 - Python 3.11.4+ и `pip`
-- Настроенный `origin` (`git remote get-url origin`) на GitHub или GitLab: без поставщика кода комплект не работает
 
 ## Что поддерживается
 
@@ -41,8 +40,7 @@ curl -fsSL https://github.com/antnkretv/agent-harness/releases/latest/download/i
 irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.ps1 | iex
 ```
 
-Установщик проверяет контрольную сумму архива, задает вопросы по конфигурации (ответы, отличные от
-умолчаний комплекта, сохраняет в `.harness/project/manifest.json`) и ставит комплект.
+Установщик проверяет контрольную сумму архива, задает вопросы по конфигурации (ответы сохраняет в `.harness/project/manifest.json`) и ставит комплект.
 
 ### 2. Ветка и PR установки через агента
 
@@ -51,7 +49,6 @@ irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.
 ```text
 Выполни инструкцию из ~/.cache/agent-harness-<версия>/kit/skills/harness-init/SKILL.md
 ```
-Это скилл распакованного архива в кеше установщика; каталог кеша меняет переменная `AGENT_HARNESS_CACHE`.
 Без агента - те же шаги вручную по [INSTALL.md](INSTALL.md).
 
 ### 3. Установка и обновление
@@ -114,7 +111,7 @@ irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.
 
 | Задача | Команда |
 | :--- | :--- |
-| Перейти на новую версию | `python3 .harness/ah.py upgrade --version <версия>` |
+| Обновить до новой версии | `python3 .harness/ah.py upgrade --version <версия>` |
 | Изменить модули и настройки (интерактивно) | `python3 .harness/ah.py change` |
 | Применить ручные правки манифеста | `python3 .harness/ah.py apply` |
 
