@@ -1322,7 +1322,7 @@ class Smoke:
         shell = ".harness/hooks/dispatch.py"
         kept = self.read(shell)
         self.write(shell, kept + "# правка проекта\n")
-        self.expect(msg("smoke_upgrade_dirty"), self.harness("upgrade", "--version", version), 2,
+        self.expect(msg("smoke_upgrade_dirty"), self.harness("upgrade", "--version", version), 1,
                     reason=kit_msg("upgrade_dirty", self.repo, shell))
         self.write(shell, kept)
         self.write("README.md", self.read("README.md") + "Незакоммиченная строка.\n")
@@ -1408,7 +1408,7 @@ class Smoke:
                                                                           "--target", str(self.repo)], kit_msg("prompt_terminal", "init"))
         self.seed(dict(pair.split("=", 1) for pair in self.answers()))
         run(["git", "remote", "rename", "origin", "upstream"], self.repo)
-        self.answered(msg("smoke_init_no_origin"), self.init(), 2, kit_msg("init_no_origin", self.repo))
+        self.answered(msg("smoke_init_no_origin"), self.init(), 1, kit_msg("init_no_origin", self.repo))
         self.check(msg("smoke_init_no_origin"), not (self.repo / LOCK).exists())
         run(["git", "remote", "rename", "upstream", "origin"], self.repo)
         if not self.answered(msg("smoke_init"), self.init()):
@@ -1488,7 +1488,7 @@ class Smoke:
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
         self.untouched(msg("smoke_script_no_terminal"), script, "только в терминале", env)
         checksum.write_text(f"{'0' * 64}  {published.name}\n")
-        self.answered(msg("smoke_script_sha"), self.terminal(script, env=env), 2, "sha256")
+        self.answered(msg("smoke_script_sha"), self.terminal(script, env=env), 1, "sha256")
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
         self.seed(dict(pair.split("=", 1) for pair in self.answers()))
         if self.answered(msg("smoke_script"), self.terminal(script, env=env)):

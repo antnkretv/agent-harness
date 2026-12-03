@@ -70,8 +70,8 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     header = commands.add_parser("header", help=msg("commit_text_cli_header"))
     header.add_argument("text", help=msg("commit_text_cli_text"))
-    for name in ("language", "words"):
-        command = commands.add_parser(name, help=msg("commit_text_cli_" + name))
+    for command in (commands.add_parser("language", help=msg("commit_text_cli_language")),
+                    commands.add_parser("words", help=msg("commit_text_cli_words"))):
         command.add_argument("file", help=msg("commit_text_cli_file"))
         command.add_argument("--stored", action="store_true", help=msg("commit_text_cli_stored"))
     args = parser.parse_args()
