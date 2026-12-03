@@ -23,7 +23,6 @@ from ci_common import (  # noqa: E402
     generated_path,
     get,
     get_list,
-    get_records,
     heading_anchor,
     kit_owned,
     linked,
@@ -176,7 +175,7 @@ def check_links(files: list[str]) -> list[str]:
     return [f"{path} => {target}" for path, target, places in missing if not places & skipped]
 
 
-RETIRED_SPEC = re.compile(r"specs/((?:\d{3}|\d{8}-\d{6})-[a-z0-9-]+)")
+RETIRED_SPEC = re.compile(r"specs/(\d{8}-\d{6}-[a-z0-9-]+)")
 SCANNED_SUFFIXES = (".md", ".py", ".sh", ".json", ".yml", ".yaml", ".cs", ".ts", ".tsx", ".js", ".mjs", ".txt")
 
 
@@ -662,6 +661,7 @@ def report(title: str, problems: list[str], hint: str) -> bool:
 
 
 def agents() -> int:
+    argparse.ArgumentParser(description=msg("agent_files_cli")).parse_args()
     every = tracked()
     passed = []
     files = [f for f in every if in_agents_area(f) and not skill_path(f)]
@@ -692,15 +692,15 @@ def agents() -> int:
     return 1
 
 
-def main(description: str) -> int:
-    parser = argparse.ArgumentParser(description=description)
+def main() -> int:
+    parser = argparse.ArgumentParser(description=msg("docs_cli"))
     parser.add_argument("--area", choices=["docs"])
     parser.add_argument("--retired-specs", action="store_true",
-                        help="только пути снятых каталогов спек; областью не отбирается")
+                        help=msg("docs_cli_retired_specs"))
     parser.add_argument("--anchors", action="store_true",
-                        help="только ссылки и их якоря во всех отслеживаемых Markdown; областью не отбирается")
+                        help=msg("docs_cli_anchors"))
     parser.add_argument("--kit-files", action="store_true",
-                        help="якоря и в файлах комплекта: их сверяет kit.py check в репозитории комплекта")
+                        help=msg("docs_cli_kit_files"))
     args = parser.parse_args()
     if not args.area and not args.retired_specs and not args.anchors:
         parser.error(msg("docs_need_area"))

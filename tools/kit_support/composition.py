@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import functools
 import json
 from collections import Counter
 import os
+import posixpath
 import re
 from pathlib import Path
 
@@ -29,7 +31,6 @@ from installer.resources import (
     PROJECT_BLOCK,
     AREA_MAP,
     CONDITION,
-    GUIDES,
     METHODOLOGY,
     PLACEHOLDER,
     POSIX_MODES,
@@ -42,12 +43,14 @@ from installer.resources import (
 )
 
 from .catalog_checks import catalog_paths, catalog_problems, setting_holders
-from .context import KIT, REFERENCE, SHIPPED, catalog, msg
+from .context import KIT, KIT_DOCUMENTS, REFERENCE, SHIPPED, catalog, msg
 from .source import git, tree_files
 
 
-INTERNAL_DOCS = ("docs/maintainers/", ".harness/docs/")
-DOCS_LINK = re.compile(re.escape(DOCS_TOKEN) + r"/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
+INTERNAL_DOCS = ("docs/maintainers/",)
+DOCS_LINK = re.compile(r"(?:" + re.escape(DOCS_TOKEN) + r"|\]\(docs/reference)/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
+GIT_READ = (".gitignore", ".gitattributes")
+LOCAL_LINK = re.compile(r"\]\((?!https?:|#|docs/reference/)([^)#\s]+)(?:#([\w-]+))?\)")
 
 
 def internal_docs(shipped: list[str]) -> list[str]:
@@ -64,9 +67,18 @@ def internal_docs(shipped: list[str]) -> list[str]:
                 problems.append(msg("kit_docs_target", path, found.group(0)))
             elif anchor and target.is_file() and anchor not in heading_slugs(target):
                 problems.append(msg("kit_docs_target", path, found.group(0)))
+    delivered = set(shipped)
+    for path in KIT_DOCUMENTS:
+        for found in LOCAL_LINK.finditer((KIT / path).read_text(encoding="utf-8")):
+            name, anchor = posixpath.normpath(found.group(1)), found.group(2)
+            target = KIT / name
+            inside = name in delivered or any(item.startswith(name + "/") for item in delivered)
+            if not inside or anchor and target.is_file() and anchor not in heading_slugs(target):
+                problems.append(msg("kit_local_target", path, found.group(0)))
     return problems
 
 
+@functools.cache
 def heading_slugs(path: Path) -> set[str]:
     headings = re.findall(r"^#{1,6} +(.+?) *$", path.read_text(encoding="utf-8"), re.M)
     return {re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in headings}
@@ -75,11 +87,9 @@ def heading_slugs(path: Path) -> set[str]:
 def composition(kit: dict) -> list[str]:
     problems = []
     files = tree_files()
-    declared = {f"payload/{path}" for path, meta in kit["files"].items() if not meta.get("compiled")}
+    declared = {f"payload/{path}" for path in kit["files"]}
     present = {path for path in files if path.startswith("payload/")}
-    compiled = {f"payload/{path}" for path, meta in kit["files"].items() if meta.get("compiled")}
-    problems += [msg("kit_compiled_shipped", path) for path in sorted(present & compiled)]
-    problems += [msg("kit_undeclared", path) for path in sorted(present - declared - compiled)]
+    problems += [msg("kit_undeclared", path) for path in sorted(present - declared)]
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
     problems += internal_docs([*files, *SHIPPED])
     modules = catalog()
@@ -101,6 +111,8 @@ def composition(kit: dict) -> list[str]:
             problems.append(msg("kit_role_unknown", path, meta.get("role")))
         if "place" in meta and (meta.get("role", "managed") != "managed" or meta["place"] not in EXPLICIT_PLACES):
             problems.append(msg("kit_place_unknown", path, meta["place"]))
+        if posixpath.basename(path) in GIT_READ and place_of(meta.get("role", "managed"), meta.get("place", "")) != "shell":
+            problems.append(msg("kit_git_read_place", path))
         if "at" in meta:
             extensions = modules["modules"].get(owner(meta), {}).get("extensions", {})
             if not extensions or any(meta["at"] not in spec for spec in extensions.values()):
@@ -118,13 +130,9 @@ def composition(kit: dict) -> list[str]:
             folder, target = path.split("/", 2)[1:]
             if folder not in folders or target not in kit["files"]:
                 problems.append(msg("kit_fragment_orphan", path))
-    for name in SHIPPED + GUIDES:
+    for name in SHIPPED:
         if not (KIT / name).is_file():
             problems.append(msg("kit_missing", name))
-    # Условие инструкции установки называет путь каталога: опечатка молча сняла бы участок из каждого архива.
-    for name in GUIDES:
-        template = (KIT / name).read_text(encoding="utf-8") if (KIT / name).is_file() else ""
-        problems += condition_problems(name, template, paths)
     # Режим в составе сверяется с индексом git: архив и распаковка его не переносят, установщик берет его из kit.json.
     staged = {}
     for line in git("ls-files", "-s", "-z", "--", "payload").decode("utf-8").split("\0"):

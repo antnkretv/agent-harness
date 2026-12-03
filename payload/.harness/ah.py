@@ -1,22 +1,8 @@
-"""Загрузчик agent-harness: ставит в кеш архив версии из .harness/state/lock.json и передает команду утилите ah.
-
-    python3 .harness/ah.py install [--archive <архив>]   # Windows: py -3 .harness/ah.py install
-    python3 .harness/ah.py upgrade [--version <версия> | --new-archive <архив>]  # ветка, lock и PR
-    python3 .harness/ah.py change                         # смена настроек в терминале: вопросы с прежними ответами, затем apply
-    python3 .harness/ah.py apply                          # правка манифеста: слой и ответы по манифесту, без вопросов
-    python3 .harness/ah.py doctor                         # зависимости комплекта против машины
-
-Комплект версии лежит в кеше <имя>-<версия>/kit. Его нет - загрузчик скачивает архив выпуска kit.version
-из kit.repository или берет архив флагом --archive и сверяет файлы с kit.tree. Сборку под манифест и
-ссылку .harness/kit ставит install. Хуки агентов вызывают .harness/hooks/dispatch.py.
-"""
-
 from __future__ import annotations
 
 import hashlib
 import json
 import os
-import runpy
 import shutil
 import subprocess
 import sys
@@ -27,22 +13,23 @@ ROOT = Path(__file__).resolve().parents[1]
 OWN_ARCHIVE = ("init", "apply", "review")
 CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache")
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
-LOCK = ".harness/state/lock.json"
-MSG_unpinned='ah: в .harness/state/lock.json нет kit.tree: комплект ставится командой apply --archive'
+LOCK = ".harness/project/lock.json"
+MSG_unpinned='ah: в .harness/project/lock.json нет kit.tree: комплект ставится командой apply --archive'
 MSG_no_archive='ah: после --archive нужен путь к архиву'
 MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
 MSG_built='ah: файлы архива %s не сходятся с kit.tree %s из lock.json'
 MSG_uncached='ah: версии %s нет в кеше %s, а адреса выпуска в lock.json нет: передайте архив флагом --archive'
 MSG_download='ah: архив выпуска %s не скачан: %s. Передайте архив флагом --archive'
 MSG_offline='версии %s нет в кеше %s, а этот хук сеть не использует'
-MSG_lock_unread='ah: .harness/state/lock.json не прочитан: %s'
-MSG_lock_bom='ah: .harness/state/lock.json начинается с BOM: сохраните без BOM'
-MSG_lock_broken='ah: .harness/state/lock.json - не JSON в UTF-8: %s'
-MSG_lock_kit='ah: в .harness/state/lock.json поле kit - не объект'
+MSG_lock_unread='ah: .harness/project/lock.json не прочитан: %s'
+MSG_lock_bom='ah: .harness/project/lock.json начинается с BOM: сохраните без BOM'
+MSG_lock_broken='ah: .harness/project/lock.json - не JSON в UTF-8: %s'
+MSG_lock_kit='ah: в .harness/project/lock.json поле kit - не объект'
 MSG_old_python='ah: Python %s не распаковывает архив безопасно: нужен Python 3.11.4 или новее'
 MSG_junction='ah: ссылка %s на версию в кеше не создана: %s'
 MSG_link_busy='ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
 MSG_failed='ah: %s'
+MSG_help='Загрузить комплект версии из lock.json и передать ему команду: install, upgrade, change, apply, doctor; --archive <архив> - архив версии вместо скачивания выпуска; справка команды - python3 .harness/ah.py <команда> --help'
 
 
 def msg(key: str, *args: object) -> str:
@@ -238,11 +225,7 @@ def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProce
 
 def main(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
-        print(__doc__)
-        return 0
-    if args[0] == "hook":
-        sys.argv = [str(ROOT / ".harness" / "hooks" / "dispatch.py"), *args[1:]]
-        runpy.run_path(sys.argv[0], run_name="__main__")
+        print(msg("help"))
         return 0
     archive = None
     if "--archive" in args and args[0] not in OWN_ARCHIVE:

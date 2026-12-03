@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 from session_results import session_result
 from session_results import native_result
 from collections import Counter
@@ -817,12 +818,12 @@ def machine(record: dict, kind: str) -> str:
 
 
 def main() -> int:
-    if not 2 <= len(sys.argv) <= 3:
-        warn("digest_usage")
-        return 0
-
+    parser = argparse.ArgumentParser(description=msg("digest_cli"))
+    parser.add_argument("log", help=msg("digest_cli_log"))
+    parser.add_argument("kind", nargs="?", default="", help=msg("digest_cli_kind"))
+    args = parser.parse_args()
     try:
-        digest(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else "")
+        digest(args.log, args.kind)
     except Exception as error:  # noqa: BLE001
         warn("digest_failed_build", type(error).__name__, error)
     return 0

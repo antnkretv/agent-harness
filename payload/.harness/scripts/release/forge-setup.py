@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, forge, module_paths, msg, release_branches, secrets, setting  # noqa: E402
+from ci_common import UNCHECKED, forge, harness_file, module_paths, msg, release_branches, secrets, setting  # noqa: E402
 from manifest import secrets_use  # noqa: E402
 
-METHODOLOGY = os.path.join(ROOT, ".harness", "kit", "methodology.json")
+METHODOLOGY = harness_file("methodology.json")
 EVENT_READERS = {"review", "issue-agent"}
 
 
@@ -115,15 +116,16 @@ def ensure_event_hook() -> int:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("setup_cli")).parse_args()
     print_secrets()
     if forge.missing():
         print(msg("setup_unavailable", forge.missing()), file=sys.stderr)
-        return 3
+        return UNCHECKED
     try:
         failed = ensure_labels()
     except forge.ForgeError as error:
         print(msg("setup_unavailable", error), file=sys.stderr)
-        return 3 if isinstance(error, forge.ForgeUnavailable) else 1
+        return UNCHECKED if isinstance(error, forge.ForgeUnavailable) else 1
     secrets_missing = check_secrets()
     failed += ensure_event_hook()
     release, base = release_branches()
@@ -138,7 +140,9 @@ def main() -> int:
     if steps:
         print()
         print(steps)
-    return 1 if failed else 4 if secrets_missing else 0
+    if secrets_missing:
+        print(msg("setup_secrets_owner"), file=sys.stderr)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ WindowsApps; Linux и macOS берут `python3`. Заглушку WindowsApps W
 | Фаза | Скрипт | Когда идет | Что делает |
 | --- | --- | --- | --- |
 | снапшот окружения | [`cloud-setup.sh`](../../payload/.harness/provisioning/scripts/cloud-setup.sh) | один раз при сборке окружения облачного агента, после `install` комплекта по lock | Vale, shellcheck; .NET SDK и PowerShell при решении .NET; Node и npm при `.node-version`; языковые серверы стеков `dotnet` и `node`; затем шаги проекта `setup.snapshot` манифеста |
-| старт сессии | [`session-start.sh`](../../payload/.harness/hooks/session-start.sh) | каждый старт сессии: [ссылки агентов](#ссылки-агентов) и уборка задач в фоне; остальное - только удаленной | тулчейн по манифесту, окружение сессии с расширением `agents.envScript`, языковые серверы стеков, зависимости репозитория и `core.hooksPath`, затем шаги проекта `setup.session` манифеста |
+| старт сессии | [`session-start.sh`](../../payload/.harness/hooks/session-start.sh) | каждый старт сессии: [ссылки агентов](#ссылки-агентов) и уборка задач в фоне; остальное - только удаленной | тулчейн по манифесту, окружение сессии с расширением `agents.envScript`, языковые серверы стеков, зависимости репозитория, затем шаги проекта `setup.session` манифеста |
 
 `session-start.sh` пишет вывод шагов в журнал `.git/harness/session-start.log`, а в сессию отдает
 одну строку итога. При отказе шага подготовки или шага проекта он называет шаг и последние строки
@@ -76,28 +76,14 @@ Bash. Поэтому хук старта дописывает то же окру
 
 ### Ссылки агентов
 
-Скиллы и правила агентов по путям хранятся одним оригиналом в `.agents/skills/` и `.agents/rules/`.
-Правило лежит в корне или в любом подкаталоге `.agents/rules/` и задает норму, которую агент
-соблюдает при правке своих путей ([роли текста](root-entry-docs.md#роли-текста-для-агента)).
+Где лежат правила и скиллы, какие ссылки на них ставятся, кто их ставит и что дает отказ -
+[правила и ссылки агентов](../reference/harness-parameters.md#правила-и-ссылки-агентов). Ссылки ставит
+[`agent_links.py`](../../payload/.harness/lib/agent_links.py), его вызывают:
 
-Ссылки на них - `.claude/skills`, `.claude/rules/<подкаталог>/harness-<имя>.md` и
-`.cursor/rules/<подкаталог>/harness-<имя>.mdc` - создает [`agent_links.py`](../../payload/.harness/lib/agent_links.py).
-Ссылка правила лежит в том же подкаталоге, что и правило в `.agents/rules/`. Неверную ссылку скрипт
-заменяет, ссылку на исчезнувшее правило удаляет вместе с опустевшим подкаталогом. На Windows, если
-символическую ссылку создать нельзя, он ставит junction для каталога и жесткую ссылку для файла.
-
-В git ссылки не попадают. В свежем клоне их ставит первая установка слоя, кто бы ее ни запустил:
-первый хук любого агента, команда `install` окружения Cursor Cloud или
-`python3 .harness/ah.py install` человека. Скрипт вызывают:
-
-- **`ah install`:** после файлов слоя. Отказ скрипта установка называет и не останавливается: хуки
-  агента работают и без ссылок;
-- **`session-start.sh`:** первым шагом каждого старта сессии: `SessionStart` Claude Code,
-  `sessionStart` и `workspaceOpen` Cursor. Отказ останавливает старт с кодом 1 до подготовки
-  удаленной сессии, и тулчейн с зависимостями не ставятся. Такой отказ дает, например, каталог на
-  месте ссылки - копия скиллов в `.claude/skills/`: перенесите свои скиллы в `.agents/skills/` и
-  удалите каталог. Копии скиллов `harness-*` установка не переносит, а удаляет: они живут только в
-  архиве комплекта;
+- **`ah install`:** после файлов слоя; хуки агента работают и без ссылок;
+- **`session-start.sh`:** первым шагом каждого старта сессии: `SessionStart` Claude Code и Codex,
+  `sessionStart` и `workspaceOpen` Cursor. Отказ останавливает старт с кодом 1, и тулчейн с зависимостями
+  не ставятся. Копии скиллов `harness-*` установка не переносит, а удаляет: они живут только в архиве комплекта;
 - **`.cursor/start.sh`:** на старте машины Cursor Cloud, где `sessionStart` не срабатывает; отказ
   в `start.sh` старт машины не останавливает;
 - **`agent_runtime`:** перед сессией агента в CI. Отказ завершает сессию с причиной. Исключение:
@@ -111,7 +97,7 @@ Bash. Поэтому хук старта дописывает то же окру
 | --- | --- | --- |
 | Claude Code (web), `agents/claude-code` | поле setup script окружения на claude.ai/code: [сниппет](#setup-script-облачного-окружения) | хук `SessionStart` в [`.claude/settings.json`](../../payload/.claude/settings.json) |
 | Cursor Cloud, `agents/cursor` | `install` в [`.cursor/environment.json`](../../payload/.cursor/environment.json) | `start` - [`.cursor/start.sh`](../../payload/.cursor/start.sh); хуки `sessionStart` и `workspaceOpen` в [`.cursor/hooks.json`](../../payload/.cursor/hooks.json) |
-| Codex, `agents/codex` | поле setup script облачного окружения Codex: тот же [сниппет](#setup-script-облачного-окружения) | хука старта сессии нет: слой ставит хук промпта в [`.codex/hooks.json`](../../payload/.codex/hooks.json) |
+| Codex, `agents/codex` | поле setup script облачного окружения Codex: тот же [сниппет](#setup-script-облачного-окружения) | хук `SessionStart` в [`.codex/hooks.json`](../../payload/.codex/hooks.json) |
 
 Каждый хук агента вызывает `.harness/hooks/python.cmd .harness/hooks/dispatch.py <хук>`. В сессии
 конвейера вход хуков ставит слой версии lock загрузчиком, если слоя нет или он устарел, и запускает
@@ -143,17 +129,7 @@ Cursor CLI ставит и обновляет собственный устан�
 
 Поле setup script хранится в настройках окружения у поставщика агента, а не в репозитории. Скрипт
 поля находит checkout, ставит комплект по lock (`cloud-setup.sh` в git не лежит) и передает
-управление `cloud-setup.sh`:
-
-```bash
-#!/bin/bash
-for d in "$PWD" /home/user/* /workspace/* "$HOME"/*; do
-  [ -f "$d/.harness/ah.py" ] || continue
-  cd "$d" && python3 .harness/ah.py install && exec .harness/kit/provisioning/scripts/cloud-setup.sh
-  exit 0
-done
-exit 0
-```
+управление `cloud-setup.sh`; текст скрипта - [окружение облачного агента](../../INSTALL.md#окружение-облачного-агента).
 
 В окружении облачного агента держи один репозиторий проекта. С несколькими репозиториями агент
 стартует в общем каталоге над клонами, не видит хуков старта и навыков проекта, и комплект не
@@ -177,8 +153,8 @@ Codex слой ставит первый хук, а тулчейн, зависи
 | Ненулевой код | создание сессии отказывает | сессия стартует, ошибка видна в stderr |
 | Бюджет | около 5 минут | `timeout` хука в секундах: 900 |
 
-В setup script идет общий тулчейн, в хук - то, что зависит от ветки: зависимости репозитория и
-`core.hooksPath`. Без setup script хук повторяет установку общего тулчейна и зависимостей.
+В setup script идет общий тулчейн, в хук - то, что зависит от ветки: зависимости репозитория.
+Без setup script хук повторяет установку общего тулчейна и зависимостей.
 Дополнительные инструменты и окружение проекта готовит сам проект. Кеш окружения пересобирается
 при правке setup script, при правке списка разрешенных хостов и примерно раз в семь дней.
 
@@ -203,7 +179,7 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 | `ensure-npm.sh` | `stack/node` | npm из `devEngines` корневого `package.json` | `devEngines` |
 | `ensure-lsp.sh` | `stack/dotnet`, `stack/node` | мост MCP `lsp-mcp.mjs` и языковые серверы из `.lsp-mcp.json`: npm-пакеты и `csharp-ls` в `HARNESS_LSP_HOME`, по умолчанию `~/.local/share/harness-lsp` | `.lsp-mcp.json` |
 | `ensure-agent-cli.sh` | `review`, `issue-agent`, `alert-triage` | CLI агента CI `claude-code`, `codex` или `cursor`: npm-пакет или архив выпуска со сверкой sha256; без npm сначала Node через `ensure-node.sh`, затем установка CLI в npm prefix окружения | `agents.cli` в `.harness/project/manifest.json` |
-| `ensure-repo-deps.sh` | `core` | `npm ci` при корневом `package.json`, `dotnet restore` при решении, `core.hooksPath` по модулю `githooks` в `lock.json` | lock-файлы |
+| `ensure-repo-deps.sh` | `core` | `npm ci` при корневом `package.json`, `dotnet restore` при решении | lock-файлы |
 | `toolchain-env.sh` | `core` | PATH и `DOTNET_ROOT` для поставленного тулчейна; `VSTEST_ARTIFACTS_BASE_DIRECTORY` там, где нет `/run/user/<uid>` | - |
 | `ensure-toolchain-profile.sh` | `core` | подключение окружения сессии `session-env.sh` в файлах старта Bash | - |
 | `session-env.sh` | `core` | окружение сессии агента: общий тулчейн и расширение `agents.envScript`; `--export` печатает его | - |

@@ -1,8 +1,9 @@
 #Requires -Version 7.0
 $ErrorActionPreference = 'SilentlyContinue'
 
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if (-not $root) { exit 0 }
+$layer = Split-Path -Parent $PSScriptRoot
+if ((Split-Path -Leaf $layer) -ne 'kit' -or (Split-Path -Leaf (Split-Path -Parent $layer)) -ne '.harness') { exit 0 }
+$root = Split-Path -Parent (Split-Path -Parent $layer)
 
 $messages = @{}
 foreach ($registry in @((Join-Path $root '.harness/kit/messages.env'), (Join-Path $root '.harness/project/messages.env'))) {

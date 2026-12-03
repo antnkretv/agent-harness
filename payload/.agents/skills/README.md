@@ -1,6 +1,7 @@
 # Индекс скиллов
 
-Скиллы комплекта harness лежат в `.agents/skills/ah-*`, поставка Spec Kit - в `.agents/skills/speckit-*`. Здесь - скиллы проекта.
+Скиллы комплекта harness (`.agents/skills/ah-*`) и Spec Kit (`.agents/skills/speckit-*`, модуль `sdd/speckit`) ставит
+комплект вне git. Здесь - скиллы проекта.
 
 ## Проектные скиллы
 

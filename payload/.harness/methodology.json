@@ -218,13 +218,6 @@
       ]
     },
     {
-      "id": "agent-permissions",
-      "enabled": true,
-      "title": "Запреты действий агента объявлены манифестом, а не схемой исполнителя",
-      "doc": ".harness/kit/README.md",
-      "gate": ".harness/kit/scripts/check/check-agent-permissions.py"
-    },
-    {
       "id": "code-review",
       "module": "review",
       "enabled": true,
@@ -553,10 +546,6 @@
       "managedLabel": "agent-managed",
       "verdict": ".harness/kit/scripts/review/review_verdict.py",
       "statusPrefix": "review",
-      "_verdicts": [
-        "Слово решения в маркере данных вердикта (строка Результат несет значок): его пишут",
-        "публикатор и локальный круг, по нему маршрутизатор и воркфлоу находят решенное."
-      ],
       "verdicts": {
         "approve": "апрув",
         "changes": "правки"
@@ -570,20 +559,8 @@
         "places": 3,
         "frequent": 30
       },
-      "_machineTextExcept": [
-        "Разница с docs.machineTextPrefixes, а не своя копия списка: тому specs/",
-        "машинный текст, а разбору спека проза - коду в ней искать нечего."
-      ],
-      "_proseAlso": [
-        "Прозой считается по имени, а не по расширению: указатель активного трека",
-        "меняется раз в трек, разбирать в нем коду нечего."
-      ],
       "proseAlso": [
         ".specify/feature.json"
-      ],
-      "_proseExcept": [
-        "Шаблон публикуемого текста - часть кода публикатора: PR из одних шаблонов",
-        "проходы кода и архитектуры не снимает."
       ],
       "proseExcept": [
         ".harness/kit/templates/"
@@ -691,7 +668,7 @@
               "id": "accepted-advice",
               "title": "Принятый совет исправлен этим же PR",
               "check": "pull_request_read:get_review_comments",
-              "doc": ".harness/kit/CONTRIBUTING.md#10-находки-по-пути"
+              "doc": ".agents/rules/scope-findings.md"
             }
           ]
         },
@@ -722,8 +699,7 @@
           "gates": [],
           "handoff": {
             "label": "merge-by-agent",
-            "actor": "agent",
-            "method": "squash"
+            "actor": "agent"
           },
           "method": "squash"
         },
@@ -945,7 +921,7 @@
       }
     },
     "findings": {
-      "doc": ".harness/kit/CONTRIBUTING.md#10-находки-по-пути",
+      "doc": ".agents/rules/scope-findings.md",
       "waiver": "Отложено по просьбе:",
       "defer": [
         "не чинилось",
@@ -986,11 +962,11 @@
         "*.lock.json",
         "*-lock.json",
         "*-lock.yaml",
-        ".harness/state/*"
+        ".harness/project/lock.json"
       ]
     },
     "postApprovalFix": {
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md#gates",
+      "doc": ".harness/kit/README.md#правка-после-апрува",
       "lines": 50,
       "build": [
         "*.csproj",

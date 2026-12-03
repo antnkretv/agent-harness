@@ -46,8 +46,9 @@ def targets(tool: dict) -> list[Path]:
 
 
 def report(error: Exception) -> str:
+    from platform_messages import msg
     text = f"{type(error).__name__}: {error}"
-    print("agent-gate: " + text, file=sys.stderr)
+    print(msg("gate_report", text), file=sys.stderr)
     return text
 
 
@@ -72,7 +73,7 @@ def fault(event: str, edit: bool, state: Path, error: Exception) -> str:
 
 
 def lead(agent: str, event: str, payload: dict, session: str, tool: dict, starting: bool) -> str:
-    sys.path[:0] = [str(ROOT / ".harness" / "kit" / "scripts")]
+    sys.path[:0] = [str(Path(__file__).parents[1] / "scripts")]
     import script_paths  # noqa: F401
     import pipeline_next as pipeline
 
@@ -169,4 +170,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

@@ -13,7 +13,7 @@ variables:
 
 {{/if}}.harness-install:
   before_script:
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+    - python3 .harness/ah.py install
 
 .harness-pipeline-account:
   environment:
@@ -29,11 +29,11 @@ variables:
 
 .harness-toolchain:
   before_script:
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+    - python3 .harness/ah.py install
     - |
       set -euo pipefail
       scripts=.harness/kit/provisioning/scripts
-      solution=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py project/manifest.json .modules.backend.extensions.dotnet.solution || true)
+      solution=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .modules.backend.extensions.dotnet.solution || true)
       if [ -n "$solution" ]; then
         bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
       fi
@@ -67,7 +67,7 @@ harness-check:
   script:
     - |
       set -euo pipefail
-      policy="$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py project/manifest.json .git.baseBranch)"
+      policy="$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .git.baseBranch)"
       target_branch="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-$policy}"
       base_branch="$target_branch"
       case "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}" in release/*) base_branch="$policy" ;; esac

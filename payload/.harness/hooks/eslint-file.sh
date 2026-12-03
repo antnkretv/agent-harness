@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-set -uo pipefail
+set -euo pipefail
 
 HOOK_NAME=eslint-file
 # shellcheck disable=SC1091
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/hook.sh"
 
-FILE=$(hook_input_file)
-PARSE=$?
+PARSE=0
+FILE=$(hook_input_file) || PARSE=$?
 [ "$PARSE" -eq 0 ] || hook_skip @hook_input_unparsed "$PARSE"
 [ -n "$FILE" ] || hook_skip @hook_no_file_path
 
@@ -36,8 +36,8 @@ APP=$(walk_up "$(dirname "$FILE")" is_app) \
 ESLINT_ROOT=$(walk_up "$APP" is_eslint_root) \
   || hook_skip @hook_eslint_missing "$APP"
 
-OUT=$(cd "$APP" && node "$ESLINT_ROOT/node_modules/eslint/bin/eslint.js" --fix --no-warn-ignored "$FILE" 2>&1)
-STATUS=$?
+STATUS=0
+OUT=$(cd "$APP" && node "$ESLINT_ROOT/node_modules/eslint/bin/eslint.js" --fix --no-warn-ignored "$FILE" 2>&1) || STATUS=$?
 [ "$STATUS" -eq 0 ] && exit 0
 [ "$STATUS" -eq 1 ] || hook_gate_unusable "$STATUS" "$OUT"
 

@@ -1,22 +1,4 @@
 #!/usr/bin/env python3
-"""Каналы уведомлений по манифесту: куда идет вид уведомления и что делать с отказом доставки.
-
-Канал - расширение модуля notifications в .harness/project/manifest.json, его адаптер - channels/<имя>.sh рядом.
-Вид уведомления (release и виды проекта) идет в каналы, которые ему называет настройка модуля events, вид
-без записи - во все включенные каналы. Отказ канала с onFailure=fatal роняет рассылку, с warn - остается
-предупреждением. Рассылает notify.sh.
-
-Контракт адаптера. Уведомление приходит переменными NOTIFY_KIND (вид), NOTIFY_TITLE (заголовок одной
-строкой), NOTIFY_BODY (тело в markdown) и необязательной NOTIFY_STATUS (исход: release, release-failure,
-rollback, rollback-failure - по нему адаптер ставит значок), адресация - переменными канала. Код 0 - доставлено, 3 - канал
-здесь не адресован и пропускается: у выката нет своего запроса на слияние, у канала может не быть токена.
-Иной код - отказ доставки. Свои настройки адаптер читает через manifest.setting: ссылку на секрет
-раскрывает переменная окружения с именем секрета, и значение секрета не печатается.
-
-    ./.harness/hooks/python.cmd .harness/kit/notify/notify.py channels release   # план рассылки: <канал> <политика> на строку
-    ./.harness/hooks/python.cmd .harness/kit/notify/notify.py secrets            # секреты включенных каналов для CI: secret-<n>=<имя>
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -65,11 +47,11 @@ def secret_names() -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser = argparse.ArgumentParser(description=msg("notify_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
-    planned = commands.add_parser("channels", help="каналы вида уведомления и политика отказа")
+    planned = commands.add_parser("channels", help=msg("notify_cli_channels"))
     planned.add_argument("kind")
-    commands.add_parser("secrets", help="имена секретов включенных каналов, secret-<n>=<имя>")
+    commands.add_parser("secrets", help=msg("notify_cli_secrets"))
     args = parser.parse_args()
     if args.command == "secrets":
         for number, name in enumerate(secret_names(), 1):

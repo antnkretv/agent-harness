@@ -55,7 +55,7 @@ jobs:
 
       - &install-kit
         name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: Plan release
         id: plan
@@ -102,8 +102,7 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
 
-      - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+      - *install-kit
 
       - name: Tag the release
         env:
@@ -127,7 +126,7 @@ jobs:
       - name: Resolve release token
         id: token
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py --secret-slots release/tag-flow --slots 1 >> "$GITHUB_OUTPUT"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py slots release/tag-flow --slots 1 >> "$GITHUB_OUTPUT"
 
       - name: Open back-merge PR
         env:

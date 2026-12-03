@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
+
 import argparse
 import dataclasses
 import json
@@ -14,11 +16,11 @@ import tempfile
 import time
 from pathlib import Path
 
-from .catalog import enabled, load_catalog
+from .catalog import effective, enabled, load_catalog
 from .documents import json_text
 from .render import plan
 from .resources import (GITHOOKS, KIT_LINK, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
-                        msg, prefixes, read_lock, repository, say, sha256)
+                        msg, payload_module, prefixes, repository, say, sha256, visible_path)
 from .state import Installer
 from .verify import installed_kit
 
@@ -29,6 +31,7 @@ AGENT_RULES = ".harness/scripts/agent/agent-rules.py"
 EXCLUDE = "info/exclude"
 SECTION = "# harness:begin ", "# harness:end "
 LOCK_TRIES, LOCK_PAUSE, LOCK_STALE = 300, 0.05, 10
+INSTALL_LOCK, INSTALL_WAIT = "harness/install.lock", 600
 
 
 def archive_build(archive: Path) -> tuple[str, dict, str]:
@@ -98,7 +101,25 @@ def claimed(lock: Path) -> int:
             except FileNotFoundError:
                 continue
             time.sleep(LOCK_PAUSE)
-    raise Refusal(msg("install_exclude_busy", lock))
+    raise Refusal(msg("install_lock_busy", lock))
+
+
+@contextmanager
+def serialized(root: Path):
+    lock = git_file(root, INSTALL_LOCK)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    locks = payload_module("file_lock", ".harness/lib/file_lock.py")
+    deadline = time.monotonic() + INSTALL_WAIT
+    with ExitStack() as held:
+        while True:
+            try:
+                held.enter_context(locks.locked(lock))
+                break
+            except locks.Busy:
+                if time.monotonic() > deadline:
+                    raise Refusal(msg("install_lock_busy", lock)) from None
+                time.sleep(LOCK_PAUSE)
+        yield
 
 
 def exclude(root: Path, paths: list[str]) -> None:
@@ -143,10 +164,6 @@ def recorded(record: Path) -> dict:
 MARKDOWN_TARGET = re.compile(r"(\]\(<?)([^)\s>#]+)")
 
 
-def seen_at(path: str) -> str:
-    return path if link_of(path) else kit_path(path)
-
-
 def relinked(items: list) -> list:
     placed = {item.path for item in items}
     folders = {folder for path in placed for folder in prefixes(path)[:-1]}
@@ -166,7 +183,7 @@ def relinked(items: list) -> list:
         if not item.path.endswith((".md", ".mdc")):
             fresh.append(item)
             continue
-        here, there = posixpath.dirname(item.path), posixpath.dirname(seen_at(item.path))
+        here, there = posixpath.dirname(item.path), posixpath.dirname(visible_path(item.path))
 
         def moved(match: re.Match[str]) -> str:
             target = match.group(2)
@@ -195,10 +212,14 @@ def intact(path: Path, item) -> bool:
         return False
 
 
+def complete(target: Path, items: list) -> bool:
+    return (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items)
+
+
 def built(items: list, kit: dict) -> Path:
     builds = loader().home_of(kit).parent / "builds"
     target = builds / build_key(items)
-    if (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items):
+    if complete(target, items):
         return target
     builds.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".build-", dir=builds))
@@ -216,7 +237,7 @@ def built(items: list, kit: dict) -> Path:
                 os.replace(target, stale)
             os.replace(work, target)
         except OSError as error:
-            if not ((target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items)):
+            if not complete(target, items):
                 raise Refusal(msg("install_build_busy", target, error)) from error
         shutil.rmtree(stale, ignore_errors=True)
     finally:
@@ -231,10 +252,7 @@ def retired(root: Path, paths, keep: set[str]) -> list[str]:
         if path in keep or path.startswith(KIT_LINK + "/") or not (target.is_file() or linked(target)) \
                 or any(linked(root / folder) for folder in prefixes(path)[:-1]):
             continue
-        if linked(target) or target.is_file():
-            target.unlink()
-        elif target.is_dir():
-            continue
+        target.unlink()
         gone.append(path)
         folder = target.parent
         while folder != root and folder.is_dir() and not linked(folder) and not any(folder.iterdir()):
@@ -243,14 +261,16 @@ def retired(root: Path, paths, keep: set[str]) -> list[str]:
     return gone
 
 
-def place_files(root: Path, every: list, kit: dict) -> Installer:
+def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
     items = relinked([item for item in every if item.place == "lock"])
     record = record_path(root)
     previous = recorded(record)
     installer = Installer(root, False)
     build = built(items, kit)
-    keep = {link_of(item.path) for item in items} | {item.path for item in items if link_of(item.path)}
-    for path in retired(root, previous.get("files", {}), set()) + retired(root, previous.get("links", {}), keep):
+    tracked = {item.path for item in every if item.place != "lock"}
+    keep = {link_of(item.path) for item in items} | {item.path for item in items if link_of(item.path)} | tracked
+    filed = {item.path for item in items if link_of(item.path) == item.path} | tracked
+    for path in retired(root, previous.get("files", {}), filed) + retired(root, previous.get("links", {}), keep):
         installer.report.append((path, msg("state_retired")))
     links = []
     for link in sorted({link_of(item.path) for item in items} - {""}):
@@ -269,8 +289,8 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
             (root / link).unlink()
         make_link(root / link, target)
         installer.report.append((link, msg("state_updated")))
-    files = {seen_at(item.path): sha256(item.content) for item in items}
-    text = json_text({"kit": read_lock(root).get("kit", {}).get("tree", ""), "build": build.name,
+    files = {visible_path(item.path): sha256(item.content) for item in items}
+    text = json_text({"kit": tree, "build": build.name,
                       "files": dict(sorted(files.items())), "links": {link: kit_path(link) for link in links}})
     if previous.get("build") != build.name:
         installer.report.append((KIT_LINK, msg("state_updated")))
@@ -284,27 +304,38 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
     return installer
 
 
-def install(args: argparse.Namespace) -> int:
-    root = repository(args.target)
-    lock, kit = installed_kit(root)
-    project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
-    every = plan(kit_root(), kit, load_catalog(), project, root, lock)
+def layer_checked(root: Path, every: list) -> None:
     layer = "\n".join(item.path for item in every if item.place == "lock")
     planned = subprocess.run([sys.executable, "-B", str(kit_root() / "payload" / AGENT_RULES), "--root", str(root), "--dry-run", "--layer"],
                              cwd=root, input=layer, capture_output=True, text=True, encoding="utf-8")
     if planned.returncode:
         raise Refusal(planned.stderr.strip())
-    installer = place_files(root, every, kit)
-    hooks = git(root, "config", "--get", "core.hooksPath", check=False)
+
+
+def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False) -> Installer:
+    with serialized(root):
+        installer = place_files(root, every, kit, tree)
+        moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8")
+        if not quiet:
+            print(moved.stdout, end="")
+        if moved.returncode:
+            raise Refusal(moved.stderr.strip())
+        agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8")
+        if agents.returncode:
+            print(agents.stderr.strip(), file=sys.stderr)
+    return installer
+
+
+def install(args: argparse.Namespace) -> int:
+    root = repository(args.target)
+    lock, kit = installed_kit(root)
+    project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
+    every = plan(kit_root(), kit, load_catalog(), project, root, lock)
+    layer_checked(root, every)
+    installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""))
+    hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
     if "githooks" in enabled(project) and hooks != GITHOOKS:
         git(root, "config", "core.hooksPath", GITHOOKS, check=False)
-    moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8")
-    print(moved.stdout, end="")
-    if moved.returncode:
-        raise Refusal(moved.stderr.strip())
-    agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8")
-    if agents.returncode:
-        print(agents.stderr.strip(), file=sys.stderr)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")
     if installer.report:

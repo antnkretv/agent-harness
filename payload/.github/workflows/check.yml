@@ -24,13 +24,13 @@ jobs:
           fetch-depth: 0
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: Detect toolchain
         id: toolchain
         run: |
           set -euo pipefail
-          solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py project/manifest.json .modules.backend.extensions.dotnet.solution || true)
+          solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json .modules.backend.extensions.dotnet.solution || true)
           echo "dotnet=$([ -n "$solution" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "node=$([ -f .node-version ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
@@ -66,7 +66,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          policy="$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py project/manifest.json .git.baseBranch)"
+          policy="$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json .git.baseBranch)"
           target="origin/${BASE_REF:-$policy}"
           ref="$target"
           case "$HEAD_REF" in release/*) ref="origin/$policy" ;; esac

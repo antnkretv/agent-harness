@@ -98,11 +98,10 @@ def policy_hash(base: str = "") -> str:
             return b""
         with open(full, "rb") as handle:
             return handle.read()
-    paths = {".harness/kit/methodology.json", ".harness/project/manifest.json", LOCK, *PINNED}
+    paths = {".harness/kit/methodology.json", ".harness/project/manifest.json", LOCK}
     if base:
         tree = base_paths(base)
-        paths = {".harness/kit/methodology.json", ".harness/project/manifest.json", LOCK,
-                 *(found for path in PINNED for found in named_scripts(tree, os.path.basename(path)) or [path])}
+        paths |= {found for path in PINNED for found in named_scripts(tree, os.path.basename(path)) or [path]}
         raw = read(".harness/kit/methodology.json")
         if not raw:
             raise RuntimeError(msg('runtime_trusted_base_methodology_is_unavailable'))
@@ -110,7 +109,7 @@ def policy_hash(base: str = "") -> str:
         paths.update(path.partition("#")[0] for entry in [review, *review.get("steps", []), review.get("fallback", {})]
                      for key in ("doc", "prompt", "commonPrompt") if (path := entry.get(key)))
     else:
-        paths |= round_paths()
+        paths |= {*PINNED, *round_paths()}
     for path in [path for path in sorted(paths) if path.endswith(".md")]:
         paths |= set(BASE_PATH.findall(read(path).decode("utf-8", "replace")))
     for path in sorted(paths):

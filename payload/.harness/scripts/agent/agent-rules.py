@@ -1,25 +1,4 @@
 #!/usr/bin/env python3
-"""Перенос правил и скиллов агентов из каталогов агентов в .agents.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-rules.py --dry-run   # план без записи
-    ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-rules.py
-
-Свое правило проекта из .claude/rules и .cursor/rules, в том числе в формате .mdc, ложится в .agents/rules
-в тот же подкаталог файлом .md под уникальным в нем именем с фронтматтером обоих агентов; свой скилл из
-.claude/skills, .cursor/skills и .codex/skills - в .agents/skills, копия скилла установки harness-*
-удаляется. Перенос - только перемещение: текст правила не меняется, в docs не выносится и не
-сокращается. Ссылки внутри перенесенных файлов и ссылки на них из Markdown проекта
-пересчитываются, текст ссылки со старым именем или путем файла называет новое. В текстовых файлах проекта
-путь к перенесенному файлу или каталогу скилла, освобожденный каталог агента (.cursor/skills), шаблон
-путей правил агента и имя перенесенного правила, если
-другого файла с таким именем нет, указывают на новое место. Матчер правила, под который попадал перенесенный файл, получает его новый путь; матчер, который
-держал только старые пути, снимается. Файлы комплекта по lock.json и .harness/state скрипт не трогает.
-
-Правку пути в манифесте проекта ставит apply: скрипт называет его следующим шагом.
-
-Коды возврата: 0 - перенесено или переносить нечего, 1 - конфликт имен: вывод называет файл, а дерево не
-меняется.
-"""
 from __future__ import annotations
 
 import argparse
@@ -368,7 +347,7 @@ def compose(plan: Plan) -> dict[str, str]:
     mentions = Mentions(plan, after)
     written: dict[str, str] = {}
     for path in sorted(set(plan.files) | set(plan.moves)):
-        if (path in plan.owned or path.startswith(".harness/state/")
+        if (path in plan.owned or path == ".harness/project/lock.json"
                 or posixpath.basename(path).endswith("ignore")):
             continue
         original = textual(path)
@@ -428,10 +407,10 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--dry-run", action="store_true", help="напечатать план и ничего не писать")
-    parser.add_argument("--root", help="корень проекта, если скрипт лежит вне него")
-    parser.add_argument("--layer", action="store_true", help="пути слоя, который поставит установка, построчно из stdin: они заняты")
+    parser = argparse.ArgumentParser(description=msg("rules_cli"))
+    parser.add_argument("--dry-run", action="store_true", help=msg("rules_cli_dry_run"))
+    parser.add_argument("--root", help=msg("rules_cli_root"))
+    parser.add_argument("--layer", action="store_true", help=msg("rules_cli_layer"))
     args = parser.parse_args()
     files = listed()
     plan = Plan(files, kit_owned(), set(sys.stdin.read().splitlines()) if args.layer else set())

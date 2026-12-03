@@ -3,18 +3,13 @@
 #   session-env.sh --export  напечатать команды export
 #
 # Отказ расширения называется в stderr: --export печатает общий тулчейн и дает код 1.
-set -uo pipefail
+set -euo pipefail
 
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-case "$SCRIPTS" in
-  */.harness/kit/provisioning/scripts) ROOT="${SCRIPTS%/.harness/kit/provisioning/scripts}" ;;
-  *) ROOT="$(cd "$SCRIPTS/../../.." && pwd)" ;;
-esac
-HARNESS_SAY_PREFIX="session-env: "
+export HARNESS_SAY_PREFIX="session-env: "
 # shellcheck source=../lib/shell-common.sh
-. "$SCRIPTS/../lib/shell-common.sh"
-# shellcheck source=../../lib/manifest.sh
-. "$ROOT/.harness/kit/lib/manifest.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
+ROOT="$(harness_project_root)"
 
 mode="${1:-}"
 case "$mode" in

@@ -13,8 +13,8 @@ import subprocess
 import sys
 import time
 
-from ci_common import checks_state, ci_checked, forge, head_checks, msg, protected_status, release_change, threads_resolved
-from manifest import entry_extensions, root as manifest_root
+from ci_common import ROOT, checks_state, ci_checked, forge, head_checks, msg, protected_status, release_change, threads_resolved
+from manifest import entry_extensions
 from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest, produced_by
 
 CHECK_RUNS = 'pull_request_read:get_check_runs'
@@ -23,9 +23,8 @@ CHECK_RUNS = 'pull_request_read:get_check_runs'
 def cut_of(head: str, source: str) -> bool:
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
         return False
-    root = Path(manifest_root())
-    subprocess.run(["git", "-C", str(root), "fetch", "--quiet", "origin", source], capture_output=True, check=False, timeout=60)
-    found = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", head, f"origin/{source}"],
+    subprocess.run(["git", "-C", ROOT, "fetch", "--quiet", "origin", source], capture_output=True, check=False, timeout=60)
+    found = subprocess.run(["git", "-C", ROOT, "merge-base", "--is-ancestor", head, f"origin/{source}"],
                            capture_output=True, check=False, timeout=30)
     return found.returncode == 0
 

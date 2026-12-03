@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Файлы и блоки комплекта harness совпадают с текстом, который записал apply: sha256 из .harness/state/lock.json.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-harness-files.py
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -13,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import HARNESS_BLOCK, LOCK, ROOT, git, installed_record, lock_files, lock_kit, msg  # noqa: E402
+from ci_common import FILES_STATE, HARNESS_BLOCK, KIT_LINK, ROOT, git, installed_record, lock_kit, msg, shell_files  # noqa: E402
 
 
 def written(path: str, entry: dict) -> bytes | None:
@@ -30,10 +25,10 @@ def written(path: str, entry: dict) -> bytes | None:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
-    files = lock_files()
+    argparse.ArgumentParser(description=msg("kit_files_cli")).parse_args()
+    files = shell_files()
     if not files:
-        print(msg("harness_files_no_lock", LOCK))
+        print(msg("harness_files_no_lock", f"{KIT_LINK}/{FILES_STATE}"))
         return 1
     checked = failed = 0
     pinned = lock_kit().get("tree", "")

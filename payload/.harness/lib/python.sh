@@ -16,10 +16,11 @@ harness_project_root() {
   printf '%s\n' "$AGENT_PROJECT_DIR"
 }
 
+_HARNESS_ROOT="$(harness_project_root)" || _HARNESS_ROOT=""
+
 harness_settings() {
-  local file line key root
-  root="$(harness_project_root)" || root=""
-  for file in "${root:-.}/.harness/settings.env" "${BASH_SOURCE[0]%/*}/../settings.defaults.env"; do
+  local file line key
+  for file in "${_HARNESS_ROOT:-.}/.harness/settings.env" "${BASH_SOURCE[0]%/*}/../settings.defaults.env"; do
     [ -r "$file" ] || continue
     while IFS= read -r line || [ -n "$line" ]; do
       line="${line%$'\r'}"

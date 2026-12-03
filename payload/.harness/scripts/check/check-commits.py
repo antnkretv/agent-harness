@@ -9,10 +9,9 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import BASE_BRANCH, ROOT, base_ref, bash, git, msg, run_strict  # noqa: E402
+from ci_common import BASE_BRANCH, LOCK, ROOT, UNCHECKED, base_ref, bash, git, harness_file, msg, run_strict  # noqa: E402
 
-CHECK = os.path.join(ROOT, ".harness", "kit", "scripts", "check", "commit-format.sh")
-EXEMPT = 3
+CHECK = harness_file("scripts/check/commit-format.sh")
 
 
 def main() -> int:
@@ -21,16 +20,16 @@ def main() -> int:
     args = parser.parse_args()
     base = base_ref(args.base)
     if base is None:
-        print(msg("commits_no_base"))
-        return 0
-    installed = git("log", "--format=%H", "--diff-filter=A", "HEAD", "--", ".harness/state/lock.json").split()
+        print(msg("commits_no_base"), file=sys.stderr)
+        return UNCHECKED
+    installed = git("log", "--format=%H", "--diff-filter=A", "HEAD", "--", LOCK).split()
     older = ["--not", installed[-1] + "^@"] if installed else []
     log = run_strict("git", "log", "--no-merges", "--reverse", "--format=%H%x00%B%x1e", f"{base}..HEAD", *older,
                      unread=msg("commits_unread", base))
     commits = [record.lstrip("\n").split("\0", 1) for record in log.split("\x1e") if record.strip()]
     developed = set(git("rev-list", f"{base}..{BASE_BRANCH}", *older).split()) \
         if base != BASE_BRANCH and git("rev-parse", "--verify", "--quiet", BASE_BRANCH) else set()
-    failed = []
+    failed, unchecked = [], []
     shell = bash()
     with tempfile.TemporaryDirectory() as folder:
         message = os.path.join(folder, "COMMIT_EDITMSG")
@@ -39,13 +38,18 @@ def main() -> int:
                 handle.write(text)
             stored = ["--stored", *(["--history"] if commit in developed else [])]
             done = subprocess.run([shell, CHECK, message, *stored], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
-            if done.returncode not in (0, EXEMPT):
+            if done.returncode == UNCHECKED:
+                unchecked.append(commit)
+                print((done.stdout + done.stderr).rstrip(), file=sys.stderr)
+            elif done.returncode:
                 failed.append(commit)
                 print(msg("commits_bad", commit[:12], text.splitlines()[0] if text.strip() else msg("value_empty")))
                 print((done.stdout + done.stderr).rstrip())
     if failed:
         print(msg("commits_failed", len(failed), len(commits)))
         return 1
+    if unchecked:
+        return UNCHECKED
     print(msg("commits_clean", len(commits), base))
     return 0
 

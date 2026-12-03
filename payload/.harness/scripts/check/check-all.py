@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""Все гейты проекта одним прогоном: реестр правил, области диффа и проверки приложений.
-
-Провайдер CI зовет только этот вход, поэтому состав проверок у всех провайдеров один.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/develop
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --list             # план без запуска
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --since <ревизия>  # приложения - по диффу от прошлого зеленого прогона
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --gates-only       # приложения уже проверил CI
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --tree             # гейты дерева без сборки и тестов приложений
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --docs             # гейты документации по всему дереву
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --change           # только гейты данных PR при PR_NUMBER: шаг gates сессии
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --stage <файл>     # все приложения, итог по гейтам в файл: первая установка
-
-В CI поставщика кода журнал идет группами и аннотациями его разметки, итог ложится
-на страницу прогона; разметку дает .harness/kit/lib/forge.py, флага у нее нет.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -32,7 +15,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, annotation, bash, changed_since, executable, forge, get_record, get_records, git, modules, msg, setting, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_record, get_records, git, modules, msg, setting, shell_scripts  # noqa: E402
 from manifest import own_entries, unset_roles  # noqa: E402
 
 
@@ -167,7 +150,6 @@ def plan(base: str, changed: list[str], docs: bool = False,
         Gate("doc-symbols", [python, scripts + "check-doc-symbols.py", "--all"], docs=True),
         Gate("docs-structure", [python, scripts + "check-docs.py", "--retired-specs", "--anchors"], docs=True),
         Gate("pipeline", [python, scripts + "check-pipeline.py"], docs=True),
-        Gate("agent-permissions", [python, scripts + "check-agent-permissions.py"], docs=True),
         Gate("requirements-registry", [python, scripts + "check-requirements-registry.py", "--base", base], docs=True),
         Gate("test-usefulness", [python, scripts + "check-test-budget.py", "--base", base]),
         Gate("review-label", [python, scripts + "check-review-label.py"]),
@@ -305,28 +287,28 @@ def descends(rev: str) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--base", default=BASE_BRANCH, help="база сравнения диффа")
-    parser.add_argument("--list", action="store_true", help="напечатать план и выйти")
-    parser.add_argument("--since", help="голова прошлого зеленого прогона: команды приложений и кодовые гейты "
-                                        "отбираются по диффу от нее, гейты дерева - по диффу от базы")
+    parser = argparse.ArgumentParser(description=msg("all_cli"))
+    parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
+    parser.add_argument("--list", action="store_true", help=msg("all_cli_list"))
+    parser.add_argument("--json", action="store_true", help=msg("help_json"))
+    parser.add_argument("--since", help=msg("all_cli_since"))
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--gates-only", action="store_true",
-                       help="не повторять команды приложений, выполненные CI; гейты адаптеров остаются")
+                       help=msg("all_cli_gates_only"))
     scope.add_argument("--tree", action="store_true",
-                       help="гейты дерева: без команд приложений, сборки и архитектурных тестов")
+                       help=msg("all_cli_tree"))
     scope.add_argument("--docs", action="store_true",
-                       help="только гейты документации, по всему дереву: перенос документации под включенный модуль")
+                       help=msg("all_cli_docs"))
     scope.add_argument("--change", action="store_true",
-                       help="только гейты данных запроса на слияние: связь с задачей, размер и сверка коммитов с веткой")
+                       help=msg("all_cli_change"))
     scope.add_argument("--stage", metavar="FILE",
-                       help="первая установка: команды всех приложений и все гейты, итог по гейтам - JSON в FILE")
+                       help=msg("all_cli_stage"))
     args = parser.parse_args()
 
     if subprocess.run(["git", "rev-parse", "--verify", "--quiet", args.base], cwd=ROOT,
                       capture_output=True).returncode != 0:
-        print(msg("all_no_base", args.base))
-        return 2
+        print(msg("all_no_base", args.base), file=sys.stderr)
+        return UNCHECKED
     os.environ["HARNESS_BASE"] = args.base
     changed = changed_since(args.base)
     since = args.since if args.since and descends(args.since) else None
@@ -342,9 +324,16 @@ def main() -> int:
     if args.gates_only or args.tree or args.docs or args.change:
         apps = []
     if args.list:
-        print(json.dumps({"changed": len(changed), "since": since, "gates": [g.module or g.title for g in gates if g.unset is None],
-                          "apps": [app["id"] for app in apps],
-                          "unset": {g.title: g.unset for g in gates if g.unset is not None}}, ensure_ascii=False, indent=2))
+        planned = {"changed": len(changed), "since": since, "gates": [g.module or g.title for g in gates if g.unset is None],
+                   "apps": [app["id"] for app in apps], "unset": {g.title: g.unset for g in gates if g.unset is not None}}
+        if args.json:
+            print(json.dumps(planned, ensure_ascii=False))
+            return 0
+        print(msg("all_list_changed", planned["changed"]))
+        print(msg("all_list_gates", ", ".join(planned["gates"]) or "-"))
+        print(msg("all_list_apps", ", ".join(planned["apps"]) or "-"))
+        for title, missing in planned["unset"].items():
+            print(msg("all_list_unset", title, ", ".join(missing)))
         return 0
     outcomes = execute(gates, apps)
     if args.stage:

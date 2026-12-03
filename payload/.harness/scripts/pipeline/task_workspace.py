@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from contextlib import contextmanager, suppress
-from datetime import datetime
 from functools import lru_cache
 import json
 import os
@@ -10,8 +9,9 @@ import shutil
 import subprocess
 import sys
 
-from ci_common import forge, get, git_auth, install_kit, linked, msg, record_files, release_flow, tracker
+from ci_common import LOCK, forge, get, git_auth, install_kit, linked, msg, record_files, tracker
 from authorship import agent_commit, session_agent
+from kit_paths import GITHOOKS_TASK
 from manifest import extensions
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, digest, locked, write_json
@@ -37,10 +37,9 @@ def kit_only(path: Path, entry: Path, placed: set[str]) -> bool:
 
 
 def hooked() -> bool:
-    return "commit-msg" in extensions("githooks")
+    return bool(extensions("githooks"))
 
 
-KIT_INSTALL, KIT_UPDATE = "harness-install", "harness-update"
 REMOTE = frozenset({"fetch", "push", "ls-remote", "worktree", "merge", "merge-tree", "bundle"})
 
 
@@ -76,24 +75,15 @@ def only(branches: set[str]) -> str:
     return next(iter(branches), "")
 
 
-def commits(root: Path, revisions: str) -> list[tuple[str, int, str, list[str]]]:
-    found = []
-    fields = git(root, "log", "--no-merges",
-                 "--format=%H%x00%ct%x00%(trailers:key=Task-Branch,valueonly,unfold)%x00%B%x00", revisions).split("\0")
-    for offset in range(0, len(fields) - 1, 4):
-        sha, timestamp, trailers, body = fields[offset:offset + 4]
-        found.append((sha.lstrip("\n"), int(timestamp), body, trailers.splitlines()))
-    return found
+def commits(root: Path, revisions: str) -> list[tuple[str, str, list[str]]]:
+    fields = git(root, "log", "--no-merges", "--format=%H%x00%(trailers:key=Task-Branch,valueonly,unfold)%x00%B%x00",
+                 revisions).split("\0")
+    return [(fields[offset].lstrip("\n"), fields[offset + 2], fields[offset + 1].splitlines())
+            for offset in range(0, len(fields) - 1, 3)]
 
 
 def canonical(branch: str) -> bool:
     return tracker.branch_parts(branch) is not None
-
-
-def kit_branch(branch: str) -> bool:
-    parts = tracker.branch_parts(branch)
-    return parts is not None and not parts[0] and branch.startswith("chore/") \
-        and (parts[1] == KIT_INSTALL or parts[1].startswith(KIT_UPDATE + "-"))
 
 
 def named(branch: str, issue: str = "", key: str = "", kind: str = "", base: str = "") -> bool:
@@ -134,9 +124,6 @@ class Workspace:
             if path == destination or self.registered(path):
                 return path
             if not path.exists():
-                if (data.get("phase") == "relocating" and data.get("relocationHead")
-                        and self.attached(destination, branch, data["relocationHead"])):
-                    return path
                 bundle = Path(data.get("bundle", ""))
                 if (data.get("phase") in ("retiring", "retired") and data.get("head") and data.get("merge")
                         and bundle.is_file() and bundle.resolve() == bundle and bundle.is_relative_to(self.directory)):
@@ -170,48 +157,6 @@ class Workspace:
             self.save(data)
             return self.validate(self.root)
 
-    def relocate(self, branch: str) -> dict:
-        record, destination = self.paths(branch)
-        with (locked(self.directory / "allocation.lock"), locked(record.with_suffix(".pipeline.lock")),
-              locked(record.with_suffix(".lock"))):
-            data = self.read(branch)
-            path = self.location(data)
-            if self.primary(path):
-                raise Blocked(msg("workspace_current", path))
-            if path == destination and data.get("phase") == "active":
-                if self.validate(path)["branch"] != branch:
-                    raise Blocked(msg("workspace_record_invalid", branch))
-                return data
-            if (os.environ.get("HARNESS_TASK_BRANCH") or self.root.is_relative_to(path)
-                    or Path.cwd().resolve().is_relative_to(path)):
-                raise Blocked(msg("workspace_current", path))
-            if data.get("phase") not in ("active", "relocating"):
-                raise Blocked(msg("workspace_record_invalid", branch))
-            if destination.resolve() != destination:
-                raise Blocked(msg("workspace_collision", branch, destination))
-            if data.get("phase") == "active":
-                self.validate(path)
-                head = git(path, "rev-parse", "HEAD")
-                if not self.attached(path, branch, head):
-                    raise Blocked(msg("workspace_record_invalid", branch))
-                if destination.exists() or linked(destination) or self.registered(destination):
-                    raise Blocked(msg("workspace_collision", branch, destination))
-                data.update(phase="relocating", relocationHead=head)
-                self.save(data)
-            head = data["relocationHead"]
-            if path.exists():
-                if (not self.attached(path, branch, head) or destination.exists()
-                        or linked(destination) or self.registered(destination)):
-                    raise Blocked(msg("workspace_collision", branch, destination))
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                git(self.root, "worktree", "move", str(path), str(destination))
-            if not self.attached(destination, branch, head) or Workspace(destination).common != self.common:
-                raise Blocked(msg("workspace_record_invalid", branch))
-            data.update(path=str(destination), phase="active")
-            del data["relocationHead"]
-            self.save(data)
-            return data
-
     def worktrees(self) -> list[dict]:
         return [dict(field.partition(" ")[::2] for field in record.split("\0") if field)
                 for record in git(self.root, "worktree", "list", "--porcelain", "-z").split("\0\0")]
@@ -231,10 +176,8 @@ class Workspace:
     def follow(self, data: dict, pull) -> None:
         base = "origin/" + pull.base
         if data["base"] != base and data.get("change") in (0, pull.number):
-            base_sha = data["baseSha"]
-            if data["base"] != "refs/heads/" + pull.base:
-                base_sha = git(self.root, "rev-parse", "--verify", "--quiet", base + "^{commit}",
-                               optional=True) or base_sha
+            base_sha = git(self.root, "rev-parse", "--verify", "--quiet", base + "^{commit}",
+                           optional=True) or data["baseSha"]
             data.update(base=base, baseSha=base_sha)
             self.save(data)
 
@@ -242,7 +185,7 @@ class Workspace:
         number = data.get("change")
         if number in (0, change):
             return True
-        pull = forge.change(number) if forge.name else None
+        pull = forge.change(number)
         if release:
             return self.released(data, pull)
         return bool(pull and pull.state == "closed" and pull.head == data["branch"])
@@ -255,7 +198,7 @@ class Workspace:
         return True
 
     def owned(self, branch: str, base_sha: str, head: str) -> bool:
-        return all(marks == [branch] for _, _, _, marks in commits(self.root, base_sha + ".." + head))
+        return all(marks == [branch] for _, _, marks in commits(self.root, base_sha + ".." + head))
 
     def recover(self, data: dict, path: Path) -> None:
         branch, expected = data["branch"], data["allocationHead"]
@@ -276,7 +219,6 @@ class Workspace:
         if not self.attached(path, branch, expected) or git(path, "rev-parse", "HEAD") != expected or dirty(path):
             raise Blocked(msg("workspace_record_invalid", branch))
         self.placed(path)
-        self.hooks()
         self.settings(path)
         data["phase"] = "active"
         self.save(data)
@@ -291,10 +233,6 @@ class Workspace:
         except OSError as error:
             shutil.copyfile(source, target)
             print(msg("workspace_settings_copied", target, error), file=sys.stderr)
-
-    def hooks(self) -> None:
-        if hooked() and not git(self.root, "config", "--get", "core.hooksPath", optional=True):
-            git(self.root, "config", "core.hooksPath", ".githooks")
 
     def records(self) -> list[dict]:
         rows = []
@@ -334,8 +272,6 @@ class Workspace:
         return data
 
     def open_changes(self, branch: str) -> list:
-        if not forge.name:
-            return []
         found = [forge.change(number) for number in forge.open_changes(branch)]
         if any(pull is None for pull in found):
             raise Blocked(msg("workspace_change_mismatch", branch))
@@ -360,7 +296,7 @@ class Workspace:
 
     def prepare(self, *, issue: str = "", key: str = "", kind: str = "", base: str = "", change: int = 0,
                 resume_merged: bool = False) -> dict | None:
-        pull = forge.change(change) if change and forge.name else None
+        pull = forge.change(change) if change else None
         with locked(self.directory / "allocation.lock"):
             if pull and pull.state == "merged" and not self.paths(pull.head)[0].is_file():
                 return None
@@ -433,15 +369,11 @@ class Workspace:
             raise Blocked(msg("workspace_change_mismatch", str(change)))
         if not (pull or issue or kind and key):
             raise Blocked(msg("workspace_identity_required"))
-        remote_origin = git(self.root, "remote", "get-url", "origin", optional=True)
-        base = base or ("origin/" if remote_origin else "refs/heads/") + (pull.base if pull else get("git.baseBranch", "develop"))
-        if base.startswith("origin/") and remote_origin:
-            git(self.root, "check-ref-format", "refs/heads/" + base[7:])
-            git(self.root, "fetch", "--prune", "origin")
-        elif not forge.name and base.startswith("refs/heads/"):
-            git(self.root, "check-ref-format", base)
-        else:
+        base = base or "origin/" + (pull.base if pull else get("git.baseBranch", "develop"))
+        if not base.startswith("origin/") or not git(self.root, "remote", "get-url", "origin", optional=True):
             raise Blocked(msg("workspace_base_invalid", base))
+        git(self.root, "check-ref-format", "refs/heads/" + base[7:])
+        git(self.root, "fetch", "--prune", "origin")
         base_sha = git(self.root, "rev-parse", "--verify", base + "^{commit}")
         if issue:
             if not tracker.valid_key(issue):
@@ -562,11 +494,14 @@ class Workspace:
         git(path, "reset", "--keep", target)
         self.placed(path)
 
-    @staticmethod
-    def placed(path: Path) -> None:
+    def placed(self, path: Path) -> None:
         installed = install_kit(str(path))
         if installed is not None and installed.returncode:
             raise Blocked(msg("workspace_install_failed", path, (installed.stderr or installed.stdout).strip()))
+        if hooked() and not self.primary(path) and git(path, "config", "--worktree", "--get", "core.hooksPath",
+                                                       optional=True) != GITHOOKS_TASK:
+            git(path, "config", "extensions.worktreeConfig", "true")
+            git(path, "config", "--worktree", "core.hooksPath", GITHOOKS_TASK)
 
     def absorbed(self, base_sha: str, head: str) -> bool:
         merged = git(self.root, "merge-tree", "--write-tree", base_sha, head, optional=True)
@@ -736,6 +671,9 @@ class Workspace:
             bundle.unlink(missing_ok=True)
         record.unlink(missing_ok=True)
 
+    def holds(self, path: Path) -> bool:
+        return any(data.get("path") and Path(data["path"]).resolve() == path.resolve() for data in self.records())
+
     def holder(self, branch: str) -> dict:
         return next((fields for fields in self.worktrees() if fields.get("branch") == "refs/heads/" + branch), {})
 
@@ -802,8 +740,6 @@ class Workspace:
         return fetched
 
     def reap(self) -> list[str]:
-        if not forge.name:
-            return []
         results, fetched = [], False
         for data in self.records():
             try:
@@ -821,20 +757,15 @@ def check_local(root: Path, message: str = "") -> dict | None:
     runner = os.environ.get("HARNESS_TASK_BRANCH")
     if os.environ.get("HARNESS_TASK_DETACHED") and not runner:
         return None
-    branch = git(root, "branch", "--show-current")
     if not (session_agent() or runner):
-        return
+        return None
+    branch = git(root, "branch", "--show-current")
     workspace = Workspace(root)
-    if branch and not workspace.paths(branch)[0].is_file():
-        if not runner and kit_branch(branch):
-            if message:
-                git(root, "interpret-trailers", "--in-place", "--if-exists", "replace", "--trailer", "Task-Branch: " + branch, message)
+    if not (workspace.paths(branch)[0].is_file() if branch else workspace.holds(root)):
+        if not runner:
             return None
-        if runner or canonical(branch):
+        if branch:
             raise Blocked(msg("workspace_unassigned", branch))
-        if release_flow(branch):
-            raise Blocked(msg("workspace_shared_branch", branch))
-        return
     data = workspace.validate(root)
     if os.environ.get("HARNESS_TASK_BRANCH", branch) != branch:
         raise Blocked(msg("workspace_branch_invalid", branch))
@@ -860,64 +791,26 @@ def inherited_commits(root: Path, base: str, branches: set[str]) -> set[str]:
     return set(git(root, "log", "--no-merges", "--format=%H", *sorted(heads), "--not", base).splitlines()) if heads else set()
 
 
-def first_change(root: Path, base: str, pick: tuple[str, ...], *paths: str) -> int:
-    stamps = git(root, "log", "--first-parent", "-m", *pick, "--format=%ct", base, "--", *paths).splitlines()
-    return min(map(int, stamps), default=0)
-
-
 def check_ci(root: Path, base: str, branch: str) -> None:
     if not branch or branch.startswith("release/") or not hooked():
         return
     entries = commits(root, base + "..HEAD")
-    cutoff, agent, legacy = 0, set(), ""
-    convention = canonical(branch)
-    if convention:
-        introduced = first_change(root, base, ("--diff-filter=A",), ".harness/kit/scripts/pipeline/task_workspace.py")
-        adopted = first_change(root, base, ("-S", '"branchConvention"'), ".harness/project/manifest.json")
-        cutoff = introduced and max(introduced, adopted)
+    agent = set()
+    piped = any(branch in marks for _, _, marks in entries) or Workspace(root).paths(branch)[0].is_file()
+    if piped and git(root, "log", "-1", "--format=%H", base, "--", LOCK):
         people = dict(line.split("\0", 1) for line in git(root, "log", "--no-merges", "--format=%H%x00%ae%x00%ce",
                                                           base + "..HEAD").splitlines() if "\0" in line)
-        agent = {sha for sha, _, body, _ in entries if agent_commit(body, tuple(people.get(sha, "").split("\0")))}
-    if cutoff and any(not marks and sha in agent for sha, _, _, marks in entries):
-        number = os.environ.get("PR_NUMBER")
-        if not number:
-            prefix = get("project.gitConfigPrefix", "")
-            bindings = git(root, "config", "--get-all", f"branch.{branch}.{prefix}-pr", optional=True).splitlines() if prefix else []
-            common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
-            if (common / "harness" / "tasks").is_dir():
-                workspace = Workspace(root)
-                if workspace.paths(branch)[0].is_file():
-                    change = workspace.read(branch).get("change")
-                    if change:
-                        bindings.append(str(change))
-            number = bindings[0] if bindings and len(set(bindings)) == 1 else None
-        pull = forge.change(int(number)) if number and number.isdecimal() and int(number) > 0 else None
-        if (pull and pull.state == "open" and not pull.cross_repo and pull.created
-                and pull.head == branch and "origin/" + pull.base == base):
-            created = datetime.fromisoformat(pull.created.replace("Z", "+00:00"))
-            if created.tzinfo is not None and created.timestamp() < cutoff:
-                legacy = pull.head_sha
-    foreign = {marks[0] for _, _, _, marks in entries if len(marks) == 1 and marks[0] != branch}
-    inherited = inherited_commits(root, base, foreign) if foreign and forge.name else set()
-    legacy_commits = set()
-    if legacy and any(not marks for _, _, _, marks in entries):
-        heads = forge.historical_heads(pull, cutoff)
-        if heads:
-            legacy_commits = set(git(root, "log", "--ignore-missing", "--no-merges", "--format=%H", *heads,
-                                     "--not", base, optional=True).splitlines())
-            legacy_commits.intersection_update(git(root, "log", "--no-merges", "--format=%H", legacy,
-                                                   "--not", base, optional=True).splitlines())
-    for sha, _, body, marks in entries:
-        if not marks and convention and forge.name:
+        agent = {sha for sha, body, _ in entries if agent_commit(body, tuple(people.get(sha, "").split("\0")))}
+    foreign = {marks[0] for _, _, marks in entries if len(marks) == 1 and marks[0] != branch}
+    inherited = inherited_commits(root, base, foreign) if foreign else set()
+    for sha, body, marks in entries:
+        if branch not in marks and sha in inherited:
+            continue
+        if not marks and sha in agent:
             number = forge.change_in_message(body)
             merged = forge.change(number) if number else None
             if (merged and merged.state == "merged" and not merged.cross_repo and merged.base == branch
                     and sha in (merged.merge_sha, merged.squash_sha)):
                 continue
-        if branch not in marks and sha in inherited:
-            continue
-        authored = sha in agent
-        if legacy and not marks and sha in legacy_commits:
-            continue
-        if (marks or cutoff and authored) and marks != [branch]:
+        if marks != [branch] and (marks or sha in agent):
             raise Blocked(msg("workspace_ci_invalid", branch))

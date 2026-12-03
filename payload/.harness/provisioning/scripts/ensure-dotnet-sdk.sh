@@ -10,11 +10,11 @@
 
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="dotnet-sdk: "
+export HARNESS_SAY_PREFIX="dotnet-sdk: "
 # shellcheck source=../lib/shell-common.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/shell-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 # shellcheck source=../lib/dotnet.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/dotnet.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/dotnet.sh"
 
 REPO="${HARNESS_REPO:-}"
 VERSION=""
@@ -56,8 +56,8 @@ GLOBAL_JSON=""
 PINNED=""
 SOLUTION_DIR="${REPO:-$PWD}"
 HARNESS_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-if pin="$(bash "$HARNESS_HOME/hooks/python.cmd" "$HARNESS_HOME/lib/dotnet_sdk.py" --folder "$SOLUTION_DIR" \
-    "$(git -C "$SOLUTION_DIR" rev-parse --show-toplevel 2>/dev/null || pwd)")"; then
+if pin="$(harness_python "$HARNESS_HOME/lib/dotnet_sdk.py" --folder "$SOLUTION_DIR" \
+    "$(harness_project_root)")"; then
   GLOBAL_JSON="$(printf '%s\n' "$pin" | sed -n 's/^file=//p')"
   PINNED="$(printf '%s\n' "$pin" | sed -n 's/^version=//p')"
 fi

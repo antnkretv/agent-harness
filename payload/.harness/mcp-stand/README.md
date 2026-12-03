@@ -18,8 +18,7 @@
 pod и логи Kubernetes читаются только из пространств имен конфигурации.
 
 Пределы: ответ источника или команды - 32 MiB, запрос к источнику и команда - 45 секунд, запрос диспетчера -
-55 секунд, вызов диспетчера сервером - 60 секунд (по сроку сервер снимает процесс диспетчера вместе с его
-командами, у `ssh` - клиент `ssh`), файл снимка - 32 MiB, запрос к диспетчеру - 64 KiB. Ответ длиннее
+55 секунд, вызов диспетчера сервером - 60 секунд, файл снимка - 32 MiB, запрос к диспетчеру - 64 KiB. Ответ длиннее
 24 000 символов отдается частями: кеш держит до восьми результатов, 10 минут и 128 MiB. Одновременно идут
 до четырех вызовов диспетчера.
 
@@ -30,8 +29,8 @@ pod и логи Kubernetes читаются только из пространс
 
 | Файл | Что это |
 | --- | --- |
-| [server.py](server.py) | Сервер MCP: streamable HTTP с OAuth и токенами CI или stdio |
-| [oauth.py](oauth.py) | Регистрация клиента, согласие паролем владельца, статические токены CI |
+| [server.py](server.py) | Сервер MCP: streamable HTTP с OAuth и статическими токенами или stdio |
+| [oauth.py](oauth.py) | Регистрация клиента, согласие паролем владельца, статические токены |
 | [dispatcher.py](dispatcher.py) | Диспетчер чтения: запрос JSON на stdin, ответ JSON на stdout |
 | [policy.py](policy.py) | Схема конфигурации и пути чтения телеметрии |
 | [entry.sh](entry.sh) | Принудительная команда ключа SSH на хосте стенда |
@@ -43,7 +42,7 @@ pod и логи Kubernetes читаются только из пространс
 
 ## Конфигурация
 
-Один файл JSON на стенд, проверка - `../hooks/python.cmd stand.py check <файл>`. Переменные, которые называют
+Один файл JSON на стенд, проверка - `stand.py check <файл>`. Переменные, которые называют
 `token_env` и `static_tokens_env`, берутся из окружения процесса, затем из файла `stand.env` рядом с
 конфигурацией: строки `ИМЯ=значение`.
 
@@ -56,7 +55,7 @@ pod и логи Kubernetes читаются только из пространс
 | `access.host`, `access.port`, `access.user` | Для `ssh`: хост стенда, порт SSH (без поля - 22), пользователь доступа |
 | `access.key`, `access.known_hosts` | Для `ssh`: приватный ключ и файл `known_hosts` с ключом хоста |
 | `telemetry.<имя>.kind` | `prometheus`, `loki`, `tempo`, `grafana`, `alertmanager` или `collector` |
-| `telemetry.<имя>.url` | `http://<хост>:<порт>[/<путь>]`, `https://<хост>[:<порт>][/<путь>]` или `docker://<контейнер>:<порт>` - адрес контейнера в сети `docker_network` по `docker inspect` |
+| `telemetry.<имя>.url` | `http[s]://<хост>[:<порт>][/<путь>]` или `docker://<контейнер>:<порт>` - адрес контейнера в сети `docker_network` по `docker inspect` |
 | `telemetry.<имя>.token_env` | Переменная с токеном заголовка `Authorization: Bearer` |
 | `docker_network` | Сеть Docker адресов `docker://` |
 | `host.units` | Юниты systemd для `systemctl is-active` |
@@ -71,7 +70,7 @@ pod и логи Kubernetes читаются только из пространс
 | `allowed_hosts`, `allowed_origins` | Допустимые заголовки `Host` и `Origin`; без поля - хост `public_url` и `listen.host:listen.port`, `public_url` |
 | `oauth.password_salt`, `oauth.password_hash` | Для HTTP: соль и PBKDF2-SHA256 пароля владельца в hex |
 | `oauth.redirect_schemes` | Схемы адресов возврата OAuth помимо `https` и loopback `http`: `["cursor"]` |
-| `static_tokens_env` | Переменная со списком sha256 токенов CI в hex через запятую |
+| `static_tokens_env` | Переменная со списком sha256 [статических токенов](#статический-токен) в hex через запятую |
 
 Без `host.backups` раздел `backup_status` возвращает ошибку, без `workloads.docker` и
 `workloads.kubernetes` - раздел `workloads`. Без `host.units` в `host_status` нет поля `services`. Без
@@ -80,14 +79,15 @@ pod и логи Kubernetes читаются только из пространс
 ## Экземпляр в Docker Compose
 
 Каталог стенда, например `/etc/mcp-stand/app-production/`, держит `stand.json`, `stand.env`, для `ssh` -
-`id_ed25519` и `known_hosts`, для `repository_read` - `repository.zip`. Подготовка и запуск из каталога
-`.harness/kit/mcp-stand`:
+`id_ed25519` и `known_hosts`, для `repository_read` - `repository.zip`. Подготовка и запуск из корня
+проекта:
 
 ```bash
-../hooks/python.cmd stand.py password       # {"password": ..., "oauth": {...}}: пароль владельцу, oauth - в stand.json
-../hooks/python.cmd stand.py snapshot --repository <репозиторий> --ref origin/main --out /etc/mcp-stand/app-production/repository.zip
-../hooks/python.cmd stand.py check /etc/mcp-stand/app-production/stand.json
-STAND=app-production STAND_CONFIG_DIR=/etc/mcp-stand/app-production docker compose -f compose.yml up -d --build
+S=.harness/kit/mcp-stand
+./.harness/hooks/python.cmd $S/stand.py password       # {"password": ..., "oauth": {...}}: пароль владельцу, oauth - в stand.json
+./.harness/hooks/python.cmd $S/stand.py snapshot --repository . --ref origin/main --out /etc/mcp-stand/app-production/repository.zip
+./.harness/hooks/python.cmd $S/stand.py check /etc/mcp-stand/app-production/stand.json
+STAND=app-production STAND_CONFIG_DIR=/etc/mcp-stand/app-production docker compose -f $S/compose.yml up -d --build
 ```
 
 | Переменная | Значение |
@@ -99,7 +99,7 @@ STAND=app-production STAND_CONFIG_DIR=/etc/mcp-stand/app-production docker compo
 Контейнер работает от UID 10001 без capabilities, с корневой файловой системой только для чтения, лимитами
 512 MiB памяти, одного CPU и 64 процессов. Образ несет `ssh` и `procps`, `docker`, `kubectl` и `systemctl` в
 нем нет. Снимок `repository.zip` сервер открывает при запуске: новый снимок вступает в силу после
-`docker compose -f compose.yml restart`.
+`docker compose -f $S/compose.yml restart` с теми же `STAND` и `STAND_CONFIG_DIR`.
 
 Сервер слушает HTTP без TLS. TLS для `public_url` завершает обратный прокси, который передает запросы на
 `listen.host:listen.port` с исходным заголовком `Host`.
@@ -135,11 +135,10 @@ chmod 0440 "/etc/sudoers.d/$ACCOUNT"
 visudo -cf "/etc/sudoers.d/$ACCOUNT"
 ```
 
-Пользователь доступа не входит в группу `docker`. Ключ принимается только с адреса экземпляра, `restrict`
-запрещает PTY и перенаправления, ключ запускает только `entry.sh`. `entry.sh` принимает только команду
-`diagnostics` без аргументов и запускает `dispatcher.py` через `sudo -n`; sudoers разрешает только его и
-только без аргументов. Диспетчер читает `stand.json` и `stand.env` своего каталога, исполняет команды без
-shell и отвергает операции вне списка.
+Ключ принимается только с адреса экземпляра, без PTY и перенаправлений, и запускает только `entry.sh`:
+команда `diagnostics` без аргументов - `dispatcher.py` через `sudo -n`, sudoers разрешает только его без
+аргументов. Пользователь доступа не входит в группу `docker`. Диспетчер читает `stand.json` и `stand.env`
+своего каталога и исполняет команды без shell.
 
 Закрытие доступа: удали `/etc/sudoers.d/$ACCOUNT`, пользователя `$ACCOUNT` и каталог `$DIR`.
 
@@ -163,45 +162,11 @@ shell и отвергает операции вне списка.
 
 ## Клиенты MCP
 
-Запись с токеном CI берет его из переменной окружения, запись без токена проходит OAuth при первом
-подключении: Claude Code - `/mcp`, Codex - `codex mcp login <имя>`, Cursor - кнопка входа в настройках MCP.
-
-Claude Code, `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "app-production": {
-      "type": "http",
-      "url": "https://mcp.example.com/mcp",
-      "headers": {"Authorization": "Bearer ${STAND_APP_PRODUCTION_TOKEN}"}
-    }
-  }
-}
-```
-
-Codex, `.codex/config.toml`:
-
-```toml
-[mcp_servers.app-production]
-url = "https://mcp.example.com/mcp"
-bearer_token_env_var = "STAND_APP_PRODUCTION_TOKEN"
-```
-
-Cursor, `.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "app-production": {
-      "url": "https://mcp.example.com/mcp",
-      "headers": {"Authorization": "Bearer ${env:STAND_APP_PRODUCTION_TOKEN}"}
-    }
-  }
-}
-```
-
-Без токена запись Claude Code - `type` и `url`, Codex - `url`, Cursor - `url`.
+Стенды проекта - настройка `stands/mcp-stand.list`, записи `name` и `url` (`<public_url>/mcp`) задает
+`python3 .harness/ah.py change`; по ним комплект регистрирует серверы у включенных агентов
+([серверы MCP агентов]({{harness.docs}}/harness-parameters.md#серверы-mcp-агентов)). Запись содержит только
+адрес; вход OAuth при первом подключении: Claude Code - `/mcp`,
+Codex - `codex mcp login <имя>`, Cursor - кнопка входа в настройках MCP.
 
 Агент на машине экземпляра подключает сервер через stdio, без OAuth. Нужны пакеты
 [requirements.txt](requirements.txt):
@@ -217,28 +182,24 @@ Cursor, `.cursor/mcp.json`:
 }
 ```
 
-## Доступ CI
+## Статический токен
+
+Статический токен входит без OAuth: его берут `stand.py verify` и клиент MCP, который передает заголовок
+`Authorization: Bearer`.
 
 ```bash
-../hooks/python.cmd stand.py token          # {"token": ..., "sha256": ...}
+./.harness/hooks/python.cmd .harness/kit/mcp-stand/stand.py token          # {"token": ..., "sha256": ...}
 ```
 
-1. `sha256` добавь в переменную `static_tokens_env` экземпляра через запятую и перезапусти экземпляр.
-2. `token` положи в секрет CI, например `STAND_APP_PRODUCTION_TOKEN`.
-3. Агент CI получает сервер файлом `--mcp-config` скрипта `.harness/kit/scripts/agent/agent-run.py`:
-
-```json
-{"mcpServers": {"app-production": {"url": "https://mcp.example.com/mcp", "bearerTokenEnv": "STAND_APP_PRODUCTION_TOKEN"}}}
-```
-
-Токен CI дает scope `stand:read` без срока действия. Отзыв - удали его `sha256` из переменной и
+`sha256` добавь в переменную `static_tokens_env` экземпляра через запятую и перезапусти экземпляр.
+Токен дает scope `stand:read` без срока действия. Отзыв - удали его `sha256` из переменной и
 перезапусти экземпляр.
 
 ## Проверка
 
 ```bash
-STAND_APP_PRODUCTION_TOKEN=<токен> ../hooks/python.cmd stand.py verify https://mcp.example.com \
-  --token-env STAND_APP_PRODUCTION_TOKEN --service prometheus
+STAND_TOKEN=<статический токен> ./.harness/hooks/python.cmd .harness/kit/mcp-stand/stand.py verify https://mcp.example.com \
+  --token-env STAND_TOKEN --service prometheus
 ```
 
 `verify` проверяет `/healthz` с `allow_write: false`, метаданные OAuth, ответ 401 без токена, пять

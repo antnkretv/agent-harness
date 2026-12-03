@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 
 from .resources import (
+    MANIFEST_DEFAULTS,
+    payload_module,
     BRANCH,
     DOCS_TOKEN,
     BRANCH_CONVENTIONS,
@@ -37,6 +39,22 @@ def load_catalog() -> dict:
     return load_json(HERE / CATALOG, msg("no_catalog", HERE / CATALOG))
 
 
+def manifest_defaults():
+    return payload_module("manifest_defaults", MANIFEST_DEFAULTS)
+
+
+def effective(project: dict) -> dict:
+    return manifest_defaults().effective(project, load_catalog())
+
+
+def stripped(project: dict) -> dict:
+    return manifest_defaults().stripped(project, load_catalog())
+
+
+def defaulted(project: dict) -> list[str]:
+    return manifest_defaults().defaulted(project, load_catalog())
+
+
 def lookup(data: dict, path: str, missing=None):
     node = data
     for step in path.split("."):
@@ -52,21 +70,11 @@ def modules_of(project: dict) -> dict:
 
 
 def is_on(entry) -> bool:
-    return isinstance(entry, dict) and "off" not in entry
+    return manifest_defaults().module_on(entry)
 
 
 def enabled(project: dict) -> frozenset[str]:
-    paths = {"core"}
-    for name, entry in modules_of(project).items():
-        if not is_on(entry):
-            continue
-        paths.add(name)
-        extensions = entry.get("extensions")
-        for extension in extensions if isinstance(extensions, dict) else {}:
-            paths.add(f"{name}/{extension}")
-            if name in SIDES:
-                paths.add(f"stack/{extension}")
-    return frozenset(paths)
+    return manifest_defaults().enabled(project)
 
 
 def setting(project: dict, path: str, key: str, missing=None):
@@ -126,12 +134,9 @@ def wanted(meta: dict, paths: frozenset[str]) -> bool:
 EXPLICIT_PLACES = ("shell",)
 
 
-def shipped_bytes(kit_dir: Path, path: str, meta: dict) -> bytes:
-    if meta.get("compiled"):
-        return b""
+def shipped_bytes(kit_dir: Path, kit: dict, path: str, meta: dict) -> bytes:
     data = (kit_dir / "payload" / path).read_bytes()
     if DOCS_TOKEN.encode() in data:
-        kit = json.loads((kit_dir / "kit.json").read_text(encoding="utf-8"))
         data = data.replace(DOCS_TOKEN.encode(), docs_url(kit, tracked_meta(meta)).encode())
     return data
 
@@ -434,7 +439,7 @@ def validate(project: dict, root: Path, catalog: dict) -> list[str]:
     return problems
 
 
-SECTIONS = ("_", "project", "git", "docs", "agents", "apps", "modules", *OWN_SECTIONS)
+SECTIONS = ("project", "git", "docs", "agents", "apps", "modules", *OWN_SECTIONS)
 def off_texts(catalog: dict, project: dict, path: str) -> tuple[str, str]:
     name, _, extension = path.partition("/")
     if name == "stack":
@@ -506,10 +511,6 @@ def inapplicable(spec: dict) -> str:
 def own_reason(spec: dict, reason) -> bool:
     return isinstance(reason, str) and bool(reason.strip()) and reason not in (
         spec.get("off", {}).get("reason"), inapplicable(spec))
-
-
-def shared_extensions(catalog: dict) -> set[str]:
-    return set.intersection(*(set(catalog["modules"][side].get("extensions", {})) for side in SIDES))
 
 
 def reference_parts(reference_path: str) -> tuple[str, str, str]:

@@ -33,6 +33,21 @@
       "static": true
     }
   },
+  "docs": {
+    "defaults": {
+      "index": "docs/README.md",
+      "instructionRoots": [""],
+      "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/", ".harness/hooks/", ".harness/kit/"],
+      "liveDocPrefixes": ["docs/features/"],
+      "typedPrefixes": ["docs/"],
+      "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
+      "historicalPrefixes": [],
+      "generatedPrefixes": [],
+      "comments": {},
+      "checks": []
+    },
+    "paths": ["generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes"]
+  },
   "extras": [
     "ci-agent",
     "issue-agent",
@@ -136,10 +151,7 @@
       "title": "Поставщик кода",
       "question": "Где репозиторий?",
       "select": {"min": 1, "max": 1},
-      "off": {
-        "reason": "репозиторий без поставщика кода: нет CI, PR и меток",
-        "replacement": "гейты дерева запускаются вручную: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<базовая ветка>; круг ревью - локальный, скилл review"
-      },
+      "required": true,
       "extensions": {
         "github": {
           "title": "GitHub",
@@ -302,7 +314,6 @@
     },
     "runners": {
       "title": "Раннеры CI",
-      "requires": ["forge"],
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "проект не назначает раннеры заданиям CI",
@@ -380,7 +391,6 @@
       "secretsUse": "сессии агента в CI: ревью, агент задач и разбор алертов; нужны с первого запуска любого из них",
       "question": "Модель в CI?",
       "item": "Агент в CI",
-      "requires": ["forge"],
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "агентов в CI нет",
@@ -409,7 +419,6 @@
     "ci-check": {
       "title": "Проверка в CI",
       "question": "Проверка в CI?",
-      "requires": ["forge"],
       "select": {"max": 0},
       "off": {
         "reason": "проверка Check в CI не подключена",
@@ -420,19 +429,19 @@
       "title": "Ревью PR агентами в CI",
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
       "question": "Ревью в CI?",
-      "requires": ["forge", "ci-check", "ci-agent"],
+      "requires": ["ci-check", "ci-agent"],
       "forgeSecrets": {"gitlab": ["GITLAB_READ_TOKEN"]},
       "select": {"max": 0},
       "off": {
         "reason": "круг ревью в CI не подключен",
-        "replacement": "ревью идет локальным кругом скилла review независимыми агентами"
+        "replacement": "ревью идет локальным кругом скилла ah-review независимыми агентами"
       }
     },
     "issue-agent": {
       "title": "Агент задач в CI",
       "secretsUse": "агент задач в CI; нужны с первого обращения к агенту в задаче или запросе",
       "item": "Агент задач",
-      "requires": ["forge", "ci-check", "tracker", "ci-agent"],
+      "requires": ["ci-check", "tracker", "ci-agent"],
       "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"], "gitlab": ["AGENT_GITLAB_TOKEN"]},
       "select": {"max": 0},
       "off": {
@@ -452,12 +461,12 @@
       "extensions": {
         "mcp-stand": {
           "title": "mcp-stand",
-          "about": "сервер MCP только для чтения: экземпляр на стенд, вход OAuth владельца или токен CI",
+          "about": "сервер MCP только для чтения: экземпляр на стенд, вход OAuth владельца",
           "settings": {
             "list": {
-              "shape": "records", "fields": {"required": ["name", "url"], "optional": ["token"], "secrets": ["token"]}, "kind": "decision", "default": [],
+              "shape": "records", "fields": {"required": ["name", "url"]}, "kind": "decision", "default": [],
               "title": "Стенды",
-              "rule": "записи с полями: name - имя сервера MCP у агентов, url - адрес <public_url>/mcp экземпляра, token - необязательное имя секрета CI с токеном агентов в CI; например {\"name\": \"app-production\", \"url\": \"https://stand.example.com/mcp\"}; пусто - серверов стендов нет"
+              "rule": "записи с полями: name - имя сервера MCP у агентов, url - адрес <public_url>/mcp экземпляра; например {\"name\": \"app-production\", \"url\": \"https://stand.example.com/mcp\"}; пусто - серверов стендов нет"
             }
           }
         }
@@ -574,7 +583,7 @@
         "replacement": "формат коммитов PR и гейты дерева проверяет Check: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py; привязку Task-Branch без хука commit-msg Check не проверяет"
       },
       "extensions": {
-        "commit-msg": {"title": "commit-msg", "about": "проверяет формат сообщения и выделенную копию агента в ветках конвенции, дописывает трейлеры Issue, PR, Agent, Task-Branch"},
+        "commit-msg": {"title": "commit-msg", "about": "проверяет формат сообщения и ветку копии задачи у агента в конвейере, дописывает трейлеры Issue, PR, Agent, Task-Branch"},
         "pre-push": {"title": "pre-push", "about": "проверяет git diff --check, отправляемые refs сессии агента и ее копию в конвейере; добавляет хук reference-transaction"}
       }
     },
@@ -681,7 +690,6 @@
       "title": "Релиз",
       "secretsUse": "задания среза релиза и обратного слияния; нужен с первого релиза",
       "item": "Релизы",
-      "requires": ["forge"],
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "релиз идет вне конвейера harness",
@@ -722,7 +730,6 @@
         "forge": {
           "title": "Комментарий в PR",
           "about": "комментарий в PR у поставщика кода; уведомление без своего PR этот канал пропускает",
-          "requires": ["forge"],
           "settings": {
             "onFailure": {
               "shape": "choice", "values": {"fatal": "шаг падает", "warn": "шаг печатает предупреждение и идет дальше"}, "kind": "decision", "default": "warn",

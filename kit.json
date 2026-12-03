@@ -1,10 +1,6 @@
 {
-  "_": [
-    "Состав комплекта harness: файлы, их модули и роли.",
-    "Формат - PARAMETERS.md, сопровождение - MAINTAINING.md."
-  ],
   "name": "agent-harness",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "repository": "https://github.com/antnkretv/agent-harness",
   "dependencies": [
     {
@@ -309,9 +305,6 @@
   "leaks": [
     {
       "pattern": "(?i)\\baspire\\b",
-      "allow": [
-        "README.md"
-      ],
       "scope": "kit"
     },
     {
@@ -340,9 +333,6 @@
       "modules": [
         "notifications/slack"
       ],
-      "allow": [
-        "README.md"
-      ],
       "scope": "kit"
     }
   ],
@@ -353,6 +343,11 @@
       "place": "shell"
     },
     ".harness/hooks/dispatch.py": {
+      "module": "core",
+      "role": "managed",
+      "place": "shell"
+    },
+    ".harness/harness_kit.py": {
       "module": "core",
       "role": "managed",
       "place": "shell"
@@ -479,19 +474,8 @@
       ],
       "role": "block"
     },
-    ".codex/rules/harness.rules": {
-      "module": "agents/codex",
-      "role": "managed",
-      "compiled": true,
-      "place": "shell"
-    },
     ".config/eslint-boundaries.js": {
       "module": "stack/node",
-      "role": "managed",
-      "place": "shell"
-    },
-    ".cursor/BUGBOT.md": {
-      "module": "agents/cursor",
       "role": "managed",
       "place": "shell"
     },
@@ -543,12 +527,22 @@
       "module": "core",
       "role": "block"
     },
-    ".githooks/commit-msg": {
+    ".githooks/run/commit-msg": {
       "module": "githooks/commit-msg",
       "role": "managed",
       "executable": true
     },
-    ".githooks/pre-push": {
+    ".githooks/task/commit-msg": {
+      "module": "githooks/commit-msg",
+      "role": "managed",
+      "executable": true
+    },
+    ".githooks/run/pre-push": {
+      "module": "githooks/pre-push",
+      "role": "managed",
+      "executable": true
+    },
+    ".githooks/task/pre-push": {
       "module": "githooks/pre-push",
       "role": "managed",
       "executable": true
@@ -903,6 +897,10 @@
       "module": "core",
       "role": "managed"
     },
+    ".harness/lib/message_format.py": {
+      "module": "core",
+      "role": "managed"
+    },
     ".harness/lib/platform_messages.py": {
       "module": "core",
       "role": "managed"
@@ -1209,6 +1207,10 @@
       "module": "core",
       "role": "managed"
     },
+    ".harness/prompts/session/release-merge.md": {
+      "module": "core",
+      "role": "managed"
+    },
     ".harness/prompts/session/release-merge-fix.md": {
       "module": "core",
       "role": "managed"
@@ -1420,10 +1422,6 @@
       "module": "core",
       "role": "managed"
     },
-    ".harness/scripts/agent/agent_permissions.py": {
-      "module": "core",
-      "role": "managed"
-    },
     ".harness/scripts/agent/agent_provider.py": {
       "module": "core",
       "role": "managed"
@@ -1453,11 +1451,6 @@
     ".harness/scripts/text/change_cost.py": {
       "module": "core",
       "role": "managed"
-    },
-    ".harness/scripts/check/check-agent-permissions.py": {
-      "module": "core",
-      "role": "managed",
-      "executable": true
     },
     ".harness/scripts/check/check-all.py": {
       "module": "core",
@@ -1767,10 +1760,6 @@
       "module": "release/tag-flow",
       "role": "managed"
     },
-    ".harness/templates/change/kit-upgrade.md": {
-      "module": "core",
-      "role": "managed"
-    },
     ".harness/templates/change/description.md": {
       "module": "core",
       "role": "managed"
@@ -1916,7 +1905,8 @@
     },
     ".specify/.gitignore": {
       "module": "sdd/speckit",
-      "role": "managed"
+      "role": "managed",
+      "place": "shell"
     },
     ".specify/extensions.yml": {
       "module": "sdd/speckit",
@@ -2189,17 +2179,17 @@
       "module": "core",
       "role": "managed"
     },
-    ".harness/scripts/pipeline/kit-upgrade.py": {
-      "module": "core",
-      "role": "managed",
-      "executable": true
-    },
     ".harness/scripts/pipeline/task-worktree.py": {
       "module": "core",
       "role": "managed",
       "executable": true
     },
-    ".githooks/reference-transaction": {
+    ".githooks/run/reference-transaction": {
+      "module": "githooks/pre-push",
+      "role": "managed",
+      "executable": true
+    },
+    ".githooks/task/reference-transaction": {
       "module": "githooks/pre-push",
       "role": "managed",
       "executable": true
@@ -2209,7 +2199,17 @@
       "role": "managed",
       "executable": true
     },
+    ".githooks/task/post-merge": {
+      "module": "githooks",
+      "role": "managed",
+      "executable": true
+    },
     ".githooks/post-checkout": {
+      "module": "githooks",
+      "role": "managed",
+      "executable": true
+    },
+    ".githooks/task/post-checkout": {
       "module": "githooks",
       "role": "managed",
       "executable": true
@@ -2231,6 +2231,10 @@
       "role": "json"
     },
     ".harness/lib/kit_paths.py": {
+      "module": "core",
+      "role": "managed"
+    },
+    ".harness/lib/manifest_defaults.py": {
       "module": "core",
       "role": "managed"
     },

@@ -47,8 +47,8 @@ DROP = re.compile("[\u2700-\u27BF\U0001F300-\U0001FAFF\u2600-\u26FF\uFE0F\u200B-
 
 
 def base_reader(base: str):
-    path = os.path.join(base, SCRIPT_TREE.split("/", 1)[0], "lib", "manifest.py") if os.path.isdir(os.path.join(base, SCRIPT_TREE)) \
-        else os.path.join(base, SCRIPTS, "..", "lib", "manifest.py")
+    scripts = os.path.join(base, SCRIPT_TREE) if os.path.isdir(os.path.join(base, SCRIPT_TREE)) else SCRIPTS
+    path = os.path.normpath(os.path.join(scripts, "..", "lib", "manifest.py"))
     spec = importlib.util.spec_from_file_location("manifest_base", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(msg("local_no_base_reader", path))
@@ -591,24 +591,24 @@ def warn_drift(base: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Локальный круг ревью из сессии автора PR.")
-    parser.add_argument("--pr", required=True, help="номер PR: он идет в промпт прохода")
+    parser = argparse.ArgumentParser(description=msg("local_cli"))
+    parser.add_argument("--pr", required=True, help=msg("help_pr"))
     parser.add_argument("--reason", metavar="KEY",
-                        help="ключ причины локального круга из записи LocalReason реестра: название уходит в вердикт")
+                        help=msg("local_cli_reason"))
     parser.add_argument("--pass", dest="passes", action="append", metavar="ID",
-                        help="поднять только этот проход, повторяемый")
-    parser.add_argument("--context", metavar="FILE", help="файл с постановкой и телом PR")
-    parser.add_argument("--base", metavar="REF", help="база разбора: снимок базы PR у поставщика кода (base_sha), он же по умолчанию")
-    parser.add_argument("--work", metavar="DIR", help="каталог круга из вывода подготовки: только внутри .sessions/review/<PR>/ основного клона")
-    parser.add_argument("--provider", default="session", help="провайдер авторской сессии для подготовленного круга")
-    parser.add_argument("--keep", action="store_true", help="оставить деревья круга после прогона")
+                        help=msg("local_cli_pass"))
+    parser.add_argument("--context", metavar="FILE", help=msg("local_cli_context"))
+    parser.add_argument("--base", metavar="REF", help=msg("local_cli_base"))
+    parser.add_argument("--work", metavar="DIR", help=msg("local_cli_work"))
+    parser.add_argument("--provider", default="session", help=msg("local_cli_provider"))
+    parser.add_argument("--keep", action="store_true", help=msg("local_cli_keep"))
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--dry-run", action="store_true", help="подготовить круг для агентов текущей сессии (по умолчанию)")
+    mode.add_argument("--dry-run", action="store_true", help=msg("local_cli_dry_run"))
     mode.add_argument("--execute", action="store_true",
-                      help="запустить сессии проходов через agent-run.py исполнителем модуля review")
-    mode.add_argument("--collect", action="store_true", help="собрать ответы агентов подготовленного круга")
+                      help=msg("local_cli_execute"))
+    mode.add_argument("--collect", action="store_true", help=msg("local_cli_collect"))
     parser.add_argument("--publish", action="store_true",
-                        help="опубликовать вердикты комментариями, поставить метку круга и записать их для конвейера")
+                        help=msg("local_cli_publish"))
     args = parser.parse_args()
     args.dry_run = not args.execute and not args.collect
     if args.collect and (not args.work or args.passes or args.context or args.base or args.reason):

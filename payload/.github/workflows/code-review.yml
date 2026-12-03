@@ -74,13 +74,13 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - &secret-slots
         name: secret-slots
         id: slots
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py --secret-slots tracker --slots 1 >> "$GITHUB_OUTPUT"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py slots tracker --slots 1 >> "$GITHUB_OUTPUT"
 
       - name: invalidate-inputs
         env:
@@ -122,7 +122,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -165,7 +165,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -226,7 +226,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -270,7 +270,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -320,7 +320,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -369,7 +369,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -415,7 +415,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: download-process-audit
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333

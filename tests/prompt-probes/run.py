@@ -29,10 +29,11 @@ from collections import defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(KIT, "tools"))
+sys.path.insert(0, os.path.join(KIT, "payload", ".harness", "lib"))
 from kit_support.terminal import dialog  # noqa: E402
+from message_format import LINE, format_message  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures")
-LINE = re.compile(r"^MSG_([a-z][a-z0-9_]*)='([^']*)'", re.MULTILINE)
 with open(os.path.join(HERE, "messages.env"), encoding="utf-8") as _messages:
     TEMPLATES = dict(LINE.findall(_messages.read()))
 with open(os.path.join(FIXTURES, "inputs.json"), encoding="utf-8") as _inputs:
@@ -40,7 +41,7 @@ with open(os.path.join(FIXTURES, "inputs.json"), encoding="utf-8") as _inputs:
 
 
 def msg(key: str, *args: object) -> str:
-    return TEMPLATES[key] % args
+    return format_message(TEMPLATES, key, *args)
 
 
 VARIANTS = {"before": "baseline", "after": "v1"}
@@ -156,7 +157,7 @@ def build_kit(ref: str, folder: str) -> str:
 
 
 def install(kit: str, tree: str) -> None:
-    """Пустой проект без стека: ответы сценария лежат в answers.json, на прочие вопросы ah init в терминале
+    """Пустой проект без стека: ответы сценария идут флагами --answer, на прочие вопросы ah init в терминале
     получает ответ по умолчанию."""
     os.makedirs(tree)
     git("init", "-q", "-b", "develop", cwd=tree)
@@ -164,9 +165,8 @@ def install(kit: str, tree: str) -> None:
     write(os.path.join(tree, "README.md"), "# probe\n")
     commit(tree, INPUTS["snapshot_commit"])
     git("update-ref", "refs/remotes/origin/develop", "HEAD", cwd=tree)
-    answers = {key: {"raw": value, "by": "owner"} for key, value in (pair.split("=", 1) for pair in ANSWERS)}
-    write(os.path.join(tree, ".harness", "project", "answers.json"), json.dumps({"answers": answers}, indent=2) + "\n")
-    done = dialog([sys.executable, os.path.join(kit, "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz"],
+    flags = [f"--answer={pair}" for pair in ANSWERS]
+    done = dialog([sys.executable, os.path.join(kit, "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz", *flags],
                   tree, dict(os.environ))
     if done.code != 0:
         raise ProbeError("harness", msg("probe_configure_failed", done.output.strip()[-1500:]))
@@ -467,17 +467,17 @@ def review_model(tree: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Пробы промптов и шаблонов поставки: до и после")
-    parser.add_argument("--before", default="origin/develop", help="коммит с прежними промптами")
-    parser.add_argument("--after", default="HEAD", help="коммит с новыми промптами")
-    parser.add_argument("--probe", action="append", choices=sorted(PROBES), help="только эта проба, повторяемый")
-    parser.add_argument("--reps", type=positive(int, msg("probe_whole_number")), help="повторов каждой пробы вместо принятых по умолчанию")
+    parser = argparse.ArgumentParser(description=msg("probe_cli"))
+    parser.add_argument("--before", default="origin/develop", help=msg("probe_cli_before"))
+    parser.add_argument("--after", default="HEAD", help=msg("probe_cli_after"))
+    parser.add_argument("--probe", action="append", choices=sorted(PROBES), help=msg("probe_cli_probe"))
+    parser.add_argument("--reps", type=positive(int, msg("probe_whole_number")), help=msg("probe_cli_reps"))
     parser.add_argument("--workers", type=positive(int, msg("probe_whole_number")), default=4)
     parser.add_argument("--budget-usd", type=positive(float, msg("probe_number")), default=60.0)
     parser.add_argument("--effort", default="high")
     parser.add_argument("--out", default=os.path.join(KIT, "dist", "prompt-probes"))
-    parser.add_argument("--self-test", action="store_true", help="проверить оценки и фикстуру без вызова модели")
-    parser.add_argument("--score", help="оценить готовое описание PR пробой change-text без вызова модели")
+    parser.add_argument("--self-test", action="store_true", help=msg("probe_cli_self_test"))
+    parser.add_argument("--score", help=msg("probe_cli_score"))
     args = parser.parse_args()
     scratch = tempfile.mkdtemp(prefix="prompt-probes-")
     try:

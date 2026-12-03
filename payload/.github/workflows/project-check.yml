@@ -16,4 +16,4 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install

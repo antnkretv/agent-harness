@@ -11,7 +11,7 @@ import sys
 import tempfile
 import shutil
 
-from ci_common import BASE_BRANCH, ROOT, forge, tracker, msg
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, forge, tracker, msg
 from pipeline_execution import Pipeline
 from pipeline_state import Blocked, Pending, locked, stages
 from task_workspace import Workspace
@@ -21,22 +21,22 @@ def main() -> int:
     if sys.argv[1:2] == ["next"]:
         import pipeline_next
         return pipeline_next.cli(sys.argv[2:])
-    parser = argparse.ArgumentParser(description="Execute and verify a declared pipeline using snapshot-bound runtime evidence.")
+    parser = argparse.ArgumentParser(description=msg("pipeline_cli"))
     parser.add_argument("command", choices=("plan", "run", "verify", "audit", "check-ready", "ready"))
     parser.add_argument("pipeline")
-    parser.add_argument("--task", default="", help="task context file")
-    parser.add_argument("--workdir", default="", help="source tree; policy and executable runner remain trusted")
-    parser.add_argument("--report", default="", help="current-run CI audit artifact")
+    parser.add_argument("--task", default="", help=msg("pipeline_cli_task"))
+    parser.add_argument("--workdir", default="", help=msg("pipeline_cli_workdir"))
+    parser.add_argument("--report", default="", help=msg("pipeline_cli_report"))
     parser.add_argument("--wait-minutes", type=float, default=0)
     parser.add_argument("--publish-context", default="")
     parser.add_argument("--issue", default="")
-    parser.add_argument("--task-key", default="", help="branch slug of the task")
-    parser.add_argument("--task-type", default="", help="Conventional Commits type of the future PR title")
+    parser.add_argument("--task-key", default="", help=msg("help_task_key"))
+    parser.add_argument("--task-type", default="", help=msg("help_task_type"))
     parser.add_argument("--change", type=int, default=0)
     parser.add_argument("--base", default="")
-    parser.add_argument("--until", default="", help="process ID or process/step ID; change defaults to Ready, other compositions require an explicit stop")
-    parser.add_argument("--ignore-check", action="append", default=[], help="active orchestrator context; cannot exclude a required check")
-    parser.add_argument("--reviewer", default="", help="protected CI publisher login expected on review evidence")
+    parser.add_argument("--until", default="", help=msg("pipeline_cli_until"))
+    parser.add_argument("--ignore-check", action="append", default=[], help=msg("pipeline_cli_ignore_check"))
+    parser.add_argument("--reviewer", default="", help=msg("pipeline_cli_reviewer"))
     parser.add_argument("--required-check", action="append", default=[])
     parser.add_argument("--timeout-minutes", type=float, default=25)
     args = parser.parse_args()
@@ -93,7 +93,7 @@ def main() -> int:
         return result
     except Pending as error:
         print(msg("pipeline_run_pending", error), file=sys.stderr)
-        return 2
+        return UNCHECKED
     except (RuntimeError, OSError, ValueError, KeyError, forge.ForgeError, tracker.TrackerError) as error:
         print(msg("pipeline_run_blocked", error), file=sys.stderr)
         return 1

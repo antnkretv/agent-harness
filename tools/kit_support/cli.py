@@ -1,13 +1,3 @@
-"""Сборка и сверка комплекта harness в его репозитории.
-
-    payload/.harness/hooks/python.cmd tools/kit.py build [--out <каталог>]   # каталог и архив полного комплекта
-    payload/.harness/hooks/python.cmd tools/kit.py build --config <файл>     # архив под решения манифеста или config.json
-    payload/.harness/hooks/python.cmd tools/kit.py check [--adapters | --no-smoke]  # состав, следы, комментарии, воспроизводимость, smoke
-    payload/.harness/hooks/python.cmd tools/kit.py vendor [--update]       # Spec Kit из первоисточника tools/vendor.json
-
-Порядок сопровождения - MAINTAINING.md, раздел "Сопровождение".
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -17,7 +7,7 @@ from pathlib import Path
 from installer.archive import archive
 from installer.resources import STACKS_WITH_ADAPTER, sha256
 
-from .comment_checks import comment_problems
+from .comment_checks import comment_problems, help_problems
 from .composition import composition
 from .context import KIT, manifest, msg
 from installer.resources import unpack
@@ -30,7 +20,7 @@ from .vendor import vendor
 
 def check(args: argparse.Namespace) -> int:
     kit = manifest()
-    problems = composition(kit) + comment_problems(kit)
+    problems = composition(kit) + comment_problems(kit) + help_problems()
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
         folder = stage(kit, Path(first))
         shipped = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
@@ -55,19 +45,19 @@ def check(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=msg("kit_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
-    built = commands.add_parser("build", help="собрать каталог и архив комплекта")
-    built.add_argument("--out", default=str(KIT / "dist"), help="каталог результата")
-    built.add_argument("--config", help="манифест проекта или config.json: архив под эти решения")
+    built = commands.add_parser("build", help=msg("kit_cli_build"))
+    built.add_argument("--out", default=str(KIT / "dist"), help=msg("kit_cli_out"))
+    built.add_argument("--config", help=msg("kit_cli_config"))
     built.set_defaults(handler=build)
-    checked = commands.add_parser("check", help="сверка комплекта и smoke-установка")
+    checked = commands.add_parser("check", help=msg("kit_cli_check"))
     smoked = checked.add_mutually_exclusive_group()
-    smoked.add_argument("--adapters", action="store_true", help="smoke с приложениями node и dotnet")
-    smoked.add_argument("--no-smoke", action="store_true", help="без smoke: состав, следы, комментарии, воспроизводимость")
+    smoked.add_argument("--adapters", action="store_true", help=msg("kit_cli_adapters"))
+    smoked.add_argument("--no-smoke", action="store_true", help=msg("kit_cli_no_smoke"))
     checked.set_defaults(handler=check)
-    vendored = commands.add_parser("vendor", help="поставить Spec Kit из первоисточника tools/vendor.json")
-    vendored.add_argument("--update", action="store_true", help="сначала закрепить в tools/vendor.json коммит HEAD каждого первоисточника")
+    vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
+    vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
     args = parser.parse_args()
     return args.handler(args)

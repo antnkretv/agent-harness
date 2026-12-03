@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import GIT_LOW_SPEED, ROOT, bash, agent_run_command, forge, get, linked, msg, place_trusted, placed_digest, tracker
+from ci_common import GIT_LOW_SPEED, ROOT, UNCHECKED, bash, agent_run_command, forge, get, harness_file, linked, msg, place_trusted, placed_digest, tracker
 
 PIPELINE = "methodology.json"
 
@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 PLAN_VERSION = 2
 
-PROVISIONING = os.path.join(ROOT, ".harness", "kit", "provisioning", "scripts")
+PROVISIONING = harness_file("provisioning/scripts")
 
 TRIES = 3
 
@@ -58,7 +58,7 @@ class OwnerUnread(RoundError):
 
 
 def say(message: str) -> None:
-    print(f"review-round: {message}", flush=True)
+    print(msg("round_say", message), flush=True)
 
 
 def report(level: str, text: str) -> None:
@@ -831,28 +831,28 @@ def guard(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Круг ревью: подготовка, проход и страж.")
+    parser = argparse.ArgumentParser(description=msg("round_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
 
-    first = commands.add_parser("prepare", help="состав круга, реестры и результаты ожидания")
-    first.add_argument("--change", required=True, type=int, help="номер запроса на слияние")
-    first.add_argument("--plan", required=True, help="куда записать план круга файлом")
-    first.add_argument("--outputs", action="store_true", help="run_<id> и run_audit выходами задания")
+    first = commands.add_parser("prepare", help=msg("round_cli_prepare"))
+    first.add_argument("--change", required=True, type=int, help=msg("help_pr"))
+    first.add_argument("--plan", required=True, help=msg("round_cli_plan_out"))
+    first.add_argument("--outputs", action="store_true", help=msg("round_cli_outputs"))
 
-    single = commands.add_parser("pass", help="один проход: CLI, дерево, данные, сессия, вердикт")
+    single = commands.add_parser("pass", help=msg("round_cli_pass"))
     single.add_argument("id")
-    single.add_argument("--plan", required=True, help="план круга файлом")
+    single.add_argument("--plan", required=True, help=msg("round_cli_plan"))
     single.add_argument("--defer-publish", action="store_true",
-                        help="только сессия: итог рядом с планом, вердикт публикует guard --publish-deferred")
+                        help=msg("round_cli_defer"))
 
-    last = commands.add_parser("guard", help="сверка результатов проходов на голове запроса")
-    last.add_argument("--change", required=True, type=int, help="номер запроса на слияние")
-    last.add_argument("--prepare-job", required=True, help="имя задания подготовки в прогоне")
-    last.add_argument("--plan", required=True, help="план круга файлом")
+    last = commands.add_parser("guard", help=msg("round_cli_guard"))
+    last.add_argument("--change", required=True, type=int, help=msg("help_pr"))
+    last.add_argument("--prepare-job", required=True, help=msg("round_cli_prepare_job"))
+    last.add_argument("--plan", required=True, help=msg("round_cli_plan"))
     last.add_argument("--publish-deferred", action="store_true",
-                      help="сначала вердикты отложенных проходов из файлов итога рядом с планом")
-    gave = commands.add_parser("yielded", help="код 0, если круг уступил другому и аудит не нужен")
-    gave.add_argument("--plan", required=True, help="план круга файлом")
+                      help=msg("round_cli_publish_deferred"))
+    gave = commands.add_parser("yielded", help=msg("round_cli_yielded"))
+    gave.add_argument("--plan", required=True, help=msg("round_cli_plan"))
     args = parser.parse_args()
 
     if args.command == "prepare":
@@ -862,7 +862,7 @@ def main() -> int:
             return 0 if load_plan(args.plan).get("yielded") else 1
         except RoundError as error:
             report("error", str(error))
-            return 2
+            return UNCHECKED
     if args.command == "pass":
         return run_pass(args)
     return guard(args)

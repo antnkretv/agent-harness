@@ -42,7 +42,7 @@ jobs:
           filter: blob:none
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: agent-provider
         run: |
@@ -97,7 +97,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: agent-provider
         run: |
@@ -111,11 +111,11 @@ jobs:
           ISSUE: ${{ matrix.issue }}
         run: |
           . .harness/kit/scripts/ci-common.sh
-          SCRIPTS="$RUNNER_TEMP/trusted-alert/.harness/scripts"
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/forge.py export-env "SCRIPTS=$SCRIPTS"
-          rm -rf "$SCRIPTS"
-          mkdir -p "$(dirname "$SCRIPTS")"
-          cp -R .harness/. "$(dirname "$SCRIPTS")/"
+          TRUSTED="$RUNNER_TEMP/trusted-alert/.harness"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/forge.py export-env "TRUSTED=$TRUSTED"
+          rm -rf "$TRUSTED"
+          mkdir -p "$TRUSTED"
+          cp -RL .harness/. "$TRUSTED/"
           if ! session=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-agent alert-triage); then
             annotate error @triage_wf_no_session
             exit 1
@@ -134,7 +134,7 @@ jobs:
           set -euo pipefail
           echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           if [ -n "$GH_TOKEN" ]; then
-            echo "agent=$("$SCRIPTS/../hooks/python.cmd" "$SCRIPTS/../lib/tracker.py" login)" >> "$GITHUB_OUTPUT"
+            echo "agent=$("$TRUSTED/hooks/python.cmd" "$TRUSTED/kit/lib/tracker.py" login)" >> "$GITHUB_OUTPUT"
           fi
 
       - name: agent
@@ -158,7 +158,7 @@ jobs:
         run: |
           .harness/kit/provisioning/scripts/ensure-agent-cli.sh "$PROVIDER" --ci
           printf '%s' "$PROMPT" > "$RUNNER_TEMP/grafana-agent-prompt.md"
-          "$SCRIPTS/../hooks/python.cmd" "$SCRIPTS/agent/agent-run.py" --provider "$PROVIDER" --mode agent --issue "$ISSUE" --read-only-fallback \
+          "$TRUSTED/hooks/python.cmd" "$TRUSTED/kit/scripts/agent/agent-run.py" --provider "$PROVIDER" --mode agent --issue "$ISSUE" --read-only-fallback \
             --model "$MODEL" --effort "$EFFORT" --prompt-file "$RUNNER_TEMP/grafana-agent-prompt.md" \
             --allowed-tools "$ALLOWED_TOOLS" --disallowed-tools "$DISALLOWED_TOOLS" \
             --log "$RUNNER_TEMP/agent-execution-output.json" --workdir "$GITHUB_WORKSPACE"
@@ -170,7 +170,7 @@ jobs:
           KIND: ${{ steps.prompt.outputs.kind }}
         run: |
           log="$RUNNER_TEMP/agent-execution-output.json"
-          "$SCRIPTS/../hooks/python.cmd" "$SCRIPTS/agent/session-log-digest.py" "$log" "$KIND"
+          "$TRUSTED/hooks/python.cmd" "$TRUSTED/kit/scripts/agent/session-log-digest.py" "$log" "$KIND"
 
       - name: published
         if: always() && steps.session.outcome == 'success'
@@ -181,4 +181,4 @@ jobs:
           AGENT_LOGIN: ${{ steps.session.outputs.agent }}
           AGENT_OUTCOME: ${{ steps.agent.outcome }}
         run: >-
-          "$SCRIPTS/../hooks/python.cmd" "$SCRIPTS/agent/alert-triage.py" published
+          "$TRUSTED/hooks/python.cmd" "$TRUSTED/kit/scripts/agent/alert-triage.py" published

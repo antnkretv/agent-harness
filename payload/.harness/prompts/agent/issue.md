@@ -40,7 +40,7 @@
 файл задачи - заготовка `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form IssueText --out <файл>` с заполненными слотами и сборка `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`; собранный файл не правь:
 текст без маркера данных проверка текста отклонит.
 
-Треды ревью: `./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py list <номер>`
+Треды ревью: `./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py list <номер> --json`
 показывает незакрытые треды с их id,
 `./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py reply <id> --body-file <файл> --resolve`
 отвечает и закрывает. Файл ответа собирает
@@ -53,7 +53,7 @@
   запроса; при падении проверок читай `checks` и `job-log` каждого упавшего задания отдельно.
   Падение в задании, чей вход дифф не трогает, проверь на базе только командой упавшего шага в
   отдельном detached worktree: на коммитах базы `check` не запускается. Повторилось на базе - попутная
-  находка по `.harness/kit/CONTRIBUTING.md` §10, а не регрессия запроса. Причину называй по строке журнала и
+  находка по `.agents/rules/scope-findings.md`, а не регрессия запроса. Причину называй по строке журнала и
   коду, который ее дает; повторный прогон без правки причину не доказывает;
 - разобранное замечание закрывай: ответ в треде плюс resolve.
   Замечание не принято - ответь почему и оставь тред открытым,

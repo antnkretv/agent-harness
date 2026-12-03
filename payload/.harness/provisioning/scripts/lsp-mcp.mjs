@@ -11,11 +11,13 @@ const script = fileURLToPath(import.meta.url);
 const root = projectRoot();
 
 function projectRoot() {
+  const kit = path.resolve(path.dirname(script), "../..");
+  if (path.basename(kit) === "kit" && path.basename(path.dirname(kit)) === ".harness") return path.dirname(path.dirname(kit));
   for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
     if (fs.existsSync(path.join(dir, ".git"))) return dir;
     if (path.dirname(dir) === dir) break;
   }
-  return process.env.AGENT_PROJECT_DIR || path.resolve(path.dirname(script), "../../..");
+  return process.env.AGENT_PROJECT_DIR;
 }
 const config = JSON.parse(fs.readFileSync(path.join(root, ".lsp-mcp.json"), "utf8"));
 const exe = name => process.platform === "win32" ? `${name}.exe` : name;

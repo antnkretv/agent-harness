@@ -5,9 +5,14 @@ import json
 import os
 import sys
 
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from manifest_defaults import effective, module_on  # noqa: E402
+
 MANIFEST = "project/manifest.json"
+CATALOG = "state/modules.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECT_FILES = ("project/", "state/lock.json", "settings.env")
+PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
 
 
@@ -53,7 +58,17 @@ def _data(file: str) -> dict:
         _CACHE[file] = loaded if isinstance(loaded, dict) else {}
     except Exception:
         _CACHE[file] = {}
+    if file == MANIFEST:
+        _CACHE[file] = project_values(_CACHE[file])
     return _CACHE[file]
+
+
+def project_values(raw: dict) -> dict:
+    return effective(raw, _data(CATALOG))
+
+
+def project() -> dict:
+    return _data(MANIFEST)
 
 
 def _walk(path: str, file: str):
@@ -186,10 +201,6 @@ def rules() -> list[dict]:
     return rule_records(_data("methodology.json"), _data(MANIFEST))
 
 
-def module_on(entry: object) -> bool:
-    return isinstance(entry, dict) and "off" not in entry
-
-
 def entry_extensions(entry: object) -> dict[str, dict]:
     if not module_on(entry) or not isinstance(entry.get("extensions"), dict):
         return {}
@@ -213,7 +224,7 @@ def _settings(path: str) -> tuple[dict, dict] | None:
     entry = _walk(f"modules.{name}", MANIFEST)
     if not module_on(entry):
         return None
-    spec = (_data("state/modules.json").get("modules") or {}).get(name) or {}
+    spec = (_data(CATALOG).get("modules") or {}).get(name) or {}
     if extension:
         values = extensions(name).get(extension)
         spec = (spec.get("extensions") or {}).get(extension) or {}
@@ -223,7 +234,7 @@ def _settings(path: str) -> tuple[dict, dict] | None:
 
 
 def _known_extensions(module: str) -> dict:
-    return ((_data("state/modules.json").get("modules") or {}).get(module) or {}).get("extensions") or {}
+    return ((_data(CATALOG).get("modules") or {}).get(module) or {}).get("extensions") or {}
 
 
 def extension_value(module: str, field: str) -> str:
@@ -277,7 +288,7 @@ def setting(path: str, key: str, default=None):
     return default if value is None else value
 
 
-def references(path: str, kind: str, record: str | None = None) -> list[str]:
+def references(path: str, kind: str) -> list[str]:
     found = _settings(path)
     if found is None:
         return []
@@ -287,10 +298,6 @@ def references(path: str, kind: str, record: str | None = None) -> list[str]:
         value = values.get(key, spec.get("default"))
         if _reference(spec, value) == kind:
             names.append(str(value[kind]))
-        elif kind == "secret" and spec.get("shape") == "records" and isinstance(value, list):
-            fields = (spec.get("fields") or {}).get("secrets") or []
-            names += [item[field] for item in value if isinstance(item, dict) and record in (None, item.get("name"))
-                      for field in fields if isinstance(item.get(field), str) and item[field]]
     return names
 
 
@@ -311,46 +318,54 @@ def secrets(path: str) -> list[str]:
 def secrets_use(path: str) -> str:
     found = _settings(path)
     name = path.partition("/")[0]
-    module = (_data("state/modules.json").get("modules") or {}).get(name) or {}
+    module = (_data(CATALOG).get("modules") or {}).get(name) or {}
     return str((found[1] if found else {}).get("secretsUse") or module.get("secretsUse") or "")
 
 
 def slot_names(paths: list[str]) -> tuple[list[str], list[str]]:
-    wanted = [(path, record if separator else None)
-              for path, separator, record in (item.partition(":") for item in paths)]
-    chosen = [(enabled, record) for enabled in module_paths() for path, record in wanted
+    chosen = [enabled for enabled in module_paths() for path in paths
               if enabled == path or "/" not in path and enabled.startswith(path + "/")]
-    found = {kind: [name for path, record in chosen for name in references(path, kind, record)] for kind in _SLOTS}
+    found = {kind: [name for path in chosen for name in references(path, kind)] for kind in _SLOTS}
     return list(dict.fromkeys(found["secret"])), list(dict.fromkeys(found["env"]))
 
 
-def _print_slots(argv: list[str]) -> int:
+def main() -> int:
     import argparse
+    import json
 
     from platform_messages import msg
 
-    parser = argparse.ArgumentParser(prog="manifest.py --secret-slots")
-    parser.add_argument("paths", nargs="+", metavar="ПУТЬ[:ЗАПИСЬ]")
-    parser.add_argument("--slots", type=int, default=3, help="число слотов каждого вида в файле CI")
-    args = parser.parse_args(argv)
+    parser = argparse.ArgumentParser(description=msg("manifest_cli"))
+    commands = parser.add_subparsers(dest="command", required=True)
+    got = commands.add_parser("get", help=msg("manifest_cli_get"))
+    got.add_argument("file", metavar="ФАЙЛ")
+    got.add_argument("path", metavar="ПУТЬ")
+    slotted = commands.add_parser("slots", help=msg("manifest_cli_slots_command"))
+    slotted.add_argument("paths", nargs="+", metavar="ПУТЬ")
+    slotted.add_argument("--slots", type=int, default=3, help=msg("manifest_cli_slots"))
+    slotted.add_argument("--json", action="store_true", help=msg("help_json"))
+    args = parser.parse_args()
+    if args.command == "get":
+        found = values(args.path, args.file)
+        if not found:
+            return 1
+        for item in found:
+            if item is not None:
+                print(item if not isinstance(item, bool) else str(item).lower())
+        return 0
     names, variables = slot_names(args.paths)
     for kind, found in (("secret", names), ("var", variables)):
         if len(found) > args.slots:
             print(msg("manifest_slots_over", kind, len(found), args.slots, ", ".join(found)), file=sys.stderr)
             return 1
+    if args.json:
+        print(json.dumps({"secret": names, "var": variables}, ensure_ascii=False))
+        return 0
     for kind, found in (("secret", names), ("var", variables)):
         for number, name in enumerate(found, 1):
             print(f"{kind}-{number}={name}")
     return 0
 
 
-if __name__ == "__main__" and sys.argv[1:2] == ["--secret-slots"]:
-    raise SystemExit(_print_slots(sys.argv[2:]))
-
 if __name__ == "__main__":
-    _found = values(sys.argv[2], sys.argv[1])
-    if not _found:
-        raise SystemExit(1)
-    for _item in _found:
-        if _item is not None:
-            print(_item if not isinstance(_item, bool) else str(_item).lower())
+    sys.exit(main())

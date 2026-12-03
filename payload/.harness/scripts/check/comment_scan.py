@@ -1,12 +1,3 @@
-"""Слой комментариев: история - в git, трассировка - в спеке, длинный разбор - в runbook.
-
-Стандарт - .agents/rules/code-comments.md.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py                  # изменения против базы
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py --all            # все отслеживаемое дерево
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-comments.py --files a.sh b.cs
-"""
-
 from __future__ import annotations
 import argparse
 import functools
@@ -14,7 +5,7 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, TEST_PATH, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, skill_path, tracked
+from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, skill_path, tracked
 
 STANDARD = modules().get("comment-layer", {}).get("doc") or ".agents/rules/code-comments.md"
 
@@ -29,11 +20,7 @@ SETTINGS = {} if MISSING else RULES
 HASH_SUFFIXES = (".sh", ".bash", ".ps1", ".psm1", ".yml", ".yaml", ".py", ".toml")
 CONSTANT_SUFFIXES = (".cs", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
 SLASH_SUFFIXES = CONSTANT_SUFFIXES + (".vue", ".css", ".scss")
-JSON_SUFFIXES = (".json",)
-
-JSON_COMMENT = re.compile(r'^"_"\s*:\s*(.*)$')
-
-LINTED_SUFFIXES = HASH_SUFFIXES + SLASH_SUFFIXES + JSON_SUFFIXES
+LINTED_SUFFIXES = HASH_SUFFIXES + SLASH_SUFFIXES
 
 PRAGMA = re.compile(r"comments-check:\s*(off|on)\b")
 
@@ -73,8 +60,6 @@ def family(path: str, text: str) -> str | None:
         return "hash"
     if path.endswith(SLASH_SUFFIXES):
         return "slash"
-    if path.endswith(JSON_SUFFIXES):
-        return "json" if '"_"' in text else None
     head = text.splitlines()[0] if text else ""
     if "." not in os.path.basename(path) and SHEBANG.match(head):
         return "hash"
@@ -97,8 +82,6 @@ def selectable(paths: list[str]) -> list[str]:
 def comment_lines(path: str, text: str) -> list[tuple[int, str, str]]:
     found: list[tuple[int, str, str]] = []
     kind = family(path, text)
-    if kind == "json":
-        return manifest_comment_lines(text)
     hashed = kind == "hash"
     enabled = True
     block: str | None = None
@@ -137,34 +120,6 @@ def comment_lines(path: str, text: str) -> list[tuple[int, str, str]]:
             if "*/" not in line[2:]:
                 block = kind
     return found
-
-
-def manifest_comment_lines(text: str) -> list[tuple[int, str, str]]:
-    found: list[tuple[int, str, str]] = []
-    inside = False
-    for number, raw in enumerate(text.splitlines(), start=1):
-        line = raw.strip()
-        if inside:
-            if line.startswith("]"):
-                inside = False
-                continue
-            found.append((number, manifest_text(line), "plain"))
-            continue
-        match = JSON_COMMENT.match(line)
-        if not match:
-            continue
-        rest = match.group(1).strip()
-        if rest.startswith("["):
-            inside = not rest.endswith(("]", "],"))
-            rest = rest[1:].strip()
-        body = manifest_text(rest)
-        if body:
-            found.append((number, body, "plain"))
-    return found
-
-
-def manifest_text(line: str) -> str:
-    return line.strip().rstrip(",").strip().strip('"')
 
 
 def trailing_comments(text: str) -> list[tuple[int, str]]:
@@ -385,14 +340,12 @@ def density(text: str, marked: set[int], counted: int) -> list[tuple[int, str, s
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=msg("comments_cli"))
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help="все отслеживаемые файлы под стандартом")
-    scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список файлов")
-    parser.add_argument("--base", help="база сравнения для режима изменений")
-    parser.add_argument("--worktree", action="store_true", help="добавить незакоммиченные изменения")
+    scope.add_argument("--all", action="store_true", help=msg("comments_cli_all"))
+    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
+    parser.add_argument("--base", help=msg("help_base"))
+    parser.add_argument("--worktree", action="store_true", help=msg("help_worktree"))
     args = parser.parse_args()
 
     if not RULES:
@@ -409,7 +362,7 @@ def main() -> int:
         base = base_ref(args.base)
         if not base:
             say(msg("gate_no_base"))
-            return 0
+            return UNCHECKED
         candidates = changed_files(base, args.worktree)
 
     files = selectable(candidates)
@@ -430,4 +383,4 @@ def main() -> int:
 
 
 def say(message: str) -> None:
-    print(f"check-comments: {message}", file=sys.stderr)
+    print(msg("comments_say", message), file=sys.stderr)

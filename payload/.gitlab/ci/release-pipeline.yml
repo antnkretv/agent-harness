@@ -9,7 +9,7 @@ workflow:
   stage: deploy
   image: $HARNESS_CI_IMAGE
   before_script:
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+    - python3 .harness/ah.py install
   tags: {{harness.runner.release}}
   timeout: 30m
   environment:
@@ -25,7 +25,7 @@ workflow:
   before_script:
     - '[ "$RELEASE_MODE" != released ] || exit 0'
     - '[ "$RELEASE_SHA" = "$CI_COMMIT_SHA" ] || git checkout --quiet --detach "$RELEASE_SHA"'
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+    - python3 .harness/ah.py install
 
 harness-release-plan:
   extends: .harness-release
@@ -65,7 +65,7 @@ harness-release-back-merge:
       if [ "$RELEASE_MODE" != release ]; then
         exit 0
       fi
-      base_branch=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py project/manifest.json .git.baseBranch)
+      base_branch=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .git.baseBranch)
       git fetch --quiet --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"
       ./.harness/hooks/python.cmd .harness/kit/scripts/release/release.py back-merge --release-token --tag "$RELEASE_TAG" --ref "$RELEASE_SHA"
 
@@ -80,7 +80,7 @@ harness-release-report:
         exit 0
       fi
       output() { sed -n "s/^$1=//p" "$HARNESS_DOTENV" | tail -n 1; }
-      base_branch=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py project/manifest.json .git.baseBranch)
+      base_branch=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .git.baseBranch)
       git fetch --quiet --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"
       body="$CI_PROJECT_DIR/release-report.md"
       ./.harness/hooks/python.cmd .harness/kit/scripts/release/release.py report --mode "$RELEASE_MODE" --tag "$RELEASE_TAG" \

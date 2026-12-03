@@ -1,11 +1,3 @@
-"""Текст для людей живет в реестре своего корня.
-
-Поверхность - способ, которым текст доходит до читателя. Каждая поверхность -
-функция из таблицы SURFACES: она обходит свои файлы и возвращает нарушения.
-
-    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-text-registry.py
-"""
-
 from __future__ import annotations
 import argparse
 import ast
@@ -13,7 +5,7 @@ import os
 import posixpath
 import re
 from collections.abc import Set
-from ci_common import ROOT, generated_path, lock_files, msg, skill_path, tracked as listed
+from ci_common import ROOT, generated_path, shell_files, msg, skill_path, tracked as listed
 from generated_sources import VENDORED
 from code_text import frontend_surface, js_surface, powershell_surface, python_surface
 from shell_text import MSG_LINE, WORKFLOW_ROOT, balanced, lex, shell_surface, workflow_surface
@@ -29,7 +21,7 @@ TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__)/|\.test\.|(^|/)test_[^/]*\.py
 
 SHARED_REGISTRY = ".harness/kit/provisioning/messages.env"
 PROJECT_REGISTRY = ".harness/project/messages.env"
-LAYER_ROOTS = (".harness/", ".github/", ".harness/kit/githooks/", ".gitlab/", ".gitlab-ci.yml")
+LAYER_ROOTS = (".harness/", ".github/", ".gitlab/", ".gitlab-ci.yml")
 
 BORROWED_REGISTRY = {
     ".harness/kit/githooks/": ".harness/kit/scripts/messages.env",
@@ -223,7 +215,7 @@ def registry_surface(files: dict[str, str]) -> list[Violation]:
 
     used: set[str] = set()
     dependencies: dict[str, set[str]] = {}
-    kit_files = set(lock_files())
+    kit_files = set(shell_files())
     for path, text in files.items():
         if not (is_shell(path, text) or path.endswith((".py", ".ps1", ".yml", ".yaml"))
                 or os.path.basename(path) == "Dockerfile"):
@@ -280,5 +272,5 @@ def check(files: dict[str, str], surfaces) -> int:
 
 
 def main(extra: tuple = ()) -> int:
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    argparse.ArgumentParser(description=msg("textreg_cli")).parse_args()
     return check({path: read(path) for path in tracked()}, (*SURFACES.values(), *extra))

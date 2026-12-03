@@ -32,11 +32,14 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 
 import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
+from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
-from manifest import get, get_list, get_map, get_record, get_records, module_paths, root, rules, secrets, setting  # noqa: E402,F401
+from kit_paths import KIT_LINK  # noqa: E402
+from manifest import get, get_list, get_map, get_record, get_records, harness_file, module_paths, root, rules, secrets, setting  # noqa: E402,F401
 
 ROOT = root()
+UNCHECKED = 3
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
@@ -103,7 +106,7 @@ GIT_LOW_SPEED = (("http.lowSpeedLimit", "1024"), ("http.lowSpeedTime", "60"))
 
 def git_auth() -> dict | None:
     forge = importlib.import_module("forge")
-    return forge.git_env() if forge.name and any(os.environ.get(name) for name in forge.token_names) else None
+    return forge.git_env() if any(os.environ.get(name) for name in forge.token_names) else None
 
 
 def head_checks(head: str) -> dict:
@@ -184,20 +187,12 @@ def modules() -> dict[str, dict]:
     return {record["id"]: record for record in rules() if record.get("id")}
 
 
-LOCK = ".harness/state/lock.json"
+LOCK = ".harness/project/lock.json"
 INSTALLED = "harness/installed.json"
-KIT_LINK = ".harness/kit"
+FILES_STATE = "state/files.json"
 
 
 KIT_ROLES = ("managed", "json")
-
-
-def lock_entries(text: str) -> dict[str, dict]:
-    try:
-        found = json.loads(text or "{}").get("files", {})
-    except (ValueError, AttributeError):
-        return {}
-    return {path: entry for path, entry in found.items() if isinstance(entry, dict)} if isinstance(found, dict) else {}
 
 
 def kit_of(text: str) -> dict:
@@ -216,19 +211,19 @@ def lock_kit() -> dict:
         return {}
 
 
-def lock_files() -> dict[str, dict]:
+def shell_files() -> dict[str, dict]:
     try:
-        with open(os.path.join(ROOT, LOCK), encoding="utf-8") as handle:
-            entries = lock_entries(handle.read())
-    except OSError:
+        with open(harness_file(FILES_STATE), encoding="utf-8") as handle:
+            found = json.load(handle)
+    except (OSError, ValueError):
         return {}
+    entries = {path: entry for path, entry in found.items() if isinstance(entry, dict)} if isinstance(found, dict) else {}
     for path in installed_files():
         entries.setdefault(path, {"role": "managed", "sha256": installed_record()["files"][path], "installed": True})
     return entries
 
 
 LOADER = ".harness/ah.py"
-METHODOLOGY_PATH = ".harness/methodology.json"
 STALE_BASE_SECONDS = 6 * 3600
 
 
@@ -239,7 +234,7 @@ def install_kit(tree: str) -> subprocess.CompletedProcess | None:
             pinned = json.load(handle).get("kit", {}).get("tree")
     except (OSError, ValueError, AttributeError):
         pinned = None
-    if not (os.path.isfile(loader) and pinned) or git("-C", tree, "ls-files", "--", METHODOLOGY_PATH):
+    if not (os.path.isfile(loader) and pinned):
         return None
     return subprocess.run([sys.executable, loader, "install"], cwd=tree, capture_output=True, text=True,
                           encoding="utf-8", check=False)
@@ -283,7 +278,7 @@ def cleared(path: str) -> None:
 
 @functools.lru_cache(maxsize=None)
 def base_tree(base: str) -> str | None:
-    if git("cat-file", "-t", f"{base}:{METHODOLOGY_PATH}") or not git("cat-file", "-t", f"{base}:{LOADER}"):
+    if not git("cat-file", "-t", f"{base}:{LOADER}"):
         return None
     prefix = "harness-base-" + hashlib.sha256(ROOT.encode("utf-8")).hexdigest()[:12] + "-"
     for stale in glob.glob(os.path.join(tempfile.gettempdir(), prefix + "*")):
@@ -302,8 +297,8 @@ def base_tree(base: str) -> str | None:
     done = install_kit(tree)
     if done is not None and done.returncode:
         print((done.stderr or done.stdout).strip(), file=sys.stderr)
-        print(msg("gate_tree_unread"))
-        sys.exit(2)
+        print(msg("gate_tree_unread"), file=sys.stderr)
+        sys.exit(UNCHECKED)
     return tree
 
 
@@ -366,7 +361,7 @@ def installed_files() -> tuple[str, ...]:
 
 
 def kit_owned(files: Mapping[str, dict] | None = None) -> set[str]:
-    return {path for path, entry in (lock_files() if files is None else files).items() if entry.get("role") in KIT_ROLES}
+    return {path for path, entry in (shell_files() if files is None else files).items() if entry.get("role") in KIT_ROLES}
 
 
 def block_lines(text: str) -> set[int]:
@@ -388,26 +383,14 @@ def change_body() -> str:
     return importlib.import_module("forge").readable(body) if body else body
 
 
-MACHINE_TEXT_PREFIXES = tuple(get_list("docs.machineTextPrefixes", (
-    ".agents/",
-    ".claude/",
-    ".codex/",
-    ".cursor/",
-    ".specify/",
-    "specs/",
-    ".harness/kit/hooks/",
-    ".harness/kit/prompts/",
-    ".harness/kit/review/",
-)))
+MACHINE_TEXT_PREFIXES = tuple(get_list("docs.machineTextPrefixes", []))
 
-LIVE_DOC_PREFIXES = tuple(get_list("docs.liveDocPrefixes", ("docs/features/",)))
+LIVE_DOC_PREFIXES = tuple(get_list("docs.liveDocPrefixes", []))
 
 ADR_TREE = "docs/platform/adr"
 MACHINE_TEXT_SEGMENTS = ("/.claude/", "/.codex/", "/.cursor/")
 
-GENERATED_SEGMENTS = tuple(get_list("docs.generatedSegments", (
-    "/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/",
-)))
+GENERATED_SEGMENTS = tuple(get_list("docs.generatedSegments", []))
 GENERATED_PREFIXES = tuple(get_list("docs.generatedPrefixes", []))
 GENERATED_SUFFIXES = (".Designer.cs", ".g.cs", ".gen.ts", ".gen.tsx", ".generated.ts")
 GENERATED_MARKERS = ("<auto-generated", "@generated", "auto-generated by", "AUTO-GENERATED", "DO NOT EDIT")
@@ -415,7 +398,7 @@ TEST_PATH = re.compile(
     r"(^|/)[A-Za-z0-9_.]*Tests/|\.(test|spec)\.[cm]?[jt]sx?$|^e2e/|/prometheus/tests/.*\.ya?ml$"
 )
 
-PAYLOAD_PREFIXES = tuple(get_list("docs.payloadPrefixes", ())) + (".harness/state/",)
+PAYLOAD_PREFIXES = tuple(get_list("docs.payloadPrefixes", ())) + (LOCK,)
 SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")
 SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
 
@@ -437,9 +420,9 @@ def run_strict(*args: str, unread: str) -> str:
     done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
         why = done.stderr.strip().splitlines()
-        print(f"x {' '.join(args)}: {why[0] if why else msg('gate_exit_code', done.returncode)}")
-        print(unread)
-        sys.exit(2)
+        print(f"x {' '.join(args)}: {why[0] if why else msg('gate_exit_code', done.returncode)}", file=sys.stderr)
+        print(unread, file=sys.stderr)
+        sys.exit(UNCHECKED)
     return done.stdout
 
 
@@ -577,12 +560,11 @@ def workflow_files() -> list[str]:
 
 
 MESSAGES = os.path.join(SCRIPTS, "messages.env")
-MESSAGE_LINE = platform_messages.LINE
-TEMPLATES = {**platform_messages.TEMPLATES, **platform_messages.load(MESSAGES), **platform_messages.PROJECT_TEMPLATES}
+TEMPLATES = {**platform_messages.TEMPLATES, **load(MESSAGES), **platform_messages.PROJECT_TEMPLATES}
 
 
 def msg(key: str, *args: object) -> str:
-    return platform_messages.format_message(TEMPLATES, key, *args)
+    return format_message(TEMPLATES, key, *args)
 
 
 GLOSSARY = ".agents/rules/product-terms.md"

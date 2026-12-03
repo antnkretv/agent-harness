@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Проверяет отключение диагностики и показывает изменения исполняемой политики."""
-
 from __future__ import annotations
 
 import argparse
@@ -17,7 +15,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import ci_common  # noqa: E402
-from ci_common import BASE_BRANCH, HARNESS_BLOCK, KIT_ROLES, ROOT, app_prefix, forge, get_records, msg, payload, run_strict, tracked  # noqa: E402
+from ci_common import BASE_BRANCH, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, msg, payload, run_strict, tracked  # noqa: E402
 from generated_sources import generated  # noqa: E402
 import tool_pins  # noqa: E402
 
@@ -57,7 +55,7 @@ def policy_file(path: str) -> bool:
     name = Path(path).name
     return path in app_configs() or name in {".editorconfig", "tsconfig.base.json"} or name.endswith(".globalconfig") or (
         name.startswith(("eslint", "tsconfig")) and name.endswith((".js", ".mjs", ".json"))) or (
-        path.startswith((".config/", ".harness/kit/scripts/", ".github/workflows/", ".harness/kit/githooks/", ".harness/"))) or (
+        path.startswith((".config/", ".github/workflows/", ".harness/"))) or (
         path.endswith((".props", ".targets", ".csproj", ".ruleset", ".runsettings")))
 
 
@@ -139,7 +137,7 @@ def severities(text: str) -> dict[tuple[str, str], str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=msg("integrity_cli"))
     parser.add_argument("--base", default=BASE_BRANCH)
     args = parser.parse_args()
     run_strict("git", "rev-parse", "--verify", args.base, unread=msg("gate_tree_unread"))
@@ -150,7 +148,7 @@ def main() -> int:
     diffed = {*ci_common.with_kit(run_strict("git", "diff", "--name-only", args.base, unread=msg("gate_tree_unread")).splitlines(),
                                   args.base), *untracked}
     sources = []
-    files = ci_common.lock_files()
+    files = ci_common.shell_files()
     installing = first_install(args.base)
     node = "node" in tool_pins.stacks()
     for path in sorted(set(paths)):
@@ -260,8 +258,8 @@ def main() -> int:
         print(f"{path}:{line}: {reason}")
     print(msg("integrity_failed", len(failures)) if failures else msg("integrity_unread", len(unread)) if unread
           else msg("integrity_clean", len(paths)))
-    return 1 if failures else 2 if unread else 0
+    return 1 if failures else UNCHECKED if unread else 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

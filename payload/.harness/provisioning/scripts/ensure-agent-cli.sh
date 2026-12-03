@@ -8,19 +8,13 @@
 # --ci отдает каталог CLI в PATH следующих шагов CI, --force переставляет уже стоящий.
 set -euo pipefail
 
-HARNESS_SAY_PREFIX="agent-cli: "
+export HARNESS_SAY_PREFIX="agent-cli: "
 # shellcheck source=../lib/shell-common.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/shell-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
 # shellcheck source=../lib/pinned-binary.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/pinned-binary.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/pinned-binary.sh"
 # shellcheck source=./toolchain-env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/toolchain-env.sh"
-
-ROOT="$(harness_project_root)"
-
-manifest_value() {
-  harness_python "$ROOT/.harness/kit/lib/manifest.py" project/manifest.json ".agents.cli.$1" | tr -d '\r'
-}
 
 case "${1:-}" in
   -h|--help) print_header_help "$0"; exit 0 ;;
@@ -33,7 +27,7 @@ esac
 PROVIDER=$1
 shift
 
-VERSION="$(manifest_value "$KEY")" || die @agent_cli_no_version "$KEY"
+VERSION="$(manifest_get ".agents.cli.$KEY" '')"
 pinned_binary_args "$@"
 [ -n "$VERSION" ] || die @agent_cli_no_version "$KEY"
 say @version_from "project/manifest.json agents.cli.$KEY" "$VERSION"
