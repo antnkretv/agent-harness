@@ -183,7 +183,6 @@ def kit_files(kit: dict, modes: dict[str, bool]) -> dict[str, dict]:
                 meta.update((key, value) for key, value in rule.items() if key != "glob")
                 covered = True
         meta.update(kit["files"].get(path, {}))
-        meta.pop("executable", None)
         if modes.get(path):
             meta["executable"] = True
         if covered:

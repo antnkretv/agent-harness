@@ -43,7 +43,7 @@ from installer.resources import (
     place_of,
 )
 
-from .catalog_checks import catalog_paths, catalog_problems, setting_holders
+from .catalog_checks import catalog_paths, catalog_problems, setting_holders, unknown_fields
 from .context import KIT, KIT_DOCUMENTS, REFERENCE, SHIPPED, catalog, msg
 from .source import tree_files
 
@@ -94,11 +94,11 @@ def composition(kit: dict) -> list[str]:
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
     problems += [msg("kit_rule_unused", rule["glob"]) for rule in kit["rules"]
                  if not any(path_pattern(rule["glob"]).match(path.removeprefix("payload/")) for path in present)]
-    source = json.loads((KIT / "kit.json").read_text(encoding="utf-8"))
     fields = set(FILE_FIELDS) - {"executable"}
-    for name, meta in [*((rule["glob"], rule) for rule in source["rules"]), *source["files"].items()]:
-        if set(meta) - fields - {"glob"}:
-            problems.append(msg("kit_field_unknown", name, ", ".join(sorted(set(meta) - fields - {"glob"}))))
+    for rule in kit["rules"]:
+        problems += unknown_fields(rule["glob"], rule, fields | {"glob"}, "kit_field_unknown")
+    for path, meta in json.loads((KIT / "kit.json").read_text(encoding="utf-8"))["files"].items():
+        problems += unknown_fields(path, meta, fields, "kit_field_unknown")
     problems += [msg("kit_module_missing", path) for path, meta in sorted(kit["files"].items()) if "module" not in meta]
     problems += internal_docs([*files, *SHIPPED])
     modules = catalog()

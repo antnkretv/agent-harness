@@ -95,7 +95,7 @@ def catalog_problems(modules: dict) -> list[str]:
                 problems.append(msg("kit_catalog_origin", place))
             if "question" in setting:
                 problems += question_breaks(f"{place}.question", setting["question"])
-            if not set(setting.get("labels", {})) <= set(setting.get("values", {})):
+            if not set(setting.get("labels", {})) <= set(values or []):
                 problems.append(msg("kit_catalog_values", place))
             if setting.get("static") and (setting.get("kind") != "decision" or "default" not in setting):
                 problems.append(msg("kit_catalog_static", place))
@@ -108,7 +108,7 @@ def catalog_problems(modules: dict) -> list[str]:
                     problems.append(msg("kit_catalog_setting_requires", place, required))
             chosen = setting.get("secrets")
             if chosen is not None and (setting.get("shape") != "choice" or not isinstance(chosen, dict)
-                                       or not set(chosen) <= set(setting.get("values", {}))):
+                                       or not set(chosen) <= set(values or [])):
                 problems.append(msg("kit_catalog_setting", place))
     return problems + standard_problems()
 
@@ -135,9 +135,9 @@ def question_breaks(place: str, text) -> list[str]:
     return [broken(place, text, bound) for bound in typography(text)]
 
 
-def unknown_fields(place: str, meta: dict, known: set[str]) -> list[str]:
-    """Поле вне схемы каталога PARAMETERS.md никто не читает: опечатка или мертвое поле молча ничего не задают."""
-    return [msg("kit_catalog_field", place, field) for field in sorted(set(meta) - known)]
+def unknown_fields(place: str, meta: dict, known: set[str], key: str = "kit_catalog_field") -> list[str]:
+    """Поле вне схемы записи никто не читает: опечатка или мертвое поле молча ничего не задают."""
+    return [msg(key, place, field) for field in sorted(set(meta) - known)]
 
 
 def typography(text: str) -> list[str]:

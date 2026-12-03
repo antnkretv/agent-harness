@@ -201,22 +201,23 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             continue
         hard = need == "required" or (need == "ci" and ci)
         miss = "error" if hard else ("warning" if need == "ci" else "info")
+        purpose = msg(purpose_key(item["name"]))
         if "env" in item:
             names = [name for name in item["env"] if os.environ.get(name)]
             rows.append(Requirement(item["name"], need, " | ".join(item["env"]), names[0] if names else "-",
-                                    "ok" if names else miss, msg(purpose_key(item["name"]))))
+                                    "ok" if names else miss, purpose))
             continue
         if "status" in item:
             ok, detail = status_of(item["status"], root or Path.cwd())
             rows.append(Requirement(item["name"], need, "-", "ok" if ok else "-", "ok" if ok else miss,
-                                    msg(purpose_key(item["name"])), detail))
+                                    purpose, detail))
             continue
         if "probe" not in item:
-            rows.append(Requirement(item["name"], need, expected, item.get("source", "-"), "info", msg(purpose_key(item["name"]))))
+            rows.append(Requirement(item["name"], need, expected, item.get("source", "-"), "info", purpose))
             continue
         version = found_version(item["probe"])
         if version is None and item.get("alternative") and located(item["alternative"]):
-            rows.append(Requirement(item["name"], need, expected, item["alternative"], "ok", msg(purpose_key(item["name"]))))
+            rows.append(Requirement(item["name"], need, expected, item["alternative"], "ok", purpose))
             continue
         if version is None:
             level = miss
@@ -226,7 +227,7 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             level = "warning"
         else:
             level = "ok"
-        rows.append(Requirement(item["name"], need, expected, version or "-", level, msg(purpose_key(item["name"])),
+        rows.append(Requirement(item["name"], need, expected, version or "-", level, purpose,
                                 source=item.get("source", "")))
     return rows
 
