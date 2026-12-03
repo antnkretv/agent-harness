@@ -3,18 +3,18 @@ from __future__ import annotations
 import copy
 
 
-def _on(entry: object) -> bool:
+def module_on(entry: object) -> bool:
     return isinstance(entry, dict) and "off" not in entry
 
 
 SIDES = ("backend", "frontend")
 
 
-def _paths(project: dict) -> frozenset[str]:
+def enabled(project: dict) -> frozenset[str]:
     paths = {"core"}
     modules = project.get("modules") if isinstance(project.get("modules"), dict) else {}
     for name, entry in modules.items():
-        if not _on(entry):
+        if not module_on(entry):
             continue
         paths.add(name)
         for extension in entry.get("extensions") if isinstance(entry.get("extensions"), dict) else {}:
@@ -79,10 +79,10 @@ def effective(project: dict, catalog: dict) -> dict:
     if found:
         data["docs"] = found
     modules = data.get("modules") if isinstance(data.get("modules"), dict) else {}
-    paths = _paths(data)
+    paths = enabled(data)
     for name, entry in modules.items():
         spec = (catalog.get("modules") or {}).get(name) or {}
-        if not _on(entry) or not spec:
+        if not module_on(entry) or not spec:
             continue
         settings = _setting_defaults(spec, paths)
         if settings or "settings" in entry:
@@ -117,10 +117,10 @@ def stripped(project: dict, catalog: dict) -> dict:
         else:
             del data["docs"]
     modules = data.get("modules") if isinstance(data.get("modules"), dict) else {}
-    paths = _paths(data)
+    paths = enabled(data)
     for name, entry in modules.items():
         spec = (catalog.get("modules") or {}).get(name) or {}
-        if not _on(entry) or not spec:
+        if not module_on(entry) or not spec:
             continue
         if isinstance(entry.get("settings"), dict):
             entry["settings"] = _pruned(_setting_defaults(spec, paths), entry["settings"]) or {}

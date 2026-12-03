@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: publisher-account
         id: publisher
@@ -91,7 +91,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: agent-provider
         run: |

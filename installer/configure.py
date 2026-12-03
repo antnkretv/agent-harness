@@ -541,9 +541,6 @@ def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entrie
     return entry
 
 
-APP_FACTS = frozenset({"path", "stack", "doc", "skill"})
-
-
 def entries_parser(roles: tuple[str, ...]):
     def parse(raw) -> dict:
         value = {} if raw in ("", None) else object_parser(raw)
@@ -660,11 +657,9 @@ def tree_ids(catalog: dict, root: Path, answers: dict) -> set[str]:
     return session.asked
 
 
-def settle(root: Path, given: dict | None = None, change: bool = False, state: dict | None = None) -> tuple[Question | None, list[str]]:
-    given = dict(given or {})
+def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question | None, list[str]]:
+    given = dict(given)
     catalog = load_catalog()
-    if state is None:
-        state = {}
     if "answers" not in state:
         state["answers"] = owned(root, catalog)
     answers, reopened = state["answers"], state.setdefault("reopened", {})

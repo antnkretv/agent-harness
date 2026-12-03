@@ -16,7 +16,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import runpy
 import shutil
 import subprocess
 import sys
@@ -28,7 +27,6 @@ OWN_ARCHIVE = ("init", "apply", "review")
 CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache")
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
 LOCK = ".harness/project/lock.json"
-MOVED_LOCK = ".harness/state/lock.json"
 MSG_unpinned='ah: в .harness/project/lock.json нет kit.tree: комплект ставится командой apply --archive'
 MSG_no_archive='ah: после --archive нужен путь к архиву'
 MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
@@ -136,7 +134,7 @@ def downloaded(kit: dict) -> Path:
 
 def locked() -> dict:
     try:
-        raw = (ROOT / (LOCK if (ROOT / LOCK).is_file() or not (ROOT / MOVED_LOCK).is_file() else MOVED_LOCK)).read_bytes()
+        raw = (ROOT / LOCK).read_bytes()
     except OSError as error:
         sys.exit(msg("lock_unread", error))
     if raw.startswith(b"\xef\xbb\xbf"):
@@ -240,10 +238,6 @@ def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProce
 def main(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
-        return 0
-    if args[0] == "hook":
-        sys.argv = [str(ROOT / ".harness" / "hooks" / "dispatch.py"), *args[1:]]
-        runpy.run_path(sys.argv[0], run_name="__main__")
         return 0
     archive = None
     if "--archive" in args and args[0] not in OWN_ARCHIVE:

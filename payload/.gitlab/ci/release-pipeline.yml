@@ -9,7 +9,7 @@ workflow:
   stage: deploy
   image: $HARNESS_CI_IMAGE
   before_script:
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+    - python3 .harness/ah.py install
   tags: {{harness.runner.release}}
   timeout: 30m
   environment:
@@ -25,7 +25,7 @@ workflow:
   before_script:
     - '[ "$RELEASE_MODE" != released ] || exit 0'
     - '[ "$RELEASE_SHA" = "$CI_COMMIT_SHA" ] || git checkout --quiet --detach "$RELEASE_SHA"'
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+    - python3 .harness/ah.py install
 
 harness-release-plan:
   extends: .harness-release

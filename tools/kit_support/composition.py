@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 from collections import Counter
 import os
@@ -68,6 +69,7 @@ def internal_docs(shipped: list[str]) -> list[str]:
     return problems
 
 
+@functools.cache
 def heading_slugs(path: Path) -> set[str]:
     headings = re.findall(r"^#{1,6} +(.+?) *$", path.read_text(encoding="utf-8"), re.M)
     return {re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in headings}

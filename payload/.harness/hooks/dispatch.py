@@ -111,8 +111,15 @@ def script_of(name: str) -> "Path | None":
     return next((HOOKS / (name + suffix) for suffix in (".py", ".sh", ".ps1") if (HOOKS / (name + suffix)).is_file()), None)
 
 
+def pinned_tree() -> str:
+    try:
+        return json.loads((ROOT / ".harness" / "project" / "lock.json").read_text(encoding="utf-8"))["kit"]["tree"]
+    except (OSError, ValueError, LookupError, TypeError):
+        return ""
+
+
 def ready(name: str, network: bool) -> Path:
-    script, tree = script_of(name), loader().locked().get("tree")
+    script, tree = script_of(name), pinned_tree()
     if script is None or tree and placed_tree() != tree:
         ah = loader()
         done = ah.utility(ah.prepared(None, network), ["install"], stdout=sys.stderr, stderr=subprocess.PIPE, text=True)

@@ -13,7 +13,7 @@ variables:
 
 {{/if}}.harness-install:
   before_script:
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+    - python3 .harness/ah.py install
 
 .harness-pipeline-account:
   environment:
@@ -29,7 +29,7 @@ variables:
 
 .harness-toolchain:
   before_script:
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+    - python3 .harness/ah.py install
     - |
       set -euo pipefail
       scripts=.harness/kit/provisioning/scripts

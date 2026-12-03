@@ -39,7 +39,6 @@ def load_catalog() -> dict:
     return load_json(HERE / CATALOG, msg("no_catalog", HERE / CATALOG))
 
 
-@functools.cache
 def manifest_defaults():
     return payload_module("manifest_defaults", MANIFEST_DEFAULTS)
 
@@ -71,21 +70,11 @@ def modules_of(project: dict) -> dict:
 
 
 def is_on(entry) -> bool:
-    return isinstance(entry, dict) and "off" not in entry
+    return manifest_defaults().module_on(entry)
 
 
 def enabled(project: dict) -> frozenset[str]:
-    paths = {"core"}
-    for name, entry in modules_of(project).items():
-        if not is_on(entry):
-            continue
-        paths.add(name)
-        extensions = entry.get("extensions")
-        for extension in extensions if isinstance(extensions, dict) else {}:
-            paths.add(f"{name}/{extension}")
-            if name in SIDES:
-                paths.add(f"stack/{extension}")
-    return frozenset(paths)
+    return manifest_defaults().enabled(project)
 
 
 def setting(project: dict, path: str, key: str, missing=None):
@@ -145,12 +134,11 @@ def wanted(meta: dict, paths: frozenset[str]) -> bool:
 EXPLICIT_PLACES = ("shell",)
 
 
-def shipped_bytes(kit_dir: Path, path: str, meta: dict) -> bytes:
+def shipped_bytes(kit_dir: Path, kit: dict, path: str, meta: dict) -> bytes:
     if meta.get("compiled"):
         return b""
     data = (kit_dir / "payload" / path).read_bytes()
     if DOCS_TOKEN.encode() in data:
-        kit = json.loads((kit_dir / "kit.json").read_text(encoding="utf-8"))
         data = data.replace(DOCS_TOKEN.encode(), docs_url(kit, tracked_meta(meta)).encode())
     return data
 
@@ -525,10 +513,6 @@ def inapplicable(spec: dict) -> str:
 def own_reason(spec: dict, reason) -> bool:
     return isinstance(reason, str) and bool(reason.strip()) and reason not in (
         spec.get("off", {}).get("reason"), inapplicable(spec))
-
-
-def shared_extensions(catalog: dict) -> set[str]:
-    return set.intersection(*(set(catalog["modules"][side].get("extensions", {})) for side in SIDES))
 
 
 def reference_parts(reference_path: str) -> tuple[str, str, str]:

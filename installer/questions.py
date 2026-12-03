@@ -6,12 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
-from .catalog import (
-    WINDOWS_PATH,
-    check_problem,
-    full_check,
-    setting_problems,
-)
+from .catalog import WINDOWS_PATH, setting_problems
 from .resources import NONE, OFF, ON, Refusal, msg
 
 
@@ -105,7 +100,6 @@ def optional_text(raw) -> str:
 
 
 PACKED = "packed"
-EMPTY = ([], {})
 
 
 class Session:
@@ -271,18 +265,6 @@ def setting_parser(where: str, key: str, meta: dict):
 
 def rules(*parts: str) -> str:
     return "; ".join(part for part in parts if part)
-
-
-def app_check(stack: str, scripts: dict | None = None):
-    def parse(raw) -> str:
-        text = present(raw)
-        if not full_check(text):
-            raise ValueError(msg("answer_check"))
-        problem = check_problem(stack, text, scripts)
-        if problem:
-            raise ValueError(problem)
-        return text
-    return parse
 
 
 def choice_answers(name: str, spec: dict, chosen: list[str]) -> dict:

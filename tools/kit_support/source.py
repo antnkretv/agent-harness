@@ -9,7 +9,7 @@ from installer.catalog import owner
 from installer.resources import CATALOG
 
 from .catalog_checks import catalog_paths
-from .context import KIT, REFERENCE, TREES, catalog, msg
+from .context import KIT, TREES, catalog, msg
 
 
 def git(*args: str, data: bytes | None = None, accept: tuple[int, ...] = (0,)) -> bytes:

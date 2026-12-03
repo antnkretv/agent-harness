@@ -95,7 +95,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
             continue
         files[path] = dict(meta)
         if not meta.get("compiled"):
-            put(folder / "payload" / path, prune(path, shipped_bytes(kit_dir, path, meta)), bool(meta.get("executable")))
+            put(folder / "payload" / path, prune(path, shipped_bytes(kit_dir, kit, path, meta)), bool(meta.get("executable")))
     extras = [*KIT_DOCUMENTS, *runtime_files(kit_dir)]
     extras += sorted(path.relative_to(kit_dir).as_posix() for path in (kit_dir / "skills").rglob("*") if path.is_file())
     for module_path in sorted(paths):

@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from .catalog import effective, enabled, load_catalog, stripped, validate
-from .documents import ENTRY_LINES, json_indent, json_text
+from .documents import json_indent, json_text
 from .render import plan, remediation
 from .resources import (
     ANSWERS,
@@ -73,27 +73,10 @@ def case_collisions(root: Path, paths: list[str]) -> list[str]:
     return sorted(found)
 
 
-KIT_ENTRY = re.compile(r"(?<![\w/.-])(@?)\.harness/(AGENTS|CLAUDE)\.md")
-
-
-def entries_moved(root: Path) -> list[str]:
-    moved = []
-    for path in ENTRY_LINES:
-        target = root / path
-        if not target.is_file():
-            continue
-        text = target.read_bytes().decode("utf-8")
-        fresh = KIT_ENTRY.sub(lambda found: f"{found.group(1)}.harness/kit/{found.group(2)}.md", text)
-        if fresh != text:
-            target.write_bytes(fresh.encode("utf-8"))
-            moved.append(path)
-    return moved
-
-
 OLD_PLACE = re.compile(r"(?<![\w.-])\.(?:harness/[\w./-]*|githooks(?![\w.-])/?[\w./-]*)")
 
 
-NOTED = (PROJECT, LOCK, AREA_MAP)
+NOTED = (PROJECT, AREA_MAP)
 
 
 def notes_dropped(root: Path) -> list[str]:
@@ -117,8 +100,9 @@ def manifest_trimmed(root: Path) -> list[str]:
     target = root / PROJECT
     raw = target.read_bytes() if target.is_file() else b""
     project = json.loads(raw) if raw else None
-    if isinstance(project, dict) and stripped(project) != project:
-        target.write_text(json_text(stripped(project), json_indent(raw)), encoding="utf-8", newline="\n")
+    trimmed = stripped(project) if isinstance(project, dict) else project
+    if trimmed != project:
+        target.write_text(json_text(trimmed, json_indent(raw)), encoding="utf-8", newline="\n")
         changed.append(PROJECT)
     if (root / ANSWERS).is_file():
         (root / ANSWERS).unlink()
@@ -144,8 +128,7 @@ def kit_moves(root: Path, kit: dict):
     return target
 
 
-def kit_moved(root: Path, kit: dict) -> list[str]:
-    target = kit_moves(root, kit)
+def kit_moved(root: Path, kit: dict, target) -> list[str]:
     changed = []
     for path in [PROJECT] + [path for path, meta in kit.get("files", {}).items() if meta.get("role") == "seed"]:
         place = root / path
@@ -162,8 +145,7 @@ def kit_moved(root: Path, kit: dict) -> list[str]:
     return changed
 
 
-def kit_mentioned(root: Path, kit: dict) -> list[str]:
-    target = kit_moves(root, kit)
+def kit_mentioned(root: Path, target) -> list[str]:
     left = []
     found = git(root, "grep", "-lzIE", r"\.(harness|githooks)", check=False)
     for path in filter(None, found.split("\0")):
@@ -240,7 +222,8 @@ def apply(args: argparse.Namespace) -> int:
         tree = packed
     elif not tree:
         say("apply_unpinned", LOCK)
-    relocated = [] if args.dry_run else kit_moved(root, kit) + manifest_trimmed(root)
+    target = None if args.dry_run else kit_moves(root, kit)
+    relocated = [] if args.dry_run else kit_moved(root, kit, target) + manifest_trimmed(root)
     if relocated:
         project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     if installed.get("version") == kit.get("version") and installed.get("tree") and tree and installed["tree"] != tree:
@@ -252,13 +235,11 @@ def apply(args: argparse.Namespace) -> int:
             print("  - " + line)
         raise Refusal(msg("apply_case_collision"))
     placed = set(recorded(record_path(root)).get("files", {}))
-    entries = [] if args.dry_run else entries_moved(root)
-    installer = Installer(root, True)
-    installer.placed, installer.shipped = placed, frozenset(kit["files"])
+    shipped = frozenset(kit["files"])
+    installer = Installer(root, True, placed, shipped)
     installer.shell(planned, lock)
     if not args.dry_run:
-        installer = Installer(root, False)
-        installer.placed, installer.shipped = placed, frozenset(kit["files"])
+        installer = Installer(root, False, placed, shipped)
         installer.shell(planned, lock)
         outside = {item.path for item in planned if item.place != "shell"}
         untracked = sorted(path for path in index_modes(root) if path in outside)
@@ -266,8 +247,9 @@ def apply(args: argparse.Namespace) -> int:
             git(root, "rm", "-q", "--cached", "--", *untracked)
         with serialized(root):
             moved = place_files(root, planned, kit)
-        installer.report += moved.report + [(path, msg("state_updated")) for path in [*entries, *relocated, *noted]]
-        installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, kit)]
+        installer.report += moved.report + [(path, msg("state_updated")) for path in [*relocated, *noted]]
+        if relocated:
+            installer.warnings += [msg("apply_kit_moved", path) for path in kit_mentioned(root, target)]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, tree)

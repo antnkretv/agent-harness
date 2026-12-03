@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/kit/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: Link branch to issue
         timeout-minutes: 6

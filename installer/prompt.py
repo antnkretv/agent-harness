@@ -70,15 +70,15 @@ def asked(library, question: Question):
 def answered(root: Path, change: bool = False, scripted: dict | None = None) -> list[str]:
     library, alone = None, not terminal()
     command = "change" if change else os.environ.get("AGENT_HARNESS_COMMAND") or "init"
-    kept = {path: path.read_bytes() if path.is_file() else None for path in (root / PROJECT,)}
+    manifest = root / PROJECT
+    kept = manifest.read_bytes() if manifest.is_file() else None
     folders = [folder for folder in (root / PROJECT).parents if folder != root and root in folder.parents and not folder.exists()]
 
     def refused() -> Refusal:
-        for path, data in kept.items():
-            if data is None:
-                path.unlink(missing_ok=True)
-            else:
-                path.write_bytes(data)
+        if kept is None:
+            manifest.unlink(missing_ok=True)
+        else:
+            manifest.write_bytes(kept)
         for folder in folders:
             with suppress(OSError):
                 folder.rmdir()

@@ -250,24 +250,18 @@ def manifest_rewritten(root: Path, edit) -> None:
 
 def read_lock(root: Path) -> dict:
     path = root / LOCK if (root / LOCK).exists() or not (root / MOVED_LOCK).exists() else root / MOVED_LOCK
-    if not path.exists():
-        return {}
-    return load_json(path, msg("lock_broken", path))
-
-
-def prior_files(root: Path, lock: dict) -> dict:
-    if isinstance(lock.get("files"), dict) and lock["files"]:
-        return lock["files"]
-    try:
-        found = json.loads((root / kit_path(INSTALLED_FILES)).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return found if isinstance(found, dict) else {}
+    lock = load_json(path, msg("lock_broken", path)) if path.exists() else {}
+    if not (isinstance(lock.get("files"), dict) and lock["files"]):
+        try:
+            found = json.loads((root / kit_path(INSTALLED_FILES)).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            found = {}
+        lock["files"] = found if isinstance(found, dict) else {}
+    return lock
 
 
 ANSWERS = ".harness/project/answers.json"
 CONFIG = "config.json"
-INSTALL = "INSTALL.md"
 SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
@@ -301,6 +295,6 @@ def runtime_files(root: Path) -> tuple[str, ...]:
 
 
 _KIT_PATHS = kit_paths()
-KIT_LINK, KIT_PLACES, GITHOOKS = _KIT_PATHS.KIT_LINK, _KIT_PATHS.KIT_PLACES, _KIT_PATHS.GITHOOKS
+KIT_LINK, GITHOOKS = _KIT_PATHS.KIT_LINK, _KIT_PATHS.GITHOOKS
 kit_place, kit_path, link_of = _KIT_PATHS.kit_place, _KIT_PATHS.kit_path, _KIT_PATHS.link_of
 visible_path, source_of = _KIT_PATHS.visible_path, _KIT_PATHS.source_of

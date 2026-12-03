@@ -9,7 +9,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from .documents import (block_of, compose, converted, entry_markers, json_indent, json_text, kit_lists, layout, markers, merge_json,
+from .documents import (block_of, compose, converted, entry_markers, json_indent, json_text, layout, markers, merge_json,
                         overlay_json, seeded, unwired)
 from .render import AGENT_SERVERS, server_clashes
 from .resources import (
@@ -20,7 +20,6 @@ from .resources import (
     git,
     index_modes,
     msg,
-    prior_files,
     prune,
     sha256,
     tracks_modes,
@@ -33,7 +32,7 @@ def version_tuple(text: str) -> tuple[int, ...]:
 
 
 class Installer:
-    def __init__(self, root: Path, dry_run: bool):
+    def __init__(self, root: Path, dry_run: bool, placed: set[str] = frozenset(), shipped: frozenset[str] = frozenset()):
         self.root = root
         self.dry_run = dry_run
         self.report: list[tuple[str, str]] = []
@@ -41,25 +40,24 @@ class Installer:
         self.warnings: list[str] = []
         self.unchanged = 0
         self.moded: set[str] = set()
-        self.placed: set[str] = set()
-        self.shipped: frozenset[str] = frozenset()
+        self.placed = placed
+        self.shipped = shipped
 
-    def shell(self, every: list[Item], lock: dict) -> dict:
-        return self.run([item for item in every if item.place == "shell"], lock,
+    def shell(self, every: list[Item], lock: dict) -> None:
+        self.run([item for item in every if item.place == "shell"], lock,
                         frozenset(item.path for item in every if item.place == "lock"))
 
-    def run(self, planned: list[Item], lock: dict, kept: frozenset[str] = frozenset()) -> dict:
-        files = {}
+    def run(self, planned: list[Item], lock: dict, kept: frozenset[str] = frozenset()) -> None:
         handlers = {"managed": self.managed, "json": self.managed, "seed": self.seed, "block": self.block}
-        prior = prior_files(self.root, lock)
+        prior = lock["files"]
         for item in planned:
-            files[item.path] = handlers[item.role](item, prior.get(item.path, {}))
+            handlers[item.role](item, prior.get(item.path, {}))
             if item.role in ("managed", "json"):
                 self.set_mode(item.path, item.executable)
+        done = {item.path for item in planned}
         for path, entry in prior.items():
-            if path not in files and path not in kept and entry.get("role") != "seed":
+            if path not in done and path not in kept and entry.get("role") != "seed":
                 self.retire(path, entry)
-        return files
 
     def write(self, path: str, data: bytes, executable: bool) -> None:
         if self.dry_run:
@@ -67,17 +65,16 @@ class Installer:
         self.put(path, data)
         self.set_mode(path, executable)
 
-    def put(self, path: str, data: bytes) -> bool:
+    def put(self, path: str, data: bytes) -> None:
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.is_file() and not target.is_symlink() and target.read_bytes() == data:
-            return False
+            return
         fresh = target.with_name(f".{target.name}.{os.getpid()}.harness-new")
         fresh.write_bytes(data)
         if target.is_file() and not target.is_symlink():
             os.chmod(fresh, target.stat().st_mode)
         os.replace(fresh, target)
-        return True
 
     @functools.cached_property
     def index(self) -> dict[str, str]:
@@ -125,7 +122,7 @@ class Installer:
             found = layout(path, rest, entry.get("block", "core"))
             if not found.mine and not found.title and not "".join(found.outside).strip():
                 rest = None
-        elif (self.shipped and path not in self.shipped and entry.get("sha256")
+        elif (path not in self.shipped and entry.get("sha256")
               and sha256(target.read_bytes()) != entry["sha256"]):
             self.notes.append((path, msg("state_retired_kept")))
             return
@@ -140,20 +137,13 @@ class Installer:
         target.unlink(missing_ok=True)
         prune(self.root, target)
 
-    def managed(self, item: Item, previous: dict) -> dict:
+    def managed(self, item: Item, previous: dict) -> None:
         target = self.root / item.path
         new = item.content
-        entry = {"role": item.role, "module": item.module}
-        if item.role == "managed":
-            entry["sha256"] = sha256(new)
-        if item.extend:
-            entry["extend"] = item.extend
-        if item.role == "json":
-            entry["lists"] = kit_lists(json.loads(new))
         if not target.exists() or target.is_symlink():
             self.write(item.path, new, item.executable)
             self.report.append((item.path, msg("state_created")))
-            return entry
+            return
         current = target.read_bytes()
         if item.role == "json" and current != new:
             try:
@@ -164,17 +154,15 @@ class Installer:
             new = json_text(merged, json_indent(current)).encode("utf-8")
         if current == new:
             self.unchanged += 1
-            return entry
+            return
         self.write(item.path, new, item.executable)
         self.report.append((item.path, msg("state_updated")))
-        return entry
 
-    def seed(self, item: Item, previous: dict) -> dict:
+    def seed(self, item: Item, previous: dict) -> None:
         target = self.root / item.path
         template = item.content.decode("utf-8", "replace")
         content = seeded(item.path, template).encode("utf-8") if markers(item.path, PROJECT_BLOCK)[0] in template \
             else item.content
-        entry = {"role": "seed", "module": item.module}
         if target.exists() and not previous and unwired(item.path, target.read_text(encoding="utf-8", errors="replace")):
             text = converted(item.path, target.read_text(encoding="utf-8"), template)
             self.write(item.path, text.encode("utf-8"), item.executable)
@@ -192,9 +180,8 @@ class Installer:
         else:
             self.write(item.path, content, item.executable)
             self.report.append((item.path, msg("state_created")))
-        return entry
 
-    def block(self, item: Item, previous: dict) -> dict:
+    def block(self, item: Item, previous: dict) -> None:
         target = self.root / item.path
         text = item.content.decode("utf-8")
         begin, end = markers(item.path, item.block)
@@ -202,13 +189,10 @@ class Installer:
         if span is None:
             raise Refusal(msg("block_markers_missing", item.path, begin))
         new_block = text[span[0]:span[1]]
-        entry = {"role": "block", "block": item.block, "module": item.module, "sha256": sha256(new_block.encode("utf-8"))}
-        if item.extend:
-            entry["extend"] = item.extend
         if not target.exists():
             self.write(item.path, compose(item.path, text, text, item.block).encode("utf-8"), item.executable)
             self.report.append((item.path, msg("state_created")))
-            return entry
+            return
         current = target.read_text(encoding="utf-8")
         found = block_of(current, begin, end)
         clashes = server_clashes(current, new_block) if found is None and AGENT_SERVERS.get(item.path) == "codex" else []
@@ -224,7 +208,6 @@ class Installer:
                 raise Refusal(msg("block_toml_clash", item.path, error)) from None
         if joined == current:
             self.unchanged += 1
-            return entry
+            return
         self.write(item.path, joined.encode("utf-8"), item.executable)
         self.report.append((item.path, msg("state_block_added" if found is None else "state_updated")))
-        return entry

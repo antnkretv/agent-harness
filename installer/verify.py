@@ -40,7 +40,6 @@ from .resources import (
     kit_path,
     link_of,
     visible_path,
-    prior_files,
     read_lock,
     repository,
     say,
@@ -61,7 +60,7 @@ class Finding:
 
 def integrity(root: Path, lock: dict) -> list[Finding]:
     found = []
-    files = prior_files(root, lock)
+    files = lock["files"]
     managed = "".join(path + "\0" for path, entry in files.items()
                       if entry.get("role") != "seed" or (root / path).is_file())
     done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root, input=managed.encode("utf-8"),
@@ -81,7 +80,7 @@ def integrity(root: Path, lock: dict) -> list[Finding]:
 
 def outside_blocks(root: Path, lock: dict) -> list[Finding]:
     found = []
-    for path, entry in sorted(prior_files(root, lock).items()):
+    for path, entry in sorted(lock["files"].items()):
         target = root / path
         if entry.get("role") == "block" and target.is_file() and outside_text(
                 path, target.read_text(encoding="utf-8", errors="replace"), entry.get("block", "core")):
@@ -93,7 +92,7 @@ def modes(root: Path, lock: dict, kit: dict) -> list[Finding]:
     if tracks_modes(root):
         return []
     index, files = index_modes(root), kit.get("files", {})
-    return [Finding("error", msg("verify_mode", path)) for path in sorted(prior_files(root, lock))
+    return [Finding("error", msg("verify_mode", path)) for path in sorted(lock["files"])
             if files.get(path, {}).get("executable") and index.get(path) == "100644"]
 
 
@@ -428,10 +427,9 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
 HARNESS_FILES = ".harness/kit/scripts/check/check-harness-files.py"
 
 
-def edited(root: Path, kit: dict, catalog: dict, project: dict, lock: dict) -> list[Finding]:
-    every = plan(HERE, kit, catalog, project, root, lock)
+def edited(root: Path, kit: dict, every: list, lock: dict) -> list[Finding]:
     planned = {item.path: item for item in every if item.place == "shell"}
-    installer = Installer(root, True)
+    installer = Installer(root, True, shipped=frozenset(kit["files"]))
     installer.shell(every, lock)
     changed = {path for path, _ in installer.report}
     index = index_modes(root)
@@ -460,8 +458,8 @@ def installed_kit(root: Path) -> tuple[dict, dict]:
     return lock, kit
 
 
-def project_files(root: Path, kit: dict, catalog: dict, project: dict, lock: dict) -> list[Finding]:
-    lock_items = [item.path for item in plan(HERE, kit, catalog, project, root, lock) if item.place == "lock"]
+def project_files(root: Path, every: list, project: dict) -> list[Finding]:
+    lock_items = [item.path for item in every if item.place == "lock"]
     placed = {kit_path(path) for path in lock_items} | {path for path in lock_items if link_of(path)}
     tracked = set(filter(None, git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")))
     installed = installed_test(tracked, placed)
@@ -504,9 +502,10 @@ def verify(args: argparse.Namespace) -> int:
     if "githooks" in enabled(project) and hooks != GITHOOKS:
         findings.append(Finding("error", msg("verify_hooks_path", hooks or "-")))
     off = disabled_gates(rules)
+    every = plan(HERE, kit, catalog, project, root, lock)
     if HARNESS_FILES not in off:
-        findings += edited(root, kit, catalog, project, lock)
-    findings += project_files(root, kit, catalog, project, lock)
+        findings += edited(root, kit, every, lock)
+    findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
     if not args.no_gates:
         findings += gates(root, off, absent)
@@ -529,8 +528,7 @@ def status(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
-    installer = Installer(root, True)
-    installer.shipped = frozenset(kit["files"])
+    installer = Installer(root, True, shipped=frozenset(kit["files"]))
     installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")

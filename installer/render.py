@@ -45,10 +45,8 @@ from .resources import (
     METHODOLOGY,
     PLACEHOLDER,
     Refusal,
-    docs_url,
     kit_path,
     kit_root,
-    prior_files,
     sha256,
     source_of,
     visible_path,
@@ -97,7 +95,6 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
             f"`{markdown_cell(app.get('check', ''))}` |" for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
-        "harness.docs": docs_url(kit),
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
@@ -266,7 +263,7 @@ def absent_paths(kit: dict, paths: frozenset[str], catalog: dict) -> set[str]:
 
 
 def removed_seeds(kit: dict, lock: dict, root: Path) -> set[str]:
-    return {path for path, entry in prior_files(root, lock).items()
+    return {path for path, entry in lock["files"].items()
             if entry.get("role") == "seed" and path.endswith(".md") and path in kit["files"] and not (root / path).exists()}
 
 
@@ -283,7 +280,7 @@ def payload_scripts(kit_dir: Path):
 def absent_only(kit_dir: Path, kit: dict, paths: frozenset[str], read) -> set[str]:
     present, absent = set(), set()
     for path, meta in kit["files"].items():
-        found = read(visible_path(path), lambda: shipped_bytes(kit_dir, path, meta).decode("utf-8", errors="replace"))
+        found = read(visible_path(path), lambda: shipped_bytes(kit_dir, kit, path, meta).decode("utf-8", errors="replace"))
         (present if wanted(meta, paths) else absent).update(found)
     return absent - present
 
@@ -335,7 +332,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     for path, meta in sorted(kit["files"].items()):
         if not wanted(meta, paths):
             continue
-        data = shipped_bytes(kit_dir, path, meta)
+        data = shipped_bytes(kit_dir, kit, path, meta)
         executable = bool(meta.get("executable"))
         if meta.get("render"):
             text = render(data.decode("utf-8"), project, extra, path).rstrip("\r\n")

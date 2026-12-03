@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 import argparse
 import dataclasses
@@ -20,7 +20,7 @@ from .catalog import effective, enabled, load_catalog
 from .documents import json_text
 from .render import plan
 from .resources import (GITHOOKS, KIT_LINK, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
-                        msg, prefixes, read_lock, repository, say, sha256)
+                        msg, payload_module, prefixes, read_lock, repository, say, sha256, visible_path)
 from .state import Installer
 from .verify import installed_kit
 
@@ -31,7 +31,7 @@ AGENT_RULES = ".harness/scripts/agent/agent-rules.py"
 EXCLUDE = "info/exclude"
 SECTION = "# harness:begin ", "# harness:end "
 LOCK_TRIES, LOCK_PAUSE, LOCK_STALE = 300, 0.05, 10
-INSTALL_LOCK, INSTALL_WAIT, INSTALL_STALE = "harness/install.lock", 600, 300
+INSTALL_LOCK, INSTALL_WAIT = "harness/install.lock", 600
 
 
 def archive_build(archive: Path) -> tuple[str, dict, str]:
@@ -88,14 +88,14 @@ def listed(name: str, common: str, live: set[str]) -> bool:
     return os.path.normcase(os.path.realpath(os.path.dirname(pointer))) in live
 
 
-def claimed(lock: Path, tries: int = LOCK_TRIES, stale: float = LOCK_STALE) -> int:
-    for _ in range(tries):
+def claimed(lock: Path) -> int:
+    for _ in range(LOCK_TRIES):
         try:
             return os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
         except FileExistsError:
             try:
                 seen = lock.stat()
-                if time.time() - seen.st_mtime > stale and lock.stat().st_ino == seen.st_ino:
+                if time.time() - seen.st_mtime > LOCK_STALE and lock.stat().st_ino == seen.st_ino:
                     lock.unlink()
                     continue
             except FileNotFoundError:
@@ -108,11 +108,18 @@ def claimed(lock: Path, tries: int = LOCK_TRIES, stale: float = LOCK_STALE) -> i
 def serialized(root: Path):
     lock = git_file(root, INSTALL_LOCK)
     lock.parent.mkdir(parents=True, exist_ok=True)
-    os.close(claimed(lock, int(INSTALL_WAIT / LOCK_PAUSE), INSTALL_STALE))
-    try:
+    locks = payload_module("file_lock", ".harness/lib/file_lock.py")
+    deadline = time.monotonic() + INSTALL_WAIT
+    with ExitStack() as held:
+        while True:
+            try:
+                held.enter_context(locks.locked(lock))
+                break
+            except locks.Busy:
+                if time.monotonic() > deadline:
+                    raise Refusal(msg("install_lock_busy", lock)) from None
+                time.sleep(LOCK_PAUSE)
         yield
-    finally:
-        lock.unlink(missing_ok=True)
 
 
 def exclude(root: Path, paths: list[str]) -> None:
@@ -157,10 +164,6 @@ def recorded(record: Path) -> dict:
 MARKDOWN_TARGET = re.compile(r"(\]\(<?)([^)\s>#]+)")
 
 
-def seen_at(path: str) -> str:
-    return path if link_of(path) else kit_path(path)
-
-
 def relinked(items: list) -> list:
     placed = {item.path for item in items}
     folders = {folder for path in placed for folder in prefixes(path)[:-1]}
@@ -180,7 +183,7 @@ def relinked(items: list) -> list:
         if not item.path.endswith((".md", ".mdc")):
             fresh.append(item)
             continue
-        here, there = posixpath.dirname(item.path), posixpath.dirname(seen_at(item.path))
+        here, there = posixpath.dirname(item.path), posixpath.dirname(visible_path(item.path))
 
         def moved(match: re.Match[str]) -> str:
             target = match.group(2)
@@ -209,10 +212,14 @@ def intact(path: Path, item) -> bool:
         return False
 
 
+def complete(target: Path, items: list) -> bool:
+    return (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items)
+
+
 def built(items: list, kit: dict) -> Path:
     builds = loader().home_of(kit).parent / "builds"
     target = builds / build_key(items)
-    if (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items):
+    if complete(target, items):
         return target
     builds.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".build-", dir=builds))
@@ -230,7 +237,7 @@ def built(items: list, kit: dict) -> Path:
                 os.replace(target, stale)
             os.replace(work, target)
         except OSError as error:
-            if not ((target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items)):
+            if not complete(target, items):
                 raise Refusal(msg("install_build_busy", target, error)) from error
         shutil.rmtree(stale, ignore_errors=True)
     finally:
@@ -245,10 +252,7 @@ def retired(root: Path, paths, keep: set[str]) -> list[str]:
         if path in keep or path.startswith(KIT_LINK + "/") or not (target.is_file() or linked(target)) \
                 or any(linked(root / folder) for folder in prefixes(path)[:-1]):
             continue
-        if linked(target) or target.is_file():
-            target.unlink()
-        elif target.is_dir():
-            continue
+        target.unlink()
         gone.append(path)
         folder = target.parent
         while folder != root and folder.is_dir() and not linked(folder) and not any(folder.iterdir()):
@@ -284,7 +288,7 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
             (root / link).unlink()
         make_link(root / link, target)
         installer.report.append((link, msg("state_updated")))
-    files = {seen_at(item.path): sha256(item.content) for item in items}
+    files = {visible_path(item.path): sha256(item.content) for item in items}
     text = json_text({"kit": read_lock(root).get("kit", {}).get("tree", ""), "build": build.name,
                       "files": dict(sorted(files.items())), "links": {link: kit_path(link) for link in links}})
     if previous.get("build") != build.name:

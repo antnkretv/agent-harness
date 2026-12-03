@@ -7,7 +7,7 @@ import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from manifest_defaults import effective  # noqa: E402
+from manifest_defaults import effective, module_on  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 CATALOG = "state/modules.json"
@@ -199,10 +199,6 @@ def rule_records(methodology: dict, project: dict) -> list[dict]:
 
 def rules() -> list[dict]:
     return rule_records(_data("methodology.json"), _data(MANIFEST))
-
-
-def module_on(entry: object) -> bool:
-    return isinstance(entry, dict) and "off" not in entry
 
 
 def entry_extensions(entry: object) -> dict[str, dict]:
