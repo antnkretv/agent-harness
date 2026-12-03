@@ -10,7 +10,6 @@ HARNESS_SAY_PREFIX="toolchain-profile: "
 case "${1:-}" in
   "") ;;
   -h|--help) print_header_help "$0"; exit 0 ;;
-  --env-script) usage_die @toolchain_profile_env_script ;;
   *) reject_arg "$1" ;;
 esac
 
@@ -32,8 +31,6 @@ block = ("# harness:begin toolchain-env\n"
          "# harness:end toolchain-env\n")
 for path in (home / ".bashrc", login):
     content = path.read_text() if path.exists() else ""
-    content = re.sub(r"^# harness:begin toolchain-env-extension\n.*?^# harness:end toolchain-env-extension\n?\n?", "",
-                     content, flags=re.M | re.S)
     pattern = re.compile(r"^# harness:begin toolchain-env\n.*?^# harness:end toolchain-env\n?", re.M | re.S)
     if pattern.search(content):
         content = pattern.sub(lambda match: block, content)

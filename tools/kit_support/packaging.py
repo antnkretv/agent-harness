@@ -35,7 +35,7 @@ def stage(kit: dict, out: Path) -> Path:
     folder.mkdir(parents=True)
     docs, stable = docs_url(kit), docs_url(kit, True)
     for item in SHIPPED:
-        ship(item, folder, stable if item in TRACKED_TEXTS else docs)
+        ship(item, folder, docs)
     for path in tree_files():
         meta = kit["files"].get(path.removeprefix("payload/"), {}) if path.startswith("payload/") else {}
         ship(path, folder, stable if meta and tracked_meta(meta) else docs)
@@ -64,9 +64,6 @@ def build(args: argparse.Namespace) -> int:
     packed = archive(folder)
     print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
     return 0
-
-
-TRACKED_TEXTS = ("messages.env",)
 
 
 def ship(path: str, folder: Path, docs: str) -> None:

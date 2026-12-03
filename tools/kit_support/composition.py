@@ -47,7 +47,7 @@ from .context import KIT, REFERENCE, SHIPPED, catalog, msg
 from .source import git, tree_files
 
 
-INTERNAL_DOCS = ("docs/maintainers/", ".harness/docs/")
+INTERNAL_DOCS = ("docs/maintainers/",)
 DOCS_LINK = re.compile(re.escape(DOCS_TOKEN) + r"/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
 GIT_READ = (".gitignore", ".gitattributes")
 
