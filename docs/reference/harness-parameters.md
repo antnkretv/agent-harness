@@ -13,7 +13,7 @@
 | Ключ | Что задает | Кто читает |
 | --- | --- | --- |
 | `project.name` | имя проекта в текстах процесса, конституции и сообщениях хуков | установщик, `commit-format.sh`, документы |
-| `project.gitConfigPrefix` | префикс ключей `branch.<ветка>.<префикс>-pr` и `-issue` в git config | конвейер (`task-worktree.py`, `pipeline-run.py`, `forge.py open-change`), PR обновления комплекта (`kit-upgrade.py`), `review-local.py`, `commit-msg`, `pre-push` |
+| `project.gitConfigPrefix` | префикс ключей `branch.<ветка>.<префикс>-pr` и `-issue` в git config | конвейер (`task-worktree.py`, `pipeline-run.py`, `forge.py open-change`), `review-local.py`, `commit-msg`, `pre-push` |
 | `git.baseBranch` | ветка разработки: база PR, сравнения гейтов и ревью | гейты, ревью, `ah-issue-dev` |
 | `git.releaseBranch` | ветка релиза, отличная от базовой | модуль `release`, `ah-issue-dev`, `forge-setup.py` |
 | `git.branchConvention` | конвенция имен веток агента и человека, вопрос настройки: `conventional` (`{тип}/{задача}-{слаг}`) или `gitflow` (`{поток}/{задача}-{слаг}`) - [`.harness/kit/CONTRIBUTING.md` §2](../../payload/.harness/CONTRIBUTING.md#2-ветки) | разбор имени в `tracker.py` и его читатели ([`.harness/kit/README.md`](../../payload/.harness/README.md#два-разных-отказа)) |

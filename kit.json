@@ -1782,10 +1782,6 @@
       "module": "release/tag-flow",
       "role": "managed"
     },
-    ".harness/templates/change/kit-upgrade.md": {
-      "module": "core",
-      "role": "managed"
-    },
     ".harness/templates/change/description.md": {
       "module": "core",
       "role": "managed"
@@ -2204,11 +2200,6 @@
     ".harness/scripts/pipeline/task_workspace.py": {
       "module": "core",
       "role": "managed"
-    },
-    ".harness/scripts/pipeline/kit-upgrade.py": {
-      "module": "core",
-      "role": "managed",
-      "executable": true
     },
     ".harness/scripts/pipeline/task-worktree.py": {
       "module": "core",

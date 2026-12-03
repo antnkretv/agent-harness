@@ -68,7 +68,7 @@ python3 .harness/ah.py install   # Windows: py -3 .harness/ah.py install
 
 | Задача | Команда |
 | :--- | :--- |
-| Обновить до новой версии (ветка и PR) | `python3 .harness/ah.py upgrade --version <версия>` |
+| Перейти на новую версию | `python3 .harness/ah.py upgrade --version <версия>` |
 | Изменить модули и настройки (интерактивно) | `python3 .harness/ah.py change` |
 | Применить ручные правки манифеста | `python3 .harness/ah.py apply` |
 

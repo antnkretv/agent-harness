@@ -114,20 +114,22 @@ rm -rf "$KIT" && mkdir -p "$HOME/.cache/harness" && tar -xzf {{harness.archive}}
 ## Ветка установки
 
 Установка идет в основном клоне проекта, без отдельной рабочей копии. До правок проекта создай в нем
-ветку установки от базы:
+ветку установки от базы. `<ветка>` - `chore/harness-install`; обновление скиллом `harness-sync` идет по
+этому же разделу и разделу "PR накатки" с веткой `chore/harness-update-<версия>`, где `<версия>` - новая
+версия через дефисы, например `1-0-13`.
 
 ```bash
 git fetch origin <base>
-git switch -c chore/harness-install origin/<base>
+git switch -c <ветка> origin/<base>
 ```
 
 Клон стоит на `<base>` без своих коммитов поверх `origin/<base>` и без незакоммиченных правок проекта. Ветка
-уже есть - `git switch chore/harness-install`. Установка, конфигурация и PR накатки идут в этом клоне на
-этой ветке: коммит и push - оттуда. Основной клон хуков проверки не держит, поэтому коммит идет с набором
+уже есть - `git switch <ветка>`, ветка только на origin - `git switch -c <ветка> --track origin/<ветка>`.
+Установка, конфигурация и PR накатки идут в этом клоне на этой ветке: коммит и push - оттуда. Основной клон хуков проверки не держит, поэтому коммит идет с набором
 хуков копии задачи: `git -c core.hooksPath=.harness/kit/githooks/task commit -F <файл сообщения>`, push - с тем же
 `-c`. Его
-`commit-msg` в сессии агента принимает ветку `chore/harness-install` без выделенной копии задачи и ставит
-коммиту трейлер `Task-Branch`.
+`commit-msg` в сессии агента принимает ветки `chore/harness-install` и `chore/harness-update-<версия>` без
+выделенной копии задачи и ставит коммиту трейлер `Task-Branch`.
 
 Если владелец уже поставил harness командой установки выпуска (`install.sh`, `install.ps1`) в этом клоне,
 установка лежит в рабочем дереве незакоммиченной. `git switch -c` ее переносит на новую ветку как есть:
@@ -395,11 +397,12 @@ git status --short
 git add -- <проверенные пути установки>         # явные пути, без -A и .; global.json решения, если его завели
 "$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" verify --target . --no-gates
 ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set CommitBody= --out <файл сообщения>
-git commit -F <файл сообщения>
-git push -u origin chore/harness-install
+git -c core.hooksPath=.harness/kit/githooks/task commit -F <файл сообщения>
+git -c core.hooksPath=.harness/kit/githooks/task push -u origin <ветка>
 ```
 
-Заголовок `chore: установка harness {{harness.kitVersion}}` записывается в файл инструментом записи файла, а не
+Заголовок `chore: установка harness {{harness.kitVersion}}` (при обновлении - `chore: обновление harness
+{{harness.kitVersion}}`) записывается в файл инструментом записи файла, а не
 аргументом командной строки: в PowerShell кавычки и кириллица в `git commit -m` обрезают сообщение. Формат
 до коммита проверяет хук `commit-msg` модуля `githooks` из набора копии задачи, без модуля - команда
 `bash .harness/kit/scripts/check/commit-format.sh <файл сообщения>`; `--no-verify` не используется. После
@@ -421,8 +424,8 @@ PR открывается черновиком в `<base>`; номер PR за �
 Открывает его команда, а не страница площадки:
 
 ```bash
-./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head chore/harness-install --base <base> \
-  --title "chore: установка harness {{harness.kitVersion}}" --body-file <собранное тело> --draft
+./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head <ветка> --base <base> \
+  --title "<заголовок коммита>" --body-file <собранное тело> --draft
 ```
 
 Заголовок - по `.harness/kit/CONTRIBUTING.md` §3, тело - файл из `render`: без описания и с другим
@@ -468,6 +471,7 @@ REVIEW.md проекта из базы остаются контекстом п�
 | Симптом | Причина | Действие |
 | --- | --- | --- |
 | `init`, `change` или `upgrade` код 2, только в терминале | `change` или вопрос новой версии без терминала | действие владельца: та же команда в терминале, на Windows - в PowerShell |
+| `upgrade` код 2, незакоммиченные правки | правки лежат в файлах, которые перезаписывает обновление | закоммитить или убрать названные правки и повторить `upgrade` |
 | `init` или `change` код 2, ответ не подходит | значение в манифесте не прошло схему вопроса | исправить значение в манифесте и повторить команду |
 | `doctor`: `git push` отказ | нет SSH-ключа в `~/.ssh` или `ssh-agent`, нет HTTPS-токена в credential helper, нет права на ветку | действие владельца: настроить доступ, повторить `doctor` |
 | `doctor`: нет токена поставщика кода | переменной нет в окружении оболочки или IDE | действие владельца: задать переменную и перезапустить сессию |
@@ -548,12 +552,14 @@ REVIEW.md проекта из базы остаются контекстом п�
 
 ## Обновление и смена настроек
 
-- Новая версия комплекта из выпуска - `python3 .harness/ah.py upgrade` в клоне проекта: ветка
-  `chore/harness-update-<версия>` в этом же клоне (`git switch -c` от базы), `apply` новой версией, lock и
-  черновой PR.
-  Предвыпуск или отладочная сборка - архивом: `python3 .harness/ah.py upgrade --new-archive <архив>`.
-  Из архива новой версии - скилл `harness-sync` этого архива: `init` новой версии с ее новыми вопросами
-  владельцу, перенос нужных правок проекта, приемка, PR.
+- Новая версия комплекта - `python3 .harness/ah.py upgrade [--version <версия>]` в текущей ветке клона:
+  оболочка, манифест и lock новой версии без ветки, коммита и PR. При успехе команда ничего не печатает,
+  изменения видны в `git diff`; печатает она только вопросы новой версии владельцу и то, что требует его
+  решения. Незакоммиченные правки в файлах, которые перезаписывает обновление, она не трогает и отказывает
+  с их перечнем. Предвыпуск или отладочная сборка - архивом: `python3 .harness/ah.py upgrade --new-archive <архив>`.
+  Ветку, коммит и PR обновления ведет конвейер задачи (`/ah-issue-dev обнови комплект до <версия>`) или
+  скилл `harness-sync` архива новой версии: ветка и приемка - по разделам "Ветка установки" и "PR накатки"
+  с веткой `chore/harness-update-<версия>`, перенос нужных правок проекта - в скилле.
 - Смена модулей и настроек - `python3 .harness/ah.py change` владельца в терминале: все вопросы с
   прежними ответами, затем `apply` тем же комплектом.
 
