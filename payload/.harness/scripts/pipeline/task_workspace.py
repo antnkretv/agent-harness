@@ -134,9 +134,6 @@ class Workspace:
             if path == destination or self.registered(path):
                 return path
             if not path.exists():
-                if (data.get("phase") == "relocating" and data.get("relocationHead")
-                        and self.attached(destination, branch, data["relocationHead"])):
-                    return path
                 bundle = Path(data.get("bundle", ""))
                 if (data.get("phase") in ("retiring", "retired") and data.get("head") and data.get("merge")
                         and bundle.is_file() and bundle.resolve() == bundle and bundle.is_relative_to(self.directory)):
@@ -169,48 +166,6 @@ class Workspace:
             data["path"] = str(self.root)
             self.save(data)
             return self.validate(self.root)
-
-    def relocate(self, branch: str) -> dict:
-        record, destination = self.paths(branch)
-        with (locked(self.directory / "allocation.lock"), locked(record.with_suffix(".pipeline.lock")),
-              locked(record.with_suffix(".lock"))):
-            data = self.read(branch)
-            path = self.location(data)
-            if self.primary(path):
-                raise Blocked(msg("workspace_current", path))
-            if path == destination and data.get("phase") == "active":
-                if self.validate(path)["branch"] != branch:
-                    raise Blocked(msg("workspace_record_invalid", branch))
-                return data
-            if (os.environ.get("HARNESS_TASK_BRANCH") or self.root.is_relative_to(path)
-                    or Path.cwd().resolve().is_relative_to(path)):
-                raise Blocked(msg("workspace_current", path))
-            if data.get("phase") not in ("active", "relocating"):
-                raise Blocked(msg("workspace_record_invalid", branch))
-            if destination.resolve() != destination:
-                raise Blocked(msg("workspace_collision", branch, destination))
-            if data.get("phase") == "active":
-                self.validate(path)
-                head = git(path, "rev-parse", "HEAD")
-                if not self.attached(path, branch, head):
-                    raise Blocked(msg("workspace_record_invalid", branch))
-                if destination.exists() or linked(destination) or self.registered(destination):
-                    raise Blocked(msg("workspace_collision", branch, destination))
-                data.update(phase="relocating", relocationHead=head)
-                self.save(data)
-            head = data["relocationHead"]
-            if path.exists():
-                if (not self.attached(path, branch, head) or destination.exists()
-                        or linked(destination) or self.registered(destination)):
-                    raise Blocked(msg("workspace_collision", branch, destination))
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                git(self.root, "worktree", "move", str(path), str(destination))
-            if not self.attached(destination, branch, head) or Workspace(destination).common != self.common:
-                raise Blocked(msg("workspace_record_invalid", branch))
-            data.update(path=str(destination), phase="active")
-            del data["relocationHead"]
-            self.save(data)
-            return data
 
     def worktrees(self) -> list[dict]:
         return [dict(field.partition(" ")[::2] for field in record.split("\0") if field)

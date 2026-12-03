@@ -15,13 +15,11 @@ def main() -> int:
     import manifest
 
     parser = argparse.ArgumentParser(description="Allocate, verify and retire task worktrees before authoring sessions.")
-    parser.add_argument("command", choices=("start", "check", "ci", "cleanup", "await-merge", "refs", "relocate",
-                                                "handoff"))
+    parser.add_argument("command", choices=("start", "check", "ci", "cleanup", "await-merge", "refs", "handoff"))
     parser.add_argument("--root", default=manifest.root())
     parser.add_argument("--issue", default="")
     parser.add_argument("--key", default="", help="branch slug")
     parser.add_argument("--type", default="", help="Conventional Commits type of the future PR title")
-    parser.add_argument("--branch", default="", help="existing registered branch for relocate")
     parser.add_argument("--base", default="")
     parser.add_argument("--change", type=int, default=0)
     parser.add_argument("--message", default="")
@@ -48,14 +46,6 @@ def main() -> int:
             if args.session:
                 attach(root, args.session, data)
             print(json.dumps(data, ensure_ascii=False))
-        elif args.command == "relocate":
-            if args.branch and (args.issue or args.key):
-                raise Blocked(msg("workspace_identity_required"))
-            workspace = Workspace(root)
-            branch = args.branch or workspace.find(args.issue, args.key, args.type)
-            if not branch:
-                raise Blocked(msg("workspace_identity_required"))
-            print(json.dumps(workspace.relocate(branch), ensure_ascii=False))
         elif args.command == "handoff":
             print(json.dumps(Workspace(root).handoff(), ensure_ascii=False))
         elif args.command == "check":

@@ -163,9 +163,9 @@ visudo -cf "/etc/sudoers.d/$ACCOUNT"
 ## Клиенты MCP
 
 Стенды проекта - настройка `stands/mcp-stand.list`, записи `name` и `url` (`<public_url>/mcp`) задает
-`python3 .harness/ah.py change`. По ним комплект регистрирует серверы у включенных агентов: Claude Code -
-`.mcp.json` и `enabledMcpjsonServers` в `.claude/settings.json`, Codex - `.codex/config.toml`, Cursor -
-`.cursor/mcp.json`. Запись содержит только адрес; вход OAuth при первом подключении: Claude Code - `/mcp`,
+`python3 .harness/ah.py change`; по ним комплект регистрирует серверы у включенных агентов
+([серверы MCP агентов]({{harness.docs}}/harness-parameters.md#серверы-mcp-агентов)). Запись содержит только
+адрес; вход OAuth при первом подключении: Claude Code - `/mcp`,
 Codex - `codex mcp login <имя>`, Cursor - кнопка входа в настройках MCP.
 
 Агент на машине экземпляра подключает сервер через stdio, без OAuth. Нужны пакеты
