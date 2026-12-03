@@ -92,12 +92,14 @@ def composition(kit: dict) -> list[str]:
     present = {path for path in files if path.startswith("payload/")}
     problems += [msg("kit_undeclared", path) for path in sorted(present - declared)]
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
-    problems += [msg("kit_rule_unused", rule["glob"]) for rule in kit["rules"]
+    # Правила и отличия записей читаются из исходного kit.json: load_kit отдает уже развернутую таблицу.
+    source = json.loads((KIT / "kit.json").read_text(encoding="utf-8"))
+    problems += [msg("kit_rule_unused", rule["glob"]) for rule in source["rules"]
                  if not any(path_pattern(rule["glob"]).match(path.removeprefix("payload/")) for path in present)]
     fields = set(FILE_FIELDS) - {"executable"}
-    for rule in kit["rules"]:
+    for rule in source["rules"]:
         problems += unknown_fields(rule["glob"], rule, fields | {"glob"}, "kit_field_unknown")
-    for path, meta in json.loads((KIT / "kit.json").read_text(encoding="utf-8"))["files"].items():
+    for path, meta in source["files"].items():
         problems += unknown_fields(path, meta, fields, "kit_field_unknown")
     problems += [msg("kit_module_missing", path) for path, meta in sorted(kit["files"].items()) if "module" not in meta]
     problems += internal_docs([*files, *SHIPPED])

@@ -1565,6 +1565,12 @@ class Smoke:
             return
         unpack(archives[0], self.work / "packed")
         kit = self.work / "packed" / archives[0].name.removesuffix(".tar.gz")
+        # Pack из checkout комплекта разворачивает правила kit.json сам: манифест его архива - тот же, без digest полной сборки.
+        source = self.work / "pack-source"
+        if self.expect(msg("smoke_pack"), [sys.executable, str(KIT / "ah.py"), "pack", "--config", str(config), "--out", str(source)],
+                       cwd=self.work):
+            built = {key: value for key, value in json.loads((kit / "kit.json").read_text(encoding="utf-8")).items() if key != "digest"}
+            self.check(msg("smoke_pack_source"), [json.loads(path.read_text(encoding="utf-8")) for path in source.glob("*/kit.json")] == [built])
         self.check(msg("smoke_pack_trimmed"), not any((kit / "payload" / source_of(path)).exists() for path in NODE_FILES)
                    and all((kit / "payload" / source_of(path)).is_file() for path in DOTNET_FILES)
                    and all((kit / path).is_file() for path in (CONFIG, "skills/harness-init/SKILL.md"))

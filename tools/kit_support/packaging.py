@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from installer.archive import archive, pack_kit
+from installer.catalog import SOURCE_KEYS, shipped_entry
 from installer.documents import json_text
 from installer.resources import DOCS_TOKEN, Refusal, docs_url, sha256, tracked_meta
 
@@ -19,10 +20,8 @@ def shipped_manifest(kit: dict, folder: Path) -> dict:
     """Состав собранного комплекта: digest - по файлам, какими они легли в архив."""
     tree = {path.relative_to(folder).as_posix(): sha256(path.read_bytes())
             for path in sorted(folder.rglob("*")) if path.is_file() and path.name != "kit.json"}
-    shipped = {key: value for key, value in kit.items() if key not in ("files", "rules", "leaks")}
-    shipped["files"] = {
-        path: {key: value for key, value in meta.items() if key != "listed"}
-        for path, meta in sorted(kit["files"].items())}
+    shipped = {key: value for key, value in kit.items() if key not in ("files", *SOURCE_KEYS)}
+    shipped["files"] = {path: shipped_entry(meta) for path, meta in sorted(kit["files"].items())}
     shipped["digest"] = sha256(json_text({"manifest": shipped, "tree": tree}).encode("utf-8"))
     return shipped
 

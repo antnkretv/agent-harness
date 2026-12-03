@@ -33,6 +33,7 @@ from .resources import (
     docs_url,
     git,
     POSIX_MODES,
+    Refusal,
     tracked_meta,
 )
 
@@ -40,6 +41,12 @@ from .resources import (
 @functools.cache
 def load_catalog() -> dict:
     return load_json(HERE / CATALOG, msg("no_catalog", HERE / CATALOG))
+
+
+@functools.cache
+def reference_link(module: str) -> str:
+    kit = load_json(HERE / "kit.json", msg("no_kit", HERE))
+    return f"{docs_url(kit)}/harness-parameters.md#{module}"
 
 
 def manifest_defaults():
@@ -165,6 +172,11 @@ def file_modules(meta: dict) -> list[str]:
 
 
 FILE_FIELDS = ("module", "also", "at", "role", "place", "render", "extend", "listed", "executable")
+SOURCE_KEYS = ("leaks",)
+
+
+def shipped_entry(meta: dict) -> dict:
+    return {key: value for key, value in meta.items() if key != "listed"}
 
 
 @functools.cache
@@ -177,20 +189,28 @@ def path_pattern(glob: str) -> re.Pattern[str]:
 def kit_files(kit: dict, modes: dict[str, bool]) -> dict[str, dict]:
     table = {}
     for path in sorted(set(modes) | set(kit["files"])):
-        meta, covered = {"role": "managed"}, path in kit["files"]
-        for rule in kit["rules"]:
-            if path_pattern(rule["glob"]).match(path):
-                meta.update((key, value) for key, value in rule.items() if key != "glob")
-                covered = True
-        meta.update(kit["files"].get(path, {}))
+        rules = [rule for rule in kit["rules"] if path_pattern(rule["glob"]).match(path)]
+        if not rules and path not in kit["files"]:
+            continue
+        meta = {"role": "managed"}
+        for layer in [*rules, kit["files"].get(path, {})]:
+            also = meta.get("also", [])
+            meta.update((key, value) for key, value in layer.items() if key != "glob")
+            if also:
+                meta["also"] = also + [item for item in layer.get("also", []) if item not in also]
         if modes.get(path):
             meta["executable"] = True
-        if covered:
-            table[path] = {key: meta[key] for key in FILE_FIELDS if key in meta}
+        table[path] = {key: meta[key] for key in FILE_FIELDS if key in meta}
     return table
 
 
 def payload_modes(folder: Path) -> dict[str, bool]:
+    try:
+        top = git(folder, "rev-parse", "--show-toplevel", check=False)
+    except OSError:
+        top = ""
+    if not top or os.path.normcase(Path(top).resolve()) != os.path.normcase(folder.resolve()):
+        raise Refusal(msg("kit_source_no_git", folder))
     modes = {}
     for line in git(folder, "ls-files", "-s", "-z", "--", "payload").split("\0"):
         if "\t" in line:
@@ -206,6 +226,7 @@ def load_kit(folder: Path) -> dict:
     kit = load_json(folder / "kit.json", msg("no_kit", folder))
     if "rules" in kit:
         kit["files"] = kit_files(kit, payload_modes(folder))
+        del kit["rules"]
     return kit
 
 
@@ -261,7 +282,7 @@ def setting_problems(where: str, specs: dict, values) -> list[str]:
         place = f"{where}.{key}"
         if key not in values:
             if spec.get("required"):
-                problems.append(msg("param_fact_missing", place, spec.get("title", ""), module, module))
+                problems.append(msg("param_fact_missing", place, spec.get("title", ""), reference_link(module), module))
             continue
         value = values[key]
         kind = reference(spec, value)
@@ -280,7 +301,7 @@ def setting_problems(where: str, specs: dict, values) -> list[str]:
             continue
         problems += shape_problems(place, spec, value)
         if spec.get("required") and value in ("", [], {}):
-            problems.append(msg("param_fact_missing", place, spec.get("title", ""), module, module))
+            problems.append(msg("param_fact_missing", place, spec.get("title", ""), reference_link(module), module))
     return problems
 
 

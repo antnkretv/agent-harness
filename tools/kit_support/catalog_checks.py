@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import functools
 import json
 import re
 
-from installer.catalog import SETTING_SHAPES, enabled, setting_problems
+from installer.catalog import FILE_FIELDS, SETTING_SHAPES, enabled, setting_problems
 from installer.resources import SOURCES
 
 from .context import KIT, msg
@@ -14,11 +15,13 @@ STANDARD_ROWS = {
     "`modules.<м>.title`": NAME_WORDS, "`modules.<м>.question`": QUESTION_WORDS, "`off.reason`": REASON_WORDS,
     "`off.replacement`": REPLACEMENT_WORDS, "`extensions.<р>.title`": NAME_WORDS, "`settings.<н>.title`": SETTING_NAME_WORDS,
 }
-MODULE_FIELDS = {"title", "question", "item", "requires", "forgeSecrets", "secretsUse", "select", "default", "required", "off",
-                 "settings", "extensions"}
-EXTENSION_FIELDS = {"title", "requires", "settings", "secretsUse", "secrets", "adapter", "changeTemplate", "issueTemplate", "origin"}
-SETTING_FIELDS = {"shape", "kind", "sources", "required", "default", "pattern", "title", "question", "labels", "requires", "secrets",
-                  "origin", "static", "fields", "values"}
+# Схему полей задают таблицы документов: поле - имя в первом столбце строки до "." или "<".
+SCHEMA_TABLES = {
+    "module": ("PARAMETERS.md", "Поля модуля `modules.<модуль>`:"),
+    "extension": ("PARAMETERS.md", "Поля `extensions.<расширение>`:"),
+    "setting": ("PARAMETERS.md", "Схема настройки:"),
+    "file": ("MAINTAINING.md", "Поля записи `files`:"),
+}
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
 NAME_START = re.compile(r"[a-z.\d]")
@@ -60,9 +63,9 @@ def catalog_problems(modules: dict) -> list[str]:
         for required in spec.get("requires", []) + [r for ext in extensions.values() for r in ext.get("requires", [])]:
             if required not in paths:
                 problems.append(msg("kit_catalog_requires", name, required))
-        problems += unknown_fields(name, spec, MODULE_FIELDS)
+        problems += unknown_fields(name, spec, schema_fields("module"))
         for extension, meta in extensions.items():
-            problems += unknown_fields(f"{name}/{extension}", meta, EXTENSION_FIELDS)
+            problems += unknown_fields(f"{name}/{extension}", meta, schema_fields("extension"))
             problems += text_breaks(f"{name}/{extension}.title", meta.get("title"), NAME_WORDS, NAME_MARKS)
             if "origin" in meta and (not isinstance(meta["origin"], str) or not re.fullmatch(r"[a-z0-9.-]+", meta["origin"])):
                 problems.append(msg("kit_catalog_origin_host", f"{name}/{extension}"))
@@ -80,7 +83,7 @@ def catalog_problems(modules: dict) -> list[str]:
     for where, settings in setting_holders(modules):
         for key, setting in settings.items():
             place = f"{where}.{key}"
-            problems += unknown_fields(place, setting, SETTING_FIELDS)
+            problems += unknown_fields(place, setting, schema_fields("setting"))
             problems += text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
             if setting.get("shape") not in SETTING_SHAPES or setting.get("kind") not in ("decision", "fact"):
                 problems.append(msg("kit_catalog_setting", place))
@@ -110,7 +113,7 @@ def catalog_problems(modules: dict) -> list[str]:
             if chosen is not None and (setting.get("shape") != "choice" or not isinstance(chosen, dict)
                                        or not set(chosen) <= set(values or [])):
                 problems.append(msg("kit_catalog_setting", place))
-    return problems + standard_problems()
+    return problems + standard_problems() + schema_problems()
 
 
 def text_breaks(place: str, text, limit: int, marks: tuple[str, ...] | None = None) -> list[str]:
@@ -155,6 +158,31 @@ def standard_problems() -> list[str]:
             for line in (KIT / "MAINTAINING.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
     return [msg("kit_text_standard", field, msg("kit_text_limit", limit)) for field, limit in STANDARD_ROWS.items()
             if msg("kit_text_limit", limit) not in rows.get(field, "")]
+
+
+@functools.cache
+def schema_fields(kind: str) -> frozenset[str]:
+    document, caption = SCHEMA_TABLES[kind]
+    lines = (KIT / document).read_text(encoding="utf-8").splitlines()
+    if caption not in lines:
+        return frozenset()
+    rows = []
+    for line in lines[lines.index(caption) + 1:]:
+        if line.startswith("|"):
+            rows.append(line)
+        elif rows:
+            break
+    return frozenset(re.split(r"[.<]", field)[0] for row in rows[2:] for field in re.findall(r"`([^`]+)`", row.split("|")[1]))
+
+
+def schema_problems() -> list[str]:
+    """Таблица полей - единственная схема: проверка каталога берет поля из нее, а порядок полей записи files в
+    установщике обязан назвать те же поля."""
+    problems = [msg("kit_schema_table", *SCHEMA_TABLES[kind]) for kind in SCHEMA_TABLES if not schema_fields(kind)]
+    if schema_fields("file") and set(FILE_FIELDS) != schema_fields("file"):
+        problems.append(msg("kit_schema_files", *SCHEMA_TABLES["file"], ", ".join(sorted(schema_fields("file"))),
+                            ", ".join(FILE_FIELDS)))
+    return problems
 
 
 def every_module(modules: dict) -> dict:
