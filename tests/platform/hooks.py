@@ -447,6 +447,13 @@ def check_agent_branches() -> None:
             fail(f"commit-msg must mark Task-Branch in a held task copy: {committed.stderr.strip()}")
         if pushed.returncode == 0:
             fail("pre-push must refuse a foreign branch from a held task copy")
+        loose = "probe-held"
+        run(["git", "switch", "-q", "-C", loose], cwd=repo, env=probe_env())
+        record = Path(run([sys.executable, "-c", probe, loose], cwd=repo, env=probe_env()).stdout.strip())
+        record.write_text(json.dumps({"branch": loose, "path": str(repo), "phase": "active"}), encoding="utf-8")
+        _, pushed, _ = check(loose)
+        if pushed.returncode == 0:
+            fail("pre-push must refuse a foreign branch from a held task copy outside the branch convention")
         _, pushed, _ = check("release/probe", HARNESS_TASK_DETACHED="1")
         if pushed.returncode == 0:
             fail("pre-push must refuse a foreign ref from a pipeline stage without a task copy")
