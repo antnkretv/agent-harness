@@ -16,14 +16,8 @@ cd "$REPO_ROOT" || { say_err @cd_failed "$REPO_ROOT"; exit 1; }
 say @web_setup_repo "$REPO_ROOT"
 
 scripts=.harness/kit/provisioning/scripts
-solution=""
-steps=""
-if [ -r .harness/kit/lib/manifest.sh ]; then
-  # shellcheck source=../../lib/manifest.sh
-  . .harness/kit/lib/manifest.sh
-  solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
-  steps="$(manifest_list '.setup.snapshot' '')"
-fi
+solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
+steps="$(manifest_list '.setup.snapshot' '')"
 
 failed=0
 

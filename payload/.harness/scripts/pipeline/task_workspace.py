@@ -550,14 +550,12 @@ class Workspace:
         git(path, "reset", "--keep", target)
         self.placed(path)
 
-    @staticmethod
-    def placed(path: Path) -> None:
+    def placed(self, path: Path) -> None:
         installed = install_kit(str(path))
         if installed is not None and installed.returncode:
             raise Blocked(msg("workspace_install_failed", path, (installed.stderr or installed.stdout).strip()))
-        main = git(path, "rev-parse", "--path-format=absolute", "--git-dir") == git(
-            path, "rev-parse", "--path-format=absolute", "--git-common-dir")
-        if hooked() and not main and git(path, "config", "--worktree", "--get", "core.hooksPath", optional=True) != GITHOOKS_TASK:
+        if hooked() and not self.primary(path) and git(path, "config", "--worktree", "--get", "core.hooksPath",
+                                                       optional=True) != GITHOOKS_TASK:
             git(path, "config", "extensions.worktreeConfig", "true")
             git(path, "config", "--worktree", "core.hooksPath", GITHOOKS_TASK)
 

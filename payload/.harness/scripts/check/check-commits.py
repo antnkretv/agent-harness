@@ -9,9 +9,9 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import BASE_BRANCH, LOCK, MOVED_LOCK, ROOT, base_ref, bash, git, msg, run_strict  # noqa: E402
+from ci_common import BASE_BRANCH, LOCK, MOVED_LOCK, ROOT, base_ref, bash, git, harness_file, msg, run_strict  # noqa: E402
 
-CHECK = os.path.join(ROOT, ".harness", "kit", "scripts", "check", "commit-format.sh")
+CHECK = harness_file("scripts/check/commit-format.sh")
 EXEMPT = 3
 
 

@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -L)"
-case "$SELF_DIR" in
-  */.harness/kit/scripts/check) REPO_ROOT="${SELF_DIR%/.harness/kit/scripts/check}" ;;
-  *) REPO_ROOT="$(cd "$SELF_DIR/../../.." && pwd)" ;;
-esac
 # shellcheck source=../ci-common.sh
-. "$SELF_DIR/../ci-common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../ci-common.sh"
+REPO_ROOT="$(harness_project_root)"
 
 [ $# -gt 0 ] || { say @shell_check_nothing; exit 0; }
 

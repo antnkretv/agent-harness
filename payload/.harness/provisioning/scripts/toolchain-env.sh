@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 
-_toolchain_root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -L)"
-case "$_toolchain_root" in
-  */.harness/kit/provisioning/scripts) _toolchain_root="${_toolchain_root%/.harness/kit/provisioning/scripts}" ;;
-  *) _toolchain_root="$(cd "$_toolchain_root/../../.." && pwd)" ;;
-esac
+# shellcheck source=../../lib/manifest.sh
+. "$(dirname "${BASH_SOURCE[0]:-$0}")/../../lib/manifest.sh"
+_toolchain_root="$(harness_project_root)" || _toolchain_root=""
 
 harness_npm_bin() {
   local prefix="$1"
@@ -47,8 +45,6 @@ harness_ensure_agent_cli() {
 
 _toolchain_compute() {
   local version dir solution sdk node_version npm_bin vstest
-  # shellcheck source=../../lib/manifest.sh
-  . "$_toolchain_root/.harness/kit/lib/manifest.sh"
   [ -d "$HOME/.local/bin" ] && _toolchain_prepend "$HOME/.local/bin"
   version="$( { tr -d '[:space:]' < "$_toolchain_root/.node-version"; } 2>/dev/null || true)"
   [ -n "$version" ] || version="$(manifest_get '.agents.cli.nodeVersion' '')"

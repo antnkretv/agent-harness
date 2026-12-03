@@ -10,10 +10,7 @@ if [ "${1:-}" = claude ]; then
   AGENT_REMOTE="${CLAUDE_CODE_REMOTE:-false}" AGENT_ENV_FILE="${CLAUDE_ENV_FILE:-}"
 fi
 
-REPO_ROOT="${AGENT_PROJECT_DIR:-}"
-if [ -z "$REPO_ROOT" ]; then
-  REPO_ROOT="$(harness_project_root)" || exit 1
-fi
+REPO_ROOT="$AGENT_PROJECT_DIR"
 cd "$REPO_ROOT" || exit 1
 
 harness_python "$(dirname "${BASH_SOURCE[0]}")/../lib/agent_links.py" "$REPO_ROOT" || exit 1

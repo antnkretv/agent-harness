@@ -722,8 +722,7 @@
           "gates": [],
           "handoff": {
             "label": "merge-by-agent",
-            "actor": "agent",
-            "method": "squash"
+            "actor": "agent"
           },
           "method": "squash"
         },
@@ -801,11 +800,6 @@
             "master-push"
           ],
           "gates": [],
-          "handoff": {
-            "label": "merge-by-agent",
-            "actor": "agent",
-            "method": "merge"
-          },
           "method": "merge"
         }
       ],

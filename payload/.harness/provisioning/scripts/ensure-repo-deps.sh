@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Ставит зависимости репозитория: restore решения .NET, npm по корневому package.json, путь git-хуков
-# и с --steps шаги проекта.
+# Ставит зависимости репозитория: restore решения .NET, npm по корневому package.json и с --steps
+# шаги проекта.
 # Единственное место этой логики для всех потребителей: SessionStart-хук, setup
 # облачных агентов, локальный запуск. Состав берется из манифеста .harness, а не из
 # аргументов - свой список у каждого потребителя разъезжался бы.
@@ -15,7 +15,7 @@
 # Под npm, который не требует devEngines (ensure-npm.sh --check), npm в репозитории
 # не работает вовсе, поэтому шаг npm пропускается с отказом.
 #
-# Код возврата: 0 - зависимости и git-хуки поставлены; 1 - хотя бы одна установка упала.
+# Код возврата: 0 - зависимости поставлены; 1 - хотя бы одна установка упала.
 set -uo pipefail
 
 HARNESS_SAY_PREFIX="repo-deps: "
@@ -42,7 +42,6 @@ cd "$REPO" || die @no_dir "$REPO"
 
 solution=""
 apps=""
-hooks=""
 steps=""
 lib="$REPO/.harness/kit/lib/manifest.sh"
 if [ -r "$lib" ]; then
@@ -50,7 +49,6 @@ if [ -r "$lib" ]; then
   . "$lib"
   solution="$(manifest_get '.modules.backend.extensions.dotnet.solution' '')"
   apps="$(manifest_list '.apps[].path' '')"
-  if [ -d .harness/kit/githooks ] && manifest_installed githooks; then hooks="on"; else hooks="off"; fi
   [ "$STEPS" = 0 ] || steps="$(manifest_list '.setup.session' '')"
 fi
 
@@ -73,14 +71,6 @@ if [ "$STEPS" = only ]; then
 fi
 
 status=0
-
-if [ "$hooks" = on ]; then
-  say @repo_deps_hooks_set
-  git config core.hooksPath .harness/kit/githooks || { say_err @check_failed "$(msg repo_deps_hooks_set)"; status=1; }
-elif [ "$hooks" = off ] && case "$(git config --local --get core.hooksPath)" in .githooks|.harness/kit/githooks) true ;; *) false ;; esac; then
-  say @repo_deps_hooks_unset
-  git config --unset core.hooksPath || { say_err @check_failed "$(msg repo_deps_hooks_unset)"; status=1; }
-fi
 
 if [ -n "$solution" ]; then
   say @repo_deps_root_command "dotnet restore $solution"

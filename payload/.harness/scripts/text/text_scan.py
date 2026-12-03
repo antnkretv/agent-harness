@@ -29,7 +29,7 @@ TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__)/|\.test\.|(^|/)test_[^/]*\.py
 
 SHARED_REGISTRY = ".harness/kit/provisioning/messages.env"
 PROJECT_REGISTRY = ".harness/project/messages.env"
-LAYER_ROOTS = (".harness/", ".github/", ".harness/kit/githooks/", ".gitlab/", ".gitlab-ci.yml")
+LAYER_ROOTS = (".harness/", ".github/", ".gitlab/", ".gitlab-ci.yml")
 
 BORROWED_REGISTRY = {
     ".harness/kit/githooks/": ".harness/kit/scripts/messages.env",

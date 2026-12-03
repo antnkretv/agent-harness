@@ -11,14 +11,14 @@ import sys
 import tomllib
 from ci_common import HARNESS_BLOCK, LOCK, ROOT, forge, heading_anchor, get, get_list, msg, process_definitions, platform_messages, workflow_files
 from kit_paths import visible_path
-from manifest import get_record, harness_file, module_paths, project_values, rule_records
+from manifest import get_record, harness_file, module_paths, project as manifest_project, project_values, rule_records
 from pipeline_state import MERGE_FACTS
 from agent_provider import KINDS
 from process_config import METHODOLOGY, RUNNER_KINDS, agent_prompts, fallback, passes, phrase, phrases, pass_values, process_entries, prompt_text, tools
 from text_templates import fill
 
-MANIFEST = os.path.join(ROOT, ".harness", "kit", "pipelines.json")
 PIPELINES = "pipelines.json"
+MANIFEST = harness_file(PIPELINES)
 
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 GITLAB_JOB_LINE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*):\s*$")
@@ -301,12 +301,7 @@ def check_fact_copies(problems: list[str]) -> None:
         with open(harness_file(PIPELINES), encoding="utf-8") as handle:
             compositions = json.load(handle)
         facts = process_facts(declared, compositions)
-        manifest_path = harness_file("project/manifest.json")
-        project = {}
-        if os.path.isfile(manifest_path):
-            with open(manifest_path, encoding="utf-8") as handle:
-                project = json.load(handle)
-        project = project_values(project)
+        project = manifest_project()
     except (OSError, ValueError, KeyError) as error:
         problems.append(msg("pipeline_contract_document", ROOT, error))
         return
@@ -401,8 +396,8 @@ def process_facts(declared: dict, compositions: dict) -> list[tuple[str, object]
             where = f"processes.{name}.steps[{step['id']}]"
             if "method" in step:
                 facts.append((where + ".method", step["method"]))
-            facts += [(where + ".handoff." + key, value)
-                      for key, value in step.get("handoff", {}).items() if key in ("label", "method")]
+            if "label" in step.get("handoff", {}):
+                facts.append((where + ".handoff.label", step["handoff"]["label"]))
             facts += [(where + ".readiness", item["title"]) for item in step.get("readiness", [])]
     facts += [("processes.review.fallback." + key, value) for key, value in review["fallback"].items()
               if type(value) is int]
@@ -520,11 +515,6 @@ def check_handoff(problems: list[str]) -> None:
                     problems.append(msg("pipeline_handoff_field_unset", where, field))
             if handoff.get("actor") and handoff.get("actor") == step.get("actor"):
                 problems.append(msg("pipeline_handoff_same_actor", where, repr(step.get('actor'))))
-            method = handoff.get("method")
-            if method and method not in MERGE_METHODS:
-                problems.append(msg("pipeline_handoff_method_unknown", where, repr(method), ', '.join(MERGE_METHODS)))
-            if method and step.get("method") and method != step["method"]:
-                problems.append(msg("pipeline_handoff_method_differs", where, repr(method), repr(step["method"])))
 
 
 def check_findings(problems: list[str]) -> None:
@@ -580,9 +570,6 @@ def check_graph(problems: list[str]) -> None:
 
 
 def check_contract(problems: list[str]) -> None:
-    for name in ("pipeline.json", "permissions.json"):
-        if os.path.exists(os.path.join(ROOT, ".harness", name)):
-            problems.append(msg("pipeline_contract_obsolete", name))
     documents = {}
     for name in (PIPELINES, METHODOLOGY, "project/manifest.json"):
         try:

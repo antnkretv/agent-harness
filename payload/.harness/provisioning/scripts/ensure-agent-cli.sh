@@ -16,12 +16,6 @@ HARNESS_SAY_PREFIX="agent-cli: "
 # shellcheck source=./toolchain-env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/toolchain-env.sh"
 
-ROOT="$(harness_project_root)"
-
-manifest_value() {
-  harness_python "$ROOT/.harness/kit/lib/manifest.py" project/manifest.json ".agents.cli.$1" | tr -d '\r'
-}
-
 case "${1:-}" in
   -h|--help) print_header_help "$0"; exit 0 ;;
   claude-code) COMMAND=claude; TITLE="Claude Code"; KEY=claudeVersion; PACKAGE=@anthropic-ai/claude-code ;;
@@ -33,7 +27,7 @@ esac
 PROVIDER=$1
 shift
 
-VERSION="$(manifest_value "$KEY")" || die @agent_cli_no_version "$KEY"
+VERSION="$(manifest_get ".agents.cli.$KEY" '')"
 pinned_binary_args "$@"
 [ -n "$VERSION" ] || die @agent_cli_no_version "$KEY"
 say @version_from "project/manifest.json agents.cli.$KEY" "$VERSION"

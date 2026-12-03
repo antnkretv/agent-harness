@@ -1,8 +1,7 @@
 #Requires -Version 7.0
 $ErrorActionPreference = 'SilentlyContinue'
 
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if (-not $root) { exit 0 }
+$root = $env:AGENT_PROJECT_DIR
 
 $messages = @{}
 foreach ($registry in @((Join-Path $root '.harness/kit/messages.env'), (Join-Path $root '.harness/project/messages.env'))) {

@@ -672,7 +672,7 @@ class Smoke:
         run(["git", "worktree", "add", "-q", "-b", "smoke-task-hooks", str(tree), "HEAD"], self.repo)
         try:
             probe = ("import sys; from pathlib import Path; sys.path.insert(0, '.harness/kit/scripts'); import script_paths; "
-                     "from task_workspace import Workspace; Workspace.placed(Path(sys.argv[1]))")
+                     "from task_workspace import Workspace; Workspace('.').placed(Path(sys.argv[1]))")
             placed = run([sys.executable, "-c", probe, str(tree)], self.repo)
             refused = run(["git", "commit", "-q", "--allow-empty", "-m", "не по формату"], tree)
             accepted = run(["git", "commit", "-q", "--allow-empty", "-m", "chore: проверка хуков копии задачи"], tree)
