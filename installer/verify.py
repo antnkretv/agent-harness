@@ -497,7 +497,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += app_entries(root, project)
     findings += stack_files(root, project)
     findings += tools(kit, project)
-    hooks = git(root, "config", "--get", "core.hooksPath", check=False)
+    hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
     if "githooks" in enabled(project) and hooks != GITHOOKS:
         findings.append(Finding("error", msg("verify_hooks_path", hooks or "-")))
     off = disabled_gates(rules)

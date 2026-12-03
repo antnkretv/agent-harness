@@ -511,7 +511,7 @@ class Smoke:
         self.write(".gitattributes", self.read(".gitattributes") + "\n* text=auto eol=crlf\n")
         self.commit("chore: концы строк файла проекта")
         self.expect(msg("smoke_apply_again"), self.apply())
-        kit = [".harness/kit/scripts/check/check-all.py", ".harness/kit/githooks/pre-push", ".harness/kit/hooks/session-start.sh"]
+        kit = [".harness/kit/scripts/check/check-all.py", ".harness/kit/githooks/run/pre-push", ".harness/kit/hooks/session-start.sh"]
         done = run(["git", "check-attr", "eol", "--", *kit, "README.md"], self.repo).stdout.splitlines()
         self.check(msg("smoke_eol_kit"), done == [f"{path}: eol: lf" for path in kit] + ["README.md: eol: crlf"]
                    and self.read(".gitattributes").rstrip().endswith(markers(".gitattributes", "core")[1]))
@@ -537,7 +537,7 @@ class Smoke:
         attributes.write_text("crlf.cs -text\n", encoding="utf-8")
         (self.repo / "crlf.cs").write_bytes(b"class Smoke\r\n{\r\n}\r\n")
         self.commit("chore: переводы строк Windows")
-        push = ["bash", "-c", "bash .harness/kit/githooks/pre-push origin url </dev/null"]
+        push = ["bash", "-c", "bash .harness/kit/githooks/run/pre-push origin url </dev/null"]
         self.expect(msg("smoke_push_crlf"), push)
         (self.repo / "crlf.cs").write_bytes(b"class Smoke \r\n{\r\n}\r\n")
         self.commit("chore: пустая строка с переводом Windows")
@@ -650,6 +650,41 @@ class Smoke:
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
 
+    def hook_modes(self) -> None:
+        """Вне конвейера git-хуки комплекта ничего не проверяют и стартуют без bash в PATH; в копии задачи
+        свой набор хуков, и commit-msg проверяет формат."""
+        if not shutil.which("sh") or os.name == "nt":
+            return
+        bare = self.work / "bare-path"
+        bare.mkdir(exist_ok=True)
+        for tool in ("git", "sh", "dirname", "basename"):
+            found = shutil.which(tool)
+            if found and not (bare / tool).exists():
+                (bare / tool).symlink_to(found)
+        head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
+        plain = {"PATH": str(bare)}
+        committed = run(["git", "commit", "-q", "--allow-empty", "-m", "не по формату"], self.repo, plain)
+        switched = run(["git", "checkout", "-q", "-b", "smoke-plain"], self.repo, plain)
+        back = run(["git", "checkout", "-q", "-"], self.repo, plain)
+        run(["git", "branch", "-q", "-D", "smoke-plain"], self.repo)
+        run(["git", "reset", "-q", "--hard", head], self.repo)
+        quiet = all(done.returncode == 0 and not done.stderr.strip() for done in (committed, switched, back))
+        self.check(msg("smoke_hooks_clone"), quiet and run(["git", "config", "--local", "--get", "core.hooksPath"],
+                                                            self.repo).stdout.strip() == GITHOOKS)
+        tree = self.work / "task-hooks"
+        run(["git", "worktree", "add", "-q", "--detach", str(tree), "HEAD"], self.repo)
+        try:
+            probe = ("import sys; from pathlib import Path; sys.path.insert(0, '.harness/kit/scripts'); import script_paths; "
+                     "from task_workspace import Workspace; Workspace.placed(Path(sys.argv[1]))")
+            placed = run([sys.executable, "-c", probe, str(tree)], self.repo)
+            refused = run(["git", "commit", "-q", "--allow-empty", "-m", "не по формату"], tree)
+            own = run(["git", "config", "--worktree", "--get", "core.hooksPath"], tree).stdout.strip()
+            self.check(msg("smoke_hooks_task"), placed.returncode == 0 and own == GITHOOKS + "/task"
+                       and refused.returncode != 0
+                       and run(["git", "config", "--local", "--get", "core.hooksPath"], self.repo).stdout.strip() == GITHOOKS)
+        finally:
+            run(["git", "worktree", "remove", "--force", str(tree)], self.repo)
+
     def trusted_copy(self) -> None:
         """Дерево головы PR получает копию доверенной сборки, а не ссылку на нее: правка в дереве не доходит
         до общей сборки, а свой .harness/kit головы заменяется."""
@@ -687,12 +722,13 @@ class Smoke:
                    run(["git", "config", "--get", "core.hooksPath"], self.repo).stdout.strip() == GITHOOKS)
         # На Windows chmod бит не снимает, и сценарий там ничего не проверил бы.
         if POSIX_MODES:
-            hook = ".harness/kit/githooks/pre-push"
+            hook = ".harness/kit/githooks/run/pre-push"
             (self.repo / hook).chmod(0o644)
             self.expect(msg("smoke_apply_again"), self.apply())
             self.check(msg("smoke_exec_restored"), os.access(self.repo / hook, os.X_OK) and self.clean())
         self.trusted_copy()
         self.moved_paths()
+        self.hook_modes()
         hook = ".harness/hooks/python.cmd"
         run(["git", "config", "core.fileMode", "false"], self.repo)
         run(["git", "update-index", "--chmod=-x", "--", hook], self.repo)
@@ -1031,11 +1067,11 @@ class Smoke:
         self.expect(msg("smoke_jira_linked"), link, env={**branch, "PR_BODY": "Closes PROJ-12"})
         run(["git", "checkout", "-q", "-b", "feat/PROJ-7-cart"], self.repo)
         self.write(".git/smoke-message", "feat: вход в корзину\n")
-        run(["bash", ".harness/kit/githooks/commit-msg", ".git/smoke-message"], self.repo)
+        run(["bash", ".harness/kit/githooks/run/commit-msg", ".git/smoke-message"], self.repo)
         self.check(msg("smoke_jira_trailer"),
                    "Issue: https://example.atlassian.net/browse/PROJ-7" in self.read(".git/smoke-message"))
         self.write(".git/smoke-message", "Merge branch 'develop' into feat/PROJ-7-cart")
-        run(["bash", ".harness/kit/githooks/commit-msg", ".git/smoke-message"], self.repo)
+        run(["bash", ".harness/kit/githooks/run/commit-msg", ".git/smoke-message"], self.repo)
         merged = self.read(".git/smoke-message").splitlines()
         self.check(msg("smoke_trailer_apart"), len(merged) > 2 and merged[1] == "" and merged[2].startswith("Issue: "))
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)

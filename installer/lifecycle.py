@@ -15,7 +15,7 @@ from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
 from .verify import status
-from .resources import ANSWERS, LOADER, LOCK, PROJECT, Refusal, git, hidden, kit_path, kit_root, kit_tree, load_json, msg, read_lock, repository, say, sha256, slug
+from .resources import ANSWERS, GITHOOKS_TASK, LOADER, LOCK, PROJECT, Refusal, git, hidden, kit_path, kit_root, kit_tree, load_json, msg, read_lock, repository, say, sha256, slug
 
 UPGRADE_CHANGE = ".harness/scripts/pipeline/kit-upgrade.py"
 UPGRADE_KEY = "harness-update"
@@ -110,7 +110,7 @@ def upgraded(args: argparse.Namespace, root: Path, installed: dict, archive: Pat
         git(work, "add", "-f", "--", *forced)
     if git(work, "diff", "--cached", "--name-only"):
         run("ah.py verify", new + ["verify", "--target", str(work), "--no-gates"], work, show=True)
-        git(work, "commit", "-q", "-m", title)
+        git(work, "-c", f"core.hooksPath={GITHOOKS_TASK}", "commit", "-q", "-m", title)
     if git(work, "rev-parse", "HEAD") != git(work, "rev-parse", f"origin/{branch}", check=False):
         git(work, "push", "-q", "-u", "origin", branch)
     files = git(work, "diff", "--name-only", f"origin/{base}...HEAD").splitlines()

@@ -12,6 +12,7 @@ import sys
 
 from ci_common import forge, get, git_auth, install_kit, linked, msg, record_files, release_flow, tracker
 from authorship import agent_commit, session_agent
+from kit_paths import GITHOOKS_TASK
 from manifest import extensions
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, digest, locked, write_json
@@ -276,7 +277,6 @@ class Workspace:
         if not self.attached(path, branch, expected) or git(path, "rev-parse", "HEAD") != expected or dirty(path):
             raise Blocked(msg("workspace_record_invalid", branch))
         self.placed(path)
-        self.hooks()
         self.settings(path)
         data["phase"] = "active"
         self.save(data)
@@ -291,10 +291,6 @@ class Workspace:
         except OSError as error:
             shutil.copyfile(source, target)
             print(msg("workspace_settings_copied", target, error), file=sys.stderr)
-
-    def hooks(self) -> None:
-        if hooked() and not git(self.root, "config", "--get", "core.hooksPath", optional=True):
-            git(self.root, "config", "core.hooksPath", ".githooks")
 
     def records(self) -> list[dict]:
         rows = []
@@ -567,6 +563,9 @@ class Workspace:
         installed = install_kit(str(path))
         if installed is not None and installed.returncode:
             raise Blocked(msg("workspace_install_failed", path, (installed.stderr or installed.stdout).strip()))
+        if hooked() and git(path, "config", "--worktree", "--get", "core.hooksPath", optional=True) != GITHOOKS_TASK:
+            git(path, "config", "extensions.worktreeConfig", "true")
+            git(path, "config", "--worktree", "core.hooksPath", GITHOOKS_TASK)
 
     def absorbed(self, base_sha: str, head: str) -> bool:
         merged = git(self.root, "merge-tree", "--write-tree", base_sha, head, optional=True)

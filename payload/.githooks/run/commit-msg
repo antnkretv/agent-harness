@@ -5,7 +5,7 @@ msg_file="$1"
 
 root="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
 
-# shellcheck source=../.harness/scripts/ci-common.sh
+# shellcheck source=../../.harness/scripts/ci-common.sh
 . "$root/.harness/kit/scripts/ci-common.sh"
 
 harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --message "$msg_file" || exit 1

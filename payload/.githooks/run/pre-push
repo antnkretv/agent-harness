@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
-# shellcheck source=../.harness/scripts/ci-common.sh
+# shellcheck source=../../.harness/scripts/ci-common.sh
 . "$root/.harness/kit/scripts/ci-common.sh"
 
 base="$(harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --push --print-base | tr -d '\r')"

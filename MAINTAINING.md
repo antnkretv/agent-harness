@@ -473,8 +473,19 @@ SHA-256 сжатого gzip также зависит от реализации 
   же `url` или `command` и `args` подняло бы сервер дважды, как `Mobbin` и `mobbin` рядом. Поэтому
   при совпадении `apply` отказывает до записи и перечисляет таблицы. Автоудаления нет: таблица
   проекта может нести свои поля, и снимает ее человек.
-- Снятый модуль `githooks` снимает и `core.hooksPath=.githooks`: иначе пустой каталог молча
+- Снятый модуль `githooks` снимает и `core.hooksPath` основного клона: иначе пустой каталог молча
   выключил бы и чужие хуки.
+- **Хуки вне конвейера:** основной клон получает только `post-checkout` и `post-merge` на `/bin/sh`: они
+  молчат и всегда завершаются успехом. Проверочные хуки (`commit-msg`, `pre-push`, `reference-transaction`)
+  лежат в `githooks/task/` и стоят только в копиях задач: `task_workspace.placed` включает
+  `extensions.worktreeConfig` и ставит копии `core.hooksPath` = `.harness/kit/githooks/task`. Причина -
+  отказ git у разработчика: `#!/usr/bin/env bash` из IDE на Windows находил по PATH запускатель WSL
+  `System32\bash.exe` без дистрибутива, хук не стартовал, и `reference-transaction` отменял checkout и
+  pull. `/bin/sh` Git for Windows сопоставляет своей оболочке. Обертка в `githooks/task/` запускает
+  реализацию из `githooks/run/` через `/bin/bash` по абсолютному пути, а bash из PATH берет последним.
+  `install` и `verify` читают путь основного клона ключом `--local`: у копии задачи свой путь. Коммит
+  `ah upgrade` в основном клоне идет с `-c core.hooksPath=.harness/kit/githooks/task`, чтобы ветка
+  обновления получила `Task-Branch`.
 - **CI:** `core.hooksPath` ставит и `ah install`, а не только `apply`. `apply` идет у
   владельца, а клон CI и облачной сессии получает слой командой `install`, и `verify` в нем
   отказывал бы на хуках.
@@ -598,7 +609,7 @@ SHA-256 сжатого gzip также зависит от реализации 
   worktree на машине разработчика, где шаг вроде установки демона контейнеров через sudo не к месту.
   Флаг ставит вызывающий, который знает свою среду, поэтому признак облачной машины не нужен.
 
-### `payload/.githooks/commit-msg`
+### `payload/.githooks/run/commit-msg`
 
 - Трейлеры считает один вызов python, потому что импорт адаптера площадки дороже ответов.
 - Ключ задачи из имени ветки разбирает `tracker.branch_issue` по конвенции `git.branchConvention`:
@@ -610,7 +621,7 @@ SHA-256 сжатого gzip также зависит от реализации 
   заголовок - git читает его частью заголовка, и `git log --oneline` склеивает их. Первым бывает `Task-Branch` в
   сессии агента, а без него - `Issue`, `Agent` или `PR`.
 
-### `payload/.githooks/pre-push`
+### `payload/.githooks/run/pre-push`
 
 - Регистрацию рабочей копии, refs и SHA проверяет существующий `task-worktree.py check --push`;
   stdin Git передается ему без изменений, включая служебные SDD refs.

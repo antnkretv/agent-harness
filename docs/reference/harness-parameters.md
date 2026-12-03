@@ -452,19 +452,21 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 ### `githooks`
 
-Git-хуки harness. С включенным модулем `apply` ставит `core.hooksPath` = `.githooks`, с выключенным -
-снимает его; на старте сессии то же по `lock.json` делает `ensure-repo-deps.sh`. Формат
-коммитов ветки проверяет и гейт `commit-format` в Check.
+Git-хуки harness. С включенным модулем `apply` ставит основному клону `core.hooksPath` =
+`.harness/kit/githooks`, с выключенным - снимает его; на старте сессии то же по `lock.json` делает
+`ensure-repo-deps.sh`. Формат коммитов ветки проверяет и гейт `commit-format` в Check.
 
-Хуки синхронизации ставит сам модуль, при любом выборе расширений: `.harness/kit/githooks/post-checkout` ставит
-версию комплекта из lock после переключения ветки, `.harness/kit/githooks/post-merge` - после мержа и очищает
-завершенные рабочие копии. Отдельного пункта у них нет: без модуля `core.hooksPath` снят, и git их
-не вызвал бы.
+Вне конвейера хуки ничего не проверяют и не блокируют: основной клон получает только хуки синхронизации.
+Их ставит сам модуль при любом выборе расширений: `post-checkout` ставит версию комплекта из lock после
+переключения ветки, `post-merge` - после мержа и очищает завершенные рабочие копии. Оба запускаются через
+`/bin/sh`, ничего не печатают и не завершаются ошибкой. Хуки расширений ниже стоят только в рабочих копиях
+задач: выделение `task-worktree.py start` ставит копии `core.hooksPath` =
+`.harness/kit/githooks/task` (`extensions.worktreeConfig`).
 
-| Расширение | Что ставит |
+| Расширение | Что ставит в копию задачи |
 | --- | --- |
-| `githooks/commit-msg` | `.harness/kit/githooks/commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, кроме веток установки и обновления комплекта, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
-| `githooks/pre-push` | `.harness/kit/githooks/pre-push`: у сессии агента refs и SHA, в ветке конвенции, кроме веток установки и обновления комплекта, еще регистрация рабочей копии, у всех `git diff --check`; `.harness/kit/githooks/reference-transaction`: refs автора |
+| `githooks/commit-msg` | `commit-msg`: выделенная копия у сессии агента в ветке конвенции `git.branchConvention`, кроме веток установки и обновления комплекта, формат сообщения через `commit-format.sh` и трейлеры `Issue`, `PR`, `Agent`, `Task-Branch` |
+| `githooks/pre-push` | `pre-push`: у сессии агента refs и SHA, в ветке конвенции, кроме веток установки и обновления комплекта, еще регистрация рабочей копии, у всех `git diff --check`; `reference-transaction`: refs автора |
 
 ### `sdd`
 

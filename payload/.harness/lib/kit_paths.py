@@ -5,6 +5,7 @@ KIT_PLACES = ((".harness/", ""), (".agents/skills/", "skills/"), (".specify/", "
               (".githooks/", "githooks/"))
 LINK_DEPTH = {".agents/skills/": 1, ".specify/memory/": 1, ".specify/": 1, ".vale/styles/": 2}
 GITHOOKS = KIT_LINK + "/githooks"
+GITHOOKS_TASK = GITHOOKS + "/task"
 
 
 def kit_place(path: str) -> str:
