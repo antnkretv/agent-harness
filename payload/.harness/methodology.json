@@ -991,16 +991,6 @@
         "CURSOR_AGENT=cursor",
         "CODEX_SANDBOX=codex",
         "CODEX_SANDBOX_NETWORK_DISABLED=codex"
-      ],
-      "commitEmails": [
-        "noreply@anthropic.com",
-        "cursoragent@cursor.com"
-      ],
-      "commitTrailers": [
-        "Agent:",
-        "Claude-Session:",
-        "Co-authored-by: Claude",
-        "Co-authored-by: Cursor"
       ]
     },
     "permissions": {

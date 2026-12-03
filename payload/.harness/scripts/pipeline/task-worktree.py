@@ -33,7 +33,6 @@ def main() -> int:
     manifest.set_root(str(root))
     from ci_common import BASE_BRANCH, msg
     from pipeline_state import Blocked
-    from authorship import session_agent
     from task_workspace import Workspace, canonical, check_ci, check_local, git, zero
 
     try:
@@ -56,12 +55,11 @@ def main() -> int:
                 print(data["base"])
             current = git(root, "branch", "--show-current") if lines else ""
             held = data or os.environ.get("HARNESS_TASK_DETACHED")
-            if lines and (held and (canonical(current) or os.environ.get("HARNESS_TASK_BRANCH")) or session_agent()):
+            if lines and held and (canonical(current) or os.environ.get("HARNESS_TASK_BRANCH")):
                 target, sha = current, git(root, "rev-parse", "HEAD")
                 for local, local_sha, remote, remote_sha in lines:
                     if remote != "refs/heads/" + target or local_sha != sha:
-                        raise Blocked(msg("workspace_branch_invalid", remote) if data
-                                      else msg("workspace_push_foreign", target, remote))
+                        raise Blocked(msg("workspace_branch_invalid", remote))
         elif args.command == "ci":
             check_ci(root, args.base or BASE_BRANCH, os.environ.get("PR_BRANCH") or git(root, "branch", "--show-current"))
         elif args.command == "await-merge":

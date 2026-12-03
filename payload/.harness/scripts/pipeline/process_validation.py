@@ -544,16 +544,13 @@ def check_findings(problems: list[str]) -> None:
 def check_authorship(problems: list[str]) -> None:
     doc = get("policies.authorship.doc", "", file=METHODOLOGY)
     signatures = get_list("policies.authorship.signatures", [], file=METHODOLOGY)
-    emails = get_list("policies.authorship.commitEmails", [], file=METHODOLOGY)
-    trailers = get_list("policies.authorship.commitTrailers", [], file=METHODOLOGY)
     env = get_list("policies.authorship.agentEnv", [], file=METHODOLOGY)
-    if not doc and not signatures and not emails and not trailers and not env:
+    if not doc and not signatures and not env:
         return
 
     check_target(doc, msg("pipeline_where_authorship"), problems)
-    for name, values in (("signatures", signatures), ("commitEmails", emails), ("commitTrailers", trailers)):
-        if not values or not all(isinstance(v, str) and v.strip() for v in values):
-            problems.append(msg("pipeline_authorship_list_empty", name))
+    if not signatures or not all(isinstance(v, str) and v.strip() for v in signatures):
+        problems.append(msg("pipeline_authorship_list_empty", "signatures"))
     for pair in env:
         if not isinstance(pair, str) or not re.fullmatch(r"[A-Z_][A-Z0-9_]*=[a-z0-9-]+", pair):
             problems.append(msg("pipeline_authorship_env_form", repr(pair)))

@@ -583,7 +583,7 @@
         "replacement": "формат коммитов PR и гейты дерева проверяет Check: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py; привязку Task-Branch без хука commit-msg Check не проверяет"
       },
       "extensions": {
-        "commit-msg": {"title": "commit-msg", "about": "проверяет формат сообщения и выделенную копию агента в ветках конвенции, дописывает трейлеры Issue, PR, Agent, Task-Branch"},
+        "commit-msg": {"title": "commit-msg", "about": "проверяет формат сообщения и ветку копии задачи у агента в конвейере, дописывает трейлеры Issue, PR, Agent, Task-Branch"},
         "pre-push": {"title": "pre-push", "about": "проверяет git diff --check, отправляемые refs сессии агента и ее копию в конвейере; добавляет хук reference-transaction"}
       }
     },
