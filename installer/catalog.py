@@ -215,9 +215,6 @@ def load_kit(folder: Path) -> dict:
     return kit
 
 
-SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
-
-
 @functools.cache
 def manifest_schema() -> dict:
     return manifest_defaults().manifest_schema(load_catalog())

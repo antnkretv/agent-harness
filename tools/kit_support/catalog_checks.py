@@ -4,12 +4,11 @@ import functools
 import json
 import re
 
-from installer.catalog import FILE_FIELDS, SETTING_SHAPES, enabled, setting_schema, shape_problems
+from installer.catalog import FILE_FIELDS, enabled, manifest_defaults, setting_schema, shape_problems
 from installer.resources import SOURCES
 
 from .context import KIT, msg
 
-CHOICE_SHAPES = ("choice", "choices")
 NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS, REASON_WORDS, REPLACEMENT_WORDS = 5, 8, 12, 14, 30
 STANDARD_ROWS = {
     "`modules.<м>.title`": NAME_WORDS, "`modules.<м>.question`": QUESTION_WORDS, "`off.reason`": REASON_WORDS,
@@ -85,10 +84,10 @@ def catalog_problems(modules: dict) -> list[str]:
             place = f"{where}.{key}"
             problems += unknown_fields(place, setting, schema_fields("setting"))
             problems += text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
-            if setting.get("shape") not in SETTING_SHAPES or setting.get("kind") not in ("decision", "fact"):
+            if setting.get("shape") not in manifest_defaults().SETTING_SHAPES or setting.get("kind") not in ("decision", "fact"):
                 problems.append(msg("kit_catalog_setting", place))
             values = setting.get("values")
-            if (setting.get("shape") in CHOICE_SHAPES) != isinstance(values, list) or values == [] \
+            if (setting.get("shape") in manifest_defaults().CHOICE_SHAPES) != isinstance(values, list) or values == [] \
                     or isinstance(values, list) and not all(isinstance(value, str) for value in values):
                 problems.append(msg("kit_catalog_values", place))
             if not set(setting.get("sources", ["literal"])) <= set(SOURCES):
