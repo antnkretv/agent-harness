@@ -1928,9 +1928,7 @@ prose
   ничего не блокируют. Так идут и установка и обновление скиллами `harness-init` и `harness-sync`: основной
   клон, ветка от `git switch -c` без записи копии задачи. Стадия конвейера без копии (`HARNESS_TASK_DETACHED`)
   пушит только текущую ветку на ее HEAD.
-- **Check:** что отклоняет гейт данных PR `task-worktree.py ci` - [авторская рабочая копия](payload/.harness/README.md#авторская-рабочая-копия).
-  Реестра задач в клоне CI нет: ветку конвейера `check_ci` узнает по коммиту с `Task-Branch` этой ветки.
-  Гейт идет при lock комплекта в базе и включенном `githooks`, ветки `release/` пропускает.
+- **Check:** что и когда отклоняет гейт данных PR `task-worktree.py ci` - [авторская рабочая копия](payload/.harness/README.md#авторская-рабочая-копия).
 
 ### `payload/.harness/scripts/release/forge-setup.py`
 
