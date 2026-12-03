@@ -87,20 +87,22 @@ def entries_moved(root: Path) -> list[str]:
     return moved
 
 
-OLD_PLACE = re.compile(r"(?<![\w/.-])\.(?:harness|githooks)/[\w./-]*")
+OLD_PLACE = re.compile(r"(?<![\w.-])\.(?:harness/[\w./-]*|githooks(?![\w.-])/?[\w./-]*)")
 
 
 def kit_moves(root: Path, kit: dict):
     files = kit.get("files", {})
     moved = {path for path, meta in files.items()
              if place_of(meta.get("role", "managed"), meta.get("place", "")) == "lock" and visible_path(path) != path}
-    staying = [path for path in files if path not in moved] + list(index_modes(root))
+    staying = [path for path, meta in files.items() if path not in moved and "at" not in meta] + list(index_modes(root))
     folders = {folder + "/" for path in moved for folder in prefixes(path)[path.startswith(".harness/"):-1]}
     folders = {folder for folder in folders if not any(path.startswith(folder) for path in staying)}
 
     def target(found: str) -> str | None:
         path = found.rstrip(".")
-        return kit_path(path) + found[len(path):] if path in moved or path in folders else None
+        if path in moved or path in folders:
+            return kit_path(path) + found[len(path):]
+        return kit_path(path + "/").rstrip("/") + found[len(path):] if path + "/" in folders else None
 
     return target
 

@@ -35,10 +35,9 @@ def stage(kit: dict, out: Path) -> Path:
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    docs = docs_url(kit)
+    docs, stable = docs_url(kit), docs_url(kit, True)
     for item in SHIPPED:
-        ship(item, folder, docs)
-    stable = docs_url(kit, True)
+        ship(item, folder, stable if item in TRACKED_TEXTS else docs)
     for guide_path in GUIDES:
         template, target = folder / GUIDE_TEMPLATES / guide_path, folder / guide_path
         template.parent.mkdir(parents=True, exist_ok=True)
@@ -48,7 +47,7 @@ def stage(kit: dict, out: Path) -> Path:
         target.write_text(guide, encoding="utf-8", newline="\n")
     for path in tree_files():
         meta = kit["files"].get(path.removeprefix("payload/"), {}) if path.startswith("payload/") else {}
-        ship(path, folder, stable if (meta and tracked_meta(meta)) or path in TRACKED_TEXTS else docs)
+        ship(path, folder, stable if meta and tracked_meta(meta) else docs)
     (folder / "kit.json").write_text(json_text(shipped_manifest(kit, folder)), encoding="utf-8", newline="\n")
     return folder
 
