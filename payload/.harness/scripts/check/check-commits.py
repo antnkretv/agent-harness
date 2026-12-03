@@ -29,7 +29,7 @@ def main() -> int:
     commits = [record.lstrip("\n").split("\0", 1) for record in log.split("\x1e") if record.strip()]
     developed = set(git("rev-list", f"{base}..{BASE_BRANCH}", *older).split()) \
         if base != BASE_BRANCH and git("rev-parse", "--verify", "--quiet", BASE_BRANCH) else set()
-    failed = []
+    failed, unchecked = [], []
     shell = bash()
     with tempfile.TemporaryDirectory() as folder:
         message = os.path.join(folder, "COMMIT_EDITMSG")
@@ -38,13 +38,18 @@ def main() -> int:
                 handle.write(text)
             stored = ["--stored", *(["--history"] if commit in developed else [])]
             done = subprocess.run([shell, CHECK, message, *stored], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
-            if done.returncode:
+            if done.returncode == UNCHECKED:
+                unchecked.append(commit)
+                print((done.stdout + done.stderr).rstrip(), file=sys.stderr)
+            elif done.returncode:
                 failed.append(commit)
                 print(msg("commits_bad", commit[:12], text.splitlines()[0] if text.strip() else msg("value_empty")))
                 print((done.stdout + done.stderr).rstrip())
     if failed:
         print(msg("commits_failed", len(failed), len(commits)))
         return 1
+    if unchecked:
+        return UNCHECKED
     print(msg("commits_clean", len(commits), base))
     return 0
 

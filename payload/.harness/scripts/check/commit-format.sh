@@ -23,7 +23,7 @@ case "$fault" in
       die @commit_header_long "${fault#long }"
     fi ;;
   ok) ;;
-  *) die @commit_header_unchecked "$fault" ;;
+  *) warn @commit_header_unchecked "$fault"; exit 3 ;;
 esac
 
 language="$(harness_python "$root/.harness/kit/lib/commit_text.py" language "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')" || language=""
@@ -35,13 +35,13 @@ case "$language" in
     else
       die @commit_language
     fi ;;
-  *) die @commit_language_unchecked "$language" ;;
+  *) warn @commit_language_unchecked "$language"; exit 3 ;;
 esac
 
 counted="$(harness_python "$root/.harness/kit/lib/commit_text.py" words "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')" || counted=""
 case "$counted" in
   [0-9]*" "[0-9]*) ;;
-  *) die @commit_body_uncounted "$counted" ;;
+  *) warn @commit_body_uncounted "$counted"; exit 3 ;;
 esac
 body_words="${counted%% *}"
 body_cap="${counted##* }"

@@ -150,7 +150,7 @@ def main() -> int:
     evidence, absent, unclear, aggregate = evidence_map(
         suffix_index(tracked()), suffix_index(dropped)
     )
-    if not evidence:
+    if not evidence and not aggregate:
         with open(os.path.join(ROOT, REGISTRY), encoding="utf-8") as handle:
             lines = handle.read().splitlines()
         if sum(line.startswith("|") for line in lines) <= 2 or any(ROW.match(line) for line in lines):
