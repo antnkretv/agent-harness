@@ -332,6 +332,13 @@ class Smoke:
             self.expect(msg("smoke_entries_unset"), self.harness("verify", "--no-gates"), 1,
                         reason=kit_msg("verify_entries_unset", bare["apps"][0]["id"], "test"))
             self.write(PROJECT, saved)
+        saved = self.read(PROJECT)
+        project = json.loads(saved)
+        project["agents"] = {key: meta["default"] for key, meta in catalog()["agents"].items()}
+        self.write_json(PROJECT, project)
+        self.expect(msg("smoke_manifest_default"), self.harness("verify", "--no-gates"), 1,
+                    reason=kit_msg("verify_manifest_default", PROJECT, "agents"))
+        self.write(PROJECT, saved)
         return self.expect(msg("smoke_verify"), self.harness("verify"))
 
     def isolated(self, kit: dict) -> None:
