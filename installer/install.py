@@ -94,7 +94,8 @@ def kit_moves(root: Path, kit: dict):
     files = kit.get("files", {})
     moved = {path for path, meta in files.items()
              if place_of(meta.get("role", "managed"), meta.get("place", "")) == "lock" and visible_path(path) != path}
-    staying = [path for path, meta in files.items() if path not in moved and "at" not in meta] + list(index_modes(root))
+    staying = [path for path, meta in files.items() if path not in moved and "at" not in meta] \
+        + [path for path in index_modes(root) if path not in moved]
     folders = {folder + "/" for path in moved for folder in prefixes(path)[path.startswith(".harness/"):-1]}
     folders = {folder for folder in folders if not any(path.startswith(folder) for path in staying)}
 
@@ -114,7 +115,10 @@ def kit_moved(root: Path, kit: dict) -> list[str]:
         place = root / path
         if not place.is_file() or place.is_symlink():
             continue
-        text = place.read_bytes().decode("utf-8")
+        try:
+            text = place.read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            continue
         fresh = OLD_PLACE.sub(lambda match: target(match.group(0)) or match.group(0), text)
         if fresh != text:
             place.write_bytes(fresh.encode("utf-8"))
@@ -125,7 +129,8 @@ def kit_moved(root: Path, kit: dict) -> list[str]:
 def kit_mentioned(root: Path, kit: dict) -> list[str]:
     target = kit_moves(root, kit)
     left = []
-    for path in index_modes(root):
+    found = git(root, "grep", "-lzIE", r"\.(harness|githooks)", check=False)
+    for path in filter(None, found.split("\0")):
         place = root / path
         if path == LOCK or not place.is_file() or place.is_symlink() or place.stat().st_size > 1 << 20:
             continue
@@ -169,7 +174,6 @@ def apply(args: argparse.Namespace) -> int:
     kit_dir = kit_root()
     kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
     catalog = load_catalog()
-    relocated = [] if args.dry_run else kit_moved(root, kit)
     project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     problems = validate(project, root, catalog)
     if problems:
@@ -190,6 +194,9 @@ def apply(args: argparse.Namespace) -> int:
         tree = packed
     elif not tree:
         say("apply_unpinned", LOCK)
+    relocated = [] if args.dry_run else kit_moved(root, kit)
+    if relocated:
+        project, answers = load_json(root / PROJECT, msg("no_project", root / PROJECT)), followed(root, catalog)
     if installed.get("version") == kit.get("version") and installed.get("tree") and tree and installed["tree"] != tree:
         say("apply_same_version", kit["version"], installed["tree"][:12], tree[:12])
     planned = list(plan(kit_dir, kit, catalog, project, root, lock))

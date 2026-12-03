@@ -630,7 +630,7 @@ class Smoke:
         head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
         project = self.read_json(PROJECT)
         docs = project.setdefault("docs", {})
-        docs["machineTextPrefixes"] = [*docs.get("machineTextPrefixes", []), ".harness/prompts/", ".harness/scripts/own/"]
+        docs["machineTextPrefixes"] = [*docs.get("machineTextPrefixes", []), ".harness/prompts/", ".harness/scripts/"]
         self.write_json(PROJECT, project)
         self.write(".harness/scripts/own/check.py", "print('own')\n")
         self.write("tools/own.sh", "python3 .harness/scripts/check/vale-lint.py\n")
@@ -638,7 +638,7 @@ class Smoke:
         done = run(self.apply(), self.repo)
         prefixes = self.read_json(PROJECT)["docs"]["machineTextPrefixes"]
         self.check(msg("smoke_kit_moved"), done.returncode == 0 and ".harness/kit/prompts/" in prefixes
-                   and ".harness/prompts/" not in prefixes and ".harness/scripts/own/" in prefixes
+                   and ".harness/prompts/" not in prefixes and ".harness/scripts/" in prefixes
                    and "tools/own.sh" in done.stdout)
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()

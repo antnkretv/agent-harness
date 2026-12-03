@@ -101,7 +101,7 @@ def claimed(lock: Path) -> int:
     raise Refusal(msg("install_exclude_busy", lock))
 
 
-def exclude(root: Path, paths: list[str], tracked: frozenset[str] = frozenset()) -> None:
+def exclude(root: Path, paths: list[str]) -> None:
     target = git_file(root, EXCLUDE)
     key = git(root, "rev-parse", "--absolute-git-dir")
     common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
@@ -113,7 +113,7 @@ def exclude(root: Path, paths: list[str], tracked: frozenset[str] = frozenset())
         with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
             text = target.read_text(encoding="utf-8") if target.is_file() else ""
             own, sections = exclude_sections(text)
-            sections = {name: [line for line in lines if line.removeprefix("/") not in tracked] for name, lines in sections.items()
+            sections = {name: lines for name, lines in sections.items()
                         if name != key and listed(name, common, live)}
             sections[key] = ["/" + path for path in sorted(paths)]
             lines = own + [line for name, found in sections.items() for line in (SECTION[0] + name, *found, SECTION[1] + name)]
@@ -259,7 +259,7 @@ def place_files(root: Path, every: list, kit: dict) -> Installer:
             links += [item.path for item in items if item.path.startswith(link + "/")]
         else:
             links.append(link)
-    exclude(root, links, frozenset(tracked))
+    exclude(root, links)
     loader().linked(root / KIT_LINK, build)
     for link in links:
         target = root / kit_path(link)
