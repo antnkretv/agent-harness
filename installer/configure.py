@@ -110,6 +110,10 @@ def configured(s: Session) -> dict:
     checked = s.ask(yesno("modules.ci-check", s.catalog["modules"]["ci-check"]["question"], ON)) == ON
     tracker_of(s, forge, origin)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
+    for key in ("developer", "reviewer"):
+        meta, holder = s.catalog["modules"]["agents"]["settings"][key], "modules.agents.settings"
+        titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
+        s.ask(Question(f"{holder}.{key}", "single", meta["question"], titles, agents[0], setting_parser(holder, key, meta)))
     if checked:
         review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
     else:
@@ -497,8 +501,7 @@ def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entrie
         for key, meta in specs.items():
             if unmet(meta, paths):
                 continue
-            first = chosen[0] if chosen and meta.get("values") == list(spec.get("extensions", {})) else MISSING
-            found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", first),
+            found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
                             decision=meta["kind"] == "decision")
             if found is not MISSING and not (found == "" and meta["kind"] == "fact" and "default" not in meta):
                 values[key] = found
