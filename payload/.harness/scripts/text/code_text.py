@@ -134,8 +134,19 @@ def js_surface(files: dict[str, str]) -> list[Violation]:
 
 
 PY_PRINTERS = {"print", "exit", "error", "fail", "die", "warn", "warning", "say", "log", "write"}
-PY_DECLARATION_KWARGS = {"help", "description", "epilog", "metavar", "prog", "usage"}
+PY_DECLARATION_KWARGS = {"metavar", "prog", "usage"}
 PY_REGEX = {"compile", "search", "match", "fullmatch", "sub", "subn", "findall", "finditer", "split"}
+PY_HELP_KWARGS = {"help", "description", "epilog", "title"}
+PY_PARSERS = {"ArgumentParser", "add_argument", "add_parser", "add_subparsers", "add_argument_group",
+              "add_mutually_exclusive_group"}
+
+
+def help_literals(path: str, text: str, tree: ast.AST) -> list[Violation]:
+    return [Violation(path, kw.value.lineno, msg("textreg_rule_cli_help", kw.arg),
+                      (ast.get_source_segment(text, kw.value) or "").split("\n")[0][:80])
+            for node in ast.walk(tree) if isinstance(node, ast.Call)
+            and getattr(node.func, "id", getattr(node.func, "attr", "")) in PY_PARSERS for kw in node.keywords
+            if kw.arg in PY_HELP_KWARGS and isinstance(kw.value, (ast.Constant, ast.JoinedStr)) and words(py_literal(kw.value))]
 
 
 def py_literal(node: ast.AST) -> str:
@@ -164,6 +175,8 @@ def python_exempt(tree: ast.AST) -> set[int]:
         inner: list[ast.AST] = []
         if isinstance(node, ast.keyword) and node.arg in PY_DECLARATION_KWARGS:
             inner = [node.value]
+        elif isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in PY_PARSERS:
+            inner = [kw.value for kw in node.keywords if kw.arg in PY_HELP_KWARGS]
         elif isinstance(node, ast.Call) and getattr(node.func, "attr", "") in PY_REGEX \
                 and getattr(getattr(node.func, "value", None), "id", "") == "re":
             inner = node.args[:1]
@@ -187,7 +200,7 @@ def python_file(path: str, text: str) -> list[Violation]:
                 isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) in PY_PRINTERS
                 for n in ast.walk(node)):
             printers.add(node.name)
-    found = []
+    found = help_literals(path, text, tree)
 
     def check(node: ast.AST, rule: str):
         text_part = py_literal(node)
@@ -198,11 +211,8 @@ def python_file(path: str, text: str) -> list[Violation]:
         if isinstance(node, ast.Call):
             name = getattr(node.func, "id", getattr(node.func, "attr", ""))
             if name in printers and name != "msg":
-                for arg in node.args:
-                    check(arg, msg("textreg_rule_literal", name))
-                for kw in node.keywords:
-                    if kw.arg not in PY_DECLARATION_KWARGS:
-                        check(kw.value, msg("textreg_rule_literal", name))
+                for value in [*node.args, *(kw.value for kw in node.keywords if kw.arg not in PY_DECLARATION_KWARGS)]:
+                    check(value, msg("textreg_rule_literal", name))
         elif isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
             for arg in node.exc.args:
                 check(arg, msg("textreg_rule_raise"))

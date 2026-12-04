@@ -5,7 +5,7 @@
 
 Сессия заканчивается на первом ответе без вызова инструмента: фоновые команды и агенты гибнут вместе
 с ней, а невыложенная правка пропадает вместе с раннером. Команды и агентов, в том числе агента
-упрощения (issue-dev, стадия simplify), запускай только на переднем плане и получай их результат в
+упрощения (ah-issue-dev, стадия simplify), запускай только на переднем плане и получай их результат в
 том же вызове. Ответ ожиданием не заканчивай.
 
 Вызов вне набора прав получает отказ. Bash пропускает команды, начатые с ${BashPrefixes}, и только
@@ -15,14 +15,14 @@
 временный пиши Write в `TestResults/` и не удаляй. Запущенному агенту этот промпт не доходит, а набор
 прав у него тот же: передай ему этот абзац в задаче.
 
-Поставщик кода доступен через `./.harness/hooks/python.cmd .harness/lib/forge.py`, текст для него уходит файлом через
-`--body-file`. На PR, открытый тобой, поставь метку из `processes.review.managedLabel` в
-`.harness/methodology.json`.
+Поставщик кода доступен через `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`, текст для него уходит файлом через
+`--body-file`. На PR, открытый тобой, поставь метку из `review.labels.managed` в
+`.harness/kit/methodology.json`.
 
 Issue, PR, коммит, комментарий и итоговый ответ пиши по разделу "Задачи, изменения и ответы агента"
-в `docs/platform/standards/text.md` и подразделу о языке сразу за ним; требование к тексту шаблона
-печатает `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py show <шаблон>`. Комментарий, задачу и описание PR собирает
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render` (шаблоны называет `text_templates.py list`): маркер
+в `.agents/rules/text.md` и подразделу о языке сразу за ним; требование к тексту шаблона
+печатает `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py show <шаблон>`. Комментарий, задачу и описание PR собирает
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render` (шаблоны называет `text_templates.py list`): маркер
 данных и метку автора она допишет сама, собранный файл не правь. Тело задачи и описание PR начинаются с
-заготовки формы `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py form IssueText` или `form ChangeBody`: заполни ее слоты
+заготовки формы `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form IssueText` или `form ChangeBody`: заполни ее слоты
 и передай в `render`.

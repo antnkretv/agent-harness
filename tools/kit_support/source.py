@@ -6,10 +6,10 @@ import subprocess
 from pathlib import Path
 
 from installer.catalog import owner
-from installer.resources import CATALOG
+from installer.resources import CATALOG, INSTALLED_CATALOG
 
 from .catalog_checks import catalog_paths
-from .context import KIT, REFERENCE, TREES, catalog, msg
+from .context import KIT, TREES, catalog, msg
 
 
 def git(*args: str, data: bytes | None = None, accept: tuple[int, ...] = (0,)) -> bytes:
@@ -18,13 +18,6 @@ def git(*args: str, data: bytes | None = None, accept: tuple[int, ...] = (0,)) -
     if done.returncode not in accept:
         raise SystemExit(msg("kit_git_failed", " ".join(args), done.stderr.decode("utf-8", "replace").strip()))
     return done.stdout
-
-
-def commit() -> str:
-    """Коммит checkout без правок: по нему загрузчик проекта получит исходник и соберет тот же комплект."""
-    if git("status", "--porcelain", "--untracked-files=all").strip():
-        return ""
-    return git("rev-parse", "HEAD").decode("utf-8").strip()
 
 
 @functools.cache
@@ -46,7 +39,7 @@ def leak_rules(kit: dict, installed: bool) -> list[tuple[re.Pattern[str], tuple[
         if rule.get("modules"):
             # Справочник параметров - человеческая копия каталога: имена расширений законны и в нем.
             prefix = "" if installed else "payload/"
-            allow += [(".harness/state/" if installed else "") + CATALOG, prefix + REFERENCE]
+            allow += [INSTALLED_CATALOG if installed else CATALOG]
             allow += [prefix + path for path, meta in kit["files"].items() if owner(meta) in rule["modules"]]
         rules.append((re.compile(rule["pattern"]), tuple(allow)))
     return rules

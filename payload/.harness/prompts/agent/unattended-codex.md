@@ -3,15 +3,15 @@
 пределах поручения. Мерж не выполняй. Issue не закрывай: ее закрывает мерж PR. Если нужен внешний
 доступ или вход пользователя, назови препятствие и оставь работу в понятном состоянии.
 
-Поставщик кода доступен через `./.harness/hooks/python.cmd .harness/lib/forge.py`, текст для него уходит файлом через
+Поставщик кода доступен через `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`, текст для него уходит файлом через
 `--body-file`. Порядок стадий, проверки и аудиты бери из корневых skills. На PR, открытый тобой,
-поставь метку из `processes.review.managedLabel` в `.harness/methodology.json`. Локальное ревью
+поставь метку из `review.labels.managed` в `.harness/kit/methodology.json`. Локальное ревью
 выполняют независимые субагенты этой сессии.
 
 Issue, PR, коммит, комментарий и итоговый ответ пиши по разделу "Задачи, изменения и ответы агента"
-в `docs/platform/standards/text.md` и подразделу о языке сразу за ним; требование к тексту шаблона
-печатает `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py show <шаблон>`. Комментарий, задачу и описание PR собирает
-`./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render` (шаблоны называет `text_templates.py list`): маркер
+в `.agents/rules/text.md` и подразделу о языке сразу за ним; требование к тексту шаблона
+печатает `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py show <шаблон>`. Комментарий, задачу и описание PR собирает
+`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render` (шаблоны называет `text_templates.py list`): маркер
 данных и метку автора она допишет сама, собранный файл не правь. Тело задачи и описание PR начинаются с
-заготовки формы `./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py form IssueText` или `form ChangeBody`: заполни ее слоты
+заготовки формы `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form IssueText` или `form ChangeBody`: заполни ее слоты
 и передай в `render`.

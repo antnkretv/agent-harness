@@ -24,24 +24,30 @@ def steps(path: str):
         yield line_of(text, found.start(1)), found.group(1).strip("'\"")
 
 
-spellings: dict[str, dict[str, list[str]]] = {}
-total = 0
-for path in workflow_files():
-    total += 1
-    name = os.path.relpath(path, ROOT)
-    for number, step in steps(path):
-        spellings.setdefault(key(step), {}).setdefault(step, []).append(f"{name}:{number}")
+def main() -> int:
+    spellings: dict[str, dict[str, list[str]]] = {}
+    total = 0
+    for path in workflow_files():
+        total += 1
+        name = os.path.relpath(path, ROOT)
+        for number, step in steps(path):
+            spellings.setdefault(key(step), {}).setdefault(step, []).append(f"{name}:{number}")
 
-split = {k: v for k, v in spellings.items() if len(v) > 1}
-for variants in split.values():
-    print(msg("wfnames_split"))
-    for spelling, places in sorted(variants.items()):
-        print(f"    {spelling!r} - {', '.join(places)}")
+    split = {k: v for k, v in spellings.items() if len(v) > 1}
+    for variants in split.values():
+        print(msg("wfnames_split"))
+        for spelling, places in sorted(variants.items()):
+            print(f"    {spelling!r} - {', '.join(places)}")
 
-if split:
-    print()
-    print(msg("wfnames_count", len(split)))
-    print(msg("wfnames_doc"))
-    sys.exit(1)
+    if split:
+        print()
+        print(msg("wfnames_count", len(split)))
+        print(msg("wfnames_doc"))
+        return 1
 
-print(msg("wfnames_clean", total))
+    print(msg("wfnames_clean", total))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

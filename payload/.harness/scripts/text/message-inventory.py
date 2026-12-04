@@ -1,27 +1,4 @@
 #!/usr/bin/env python3
-"""Выгрузка сообщений всех реестров одной таблицей для инвентаризации.
-
-Строка таблицы - одно сообщение: реестр, ключ, объявленный уровень, места
-вызова, признаки и предложенная группа необходимости. Группы, уровни и смысл
-признаков задает раздел "Необходимость и уровень сообщения" стандарта текста
-(docs/platform/standards/text.md); порядок разбора - скилл log-inventory.
-
-Реестры:
-
-- `messages.env` и блоки `MSG_*` скриптов: уровень выводится из определения
-  хелпера вызова - завершение с ненулевым кодом, вывод в stderr или в stdout;
-- `LogMessages.cs`: уровень `[LoggerMessage]`, блок вызова ищется по скобкам;
-- `ErrorMessages.cs`: отказ операции, текст для человека;
-- словари интерфейса из `prose/vale.localeDictionaries` манифеста.
-
-Ожидаемый уровень предсказывается признаками статистических моделей выбора
-уровня: хелпер вызова, слова шаблона, обработчик ошибки и цикл вокруг вызова.
-Признак - кандидат на разбор, а не вердикт: таблица ничего не правит и не
-блокирует.
-
-    ./.harness/hooks/python.cmd .harness/scripts/text/message-inventory.py [--path <префикс>...] [--summary]
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -37,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import ROOT, msg, payload  # noqa: E402
 from code_text import FRONTEND_ROOTS, frontend_code, registry_entries  # noqa: E402
-from manifest import setting  # noqa: E402
+from manifest import rule_setting  # noqa: E402
 from shell_text import MSG_LINE  # noqa: E402
 from text_primitives import is_shell, line_of  # noqa: E402
 from text_scan import read, tracked, uses  # noqa: E402
@@ -48,7 +25,7 @@ LEVELS = ("verbose", "info", "warning", "error")
 
 CODE_REGISTRIES = ("LogMessages.cs", "ErrorMessages.cs")
 
-PART_HELPERS = ("msg_label", "msg_template", "msg_text", "msg", "row", "wait_for", "wait_labeled")
+PART_HELPERS = ("msg_label", "msg_template", "msg", "row", "wait_for", "wait_labeled")
 SHELL_FUNCTION = re.compile(r"^([ \t]*)(?:function[ \t]+)?([A-Za-z_][\w-]*)[ \t]*\(\)[ \t]*\{(.*)$")
 PY_LEVELS = {"die": "error", "fail": "error", "SystemExit": "error", "error": "error",
              "warn": "warning", "warning": "warning", "debug": "verbose",
@@ -401,7 +378,7 @@ def mark_duplicates(messages: list[Message]) -> None:
 def inventory(prefixes: list[str]) -> list[Message]:
     files = {path: read(path) for path in tracked() if not payload(path)}
     files = {path: text for path, text in files.items() if text}
-    dictionaries = set(setting("prose/vale", "localeDictionaries", []) or [])
+    dictionaries = set(rule_setting("prose", "localeDictionaries"))
 
     def registries(test) -> list[str]:
         return [path for path in files if test(path) and (not prefixes or path.startswith(tuple(prefixes)))]
@@ -429,7 +406,7 @@ def row(message: Message) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=msg("inventory_cli"))
     parser.add_argument("--path", action="append", default=[])
     parser.add_argument("--summary", action="store_true")
     args = parser.parse_args()
@@ -448,4 +425,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

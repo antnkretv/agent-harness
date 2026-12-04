@@ -3,22 +3,18 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
-import re
 import shutil
 import tarfile
 from pathlib import Path
 
-from .catalog import enabled, shipped_bytes, wanted
+from .catalog import SOURCE_KEYS, enabled, load_kit, shipped_bytes, shipped_entry, wanted
 from .configure import answers_from, configured, known_id
 from .documents import json_text
 from .questions import Pending, Session
-from .render import absent_entries, computed, fragment_folder, registry_pruner, render
+from .render import absent_entries, fragment_folder, registry_pruner
 from .resources import (
-    AGENT,
     CATALOG,
     CONFIG,
-    GUIDE_TEMPLATES,
-    GUIDES,
     KIT_DOCUMENTS,
     Refusal,
     kit_root,
@@ -29,30 +25,35 @@ from .resources import (
     runtime_files,
 )
 
-RETIRED = re.compile(r"modules\.[^.]+\.defaults")
+STACKS = "stacks"
 
 
-def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict]:
+def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict, list[str]]:
     data = load_json(source, msg("no_config", source))
+    known = list(catalog["stacks"])
     if isinstance(data.get("decisions"), dict):
-        data["decisions"] = {key: value for key, value in data["decisions"].items() if not RETIRED.fullmatch(key)}
-        for key in data["decisions"]:
+        given = dict(data["decisions"])
+        stacks = given.pop(STACKS, [])
+        if not isinstance(stacks, list) or set(stacks) - set(known):
+            raise Refusal(msg("configure_bad_answer", STACKS, msg("answer_not_option", stacks, ", ".join(known))))
+        for key in given:
             known_id(key, catalog)
-        given = data["decisions"]
     elif isinstance(data.get("modules"), dict):
         given = answers_from(data, catalog)
+        stacks = [stack for stack in known if any(isinstance(app, dict) and app.get("stack") == stack for app in data.get("apps", []))]
     else:
         raise Refusal(msg("pack_config_shape", source))
     session = Session(catalog, None, {key: {"value": value, "by": "owner"} for key, value in given.items()},
-                      given, defaults=True, decisions=True)
+                      given, inferring=True, settled=True)
     try:
         modules = configured(session)["modules"]
     except Pending as stop:
         raise Refusal(msg("pack_undecided", stop.question.id, stop.question.text)) from None
-    facts = sorted(set(data.get("decisions", {})) - session.seen)
+    facts = sorted(set(given) - session.seen) if isinstance(data.get("decisions"), dict) else []
     if facts:
         raise Refusal(msg("pack_not_decision", ", ".join(facts)))
-    return dict(sorted(session.decided.items())), modules
+    decided = {**session.decided, **({STACKS: [stack for stack in known if stack in stacks]} if stacks else {})}
+    return dict(sorted(decided.items())), modules, stacks
 
 
 def put(path: Path, data: bytes, executable: bool) -> None:
@@ -62,7 +63,7 @@ def put(path: Path, data: bytes, executable: bool) -> None:
 
 
 def archive(folder: Path) -> Path:
-    kit = load_json(folder / "kit.json", msg("no_kit", folder / "kit.json"))
+    kit = load_kit(folder)
     executables = {"ah.py"} | {"payload/" + path for path, meta in kit["files"].items() if meta.get("executable")}
     target = folder.with_name(folder.name + ".tar.gz")
     with target.open("wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as zipped, \
@@ -81,18 +82,13 @@ def archive(folder: Path) -> Path:
     return target
 
 
-def agent_guide(template: str, project: dict, kit: dict, archive_name: str, name: str = AGENT) -> str:
-    return render(template, project, {**computed(kit, project), "harness.archive": archive_name}, name)
-
-
 def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
-    kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
-    templates = kit_dir / GUIDE_TEMPLATES
-    if kit.get("packed") or not all((templates / name).is_file() for name in GUIDES):
+    kit = load_kit(kit_dir)
+    if kit.get("packed"):
         raise Refusal(msg("pack_full_kit", kit_dir))
     catalog = load_json(kit_dir / CATALOG, msg("no_catalog", kit_dir / CATALOG))
-    decisions, modules = config_decisions(source, catalog)
-    project = {"modules": modules}
+    decisions, modules, stacks = config_decisions(source, catalog)
+    project = {"modules": modules, "apps": [{"stack": stack} for stack in stacks]}
     paths = enabled(project)
     config = json.dumps({"decisions": decisions}, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     digest = sha256(config.encode("utf-8"))
@@ -106,9 +102,8 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     for path, meta in sorted(kit["files"].items()):
         if not wanted(meta, paths):
             continue
-        files[path] = dict(meta)
-        if not meta.get("compiled"):
-            put(folder / "payload" / path, prune(path, shipped_bytes(kit_dir, path, meta)), bool(meta.get("executable")))
+        files[path] = shipped_entry(meta)
+        put(folder / "payload" / path, prune(path, shipped_bytes(kit_dir, kit, path, meta)), bool(meta.get("executable")))
     extras = [*KIT_DOCUMENTS, *runtime_files(kit_dir)]
     extras += sorted(path.relative_to(kit_dir).as_posix() for path in (kit_dir / "skills").rglob("*") if path.is_file())
     for module_path in sorted(paths):
@@ -116,11 +111,8 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
         extras += sorted(path.relative_to(kit_dir).as_posix() for path in fragments.rglob("*") if path.is_file())
     for path in extras:
         put(folder / path, (kit_dir / path).read_bytes(), path == "ah.py")
-    for guide in GUIDES:
-        text = agent_guide((templates / guide).read_text(encoding="utf-8"), project, kit, name + ".tar.gz", guide)
-        put(folder / guide, text.encode("utf-8"), False)
     put(folder / CONFIG, config.encode("utf-8"), False)
-    shipped = {key: value for key, value in kit.items() if key not in ("files", "dependencies")}
+    shipped = {key: value for key, value in kit.items() if key not in ("files", "dependencies", *SOURCE_KEYS)}
     shipped["files"] = files
     shipped["dependencies"] = [item for item in kit.get("dependencies", []) if wanted(item, paths)]
     shipped["absent"] = {path: {key: meta[key] for key in ("module", "also") if key in meta}

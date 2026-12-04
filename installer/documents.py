@@ -31,15 +31,28 @@ def scalar_list(value) -> bool:
     return isinstance(value, list) and not any(isinstance(item, (dict, list)) for item in value)
 
 
+DROPPED = object()
+
+
 def overlay_json(kit, mine, shipped: dict | None = None, path: str = ""):
     if isinstance(kit, dict) and isinstance(mine, dict):
-        return {**{key: overlay_json(kit[key], value, shipped, f"{path}/{key}") if key in kit else value
-                   for key, value in mine.items()},
+        kept = {key: overlay_json(kit[key], value, shipped, f"{path}/{key}") if key in kit
+                else unshipped(value, shipped or {}, f"{path}/{key}") for key, value in mine.items()}
+        return {**{key: value for key, value in kept.items() if value is not DROPPED},
                 **{key: value for key, value in kit.items() if key not in mine}}
     if shipped is not None and scalar_list(kit) and scalar_list(mine):
         retired = shipped.get(path, [])
         return kit + [item for item in mine if item not in kit and item not in retired]
     return kit
+
+
+def unshipped(mine, shipped: dict, path: str):
+    if isinstance(mine, dict) and mine:
+        kept = {key: rest for key, value in mine.items() if (rest := unshipped(value, shipped, f"{path}/{key}")) is not DROPPED}
+        return kept or DROPPED
+    if path in shipped and scalar_list(mine):
+        return [item for item in mine if item not in shipped[path]] or DROPPED
+    return mine
 
 
 def kit_lists(data, path: str = "") -> dict[str, list]:
@@ -143,7 +156,7 @@ def compose(path: str, current: str, template: str, kit: str) -> str:
     return (found.title + "\n\n" if found.title else "") + first + "\n\n" + second + "\n"
 
 
-ENTRY_LINES = {"AGENTS.md": (".harness/AGENTS.md",), "CLAUDE.md": ("@.harness/AGENTS.md", "@.harness/CLAUDE.md")}
+ENTRY_LINES = {"AGENTS.md": (".harness/kit/AGENTS.md",), "CLAUDE.md": ("@.harness/kit/AGENTS.md", "@.harness/kit/CLAUDE.md")}
 
 
 def seed_parts(path: str, template: str) -> tuple[str, str, str]:

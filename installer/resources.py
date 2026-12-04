@@ -7,17 +7,17 @@ import json
 import os
 import re
 import runpy
-import shlex
 import subprocess
-import sys
 import tarfile
-from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
-LINE = re.compile(r"^MSG_([a-z][a-z0-9_]*)='([^']*)'", re.MULTILINE)
-ENTRY = re.compile(r"^MSG_([a-z][a-z0-9_]*)='[^']*'\n?", re.MULTILINE)
+_FORMAT = importlib.util.spec_from_file_location("harness_message_format", HERE / "payload" / ".harness" / "lib" / "message_format.py")
+_FORMATTER = importlib.util.module_from_spec(_FORMAT)
+_FORMAT.loader.exec_module(_FORMATTER)
+LINE, format_message = _FORMATTER.LINE, _FORMATTER.format_message
+ENTRY = re.compile(rf"^MSG_([a-z][a-z0-9_]*)='[^']*'(?:[ \t]+{_FORMATTER.MACHINE_MARK})?\n?", re.MULTILINE)
 
 try:
     TEMPLATES = dict(LINE.findall((HERE / "messages.env").read_text(encoding="utf-8")))
@@ -25,15 +25,8 @@ except OSError:
     TEMPLATES = {}
 
 
-def fill(templates: dict[str, str], key: str, *args: object) -> str:
-    template = templates.get(key)
-    if template is None:
-        return " ".join(["@" + key, *map(str, args)])
-    return template % args
-
-
 def msg(key: str, *args: object) -> str:
-    return fill(TEMPLATES, key, *args)
+    return format_message(TEMPLATES, key, *args)
 
 
 def say(key: str, *args: object) -> None:
@@ -44,30 +37,30 @@ class Refusal(Exception):
     pass
 
 
-LOCK = ".harness/state/lock.json"
+LOCK = ".harness/project/lock.json"
 LOADER = ".harness/ah.py"
-INSTALLED_CATALOG = ".harness/state/modules.json"
+INSTALLED_CATALOG = ".harness/kit/state/modules.json"
+INSTALLED_ABSENT = ".harness/kit/state/absent.json"
+INSTALLED_FILES = ".harness/kit/state/files.json"
 
 
 INSTALLER = '"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py"'
 GLOSSARY_RULE_TOOL = ".harness/scripts/check/vale-lint.py"
 CATALOG = "modules.json"
-KIT_DOCUMENTS = ("README.md", "PARAMETERS.md")
+MANIFEST_DEFAULTS = ".harness/lib/manifest_defaults.py"
+KIT_DOCUMENTS = ("PARAMETERS.md", "INSTALL.md")
 PROJECT = ".harness/project/manifest.json"
 METHODOLOGY = ".harness/methodology.json"
 AREA_MAP = ".harness/project/area-map.json"
 SETTINGS = ".harness/settings.env"
 SETTINGS_DEFAULTS = ".harness/settings.defaults.env"
 SETUP = "setup"
-SETUP_PHASES = ("snapshot", "session")
-SETUP_WRAPPERS = ".harness/project/setup"
-OWN_SECTIONS = ("rules", SETUP)
+OWN_SECTIONS = ("rules", "policies", SETUP)
 SKILLS = ".agents/skills"
-SIDES = ("backend", "frontend")
 SOURCES = ("literal", "env", "secret")
 ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 PLACEHOLDER = re.compile(r"\{\{([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.-]+)\}\}")
-CONDITION = re.compile(r"\{\{#(if|unless) ([a-z][A-Za-z0-9_.:/=-]*)\}\}(.*?)\{\{/\1\}\}", re.S)
+CONDITION = re.compile(r"\{\{#(if|unless) ([a-z][A-Za-z0-9_.:/=|-]*)\}\}(.*?)\{\{/\1\}\}", re.S)
 LEFTOVER = re.compile(r"\{\{(?:#(?:if|unless)\b[^}]*|/(?:if|unless)|else)\}\}")
 MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s#]+)(#[^)\s]*)?\)")
 BLOCK_MARKERS = {
@@ -77,8 +70,6 @@ BLOCK_MARKERS = {
 }
 HASH_MARKERS = ("# harness:begin {id}", "# harness:end {id}")
 PROJECT_BLOCK = "project"
-STACKS_WITH_ADAPTER = ("node", "dotnet")
-KNOWN_STACKS = STACKS_WITH_ADAPTER + ("python", "go", "jvm", "other")
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 PROJECT_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._-]*"
 GIT_PREFIX = r"[a-z0-9][a-z0-9-]*"
@@ -96,7 +87,11 @@ def sha256(data: bytes) -> str:
 
 
 def git(root: Path, *args: str, check: bool = True, input: str | None = None) -> str:
-    done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=root, input=input, capture_output=True, text=True, encoding="utf-8")
+    try:
+        done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=root, input=input, capture_output=True,
+                              text=True, encoding="utf-8")
+    except OSError as error:
+        raise Refusal(msg("git_missing", error)) from None
     if check and done.returncode != 0:
         raise Refusal(msg("git_failed", " ".join(args), done.stderr.strip()))
     return done.stdout.strip()
@@ -152,6 +147,10 @@ class Item:
         self.place = place_of(self.role, self.place)
 
 
+def kit_paths():
+    return payload_module("kit_paths", ".harness/lib/kit_paths.py")
+
+
 def place_of(role: str, place: str = "") -> str:
     return place or ("lock" if role == "managed" else "shell")
 
@@ -176,11 +175,30 @@ def kit_tree(root: Path | None = None) -> str:
 
 
 @functools.cache
-def loader():
-    spec = importlib.util.spec_from_file_location("ah_loader", kit_root() / "payload" / LOADER)
+def payload_module(name: str, path: str):
+    spec = importlib.util.spec_from_file_location(name, kit_root() / "payload" / path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+DOCS_TOKEN = "{{harness.docs}}"
+
+
+def docs_url(kit: dict, tracked: bool = False) -> str:
+    return f"{kit['repository']}/blob/{'master' if tracked else 'v' + kit['version']}/docs/reference"
+
+
+def tracked_meta(meta: dict) -> bool:
+    return meta.get("role") == "seed" or place_of(meta.get("role", "managed"), meta.get("place", "")) == "shell"
+
+
+def loader():
+    return payload_module("ah_loader", LOADER)
+
+
+def agent_links():
+    return payload_module("agent_links", ".harness/lib/agent_links.py")
 
 
 def load_json(path: Path, missing: str) -> dict:
@@ -197,30 +215,12 @@ def load_json(path: Path, missing: str) -> dict:
 
 def unpack(archive: Path, into: Path) -> None:
     with tarfile.open(archive) as tar:
-        tar.extractall(into, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+        tar.extractall(into, filter="data")
 
 
 def manifest_moved(root: Path, lock: dict) -> bool:
     recorded = lock.get("manifest")
     return bool(recorded) and (root / PROJECT).is_file() and git(root, "hash-object", "--", PROJECT) != recorded
-
-
-LEGACY_ROOT, LEGACY_STATE = ".platform", "harness"
-
-
-LEGACY_MANIFEST = ".harness/project.json"
-LEGACY_PROJECT = ((LEGACY_MANIFEST, PROJECT),
-                  (".harness/state/answers.json", ".harness/project/answers.json"),
-                  (".harness/area-map.json", ".harness/project/area-map.json"))
-LEGACY_SEEDS = ((".github/workflows/deploy.yml", ".github/workflows/project-deploy.yml"),
-                (".gitlab/ci/deploy.yml", ".gitlab/ci/project-deploy.yml"))
-LEGACY_STEPS = "sessionSteps"
-
-
-@contextmanager
-def relocated(root: Path, dry_run: bool = False, temporary: bool = False):
-    with moved_layer(root, dry_run, temporary), extended(root, dry_run, temporary), setup_moved(root, dry_run, temporary):
-        yield
 
 
 def prune(root: Path, path: Path) -> None:
@@ -230,265 +230,36 @@ def prune(root: Path, path: Path) -> None:
         folder.rmdir()
 
 
-def rewrite_lock(root: Path, moved) -> bytes:
-    recorded = (root / LOCK).read_bytes()
-    lock = json.loads(recorded)
-    lock["files"] = {moved(path): entry for path, entry in lock.get("files", {}).items()}
-    lock["absent"] = sorted(moved(path) for path in lock.get("absent", []))
-    (root / LOCK).write_text(json.dumps(lock, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    return recorded
-
-
-@contextmanager
-def extended(root: Path, dry_run: bool = False, temporary: bool = False):
-    legacy = root / LEGACY_MANIFEST
-    if not legacy.is_file():
-        yield
-        return
-    if dry_run:
-        raise Refusal(msg("relocate_needed", LEGACY_MANIFEST))
-    listed = load_json(root / LOCK, msg("lock_broken", root / LOCK)).get("files", {}) if (root / LOCK).is_file() else {}
-    moves = [(old, new) for old, new in LEGACY_PROJECT if (root / old).is_file()]
-    moves += [(old, new) for old, new in LEGACY_SEEDS if (root / old).is_file() and old in listed]
-    for old, new in moves:
-        if (root / new).exists():
-            raise Refusal(msg("relocate_both", old, new))
-    done: list[tuple[str, str]] = []
-    recorded = None
-    originals: dict[Path, bytes | None] = {}
-
-    def restore(converted: bool) -> None:
-        for path, content in originals.items() if converted else ():
-            if content is None:
-                path.unlink(missing_ok=True)
-                prune(root, path)
-            else:
-                path.write_bytes(content)
-        if recorded is not None:
-            (root / LOCK).write_bytes(recorded)
-        for old, new in reversed(done):
-            (root / new).rename(root / old)
-            prune(root, root / new)
-
-    try:
-        for old, new in moves:
-            (root / new).parent.mkdir(parents=True, exist_ok=True)
-            (root / old).rename(root / new)
-            done.append((old, new))
-            if (old, new) in LEGACY_SEEDS:
-                text = (root / new).read_bytes()
-                originals[root / new] = text
-                (root / new).write_bytes(text.replace(old.encode(), new.encode()))
-        if (root / LOCK).is_file():
-            renamed = dict(moves)
-            recorded = rewrite_lock(root, lambda path: renamed.get(path, path))
-        steps = steps_moved(root, originals)
-        yield
-    except BaseException:
-        restore(True)
-        raise
-    if temporary:
-        restore(False)
-        return
-    print(msg("extended", ", ".join(f"{old} -> {new}" for old, new in moves)), file=sys.stderr)
-    if steps:
-        print(msg("steps_moved", f"{SETUP}.session", ", ".join(steps)), file=sys.stderr)
-
-
-def steps_moved(root: Path, originals: dict[Path, bytes | None]) -> list[str]:
-    moved: list[str] = []
-
-    def edit(project: dict) -> dict | None:
-        settings = project.get("modules", {}).get("agents", {}).get("settings")
-        if not isinstance(settings, dict) or LEGACY_STEPS not in settings:
-            return None
-        moved.extend("bash " + shlex.quote(step) for step in settings.pop(LEGACY_STEPS) or [])
-        setup = project.setdefault(SETUP, {})
-        if not isinstance(setup, dict) or not isinstance(setup.get("session", []), list):
-            raise Refusal(msg("param_setup_shape", SETUP, ", ".join(SETUP_PHASES)))
-        if moved:
-            setup.setdefault("session", []).extend(moved)
-        if not setup:
-            project.pop(SETUP)
-        return {f"modules.agents.settings.{LEGACY_STEPS}": None, **({SETUP: setup} if moved else {})}
-
-    manifest_rewritten(root, originals, edit, {SETUP: f"modules.agents.settings.{LEGACY_STEPS}"})
-    return moved
-
-
-def manifest_rewritten(root: Path, originals: dict[Path, bytes | None], edit, inherits: dict[str, str] | None = None) -> bool:
+def manifest_rewritten(root: Path, edit) -> None:
     from .documents import json_indent, json_text
 
     manifest = root / PROJECT
     if not manifest.is_file():
-        return False
+        return
     raw = manifest.read_bytes()
     project = json.loads(raw)
-    answered = edit(project)
-    if answered is None:
-        return False
-    originals.setdefault(manifest, raw)
-    text = json_text(project, json_indent(raw))
-    manifest.write_text(text, encoding="utf-8", newline="\n")
-    answers = root / ANSWERS
-    if answers.is_file():
-        from .configure import read_answers, write_answers
-
-        originals.setdefault(answers, answers.read_bytes())
-        state = read_answers(root)
-        entries, keys = state.setdefault("answers", {}), set(state.get("manifestKeys", []))
-        authors = {key: entries.get(key, entries.get(source, {})).get("by", "agent") for key, source in (inherits or {}).items()}
-        for key, value in answered.items():
-            if value is None:
-                entries.pop(key, None)
-                keys.discard(key)
-            else:
-                entries[key] = {"value": value, "by": authors.get(key) or entries.get(key, {}).get("by", "agent")}
-                keys.add(key)
-        state["manifestKeys"] = sorted(keys)
-        if state.get("manifest") == sha256(raw):
-            state["manifest"] = sha256(text.encode("utf-8"))
-        write_answers(root, state)
-    return True
-
-
-ROOT_OF_WRAPPER = '"$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)/'
-WRAPPER_PLACE = re.compile(r"BASH_SOURCE|dirname|\$\{?0\b")
-SHELL_SYNTAX = frozenset("|&;<>()$`*?[]~#{}!\\")
-
-
-def wrapper_command(text: str) -> str | None:
-    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
-    if len(lines) != 1 or not lines[0].startswith("exec ") or lines[0].removeprefix("exec ").lstrip().startswith("-"):
-        return None
-    command = lines[0].removeprefix("exec ").strip().removesuffix(' "$@"')
-    if command.startswith(ROOT_OF_WRAPPER) and "/" not in command[len(ROOT_OF_WRAPPER):].split('"', 1)[0]:
-        command = command.replace(ROOT_OF_WRAPPER, '"./', 1)
-    command = command.replace(ROOT_OF_WRAPPER, '"')
-    if not command or WRAPPER_PLACE.search(command):
-        return None
-    if SHELL_SYNTAX & set(command):
-        return command
-    try:
-        return shlex.join(shlex.split(command))
-    except ValueError:
-        return None
-
-
-def setup_wrappers(root: Path) -> list[Path]:
-    return sorted(path for path in (root / SETUP_WRAPPERS).rglob("*") if path.is_file())
-
-
-@contextmanager
-def setup_moved(root: Path, dry_run: bool, temporary: bool):
-    phases: dict[str, list[tuple[Path, str | None]]] = {}
-    for phase in [] if temporary else SETUP_PHASES:
-        for path in sorted((root / SETUP_WRAPPERS / phase).glob("*.sh")):
-            if path.is_file():
-                phases.setdefault(phase, []).append((path, wrapper_command(path.read_text(encoding="utf-8", errors="replace"))))
-    moved = {path: (phase, command) for phase, found in phases.items()
-             if all(command is not None for _, command in found) for path, command in found}
-    kept = [path.relative_to(root).as_posix() for found in phases.values() for path, _ in found if path not in moved]
-    if kept:
-        print(msg("setup_kept", ", ".join(kept)), file=sys.stderr)
-    shown = ", ".join(f"{path.relative_to(root).as_posix()} -> {SETUP}.{phase}: {command}" for path, (phase, command) in moved.items())
-    if not moved or dry_run:
-        if shown:
-            print(msg("setup_would_move", shown), file=sys.stderr)
-        yield
+    if edit(project) is None:
         return
-    originals: dict[Path, bytes | None] = {}
-    modes: dict[Path, int] = {}
-
-    def edit(project: dict) -> dict:
-        setup = project.setdefault(SETUP, {})
-        if not isinstance(setup, dict) or not all(isinstance(setup.get(phase, []), list) for phase in SETUP_PHASES):
-            raise Refusal(msg("param_setup_shape", SETUP, ", ".join(SETUP_PHASES)))
-        listed = {phase: set(setup.get(phase, [])) for phase in SETUP_PHASES}
-        for phase, command in moved.values():
-            if command not in listed[phase]:
-                setup.setdefault(phase, []).append(command)
-        return {SETUP: setup}
-
-    try:
-        if not manifest_rewritten(root, originals, edit):
-            yield
-            return
-        for path in moved:
-            originals[path], modes[path] = path.read_bytes(), path.stat().st_mode
-            path.unlink()
-            prune(root, path)
-        yield
-    except BaseException:
-        for path, content in originals.items():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content)
-            if path in modes:
-                os.chmod(path, modes[path])
-        raise
-    print(msg("setup_moved", shown), file=sys.stderr)
-
-
-@contextmanager
-def moved_layer(root: Path, dry_run: bool = False, temporary: bool = False):
-    legacy, target = root / LEGACY_ROOT, root / LOCK.split("/", 1)[0]
-    if not (legacy / LEGACY_STATE / "lock.json").is_file():
-        yield
-        return
-    if dry_run:
-        raise Refusal(msg("relocate_needed", LEGACY_ROOT))
-    state = (root / LOCK).parent
-    for taken in (target, legacy / state.name):
-        if taken.exists():
-            raise Refusal(msg("relocate_both", LEGACY_ROOT, taken.relative_to(root).as_posix()))
-    legacy.rename(target)
-    (target / LEGACY_STATE).rename(state)
-    recorded = (root / LOCK).read_bytes()
-    try:
-        old_state, new_state = f"{LEGACY_ROOT}/{LEGACY_STATE}/", LOCK.rsplit("/", 1)[0] + "/"
-
-        def moved(path: str) -> str:
-            if path.startswith(old_state):
-                return new_state + path[len(old_state):]
-            return target.name + path[len(LEGACY_ROOT):] if path.startswith(LEGACY_ROOT + "/") else path
-
-        rewrite_lock(root, moved)
-        yield
-    except BaseException:
-        (root / LOCK).write_bytes(recorded)
-        state.rename(target / LEGACY_STATE)
-        target.rename(legacy)
-        raise
-    if temporary:
-        (root / LOCK).write_bytes(recorded)
-        state.rename(target / LEGACY_STATE)
-        target.rename(legacy)
-        return
-    print(msg("relocated", LEGACY_ROOT, target.name), file=sys.stderr)
+    manifest.write_text(json_text(project, json_indent(raw)), encoding="utf-8", newline="\n")
 
 
 def read_lock(root: Path) -> dict:
     path = root / LOCK
-    if not path.exists():
-        if (root / LEGACY_ROOT / LEGACY_STATE / "lock.json").is_file():
-            raise Refusal(msg("relocate_needed", LEGACY_ROOT))
-        return {"files": {}}
-    if (root / LEGACY_MANIFEST).is_file():
-        raise Refusal(msg("relocate_needed", LEGACY_MANIFEST))
-    return load_json(path, msg("lock_broken", path))
+    lock = load_json(path, msg("lock_broken", path)) if path.exists() else {}
+    try:
+        found = json.loads((root / INSTALLED_FILES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        found = {}
+    lock["files"] = found if isinstance(found, dict) else {}
+    return lock
 
 
-ANSWERS = ".harness/project/answers.json"
 CONFIG = "config.json"
-AGENT = "AGENT.md"
-GUIDES = (AGENT, "installer/stages/STAGE-1.md")
 SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
-GUIDE_TEMPLATES = "templates"
-SHAPES = {"fullstack": SIDES, "backend": ("backend",), "frontend": ("frontend",)}
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
-APP_FIELDS = ("path", "side", "stack", "check", "entries", "configs", "architectureWaiver", "doc", "skill")
+APP_FIELDS = ("path", "stack", "check", "solution", "entries", "configs", "waivers", "doc", "skill")
 
 
 @functools.cache
@@ -496,24 +267,15 @@ def layer_manifest() -> dict:
     return runpy.run_path(str(HERE / "payload" / ".harness" / "lib" / "manifest.py"))
 
 
-def app_roles() -> tuple[str, ...]:
-    return layer_manifest()["APP_ROLES"]
+@functools.cache
+def load_catalog_file() -> dict:
+    return json.loads((HERE / CATALOG).read_text(encoding="utf-8"))
 
 
-DOCS = {"index": "docs/README.md", "instructionRoots": [""],
-        "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/",
-                                ".harness/hooks/", ".harness/prompts/", ".harness/review/"],
-        "liveDocPrefixes": ["docs/features/"], "typedPrefixes": ["docs/"],
-        "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
-        "historicalPrefixes": [], "generatedPrefixes": [], "vendoredSkills": [], "comments": {}, "checks": []}
-DOCS_ASKED = {
-    "generatedSegments": lambda: (msg("q_docs_generated_segments"), msg("rule_docs_generated_segments")),
-    "generatedPrefixes": lambda: (msg("q_docs_generated_prefixes"), msg("rule_docs_generated_prefixes")),
-    "machineTextPrefixes": lambda: (msg("q_docs_machine_text_prefixes"), msg("rule_docs_machine_text_prefixes")),
-    "liveDocPrefixes": lambda: (msg("q_docs_live_doc_prefixes"), msg("rule_docs_live_doc_prefixes")),
-    "historicalPrefixes": lambda: (msg("q_docs_historical_prefixes"), msg("rule_docs_historical_prefixes")),
-    "vendoredSkills": lambda: (msg("q_docs_vendored_skills"), msg("rule_docs_vendored_skills")),
-}
+DOCS = load_catalog_file()["docs"]["defaults"]
+STACKS_WITH_ADAPTER = tuple(load_catalog_file()["stacks"])
+KNOWN_STACKS = tuple(payload_module("manifest_defaults", MANIFEST_DEFAULTS).STACKS)
+DOCS_KEYS = tuple(load_catalog_file()["docs"]["paths"])
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:
@@ -521,3 +283,9 @@ def runtime_files(root: Path) -> tuple[str, ...]:
     return ("ah.py", "messages.env", CATALOG, "installer/requirements.txt", *(
         path.relative_to(root).as_posix() for path in sorted(package.rglob("*.py"))
         if "__pycache__" not in path.parts))
+
+
+_KIT_PATHS = kit_paths()
+KIT_LINK, GITHOOKS = _KIT_PATHS.KIT_LINK, _KIT_PATHS.GITHOOKS
+kit_place, kit_path, link_of = _KIT_PATHS.kit_place, _KIT_PATHS.kit_path, _KIT_PATHS.link_of
+visible_path, source_of = _KIT_PATHS.visible_path, _KIT_PATHS.source_of

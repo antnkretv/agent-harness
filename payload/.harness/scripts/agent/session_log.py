@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 from session_results import session_result
 from session_results import native_result
 from collections import Counter
@@ -13,8 +14,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 from ci_common import annotation, executable, forge, moment, msg
 from session_cost import number, seconds, usage
-
-DEFAULT_KIND = "claude-code"
+from manifest import catalog_module
 
 MAX_TARGET = 120
 MAX_DOCS = 20
@@ -692,7 +692,7 @@ def read_cursor(items: list, final: dict) -> dict:
     return out
 
 
-READERS = {DEFAULT_KIND: read_claude_code, "codex": read_codex, "cursor": read_cursor}
+READERS = {"claude-code": read_claude_code, "codex": read_codex, "cursor": read_cursor}
 
 TOKEN_TITLES = (
     ("input", msg("digest_tokens_input")),
@@ -767,7 +767,7 @@ def report(record: dict) -> None:
 
 
 def digest(path: str, kind: str) -> None:
-    kind = kind or DEFAULT_KIND
+    kind = kind or catalog_module("agents")["default"][0]
     reader = READERS.get(kind)
     if reader is None:
         warn("digest_kind_unknown", kind)
@@ -817,12 +817,12 @@ def machine(record: dict, kind: str) -> str:
 
 
 def main() -> int:
-    if not 2 <= len(sys.argv) <= 3:
-        warn("digest_usage")
-        return 0
-
+    parser = argparse.ArgumentParser(description=msg("digest_cli"))
+    parser.add_argument("log", help=msg("digest_cli_log"))
+    parser.add_argument("kind", nargs="?", default="", help=msg("digest_cli_kind"))
+    args = parser.parse_args()
     try:
-        digest(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else "")
+        digest(args.log, args.kind)
     except Exception as error:  # noqa: BLE001
         warn("digest_failed_build", type(error).__name__, error)
     return 0

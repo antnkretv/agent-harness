@@ -1,20 +1,39 @@
 from __future__ import annotations
 
+import functools
 import json
 import re
 
-from installer.catalog import SETTING_SHAPES, enabled, reference_parts, setting_problems
-from installer.resources import SIDES, SOURCES
+from installer.catalog import FILE_FIELDS, enabled, manifest_defaults, shape_problems
+from installer.resources import SOURCES
 
 from .context import KIT, msg
 
-CHOICE_SHAPES = ("choice", "choices")
-NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS = 5, 8, 12
-REASON_WORDS, REPLACEMENT_WORDS, ABOUT_WORDS, RULE_WORDS, VALUE_WORDS = 14, 30, 18, 45, 16
+CATALOG_FILE = "modules.json"
+# Поля настройки, которых читатель правила rule_setting не читает: значение - литерал манифеста или default.
+RULE_UNREAD = frozenset({"kind", "question", "labels", "requires", "origin", "sources", "secrets", "required"})
+# Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next.
+TEXT, ARGV = {"shape": "text", "required": True}, {"shape": "texts", "required": True}
+PROVIDER = {"shape": "object", "properties": {
+    "binary": TEXT, "model": TEXT, "efforts": {"shape": "object", "each": TEXT, "required": True},
+    "commonPrompt": {**TEXT, "pattern": r"\.harness/kit/[^ ]+\.md"}, "hook": {**TEXT, "pattern": "[a-z][a-z0-9-]*"},
+    "skillPrefix": {**TEXT, "pattern": r"[^\sA-Za-z0-9]"}, "journaled": {"shape": "flag", "required": True},
+    "secretOptional": {"shape": "flag", "required": True},
+    "strayCredentials": {**ARGV, "pattern": "[A-Z][A-Z0-9_]*", "minimum": 0}, "denies": {**ARGV, "minimum": 0},
+    "delegate": {"shape": "object", "required": True, "properties": {
+        "create": {"shape": "texts"}, "start": ARGV, "resume": ARGV, "mode": {"shape": "text", "pattern": "--[a-z-]+"},
+        "learn": {"shape": "text"}}}}}
+NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS, REASON_WORDS, REPLACEMENT_WORDS = 5, 8, 12, 14, 30
 STANDARD_ROWS = {
     "`modules.<м>.title`": NAME_WORDS, "`modules.<м>.question`": QUESTION_WORDS, "`off.reason`": REASON_WORDS,
-    "`off.replacement`": REPLACEMENT_WORDS, "`extensions.<р>.title`": NAME_WORDS, "`extensions.<р>.about`": ABOUT_WORDS,
-    "`settings.<н>.title`": SETTING_NAME_WORDS, "`settings.<н>.rule`": RULE_WORDS, "`settings.<н>.values`": VALUE_WORDS,
+    "`off.replacement`": REPLACEMENT_WORDS, "`extensions.<р>.title`": NAME_WORDS, "`settings.<н>.title`": SETTING_NAME_WORDS,
+}
+# Схему полей задают таблицы документов: поле - имя в первом столбце строки до "." или "<".
+SCHEMA_TABLES = {
+    "module": ("PARAMETERS.md", "Поля модуля `modules.<модуль>`:"),
+    "extension": ("PARAMETERS.md", "Поля `extensions.<расширение>`:"),
+    "setting": ("PARAMETERS.md", "Схема настройки:"),
+    "file": ("MAINTAINING.md", "Поля записи `files`:"),
 }
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
@@ -22,7 +41,6 @@ NAME_START = re.compile(r"[a-z.\d]")
 PHRASE_CAPITAL = re.compile(r"[А-ЯЁ](?![А-ЯЁ])")
 OFF_ADVICE = re.compile(r"\bconfigure\b|\bah (?:init|change)\b|ah\.py|<комплект>|install\.py|--reopen|включите|подключите", re.I)
 TYPOGRAPHY = re.compile(r"[—–«»…→]|кэш", re.I)
-LOOSE_EXAMPLE = re.compile(r"(?<!; )например")
 
 
 def catalog_paths(modules: dict) -> frozenset[str]:
@@ -34,13 +52,13 @@ def setting_holders(modules: dict):
     """Носители настроек каталога: модуль и каждое его расширение - путь и схемы настроек."""
     for name, spec in modules["modules"].items():
         settings = spec.get("settings", {})
-        yield name, {**settings, **modules.get("agents", {})} if name == "agents" else settings
+        yield name, settings
         for extension, meta in spec.get("extensions", {}).items():
             yield f"{name}/{extension}", meta.get("settings", {})
 
 
 def catalog_problems(modules: dict) -> list[str]:
-    """Каталог сам себе не противоречит: порядок вопросов называет каждый модуль, зависимости и слоты существуют."""
+    """Каталог сам себе не противоречит: порядок вопросов называет каждый модуль, зависимости существуют, полей вне схемы нет."""
     problems = []
     names = modules["modules"]
     if sorted(modules["order"]) != sorted(names) or len(set(modules["order"])) != len(modules["order"]):
@@ -49,28 +67,26 @@ def catalog_problems(modules: dict) -> list[str]:
     for name, spec in names.items():
         extensions = spec.get("extensions", {})
         problems += text_breaks(f"{name}.title", spec.get("title"), NAME_WORDS, NAME_MARKS)
-        problems += question_breaks(f"{name}.question", spec.get("question"))
+        if "question" in spec or spec.get("required"):
+            problems += question_breaks(f"{name}.question", spec.get("question"))
+        if "item" in spec:
+            problems += text_breaks(f"{name}.item", spec["item"], NAME_WORDS, NAME_MARKS)
+        if ("item" in spec) != (name in modules.get("extras", [])):
+            problems.append(msg("kit_catalog_extras", name))
         for required in spec.get("requires", []) + [r for ext in extensions.values() for r in ext.get("requires", [])]:
             if required not in paths:
                 problems.append(msg("kit_catalog_requires", name, required))
-        for side in [spec["side"]] if spec.get("side") else []:
-            if side not in SIDES:
-                problems.append(msg("kit_catalog_side", name, side))
-        slots = spec.get("slots", {})
-        for slot, bounds in slots.items():
-            if "question" in bounds:
-                problems += question_breaks(f"{name}.slots.{slot}.question", bounds["question"])
+        problems += unknown_fields(name, spec, schema_fields("module"))
         for extension, meta in extensions.items():
-            if bool(slots) != ("slot" in meta) or meta.get("slot") and meta["slot"] not in slots:
-                problems.append(msg("kit_catalog_slot", f"{name}/{extension}"))
+            problems += unknown_fields(f"{name}/{extension}", meta, schema_fields("extension"))
             problems += text_breaks(f"{name}/{extension}.title", meta.get("title"), NAME_WORDS, NAME_MARKS)
-            if "about" in meta:
-                problems += text_breaks(f"{name}/{extension}.about", meta["about"], ABOUT_WORDS)
             if "origin" in meta and (not isinstance(meta["origin"], str) or not re.fullmatch(r"[a-z0-9.-]+", meta["origin"])):
                 problems.append(msg("kit_catalog_origin_host", f"{name}/{extension}"))
-        for where, meta in [(name, spec), *((f"{name}/{extension}", meta) for extension, meta in extensions.items())]:
-            if "detect" in meta:
-                problems.append(msg("kit_catalog_detect", where))
+            if name == "agents" or "provider" in meta:
+                problems += [line for line in shape_problems(meta.get("provider"), PROVIDER,
+                                                                                 f"{name}/{extension}.provider")]
+        if spec.get("required") and "off" in spec:
+            problems.append(msg("kit_catalog_required_off", name))
         if not spec.get("required"):
             off = spec.get("off", {})
             problems += text_breaks(f"{name}.off.reason", off.get("reason"), REASON_WORDS)
@@ -83,34 +99,56 @@ def catalog_problems(modules: dict) -> list[str]:
     for where, settings in setting_holders(modules):
         for key, setting in settings.items():
             place = f"{where}.{key}"
-            problems += setting_breaks(place, setting)
-            if setting.get("shape") not in SETTING_SHAPES or setting.get("kind") not in ("decision", "fact"):
-                problems.append(msg("kit_catalog_setting", place))
-            if (setting.get("shape") in CHOICE_SHAPES) != isinstance(setting.get("values"), dict) or setting.get("values") == {}:
-                problems.append(msg("kit_catalog_values", place))
-            if not set(setting.get("sources", ["literal"])) <= set(SOURCES):
+            problems += setting_problems(place, setting)
+            if setting.get("kind") not in ("decision", "fact"):
                 problems.append(msg("kit_catalog_setting", place))
             if "origin" in setting and (setting["origin"] not in ("path", "server") or setting.get("kind") != "fact"
                                         or setting.get("shape") != "text"):
                 problems.append(msg("kit_catalog_origin", place))
-            if "detect" in setting:
-                problems.append(msg("kit_catalog_detect", place))
-            if setting.get("static") and (setting.get("kind") != "decision" or "default" not in setting):
-                problems.append(msg("kit_catalog_static", place))
-            if "default" in setting and setting_problems(where, {key: setting}, {key: setting["default"]}):
-                problems.append(msg("kit_catalog_default", place))
-            if "in" in setting and not listed_reference(modules, where, setting["in"]):
-                problems.append(msg("kit_catalog_in", place, setting["in"]))
             order = modules["order"]
             for required in setting.get("requires", []):
                 owner, module = required.partition("/")[0], where.partition("/")[0]
                 if required not in paths or owner not in order or order.index(owner) >= order.index(module):
                     problems.append(msg("kit_catalog_setting_requires", place, required))
-            chosen = setting.get("secrets")
-            if chosen is not None and (setting.get("shape") != "choice" or not isinstance(chosen, dict)
-                                       or not set(chosen) <= set(setting.get("values", {}))):
-                problems.append(msg("kit_catalog_setting", place))
-    return problems + standard_problems()
+    return [f"{CATALOG_FILE}: {line}" for line in problems] + standard_problems() + schema_problems()
+
+
+def setting_problems(place: str, setting: dict) -> list[str]:
+    """Схема настройки по таблице PARAMETERS.md: общая для настроек каталога и настроек правил методологии."""
+    problems = unknown_fields(place, setting, schema_fields("setting"))
+    problems += text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
+    if setting.get("shape") not in manifest_defaults().SETTING_SHAPES:
+        problems.append(msg("kit_catalog_setting", place))
+    values = setting.get("values")
+    if (setting.get("shape") in manifest_defaults().CHOICE_SHAPES) != isinstance(values, list) or values == [] \
+            or isinstance(values, list) and not all(isinstance(value, str) for value in values):
+        problems.append(msg("kit_catalog_values", place))
+    if not set(setting.get("sources", ["literal"])) <= set(SOURCES):
+        problems.append(msg("kit_catalog_setting", place))
+    if "question" in setting:
+        problems += question_breaks(f"{place}.question", setting["question"])
+    if not set(setting.get("labels", {})) <= set(values or []):
+        problems.append(msg("kit_catalog_values", place))
+    if "default" in setting and shape_problems(setting["default"], setting):
+        problems.append(msg("kit_catalog_default", place))
+    chosen = setting.get("secrets")
+    if chosen is not None and (setting.get("shape") != "choice" or not isinstance(chosen, dict)
+                               or not set(chosen) <= set(values or [])):
+        problems.append(msg("kit_catalog_setting", place))
+    return problems
+
+
+def rule_setting_problems(methodology: dict) -> list[str]:
+    """Настройка правила методологии - та же схема настройки, но без вида и вопроса: ее задает только правка
+    манифеста, а читатель rule_setting берет значение по умолчанию, поэтому оно обязательно."""
+    problems = []
+    for rule in methodology["rules"]:
+        for key, setting in (rule.get("settings") or {}).items():
+            place = f"rules.{rule['id']}.settings.{key}"
+            problems += setting_problems(place, setting)
+            if "default" not in setting or RULE_UNREAD & set(setting):
+                problems.append(msg("kit_rule_setting", place, ", ".join(sorted(RULE_UNREAD))))
+    return problems
 
 
 def text_breaks(place: str, text, limit: int, marks: tuple[str, ...] | None = None) -> list[str]:
@@ -135,17 +173,9 @@ def question_breaks(place: str, text) -> list[str]:
     return [broken(place, text, bound) for bound in typography(text)]
 
 
-def setting_breaks(place: str, setting: dict) -> list[str]:
-    found = text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
-    choice = setting.get("shape") in CHOICE_SHAPES
-    if not choice or "rule" in setting:
-        found += text_breaks(f"{place}.rule", setting.get("rule"), RULE_WORDS)
-        if LOOSE_EXAMPLE.search(str(setting.get("rule", ""))):
-            found.append(broken(f"{place}.rule", setting["rule"], msg("kit_text_example")))
-    values = setting.get("values")
-    for value, text in values.items() if choice and isinstance(values, dict) else ():
-        found += text_breaks(f"{place}.values.{value}", text, VALUE_WORDS)
-    return found
+def unknown_fields(place: str, meta: dict, known: set[str], key: str = "kit_catalog_field") -> list[str]:
+    """Поле вне схемы записи никто не читает: опечатка или мертвое поле молча ничего не задают."""
+    return [msg(key, place, field) for field in sorted(set(meta) - known)]
 
 
 def typography(text: str) -> list[str]:
@@ -158,28 +188,42 @@ def broken(place: str, text, bound: str) -> str:
 
 
 def standard_problems() -> list[str]:
-    """Таблица стандарта текстов PARAMETERS.md называет те же числа слов, что границы проверки: по ней пишут каталог."""
+    """Таблица стандарта текстов MAINTAINING.md называет те же числа слов, что границы проверки: по ней пишут каталог."""
     rows = {line.split("|")[1].split(",")[0].strip(): line
-            for line in (KIT / "PARAMETERS.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
+            for line in (KIT / "MAINTAINING.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
     return [msg("kit_text_standard", field, msg("kit_text_limit", limit)) for field, limit in STANDARD_ROWS.items()
             if msg("kit_text_limit", limit) not in rows.get(field, "")]
 
 
-def listed_reference(modules: dict, where: str, reference: str) -> bool:
-    """Ссылка in называет настройку-список записей каталога и его поле, а модуль списка спрашивается раньше
-    модуля ссылки: настройка предлагает имена уже собранного списка."""
-    path, key, field = reference_parts(reference)
-    spec = dict(setting_holders(modules)).get(path, {}).get(key, {})
-    fields = spec.get("fields", {})
-    order = modules["order"]
-    listed, owner = path.split("/")[0], where.split("/")[0]
-    return (spec.get("shape") == "records" and field in fields.get("required", []) + fields.get("optional", [])
-            and listed in order and owner in order and order.index(listed) < order.index(owner))
+@functools.cache
+def schema_fields(kind: str) -> frozenset[str]:
+    document, caption = SCHEMA_TABLES[kind]
+    lines = (KIT / document).read_text(encoding="utf-8").splitlines()
+    if caption not in lines:
+        return frozenset()
+    rows = []
+    for line in lines[lines.index(caption) + 1:]:
+        if line.startswith("|"):
+            rows.append(line)
+        elif rows:
+            break
+    return frozenset(re.split(r"[.<]", field)[0] for row in rows[2:] for field in re.findall(r"`([^`]+)`", row.split("|")[1]))
+
+
+def schema_problems() -> list[str]:
+    """Таблица полей - единственная схема: проверка каталога берет поля из нее, а порядок полей записи files в
+    установщике обязан назвать те же поля."""
+    problems = [msg("kit_schema_table", *SCHEMA_TABLES[kind]) for kind in SCHEMA_TABLES if not schema_fields(kind)]
+    if schema_fields("file") and set(FILE_FIELDS) != schema_fields("file"):
+        problems.append(msg("kit_schema_files", *SCHEMA_TABLES["file"], ", ".join(sorted(schema_fields("file"))),
+                            ", ".join(FILE_FIELDS)))
+    return problems
 
 
 def every_module(modules: dict) -> dict:
-    """Проект со всеми модулями и расширениями каталога: под него рендерится AGENT.md полного комплекта."""
+    """Проект со всеми модулями и расширениями каталога."""
     return {"modules": {name: {"extensions": {extension: {} for extension in spec.get("extensions", {})}}
-                        for name, spec in modules["modules"].items()}}
+                        for name, spec in modules["modules"].items()},
+            "apps": [{"stack": stack} for stack in modules["stacks"]]}
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import ci_common
 import dotnet_sdk
-from ci_common import LIVE_DOC_PREFIXES, app_prefix, get_list, get_records, msg, setting, tracked, workflow_files
+from ci_common import LIVE_DOC_PREFIXES, app_prefix, get_list, project_solutions, get_records, msg, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
@@ -86,7 +86,7 @@ def node_contracts() -> tuple[list[str], str]:
         action = read(SETUP_NODE_ACTION)
         if "node-version-file: .node-version" not in action:
             findings.append(msg("pins_setup_node"))
-        if ".harness/provisioning/scripts/ensure-npm.sh" not in action:
+        if ".harness/kit/utils/provisioning/scripts/ensure-npm.sh" not in action:
             findings.append(msg("pins_setup_npm"))
         for workflow in map(Path, workflow_files()):
             if "actions/setup-node@" in read(workflow):
@@ -204,19 +204,23 @@ def imported(path: Path) -> set[Path]:
     return set().union(*walk([path]))
 
 
-def dotnet_contracts(solution: Path) -> tuple[list[str], str, int]:
-    findings: list[str] = []
+def sdk_contract(solution: Path) -> tuple[list[str], str]:
     sdk_pin = dotnet_sdk.pin(solution, ROOT)
     sdk = sdk_pin.version or msg("value_absent")
     if sdk_pin.problem == "missing":
-        findings.append(msg("pins_global_json_missing", relative(sdk_pin.path)))
-    elif sdk_pin.problem == "unreadable":
-        findings.append(msg("pins_global_json_unreadable", relative(sdk_pin.path)))
-    elif sdk_pin.problem:
-        findings.append(msg("pins_dotnet_sdk_form", sdk))
-    found = msbuild_files()
-    manifests = {path for path in found if path.suffix in (".props", ".targets") or path.is_relative_to(solution.parent)}
-    manifests |= set(solution_projects(solution))
+        return [msg("pins_global_json_missing", relative(sdk_pin.path))], sdk
+    if sdk_pin.problem == "unreadable":
+        return [msg("pins_global_json_unreadable", relative(sdk_pin.path))], sdk
+    if sdk_pin.problem:
+        return [msg("pins_dotnet_sdk_form", sdk)], sdk
+    return [], sdk
+
+
+def package_contracts(solutions: list[Path]) -> tuple[list[str], int]:
+    findings: list[str] = []
+    manifests = {path for path in msbuild_files() if path.suffix in (".props", ".targets")
+                 or any(path.is_relative_to(solution.parent) for solution in solutions)}
+    manifests |= {project for solution in solutions for project in solution_projects(solution)}
     consumers: dict[Path, set[Path]] = {}
     used: dict[Path, set[str]] = {}
     for project in sorted(path for path in manifests if path.suffix == ".csproj"):
@@ -262,13 +266,15 @@ def dotnet_contracts(solution: Path) -> tuple[list[str], str, int]:
             findings.append(msg("pins_central_missing", relative(path), package))
         for package in sorted(declared[path] - users[path]):
             findings.append(msg("pins_central_unused", relative(path), package))
-    return findings, sdk, sum(map(len, declared.values()))
+    return findings, sum(map(len, declared.values()))
 
 
 def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pattern, ...]) -> list[str]:
     locations = []
+    owned = ci_common.kit_owned()
     for path in tracked():
-        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path):
+        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path) or path in owned \
+                or ci_common.skill_path(path):
             continue
         if path != "README.md" and not path.startswith(scopes):
             continue
@@ -300,15 +306,19 @@ def main() -> int:
         findings, version = node_contracts()
         failures.extend(findings)
         print(f"  Node.js: .node-version = {version}")
-    solution = setting("backend/dotnet", "solution", "")
-    if "dotnet" in active or solution:
-        if not solution or not (ROOT / solution).is_file():
-            failures.append(msg("pins_solution_missing", solution or msg("value_absent")))
-        else:
-            findings, sdk, count = dotnet_contracts(ROOT / solution)
-            failures.extend(findings)
-            print(f"  .NET SDK: {relative(dotnet_sdk.pin(ROOT / solution, ROOT).path)} = {sdk}")
-            print(msg("pins_summary_nuget", count))
+    solutions = project_solutions()
+    if "dotnet" in active and not solutions:
+        failures.append(msg("pins_solution_missing", msg("value_absent")))
+    present = [ROOT / solution for solution in solutions if (ROOT / solution).is_file()]
+    failures += [msg("pins_solution_missing", solution) for solution in solutions if not (ROOT / solution).is_file()]
+    for solution in present:
+        findings, sdk = sdk_contract(solution)
+        failures.extend(findings)
+        print(f"  .NET SDK: {relative(dotnet_sdk.pin(solution, ROOT).path)} = {sdk}")
+    if present:
+        findings, count = package_contracts(present)
+        failures.extend(findings)
+        print(msg("pins_summary_nuget", count))
     if failures:
         print("\n" + msg("pins_diverged"))
         for failure in failures:

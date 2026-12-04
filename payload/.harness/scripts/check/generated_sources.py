@@ -2,9 +2,9 @@ import fnmatch
 from pathlib import Path
 import re
 
-from ci_common import GENERATED_PREFIXES, GENERATED_SEGMENTS, PAYLOAD_PREFIXES, ROOT, generated_path, get_list
+from ci_common import GENERATED_PREFIXES, GENERATED_SEGMENTS, PAYLOAD_PREFIXES, ROOT, generated_path
 
-VENDORED = (".specify/",) + tuple(f".agents/skills/{name}/" for name in get_list("docs.vendoredSkills", []))
+VENDORED = (".specify/",)
 
 
 def installed(path: str) -> str:

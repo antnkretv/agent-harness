@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from .context import KIT, msg
+
+SOURCES = KIT / "tools" / "vendor.json"
+SKILLS = ".agents/skills"
+
+
+def git(cwd: Path, *args: str) -> str:
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(msg("kit_git_failed", " ".join(args), done.stderr.strip()))
+    return done.stdout
+
+
+def fetch(source: dict, folder: Path) -> None:
+    """Источник с render - CLI первоисточника: поставку пишет его команда в пустом репозитории, а не checkout."""
+    git(folder, "init", "-q")
+    for link, target in source.get("links", {}).items():
+        (folder / link).parent.mkdir(parents=True, exist_ok=True)
+        (folder / link).resolve().parent.joinpath(target).mkdir(parents=True, exist_ok=True)
+        (folder / link).symlink_to(target)
+    if "render" in source:
+        command = ["uvx", "--from", f"git+{source['repository']}@{source['commit']}", *source["render"]]
+        done = subprocess.run(command, cwd=folder, capture_output=True, text=True)
+        if done.returncode:
+            raise SystemExit(msg("kit_vendor_render_failed", " ".join(command), done.stderr.strip()[-2000:]))
+        return
+    git(folder, "fetch", "-q", "--depth", "1", source["repository"], source["commit"])
+    git(folder, "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD")
+
+
+def owned(path: str, keep: list[str]) -> bool:
+    return any(path == item or path.startswith(item.rstrip("/") + "/") for item in keep)
+
+
+def ship(source: dict, target: str, origin: Path) -> None:
+    """Файлы комплекта из keep внутри поставочного дерева остаются как есть: поставка их не пишет и не снимает.
+    Запись kit.json файлу поставки дает правило его каталога, исполняемость - режим файла."""
+    keep = source.get("keep", [])
+    folder = KIT / "payload" / target
+    for path in sorted(folder.rglob("*")) if folder.exists() else []:
+        if path.is_file() and not owned(path.relative_to(KIT / "payload").as_posix(), keep):
+            path.unlink()
+    for path in sorted(item for item in origin.rglob("*") if item.is_file()):
+        relative = path.relative_to(origin)
+        published = f"{target}/{relative.as_posix()}"
+        if owned(published, keep):
+            continue
+        copy = folder / relative
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, copy)
+        if os.access(path, os.X_OK):
+            copy.chmod(0o755)
+    for path in sorted(folder.rglob("*"), reverse=True):
+        if path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
+
+
+def vendor(args: argparse.Namespace) -> int:
+    """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит."""
+    sources = json.loads(SOURCES.read_text(encoding="utf-8"))
+    for source in sources["sources"]:
+        if args.update:
+            source["commit"] = git(KIT, "ls-remote", source["repository"], "HEAD").split()[0]
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            fetch(source, folder)
+            places = [(f"{SKILLS}/{name}", path) for name, path in source["skills"].items()]
+            places += [(tree, tree) for tree in source.get("trees", [])]
+            for target, path in places:
+                ship(source, target, folder / path)
+                print(msg("kit_vendor_shipped", target, source["repository"], source["commit"][:12]))
+    if args.update:
+        SOURCES.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return 0

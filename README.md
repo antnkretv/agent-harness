@@ -1,71 +1,122 @@
 # agent-harness
 
-Комплект ставит в репозиторий проекта правила, гейты и конвейер задачи `issue-dev` для работы ИИ-агентов.
-В git проекта лежат только его файлы, настройки и тонкая оболочка: `.harness/project/`, `.harness/state/lock.json`,
-загрузчик `.harness/ah.py`, workflow CI и настройки агентов. Остальное, в том числе правила агентов
-`.harness/AGENTS.md` и документы комплекта `.harness/docs/`, `ah install` ставит по закрепленной в lock версии
-в неотслеживаемые пути; `AGENTS.md` проекта подключает их одной строкой.
+Конвейер для автономной разработки ИИ-агентами локально, в облаке и в CI.
+Проводит задачу от планирования до релиза и разбора алертов на проде.
+
+## Требования
+
+- `git`
+- Python 3.11.4+ и `pip`
+
+## Что поддерживается
+
+- **Агенты:** Claude Code, Codex, Cursor - локально, в облаке и в CI.
+- **Площадки и CI:** GitHub и GitHub Actions, GitLab и GitLab Runner.
+- **Задачи:** GitHub Issues, Jira.
+- **Уведомления:** Slack, комментарии в PR.
+- **Процессы:** GitHub Spec Kit, конвейер `ah-issue-dev`, Conventional Commits, gitflow, релизы.
+- **Стек:** .NET (SARIF, CSharpier), Node.js и TypeScript (npm, ESLint).
+- **Хуки и гейты:** архитектурные гейты, целостность ссылок, полезность тестов, gitleaks, shellcheck, vale, git hooks.
+- **Шаблоны:** ADR, документация, комментарии, PR, уведомления.
+- **MCP и LSP:** диагностика стендов; LSP (`csharp-ls` для .NET, TypeScript для Node.js).
+- **Observability:** разбор алертов через Grafana (Prometheus, Loki, Tempo) и Alertmanager.
 
 ## Быстрый старт
 
-Подключить проект, один раз: в корне клона проекта выполнить команду установки последнего выпуска.
+### 1. Установка и настройка
+
+В корне репозитория:
+
+**Linux / macOS:**
 
 ```bash
 curl -fsSL https://github.com/antnkretv/agent-harness/releases/latest/download/install.sh | bash
 ```
 
-На Windows - в PowerShell:
+**Windows (PowerShell):**
 
 ```powershell
 irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.ps1 | iex
 ```
 
-Скрипт скачивает архив выпуска, сверяет его sha256 с опубликованным и запускает `ah init`: вопросы о
-модулях и настройках идут подряд в терминале с вариантами и значениями по умолчанию из каталога, а после
-последнего ответа установщик ставит комплект. По умолчанию ставится ядро - конвейер, хуки и
-автоматизация - и поставщик кода с owner/name из `git remote get-url origin`: без origin `ah init` отказывает; остальные модули владелец включает сам в `ah init` или позже командой `ah change`. Ответы остаются в `.harness/project/answers.json`: повторный запуск берет их и
-спрашивает только новое. Вопросы идут только в терминале: без него скрипт отказывает до загрузки. Нужны
-git, Python 3.11+ и pip.
+Установщик проверит целостность, задаст вопросы и установит комплект.
 
-Установка лежит в клоне незакоммиченной. Ветку установки, поставщика кода и PR накатки дальше ведет агент:
-в сессии агента в том же клоне попросить выполнить `.harness/kit/skills/harness-init/SKILL.md` - скилл
-поставленной версии в кеше. Скилл переносит установку в ветку `chore/harness-install` и ведет установку по
-[AGENT.md](AGENT.md); без чата те же шаги идут командами [STAGE-1.md](installer/stages/STAGE-1.md).
+Затем попросите агента в новой сессии:
 
-Архив из `develop` вместо выпуска собирает `tools/kit.py`:
-
-```bash
-git clone -b develop https://github.com/antnkretv/agent-harness "$HOME/src/agent-harness"
-python3 "$HOME/src/agent-harness/tools/kit.py" build --commit --out "$HOME/.cache/harness"   # архив и sha256
-python3 "$HOME/.cache/harness/agent-harness-<версия>/ah.py" init --target . --archive "$HOME/.cache/harness/agent-harness-<версия>.tar.gz"
+```text
+Выполни инструкцию из ~/.cache/agent-harness-<версия>/kit/skills/harness-init/SKILL.md
 ```
 
-Поставить у разработчика, в CI и в облачной сессии; хуки `post-checkout`, `post-merge` и каждый хук агента
-(`.harness/ah.py hook`) зовут ее сами:
+- Создаст ветку
+- Проверит готовность окружения
+- Исправит ошибки
+- Проведет ревью и откроет PR
+- Напишет отчет
 
-```bash
-python3 .harness/ah.py install   # Windows: py -3 .harness/ah.py install
+### 2. Использование
+
+#### 2.1 Разработка по конвейеру
+
+В новой сессии введите:
+
+```
+/ah-issue-dev [флаги] <ключ задачи или постановка>
 ```
 
-## Обновление и смена настроек
+| Флаг             | Что задает                                                       | Значения                                    | По умолчанию               |
+| ---------------- | ---------------------------------------------------------------- | ------------------------------------------- | -------------------------- |
+| `--base <ветка>` | ветка, от которой режется задача и куда идет PR                  | имя ветки                                   | `git.baseBranch` манифеста |
+| `--review`       | где идет ревью                                                   | `local` - в сессии, `ci` - в CI             | настройка ревью в манифесте |
+| `--rounds`       | максимальное кол-во кругов ревью, далее решение за разработчиком | `<N>`, `max` - без предела, `0` - без ревью | 5 кругов                   |
+| `--merge`        | кто вливает PR                                                   | `human`, `agent`                            | `human`                    |
 
-```bash
-python3 .harness/ah.py upgrade --commit develop   # или --version <версия>: ветка, новая версия, lock и черновой PR
+- Флаги задаются первыми в сообщении сразу после вызова скилла.
+- Одна сессия - одна задача. Прерванную задачу сессия продолжает с незакрытого шага. Новая задача в той же сессии передается новой сессии с флагами текущей, а сама сессия выступает оркестратором. 
+- PR в Ready переводится автоматически после ревью и проверок.
+
+#### 2.2 Релиз 
+
+Требуется включенный модуль релиза (Release):
+
+```
+/ah-release [--merge human|agent]
 ```
 
-Смена модулей и настроек - `python3 .harness/ah.py change` в терминале: все вопросы с прежними ответами,
-затем установка. Правку манифеста руками ставит `python3 .harness/ah.py apply` без вопросов. Обновление из архива - скилл `harness-sync` архива
-([AGENT.md](AGENT.md#обновление-и-смена-настроек)).
+| Флаг      | Что задает                         | Значения         | По умолчанию |
+| --------- | ---------------------------------- | ---------------- | ------------ |
+| `--merge` | кто вливает release PR и PR правок | `human`, `agent` | `human`      |
 
-## Выпуск
+- Сессия релиза делает срез release PR из базовой ветки, ждет мержа релизного PR, ждет CD релиза, пишет итог в release PR и открывает обратный мерж в базовую ветку.
+- PR в Ready переводится автоматически после проверок.
 
-```bash
-git switch master && git merge --ff-only origin/develop   # version в kit.json поднята в develop
-git push origin master                                    # release.yml ставит тег v<версия>, публикует архив и sha256
-```
+#### 2.3 Без конвейера
 
-## Подробнее
+Без вызова `/ah-issue-dev` или `/ah-release` комплект не мешает работе: хуки ничего не проверяют и не блокируют, кроме запрета агенту читать `.harness/settings.env`.
 
-- Установленный слой, установка по lock и обновление - [harness.md](payload/.harness/docs/harness.md).
-- Модули, архив под решения, манифест и коды установщика - [PARAMETERS.md](PARAMETERS.md).
-- Сборка, проверка, выпуск и устройство комплекта - [MAINTAINING.md](MAINTAINING.md).
+### 3. Обслуживание
+
+| Задача | Команда |
+| :--- | :--- |
+| Обновить до новой версии | `python3 .harness/ah.py upgrade --version <версия>` |
+| Изменить конфигурацию | `python3 .harness/ah.py change` |
+| Применить ручные правки манифеста | `python3 .harness/ah.py apply` |
+
+На Windows вместо `python3` - `py -3`.
+
+Обновление из локального архива - скилл `harness-sync`, см. [INSTALL.md](INSTALL.md).
+
+## Как это устроено
+
+- **В git:**
+  - настройки `.harness/project/`;
+  - версия комплекта `.harness/project/lock.json`;
+  - скрипт взаимодействия `.harness/ah.py`;
+  - `AGENTS.md` и `CLAUDE.md`;
+  - настройки агентов и workflow CI;
+  - правила и скиллы проекта в `.agents/`.
+- **Вне git:** правила, скиллы, документы и скрипты комплекта. Их ставит хук старта сессии агента - `SessionStart` у Claude Code и Codex, `sessionStart` и `workspaceOpen` у Cursor, в CI - шаг установки.
+
+## Документация
+
+- [PARAMETERS.md](PARAMETERS.md) - модули, манифест и коды установщика.
+- [MAINTAINING.md](MAINTAINING.md) - сборка архива из `develop`, проверка и выпуск.

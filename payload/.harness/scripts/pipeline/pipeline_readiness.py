@@ -13,21 +13,17 @@ import subprocess
 import sys
 import time
 
-from ci_common import checks_state, forge, head_checks, msg, protected_status, release_change, threads_resolved
-from manifest import entry_extensions
-from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest, produced_by
+from ci_common import READY_STATUS, checks_state, forge, head_checks, msg, protected_status, threads_resolved
+from manifest import METHODOLOGY, methodology
+from manifest_defaults import enabled
+import pipeline_engine as engine
+import facts_release
+import pipeline_facts
+from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest
 
-CHECK_RUNS = 'pull_request_read:get_check_runs'
 
-
-def cut_of(head: str, source: str) -> bool:
-    if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
-        return False
-    root = Path(__file__).resolve().parents[3]
-    subprocess.run(["git", "-C", str(root), "fetch", "--quiet", "origin", source], capture_output=True, check=False, timeout=60)
-    found = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", head, f"origin/{source}"],
-                           capture_output=True, check=False, timeout=30)
-    return found.returncode == 0
+def foreign_runner(audits: dict, processes: dict, runner: str) -> str:
+    return next((name for name, audit in audits.items() if name not in processes or audit.get('runner') != runner), '')
 
 
 class Readiness:
@@ -35,34 +31,35 @@ class Readiness:
         self.pipeline = pipeline
 
     def ready_readers(self) -> dict:
-        return {'pull_request_read:get_status': self.ready_reviews, 'pull_request_read:get_review_comments': self.ready_threads, CHECK_RUNS: self.ready_checks}
+        return {'reviews': self.ready_reviews, 'threads': self.ready_threads, engine.CHECKS: self.ready_checks}
 
     def reviewed(self) -> bool:
-        return any(entry['process'] == 'review' for entry in self.pipeline.steps)
+        return bool(self.pipeline.judged_steps())
 
-    def release_change(self, change) -> bool:
+    def base_entry(self, change, fact: str) -> tuple[dict, dict] | None:
         try:
             project = base_manifest(change.base_sha, 'project/manifest.json')
-            composition = base_manifest(change.base_sha, 'pipelines.json').get(self.pipeline.args.pipeline)
-        except (Blocked, AttributeError, ValueError):
-            return False
-        git, flow = project.get('git', {}), entry_extensions(project.get('modules', {}).get('release'))
-        release, source = git.get('releaseBranch'), git.get('baseBranch')
-        return (bool(release and source) and 'tag-flow' in flow
-                and change.base == release and composition == self.pipeline.composition
-                and release_change(change.head, change.base)
-                and cut_of(change.head_sha, source))
+            declared = base_manifest(change.base_sha, METHODOLOGY)
+            if declared['pipelines'].get(self.pipeline.args.pipeline) != self.pipeline.composition:
+                return None
+            entry = engine.producer(declared, fact)
+        except (Blocked, AttributeError, KeyError, ValueError):
+            return None
+        if not entry or entry.get('module') and entry['module'] not in enabled(project):
+            return None
+        return project, entry
+
+    def waived(self, change) -> bool:
+        steps = [step for _, step in engine.pairs(self.pipeline.steps)]
+        return pipeline_facts.produced(steps, 'release-pr') and facts_release.cut_unreviewed(self, change)
 
     def require_readers(self, ready: dict) -> None:
-        required = set(self.ready_readers()) if self.reviewed() else {CHECK_RUNS}
-        mismatch = {item.get('check') for item in ready.get('readiness', [])} ^ required
-        if mismatch:
-            raise Blocked(msg('runtime_unsupported_audit_composition') + ': ' + ', '.join(sorted(map(str, mismatch))))
+        engine.require_readers(ready, self.reviewed())
 
     def ready_step(self) -> tuple[dict, dict]:
-        found = produced_by(self.pipeline.steps, self.pipeline.processes, 'ready-pr')
+        found = engine.readiness_step(self.pipeline.steps)
         if not found:
-            raise Blocked(msg('runtime_missing_process_definition') + 'ready-pr')
+            raise Blocked(msg('runtime_missing_process_definition') + self.pipeline.args.pipeline)
         return found
 
     def ready_inputs(self) -> None:
@@ -71,11 +68,11 @@ class Readiness:
         _, ready = self.ready_step()
         self.require_readers(ready)
         readers = self.ready_readers()
-        for check in dict.fromkeys(item['check'] for item in ready['readiness']):
-            readers[check](change)
+        for reader in dict.fromkeys(item['reader'] for item in ready['readiness']):
+            readers[reader](change)
 
     def ready_reviews(self, change) -> None:
-        if self.pipeline.review() != 'approved':
+        if self.pipeline.verdict(self.pipeline.judged_steps()[0][0]['definition']) != 'approved':
             raise Blocked(msg('runtime_review_requested_changes'))
 
     def ready_threads(self, change) -> None:
@@ -95,7 +92,7 @@ class Readiness:
                 login = self.pipeline.args.reviewer or forge.login()
                 if getattr(checks[name], 'kind', '') != 'status' or getattr(checks[name], 'author', '') != login:
                     raise Blocked(msg('runtime_required_protected_status_has_an_unexpected_publisher') + name)
-                if name == 'pipeline/ready' and (not self.ready_provenance(change, checks[name])):
+                if name == READY_STATUS and (not self.ready_provenance(change, checks[name])):
                     raise Blocked(msg('runtime_current_protected_process_readiness_does_not_match_the_review_rou'))
             elif getattr(checks[name], 'kind', '') != 'job':
                 raise Blocked(msg('runtime_required_ci_job_is_missing_a_same_name_status_is_insufficient') + name)
@@ -128,7 +125,7 @@ class Readiness:
         self.pipeline.audit_evidence['checks'] = {name: {'state': check.state, 'url': check.url} for name, check in head_checks(change.head_sha).items()}
         audits = {}
         if self.pipeline.audit_processes:
-            review_round.install_cli(process_config.ci_kind())
+            review_round.install_cli(process_config.ci_kind("reviewer"))
         for name in self.pipeline.audit_processes:
             definition = self.pipeline.processes.get(name)
             if not definition or not definition.get('steps'):
@@ -160,19 +157,21 @@ class Readiness:
             live_task = review_evidence.task_context(change.number) if live_task is None else live_task
             required = sorted({name for name in self.pipeline.args.required_check if not protected_status(name)})
             snapshot = {'head': change.head_sha, 'base': change.base_sha, 'policy': review_evidence.policy_hash(change.base_sha), 'task': hashlib.sha256(live_task.encode()).hexdigest()}
-            composition, processes = base_definitions(change.base_sha)
-            audited_processes = self.pipeline.supported_audit_processes(composition, processes)
+            composition, processes, runner = base_definitions(change.base_sha, self.pipeline.args.pipeline)
+            audited_processes = engine.audit_processes(composition, processes)
             evidence = forge.review_run(change.number, proof.url, snapshot)
             if not any((job.get('name') == 'pipeline-readiness' and job.get('conclusion') == 'success' for job in evidence['jobs'])):
                 return False
             files = forge.review_artifact(proof.url, 'review-pipeline-audit')
             report = json.loads(files.get('pipeline-audit.json', b''))
             audited = report.get('snapshot', {})
-            if report.get('v') != 1 or report.get('kind') != 'pipeline-audit' or report.get('pipeline') != 'change' or (report.get('change') != change.number) or (report.get('run') != proof.url) or any((audited.get(key) != snapshot[key] for key in ('head', 'base', 'policy'))) or (audited.get('composition') != digest(composition)) or (audited.get('task') != digest([live_task, 'change', '', change.number, required])) or (report.get('taskContext') != digest(live_task)) or (report.get('requiredChecks') != required) or (proof.description != review_evidence.readiness_fingerprint(change, digest(live_task), policy=snapshot['policy'])) or (set(report.get('processes', {})) != set(audited_processes)):
+            if report.get('v') != 1 or report.get('kind') != 'pipeline-audit' or report.get('pipeline') != self.pipeline.args.pipeline or (report.get('change') != change.number) or (report.get('run') != proof.url) or any((audited.get(key) != snapshot[key] for key in ('head', 'base', 'policy'))) or (audited.get('composition') != digest(composition)) or (audited.get('task') != digest([live_task, self.pipeline.args.pipeline, '', change.number, required])) or (report.get('taskContext') != digest(live_task)) or (report.get('requiredChecks') != required) or (proof.description != review_evidence.readiness_fingerprint(change, digest(live_task), policy=snapshot['policy'])) or (set(report.get('processes', {})) != set(audited_processes)):
+                return False
+            if foreign_runner(report['processes'], processes, runner):
                 return False
             for name, audit in report['processes'].items():
                 invocation = audit.get('invocation', {})
-                if audit.get('runner') != processes[name].get('auditRunner') or audit.get('decision') != 'approve' or audit.get('snapshot') != audited or (invocation.get('exit') != 0):
+                if audit.get('decision') != 'approve' or audit.get('snapshot') != audited or (invocation.get('exit') != 0):
                     return False
                 for record in (audit, invocation):
                     path = record.get('log', '')
@@ -191,7 +190,7 @@ class Readiness:
     def ready(self) -> int:
         self.ready_inputs()
         change = self.pipeline.change()
-        if self.reviewed() or not self.release_change(change):
+        if self.reviewed() or not self.waived(change):
             self.ready_proof(change)
         head, base = (change.head_sha, change.base_sha)
         if change.state != 'open':
@@ -205,7 +204,7 @@ class Readiness:
 
     def ready_proof(self, change) -> None:
         checks = forge.commit_results(change.head_sha)
-        proof = checks.get('pipeline/ready')
+        proof = checks.get(READY_STATUS)
         contexts = [checks.get(review_verdict.context(entry.get('id', ''))) for entry in review_policy.passes()]
         login = self.pipeline.args.reviewer or (forge.login() if forge.in_ci() else '')
         if proof is None or proof.state != 'success' or (not proof.url) or (getattr(proof, 'author', '') != login) or (getattr(proof, 'kind', '') != 'status') or (getattr(proof, 'description', '') != self.readiness_fingerprint(change, digest(live_task := review_evidence.task_context(change.number)))) or any((check is None or check.url != proof.url or getattr(check, 'author', '') != login for check in contexts)) or (not self.ready_provenance(change, proof, live_task)):
@@ -225,9 +224,10 @@ class Readiness:
             audits = report.get('processes', {})
             if set(audits) != set(self.pipeline.audit_processes):
                 raise Blocked(msg('runtime_a_mandatory_process_audit_is_missing'))
+            foreign = foreign_runner(audits, self.pipeline.processes, methodology('auditRunner'))
+            if foreign:
+                raise Blocked(msg('runtime_process_audit_runner_differs_from_the_trusted_policy') + foreign)
             for name, audit in audits.items():
-                if audit.get('runner') != self.pipeline.processes.get(name, {}).get('auditRunner'):
-                    raise Blocked(msg('runtime_process_audit_runner_differs_from_the_trusted_policy') + name)
                 paths = (audit.get('log', ''), audit.get('invocation', {}).get('log', ''))
                 if any((not path or Path(path).name != path or (self.pipeline.work / path).resolve().parent != self.pipeline.work.resolve() for path in paths)):
                     raise Blocked(msg('runtime_process_audit_artifact_path_is_invalid'))

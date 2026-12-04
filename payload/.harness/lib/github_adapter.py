@@ -11,12 +11,11 @@ import subprocess
 import sys
 import urllib.parse
 from collections.abc import Sequence
-from datetime import datetime, timezone
 
 import forge
 import rest
 import tracker
-from manifest import get
+from manifest import root, workflow
 from platform_messages import msg
 
 MAX_DESCRIPTION = 140
@@ -441,19 +440,6 @@ class GitHubForge(forge.Forge):
                 return None
             raise
 
-    def historical_heads(self, pull: forge.Change, before: int) -> list[str]:
-        if pull.cross_repo:
-            return []
-        heads = {forge.observed_head(item.get("commit_id"), item.get("submitted_at"), before)
-                 for item in self._items("pulls", str(pull.number), "reviews")}
-        params = {"branch": pull.head, "created": "<" + datetime.fromtimestamp(before, timezone.utc).strftime(rest.STAMP)}
-        for run in self._items("actions", "runs", key="workflow_runs", params=params):
-            if (run.get("head_branch") == pull.head
-                    and same_repo((run.get("repository") or {}).get("full_name", ""), self.repo())
-                    and same_repo((run.get("head_repository") or {}).get("full_name", ""), self.repo())):
-                heads.add(forge.observed_head(run.get("head_sha"), run.get("created_at"), before))
-        return sorted(heads - {""})
-
     def review_input_change(self, run: str) -> forge.Change | None:
         if not run.isdecimal() or os.environ.get("GITHUB_EVENT_NAME") != "workflow_run":
             raise forge.ForgeError(msg("event_input_run_untrusted"))
@@ -463,12 +449,12 @@ class GitHubForge(forge.Forge):
         repository = source.get("repository") or {}
         if (event.get("action") != "completed" or str((event.get("workflow_run") or {}).get("id")) != run
                 or str(source.get("id")) != run or not repository.get("id") or repository.get("full_name") != self.repo()
-                or source.get("path") != ".github/workflows/review-inputs.yml"
+                or source.get("path") != workflow("reviewInputs")
                 or source.get("event") not in ("pull_request_review", "pull_request_review_comment")
                 or source.get("status") != "completed" or source.get("conclusion") != "success"):
             raise forge.ForgeError(msg("event_input_run_untrusted"))
-        workflow = self._call("GET", "actions", "workflows", str(source.get("workflow_id") or ""))
-        if workflow.get("path") != ".github/workflows/review-inputs.yml":
+        declared = self._call("GET", "actions", "workflows", str(source.get("workflow_id") or ""))
+        if declared.get("path") != workflow("reviewInputs"):
             raise forge.ForgeError(msg("event_input_run_untrusted"))
         pulls = source.get("pull_requests") or []
         event_pulls = (event.get("workflow_run") or {}).get("pull_requests") or []
@@ -510,14 +496,14 @@ class GitHubForge(forge.Forge):
             if (str(run.get("id")) != self.run_id() or run.get("event") != event_name
                     or (run.get("repository") or {}).get("full_name") != self.repo()
                     or str(run.get("run_attempt")) != self.run_attempt()
-                    or run.get("path") != get("processes.review.workflow", "", file="methodology.json")):
+                    or run.get("path") != workflow("review")):
                 return msg("github_publisher_run", self.run_id())
             if event_name == "pull_request_target":
                 pull = event.get("pull_request") or {}
                 stamp = os.environ.get("GITHUB_WORKFLOW_SHA", "")
                 default = self.default_branch()
-                workflow = get("processes.review.workflow", "", file="methodology.json")
-                checkout = subprocess.run(["git", "-C", os.path.join(os.path.dirname(__file__), "..", ".."),
+                review = workflow("review")
+                checkout = subprocess.run(["git", "-C", root(),
                                            "rev-parse", "HEAD"], capture_output=True, text=True, check=False, timeout=10)
                 if not (event.get("action") in ("labeled", "edited")
                         and bool(head and base)
@@ -525,7 +511,7 @@ class GitHubForge(forge.Forge):
                         and (pull.get("base") or {}).get("sha") == base and run.get("head_sha") in (head, base)
                         and re.fullmatch(r"[0-9a-f]{40}", stamp) and os.environ.get("GITHUB_SHA") == stamp
                         and default and os.environ.get("GITHUB_WORKFLOW_REF") ==
-                        f"{self.repo()}/{workflow}@refs/heads/{default}"
+                        f"{self.repo()}/{review}@refs/heads/{default}"
                         and checkout.returncode == 0 and checkout.stdout.strip() == base):
                     return msg("github_publisher_target", number)
                 if (pull.get("base") or {}).get("ref") == default:

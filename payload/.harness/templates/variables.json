@@ -1,9 +1,9 @@
 {
-  "style": "docs/platform/standards/text.md#язык-описаний-задач-и-комментариев",
+  "style": ".agents/rules/text.md#язык-описаний-задач-и-комментариев",
   "variables": {
     "AgentReply": {
       "about": "текст комментария агента: ответ на событие (последнее сообщение сессии в режиме reply), комментарий по ходу работы, разбор ревью или алерта",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента"
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента"
     },
     "AlertComponent": {
       "about": "значение метки компонента алерта, настройка alert-triage.component; нет метки - дефис"
@@ -32,9 +32,6 @@
     "AlertsLink": {
       "about": "ссылка Markdown на горящие алерты в Grafana"
     },
-    "ArchiveSha": {
-      "about": "sha256 архива выпуска комплекта, который закрепляет lock.json"
-    },
     "Areas": {
       "about": "области деплоя, которые менял релиз, через запятую"
     },
@@ -44,7 +41,7 @@
     "AuditReport": {
       "about": "итог аудита перед PR",
       "form": "forms/pre-draft-audit",
-      "prompt": ".harness/prompts/stage/pre-draft-audit.md#итог"
+      "prompt": ".harness/kit/prompts/steps/verification/pre-draft-audit.md#итог"
     },
     "BackMergeChange": {
       "about": "PR обратного слияния: ссылка Markdown, а если PR не найден или список PR не прочитан - пометка из реестра сообщений; обратное слияние не нужно - строки нет"
@@ -56,12 +53,12 @@
       "about": "база рабочей копии задачи, например origin/develop"
     },
     "BashPrefixes": {
-      "about": "префиксы команд, которые разрешает исполнителю allowedTools"
+      "about": "префиксы команд, которые разрешает исполнителю список tools.allow"
     },
     "ChangeBody": {
       "about": "описание PR по разделам формы площадки",
       "form": "forge.changeTemplate",
-      "prompt": ".harness/CONTRIBUTING.md#3-pull-requests"
+      "prompt": ".harness/kit/CONTRIBUTING.md#3-pull-requests"
     },
     "ChangeCount": {
       "about": "число PR в релизе"
@@ -86,34 +83,34 @@
     },
     "CloseKept": {
       "about": "что из сделанного в запросе сохранено и где, что потеряно",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CloseReason": {
       "about": "почему запрос закрыт без мержа",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CloseRemaining": {
       "about": "что осталось сделать по задаче запроса",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CloseSuccessor": {
       "about": "куда переехала работа: запрос, ветка или фраза \"работа не продолжается\"",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CommitBody": {
       "about": "тело коммита; не нужно - пусто",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента"
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента"
     },
     "CommitCount": {
       "about": "число коммитов, которых нет в базовой ветке"
     },
     "CommitSubject": {
       "about": "заголовок коммита",
-      "prompt": ".harness/CONTRIBUTING.md#1-сообщения-коммитов"
+      "prompt": ".harness/kit/CONTRIBUTING.md#1-сообщения-коммитов"
     },
     "CompareLink": {
       "about": "ссылка Markdown на сравнение прошлого и нового тега"
@@ -121,14 +118,14 @@
     "DelegatedReport": {
       "about": "ответ исполнителя постановки",
       "form": "forms/delegated",
-      "prompt": ".harness/docs/delegated-task.md#ответ"
+      "prompt": ".agents/skills/ah-issue-dev/delegated-task.md#ответ"
     },
     "ChangeStats": {
       "about": "раскрываемый блок статистики сессии в описании PR: ссылка на сессию и затраты разработки; без записи затрат блока нет",
       "part": "parts/change-stats"
     },
     "DescriptionFlags": {
-      "about": "флаги сессии и PR в команде сборки описания из вставки prompts/session/description.md: --session, у пересборки описания открытого PR также --change"
+      "about": "флаги сессии и PR в команде сборки описания из вставки prompts/steps/draft-pr/draft-pr/description.md: --session, у пересборки описания открытого PR также --change"
     },
     "DevCost": {
       "about": "затраты разработки PR: модель, время и токены без журналов ревьюеров; у пустой записи из прочитанного журнала - строка о том, что затраты агента недоступны",
@@ -165,9 +162,6 @@
     "FailedStage": {
       "about": "этап, на котором релиз отказал; успех - строки нет"
     },
-    "FileCount": {
-      "about": "число файлов, которые изменило обновление комплекта"
-    },
     "FixRef": {
       "about": "короткая ссылка на PR правки сбоя релиза; PR правки еще нет - пусто"
     },
@@ -183,13 +177,10 @@
     "IssueText": {
       "about": "тело задачи, которую заводит агент, по разделам формы задачи",
       "form": "tracker.issueTemplate",
-      "prompt": ".harness/CONTRIBUTING.md#12-задачи"
+      "prompt": ".harness/kit/CONTRIBUTING.md#12-задачи"
     },
     "Issues": {
       "about": "задачи, которые закрыли PR релиза, через запятую"
-    },
-    "KitVersion": {
-      "about": "версия комплекта после обновления"
     },
     "LocalBaseRef": {
       "about": "ссылка на базовую ветку, с которой сравнивает локальный круг"
@@ -218,7 +209,7 @@
       "about": "путь основного клона, из которого убирают рабочую копию задачи"
     },
     "ManagedLabel": {
-      "about": "метка PR, который ведет конвейер: processes.review.managedLabel методологии"
+      "about": "метка PR, который ведет конвейер: review.labels.managed методологии"
     },
     "MergeLabel": {
       "about": "метка PR, которая поручает мерж агенту: handoff.label шага merge"
@@ -227,11 +218,11 @@
       "about": "полный SHA головы PR, которую сверила передача мержа: ожидаемая голова при мерже"
     },
     "MergeMethod": {
-      "about": "способ мержа PR агентом: handoff.method шага merge"
+      "about": "способ мержа PR агентом: method шага merge"
     },
     "MergeNote": {
       "about": "заметка агента в задаче после мержа промежуточного PR",
-      "prompt": ".agents/skills/issue-dev/SKILL.md#after-merge"
+      "prompt": ".harness/kit/prompts/steps/merge/after-merge.md#after-merge"
     },
     "NoteType": {
       "about": "тип комментария агента: агент передает ключ, render ставит название из values; неизвестный ключ render отклоняет",
@@ -253,13 +244,10 @@
       "about": "состояние, до которого дошел конвейер сессии: текст шага гейта"
     },
     "PollMinutes": {
-      "about": "шаг опроса ожидания в минутах: processes.review.fallback.pollMinutes"
+      "about": "шаг опроса ожидания в минутах: review.fallback.pollMinutes"
     },
     "PreviousTag": {
       "about": "тег прошлого релиза"
-    },
-    "PreviousVersion": {
-      "about": "версия комплекта до обновления"
     },
     "ProductionBranch": {
       "about": "ветка выпуска git.releaseBranch: в нее идут release PR и хотфиксы"
@@ -289,7 +277,7 @@
       "about": "путь копии базовой ветки, откуда проход берет планки"
     },
     "ReviewBodyChars": {
-      "about": "предел длины тела вердикта прохода в символах: processes.review.bodyChars"
+      "about": "предел длины тела вердикта прохода в символах: review.limits.bodyChars"
     },
     "ReviewDecided": {
       "about": "реестр решенного: прошлые вердикты прохода и закрытые построчные находки"
@@ -302,25 +290,25 @@
       "part": "parts/tokens"
     },
     "ReviewLabel": {
-      "about": "метка запроса круга ревью: processes.review.label методологии"
+      "about": "метка запроса круга ревью: review.labels.request методологии"
     },
     "ReviewModel": {
       "about": "модель проходов локального круга: модель комплекта для провайдера сессии или модель текущей сессии"
     },
     "ReviewMode": {
-      "about": "как шел круг: круг CI либо processes.review.fallback.mark локального круга с причиной"
+      "about": "как шел круг: круг CI либо tokens.localRound локального круга с причиной"
     },
     "ReviewReasons": {
       "about": "причины, по которым круг ревью не завершен: строка на проход или наблюдение"
     },
     "ReviewReport": {
-      "about": "итог skill review",
+      "about": "итог skill ah-review",
       "form": "forms/review",
-      "prompt": ".agents/skills/review/SKILL.md#ответ"
+      "prompt": ".agents/skills/ah-review/SKILL.md#ответ"
     },
     "ReviewResult": {
       "about": "суждение прохода: поле body ответа ревьюера с построчными находками, которые площадка не приняла",
-      "prompt": ".harness/prompts/review/common.md#ответ"
+      "prompt": ".harness/kit/prompts/review/common.md#ответ"
     },
     "ReviewRounds": {
       "about": "число кругов ревью: разные SHA среди опубликованных вердиктов PR"
@@ -329,16 +317,16 @@
       "about": "сумма времени опубликованных вердиктов PR: до часа в минутах, дальше в часах и минутах"
     },
     "ReviewTitle": {
-      "about": "заголовок прохода ревью: processes.review.steps[].title"
+      "about": "заголовок прохода ревью: ключ title_pass_<проход> в .harness/kit/messages.env"
     },
     "ReviewType": {
-      "about": "название прохода ревью: processes.review.steps[].marker"
+      "about": "название прохода ревью: tokens.passMarkers"
     },
     "ReviewIcon": {
       "about": "значок решения прохода: verdict_icon_<решение> словаря messages.env"
     },
     "ReviewVerdict": {
-      "about": "слово решения прохода: processes.review.verdicts"
+      "about": "слово решения прохода: tokens.verdicts"
     },
     "ReviewVerdicts": {
       "about": "последние вердикты проходов PR: проход, решение, источник и SHA через запятую; вердиктов нет - слово нет, поставщик кода не ответил - пометка из реестра сообщений"
@@ -370,7 +358,7 @@
       "about": "идентификатор сессии агента, которую ведет конвейер"
     },
     "StepDoc": {
-      "about": "раздел документа, по которому выполняется шаг конвейера: поле doc шага или раздел процесса develop"
+      "about": "промпт шага конвейера prompts/steps/<процесс>/<шаг>.md: путь выводится из id процесса и шага"
     },
     "StepKey": {
       "about": "ключ шага процесса, который шлюз сессии поручает агенту, например clarify или implement, а у стадии review - ключ стадии; StageKey называет только стадию конвейера"
@@ -410,7 +398,7 @@
     },
     "SessionSummary": {
       "about": "итог сессии агента",
-      "prompt": "docs/platform/standards/text.md#задачи-изменения-и-ответы-агента"
+      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента"
     },
     "SessionTime": {
       "about": "время сессии агента от запуска до конца: до часа в минутах, дальше в часах и минутах; неизвестно - пусто"
@@ -418,7 +406,7 @@
     "SimplifyReport": {
       "about": "итог упрощения",
       "form": "forms/simplify",
-      "prompt": ".agents/skills/code-simplifier/SKILL.md#3-правки"
+      "prompt": ".agents/skills/ah-code-simplifier/SKILL.md#3-правки"
     },
     "StageDefinition": {
       "about": "объявленное определение процесса для аудита процесса, JSON"
@@ -442,7 +430,7 @@
       "about": "поручение сессии стадии"
     },
     "StallLimit": {
-      "about": "порог кругов с запросом правок подряд: processes.review.stallRounds"
+      "about": "порог кругов с запросом правок подряд: review.limits.stallRounds"
     },
     "StallRounds": {
       "about": "число кругов подряд, в которых проход просит правки"
@@ -452,7 +440,7 @@
     },
     "ThreadReply": {
       "about": "ответ агента в треде ревью",
-      "prompt": ".agents/skills/issue-dev/SKILL.md#review-comments"
+      "prompt": ".harness/kit/prompts/steps/review/review.md#review-comments"
     },
     "TriageDecision": {
       "about": "решение отбора по срабатыванию: разбор запрошен, очередь или отказ"
@@ -461,7 +449,7 @@
       "about": "запись конвейера разбора в issue алерта из реестра сообщений: повтор, ручной запрос или итог разбора"
     },
     "WaitMinutes": {
-      "about": "срок ожидания вердиктов удаленного круга в минутах: processes.review.fallback.waitMinutes"
+      "about": "срок ожидания вердиктов удаленного круга в минутах: review.fallback.waitMinutes"
     },
     "WorkTree": {
       "about": "путь рабочей копии задачи"
@@ -474,6 +462,9 @@
     },
     "FixLines": {
       "about": "предел строк диффа правки после апрува всех проходов без нового круга: policies.postApprovalFix.lines"
+    },
+    "FixDoc": {
+      "about": "раздел документа с полными условиями правки после апрува: policies.postApprovalFix.doc"
     },
     "ChangeFixes": {
       "about": "список правок после апрува всех проходов: коммиты, принятые без нового круга; без них пусто",

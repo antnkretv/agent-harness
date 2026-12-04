@@ -1,5 +1,6 @@
 # Выпуск комплекта: пуш в master с версией kit.json, у которой еще нет тега, проходит проверку комплекта,
 # собирает архив и публикует выпуск v<версия> с файлом sha256; тег на этом коммите создает сам выпуск.
+# Пуш в интеграционную ветку integration/<тема> публикует предвыпуск v<версия>-rc.<N> той же сборкой.
 # Скрипты install.sh и install.ps1 идут в выпуск с именем, версией и адресом комплекта из kit.json. Повтор задания
 # только дозагружает недостающие файлы. Загрузчик проекта, ah init и ah upgrade скачивают архив по адресу
 # выпуска: install.sh, install.ps1, ah init и ah upgrade сверяют его с опубликованным .sha256, а lock проекта
@@ -8,7 +9,7 @@ name: release
 
 on:
   push:
-    branches: [master]
+    branches: [master, "integration/**"]
 
 permissions:
   contents: write
@@ -23,23 +24,37 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
       # Версия без подъема в kit.json уже выпущена с другого коммита: такой пуш выпуска не делает.
       - name: Version
         id: version
         run: |
-          tag="v$(python3 -c 'import json; print(json.load(open("kit.json"))["version"])')"
-          echo "TAG=$tag" >> "$GITHUB_ENV"
-          tagged="$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)"
-          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
-            echo "::notice::версия $tag уже выпущена с коммита $tagged: поднимите version в kit.json"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+          version="$(python3 -c 'import json; print(json.load(open("kit.json"))["version"])')"
+          if [ "$GITHUB_REF_NAME" = master ]; then
+            tag="v$version"
+            tagged="$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)"
+            if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+              echo "::notice::версия $tag уже выпущена с коммита $tagged: поднимите version в kit.json"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "PRERELEASE=--prerelease" >> "$GITHUB_ENV"
+            if git rev-parse -q --verify "refs/tags/v$version^{commit}" > /dev/null; then
+              echo "::notice::версия v$version уже выпущена: поднимите version в kit.json для предвыпусков"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            fi
+            tag="$(git tag --points-at "$GITHUB_SHA" --list "v$version-rc.*" | sort -t. -k4 -n | tail -n 1)"
+            if [ -z "$tag" ]; then
+              last="$(git tag --list "v$version-rc.*" | sed "s/^v$version-rc\.//" | { grep -E '^[0-9]+$' || true; } | sort -n | tail -n 1)"
+              tag="v$version-rc.$(( ${last:-0} + 1 ))"
+            fi
           fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
       - name: Setup Node
         if: steps.version.outputs.skip != 'true'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version-file: tools/fixtures/node/.node-version
       - name: Smoke tools
@@ -51,6 +66,8 @@ jobs:
       - name: Build archive
         if: steps.version.outputs.skip != 'true'
         run: |
+          python3 -c 'import os, re; text = open("kit.json", encoding="utf-8").read(); open("kit.json", "w", encoding="utf-8").write(re.sub(r"\"version\": \"[^\"]*\"", "\"version\": \"%s\"" % os.environ["TAG"][1:], text, count=1))'
+          test "$(python3 -c 'import json; print(json.load(open("kit.json"))["version"])')" = "${TAG#v}"
           python3 tools/kit.py build --out dist
           name="$(python3 -c 'import json; print(json.load(open("kit.json"))["name"])')"
           repository="$(python3 -c 'import json; print(json.load(open("kit.json"))["repository"])')"
@@ -78,7 +95,7 @@ jobs:
             fi
           fi
           if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" dist/*.tar.gz dist/*.tar.gz.sha256 dist/install.sh dist/install.ps1 --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+            gh release create "$TAG" dist/*.tar.gz dist/*.tar.gz.sha256 dist/install.sh dist/install.ps1 --target "$GITHUB_SHA" --title "$TAG" --generate-notes ${PRERELEASE:-}
             exit 0
           fi
           mkdir -p published

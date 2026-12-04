@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Публикуемые тексты из файлов-шаблонов: рендер, справка и гейт реестра.
-
-Шаблон - файл templates/<класс>/<имя>.md, его идентификатор - путь без расширения.
-Переменная - ${Name} с записью в templates/variables.json. Устройство и порядок
-добавления шаблона - .harness/docs/templates.md.
-
-    ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py list
-    ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py show <шаблон>
-    ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py render <шаблон> --set Имя=текст --set-file Имя=файл [--change N] [--commit SHA] [--issue задача] [--refs задача] [--session id] [--out файл]
-    ./.harness/hooks/python.cmd .harness/scripts/text/text_templates.py form <ИМЯ> [--out файл]
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -23,24 +11,22 @@ import subprocess
 import sys
 from collections.abc import Mapping
 
-if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import BASE_BRANCH, ROOT, git, msg  # noqa: E402
+from ci_common import ROOT, git, msg, required  # noqa: E402
 import text_data  # noqa: E402
 import text_forms  # noqa: E402
 from text_primitives import Violation, line_of  # noqa: E402
 
 FOLDER = text_forms.FOLDER
 REGISTRY = FOLDER + "variables.json"
-PROMPTS = ".harness/prompts/"
-METHODOLOGY = ".harness/methodology.json"
+KIT_PREFIX = ".harness/kit/"
+PROMPTS = KIT_PREFIX + "prompts/"
 OLD = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 PRINTF = re.compile(r"%s")
 INLINE = re.compile(r"`[^`\n]*`")
 INLINE_SPLIT = re.compile(f"({INLINE.pattern})")
 PROMPT_CALL = re.compile(r"""\btext_templates\.prompt\(\s*["']([^"']+)["']""")
-CALLED_PROMPTS = PROMPTS + "session/"
 TEMPLATES = text_forms.TEMPLATES
 NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
 FIELDS = {"about", "form", "part", "prompt", "required", "values"}
@@ -82,12 +68,16 @@ def fill(text: str, values: Mapping[str, object], env: Mapping[str, str] | None 
 
 
 def prompt(name: str, values: Mapping[str, object] | None = None) -> str:
-    path = os.path.join(os.path.dirname(TEMPLATES), "prompts", name + ".md")
+    return prompt_file(PROMPTS + name + ".md", values)
+
+
+def prompt_file(path: str, values: Mapping[str, object] | None = None) -> str:
+    local = os.path.join(os.path.dirname(TEMPLATES), path.removeprefix(KIT_PREFIX))
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open(local, encoding="utf-8") as handle:
             text = handle.read().rstrip("\n")
     except OSError:
-        raise ValueError(msg("prompt_missing", PROMPTS + name + ".md")) from None
+        raise ValueError(msg("prompt_missing", path)) from None
     return fill(text, values or {})
 
 
@@ -215,9 +205,6 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
     for name, places in asked.items():
         if PROMPTS + name + ".md" not in files:
             found += [Violation(path, line, msg("prompt_call_missing"), name) for path, line in places]
-    for path in files:
-        if path.startswith(CALLED_PROMPTS) and path.endswith(".md") and path[len(PROMPTS):-len(".md")] not in asked:
-            found.append(Violation(path, 1, msg("prompt_uncalled"), path))
     for path, body in prompts(files).items():
         used.update(names(body))
         for number, (line, inside) in enumerate(text_forms.fenced(body.split("\n")), 1):
@@ -255,14 +242,12 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
 
 
 def prompts(files: Mapping[str, str]) -> dict[str, str]:
-    try:
-        phrases = json.loads(files.get(METHODOLOGY, "") or "{}").get("prompts", {}).get("phrases", [])
-    except (ValueError, AttributeError):
-        phrases = []
     found = {path: text for path, text in files.items() if path.endswith(".md") and path.startswith(PROMPTS)}
-    phrase = "\n".join(str(item.get("text", "")) for item in phrases if isinstance(item, dict))
-    if phrase:
-        found[METHODOLOGY] = phrase
+    declared = files.get(KIT_PREFIX + "methodology.json")
+    if declared:
+        found[KIT_PREFIX + "methodology.json"] = "\n".join(
+            variant["text"] for process in json.loads(declared)["processes"].values() for step in process["steps"]
+            for variant in step.get("prompts", {}).values() if "text" in variant)
     return found
 
 
@@ -455,7 +440,7 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
 def linked(text: str) -> str:
     import forge
 
-    base = BASE_BRANCH.removeprefix("origin/")
+    base = required("git.baseBranch")
 
     def absolute(found: re.Match) -> str:
         if not os.path.exists(os.path.join(ROOT, found.group(1))):
@@ -513,26 +498,26 @@ def command_render(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=msg("templates_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list").set_defaults(run=command_list)
     show = commands.add_parser("show")
     show.add_argument("template")
     show.set_defaults(run=command_show)
-    blank = commands.add_parser("form", help="заготовка формы для переменной с полем form: форма комплекта из templates/forms/ или форма площадки по пути включенного расширения, первой строкой ее sha; требование к переменной и правила языка - в stderr")
+    blank = commands.add_parser("form", help=msg("templates_cli_form"))
     blank.add_argument("name", metavar="ИМЯ")
-    blank.add_argument("--out", help="файл для заготовки; без него она печатается")
+    blank.add_argument("--out", help=msg("templates_cli_form_out"))
     blank.set_defaults(run=command_form)
-    draft = commands.add_parser("render", help="текст агента по шаблону; комментарию и задаче - с маркером данных и меткой автора, описанию PR - с маркером данных")
+    draft = commands.add_parser("render", help=msg("templates_cli_render"))
     draft.add_argument("template")
     draft.add_argument("--set", action="append", default=[], metavar="ИМЯ=ТЕКСТ")
     draft.add_argument("--set-file", action="append", default=[], metavar="ИМЯ=ФАЙЛ")
-    draft.add_argument("--change", type=int, help="номер PR: адрес идет в ${ChangeLink}, у commit/message - трейлером PR")
-    draft.add_argument("--commit", help="коммит: полный SHA идет в ${SHA}")
-    draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА", help="закрывающая связь с задачей в ${ChangeIssues}")
-    draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА", help="ссылочная связь с задачей в ${ChangeIssues}")
-    draft.add_argument("--session", help="сессия агента: ссылка на нее и затраты разработки идут в ${ChangeStats} и в маркер описания PR, с --change их берут из опубликованного описания; модель сессии идет в ${SessionModel}")
-    draft.add_argument("--out", help="файл для текста; без него текст печатается")
+    draft.add_argument("--change", type=int, help=msg("help_pr"))
+    draft.add_argument("--commit", help=msg("templates_cli_commit"))
+    draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_issue"))
+    draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_refs"))
+    draft.add_argument("--session", help=msg("templates_cli_session"))
+    draft.add_argument("--out", help=msg("templates_cli_out"))
     draft.set_defaults(run=command_render)
     args = parser.parse_args()
     try:
@@ -543,4 +528,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

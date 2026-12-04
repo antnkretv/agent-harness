@@ -26,8 +26,8 @@
   "shared": [
     {
       "prefixes": [
-        ".harness/hooks/",
-        ".harness/lib/hook.sh"
+        ".harness/kit/hooks/",
+        ".harness/kit/lib/hook.sh"
       ],
       "consumers": [
         "agents"
@@ -39,7 +39,7 @@
         ".github/workflows/",
         ".gitlab/",
         ".gitlab-ci.yml",
-        ".githooks/"
+        ".harness/kit/githooks/"
       ],
       "consumers": "deploy",
       "why": "правка конвейера или хука меняет способ проверки каждой области с выкатом"
@@ -59,14 +59,14 @@
     },
     {
       "prefixes": [
-        ".harness/mcp-stand/"
+        ".harness/kit/utils/mcp-stand/"
       ],
       "consumers": [],
       "why": "инструмент стенда ставится на стенд и не меняет ни сборку, ни проверки областей"
     },
     {
       "prefixes": [
-        ".harness/scripts/",
+        ".harness/kit/scripts/",
         ".harness/project/area-map.json"
       ],
       "consumers": [
@@ -87,13 +87,11 @@
     },
     {
       "prefixes": [
-        ".harness/pipelines.json",
-        ".harness/prompts/",
-        ".harness/templates/",
-        ".harness/review/",
-        ".harness/README.md",
-        ".harness/methodology.json",
-        ".harness/state/"
+        ".harness/kit/prompts/",
+        ".harness/kit/templates/",
+        ".harness/kit/README.md",
+        ".harness/kit/methodology.json",
+        ".harness/project/lock.json"
       ],
       "consumers": [
         "docs",

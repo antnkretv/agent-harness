@@ -8,7 +8,7 @@ import re
 import sys
 from html.parser import HTMLParser
 
-VENDOR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "vendor"))
+VENDOR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "utils", "vendor"))
 with open(os.path.join(VENDOR, "libraries.json"), encoding="utf-8") as handle:
     LIBRARIES = json.load(handle)["libraries"]
 for library in LIBRARIES:

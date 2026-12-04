@@ -9,13 +9,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import (BASE_BRANCH, LOCK, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
-                       lock_entries, lock_files, msg, release_change, run_strict)
+from ci_common import (BASE_BRANCH, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
+                       shell_files, msg, release_change, run_strict)
 from generated_sources import authored  # noqa: E402
-from manifest import get_record  # noqa: E402
+from manifest import methodology, policy  # noqa: E402
 from markdown_text import without_code  # noqa: E402
 
-REGISTRY = "methodology.json"
 LARGEST = 5
 HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
@@ -72,23 +71,20 @@ def reason(body: str, label: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Размер PR против policies.size методологии.")
-    parser.add_argument("--base", default=BASE_BRANCH, help="база сравнения диффа")
+    parser = argparse.ArgumentParser(description=msg("size_cli"))
+    parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
     args = parser.parse_args()
 
     branch = os.environ.get("PR_BRANCH", "").strip()
     if release_change(branch, args.base):
         print(msg("size_release", branch, args.base.removeprefix("origin/")))
         return 0
-    policy = get_record("policies.size", {}, file=REGISTRY)
-    files, lines, label = policy.get("files"), policy.get("lines"), policy.get("reason", "")
-    if not (isinstance(files, int) and files > 0 and isinstance(lines, int) and lines > 0 and label):
-        print(msg("size_unset"))
-        return 1
+    size = policy("size")
+    files, lines, label = size["files"], size["lines"], methodology("tokens.sizeReason")
     fork = run_strict("git", "merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
-    entries = {**lock_entries(git_text("show", f"{fork}:{LOCK}")), **lock_files()}
+    entries = shell_files()
     blocks = {path for path, entry in entries.items() if entry.get("role") == "block"}
-    rows = [row for row in numstat(fork) if authored(row[0], kit_owned(entries), policy.get("exclude", []))]
+    rows = [row for row in numstat(fork) if authored(row[0], kit_owned(entries), size["exclude"])]
     project = project_lines(fork, [path for path, _ in rows if path in blocks])
     rows = [(path, project.get(path, count)) for path, count in rows if path not in project or project[path]]
     total = sum(count for _, count in rows)
@@ -99,7 +95,7 @@ def main() -> int:
     if given:
         print(msg("size_reason", given))
         return 0
-    print(msg("size_over", label, policy.get("doc", "")))
+    print(msg("size_over", label, size.get("doc", "")))
     print(msg("size_largest", ", ".join(f"{path} ({count})" for path, count in
                                         sorted(rows, key=lambda row: -row[1])[:LARGEST])))
     return 1
