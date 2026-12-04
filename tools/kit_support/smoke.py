@@ -1382,7 +1382,7 @@ class Smoke:
         if not self.answered(msg("smoke_stage_init"), self.init()):
             return
         disabled = self.read_json(PROJECT).get("rules", {})
-        self.check(msg("smoke_stage_disabled"), list(disabled) == ["diagnostic-integrity", "prose"]
+        self.check(msg("smoke_stage_disabled"), list(disabled) == ["diagnostic-integrity", "prose", "text-registry"]
                    and all(entry["off"]["reason"] == kit_msg("stage_reason") and entry["off"]["replacement"]
                            for entry in disabled.values()))
         self.commit("chore: установка комплекта")
@@ -1395,7 +1395,7 @@ class Smoke:
         self.check(msg("smoke_stage_repeat"), self.read_json(PROJECT)["rules"] == disabled and self.clean())
         if self.expect(msg("smoke_stage_explicit"), self.apply() + ["--stage-gates"], reason="tool-pins"):
             ids = list(self.read_json(PROJECT)["rules"])
-            self.check(msg("smoke_stage_explicit"), ids == ["diagnostic-integrity", "prose", "tool-pins"])
+            self.check(msg("smoke_stage_explicit"), ids == ["diagnostic-integrity", "prose", "text-registry", "tool-pins"])
 
     def initialized(self) -> None:
         """init без терминала отказывает и ничего не пишет; init в терминале с ответами флагами --answer
