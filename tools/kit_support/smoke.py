@@ -1440,7 +1440,8 @@ class Smoke:
         self.bootstrap()
         found = self.init(keys={"modules.review": UP + b"\r"})
         stored = self.read_json(PROJECT).get("modules", {}) if (self.repo / PROJECT).is_file() else {}
-        order = ["project.name", "git.baseBranch", "git.releaseBranch", "modules.ci-check", "modules.tracker", "modules.agents", "modules.review",
+        order = ["project.name", "git.baseBranch", "git.releaseBranch", "modules.ci-check", "modules.tracker", "modules.agents",
+                 "modules.agents.settings.developer", "modules.agents.settings.reviewer", "modules.review",
                  "extras", "modules.ci-agent"]
         self.check(msg("smoke_prompt"), found.code == 0 and (self.repo / PROJECT).is_file()
                    and "off" not in stored.get("review", {"off": 1})
