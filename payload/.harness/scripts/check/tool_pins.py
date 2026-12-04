@@ -217,8 +217,6 @@ def sdk_contract(solution: Path) -> tuple[list[str], str]:
 
 
 def package_contracts(solutions: list[Path]) -> tuple[list[str], int]:
-    """Центральные версии пакетов сверяются по всем решениям сразу: общий Directory.Packages.props служит каждому,
-    и пакет, который берет только одно решение, для него неиспользуемым не считается."""
     findings: list[str] = []
     manifests = {path for path in msbuild_files() if path.suffix in (".props", ".targets")
                  or any(path.is_relative_to(solution.parent) for solution in solutions)}
