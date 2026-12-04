@@ -4,7 +4,7 @@ import argparse
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
-from functools import cache, cached_property
+from functools import cached_property
 import json
 import os
 from pathlib import Path
@@ -15,14 +15,12 @@ import sys
 import time
 
 from agent_hook import harness_root, session_file, sessions_dir, skill_call
-from ci_common import (BASE_BRANCH, CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state,
-                       ci_checked, failing, forge, head_checks, log_tail, moment, msg, opened_into, protected_status,
-                       release_branches, threads_resolved)
+from ci_common import change_env, forge, log_tail, moment, msg
 from executables import executable
-from manifest import module_on, module_paths
+from manifest import module_paths
 import pipeline_engine as engine
 import pipeline_facts
-from pipeline_state import Blocked, base_manifest, digest, locked, write_json
+from pipeline_state import digest, locked, write_json
 from process_config import fallback
 import change_cost
 import session_cost
@@ -35,12 +33,9 @@ WATCH_SECONDS = 300
 WATCH_DAYS = 14
 WAIT_SECONDS = 100
 STALL = 3
-RELEASE_START_MINUTES = 180
 BACKGROUND_HOURS = 2
 PIPELINE_COMMANDS = ("pipeline-run.py", "review-local.py")
 NOTIFIED = re.compile(r"<tool-use-id>([^<\\]+)</tool-use-id>")
-INTERACTIVE_FLAGS = ("question", "assume", "clarified", "sdd")
-
 
 @dataclass(frozen=True)
 class Step:
@@ -139,8 +134,8 @@ def pin(root: Path, state: dict, **fields) -> None:
 
 
 def fresh_state(session: str, agent: str, transcript: str = "") -> dict:
-    return {"session": session, "agent": agent, "since": now(), "acks": {}, "rounds": [], "clarify": {},
-            "assumptions": [], **({"transcript": transcript} if transcript else {})}
+    return {"session": session, "agent": agent, "since": now(), "acks": {}, "rounds": [],
+            **({"transcript": transcript} if transcript else {})}
 
 
 def engage(root: Path, session: str, agent: str, transcript: str = "") -> dict:
@@ -190,16 +185,13 @@ def background(transcript: str) -> bool:
     return bool(launched - notified)
 
 
-def pipeline_of(entry: dict) -> str:
-    return entry.get("pipeline") or engine.default_entry()["pipeline"]
+pipeline_of = engine.pipeline_of
+state_pipeline = engine.state_pipeline
 
 
-def state_pipeline(state: dict) -> str:
-    return pipeline_of(state.get("entry", {}))
+def pipeline_steps(state: dict) -> list[dict]:
+    return [step for _, step in engine.pairs(engine.stages(state_pipeline(state)))]
 
-
-def releasing(state: dict) -> bool:
-    return engine.entry_of(state_pipeline(state)).get("workspace") == "main"
 
 
 def next_command(state: dict, pipeline: str = "") -> str:
@@ -242,10 +234,8 @@ def session_values(state: dict) -> dict:
 
 
 def terms(state: dict) -> str:
-    entry = state.get("entry", {})
-    base = entry.get("base") or BASE_BRANCH
-    return msg("gate_entry", base.removeprefix("origin/"), entry.get("review") or review_default(base),
-               entry.get("rounds") or round_limit(state) or "max", entry.get("merge") or "human")
+    return "".join(fact.terms(state) for fact in pipeline_facts.hooked(pipeline_steps(state), "terms"))
+
 
 
 def reported(state: dict, outcome: str) -> str:
@@ -322,17 +312,6 @@ def enter(root: Path, state: dict) -> dict:
     return state
 
 
-@cache
-def review_default(base: str) -> str:
-    try:
-        project = base_manifest(base, "project/manifest.json")
-    except Blocked:
-        project = {}
-    if project and not module_on(project.get("modules", {}).get("review")):
-        return "local"
-    return project.get("modules", {}).get("agents", {}).get("settings", {}).get("review", "local")
-
-
 def local_model(agent: str) -> str:
     from agent_provider import KINDS
 
@@ -356,10 +335,9 @@ def attach(root: Path, session: str, data: dict) -> None:
         heard = state.get("heard", {})
         state = {**fresh_state(session, state["agent"], state.get("transcript", "")), "entry": dict(heard), "heard": heard}
     state.update(branch=data["branch"], change=data.get("change", 0))
-    entry = state.setdefault("entry", {})
-    if "review" not in entry:
-        entry["review"] = review_default(data["base"])
-        state["defaulted"] = ["review"]
+    state.setdefault("entry", {})
+    for fact in pipeline_facts.hooked(pipeline_steps(state), "bind"):
+        fact.bind(state, data)
     save(root, state)
 
 
@@ -383,32 +361,20 @@ def watching(root: Path, change: int) -> bool:
     return bool(beat) and time.time() - moment(beat) < 3 * WATCH_SECONDS
 
 
-def round_limit(state: dict) -> int | None:
-    rounds = state.get("entry", {}).get("rounds", "")
-    if rounds:
-        return None if rounds == "max" else int(rounds)
-    return engine.transition(state_pipeline(state)).get("limit")
+def report(flow: "Session", pull, known: bool | None, outcome: str) -> dict:
+    state = flow.state
+    found = {"PipelineState": outcome, "EntryTerms": terms(state),
+             "ChangeLink": forge.change_link(pull.number) if pull else str(state.get("change") or "-"),
+             "ReviewVerdicts": msg("value_unavailable"), "Assumptions": msg("value_no")}
+    for fact in pipeline_facts.hooked(flow.step_list, "report"):
+        found.update(fact.report(flow, known))
+    return found
 
 
-def unreviewed(state: dict) -> bool:
-    return round_limit(state) == 0
+def final(flow: "Session", kind: str, pull, known: bool | None, outcome: str, **fields) -> Step:
+    return Step(kind, reported(flow.state, outcome), terminal=True, anchor=outcome,
+                report=report(flow, pull, known, outcome), **fields)
 
-
-def report(state: dict, pull, current: dict | None, outcome: str) -> dict:
-    if current is None:
-        lines = msg("value_unavailable")
-    else:
-        lines = ", ".join(f"{name}: {item['state']} ({item['source']}, {item['sha'][:9]})"
-                          for name, item in sorted(current.items())) or msg("value_no")
-    return {"PipelineState": outcome, "EntryTerms": "" if releasing(state) else terms(state),
-            "ChangeLink": forge.change_link(pull.number) if pull else str(state.get("change") or "-"),
-            "ReviewVerdicts": lines,
-            "Assumptions": "\n".join("- " + item for item in state["assumptions"]) or msg("value_no")}
-
-
-def final(kind: str, state: dict, pull, current: dict | None, outcome: str, **fields) -> Step:
-    return Step(kind, reported(state, outcome), terminal=True, anchor=outcome,
-                report=report(state, pull, current, outcome), **fields)
 
 
 def summary(root: Path, state: dict, text: str) -> str:
@@ -434,32 +400,93 @@ def stalled(state: dict, step: Step) -> bool:
 
 class Session:
 
-    VALUES = ("SessionId", "GateCommand", "StepKey", "Head", "StepDoc", "WorkTree")
+    VALUES = ("SessionId", "GateCommand", "StepKey", "StepDoc")
 
     def __init__(self, root: Path, state: dict):
         self.root, self.state = root, state
         self.pipeline = state_pipeline(state)
         self.stages = engine.stages(self.pipeline)
         self.steps = engine.pairs(self.stages)
+        self.focus = None
+        self.origin = ""
+        self.cache: dict = {}
 
     head = ""
     path = None
-    pull = None
-    current: dict | None = None
+    bound = True
+
+    @classmethod
+    def open(cls, root: Path, state: dict, workspace: Workspace | None = None) -> "Session":
+        return cls(root, state)
+
+    @cached_property
+    def pull(self):
+        locate = next((fact.locate for fact in pipeline_facts.hooked(self.step_list, "locate")), None)
+        return locate(self) if locate else None
 
     @property
     def subject(self):
-        return self.pull
+        return self.focus or self.pull
+
+    @property
+    def step_list(self) -> list[dict]:
+        return [step for _, step in self.steps]
+
+    @cached_property
+    def offer(self) -> "Offer":
+        return Offer.of(self.pipeline)
+
+    def memo(self, key, factory):
+        if key not in self.cache:
+            self.cache[key] = factory()
+        return self.cache[key]
+
+    def now(self) -> str:
+        return now()
+
+    def clock(self) -> float:
+        return time.time()
+
+    def state_path(self, suffix: str) -> Path:
+        return state_file(self.root, self.state["session"]).with_suffix(suffix)
+
+    def agent_kind(self) -> str:
+        return agent_kind(self.state["agent"])
+
+    def local_model(self) -> str:
+        return local_model(self.agent_kind())
+
+    def watching(self, change: int) -> bool:
+        return watching(self.root, change)
+
+    def remembered(self, name: str, default=None):
+        return self.state.get("facts", {}).get(name, default)
+
+    def keep(self, **fields) -> None:
+        pin(self.root, self.state, facts={**self.state.get("facts", {}), **fields})
+
+    def restart(self) -> None:
+        def clear(fresh: dict) -> None:
+            fresh.pop("facts", None)
+            fresh["acks"] = {}
+
+        update(self.root, self.state["session"], clear)
+        clear(self.state)
+
+    def renewed(self) -> "Session":
+        return type(self).open(self.root, self.state)
 
     def ack(self, stage: dict, step: dict) -> dict:
         return self.state["acks"].get(engine.key(stage, step), {})
 
     def values(self, step: dict, **extra) -> dict:
-        return {**session_values(self.state), "StepKey": step["id"], "Head": self.head[:9], "StepDoc": step.get("doc", ""),
-                "WorkTree": self.path, **extra}
+        found = {**session_values(self.state), "StepKey": step["id"], "StepDoc": step.get("doc", "")}
+        for fact in pipeline_facts.hooked(self.step_list, "supply"):
+            found.update(fact.supply(self))
+        return {**found, **extra}
 
     def final(self, kind: str, outcome: str, **fields) -> Step:
-        return final(kind, self.state, self.pull, self.current, outcome, **fields)
+        return final(self, kind, self.pull, True, outcome, **fields)
 
     def answer(self, stage: dict, step: dict, outcome: pipeline_facts.Outcome) -> Step:
         head = self.head if outcome.head is None else outcome.head
@@ -497,36 +524,72 @@ class Session:
             if (ack.get("epoch") == epoch) if step.get("scope") == "round" else (ack.get("head") == self.head):
                 return None
             return pipeline_facts.act("ack")
-        return self.human(stage, step)
-
-    def human(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
-        raise NotImplementedError
-
-    @classmethod
-    def executor_variants(cls, step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
-        if step["executor"] == "agent":
-            return {"ack": ()}
-        if step["executor"] == "script":
-            return {"command": ()} if step.get("command") else {}
-        return cls.human_variants(step, steps)
-
-    @classmethod
-    def human_variants(cls, step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
-        raise NotImplementedError
+        return None
 
     def walk(self, found: list[tuple[dict, dict]]) -> Step | None:
         return engine.walk(found, self.evaluate)
 
+    def prepare(self) -> None:
+        if self.bound:
+            for fact in pipeline_facts.hooked(self.step_list, "prepare"):
+                fact.prepare(self)
+
+    def route(self) -> Step | None:
+        for name in self.offer.actions:
+            found = pipeline_facts.actions()[name]
+            answer = found.route(self) if found.route else None
+            if answer is not None:
+                return answer
+        return None
+
+    def settled(self) -> Step | None:
+        for index, (stage, step) in enumerate(self.steps):
+            for fact in pipeline_facts.facts(step):
+                if not fact.settle:
+                    continue
+                found = fact.settle(self)
+                if isinstance(found, pipeline_facts.Outcome):
+                    return self.answer(stage, step, found)
+                if found:
+                    return self.walk(self.steps[index + 1:])
+        return None
+
+    def next(self) -> Step:
+        self.prepare()
+        found = self.route() or self.walk(self.steps)
+        if found:
+            return self.settled() or found
+        return self.final("done", msg("gate_outcome_done"))
+
+    def closing(self, reporting: bool) -> Step | None:
+        return None
+
     def report_parts(self) -> tuple:
-        return self.pull, self.current
+        return self.pull, None
+
+    def flagged(self, args: argparse.Namespace) -> list[pipeline_facts.Action]:
+        known = pipeline_facts.actions()
+        return [known[name] for name in self.offer.triggered
+                if any(getattr(args, flag) for flag, _ in known[name].flags)]
+
+    def act(self, args: argparse.Namespace) -> dict:
+        raise NotImplementedError
 
 
 class TaskSession(Session):
+
+    VALUES = (*Session.VALUES, "Head", "WorkTree")
 
     def __init__(self, root: Path, state: dict, workspace: Workspace, data: dict | None):
         super().__init__(root, state)
         self.workspace, self.data = workspace, data
         self.path = Path(data["path"]) if data else None
+        self.bound = bool(data)
+
+    @classmethod
+    def open(cls, root: Path, state: dict, workspace: Workspace | None = None) -> "TaskSession":
+        workspace = workspace or Workspace(root)
+        return cls(root, state, workspace, bound(workspace, state))
 
     @cached_property
     def head(self) -> str:
@@ -544,54 +607,8 @@ class TaskSession(Session):
     def pull(self):
         return change_of(self.workspace, self.data, self.state)
 
-    @cached_property
-    def history(self) -> tuple[dict, set[str], list[tuple[str, str, str]]]:
-        from facts_review import verdicts
-
-        return verdicts(self.pull) if self.pull else ({}, set(), [])
-
-    @cached_property
-    def current(self) -> dict:
-        return self.history[0]
-
-    @cached_property
-    def returned(self) -> set[str]:
-        return self.history[1]
-
-    @cached_property
-    def pending(self) -> list[dict]:
-        from facts_review import pending_passes
-
-        return pending_passes(self.pull, self.current, self.history[2]) if self.pull and not unreviewed(self.state) else []
-
-    @cached_property
-    def labels(self) -> set[str]:
-        return {step["handoff"]["label"] for _, step in self.steps if step.get("handoff", {}).get("label")}
-
-    @classmethod
-    def human_variants(cls, step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
-        found = {"handoff": ("MergeLabel", "ChangeNumber")} if any(item.get("handoff") for item in steps) else {}
-        if step.get("handoff"):
-            found["merge"] = ("MergeLabel", "MergeMethod", "ChangeNumber", "MergeHead")
-        return {**found, "watch": ("ChangeNumber",)}
-
-    def merge_label(self) -> str:
-        return next(iter(sorted(self.labels)), "")
-
-    def human(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
-        label = self.merge_label()
-        handed = self.state["acks"].get("handoff", {}).get("head")
-        if (label and self.state.get("entry", {}).get("merge") == "agent" and not self.pull.draft
-                and not handed == self.pull.head_sha == self.head):
-            return pipeline_facts.act("handoff", {"MergeLabel": label, "ChangeNumber": self.pull.number})
-        if self.labels & set(self.pull.labels):
-            handoff = step.get("handoff", {})
-            return pipeline_facts.act("merge", {
-                "MergeLabel": handoff["label"], "MergeMethod": step.get("method", ""),
-                "ChangeNumber": self.pull.number, "MergeHead": self.pull.head_sha}) if handoff.get("label") else None
-        if watching(self.root, self.pull.number):
-            return pipeline_facts.end(step["id"], msg("gate_outcome_waiting"))
-        return pipeline_facts.act("watch", {"ChangeNumber": self.pull.number})
+    def values(self, step: dict, **extra) -> dict:
+        return super().values(step, Head=self.head[:9], WorkTree=self.path, **extra)
 
     def cost(self, flag: str, key: object, write) -> None:
         if change_cost.pending(self.state):
@@ -604,146 +621,129 @@ class TaskSession(Session):
             return
         self.state = update(self.root, self.state["session"], lambda fresh: fresh.update({flag: key})) or self.state
 
-    def settled(self) -> Step | None:
-        for index, (stage, step) in enumerate(self.steps):
-            for fact in pipeline_facts.facts(step):
-                if not fact.settle:
-                    continue
-                found = fact.settle(self)
-                if isinstance(found, pipeline_facts.Outcome):
-                    return self.answer(stage, step, found)
-                if found:
-                    return self.walk(self.steps[index + 1:])
-        return None
+    def closing(self, reporting: bool) -> Step | None:
+        data = self.data
+        if not (data and (data.get("phase") == "retired" or not data["path"] or not Path(data["path"]).is_dir())):
+            return None
+        if not reporting:
+            return final(self, "done", None, False, msg("gate_outcome_done"))
+        try:
+            return self.final("done", msg("gate_outcome_done"))
+        except forge.ForgeError:
+            return final(self, "done", None, None, msg("gate_outcome_done"))
 
-    def next(self) -> Step:
-        if self.data:
-            for _, step in self.steps:
-                for fact in pipeline_facts.facts(step):
-                    if fact.prepare:
-                        fact.prepare(self)
-        found = self.walk(self.steps)
-        if found:
-            return self.settled() or found
-        return final("done", self.state, self.pull, self.current, msg("gate_outcome_done"))
+    def report_parts(self) -> tuple:
+        return (self.pull, True) if self.data else (None, False)
+
+    @classmethod
+    def guard(cls, root: Path, state: dict, paths: list[Path]) -> str:
+        workspace = Workspace(root)
+        if paths and all(path.resolve().is_relative_to(workspace.reviews) for path in paths):
+            return ""
+        data = bound(workspace, state)
+        folder = Path(data["path"]).resolve() if data and data["path"] else None
+        folders = [workspace.common.parent] + ([folder] if folder else [])
+        if paths and not any(path.resolve().is_relative_to(place) for path in paths for place in folders):
+            return ""
+        flow = cls(root, state, workspace, data)
+        if data and not data["path"]:
+            return ""
+        for stage, step in flow.steps:
+            if not step.get("guard"):
+                continue
+            found = flow.outcome(stage, step)
+            if found is None:
+                continue
+            if not (found.edits and paths and all(path.resolve().is_relative_to(folder / found.edits) for path in paths)):
+                return flow.answer(stage, step, found).text
+        if paths and not all(path.resolve().is_relative_to(folder) for path in paths):
+            return engine.render(engine.session("wrongCopy"), {"WorkTree": data["path"]})
+        return ""
+
+    def act(self, args: argparse.Namespace) -> dict:
+        root, state, offer, data = self.root, self.state, self.offer, self.data
+        if (args.done or args.run) and not (data and data["path"]):
+            unbound = TaskSession(root, state, self.workspace, None)
+            raise RuntimeError(engine.walk((pair for pair in unbound.steps if pair[1].get("guard")), unbound.evaluate).text)
+        offer.validate(self.pipeline, args)
+        head = git(Path(data["path"]), "rev-parse", "HEAD") if args.done or args.run else ""
+        actions = pipeline_facts.actions()
+        changes = [found.run(self, None, args, head=head) for found in self.flagged(args)]
+        if args.run in offer.runs and not offer.free(args.run):
+            step = self.next()
+            spec = owned(step, args.run)
+            changes.append(actions[spec.get("action", args.run)].run(self, step, args, head=head))
+        elif args.run in offer.runs:
+            spec = offer.runs[args.run][0]
+            changes.append(actions[spec.get("action", args.run)].run(self, None, args, head=head))
+        if args.run in offer.commands:
+            stage, step = offer.commands[args.run]
+            name = engine.key(stage, step)
+            green = state["acks"].get(name, {}).get("green", "")
+            clean = not dirty(Path(data["path"]))
+            outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green)
+            changes.append(lambda fresh: fresh["acks"].update(
+                {name: {"head": head, **outcome, "green": head if outcome["ok"] and clean else green}}))
+
+        def change(fresh: dict) -> None:
+            if args.done:
+                stage, step = offer.acks[args.done]
+                fresh["acks"][engine.key(stage, step)] = {
+                    "head": head, "epoch": len({item["head"] for item in fresh["rounds"] if item["head"] != head})}
+            for item in changes:
+                if item:
+                    item(fresh)
+
+        return update(root, state["session"], change)
 
 
 class MainSession(Session):
 
-    VALUES = ("SessionId", "GateCommand", "ProductionBranch", "BaseBranch", "ChangeNumber", "ChangeLink", "FixRef",
-              "PollMinutes")
-
-    def __init__(self, root: Path, state: dict):
-        super().__init__(root, state)
-        self.branch, self.base = release_branches()
-        self.found: dict[str, dict] = {}
-        self.detouring = False
-
-    def remembered(self, name: str, default=None):
-        return self.state.get("facts", {}).get(name, default)
-
-    def keep(self, **fields) -> None:
-        pin(self.root, self.state, facts={**self.state.get("facts", {}), **fields})
-
-    @cached_property
-    def pull(self):
-        number = self.remembered("release", 0)
-        if number:
-            return forge.change(number)
-        found = opened_into(self.branch, CUT_PREFIX)
-        if found:
-            self.keep(release=found[0].number)
-        return found[0] if found else None
-
-    @property
-    def detour(self) -> dict:
-        return self.state.get("detour") or {}
-
-    @cached_property
-    def fix(self):
-        return forge.change(self.detour["change"]) if self.detour else None
-
-    @property
-    def subject(self):
-        return self.fix if self.detouring else self.pull
-
-    def values(self, step: dict, **extra) -> dict:
-        pull, fix = self.pull, self.fix
-        return {**session_values(self.state), "ProductionBranch": self.branch, "BaseBranch": self.base,
-                "ChangeNumber": pull.number if pull else "", "ChangeLink": forge.change_link(pull.number) if pull else "",
-                "FixRef": forge.change_ref(fix.number) if fix else "", "PollMinutes": fallback("pollMinutes"),
-                **extra}
-
-    def checks(self, sha: str, merged: bool) -> dict:
-        if sha not in self.found:
-            self.found[sha] = {check.name: check for check in forge.checks(sha)} if merged else head_checks(sha)
-        return self.found[sha]
-
-    @staticmethod
-    def failed(checks: dict) -> str:
-        return ", ".join(f"{check.name} ({check.url})" if check.url else check.name for check in failing(checks, skipped))
-
     @classmethod
-    def human_variants(cls, step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
-        return {"merge": (), "wait": ("ReleaseState",)}
+    def guard(cls, root: Path, state: dict, paths: list[Path]) -> str:
+        main = Workspace(root).common.parent.resolve()
+        inside = [path for path in paths if path.resolve().is_relative_to(main)]
+        return msg("gate_release_edit") if inside else ""
 
-    def target(self, into: str) -> str:
-        return self.branch if into == "production" else self.base
+    def act(self, args: argparse.Namespace) -> dict:
+        self.offer.validate(self.pipeline, args)
+        flagged = self.flagged(args)
+        if args.done or args.run or flagged:
+            self.marked(args, flagged)
+        return live(self.root, self.state["session"])
 
-    def human(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
-        pull = self.subject
-        checks = self.checks(pull.head_sha, False)
-        ready = not pull.draft and not checks_state(checks, skipped) and green(checks)
-        if ready and self.state.get("entry", {}).get("merge") == "agent":
-            return pipeline_facts.act("merge", head=pull.head_sha)
-        waited = msg("gate_release_fix", forge.change_ref(pull.number)) if self.detouring else msg("gate_release_merge")
-        return pipeline_facts.wait("wait", {"ReleaseState": waited}, head=pull.head_sha)
-
-    def restart(self) -> None:
-        def clear(fresh: dict) -> None:
-            for name in ("facts", "detour"):
-                fresh.pop(name, None)
-            fresh["acks"] = {}
-
-        update(self.root, self.state["session"], clear)
-        clear(self.state)
-
-    def next(self) -> Step:
-        detour = self.detour
-        if detour and not (detour.get("abandon") and self.pull is not None and self.pull.state == "merged"):
-            self.detouring = True
-            found = self.walk(engine.pairs(engine.stages(detour["pipeline"])))
-            self.detouring = False
-            if found:
-                return found
-            if detour["resume"] == "restart":
-                head = self.fix.merge_sha
-                self.restart()
-                found = MainSession(self.root, self.state).next()
-                return found if found.head else replace(found, head=head)
-        found = self.walk(self.steps)
-        return found or final("done", self.state, self.pull, None, msg("gate_outcome_done"))
-
-    def report_parts(self) -> tuple:
-        return self.pull, None
-
-
-def skipped(name: str) -> bool:
-    return name == agent_context() or protected_status(name)
-
-
-def green(found: dict) -> bool:
-    return not ci_checked() or getattr(found.get(check_context()), "kind", "") == "job"
+    def marked(self, args: argparse.Namespace, flagged: list[pipeline_facts.Action]) -> None:
+        step = self.next()
+        if args.done:
+            wanted = self.offer.marks[args.done]
+            declaring = [(stage, item) for stage, item in self.steps
+                         if any(engine.variant_spec(value).get("ack") == args.done for value in item.get("prompts", {}).values())]
+            at = step.key if any(engine.key(*pair) == step.key for pair in self.steps) else self.origin
+            position = next((index for index, pair in enumerate(self.steps) if engine.key(*pair) == at), None)
+            if position is not None and declaring and all(self.steps.index(pair) < position for pair in declaring):
+                return
+            if not step.spec or step.spec.get("ack") != args.done:
+                raise RuntimeError(msg("gate_release_early", " / ".join(wanted)) + "\n" + step.text)
+            update(self.root, self.state["session"], lambda fresh: fresh["acks"].update({step.key: {"head": step.head}}))
+            return
+        if flagged:
+            for found in flagged:
+                found.run(self, step, args)
+            return
+        spec = owned(step, args.run)
+        pipeline_facts.actions()[spec.get("action", args.run)].run(self, step, args)
 
 
 SESSIONS = {"task": TaskSession, "main": MainSession}
 
 
+def session_kind(state: dict) -> type[Session]:
+    return SESSIONS[engine.entry_of(state_pipeline(state))["workspace"]]
+
+
 def session_for(root: Path, state: dict, workspace: Workspace | None = None) -> Session:
-    if releasing(state):
-        return MainSession(root, state)
-    workspace = workspace or Workspace(root)
-    return TaskSession(root, state, workspace, bound(workspace, state))
+    return session_kind(state).open(root, state, workspace)
+
 
 
 def waited(root: Path, state: dict, args: argparse.Namespace) -> Step:
@@ -758,52 +758,21 @@ def waited(root: Path, state: dict, args: argparse.Namespace) -> Step:
 
 def evaluate(root: Path, state: dict, reporting: bool = False) -> Step:
     flow = session_for(root, state)
-    if isinstance(flow, TaskSession):
-        data = flow.data
-        if data and (data.get("phase") == "retired" or not data["path"] or not Path(data["path"]).is_dir()):
-            if not reporting:
-                return final("done", state, None, {}, msg("gate_outcome_done"))
-            try:
-                return flow.final("done", msg("gate_outcome_done"))
-            except forge.ForgeError:
-                return final("done", state, None, None, msg("gate_outcome_done"))
+    closing = flow.closing(reporting)
+    if closing:
+        return closing
     try:
         step = flow.next()
         if reporting and step.report is None and stalled(state, step):
-            pull, current = flow.report_parts() if isinstance(flow, MainSession) or flow.data else (None, {})
-            step = replace(step, report=report(state, pull, current, msg("gate_stall", step.id, STALL)))
+            pull, known = flow.report_parts()
+            step = replace(step, report=report(flow, pull, known, msg("gate_stall", step.id, STALL)))
         return step
     except forge.ForgeError as error:
-        return final("blocked", state, None, None, msg("gate_blocked", error), head=flow.head)
+        return final(flow, "blocked", None, None, msg("gate_blocked", error), head=flow.head)
 
 
 def before_edit(root: Path, state: dict, paths: list[Path]) -> str:
-    if releasing(state):
-        main = Workspace(root).common.parent.resolve()
-        inside = [path for path in paths if path.resolve().is_relative_to(main)]
-        return msg("gate_release_edit") if inside else ""
-    workspace = Workspace(root)
-    if paths and all(path.resolve().is_relative_to(workspace.reviews) for path in paths):
-        return ""
-    data = bound(workspace, state)
-    folder = Path(data["path"]).resolve() if data and data["path"] else None
-    folders = [workspace.common.parent] + ([folder] if folder else [])
-    if paths and not any(path.resolve().is_relative_to(place) for path in paths for place in folders):
-        return ""
-    flow = TaskSession(root, state, workspace, data)
-    if data and not data["path"]:
-        return ""
-    for stage, step in flow.steps:
-        if not step.get("guard"):
-            continue
-        found = flow.outcome(stage, step)
-        if found is None:
-            continue
-        if not (found.edits and paths and all(path.resolve().is_relative_to(folder / found.edits) for path in paths)):
-            return flow.answer(stage, step, found).text
-    if paths and not all(path.resolve().is_relative_to(folder) for path in paths):
-        return engine.render(engine.session("wrongCopy"), {"WorkTree": data["path"]})
-    return ""
+    return session_kind(state).guard(root, state, paths)
 
 
 def delegation(state: dict) -> str:
@@ -831,14 +800,15 @@ def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", 
     def heard(state: dict) -> None:
         if human:
             state.pop("stall", None)
-            if state.get("clarify", {}).get("questions"):
-                state["clarify"]["answered"] = True
+            for fact in pipeline_facts.hooked(pipeline_steps(state), "hear"):
+                fact.hear(state)
         if transcript:
             state["transcript"] = transcript
 
     if live(root, session):
         update(root, session, heard)
     return ""
+
 
 
 def after_close(root: Path, session: str, starting: bool, paths: list[Path]) -> str:
@@ -1012,33 +982,6 @@ def run_command(step: dict, data: dict, log: Path, green: str = "") -> dict:
     return {"ok": code == 0, "tail": tail}
 
 
-def confirmed(pull, head: str, local: bool) -> None:
-    if pull.head_sha != head:
-        raise RuntimeError(msg("gate_owned_stale"))
-    if not threads_resolved(pull.number):
-        raise RuntimeError(msg("runtime_review_threads_are_unreadable_or_unresolved"))
-    checks = head_checks(head)
-    check = checks.get(check_context())
-    if ci_checked() and getattr(check, "state", "") != "success":
-        raise RuntimeError(msg("runtime_missing_or_unsuccessful_required_check") + check_context())
-    if ci_checked() and getattr(check, "kind", "") != "job":
-        raise RuntimeError(msg("runtime_required_ci_job_is_missing_a_same_name_status_is_insufficient") + check_context())
-    if checks_state(checks, lambda name: name == agent_context() or local and protected_status(name)):
-        raise RuntimeError(msg("runtime_a_pr_check_is_pending_or_failed"))
-    ready = checks.get(READY_STATUS)
-    if not local and (getattr(ready, "state", "") != "success" or getattr(ready, "kind", "") != "status"):
-        raise RuntimeError(msg("runtime_current_protected_process_readiness_does_not_match_the_review_rou"))
-
-
-def mark_ready(number: int, head: str) -> None:
-    forge.mark_ready(number)
-    seen = forge.change(number)
-    if seen is None or seen.head_sha != head:
-        raise RuntimeError(msg("gate_ready_stale", number))
-    if seen.draft:
-        raise RuntimeError(msg("gate_ready_kept"))
-
-
 @dataclass(frozen=True)
 class Offer:
 
@@ -1047,7 +990,8 @@ class Offer:
     runs: dict[str, list[dict]]
     commands: dict[str, tuple[dict, dict]]
     detours: list[str]
-    interactive: bool
+    actions: tuple[str, ...]
+    triggered: tuple[str, ...]
 
     @classmethod
     def of(cls, pipeline: str) -> "Offer":
@@ -1059,7 +1003,7 @@ class Offer:
                 commands[step["id"]] = (stage, step)
         marks: dict[str, list[str]] = {}
         runs: dict[str, list[dict]] = {}
-        detours = []
+        detours, named, triggered = [], {}, {}
         for stage, step, _, spec in engine.declared(pipeline):
             if spec.get("ack"):
                 marks.setdefault(spec["ack"], []).append(spec.get("id", step["id"]))
@@ -1067,11 +1011,14 @@ class Offer:
                 runs.setdefault(spec["run"], []).append(spec)
             if spec.get("detour"):
                 detours.append(spec.get("id", step["id"]))
-        if any(step.get("handoff") for _, step in engine.pairs(engine.stages(pipeline))):
-            spec = engine.session("handoff")
-            runs.setdefault(spec["run"], []).append(spec)
-        interactive = any(step.get("interactive") for _, step in engine.pairs(engine.stages(pipeline)))
-        return cls(acks, marks, runs, commands, detours, interactive)
+            if spec.get("action") or spec.get("run"):
+                named[spec.get("action") or spec["run"]] = True
+                if not spec.get("run"):
+                    triggered[spec["action"]] = True
+            for fact in pipeline_facts.checked(step):
+                if fact.action:
+                    named[fact.action] = triggered[fact.action] = True
+        return cls(acks, marks, runs, commands, list(dict.fromkeys(detours)), tuple(named), tuple(triggered))
 
     def names(self) -> list[str]:
         return [*self.acks, *self.marks]
@@ -1083,23 +1030,17 @@ class Offer:
         actions = pipeline_facts.actions()
         return run in self.commands or all(not actions[spec.get("action", run)].owned for spec in self.runs.get(run, []))
 
-
-def act_flags(args: argparse.Namespace) -> list[str]:
-    return [f"--{flag}" for flag in INTERACTIVE_FLAGS if getattr(args, flag)]
-
-
-def validate(offer: Offer, pipeline: str, args: argparse.Namespace) -> None:
-    foreign = act_flags(args) if not offer.interactive else []
-    if args.local and "review-round" not in {spec.get("action") for specs in offer.runs.values() for spec in specs}:
-        foreign.append("--local")
-    if args.fix and not offer.detours:
-        foreign.append("--fix")
-    if foreign:
-        raise RuntimeError(msg("gate_flag_foreign", pipeline, ", ".join(foreign)))
-    if args.done and args.done not in offer.names():
-        raise RuntimeError(msg("gate_step_unknown", args.done, ", ".join(sorted(offer.names()))))
-    if args.run and args.run not in offer.run_names():
-        raise RuntimeError(msg("gate_step_unknown", args.run, ", ".join(offer.run_names())))
+    def validate(self, pipeline: str, args: argparse.Namespace) -> None:
+        known = pipeline_facts.actions()
+        offered = {flag for name in self.actions for flag, _ in known[name].flags}
+        foreign = [f"--{flag}" for found in known.values() for flag, _ in found.flags
+                   if flag not in offered and getattr(args, flag)]
+        if foreign:
+            raise RuntimeError(msg("gate_flag_foreign", pipeline, ", ".join(foreign)))
+        if args.done and args.done not in self.names():
+            raise RuntimeError(msg("gate_step_unknown", args.done, ", ".join(sorted(self.names()))))
+        if args.run and args.run not in self.run_names():
+            raise RuntimeError(msg("gate_step_unknown", args.run, ", ".join(self.run_names())))
 
 
 def owned(step: Step, run: str) -> dict:
@@ -1108,98 +1049,6 @@ def owned(step: Step, run: str) -> dict:
     return step.spec
 
 
-def detoured(root: Path, flow: Session, step: Step, args: argparse.Namespace) -> dict:
-    detour = (step.spec or {}).get("detour")
-    if not detour:
-        offer = Offer.of(flow.pipeline)
-        raise RuntimeError(msg("gate_release_early", " / ".join(offer.detours)) + "\n" + step.text)
-    fix = forge.change(args.fix)
-    target = flow.target(detour["into"])
-    if fix is None or fix.state != "open" or fix.base != target:
-        raise RuntimeError(msg("gate_release_fix_target", args.fix, target))
-    head = git(root, "rev-parse", "HEAD")
-    if head != fix.head_sha:
-        raise RuntimeError(msg("gate_release_fix_head", args.fix, head, fix.head_sha))
-    env = {**os.environ, **change_env(fix)}
-    command = [executable(part) if part == "python3" else part for part in detour["command"]]
-    if subprocess.run([*command, "--base", "origin/" + target], cwd=root, env=env, check=False).returncode:
-        raise RuntimeError(msg("gate_release_fix_gates", args.fix))
-    return {**detour, "change": args.fix, "from": step.key}
-
-
-def main_act(root: Path, state: dict, offer: Offer, args: argparse.Namespace) -> None:
-    if not (args.done or args.run or args.fix):
-        return
-    flow = MainSession(root, state)
-    step = flow.next()
-    if args.done:
-        wanted = offer.marks[args.done]
-        declaring = [(stage, item) for stage, item in flow.steps
-                     if any(engine.variant_spec(value).get("ack") == args.done for value in item.get("prompts", {}).values())]
-        at = step.key if any(engine.key(*pair) == step.key for pair in flow.steps) else flow.detour.get("from")
-        position = next((index for index, pair in enumerate(flow.steps) if engine.key(*pair) == at), None)
-        if position is not None and declaring and all(flow.steps.index(pair) < position for pair in declaring):
-            return
-        if not step.spec or step.spec.get("ack") != args.done:
-            raise RuntimeError(msg("gate_release_early", " / ".join(wanted)) + "\n" + step.text)
-        update(root, state["session"], lambda fresh: fresh["acks"].update({step.key: {"head": step.head}}))
-        return
-    if args.fix:
-        detour = detoured(root, flow, step, args)
-        pin(root, state, detour=detour)
-        return
-    spec = owned(step, args.run)
-    pipeline_facts.actions()[spec.get("action", args.run)].run(flow, step, args)
-
-
-def task_act(root: Path, state: dict, offer: Offer, args: argparse.Namespace) -> dict:
-    workspace = Workspace(root)
-    data = bound(workspace, state)
-    flow = TaskSession(root, state, workspace, data)
-    if (args.done or args.run) and not (data and data["path"]):
-        unbound = TaskSession(root, state, workspace, None)
-        raise RuntimeError(engine.walk((pair for pair in unbound.steps if pair[1].get("guard")), unbound.evaluate).text)
-    validate(offer, flow.pipeline, args)
-    head = git(Path(data["path"]), "rev-parse", "HEAD") if args.done or args.run else ""
-    actions = pipeline_facts.actions()
-    changes = []
-    if args.run in offer.runs and not offer.free(args.run):
-        step = flow.next()
-        spec = owned(step, args.run)
-        change = actions[spec.get("action", args.run)].run(flow, step, args, head=head)
-        changes.append(change)
-    elif args.run in offer.runs:
-        spec = offer.runs[args.run][0]
-        changes.append(actions[spec.get("action", args.run)].run(flow, None, args, head=head))
-    outcome = clean = None
-    if args.run in offer.commands:
-        stage, step = offer.commands[args.run]
-        name = engine.key(stage, step)
-        green = state["acks"].get(name, {}).get("green", "")
-        clean = not dirty(Path(data["path"]))
-        outcome = run_command(step, data, state_file(root, state["session"]).with_suffix(f".{args.run}.log"), green)
-        changes.append(lambda fresh: fresh["acks"].update(
-            {name: {"head": head, **outcome, "green": head if outcome["ok"] and clean else green}}))
-
-    def change(fresh: dict) -> None:
-        clarify = fresh["clarify"]
-        if args.question:
-            clarify.update(questions=clarify.get("questions", []) + args.question, answered=False)
-        if args.sdd:
-            clarify["sdd"] = args.sdd
-        if args.clarified:
-            clarify["done"] = True
-        fresh["assumptions"] += args.assume
-        if args.done:
-            stage, step = offer.acks[args.done]
-            fresh["acks"][engine.key(stage, step)] = {
-                "head": head, "epoch": len({item["head"] for item in fresh["rounds"] if item["head"] != head})}
-        for item in changes:
-            if item:
-                item(fresh)
-
-    return update(root, state["session"], change)
-
 
 def cli(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="pipeline-run.py next", description=msg("gate_cli"))
@@ -1207,15 +1056,12 @@ def cli(argv: list[str]) -> int:
     parser.add_argument("--session", default="")
     parser.add_argument("--done", default="")
     parser.add_argument("--run", default="", metavar="STEP")
-    parser.add_argument("--local", default="", metavar="KEY")
-    parser.add_argument("--question", action="append", default=[])
-    parser.add_argument("--assume", action="append", default=[])
-    parser.add_argument("--clarified", action="store_true")
-    parser.add_argument("--sdd", default="")
+    for found in pipeline_facts.actions().values():
+        for flag, options in found.flags:
+            parser.add_argument("--" + flag, **options)
     parser.add_argument("--wait", action="store_true")
     parser.add_argument("--background", action="store_true")
     parser.add_argument("--leave", action="store_true")
-    parser.add_argument("--fix", type=int, default=0, metavar="PR")
     parser.add_argument("--report", type=argparse.FileType("r", encoding="utf-8"), metavar="FILE")
     parser.add_argument("--delegate", default="", metavar="FILE")
     parser.add_argument("--resume", action="store_true")
@@ -1238,19 +1084,13 @@ def cli(argv: list[str]) -> int:
             if state.get("branch"):
                 raise RuntimeError(msg("gate_entry_bound", state["branch"], next_command(state) + " --leave"))
             pin(root, state, entry={**state.get("entry", {}), "pipeline": args.pipeline})
-        pipeline = state_pipeline(state)
-        offer = Offer.of(pipeline)
-        if releasing(state):
-            validate(offer, pipeline, args)
-            main_act(root, state, offer, args)
-            print(waited(root, live(root, state["session"]), args).text)
-            return 0
-        state = task_act(root, state, offer, args)
+        state = session_for(root, state).act(args)
         print(waited(root, state, args).text)
         return 0
     except (RuntimeError, OSError, ValueError, KeyError, forge.ForgeError) as error:
         print(msg("gate_failed", error), file=sys.stderr)
         return 1
+
 
 
 def await_merge(root: Path, change: int, detach: bool) -> int:

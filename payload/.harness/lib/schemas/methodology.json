@@ -82,7 +82,10 @@
               "type": "object",
               "additionalProperties": false,
               "required": ["target", "limit"],
-              "properties": {"target": {"$ref": "#/$defs/stage"}, "limit": {"$ref": "#/$defs/count"}}
+              "properties": {
+                "target": {"$ref": "#/$defs/stage", "description": "стадия возврата прогона run; сессия next проверяет шаги с начала"},
+                "limit": {"$ref": "#/$defs/count"}
+              }
             }
           }
         },

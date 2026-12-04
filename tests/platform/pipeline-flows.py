@@ -341,6 +341,8 @@ class Bench:
         self.names.sha(git(self.root, "rev-parse", "HEAD"), "start")
         sys.path.insert(0, str(self.root / ".harness" / "kit" / "scripts"))
         import script_paths  # noqa: F401
+        import ci_common
+        import facts_release
         import forge
         import pipeline_next
         import task_workspace
@@ -349,6 +351,7 @@ class Bench:
         from manifest import methodology
 
         self.forge_module, self.engine, self.tasks, self.methodology = forge, pipeline_next, task_workspace, methodology
+        self.ci = ci_common
         self.forge, self.tracker = fakes(forge, tracker, self.names, self.origin)
         forge.active = lambda: self.forge
         tracker.active = lambda: self.tracker
@@ -369,6 +372,7 @@ class Bench:
         pipeline_next.subprocess = SimpleNamespace(**{name: getattr(subprocess, name) for name in dir(subprocess)
                                                       if not name.startswith("_")})
         pipeline_next.subprocess.run = run
+        facts_release.subprocess = pipeline_next.subprocess
         self.trace: list[dict] = []
         self.session = ""
         self.scenario = ""
@@ -547,9 +551,9 @@ def audits(bench: Bench) -> None:
 
 def to_gates(bench: Bench, head: str) -> None:
     """Check в CI: ожидание, затем шаг команды гейтов и ее запуск."""
-    bench.job(head, bench.engine.check_context(), "pending")
+    bench.job(head, bench.ci.check_context(), "pending")
     bench.look("check pending")
-    bench.job(head, bench.engine.check_context(), "success")
+    bench.job(head, bench.ci.check_context(), "success")
     bench.look("check green")
     bench.cli("--run", "gates")
 
@@ -557,7 +561,7 @@ def to_gates(bench: Bench, head: str) -> None:
 def remote_approve(bench: Bench, number: int, head: str) -> None:
     bench.verdict(number, head, dict.fromkeys(("code", "requirements", "architecture"), "approve"))
     bench.approve_statuses(head)
-    bench.status(head, bench.engine.READY_STATUS, "success")
+    bench.status(head, bench.ci.READY_STATUS, "success")
 
 
 def scenario_remote(bench: Bench) -> None:
@@ -706,9 +710,9 @@ def scenario_gates(bench: Bench) -> None:
     bench.look("check missing")
     for _ in range(bench.engine.STALL + 1):
         stop(bench, "stop on missing check")
-    bench.job(head, bench.engine.check_context(), "failure", "https://forge.invalid/jobs/1")
+    bench.job(head, bench.ci.check_context(), "failure", "https://forge.invalid/jobs/1")
     bench.look("check red")
-    bench.job(head, bench.engine.check_context(), "success")
+    bench.job(head, bench.ci.check_context(), "success")
     bench.gates["code"] = 1
     bench.cli("--run", "gates")
     bench.gates["code"] = 0
@@ -809,9 +813,9 @@ def scenario_release(bench: Bench) -> None:
     bench.cli(pipeline="release")
     number, head = release_pr(bench)
     bench.cli("--done", "release-cut", pipeline="release")
-    bench.job(head, bench.engine.check_context(), "pending")
+    bench.job(head, bench.ci.check_context(), "pending")
     bench.look("checks running")
-    bench.job(head, bench.engine.check_context(), "success")
+    bench.job(head, bench.ci.check_context(), "success")
     bench.look("checks green")
     bench.cli("--run", "ready", pipeline="release")
     bench.look("ready, human merge")
@@ -833,7 +837,7 @@ def scenario_release_agent(bench: Bench) -> None:
     bench.begin("release-agent", bench.entry(release=True, merge="agent"))
     number, head = release_pr(bench)
     bench.forge.mark_ready(number)
-    bench.job(head, bench.engine.check_context(), "success")
+    bench.job(head, bench.ci.check_context(), "success")
     bench.look("agent merges")
     bench.job(head, "lint", "failure")
     bench.look("other check red")
@@ -844,7 +848,7 @@ def scenario_release_fix(bench: Bench) -> None:
     feature_on_base(bench, "fixable")
     bench.begin("release-fix", bench.entry(release=True, merge="agent"))
     number, head = release_pr(bench)
-    bench.job(head, bench.engine.check_context(), "failure", "https://forge.invalid/jobs/9")
+    bench.job(head, bench.ci.check_context(), "failure", "https://forge.invalid/jobs/9")
     bench.look("check red")
     git(bench.root, "fetch", "-q", "origin")
     git(bench.root, "checkout", "-q", "-b", "fix/release-check", "origin/develop")
@@ -860,7 +864,7 @@ def scenario_release_fix(bench: Bench) -> None:
     bench.job(fix_head, "lint", "success")
     bench.look("fix needs review")
     bench.cli("--run", "review", pipeline="release")
-    bench.status(fix_head, bench.engine.READY_STATUS, "pending")
+    bench.status(fix_head, bench.ci.READY_STATUS, "pending")
     bench.look("fix review running")
     bench.clock.later(50)
     bench.look("fix review silent")
@@ -868,8 +872,8 @@ def scenario_release_fix(bench: Bench) -> None:
     bench.cli("--run", "review", pipeline="release")
     bench.clock.later(50)
     bench.look("fix review stalled")
-    bench.status(fix_head, bench.engine.READY_STATUS, "success")
-    bench.job(fix_head, bench.engine.check_context(), "success")
+    bench.status(fix_head, bench.ci.READY_STATUS, "success")
+    bench.job(fix_head, bench.ci.check_context(), "success")
     bench.look("fix approved")
     bench.forge.merge(fix)
     bench.look("fix merged")
@@ -882,7 +886,7 @@ def scenario_release_fix_closed(bench: Bench) -> None:
     feature_on_base(bench, "abandoned")
     bench.begin("release-fix-closed", bench.entry(release=True))
     number, head = release_pr(bench)
-    bench.job(head, bench.engine.check_context(), "failure")
+    bench.job(head, bench.ci.check_context(), "failure")
     git(bench.root, "fetch", "-q", "origin")
     git(bench.root, "checkout", "-q", "-b", "fix/abandoned", "origin/develop")
     (bench.root / "abandoned.txt").write_text("fix\n", encoding="utf-8")
@@ -954,7 +958,7 @@ def plan_projection(bench: Bench) -> dict:
                              "workflow": step.get("workflow", ""), "command": step.get("command", []),
                              "readiness": [item.get("id") for item in step.get("readiness", [])],
                              "method": step.get("method", ""), "handoff": step.get("handoff", {}),
-                             "merges": step.get("merges", {}), "transition": stage.get("transitions", {}),
+                             "merges": step.get("merges", {}), "transition": step.get("transitions", {}),
                              "scope": step.get("scope", ""), "interactive": bool(step.get("interactive")),
                              "guard": bool(step.get("guard")), "prompts": step.get("prompts", {})})
         found[pipeline] = rows

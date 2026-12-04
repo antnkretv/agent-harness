@@ -35,6 +35,14 @@ def entry_pipelines() -> tuple[str, ...]:
     return tuple(dict.fromkeys(entry["pipeline"] for entry in skills().values()))
 
 
+def pipeline_of(entry: dict) -> str:
+    return entry.get("pipeline") or default_entry()["pipeline"]
+
+
+def state_pipeline(state: dict) -> str:
+    return pipeline_of(state.get("entry", {}))
+
+
 def session(name: str) -> dict:
     return variant_spec(methodology(f"session.{name}"))
 
@@ -45,12 +53,8 @@ def stage_list(names: list[str], declared: dict) -> list[dict]:
         if name not in declared:
             raise Blocked(msg("runtime_missing_process_definition") + name)
         seen[name] = seen.get(name, 0) + 1
-        process = declared[name]
-        transitions = {state: dict(transition) for step in process["steps"]
-                       for state, transition in step.get("transitions", {}).items()}
         found.append({"id": name if seen[name] == 1 else f"{name}.{seen[name]}", "process": name,
-                      "requires": [found[-1]["id"]] if found else [], "transitions": transitions,
-                      "definition": process})
+                      "requires": [found[-1]["id"]] if found else [], "definition": declared[name]})
     return found
 
 
@@ -110,6 +114,24 @@ def render(spec: dict, values: dict) -> str:
     return "\n".join(text_templates.prompt_file(path, values) for path in spec["prompts"])
 
 
+def executor_variants(step: dict) -> dict[str, tuple[str, ...]]:
+    if step["executor"] == "agent":
+        return {"ack": ()}
+    if step["executor"] == "script" and step.get("command"):
+        return {"command": ()}
+    return {}
+
+
+def offered(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
+    known = pipeline_facts.checked(step)
+    found: dict[str, tuple[str, ...]] = {}
+    for fact in known:
+        found.update(fact.offered(step, steps))
+    if not known or any(fact.delegates for fact in known):
+        found.update(executor_variants(step))
+    return found
+
+
 def declared(pipeline: str) -> list[tuple[dict, dict, str, dict]]:
     found, pending, seen = [], [pipeline], set()
     while pending:
@@ -117,17 +139,15 @@ def declared(pipeline: str) -> list[tuple[dict, dict, str, dict]]:
         if name in seen:
             continue
         seen.add(name)
-        for stage, step in pairs(stages(name)):
-            for label, value in step.get("prompts", {}).items():
-                spec = variant_spec(value)
+        listed = pairs(stages(name))
+        steps = [step for _, step in listed]
+        for stage, step in listed:
+            for label in offered(step, steps):
+                spec = variant(step, label)
                 found.append((stage, step, label, spec))
                 if spec.get("detour"):
                     pending.append(spec["detour"]["pipeline"])
     return found
-
-
-def transition(pipeline: str, state: str = "changes") -> dict:
-    return next((stage["transitions"][state] for stage in stages(pipeline) if state in stage["transitions"]), {})
 
 
 def readiness_step(found: list[dict]) -> tuple[dict, dict] | None:

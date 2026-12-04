@@ -22,6 +22,7 @@ from process_config import PHRASES, RUNNER_KINDS, agent_prompts, fallback, marke
 from text_templates import fill
 import shape
 
+ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate", "resume")
 STEP_PROMPT = r"\.harness/kit/prompts/steps/[a-z0-9-]+/[a-z0-9-]+\.md"
 REQUIRED_PHRASES = ("decided-missing", "decided-empty", "decided-cut", "decided-resolved", "input-missing",
                     "input-diff", "input-context", "input-context-cut", "local-context-missing")
@@ -545,7 +546,7 @@ def check_references(methodology: dict, problems: list[str]) -> None:
             for gate in step.get("gates", []):
                 if not rules.get(gate, {}).get("gate"):
                     problems.append(msg("pipeline_step_gate", stage, gate))
-            if any(fact.monotonic for fact in pipeline_facts.facts(step)) and step["executor"] == "human" and "method" not in step:
+            if any(fact.settle for fact in pipeline_facts.facts(step)) and step["executor"] == "human" and "method" not in step:
                 problems.append(platform_messages.msg("pipeline_step_method", stage + ".method", "-", "squash, merge, rebase"))
             if step.get("handoff", {}).get("actor") == step["executor"]:
                 problems.append(msg("pipeline_handoff_same_actor", msg("pipeline_where_handoff_step", step["id"]),
@@ -563,33 +564,36 @@ def check_references(methodology: dict, problems: list[str]) -> None:
     check_titles(methodology, problems)
 
 
-def reachable(methodology: dict) -> tuple[dict[str, str], list[str]]:
+def reachable(methodology: dict) -> tuple[dict[str, str], list[str], dict[str, str]]:
     pipelines, processes_found = methodology["pipelines"], methodology["processes"]
     places: dict[str, str] = {}
+    roots: dict[str, str] = {}
     broken: list[str] = []
-    pending = [(entry["pipeline"], entry["workspace"], f"entries.{name}") for name, entry in methodology["entries"].items()]
+    pending = [(entry["pipeline"], entry["workspace"], f"entries.{name}", entry["pipeline"])
+               for name, entry in methodology["entries"].items()]
     while pending:
-        pipeline, place, where = pending.pop(0)
+        pipeline, place, where, root = pending.pop(0)
         if pipeline not in pipelines:
             broken.append(msg("pipeline_unknown", where, pipeline))
             continue
         if pipeline in places:
             continue
-        places[pipeline] = place
+        places[pipeline], roots[pipeline] = place, root
         for process in pipelines[pipeline]:
             for step in processes_found.get(process, {}).get("steps", []):
                 for label, value in step.get("prompts", {}).items():
                     detour = engine.variant_spec(value).get("detour")
                     if detour:
-                        pending.append((detour["pipeline"], place, f"processes.{process}.{step['id']}.prompts.{label}"))
-    return places, broken
+                        pending.append((detour["pipeline"], place, f"processes.{process}.{step['id']}.prompts.{label}",
+                                        root))
+    return places, broken, roots
 
 
 def check_processes(methodology: dict, problems: list[str]) -> None:
     import pipeline_next
 
     declared = methodology["processes"]
-    places, broken = reachable(methodology)
+    places, broken, roots = reachable(methodology)
     problems += broken
     problems += [msg("pipeline_unreachable", "pipelines." + name) for name in methodology["pipelines"] if name not in places]
     used = {process for name in places for process in methodology["pipelines"][name]}
@@ -606,11 +610,14 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
             problems.append(f"pipelines.{pipeline}: {error}")
             continue
         kind = pipeline_next.SESSIONS[place]
+        root = [step for name in methodology["pipelines"][roots[pipeline]] for step in declared.get(name, {}).get("steps", [])]
+        supplied = {name for fact in pipeline_facts.hooked(root, "supply") for name in fact.supplied}
         keys = {stage["id"] for stage in stages}
         for stage in stages:
-            for state, transition in stage["transitions"].items():
-                if transition["target"] not in keys:
-                    problems.append(msg("pipeline_contract_transition", f"pipelines.{pipeline}.{stage['id']}", state))
+            for step in stage["definition"]["steps"]:
+                for state, transition in step.get("transitions", {}).items():
+                    if transition["target"] not in keys:
+                        problems.append(msg("pipeline_contract_transition", f"pipelines.{pipeline}.{stage['id']}", state))
         steps = [step for stage in stages for step in stage["definition"]["steps"]]
         have: set[str] = set()
         for stage in stages:
@@ -624,12 +631,7 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
                     if fact not in facts:
                         problems.append(msg("pipeline_fact_unknown", where, fact))
                 have.update(step.get("done", []))
-                checked = pipeline_facts.checked(step)
-                offered: dict[str, tuple[str, ...]] = {}
-                for fact in checked:
-                    offered.update(fact.variants)
-                if not checked or any(fact.delegates for fact in checked):
-                    offered.update(kind.executor_variants(step, steps))
+                offered = engine.offered(step, steps)
                 prompts = step.get("prompts", {})
                 for label in sorted(set(prompts) - set(offered)):
                     problems.append(msg("pipeline_variant_unused", where, label))
@@ -639,13 +641,30 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
                         continue
                     spec = engine.variant_spec(prompts[label]) if label in prompts else session[label]
                     referenced.update(spec["prompts"])
-                    check_variant(spec, set(kind.VALUES) | set(values), f"{where}.prompts.{label}", actions, problems)
+                    check_variant(spec, set(kind.VALUES) | supplied | set(values), f"{where}.prompts.{label}", actions,
+                                  problems)
     problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced)]
+    check_actions(facts, actions, problems)
     for name, values in (("report", ("SessionId", "GateCommand", "PipelineState")),
                          ("delegate", ("SessionId", "GateCommand", "DelegateDoc")), ("wrongCopy", ("WorkTree",))):
         check_variant(session[name], set(values), f"session.{name}", actions, problems)
     check_entries(methodology, problems)
     check_prompt_files(referenced, problems)
+
+
+def check_actions(facts: dict, actions: dict, problems: list[str]) -> None:
+    for fact in facts.values():
+        for field in ("then", "after"):
+            name = getattr(fact, field)
+            if name and not getattr(actions.get(name), "apply", None):
+                problems.append(msg("pipeline_fact_action", fact.name, field, name))
+        if fact.action and not getattr(actions.get(fact.action), "run", None):
+            problems.append(msg("pipeline_fact_action", fact.name, "action", fact.action))
+    owners: dict[str, str] = {}
+    for action in actions.values():
+        for flag, _ in action.flags:
+            if owners.setdefault(flag, action.name) != action.name or flag in ENGINE_FLAGS:
+                problems.append(msg("pipeline_action_flag", flag, action.name, owners[flag]))
 
 
 def check_variant(spec: dict, values: set[str], where: str, actions: dict, problems: list[str]) -> None:

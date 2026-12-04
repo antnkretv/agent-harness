@@ -3,12 +3,23 @@ from __future__ import annotations
 import subprocess
 
 import change_cost
-from ci_common import msg, tracker
-from pipeline_facts import act, checks, finishes, observes, pause
-from pipeline_next import terms
+from ci_common import BASE_BRANCH, forge, msg, tracker
+from pipeline_facts import act, action, applies, checks, declare, describes, end, hears, observes, pause, reports
 from pipeline_state import Blocked
 import review_evidence
 from task_workspace import Workspace, git
+
+
+def terms(state: dict) -> str:
+    from facts_review import review_default, round_limit
+
+    entry = state.get("entry", {})
+    base = entry.get("base") or BASE_BRANCH
+    return msg("gate_entry", base.removeprefix("origin/"), entry.get("review") or review_default(base),
+               entry.get("rounds") or round_limit(state) or "max", entry.get("merge") or "human")
+
+
+describes("task-branch")(terms)
 
 
 @checks("task-branch", variants={"claim": ()})
@@ -27,9 +38,9 @@ def observe_claim(pipeline) -> dict:
     return pipeline.claim(pipeline.runtime.git('branch', '--show-current'), change, actor=True)
 
 
-@checks("clarified", variants=dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)))
+@checks("clarified", variants=dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify")
 def clarified(context, stage: dict, step: dict):
-    clarify = context.state["clarify"]
+    clarify = context.state.get("clarify", {})
     if clarify.get("done") or clarify.get("sdd") and (context.path / clarify["sdd"] / "spec.md").is_file():
         return None
     values = {"ClarifyQuestions": "\n".join("- " + item for item in clarify.get("questions", []))}
@@ -41,12 +52,42 @@ def clarified(context, stage: dict, step: dict):
     return act("ask", values, edits=track)
 
 
+@action("clarify", flags=(("question", {"action": "append", "default": []}),
+                          ("assume", {"action": "append", "default": []}),
+                          ("clarified", {"action": "store_true"}), ("sdd", {"default": ""})))
+def note_clarify(context, step, args, head: str = ""):
+    def change(fresh: dict) -> None:
+        clarify = fresh.setdefault("clarify", {})
+        if args.question:
+            clarify.update(questions=clarify.get("questions", []) + args.question, answered=False)
+        if args.sdd:
+            clarify["sdd"] = args.sdd
+        if args.clarified:
+            clarify["done"] = True
+        fresh["assumptions"] = fresh.get("assumptions", []) + args.assume
+
+    return change
+
+
+@hears("clarified")
+def answered(state: dict) -> None:
+    if state.get("clarify", {}).get("questions"):
+        state["clarify"]["answered"] = True
+
+
+@reports("clarified")
+def assumptions(context, live) -> dict:
+    return {"Assumptions": "\n".join("- " + item for item in context.state.get("assumptions", [])) or msg("value_no")}
+
+
 @checks("base-merged", variants={"merge": ("BaseRef",)})
 def merged_base(context, stage: dict, step: dict):
+    from facts_review import pending
+
     base = context.data["base"]
     behind = subprocess.run(["git", "-C", str(context.path), "merge-base", "--is-ancestor", base, "HEAD"],
                             capture_output=True, check=False).returncode == 1
-    if not behind or context.committed and context.pull and context.pull.state == "open" and context.pending:
+    if not behind or context.committed and context.pull and context.pull.state == "open" and pending(context):
         return None
     return act("merge", {"BaseRef": base})
 
@@ -127,6 +168,55 @@ def observe_draft(pipeline) -> dict:
     return current_draft(pipeline, bind=True)
 
 
+def mark_ready(number: int, head: str) -> None:
+    forge.mark_ready(number)
+    seen = forge.change(number)
+    if seen is None or seen.head_sha != head:
+        raise RuntimeError(msg("gate_ready_stale", number))
+    if seen.draft:
+        raise RuntimeError(msg("gate_ready_kept"))
+
+
+def labelled(steps: list[dict]) -> bool:
+    return any(step.get("handoff") for step in steps)
+
+
+def labels(context) -> set[str]:
+    return {step["handoff"]["label"] for _, step in context.steps if step.get("handoff", {}).get("label")}
+
+
+def merge_label(context) -> str:
+    return next(iter(sorted(labels(context))), "")
+
+
+def handed(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
+    found = {"handoff": ("MergeLabel", "ChangeNumber")} if labelled(steps) else {}
+    if step.get("handoff"):
+        found["merge"] = ("MergeLabel", "MergeMethod", "ChangeNumber", "MergeHead")
+    return {**found, "watch": ("ChangeNumber",)}
+
+
+def awaited(context, step: dict):
+    label = merge_label(context)
+    handoff = context.state["acks"].get("handoff", {}).get("head")
+    if (label and context.state.get("entry", {}).get("merge") == "agent" and not context.pull.draft
+            and not handoff == context.pull.head_sha == context.head):
+        return act("handoff", {"MergeLabel": label, "ChangeNumber": context.pull.number})
+    if labels(context) & set(context.pull.labels):
+        found = step.get("handoff", {})
+        return act("merge", {
+            "MergeLabel": found["label"], "MergeMethod": step.get("method", ""),
+            "ChangeNumber": context.pull.number, "MergeHead": context.pull.head_sha}) if found.get("label") else None
+    if context.watching(context.pull.number):
+        return end(step["id"], msg("gate_outcome_waiting"))
+    return act("watch", {"ChangeNumber": context.pull.number})
+
+
+@checks("merge-authorized", variants=handed)
+def authorized(context, stage: dict, step: dict):
+    return awaited(context, step)
+
+
 @observes("issue-closed", history=True, first=True)
 def observe_closed(pipeline) -> dict:
     change = pipeline.change()
@@ -143,4 +233,9 @@ def retired(context, stage: dict, step: dict):
     return act("cleanup", {"ChangeNumber": context.pull.number, "MainClone": context.workspace.common.parent})
 
 
-finishes("workspace-retired")
+@applies("retire-workspace")
+def retire(pipeline, step: dict) -> None:
+    Workspace(pipeline.runtime.path).finish(pipeline.change().number)
+
+
+declare("workspace-retired", after="retire-workspace")

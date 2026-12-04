@@ -620,6 +620,7 @@
      "fix": {
       "prompt": ".harness/kit/prompts/steps/release-merge/ready/fix.md",
       "id": "release-fix",
+      "action": "detour",
       "detour": {
        "pipeline": "release-fix",
        "into": "base",
@@ -718,6 +719,8 @@
      "hotfix": {
       "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/hotfix.md",
       "id": "release-hotfix",
+      "ack": "release-accept",
+      "action": "detour",
       "detour": {
        "pipeline": "release-hotfix",
        "into": "production",
@@ -727,8 +730,7 @@
         ".harness/kit/scripts/check/check-all.py",
         "--tree"
        ]
-      },
-      "ack": "release-accept"
+      }
      }
     }
    },

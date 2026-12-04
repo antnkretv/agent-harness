@@ -16,7 +16,6 @@ import sys
 import tempfile
 
 from ci_common import ROOT, bash, agent_run_command, change_env, forge, tracker, msg, log_tail, workflow
-from task_workspace import Workspace
 from manifest import methodology
 import pipeline_engine as engine
 import pipeline_facts
@@ -49,6 +48,7 @@ class Pipeline:
             raise Blocked(msg('runtime_task_context_is_empty'))
         self.context = digest([self.task, args.pipeline, args.issue, args.change, sorted(args.required_check)])
         self.journal = None
+        self.answered: dict = {}
         if args.command in ("audit", "check-ready", "ready"):
             if not args.change or (args.command != "ready" and not args.report):
                 raise Blocked(msg("runtime_stateless_ci_verification_requires_report_and_change"))
@@ -250,7 +250,8 @@ class Pipeline:
         record = self.records.get(key, {})
         snapshot = self.snapshot()
         known = pipeline_facts.journaled(step)
-        acts = any(fact.act for fact in known)
+        actions = pipeline_facts.actions()
+        acts = [actions[fact.then] for fact in known if fact.then]
         historical = any(fact.history for fact in known) or step.get('scope') == 'round'
         if historical and self.valid(record, record.get('snapshot', {})) and all((record.get('snapshot', {}).get(field) == snapshot[field] for field in ('task', 'policy', 'composition'))):
             observed = self.external(step)
@@ -283,11 +284,8 @@ class Pipeline:
             if not record['external']:
                 raise Blocked(msg('runtime_stage_needs_an_external_executor') + key)
         elif acts:
-            self.readiness.ready_inputs()
-            before = self.snapshot()
-            self.readiness.ready()
-            if self.snapshot() != before:
-                raise Blocked(msg('runtime_head_base_changed_while_marking_ready'))
+            for found in acts:
+                found.apply(self, step)
             record['external'] = self.external(step)
         elif command:
             before = self.snapshot()
@@ -307,6 +305,7 @@ class Pipeline:
             if record['audit']['decision'] != 'approve':
                 record['outcome'] = record['audit']['decision']
                 self.save()
+                self.answered = step
                 return record['outcome']
         else:
             raise Blocked(msg('runtime_stage_needs_an_external_executor') + key)
@@ -333,16 +332,22 @@ class Pipeline:
             outcome = self.run_step(definition, step, key)
             if outcome != 'success':
                 return outcome, False
-            if any(fact.finish for fact in pipeline_facts.journaled(step)):
-                Workspace(self.runtime.path).finish(self.change().number)
+            actions = pipeline_facts.actions()
+            for fact in pipeline_facts.journaled(step):
+                if fact.after:
+                    actions[fact.after].apply(self, step)
             if self.args.until in (key, step['id']):
                 print(msg('pipeline_run_verified', key))
                 return 'success', True
         return 'success', False
 
     def verdict(self, definition: dict, request: bool = False) -> str | None:
-        judges = [fact.verdict for step in definition.get('steps', []) for fact in pipeline_facts.facts(step) if fact.verdict]
-        return judges[0](self, request) if judges else None
+        judges = [(step, fact.verdict) for step in definition.get('steps', []) for fact in pipeline_facts.facts(step)
+                  if fact.verdict]
+        if not judges:
+            return None
+        self.answered = judges[0][0]
+        return judges[0][1](self, request)
 
     def settled(self) -> int:
         found = engine.readiness_step(self.steps)
@@ -357,7 +362,7 @@ class Pipeline:
             raise Blocked(msg('runtime_merged_head_differs_from_the_previously_verified_ready_head'))
         steps = self.processes[stage['process']]['steps']
         merged = next(position for position, item in enumerate(steps)
-                      if any(fact.monotonic for fact in pipeline_facts.facts(item)))
+                      if any(fact.settle for fact in pipeline_facts.facts(item)))
         before = tuple(item['id'] for item in steps[:merged])
         for entry in self.steps[index:]:
             skipped = before if entry is stage else ()
@@ -387,7 +392,7 @@ class Pipeline:
                 if reached:
                     return 0
             if outcome == 'changes':
-                transition = stage.get('transitions', {}).get('changes')
+                transition = self.answered.get('transitions', {}).get('changes')
                 if not transition or self.args.command == 'verify':
                     raise Blocked(msg('runtime_changes_require_implementation') + name)
                 visits = self.state['transitions'].get(name, 0) + 1

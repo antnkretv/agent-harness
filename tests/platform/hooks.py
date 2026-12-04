@@ -230,27 +230,25 @@ def check_release_merge() -> None:
     import pipeline_next
     from types import SimpleNamespace
 
-    context = pipeline_next.check_context()
+    context = facts_release.check_context()
     pull = SimpleNamespace(number=7, head_sha="a" * 40, draft=False, state="open", head="develop")
-    forge = pipeline_next.forge
-    saved = (pipeline_next.head_checks, pipeline_next.ci_checked, facts_release.ci_checked, forge.change_link,
-             forge.change_ref)
+    forge = facts_release.forge
+    saved = (facts_release.head_checks, facts_release.ci_checked, forge.change_link, forge.change_ref)
     try:
-        pipeline_next.ci_checked = facts_release.ci_checked = lambda: True
+        facts_release.ci_checked = lambda: True
         forge.change_link = forge.change_ref = lambda number: f"#{number}"
         for merge, state, expected in (("agent", "success", "release-merge"), ("", "success", "release-wait"),
                                        ("human", "success", "release-wait"), ("agent", "failure", "release-fix")):
-            pipeline_next.head_checks = lambda sha, state=state: {
+            facts_release.head_checks = lambda sha, state=state: {
                 context: SimpleNamespace(name=context, state=state, kind="job", url="")}
             entry = {"pipeline": "release", **({"merge": merge} if merge else {})}
             release = pipeline_next.MainSession(ROOT, {"session": "probe-release", "entry": entry, "acks": {}})
-            release.__dict__.update(pull=pull, fix=None)
+            release.__dict__.update(pull=pull)
             found = release.walk(release.steps[1:3]).id
             if found != expected:
                 fail(f"release PR with --merge {merge or '-'} and Check {state} must lead to {expected}, got {found}")
     finally:
-        (pipeline_next.head_checks, pipeline_next.ci_checked, facts_release.ci_checked, forge.change_link,
-         forge.change_ref) = saved
+        facts_release.head_checks, facts_release.ci_checked, forge.change_link, forge.change_ref = saved
 
 
 def check_pipeline_deny() -> None:
