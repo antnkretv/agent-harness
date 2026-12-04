@@ -147,7 +147,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
     if project_solutions() and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
         gates.append(Gate("dotnet-format", [python, scripts + "check-dotnet-format.py"], code=True))
     gates += [Gate("build-diagnostics", [python, scripts + "check-build-diagnostics.py", "--configuration", build_configuration(app),
-                                         "--solution", app["solution"]], code=True)
+                                         "--solution", app["solution"]], code=True, title=app["solution"])
               for app in dotnet_apps({"apps": apps})]
     for app in apps:
         gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"],
@@ -190,7 +190,7 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
         return Outcome(gate.title, "unset", note=msg("all_roles_unset", ", ".join(gate.unset)))
     if not gate.rule:
         return timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd))
-    title = f"{gate.rule}: {label(gate.command)}"
+    title = f"{gate.rule}: {gate.title or label(gate.command)}"
     record = registry.get(gate.rule)
     if record is None:
         return Outcome(title, "error", note=msg("all_module_missing", gate.rule))

@@ -204,19 +204,25 @@ def imported(path: Path) -> set[Path]:
     return set().union(*walk([path]))
 
 
-def dotnet_contracts(solution: Path) -> tuple[list[str], str, int]:
-    findings: list[str] = []
+def sdk_contract(solution: Path) -> tuple[list[str], str]:
     sdk_pin = dotnet_sdk.pin(solution, ROOT)
     sdk = sdk_pin.version or msg("value_absent")
     if sdk_pin.problem == "missing":
-        findings.append(msg("pins_global_json_missing", relative(sdk_pin.path)))
-    elif sdk_pin.problem == "unreadable":
-        findings.append(msg("pins_global_json_unreadable", relative(sdk_pin.path)))
-    elif sdk_pin.problem:
-        findings.append(msg("pins_dotnet_sdk_form", sdk))
-    found = msbuild_files()
-    manifests = {path for path in found if path.suffix in (".props", ".targets") or path.is_relative_to(solution.parent)}
-    manifests |= set(solution_projects(solution))
+        return [msg("pins_global_json_missing", relative(sdk_pin.path))], sdk
+    if sdk_pin.problem == "unreadable":
+        return [msg("pins_global_json_unreadable", relative(sdk_pin.path))], sdk
+    if sdk_pin.problem:
+        return [msg("pins_dotnet_sdk_form", sdk)], sdk
+    return [], sdk
+
+
+def package_contracts(solutions: list[Path]) -> tuple[list[str], int]:
+    """Центральные версии пакетов сверяются по всем решениям сразу: общий Directory.Packages.props служит каждому,
+    и пакет, который берет только одно решение, для него неиспользуемым не считается."""
+    findings: list[str] = []
+    manifests = {path for path in msbuild_files() if path.suffix in (".props", ".targets")
+                 or any(path.is_relative_to(solution.parent) for solution in solutions)}
+    manifests |= {project for solution in solutions for project in solution_projects(solution)}
     consumers: dict[Path, set[Path]] = {}
     used: dict[Path, set[str]] = {}
     for project in sorted(path for path in manifests if path.suffix == ".csproj"):
@@ -262,7 +268,7 @@ def dotnet_contracts(solution: Path) -> tuple[list[str], str, int]:
             findings.append(msg("pins_central_missing", relative(path), package))
         for package in sorted(declared[path] - users[path]):
             findings.append(msg("pins_central_unused", relative(path), package))
-    return findings, sdk, sum(map(len, declared.values()))
+    return findings, sum(map(len, declared.values()))
 
 
 def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pattern, ...]) -> list[str]:
@@ -305,13 +311,15 @@ def main() -> int:
     solutions = project_solutions()
     if "dotnet" in active and not solutions:
         failures.append(msg("pins_solution_missing", msg("value_absent")))
-    for solution in solutions:
-        if not (ROOT / solution).is_file():
-            failures.append(msg("pins_solution_missing", solution))
-            continue
-        findings, sdk, count = dotnet_contracts(ROOT / solution)
+    present = [ROOT / solution for solution in solutions if (ROOT / solution).is_file()]
+    failures += [msg("pins_solution_missing", solution) for solution in solutions if not (ROOT / solution).is_file()]
+    for solution in present:
+        findings, sdk = sdk_contract(solution)
         failures.extend(findings)
-        print(f"  .NET SDK: {relative(dotnet_sdk.pin(ROOT / solution, ROOT).path)} = {sdk}")
+        print(f"  .NET SDK: {relative(dotnet_sdk.pin(solution, ROOT).path)} = {sdk}")
+    if present:
+        findings, count = package_contracts(present)
+        failures.extend(findings)
         print(msg("pins_summary_nuget", count))
     if failures:
         print("\n" + msg("pins_diverged"))
