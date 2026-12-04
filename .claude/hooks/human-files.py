@@ -21,18 +21,19 @@ PIECES = re.compile(r"&>>|&>|>>|>\||>&|<&|<>|<<<|<<-|<<|>|<|&&|\|\||;;|\|&|[;|&(
 KEYWORDS = {"if", "then", "do", "else", "elif", "while", "until", "function", "{", "}", "!", "coproc"}
 # Обертка и ее опции со значением: команда - первое слово после опций.
 WRAPPERS = {
-    "sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U"},
+    "sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U", "--user", "--group", "--close-from",
+             "--chdir", "--host", "--prompt", "--role", "--type", "--command-timeout", "--other-user"},
     "doas": {"-u", "-C"},
     "env": {"-u", "-C", "--unset", "--chdir"},
     "nice": {"-n", "--adjustment"},
     "timeout": {"-s", "-k", "--signal", "--kill-after"},
     "xargs": {"-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s", "--arg-file", "--delimiter", "--max-args",
-              "--max-lines", "--max-procs", "--replace"},
+              "--max-lines", "--max-procs", "--replace", "--eof", "--max-chars", "--process-slot-var"},
     "time": {"-f", "-o", "--format", "--output"},
     "exec": {"-a"},
-    "stdbuf": {"-i", "-o", "-e"},
-    "ionice": {"-c", "-n", "-p"},
-    "flock": {"-w", "-E"},
+    "stdbuf": {"-i", "-o", "-e", "--input", "--output", "--error"},
+    "ionice": {"-c", "-n", "-p", "-P", "-u", "--class", "--classdata", "--pid", "--pgid", "--uid"},
+    "flock": {"-w", "-E", "--wait", "--timeout", "--conflict-exit-code"},
     "command": set(),
     "builtin": set(),
     "nohup": set(),
@@ -51,7 +52,7 @@ GIT_WRITERS = {"checkout", "checkout-index", "restore", "mv", "rm", "stash"}
 STASH_WRITERS = {"push"}
 GIT_PATCHES = {"apply", "am"}
 APPLY_READS = {"--stat", "--numstat", "--summary", "--check"}
-GIT_OPTION_ARGS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+GIT_OPTION_ARGS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 SHELL_CODE = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
 INTERPRETER = re.compile(r"^(?:python[\d.]*|pypy[\d.]*|node|nodejs|deno|bun|ruby|perl|php)$")
@@ -287,12 +288,22 @@ def unwrap(words: list[str]) -> list[str]:
                 code = option_values(words[:2], *WRAPPER_CODE[wrapper])[:1] if wrapper in WRAPPER_CODE else []
                 if code:
                     return ["sh", "-c", code[0]]
-                valued = WRAPPERS[wrapper]
-                short = words[0].startswith("-") and not words[0].startswith("--")
-                last = "-" + words[0][-1] if short else ""
-                words = words[2:] if words[0] in valued or last in valued else words[1:]
+                words = words[option_width(words[0], WRAPPERS[wrapper]):]
             words = words[1:] if operand else words
     return words
+
+
+def option_width(word: str, valued: set[str]) -> int:
+    """Сколько слов занимает опция: 2, если значение идет отдельным словом. В связке коротких опций
+    значение начинается за первой буквой опции со значением: -iu root - два слова, -uroot - одно."""
+    if word in valued:
+        return 2
+    if word.startswith("--") or not word.startswith("-"):
+        return 1
+    for position, char in enumerate(word[1:], start=2):
+        if "-" + char in valued:
+            return 2 if position == len(word) else 1
+    return 1
 
 
 def without_filters(args: list[str], filters: set[str]) -> list[str]:

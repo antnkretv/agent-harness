@@ -136,6 +136,10 @@ DENIED_COMMANDS = (
     "git checkout -- ':(top)AGENTS.md'",
     "git apply quoted.patch",
     "sudo -iu root rm README.md",
+    "sudo -uroot rm README.md",
+    "sudo --user root rm AGENTS.md",
+    "flock --wait 5 /tmp/l rm README.md",
+    "stdbuf --output L rm README.md",
 )
 
 ALLOWED_COMMANDS = (
