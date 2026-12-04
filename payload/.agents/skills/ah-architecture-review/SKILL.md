@@ -21,8 +21,9 @@ description: Независимое архитектурное ревью PR, AD
 
 ## Источники
 
-Всегда прочитай [`.harness/kit/REVIEW.md`](../../../.harness/REVIEW.md) и специализированную планку
-[`.harness/kit/prompts/review/criteria/architecture.md`](../../../.harness/prompts/review/criteria/architecture.md). Затем используй:
+Всегда прочитай [`.harness/kit/REVIEW.md`](../../../.harness/REVIEW.md) и специализированную планку -
+разделы файла прохода [`.harness/kit/prompts/review/architecture.md`](../../../.harness/prompts/review/architecture.md#границы)
+после его вводного промпта для круга CI. Затем используй:
 
 - корневой [`.harness/kit/AGENTS.md`](../../../.harness/AGENTS.md) и применимый skill области;
 - карту системы из индекса [`docs/README.md`]({{harness.docs}}/README.md) и релевантные Accepted ADR;

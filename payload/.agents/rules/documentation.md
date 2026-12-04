@@ -202,5 +202,5 @@ docs/features/
 прохода `--anchors` и пути вне охвата - [ссылки и якоря документов]({{harness.docs}}/gates.md#ссылки-и-якоря-документов).
 
 После структурной правки дополнительно запусти tests документации затронутой области. Review проверяет
-смысл по `.harness/kit/prompts/review/criteria/requirements.md`, но не повторяет
+смысл по `.harness/kit/prompts/review/requirements.md`, но не повторяет
 механические ошибки этих гейтов.

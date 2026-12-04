@@ -28,6 +28,7 @@ REQUIRED_PHRASES = ("decided-missing", "decided-empty", "decided-cut", "decided-
 
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 GITLAB_JOB_LINE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*):\s*$")
+RELATIVE_LINK = re.compile(r"\]\((?![a-z][a-z0-9+.-]*:)")
 
 GITLAB_KEYS = {"default", "include", "stages", "variables", "workflow", "image", "services", "cache",
                "before_script", "after_script"}
@@ -175,8 +176,11 @@ def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
         problems.append(msg("pipeline_prompt_marker_missing", where))
 
     bar = entry["doc"]
-    if "${ReviewBase}/" + bar not in text:
+    if bar != entry["prompt"] and "${ReviewBase}/" + bar not in text:
         problems.append(msg("pipeline_prompt_bar_not_base", where, bar))
+
+    if RELATIVE_LINK.search(text):
+        problems.append(msg("pipeline_prompt_relative_link", where))
 
     if "${ReviewDecided}" not in text:
         problems.append(msg("pipeline_prompt_no_decided", where))
@@ -204,6 +208,8 @@ def check_fallback(problems: list[str]) -> None:
             text = handle.read()
     except OSError:
         return
+    if RELATIVE_LINK.search(text):
+        problems.append(msg("pipeline_prompt_relative_link", fallback("prompt")))
     for token in ("${LocalBaseRef}", "${LocalReason}", "${LocalContext}"):
         if token not in text:
             problems.append(msg("pipeline_fallback_token_missing", token))
