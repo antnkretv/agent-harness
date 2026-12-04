@@ -15,7 +15,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, msg, rules_by_id, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, methodology, msg, rules_by_id, shell_scripts  # noqa: E402
 from manifest import dotnet_app, dotnet_solution, own_entries, project, unset_roles  # noqa: E402
 
 
@@ -239,7 +239,8 @@ def report(outcomes: list[Outcome]) -> int:
 
 
 def staged(outcomes: list[Outcome], path: str) -> None:
-    failed = sorted({o.rule for o in outcomes if o.rule and o.status == "failed" and o.code == 1})
+    kit = {record["id"] for record in methodology("rules")}
+    failed = sorted({o.rule for o in outcomes if o.rule in kit and o.status == "failed" and o.code == 1})
     left = [f"{o.title} - {o.note}" for o in outcomes if o.status in ("failed", "error") and o.rule not in failed]
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"failed": failed, "left": left}, handle, ensure_ascii=False, indent=2)
