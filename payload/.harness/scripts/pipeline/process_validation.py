@@ -11,7 +11,7 @@ import sys
 import tomllib
 from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, title_key, workflow, workflow_files
 from kit_paths import visible_path
-from manifest import CATALOG, METHODOLOGY, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
+from manifest import CATALOG, METHODOLOGY, event_readers, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
 import pipeline_engine as engine
 import pipeline_facts
@@ -239,7 +239,7 @@ def check_gitlab_root(problems: list[str]) -> None:
     except OSError:
         return
     import gitlab_workflow
-    events = "review" in paths or "issue-agent" in paths
+    events = bool(set(event_readers()) & set(paths))
     kit_file = workflow("check")
     flow = bool(gitlab_workflow.rules(gitlab_workflow.read(ROOT, kit_file) or ""))
     block = HARNESS_BLOCK.search(text)

@@ -264,8 +264,9 @@
     "review": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["doc", "workflow", "commonPrompt", "verdict", "labels", "limits", "prose", "passes", "fallback"],
+      "required": ["module", "doc", "workflow", "commonPrompt", "verdict", "labels", "limits", "prose", "passes", "fallback"],
       "properties": {
+        "module": {"type": "string", "pattern": "[a-z][a-z0-9-]*"},
         "doc": {"$ref": "#/$defs/path"},
         "workflow": {"const": "review"},
         "commonPrompt": {"$ref": "#/$defs/path"},

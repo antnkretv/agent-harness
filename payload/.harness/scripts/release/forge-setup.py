@@ -8,9 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import UNCHECKED, forge, module_paths, msg, policy, release_branches, secrets, setting, title  # noqa: E402
-from manifest import secrets_use  # noqa: E402
-
-EVENT_READERS = {"review", "issue-agent"}
+from manifest import event_readers, secrets_use  # noqa: E402
 
 
 def wanted_labels() -> dict[str, str]:
@@ -90,7 +88,7 @@ def check_secrets() -> int:
 
 
 def ensure_event_hook() -> int:
-    if not EVENT_READERS & set(module_paths()):
+    if not set(event_readers()) & set(module_paths()):
         return 0
     try:
         status = forge.ensure_event_hook()

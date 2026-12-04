@@ -754,6 +754,7 @@
         "ci-check",
         "ci-agent"
       ],
+      "events": true,
       "forgeSecrets": {
         "gitlab": [
           "GITLAB_READ_TOKEN"
@@ -776,6 +777,7 @@
         "tracker",
         "ci-agent"
       ],
+      "events": true,
       "forgeSecrets": {
         "github": [
           "AGENT_GITHUB_TOKEN"

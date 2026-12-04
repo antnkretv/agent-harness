@@ -46,7 +46,7 @@ from ci_common import (  # noqa: E402
     tracker,
     workflow,
 )
-from manifest import module_paths  # noqa: E402
+from manifest import methodology, module_paths  # noqa: E402
 from pipeline_state import digest  # noqa: E402
 
 MANAGED = forge.review_label("managed")
@@ -274,9 +274,9 @@ def command_route(args: argparse.Namespace) -> int:
         if type(event.number) is not int or event.number < 1:
             print(annotation("error", "event_unread", msg("forge_no_change", event.number)))
             return 1
-        return launch("review", {"HARNESS_INVALIDATE": str(event.number)}, reference(event), event)
+        return launch(methodology("review.module"), {"HARNESS_INVALIDATE": str(event.number)}, reference(event), event)
     if review:
-        return launch("review", {"HARNESS_REVIEW": str(event.number)}, reference(event), event)
+        return launch(methodology("review.module"), {"HARNESS_REVIEW": str(event.number)}, reference(event), event)
     if agent:
         return wake(event, reference(event))
     print(msg("event_route_idle", event.kind))

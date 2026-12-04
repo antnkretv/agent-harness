@@ -159,6 +159,7 @@ def composition(kit: dict) -> list[str]:
     problems += project_link_problems(kit)
     problems += notification_problems(kit, modules)
     problems += workflow_role_problems(modules)
+    problems += event_reader_problems(modules)
     problems += adapter_problems(kit, modules)
     problems += wiring_problems(kit, files, paths)
     problems += reference_problems(kit, modules)
@@ -285,6 +286,16 @@ def workflow_role_problems(modules: dict) -> list[str]:
         problems += [msg("kit_workflow_adapter_role", f"forge/{name}", role, adapter.name, role)
                      for role in sorted(set(named) - set(roles)) if f'workflow("{role}")' not in text]
     return problems
+
+
+def event_reader_problems(modules: dict) -> list[str]:
+    """Читатели событий поставщика кода (поле events каталога) - модуль ревью методологии и модули входов kind agent:
+    по ним forge-setup.py заводит вебхук событий, а agent-event.py запускает модули."""
+    methodology = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
+    launched = {methodology["review"]["module"], *(entry["module"] for entry in methodology["entries"].values()
+                                                   if entry["kind"] == "agent")}
+    declared = {name for name, spec in modules["modules"].items() if spec.get("events") is True}
+    return [msg("kit_event_readers", ", ".join(sorted(declared)), ", ".join(sorted(launched)))] if declared != launched else []
 
 
 def notification_problems(kit: dict, modules: dict) -> list[str]:

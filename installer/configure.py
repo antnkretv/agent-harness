@@ -100,7 +100,6 @@ STAND = re.compile(r"stand\.([1-9][0-9]*)\.(name|url|more)")
 YES, NO = "yes", "no"
 STAND_LIST = "modules.stands.extensions.mcp-stand.settings.list"
 SOLUTION = "modules.stack.extensions.dotnet.settings.solution"
-CI_USERS = ("ci-agent", "issue-agent", "alert-triage")
 SCRIPTS_FIRST = ("check", "test", "lint", "build")
 
 
@@ -363,7 +362,8 @@ def extras_of(s: Session, agents: list[str], review: bool) -> list[str]:
                             + [option(NONE, msg("option_nothing"))], [NONE], module_parser([*names, NONE], 1, None, True)),
                    inferred=inferred)
     chosen = [name for name in picked if name != NONE]
-    ci = any(name in chosen for name in CI_USERS) or review
+    users = {"ci-agent", *(name for name, spec in catalog.items() if "ci-agent" in spec.get("requires", []))}
+    ci = any(name in chosen for name in users) or review
     if ci:
         values = list(catalog["ci-agent"]["extensions"])
         first = next((agent for agent in agents if agent in values), values[0])
