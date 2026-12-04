@@ -178,6 +178,9 @@ def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
     if bar != entry["prompt"] and "${ReviewBase}/" + bar not in text:
         problems.append(msg("pipeline_prompt_bar_not_base", where, bar))
 
+    if "](" in text:
+        problems.append(msg("pipeline_prompt_relative_link", where))
+
     if "${ReviewDecided}" not in text:
         problems.append(msg("pipeline_prompt_no_decided", where))
 
