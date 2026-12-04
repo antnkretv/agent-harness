@@ -10,6 +10,9 @@ import shape
 import text_templates
 
 
+CHECKS = "checks"
+
+
 def readers() -> list[str]:
     return shape.schema("methodology")["$defs"]["readiness"]["properties"]["reader"]["enum"]
 
@@ -168,7 +171,7 @@ def judged(found: list[dict]) -> list[tuple[dict, dict]]:
 
 
 def require_readers(ready: dict, reviewed: bool) -> None:
-    required = set(readers()) if reviewed else {"checks"}
+    required = set(readers()) if reviewed else {CHECKS}
     mismatch = {item["reader"] for item in ready.get("readiness", [])} ^ required
     if mismatch:
         raise Blocked(msg("runtime_unsupported_audit_composition") + ": " + ", ".join(sorted(map(str, mismatch))))

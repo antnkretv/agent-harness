@@ -20,7 +20,6 @@ import pipeline_engine as engine
 import pipeline_facts
 from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest
 
-CHECK_RUNS = 'checks'
 
 
 def foreign_runner(audits: dict, processes: dict, runners: dict | None = None) -> str:
@@ -33,7 +32,7 @@ class Readiness:
         self.pipeline = pipeline
 
     def ready_readers(self) -> dict:
-        return {'reviews': self.ready_reviews, 'threads': self.ready_threads, CHECK_RUNS: self.ready_checks}
+        return {'reviews': self.ready_reviews, 'threads': self.ready_threads, engine.CHECKS: self.ready_checks}
 
     def reviewed(self) -> bool:
         return bool(self.pipeline.judged_steps())

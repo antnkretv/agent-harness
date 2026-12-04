@@ -20,7 +20,7 @@ from manifest import methodology
 import pipeline_engine as engine
 import pipeline_facts
 from pipeline_state import Blocked, SourceTree, Journal, digest, file_hash
-from pipeline_readiness import CHECK_RUNS, Readiness
+from pipeline_readiness import Readiness
 
 
 class Pipeline:
@@ -236,7 +236,7 @@ class Pipeline:
         return bool(record.get('commands') or audit or record.get('external'))
 
     def observed(self, step: dict) -> bool:
-        return any(item['reader'] == CHECK_RUNS for item in step.get('readiness', []))
+        return any(item['reader'] == engine.CHECKS for item in step.get('readiness', []))
 
     def run_step(self, definition: dict, step: dict, key: str) -> str:
         if step.get('interactive'):
