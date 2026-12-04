@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Скан секретов без Docker: gitleaks закрепленной версии в ~/.local/bin, где его берет check-all.py.
+# Скан секретов: gitleaks закрепленной версии в ~/.local/bin, где его берет check-all.py.
 #   ensure-gitleaks.sh [--version 8.30.1] [--force] [--ci]
 #
 # --ci отдает каталог в PATH следующих шагов CI, --force переставляет уже стоящую.

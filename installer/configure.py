@@ -584,13 +584,13 @@ def packed_decisions() -> dict:
     return load_json(path, msg("json_broken", path, "-")).get("decisions", {}) if path.is_file() else {}
 
 
-def tree_ids(catalog: dict, root: Path, answers: dict) -> set[str]:
+def tree_answers(catalog: dict, root: Path, answers: dict) -> dict:
     session = Session(catalog, root, json.loads(json.dumps(answers)), inferring=True, settled=True)
     try:
         configured(session)
     except Pending:
         pass
-    return session.asked
+    return {key: answered(session, key) for key in session.asked if key in session.answers}
 
 
 def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question | None, list[str]]:
@@ -605,9 +605,9 @@ def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question
         if key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": PACKED}
     if change:
-        for key in tree_ids(catalog, root, answers) & set(answers):
-            entry = answers.pop(key)
-            reopened[key] = entry.get("value", entry.get("raw"))
+        for key, value in tree_answers(catalog, root, answers).items():
+            answers.pop(key, None)
+            reopened[key] = value
     for key, value in given.items():
         known_id(key, catalog)
         answers[key] = {"raw": value, "by": "owner"}

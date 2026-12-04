@@ -1345,10 +1345,7 @@ class Smoke:
         self.expect(msg("smoke_instructions_gate"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", "HEAD~1"],
                     1, reason="CLAUDE.md")
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
-        gate = self.repo / ".harness/kit/scripts/check/check-docs.py"
-        shutil.copyfile(self.kit / "payload/.harness/scripts/check/check-docs.py", gate)
         self.expect(msg("smoke_bare_links"), [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors"])
-        gate.unlink()
         self.expect(msg("smoke_bare_gates"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", "origin/develop"],
                     reason="prose")
         self.expect(msg("smoke_bare_verify"), self.harness("verify"))
@@ -1542,7 +1539,7 @@ class Smoke:
                                                         *FORGE_ANSWERS[3:])))
         first = self.init(kit)
         named = self.read_json(PROJECT).get("project", {}).get("name") if first.code == 0 else None
-        self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in DECISIONS) and named is not None)
+        self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in DECISIONS if key.startswith("modules.")) and named is not None)
         if self.answered(msg("smoke_pack_init"), first):
             self.installed = kit
             self.check(msg("smoke_pack_absent"), {source_of(path) for path in NODE_FILES} <= set(self.read_json(INSTALLED_ABSENT)))

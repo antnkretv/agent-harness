@@ -48,7 +48,7 @@ AGENT_RUN = ("HARNESS_AGENT_RUN",)
 OFFLINE = AGENT_RUN + ("GH_TOKEN", "GITLAB_TOKEN", "CI_PROJECT_PATH")
 # Git-хук экспортирует адрес своего репозитория: с ним команды пробы ушли бы в настоящее дерево.
 GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
-SESSION_STUBS = ("ensure-vale.sh", "ensure-toolchain-profile.sh", "ensure-lsp.sh", "ensure-repo-deps.sh")
+SESSION_STUBS = ("ensure-vale.sh", "ensure-shellcheck.sh", "ensure-gitleaks.sh", "ensure-toolchain-profile.sh", "ensure-lsp.sh", "ensure-repo-deps.sh")
 
 
 def fail(message: str) -> None:

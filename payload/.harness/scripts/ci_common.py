@@ -406,7 +406,8 @@ def app_prefix(path: str) -> str:
 
 def listed() -> list[str]:
     found = run_strict("git", "ls-files", "-z", unread=msg("gate_tree_unread")).split("\0")
-    return sorted({path for path in (*found, *installed_files()) if path})
+    placed = (path for path in shell_files() if os.path.isfile(os.path.join(ROOT, path)))
+    return sorted({path for path in (*found, *installed_files(), *placed) if path})
 
 
 def tracked() -> list[str]:

@@ -233,8 +233,9 @@ def manifest_place(path: str) -> str:
 
 
 def module_problems(project: dict, catalog: dict) -> list[str]:
-    problems = []
     paths = enabled(project)
+    problems = [msg("param_module_required", manifest_place(name)) for name, spec in catalog["modules"].items()
+                if spec.get("required") and name not in paths]
     for name, entry in modules_of(project).items():
         spec = catalog["modules"].get(name, {})
         if not is_on(entry):
