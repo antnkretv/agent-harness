@@ -17,6 +17,7 @@ done
 
 if ! sc="$("$REPO_ROOT/.harness/kit/utils/provisioning/scripts/ensure-shellcheck.sh" | tail -1)"; then
   annotate error @shell_check_no_shellcheck
+  [ "$status" -eq 0 ] || exit "$status"
   exit 3
 fi
 

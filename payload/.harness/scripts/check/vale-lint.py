@@ -458,11 +458,12 @@ def main() -> int:
     viewed = [p for p in files if view_path(p)]
 
     alerts: list[dict] = lint_coordinates(files)
-    if not vale and (values or viewed):
-        say(msg("vale_no_binary"))
-        return UNCHECKED
     if not vale:
-        return report(alerts, files)
+        found = report(alerts, files)
+        if values or viewed:
+            say(msg("vale_no_binary"))
+            return found or UNCHECKED
+        return found
 
     options = [SCAN_LEVEL, "--output=JSON"]
     for chunk in vale_batches(vale, options, viewed):

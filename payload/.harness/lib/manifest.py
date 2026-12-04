@@ -8,7 +8,7 @@ import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from manifest_defaults import STACK, effective, enabled, manifest_shape, dotnet_app, merged, module_on, shape_problems  # noqa: E402
+from manifest_defaults import STACK, dotnet_app, effective, enabled, manifest_shape, merged, module_on, shape_problems  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
