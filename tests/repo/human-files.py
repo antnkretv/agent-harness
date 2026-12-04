@@ -134,6 +134,8 @@ DENIED_COMMANDS = (
     "perl -i -pe 's/OLD/x/' AGENTS.md",
     "git rm ':(literal)README.md'",
     "git checkout -- ':(top)AGENTS.md'",
+    "git apply quoted.patch",
+    "sudo -iu root rm README.md",
 )
 
 ALLOWED_COMMANDS = (
@@ -181,6 +183,8 @@ ALLOWED_COMMANDS = (
     "gh api repos/o/r/issues -f body='see `rm AGENTS.md` and $(rm README.md)'",
     "y=$(cat README.md - <<'EOF'\nfooter\nEOF\n)",
     "git apply --exclude=README.md fix.patch",
+    "git checkout -- . ':!README.md'",
+    "git stash push -- . ':(exclude)AGENTS.md' ':^README.md'",
     "git commit -F - <<\\EOF\nhook: `rm README.md` and $(rm AGENTS.md)\nEOF",
     "sed -i 's/README\\.txt/README.md/' MAINTAINING.md",
     "sed -i -e 's/x/AGENTS.md/' MAINTAINING.md",
@@ -231,6 +235,8 @@ def main() -> int:
             linked = True
         except OSError:
             linked = False
+        (Path(cwd) / "quoted.patch").write_text('diff --git "a/\\320\\264/README.md" "b/\\320\\264/README.md"\n',
+                                                encoding="utf-8")
         (Path(cwd) / "sub").mkdir()
         (Path(cwd) / "sub" / "inner.patch").write_text("--- a/README.md\n+++ b/README.md\n", encoding="utf-8")
         for path in DENIED_PATHS:

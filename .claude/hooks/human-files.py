@@ -69,6 +69,7 @@ PLACEHOLDER = re.compile(HEREDOC_MARK.format(r"(\d+)"))
 PATCHING = re.compile(r"\b(?:apply|patch)\b|\bgit\b.*\bam\b")
 DIFF_PATH = re.compile(r"^(?:diff --git|---|\+\+\+|rename from|rename to|copy from|copy to) (.+)$", re.MULTILINE)
 PATHSPEC_MAGIC = re.compile(r"^:(?:\([^)]*\)|[/!^]*)")
+PATHSPEC_EXCLUDE = re.compile(r"^:(?:[/]*[!^]|\([^)]*\bexclude\b)")
 DEPTH = 4
 
 
@@ -95,6 +96,8 @@ class Guard:
         return self._fold
 
     def name(self, path: str) -> bool:
+        if PATHSPEC_EXCLUDE.match(path):
+            return False
         name = PATHSPEC_MAGIC.sub("", path).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
         return name in PROTECTED or (name.lower() in FOLDED and self.fold())
 
@@ -115,7 +118,8 @@ class Guard:
         return self.mentions(text) and bool(CODE_WRITE.search(text))
 
     def diff(self, text: str) -> bool:
-        return any(self.name(part.removeprefix("a/").removeprefix("b/"))
+        """Пути заголовков патча; git берет в кавычки путь с особыми символами: "a/\\320\\264/README.md"."""
+        return any(self.name(part.strip('"').removeprefix("a/").removeprefix("b/"))
                    for line in DIFF_PATH.findall(text) for part in line.split() if part != "/dev/null")
 
     def patched(self, hit: str | None, files: list[str], stdin: list[str]) -> bool:
@@ -173,9 +177,9 @@ class Guard:
                     return f"перенаправление в {following}"
                 index += 1
             elif "<" in token:
-                found = PLACEHOLDER.fullmatch(following)
-                if found:
-                    stdin.append(self.bodies[int(found.group(1))][0])
+                heredoc = PLACEHOLDER.fullmatch(following)
+                if heredoc:
+                    stdin.append(self.bodies[int(heredoc.group(1))][0])
                 elif token == "<<<":
                     stdin.append(following)
                 else:
@@ -283,7 +287,10 @@ def unwrap(words: list[str]) -> list[str]:
                 code = option_values(words[:2], *WRAPPER_CODE[wrapper])[:1] if wrapper in WRAPPER_CODE else []
                 if code:
                     return ["sh", "-c", code[0]]
-                words = words[2:] if words[0] in WRAPPERS[wrapper] else words[1:]
+                valued = WRAPPERS[wrapper]
+                short = words[0].startswith("-") and not words[0].startswith("--")
+                last = "-" + words[0][-1] if short else ""
+                words = words[2:] if words[0] in valued or last in valued else words[1:]
             words = words[1:] if operand else words
     return words
 
