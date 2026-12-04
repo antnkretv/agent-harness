@@ -33,7 +33,7 @@ variables:
     - |
       set -euo pipefail
       scripts=.harness/kit/utils/provisioning/scripts
-      solution=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py solution || true)
+      solution=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json ".apps[].solution" | head -n1 || true)
       if [ -n "$solution" ]; then
         bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
       fi

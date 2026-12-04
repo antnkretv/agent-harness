@@ -24,6 +24,8 @@ def wanted_labels() -> dict[str, str]:
 def required_secrets() -> dict[str, str]:
     needed: dict[str, str] = {}
     for path in module_paths():
+        if path.startswith("agents/"):
+            continue
         for secret in secrets(path):
             needed.setdefault(secret, path)
     return needed

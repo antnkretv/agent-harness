@@ -6,7 +6,7 @@ runs:
     - id: solution
       shell: bash
       run: |
-        solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py solution)
+        solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json ".apps[].solution" | head -n1)
         echo "dir=$(dirname "$solution")" >> "$GITHUB_OUTPUT"
         "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/dotnet_sdk.py "$solution" >> "$GITHUB_OUTPUT"
 

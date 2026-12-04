@@ -35,7 +35,8 @@ def listed(item: dict, key: str) -> dict:
 
 
 RULE_SETTING = record({"shape": choice(*manifest_defaults().SETTING_SHAPES), "title": TEXT}, {
-    name: {"shape": "any"} for name in ("default", "values", "fields", "each", "properties", "minimum", "pattern")})
+    "default": {"shape": "any"}, "values": TEXTS, "fields": {"shape": "object"}, "each": {"shape": "object"}, "properties": {"shape": "object"},
+    "minimum": {"shape": "number"}, "pattern": TEXT})
 DETOUR = record({"pipeline": ID, "into": choice("base", "production"), "resume": choice("restart", "none"), "command": TEXTS},
                 {"abandon": FLAG})
 VARIANT = record({}, {"prompt": PATH, "prompts": PATHS, "text": TEXT, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR})

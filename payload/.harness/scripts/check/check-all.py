@@ -146,7 +146,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
     if dotnet_solution() and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
         gates.append(Gate("dotnet-format", [python, scripts + "check-dotnet-format.py"], code=True))
     if "dotnet" in stacks:
-        configuration = build_configuration(next(app for app in apps if app.get("stack") == "dotnet"))
+        configuration = build_configuration(next(app for app in apps if app["stack"] == "dotnet"))
         gates.append(Gate("build-diagnostics", [python, scripts + "check-build-diagnostics.py", "--configuration", configuration], code=True))
     for app in apps:
         gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"],

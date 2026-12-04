@@ -30,7 +30,7 @@ jobs:
         id: toolchain
         run: |
           set -euo pipefail
-          solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py solution || true)
+          solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json ".apps[].solution" | head -n1 || true)
           echo "dotnet=$([ -n "$solution" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "node=$([ -f .node-version ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 

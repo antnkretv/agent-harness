@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import defaulted, effective, enabled, load_catalog, load_kit, lookup, manifest_defaults, validate, wanted
+from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, app_prefix, plan
 from .resources import (
@@ -122,8 +122,7 @@ def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) ->
                 found.append(Finding("error", msg("verify_gate_missing", rule.get("id"), gate)))
         elif not rule["off"]["reason"]:
             found.append(Finding("error", msg("verify_disabled_silent", rule.get("id"))))
-    shipped = load_json(HERE / "payload" / METHODOLOGY, msg("no_methodology", HERE))
-    found += [Finding("error", msg("verify_module_missing", rule["id"])) for rule in shipped["rules"] if rule["id"] not in known]
+    found += [Finding("error", msg("verify_module_missing", rule["id"])) for rule in load_methodology()["rules"] if rule["id"] not in known]
     return found
 
 
@@ -290,7 +289,7 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
 
 
 def stack_files(root: Path, project: dict) -> list[Finding]:
-    solution = manifest_defaults().solution(project)
+    solution = manifest_defaults().dotnet_app(project).get("solution", "")
     if not solution:
         return []
     found = shipped_module("lib/dotnet_sdk.py").pin(root / solution, root)

@@ -21,7 +21,7 @@ if [ "${AGENT_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
-solution="$(manifest_solution)"
+solution="$(manifest_get '.apps[].solution' '')"
 
 scripts=.harness/kit/utils/provisioning/scripts
 status=0
@@ -54,9 +54,9 @@ if [ -n "$solution" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
   run @session_pwsh @session_pwsh_failed "$scripts/ensure-pwsh.sh"
 fi
 
-for tool in vale shellcheck gitleaks; do
-  run "@session_$tool" "@session_${tool}_failed" "$scripts/ensure-$tool.sh"
-done
+run @session_vale @session_vale_failed "$scripts/ensure-vale.sh"
+run @session_shellcheck @session_shellcheck_failed "$scripts/ensure-shellcheck.sh"
+run @session_gitleaks @session_gitleaks_failed "$scripts/ensure-gitleaks.sh"
 
 if [ -f .node-version ] && [ -x "$scripts/ensure-node.sh" ]; then
   run @session_node @session_node_failed "$scripts/ensure-node.sh"

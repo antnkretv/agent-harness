@@ -736,7 +736,7 @@ CI - в `agents` манифеста проекта. Связи сверяет
 | секрет `CODEX_API_KEY` | исполнитель `codex` с `auth` = `api-key` |
 | секрет `AGENT_GITHUB_TOKEN` | правки, комментарии, метки и PR агента задач и разбора алертов: права `contents`, `pull-requests` и `issues` на запись |
 | секрет `release/tag-flow.token` | с модулем `release` - по умолчанию `RELEASE_TOKEN`: ветки и PR среза и обратного слияния от учетной записи владельца токена; fine-grained PAT с правами `contents`, `pull-requests` и `workflows` на запись ([токен записи](release.md#конвейер-релиза)) |
-| секреты разбора алертов | с модулем `alert-triage` - `alert-triage.auth` и `alert-triage.notifyToken`, в окружении `alert-triage.environment`, если оно задано; переменная `alert-triage.selectRunnerVar` - метки раннеров отбора в JSON |
+| секреты разбора алертов | с модулем `alert-triage` - `alert-triage.auth` и токен канала `notifications` (ссылка на issue), в окружении `alert-triage.environment`, если оно задано; переменная `alert-triage.selectRunnerVar` - метки раннеров отбора в JSON |
 | секрет `ISSUE_LINK_TOKEN` | привязка ветки к задаче и закрытие задач после мержа; без него воркфлоу берут `GITHUB_TOKEN`, и при нехватке его прав привязка отказывает в журнале прогона, а закрытие - предупреждением |
 | защита ветки | ставит владелец по списку, который печатает `forge-setup.py` |
 

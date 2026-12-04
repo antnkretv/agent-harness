@@ -18,7 +18,6 @@ from .catalog import (
     load_catalog,
     lookup,
     manifest_defaults,
-    modules_of,
     owner,
     setting_or_default,
     shipped_bytes,
@@ -92,8 +91,6 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
         "harness.installDate": datetime.date.today().isoformat(),
         **runner_pools(project),
-        **{f"harness.extension.{name}": chosen[0] for name in modules_of(project)
-           if len(chosen := [path.partition("/")[2] for path in enabled(project) if path.startswith(name + "/")]) == 1},
     }
 
 
@@ -328,7 +325,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
-    solution = manifest_defaults().solution(project)
+    solution = manifest_defaults().dotnet_app(project).get("solution", "")
     if solution:
         items.append(dotnet_wiring(root, posixpath.dirname(solution)))
     items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))

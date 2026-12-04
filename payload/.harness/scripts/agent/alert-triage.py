@@ -658,7 +658,7 @@ def dispatch(number: str, agent: bool) -> None:
 def run_select(_: argparse.Namespace) -> int:
     if not forge.repo():
         raise Refused(msg("triage_no_repository"))
-    provider = ci_kind()
+    provider = ci_kind("developer")
     agent = provider in agent_provider.KINDS and agent_provider.authorized(provider)
     number = os.environ.get("ISSUE", "").strip()
     if number:

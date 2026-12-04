@@ -434,7 +434,7 @@ GitLab конвейер круга и инвалидации идет на це�
 
 Ложное срабатывание другого кода подавляй точечно, с причиной рядом. Версия анализатора закреплена в [`ensure-shellcheck.sh`](../../payload/.harness/utils/provisioning/scripts/ensure-shellcheck.sh) с контрольной суммой.
 
-Текст скриптов, воркфлоу и хуков идет через реестры корня: держит [`check-text-registry.py`](../../payload/.harness/scripts/check/check-text-registry.py) по всему дереву (модуль `check-text/text-registry`).
+Текст скриптов, воркфлоу и хуков идет через реестры корня: держит [`check-text-registry.py`](../../payload/.harness/scripts/check/check-text-registry.py) по всему дереву (гейт `text-registry`).
 
 ## Ноль предупреждений и сообщений сборки
 

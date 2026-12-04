@@ -22,7 +22,7 @@ def credentials(kind: str) -> tuple[str, ...]:
     spec = (catalog_module("agents").get("extensions") or {}).get(kind) or {}
     chosen = [name for setting in (spec.get("settings") or {}).values()
               for names in (setting.get("secrets") or {}).values() for name in names]
-    return tuple(dict.fromkeys([*spec.get("ciSecrets", []), *chosen, *spec.get("ciCredentials", [])]))
+    return tuple(dict.fromkeys([*spec.get("secrets", []), *chosen, *spec.get("credentials", [])]))
 
 
 KINDS = {kind: spec["provider"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}

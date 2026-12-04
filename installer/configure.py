@@ -167,7 +167,7 @@ def forge_of(s: Session, origin: dict) -> str:
                                [option(name, spec["extensions"][name]["title"]) for name in names], guess, one_of(names)))
     else:
         derive(s, "modules.forge", forge)
-        stored = s.answers["modules.forge"].get("value", s.answers["modules.forge"].get("raw"))
+        stored = answered(s, "modules.forge")
         forge = stored if stored in names else forge
     where = f"modules.forge.extensions.{forge}.settings"
     if origin.get("path"):
@@ -344,7 +344,7 @@ def module_on(s: Session, name: str) -> bool | None:
     entry = s.answers.get(f"modules.{name}")
     if entry is None:
         return None
-    value = entry.get("value", entry.get("raw"))
+    value = answered(s, f"modules.{name}")
     return value not in (OFF, [OFF]) and value != "" and value is not None
 
 
@@ -378,8 +378,7 @@ def extras_of(s: Session, review: bool) -> list[str]:
         else:
             members = list(catalog[name].get("extensions", {}))
             multi = catalog[name].get("select", {}).get("max") is None
-            entry = s.answers.get(f"modules.{name}", {})
-            kept = entry.get("value", entry.get("raw")) if module_on(s, name) else None
+            kept = answered(s, f"modules.{name}") if module_on(s, name) else None
             s.pick(f"modules.{name}", kept if kept is not None else members if multi else members[0] if members else ON)
             asked_settings(s, name, members)
     return chosen

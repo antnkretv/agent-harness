@@ -494,7 +494,7 @@ class Workspace:
         if installed is not None and installed.returncode:
             raise Blocked(msg("workspace_install_failed", path, (installed.stderr or installed.stdout).strip()))
         if not self.primary(path) and git(path, "config", "--worktree", "--get", "core.hooksPath",
-                                                       optional=True) != GITHOOKS_TASK:
+                                          optional=True) != GITHOOKS_TASK:
             git(path, "config", "extensions.worktreeConfig", "true")
             git(path, "config", "--worktree", "core.hooksPath", GITHOOKS_TASK)
 

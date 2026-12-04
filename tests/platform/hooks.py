@@ -233,9 +233,8 @@ def check_release_merge() -> None:
     context = facts_release.check_context()
     pull = SimpleNamespace(number=7, head_sha="a" * 40, draft=False, state="open", head="develop")
     forge = facts_release.forge
-    saved = (facts_release.head_checks, facts_release.ci_checked, forge.change_link, forge.change_ref)
+    saved = (facts_release.head_checks, forge.change_link, forge.change_ref)
     try:
-        facts_release.ci_checked = lambda: True
         forge.change_link = forge.change_ref = lambda number: f"#{number}"
         for merge, state, expected in (("agent", "success", "release-merge"), ("", "success", "release-wait"),
                                        ("human", "success", "release-wait"), ("agent", "failure", "release-fix")):
@@ -248,7 +247,7 @@ def check_release_merge() -> None:
             if found != expected:
                 fail(f"release PR with --merge {merge or '-'} and Check {state} must lead to {expected}, got {found}")
     finally:
-        facts_release.head_checks, facts_release.ci_checked, forge.change_link, forge.change_ref = saved
+        facts_release.head_checks, forge.change_link, forge.change_ref = saved
 
 
 def check_pipeline_deny() -> None:

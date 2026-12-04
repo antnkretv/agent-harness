@@ -8,7 +8,7 @@ import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from manifest_defaults import STACK, effective, enabled, manifest_shape, module_on, shape_problems, solution  # noqa: E402
+from manifest_defaults import STACK, effective, enabled, manifest_shape, dotnet_app, merged, module_on, shape_problems  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
@@ -393,24 +393,12 @@ def setting(path: str, key: str, default=None):
 def rule_setting(rule: str, key: str):
     given = (project().get("rules") or {}).get(rule)
     values = given.get("settings") if isinstance(given, dict) and isinstance(given.get("settings"), dict) else {}
-    spec = next(record for record in methodology("rules") if record["id"] == rule)
-    default = copy.deepcopy(spec["settings"][key]["default"])
-    value = values.get(key, default)
-    return {**default, **value} if isinstance(default, dict) and isinstance(value, dict) else value
+    default = rules_by_id()[rule]["settings"][key]["default"]
+    return merged(default, values[key]) if key in values else copy.deepcopy(default)
 
 
 def dotnet_solution() -> str:
-    return solution(project())
-
-
-def agent_secrets(kind: str) -> list[str]:
-    spec = (catalog_module(AGENTS).get("extensions") or {}).get(kind) or {}
-    values = extensions(AGENTS).get(kind) or {}
-    names = [str(name) for name in spec.get("ciSecrets") or []]
-    for key, meta in (spec.get("settings") or {}).items():
-        chosen = meta.get("secrets") if isinstance(meta.get("secrets"), dict) else {}
-        names += [str(name) for name in chosen.get(str(values.get(key, meta.get("default")))) or []]
-    return names
+    return dotnet_app(project()).get("solution", "")
 
 
 def references(path: str, kind: str) -> list[str]:
@@ -428,12 +416,12 @@ def references(path: str, kind: str) -> list[str]:
 
 def secrets(path: str) -> list[str]:
     found = _settings(path)
-    if found is None or path.partition("/")[0] == AGENTS:
+    if found is None:
         return []
     values, entry = found
     names = [str(name) for name in entry.get("secrets") or []]
     if entry.get("agent"):
-        names += agent_secrets(str(setting(AGENTS, entry["agent"])))
+        names += secrets(f"{AGENTS}/{setting(AGENTS, entry['agent'])}")
     for key, spec in (entry.get("settings") or {}).items():
         chosen = spec.get("secrets") if isinstance(spec.get("secrets"), dict) else {}
         names += [str(name) for name in chosen.get(str(values.get(key, spec.get("default")))) or []]
@@ -466,17 +454,11 @@ def main() -> int:
     got = commands.add_parser("get", help=msg("manifest_cli_get"))
     got.add_argument("file", metavar="ФАЙЛ")
     got.add_argument("path", metavar="ПУТЬ")
-    commands.add_parser("solution", help=msg("manifest_cli_solution"))
     slotted = commands.add_parser("slots", help=msg("manifest_cli_slots_command"))
     slotted.add_argument("paths", nargs="+", metavar="ПУТЬ")
     slotted.add_argument("--slots", type=int, default=3, help=msg("manifest_cli_slots"))
     slotted.add_argument("--json", action="store_true", help=msg("help_json"))
     args = parser.parse_args()
-    if args.command == "solution":
-        found = dotnet_solution()
-        if found:
-            print(found)
-        return 0 if found else 1
     if args.command == "get":
         found = values(args.path, args.file)
         if not found:

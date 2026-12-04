@@ -21,15 +21,18 @@ def _extensions(entry: object) -> dict:
     return {name: value for name, value in found.items() if module_on(value)} if isinstance(found, dict) else {}
 
 
+def _apps(project: dict) -> list[dict]:
+    found = project.get("apps") if isinstance(project, dict) else None
+    return [app for app in found if isinstance(app, dict)] if isinstance(found, list) else []
+
+
 def app_stacks(project: dict) -> list[str]:
-    apps = project.get("apps") if isinstance(project, dict) and isinstance(project.get("apps"), list) else []
-    return list(dict.fromkeys(app["stack"] for app in apps if isinstance(app, dict) and isinstance(app.get("stack"), str)))
+    return list(dict.fromkeys(app["stack"] for app in _apps(project) if isinstance(app.get("stack"), str)))
 
 
-def solution(project: dict) -> str:
-    apps = project.get("apps") if isinstance(project, dict) and isinstance(project.get("apps"), list) else []
-    return next((app["solution"] for app in apps if isinstance(app, dict) and app.get("stack") == "dotnet"
-                 and isinstance(app.get("solution"), str) and app["solution"]), "")
+def dotnet_app(project: dict) -> dict:
+    return next((app for app in _apps(project) if app.get("stack") == "dotnet" and isinstance(app.get("solution"), str)
+                 and app["solution"]), {})
 
 
 def enabled(project: dict) -> frozenset[str]:
@@ -39,10 +42,7 @@ def enabled(project: dict) -> frozenset[str]:
             continue
         paths.add(name)
         paths.update(f"{name}/{extension}" for extension in _extensions(entry))
-    stacks = app_stacks(project)
-    if stacks:
-        paths.add(STACK)
-        paths.update(f"{STACK}/{stack}" for stack in stacks)
+    paths.update(f"{STACK}/{stack}" for stack in app_stacks(project))
     return frozenset(paths)
 
 
@@ -52,10 +52,10 @@ def _setting_defaults(spec: dict, paths: frozenset[str]) -> dict:
             and all(required in paths for required in meta.get("requires", []))}
 
 
-def _merged(default, value):
+def merged(default, value):
     if isinstance(default, dict) and isinstance(value, dict):
         return {**{key: copy.deepcopy(item) for key, item in default.items() if key not in value},
-                **{key: _merged(default.get(key), item) for key, item in value.items()}}
+                **{key: merged(default.get(key), item) for key, item in value.items()}}
     return copy.deepcopy(value)
 
 
@@ -85,14 +85,14 @@ def _union(default: list, value: list) -> list:
 def _holder_settings(holder: dict, defaults: dict) -> None:
     given = holder.get("settings") if isinstance(holder.get("settings"), dict) else {}
     if defaults or given:
-        holder["settings"] = _merged(defaults, given)
+        holder["settings"] = merged(defaults, given)
 
 
 def effective(project: dict, catalog: dict) -> dict:
     data = copy.deepcopy(project) if isinstance(project, dict) else {}
     docs = catalog.get("docs") or {}
     own = data.get("docs") if isinstance(data.get("docs"), dict) else {}
-    found = _merged(docs.get("defaults") or {}, {key: value for key, value in own.items() if key not in docs.get("paths", [])})
+    found = merged(docs.get("defaults") or {}, {key: value for key, value in own.items() if key not in docs.get("paths", [])})
     for key in docs.get("paths", []):
         value = own.get(key)
         found[key] = _union(list((docs.get("defaults") or {}).get(key, [])), value if isinstance(value, list) else [])
@@ -220,7 +220,7 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
     for name, item in value.items():
         place = f"{where}.{name}" if where else name
         inner = (properties or {}).get(name, each)
-        if inner is None or "names" in spec and not re.fullmatch(spec["names"], name):
+        if inner is None and properties is not None or "names" in spec and not re.fullmatch(spec["names"], name):
             found.append(msg("shape_unknown", place))
         elif inner is not None:
             found += shape_problems(item, inner, place)

@@ -347,6 +347,8 @@ def main() -> int:
     parser.add_argument("--worktree", action="store_true", help=msg("help_worktree"))
     args = parser.parse_args()
 
+    if "off" in rules_by_id()["comment-layer"]:
+        return 0
     if args.all:
         candidates = tracked_files()
     elif args.files:

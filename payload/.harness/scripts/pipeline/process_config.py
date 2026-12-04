@@ -46,7 +46,7 @@ def phrases(root: str = ROOT) -> dict[str, str]:
         return {}
 
 
-def ci_kind(role: str = "developer") -> str:
+def ci_kind(role: str) -> str:
     return setting("agents", role)
 
 
@@ -69,7 +69,7 @@ def runner_for(name: str, kind: str) -> dict:
 
 
 def selected_runner(name: str) -> dict:
-    return runner_for(name, ci_kind())
+    return runner_for(name, ci_kind("developer"))
 
 
 def phrase(name: str) -> str:
