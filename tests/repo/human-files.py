@@ -121,6 +121,14 @@ DENIED_COMMANDS = (
     "env -S 'rm README.md'",
     "flock /tmp/lock -c 'rm README.md'",
     "echo \"$(rm 'README.md')\"",
+    "x=$(python3 - <<'EOF'\nopen('README.md', 'w').write('x')\nEOF\n)",
+    "x=\"$(bash <<'EOF'\nrm README.md\nEOF\n)\"",
+    "bash -c \"bash <<'EOF'\nrm README.md\nEOF\n\"",
+    "x=$(cat <<'EOF'\nhi\nEOF\ngit apply AGENTS.patch)",
+    "echo `echo \\`rm README.md\\``",
+    "env -S'rm README.md'",
+    "env --split-string='rm README.md'",
+    "flock /tmp/l --command='rm AGENTS.md'",
 )
 
 ALLOWED_COMMANDS = (
@@ -166,6 +174,8 @@ ALLOWED_COMMANDS = (
     "git commit -m 'deny `rm README.md` now'",
     "gh pr create --title t --body 'Hook denies `echo x > README.md`.'",
     "gh api repos/o/r/issues -f body='see `rm AGENTS.md` and $(rm README.md)'",
+    "y=$(cat README.md - <<'EOF'\nfooter\nEOF\n)",
+    "git apply --exclude=README.md fix.patch",
     "rsync -a --exclude README.md src/ dst/",
     "rsync -a --exclude=AGENTS.md src/ dst/",
     "cat README.md\n" + "cat <<E\nx\n" * 3000,

@@ -23,7 +23,7 @@ KEYWORDS = {"if", "then", "do", "else", "elif", "while", "until", "function", "{
 WRAPPERS = {
     "sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U"},
     "doas": {"-u", "-C"},
-    "env": {"-u", "-C", "-S", "--unset", "--chdir", "--split-string"},
+    "env": {"-u", "-C", "--unset", "--chdir"},
     "nice": {"-n", "--adjustment"},
     "timeout": {"-s", "-k", "--signal", "--kill-after"},
     "xargs": {"-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s", "--arg-file", "--delimiter", "--max-args",
@@ -32,7 +32,7 @@ WRAPPERS = {
     "exec": {"-a"},
     "stdbuf": {"-i", "-o", "-e"},
     "ionice": {"-c", "-n", "-p"},
-    "flock": {"-w", "-E", "-c"},
+    "flock": {"-w", "-E"},
     "command": set(),
     "builtin": set(),
     "nohup": set(),
@@ -43,9 +43,9 @@ WRAPPERS = {
 # Обертка, у которой перед командой стоит одно позиционное слово: длительность или файл блокировки.
 WRAPPER_OPERAND = {"timeout", "flock"}
 # Опция обертки, значение которой - строка команды shell.
-WRAPPER_CODE = {"env": {"-S", "--split-string"}, "flock": {"-c", "--command"}}
+WRAPPER_CODE = {"env": ("-S", "--split-string"), "flock": ("-c", "--command")}
 WRITERS = {"tee", "mv", "cp", "rm", "ln", "install", "truncate", "rsync", "unlink", "shred", "touch", "sponge", "ed"}
-RSYNC_FILTERS = {"--exclude", "--include", "--filter", "-f"}
+PATH_FILTERS = {"rsync": {"--exclude", "--include", "--filter", "-f"}, "apply": {"--exclude", "--include"}}
 IN_PLACE = {"sed": "efl", "gsed": "efl", "perl": "MmIxeE"}
 GIT_WRITERS = {"checkout", "checkout-index", "restore", "mv", "rm", "stash"}
 STASH_WRITERS = {"push", "save"}
@@ -65,7 +65,7 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
 SUBSTITUTION = re.compile(r"(?<!\\)\$\(([^()]*)\)|(?<!\\)`((?:[^`\\]|\\.)*)`|(?<!\\)[<>]\(([^()]*)\)")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|\\?([A-Za-z_][^\s;&|<>()'\"]*))")
 HEREDOC_MARK = "__human_files_heredoc_{}__"
-PLACEHOLDER = re.compile("^" + HEREDOC_MARK.format(r"(\d+)") + "$")
+PLACEHOLDER = re.compile(HEREDOC_MARK.format(r"(\d+)"))
 PATCHING = re.compile(r"\b(?:apply|patch)\b|\bgit\b.*\bam\b")
 DIFF_PATH = re.compile(r"^(?:diff --git|---|\+\+\+|rename from|rename to|copy from|copy to) (.+)$", re.MULTILINE)
 DEPTH = 4
@@ -77,6 +77,8 @@ class Guard:
         # Каталоги, от которых читаются файлы патчей: исходный и названные cd, git -C и patch -d. Набор
         # только растет: порядок команд и подоболочки не важны, лишний каталог дает лишь лишнюю сверку.
         self.bases = [self.cwd]
+        # Тела heredoc всего вызова: метка тела во вложенной команде ссылается на этот же список.
+        self.bodies: list[tuple[str, bool]] = []
         self._fold: bool | None = None
 
     def fold(self) -> bool:
@@ -134,14 +136,17 @@ class Guard:
 
     def shell(self, command: str, depth: int = 0) -> str | None:
         """Причина отказа для команды shell или None."""
-        if not (self.mentions(command) or PATCHING.search(command)):
+        whole = command + "".join("\n" + self.bodies[int(n)][0] for n in PLACEHOLDER.findall(command))
+        if not (self.mentions(whole) or PATCHING.search(whole)):
             return None
         if depth > DEPTH:
-            return "вложенность команды глубже разбора" if self.mentions(command) else None
-        text, bodies = prepare(command)
+            return "вложенность команды глубже разбора" if self.mentions(whole) else None
+        known = len(self.bodies)
+        text = prepare(command, self.bodies)
         found = list(SUBSTITUTION.finditer(single_quotes_blanked(text)))
-        nested = [text[f.start(g):f.end(g)] for f in found for g in (1, 2, 3) if f.group(g) is not None]
-        nested += [f.group(1) or f.group(2) or f.group(3) or "" for body, expands in bodies if expands
+        nested = [text[f.start(g):f.end(g)].replace("\\`", "`") if g == 2 else text[f.start(g):f.end(g)]
+                  for f in found for g in (1, 2, 3) if f.group(g) is not None]
+        nested += [f.group(1) or f.group(2) or f.group(3) or "" for body, expands in self.bodies[known:] if expands
                    for f in SUBSTITUTION.finditer(body)]
         for code in nested:
             problem = self.shell(code, depth + 1)
@@ -152,7 +157,7 @@ class Guard:
         try:
             tokens = tokenize(text)
         except ValueError:
-            return "команду с защищенным именем не удалось разобрать" if self.mentions(command) else None
+            return "команду с защищенным именем не удалось разобрать" if self.mentions(whole) else None
         segment: list[str] = []
         stdin: list[str] = []
         inputs: list[str] = []
@@ -167,9 +172,9 @@ class Guard:
                     return f"перенаправление в {following}"
                 index += 1
             elif "<" in token:
-                found = PLACEHOLDER.match(following)
+                found = PLACEHOLDER.fullmatch(following)
                 if found:
-                    stdin.append(bodies[int(found.group(1))][0])
+                    stdin.append(self.bodies[int(found.group(1))][0])
                 elif token == "<<<":
                     stdin.append(following)
                 else:
@@ -191,8 +196,7 @@ class Guard:
         if name == "cd" and args and args[-1] != "-":
             self.enter(args[-1])
         if name == "rsync":
-            args = [a for i, a in enumerate(args) if a.split("=", 1)[0] not in RSYNC_FILTERS
-                    and (i == 0 or args[i - 1] not in RSYNC_FILTERS)]
+            args = without_filters(args, PATH_FILTERS["rsync"])
         hit = next((a for a in args if self.word(a)), None)
         if name in WRITERS and hit:
             return f"{name} {hit}"
@@ -250,7 +254,7 @@ class Guard:
             index += 2 if args[index] in GIT_OPTION_ARGS else 1
         if index >= len(args):
             return None
-        sub, rest = args[index], args[index + 1:]
+        sub, rest = args[index], without_filters(args[index + 1:], PATH_FILTERS.get(args[index], set()))
         hit = next((a for a in rest if self.word(a)), None)
         if sub == "stash" and rest and not (rest[0] in STASH_WRITERS or rest[0].startswith("-")):
             return None
@@ -274,11 +278,18 @@ def unwrap(words: list[str]) -> list[str]:
         words = words[1:]
         for operand in (wrapper in WRAPPER_OPERAND, False):
             while words and (words[0].startswith("-") or (wrapper == "env" and ASSIGNMENT.match(words[0]))):
-                if words[0] in WRAPPER_CODE.get(wrapper, ()) and len(words) > 1:
-                    return ["sh", "-c", words[1]]
+                code = option_values(words[:2], *WRAPPER_CODE[wrapper])[:1] if wrapper in WRAPPER_CODE else []
+                if code:
+                    return ["sh", "-c", code[0]]
                 words = words[2:] if words[0] in WRAPPERS[wrapper] else words[1:]
             words = words[1:] if operand else words
     return words
+
+
+def without_filters(args: list[str], filters: set[str]) -> list[str]:
+    """Аргументы без шаблонов путей у фильтров --exclude и --include: шаблон не путь записи."""
+    return [a for i, a in enumerate(args) if a.split("=", 1)[0] not in filters
+            and (i == 0 or args[i - 1] not in filters)]
 
 
 def option_values(args: list[str], short: str, long: str) -> list[str]:
@@ -301,7 +312,7 @@ def in_place(word: str, valued: str) -> bool:
     return False
 
 
-def prepare(command: str) -> tuple[str, list[tuple[str, bool]]]:
+def prepare(command: str, bodies: list[tuple[str, bool]]) -> str:
     """Один проход с учетом кавычек: склеивает продолжения строк, убирает комментарии и выносит тела
     heredoc в bodies (текст, раскрывает ли shell в нем подстановки). Оператор << без строки-ограничителя
     ниже heredoc не считается."""
@@ -309,7 +320,6 @@ def prepare(command: str) -> tuple[str, list[tuple[str, bool]]]:
     lines = command.split("\n")
     ends = set(lines) | {line.lstrip("\t") for line in lines}
     out: list[str] = []
-    bodies: list[tuple[str, bool]] = []
     pending: list[tuple[bool, str, bool]] = []
     quote = ""
     index = 0
@@ -355,7 +365,7 @@ def prepare(command: str) -> tuple[str, list[tuple[str, bool]]]:
             continue
         out.append(char)
         index += 1
-    return "".join(out), bodies
+    return "".join(out)
 
 
 def single_quotes_blanked(text: str) -> str:
