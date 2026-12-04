@@ -13,7 +13,7 @@ from pipeline_facts import (EXECUTOR, Outcome, act, action, applies, binds, chec
                             reports, settles, wait)
 from pipeline_state import Blocked, Pending, base_manifest
 from process_config import fallback
-from manifest import module_on
+from manifest import module_on, module_setting
 import review_policy
 import text_templates
 
@@ -88,7 +88,7 @@ def review_default(base: str) -> str:
         project = {}
     if project and not module_on(project.get("modules", {}).get("review")):
         return "local"
-    return project.get("modules", {}).get("agents", {}).get("settings", {}).get("review", "local")
+    return module_setting(project, "agents", "review")
 
 
 @binds("reviewed")

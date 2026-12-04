@@ -205,6 +205,12 @@ def catalog_module(name: str) -> dict:
     return (_data(CATALOG).get("modules") or {}).get(name) or {}
 
 
+def module_setting(project: dict, module: str, key: str):
+    entry = (project.get("modules") or {}).get(module)
+    values = entry.get("settings") or {} if module_on(entry) else {}
+    return values[key] if key in values else catalog_module(module)["settings"][key]["default"]
+
+
 def workflow(role: str) -> str:
     known = catalog_module("forge").get("extensions") or {}
     return next((str(known[name]["workflows"][role]) for name in extensions("forge")
