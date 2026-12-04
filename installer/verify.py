@@ -63,13 +63,11 @@ def integrity(root: Path, lock: dict) -> list[Finding]:
     files = lock["files"]
     managed = [path for path, entry in files.items() if entry.get("role") != "seed" or (root / path).is_file()]
     try:
-        found = [Finding("error", line) for line in
-                 ignored_lines(root, managed, {path: entry.get("role") for path, entry in files.items()})]
+        lines = ignored_lines(root, managed, {path: entry.get("role") for path, entry in files.items()})
+        lines += [msg("verify_hidden", path, pattern, source, number) for path, pattern, source, number in hidden(root, files)]
     except Refusal as refusal:
-        found = [Finding("error", str(refusal))]
-    found += [Finding("error", msg("verify_hidden", path, pattern, source, number))
-              for path, pattern, source, number in hidden(root, files)]
-    return found
+        lines = [str(refusal)]
+    return [Finding("error", line) for line in lines]
 
 
 def outside_blocks(root: Path, lock: dict) -> list[Finding]:

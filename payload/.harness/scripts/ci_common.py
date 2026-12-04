@@ -404,6 +404,7 @@ def installed_program(tool: str) -> str | None:
     return shutil.which(tool) or (local if os.path.isfile(local) and os.access(local, os.X_OK) else None)
 
 
+@functools.cache
 def program(tool: str) -> str | None:
     found = installed_program(tool)
     if not found:

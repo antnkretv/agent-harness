@@ -29,7 +29,7 @@ class Gate:
     cwd: str = "."
     title: str = ""
     unset: list[str] | None = None
-    missing: tuple[str, str] | None = None
+    tool: str = ""
 
 
 @dataclass
@@ -54,10 +54,7 @@ def prose_needed(changed: list[str]) -> bool:
 
 
 def secret_scan(*arguments: str, config: str = ".gitleaks.toml", docs: bool = False) -> Gate:
-    found = program("gitleaks")
-    if not found:
-        return Gate("secret-scan", [], docs=docs, missing=("gitleaks", provisioning("gitleaks")))
-    return Gate("secret-scan", [found, *arguments, f"--config={config}", "--redact=100", "--no-banner"], docs=docs)
+    return Gate("secret-scan", [*arguments, f"--config={config}", "--redact=100", "--no-banner"], docs=docs, tool="gitleaks")
 
 
 def write_ignored(path: str) -> None:
@@ -191,8 +188,11 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
             return Outcome(title, "error", note=msg("all_disabled_no_reason", gate.rule))
         note = msg("all_disabled", off["reason"], off["replacement"]) if off["replacement"] else off["reason"]
         return Outcome(title, "skipped", note=note, off=off["module"])
-    if gate.missing:
-        return Outcome(title, "error", note=msg("all_tool_missing", *gate.missing))
+    if gate.tool:
+        found = program(gate.tool)
+        if not found:
+            return Outcome(title, "error", note=msg("all_tool_missing", gate.tool, provisioning(gate.tool)))
+        gate.command = [found, *gate.command]
     if gate.prepare:
         gate.prepare()
     outcome = timed(title, gate.command, ROOT)

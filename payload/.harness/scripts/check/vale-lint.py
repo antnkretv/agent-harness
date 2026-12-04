@@ -32,6 +32,7 @@ from ci_common import (  # noqa: E402
     msg,
     payload,
     program,
+    provisioning,
     rule_setting,
     skill_path,
 )
@@ -422,8 +423,6 @@ def main() -> int:
                   "**/*" + VALUES_FORMAT, ", ".join(REGISTRY_CLASSES)), file=sys.stderr)
         return 1
 
-    vale = program("vale")
-
     if args.all or args.docs:
         candidates = [path for path in tracked_files() if args.all or live_doc(path)]
     elif args.files:
@@ -446,10 +445,11 @@ def main() -> int:
     viewed = [p for p in files if view_path(p)]
 
     alerts: list[dict] = lint_coordinates(files)
+    vale = program("vale") if values or viewed else None
     if not vale:
         found = report(alerts, files)
         if values or viewed:
-            say(msg("vale_no_binary"))
+            say(msg("all_tool_missing", "vale", provisioning("vale")))
             return found or UNCHECKED
         return found
 

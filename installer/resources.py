@@ -96,32 +96,26 @@ def git(root: Path, *args: str, check: bool = True, input: str | None = None) ->
     return done.stdout.strip()
 
 
-def ignored(root: Path, paths) -> list[tuple[str, str, str, str]]:
+def check_ignore(root: Path, paths) -> list[tuple[str, str, str, str]]:
     done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root,
                           input="".join(path + "\0" for path in paths).encode("utf-8"), capture_output=True)
     if done.returncode not in (0, 1):
         raise Refusal(msg("verify_ignore_failed", done.stderr.decode("utf-8", "replace").strip()))
     fields = done.stdout.decode("utf-8").split("\0")
-    records = [fields[start:start + 4] for start in range(0, len(fields) - 3, 4)]
-    return sorted((path, pattern, source, number) for source, number, pattern, path in records
-                  if not pattern.startswith("!") and Path(source).name == ".gitignore" and not Path(source).is_absolute())
+    return sorted((path, pattern, source, number) for source, number, pattern, path in
+                  (fields[start:start + 4] for start in range(0, len(fields) - 3, 4)))
 
 
 def ignored_lines(root: Path, paths, roles: dict) -> list[str]:
     return [msg("verify_seed_ignored" if roles.get(path) == "seed" else "verify_ignored", path, pattern, source, number)
-            for path, pattern, source, number in ignored(root, paths)]
+            for path, pattern, source, number in check_ignore(root, paths)
+            if not pattern.startswith("!") and Path(source).name == ".gitignore" and not Path(source).is_absolute()]
 
 
 def hidden(root: Path, paths) -> list[tuple[str, str, str, str]]:
     tracked = set(git(root, "ls-files", "-z").split("\0"))
     wanted = [path for path in paths if path not in tracked and (root / path).is_file()]
-    if not wanted:
-        return []
-    done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root,
-                          input="".join(path + "\0" for path in wanted).encode("utf-8"), capture_output=True)
-    fields = done.stdout.decode("utf-8").split("\0")
-    records = [fields[start:start + 4] for start in range(0, len(fields) - 3, 4)]
-    return sorted((path, pattern, source, number) for source, number, pattern, path in records if pattern == "/" + path)
+    return [record for record in check_ignore(root, wanted) if record[1] == "/" + record[0]] if wanted else []
 
 
 def tracks_modes(root: Path) -> bool:

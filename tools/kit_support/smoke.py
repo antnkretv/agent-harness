@@ -569,7 +569,7 @@ class Smoke:
         self.write("docs/кириллица.md", "# Кириллица\n")
         self.commit("docs: путь с кириллицей")
         probe = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import script_paths, ci_common; "
-                 f"print(*ci_common.changed_files('{self.base}', False), sep='\\n')")
+                 f"print(*ci_common.changed_since('{self.base}'), sep='\\n')")
         quoted = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.quotepath", "GIT_CONFIG_VALUE_0": "true"}
         done = run([sys.executable, "-c", probe], self.repo, quoted)
         self.check(msg("smoke_paths_unquoted"), "docs/кириллица.md" in done.stdout.splitlines())

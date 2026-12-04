@@ -34,7 +34,7 @@ PARTS = "parts/"
 FORMS = text_forms.FORMS
 CALL = re.compile(r"""\btext_templates\.render\(\s*["']([^"']+)["']""")
 COMMAND = re.compile(r"\btext_templates\.py render ([a-z0-9-]+/[a-z0-9-]+)")
-RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeFixes", "ChangeStats", "SessionLink", "SessionModel"}
+RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeFixes", "ChangeStats", "ChangeAttribution", "SessionLink", "SessionModel"}
 PUBLISHED = ("comment/", "issue/")
 DESCRIPTION = "change/description"
 COMMIT = "commit/message"
@@ -366,7 +366,7 @@ def pairs(items: list[str], read: bool) -> dict[str, str]:
 
 
 def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], dict[str, str], str]:
-    found = {}
+    found = {"ChangeAttribution": args.attribution} if args.attribution and "ChangeAttribution" in used else {}
     if args.change is not None:
         import forge
 
@@ -517,6 +517,7 @@ def main() -> int:
     draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_issue"))
     draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_refs"))
     draft.add_argument("--session", help=msg("templates_cli_session"))
+    draft.add_argument("--attribution", metavar="СТРОКА", help=msg("templates_cli_attribution"))
     draft.add_argument("--out", help=msg("templates_cli_out"))
     draft.set_defaults(run=command_render)
     args = parser.parse_args()

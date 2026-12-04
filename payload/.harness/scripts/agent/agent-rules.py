@@ -19,8 +19,8 @@ if "--root" in sys.argv[:-1]:
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg  # noqa: E402
 
 CHOSEN = agent_links.agent_folders(Path(ROOT))
-ADAPTER_RULES = tuple(f"{folder}/rules" for folder in (".claude", ".cursor") if folder in CHOSEN)
-ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in (".claude", ".cursor", ".codex") if folder in CHOSEN)
+ADAPTER_RULES = tuple(f"{folder}/rules" for folder, _, _ in agent_links.ADAPTERS if folder in CHOSEN)
+ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(CHOSEN))
 RULE_SUFFIXES = (".md", ".mdc")
 CURSOR_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
 MANIFEST = ".harness/project/manifest.json"
@@ -161,6 +161,7 @@ class Plan:
         self.moves: dict[str, str] = {}
         self.folders: dict[str, str] = {}
         self.removed: list[str] = []
+        self.requested: set[str] = set()
         self.problems: list[str] = []
         self.taken = {path for path in own_tree(agent_links.RULES) + sorted(layer)
                       if path.startswith(agent_links.RULES + "/") and path.endswith(".md")}
@@ -184,6 +185,7 @@ class Plan:
             self.problems.append(msg("agent_rules_skill_taken", path, folder))
             return
         self.moves[path] = folder + "/SKILL.md"
+        self.requested.add(path)
 
     def place(self, path: str, root: str) -> None:
         if requested(path):
@@ -394,7 +396,7 @@ def compose(plan: Plan) -> dict[str, str]:
         text = rewrite_links(original, path, final, plan) if markdown else original
         rule = markdown and final.startswith(agent_links.RULES + "/")
         crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
-        if path.startswith(ADAPTER_RULES + (agent_links.RULES + "/",)) and final.startswith(agent_links.SKILLS + "/"):
+        if path in plan.requested:
             text = text.removeprefix("\ufeff").replace("\r\n", "\n")
             keys, _, body = front_matter(text)
             text = skill_text(keys, chunks(text), CURSOR_FORMAT.sub(".md", mentions(body)),
