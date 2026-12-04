@@ -522,7 +522,8 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 ### githooks
 
 Git-хуки комплекта `.harness/kit/githooks` ставятся всегда: `apply` ставит основному клону `core.hooksPath` =
-`.harness/kit/githooks`; на старте сессии агента то же делает установка слоя `ah.py install`. Формат коммитов ветки проверяет и гейт `commit-format` в Check.
+`.harness/kit/githooks`; на старте сессии агента то же делает установка слоя `ah.py install`. Формат
+коммитов ветки проверяет и гейт `commit-format` в Check.
 
 Вне конвейера хуки ничего не проверяют и не блокируют: основной клон получает только хуки синхронизации.
 `post-checkout` ставит версию комплекта из lock после переключения ветки, `post-merge` - после мержа и

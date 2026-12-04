@@ -289,7 +289,7 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
 
 
 def stack_files(root: Path, project: dict) -> list[Finding]:
-    return [finding for app in manifest_defaults().dotnet_apps(project) for finding in solution_pin(root, app["solution"])]
+    return [finding for solution in manifest_defaults().dotnet_solutions(project) for finding in solution_pin(root, solution)]
 
 
 def solution_pin(root: Path, solution: str) -> list[Finding]:

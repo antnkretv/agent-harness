@@ -34,6 +34,10 @@ def dotnet_apps(project: dict) -> list[dict]:
     return [app for app in _apps(project) if app.get("stack") == "dotnet" and isinstance(app.get("solution"), str) and app["solution"]]
 
 
+def dotnet_solutions(project: dict) -> list[str]:
+    return list(dict.fromkeys(app["solution"] for app in dotnet_apps(project)))
+
+
 def enabled(project: dict) -> frozenset[str]:
     paths = {"core"}
     for name, entry in _modules(project).items():

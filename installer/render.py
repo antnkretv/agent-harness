@@ -325,9 +325,8 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
-    wired = {item.path: item for app in manifest_defaults().dotnet_apps(project)
-             for item in [dotnet_wiring(root, posixpath.dirname(app["solution"]))]}
-    items += wired.values()
+    items += {item.path: item for item in (dotnet_wiring(root, posixpath.dirname(solution))
+                                           for solution in manifest_defaults().dotnet_solutions(project))}.values()
     items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
     return items
 

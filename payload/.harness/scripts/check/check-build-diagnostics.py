@@ -68,9 +68,9 @@ def project_graph(project: str) -> set[str]:
     return {os.path.dirname(path) for path in seen}
 
 
-def logs(configuration: str, solution: str, project: str | None) -> list[str]:
+def logs(configuration: str, solution: str, folder: str, project: str | None) -> list[str]:
     if project is None:
-        solution_root = os.path.abspath(os.path.join(ROOT, os.path.dirname(solution) or "."))
+        solution_root = os.path.abspath(os.path.join(ROOT, folder))
         directories = {
             os.path.dirname(os.path.join(ROOT, path))
             for path in SOURCE_FILES
@@ -127,12 +127,12 @@ def main() -> int:
     parser.add_argument("--project", help=msg("diagnostics_cli_project"))
     args = parser.parse_args()
 
-    paths = logs(args.configuration, args.solution, args.project)
+    folder = os.path.dirname(args.solution) or "."
+    paths = logs(args.configuration, args.solution, folder, args.project)
     if not paths:
         print(annotation("error", "diag_no_logs", LOG_NAME, args.configuration))
         return UNCHECKED
 
-    folder = os.path.dirname(args.solution) or "."
     found = sorted({item for path in paths for item in diagnostics(path, folder)})
     for file, line, column, level, rule, text, about in found:
         print(f"{file}({line},{column}): {level} {rule}: {text}")

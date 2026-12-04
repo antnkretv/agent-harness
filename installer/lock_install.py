@@ -333,8 +333,7 @@ def install(args: argparse.Namespace) -> int:
     every = plan(kit_root(), kit, load_catalog(), project, root, lock)
     layer_checked(root, every)
     installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""))
-    if git(root, "config", "--local", "--get", "core.hooksPath", check=False) != GITHOOKS:
-        git(root, "config", "core.hooksPath", GITHOOKS, check=False)
+    git(root, "config", "core.hooksPath", GITHOOKS, check=False)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")
     if installer.report:
