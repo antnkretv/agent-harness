@@ -208,6 +208,8 @@ def check_fallback(problems: list[str]) -> None:
             text = handle.read()
     except OSError:
         return
+    if RELATIVE_LINK.search(text):
+        problems.append(msg("pipeline_prompt_relative_link", fallback("prompt")))
     for token in ("${LocalBaseRef}", "${LocalReason}", "${LocalContext}"):
         if token not in text:
             problems.append(msg("pipeline_fallback_token_missing", token))
