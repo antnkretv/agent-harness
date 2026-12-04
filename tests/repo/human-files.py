@@ -129,6 +129,9 @@ DENIED_COMMANDS = (
     "env -S'rm README.md'",
     "env --split-string='rm README.md'",
     "flock /tmp/l --command='rm AGENTS.md'",
+    "gawk --include=inplace '{print}' README.md",
+    "sed -i -e 's/a/b/' -e 's/c/d/' docs/README.md",
+    "perl -i -pe 's/OLD/x/' AGENTS.md",
 )
 
 ALLOWED_COMMANDS = (
@@ -176,6 +179,9 @@ ALLOWED_COMMANDS = (
     "gh api repos/o/r/issues -f body='see `rm AGENTS.md` and $(rm README.md)'",
     "y=$(cat README.md - <<'EOF'\nfooter\nEOF\n)",
     "git apply --exclude=README.md fix.patch",
+    "sed -i 's/README\\.txt/README.md/' MAINTAINING.md",
+    "sed -i -e 's/x/AGENTS.md/' MAINTAINING.md",
+    "perl -pi -e 's/OLD/AGENTS.md/' MAINTAINING.md",
     "rsync -a --exclude README.md src/ dst/",
     "rsync -a --exclude=AGENTS.md src/ dst/",
     "cat README.md\n" + "cat <<E\nx\n" * 3000,
@@ -212,9 +218,15 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as cwd:
         subprocess.run(["git", "init", "-q", cwd], check=True)
+        # На macOS и Windows git init сам ставит core.ignorecase; пробы ниже ждут регистр Linux.
+        subprocess.run(["git", "-C", cwd, "config", "core.ignorecase", "false"], check=True)
         (Path(cwd) / "fix.patch").write_text("--- a/src/x.py\n+++ b/src/x.py\n", encoding="utf-8")
         (Path(cwd) / "AGENTS.patch").write_text("--- a/AGENTS.md\n+++ b/AGENTS.md\n", encoding="utf-8")
-        (Path(cwd) / "link.md").symlink_to("README.md")
+        try:
+            (Path(cwd) / "link.md").symlink_to("README.md")
+            linked = True
+        except OSError:
+            linked = False
         (Path(cwd) / "sub").mkdir()
         (Path(cwd) / "sub" / "inner.patch").write_text("--- a/README.md\n+++ b/README.md\n", encoding="utf-8")
         for path in DENIED_PATHS:
@@ -222,7 +234,8 @@ def main() -> int:
                 probe(cwd, tool, {"notebook_path" if tool == "NotebookEdit" else "file_path": path}, True)
         for path in ALLOWED_PATHS:
             probe(cwd, "Write", {"file_path": path}, False)
-        probe(cwd, "Edit", {"file_path": "link.md"}, True)
+        if linked:
+            probe(cwd, "Edit", {"file_path": "link.md"}, True)
         probe(cwd, "Read", {"file_path": "README.md"}, False)
         for command in DENIED_COMMANDS:
             probe(cwd, "Bash", {"command": command}, True)

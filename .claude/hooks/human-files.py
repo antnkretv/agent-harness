@@ -202,9 +202,10 @@ class Guard:
             return f"{name} {hit}"
         if name == "dd" and any(a.startswith("of=") and self.path(a[3:]) for a in args):
             return "dd of="
-        if name in IN_PLACE and hit and any(in_place(a, IN_PLACE[name]) for a in args):
-            return f"{name} -i {hit}"
-        if name in {"awk", "gawk"} and hit and ("inplace" in args or "-iinplace" in args):
+        edited = next((a for a in edited_files(name, args) if self.word(a)), None) if name in IN_PLACE else None
+        if edited and any(in_place(a, IN_PLACE[name]) for a in args):
+            return f"{name} -i {edited}"
+        if name in {"awk", "gawk"} and hit and {"inplace", "-iinplace", "--include=inplace"}.intersection(args):
             return f"{name} -i inplace {hit}"
         if name == "find":
             return self.find(args, hit, depth)
@@ -296,6 +297,24 @@ def option_values(args: list[str], short: str, long: str) -> list[str]:
     values = [args[i + 1] for i in range(len(args) - 1) if args[i] in {short, long}]
     values += [a[len(short):] for a in args if a.startswith(short) and len(a) > len(short)]
     return values + [a.split("=", 1)[1] for a in args if a.startswith(long + "=")]
+
+
+def edited_files(name: str, args: list[str]) -> list[str]:
+    """Файлы sed и perl без текста программы: замена s/x/README.md/ - не путь записи. Программа - значение
+    -e или -f, у perl и связки вроде -pe; без них у sed программа - первый аргумент не-опция."""
+    files: list[str] = []
+    script = name != "perl"
+    skip = False
+    for word in args:
+        if skip:
+            skip = False
+        elif word in {"-e", "--expression", "-f", "--file"} or (name == "perl" and re.match(r"^-[^-MmIx]*[eE]$", word)):
+            skip, script = True, False
+        elif word.startswith(("--expression=", "--file=")) or (name != "perl" and word[:2] in {"-e", "-f"}):
+            script = False
+        elif not word.startswith("-"):
+            files.append(word)
+    return files[1:] if script else files
 
 
 def in_place(word: str, valued: str) -> bool:

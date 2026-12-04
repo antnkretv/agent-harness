@@ -46,7 +46,7 @@ Smoke не подтверждает настройку секретов, дос�
 
 - **Отклоняется детерминированно:** Edit, Write, MultiEdit и NotebookEdit по пути, в том числе через
   символьную ссылку; в Bash - перенаправление `>`, `>>`, `>|`, `&>`, в том числе с heredoc, `tee`,
-  `sed -i`, `perl -i`, `gawk -i inplace`, `mv`, `cp`, `rm`, `ln`, `install`, `truncate`, `touch`, `rsync`,
+  `sed -i` и `perl -i` с таким файлом (не в тексте программы), `gawk -i inplace` и `--include=inplace`, `mv`, `cp`, `rm`, `ln`, `install`, `truncate`, `touch`, `rsync`,
   `unlink`, `shred`, `sponge`, `ed` с таким путем, в том числе источником (кроме фильтров `rsync`
   `--exclude` и `--include`), `dd of=`, `find` с `-delete`, `-fprint` в такой файл или с `-exec` такой
   команды, `git checkout`, `checkout-index`, `restore`, `mv`, `rm` и `stash push` с таким путем,
