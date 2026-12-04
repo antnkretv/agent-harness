@@ -48,7 +48,7 @@ WRITERS = {"tee", "mv", "cp", "rm", "ln", "install", "truncate", "rsync", "unlin
 PATH_FILTERS = {"rsync": {"--exclude", "--include", "--filter", "-f"}, "apply": {"--exclude", "--include"}}
 IN_PLACE = {"sed": "efl", "gsed": "efl", "perl": "MmIxeE"}
 GIT_WRITERS = {"checkout", "checkout-index", "restore", "mv", "rm", "stash"}
-STASH_WRITERS = {"push", "save"}
+STASH_WRITERS = {"push"}
 GIT_PATCHES = {"apply", "am"}
 APPLY_READS = {"--stat", "--numstat", "--summary", "--check"}
 GIT_OPTION_ARGS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
@@ -344,11 +344,13 @@ def prepare(command: str, bodies: list[tuple[str, bool]]) -> str:
     heredoc в bodies (текст, раскрывает ли shell в нем подстановки). Оператор << без строки-ограничителя
     ниже heredoc не считается."""
     command = command.replace("\\\n", "")
-    lines = command.split("\n")
-    ends = set(lines) | {line.lstrip("\t") for line in lines}
+    last: dict[str, int] = {}
+    for number, line in enumerate(command.split("\n")):
+        last[line] = last[line.lstrip("\t")] = number
     out: list[str] = []
     pending: list[tuple[bool, str, bool]] = []
     quote = ""
+    opened = 0
     index = 0
     while index < len(command):
         char = command[index]
@@ -360,6 +362,7 @@ def prepare(command: str, bodies: list[tuple[str, bool]]) -> str:
             quote = "" if char == quote else quote
         elif char in "'\"":
             quote = "" if char == quote else char
+            opened = len(out)
         elif char == "$" and not quote and command[index + 1:index + 2] in ("'", '"'):
             index += 1
             continue
@@ -368,10 +371,12 @@ def prepare(command: str, bodies: list[tuple[str, bool]]) -> str:
             index = len(command) if end < 0 else end
             continue
         elif command.startswith("<<", index) and not command.startswith("<<<", index):
-            # heredoc бывает и внутри "$(cat <<'EOF' ... )": так пишут тексты коммитов и PR.
+            # heredoc бывает и внутри "$(cat <<'EOF' ... )": так пишут тексты коммитов и PR. В остальном
+            # тексте в двойных кавычках << - просто текст.
             found = HEREDOC.match(command, index)
             delimiter = next((g for g in found.groups()[1:] if g is not None), None) if found else None
-            if found and delimiter in ends:
+            substituted = not quote or "$(" in "".join(out[opened:])
+            if found and substituted and last.get(delimiter, -1) > command.count("\n", 0, index):
                 expands = found.group(4) is not None and command[found.start(4) - 1] != "\\"
                 pending.append((found.group(1) == "-", delimiter, expands))
                 out.append("<< " + HEREDOC_MARK.format(len(bodies) + len(pending) - 1) + " ")
@@ -382,7 +387,7 @@ def prepare(command: str, bodies: list[tuple[str, bool]]) -> str:
             used = 0
             for tabs, delimiter, expands in pending:
                 body: list[str] = []
-                while (lines[used].lstrip("\t") if tabs else lines[used]) != delimiter:
+                while used < len(lines) and (lines[used].lstrip("\t") if tabs else lines[used]) != delimiter:
                     body.append(lines[used])
                     used += 1
                 used += 1
