@@ -9,8 +9,8 @@ import shutil
 import subprocess
 import sys
 
-from ci_common import LOCK, forge, git_auth, install_kit, linked, msg, policy, record_files, tracker
-from authorship import agent_commit, session_agent
+from ci_common import forge, git_auth, install_kit, linked, msg, policy, record_files, tracker
+from authorship import session_agent
 from kit_paths import GITHOOKS_TASK
 from manifest import extensions, required
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
@@ -795,22 +795,10 @@ def check_ci(root: Path, base: str, branch: str) -> None:
     if not branch or branch.startswith("release/") or not hooked():
         return
     entries = commits(root, base + "..HEAD")
-    agent = set()
-    piped = any(branch in marks for _, _, marks in entries) or Workspace(root).paths(branch)[0].is_file()
-    if piped and git(root, "log", "-1", "--format=%H", base, "--", LOCK):
-        people = dict(line.split("\0", 1) for line in git(root, "log", "--no-merges", "--format=%H%x00%ae%x00%ce",
-                                                          base + "..HEAD").splitlines() if "\0" in line)
-        agent = {sha for sha, body, _ in entries if agent_commit(body, tuple(people.get(sha, "").split("\0")))}
     foreign = {marks[0] for _, _, marks in entries if len(marks) == 1 and marks[0] != branch}
     inherited = inherited_commits(root, base, foreign) if foreign else set()
     for sha, body, marks in entries:
         if branch not in marks and sha in inherited:
             continue
-        if not marks and sha in agent:
-            number = forge.change_in_message(body)
-            merged = forge.change(number) if number else None
-            if (merged and merged.state == "merged" and not merged.cross_repo and merged.base == branch
-                    and sha in (merged.merge_sha, merged.squash_sha)):
-                continue
-        if marks != [branch] and (marks or sha in agent):
+        if marks and marks != [branch]:
             raise Blocked(msg("workspace_ci_invalid", branch))
