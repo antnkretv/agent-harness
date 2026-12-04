@@ -113,6 +113,14 @@ DENIED_COMMANDS = (
     "python3 -c \"import os; os.system('rm README.md')\"",
     "php -r \"file_put_contents('AGENTS.md', 'x')\"",
     "git commit -m \"$(cat <<EOF\nx\nEOF\n)\" && rm README.md",
+    "git -C payload status --short; git apply AGENTS.patch",
+    "(cd sub && ls); git apply AGENTS.patch",
+    "cd sub && cd - && git apply AGENTS.patch",
+    "patch -d sub -p1 --dry-run < /dev/null; patch -p1 < AGENTS.patch",
+    "git apply AGENTS.patch && y=$(cd sub && git apply --check x.patch)",
+    "env -S 'rm README.md'",
+    "flock /tmp/lock -c 'rm README.md'",
+    "echo \"$(rm 'README.md')\"",
 )
 
 ALLOWED_COMMANDS = (
@@ -155,6 +163,9 @@ ALLOWED_COMMANDS = (
     "gh pr create --body \"$(cat <<'EOF'\n- отклоняет `echo x > README.md` (см. MAINTAINING.md)\nEOF\n)\"",
     "git commit -m \"$(cat <<'EOF'\nhook: deny $(rm README.md) (x)\nEOF\n)\"",
     "git commit -m \"deny \\`rm README.md\\`\"",
+    "git commit -m 'deny `rm README.md` now'",
+    "gh pr create --title t --body 'Hook denies `echo x > README.md`.'",
+    "gh api repos/o/r/issues -f body='see `rm AGENTS.md` and $(rm README.md)'",
     "rsync -a --exclude README.md src/ dst/",
     "rsync -a --exclude=AGENTS.md src/ dst/",
     "cat README.md\n" + "cat <<E\nx\n" * 3000,

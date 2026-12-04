@@ -42,6 +42,8 @@ WRAPPERS = {
 }
 # Обертка, у которой перед командой стоит одно позиционное слово: длительность или файл блокировки.
 WRAPPER_OPERAND = {"timeout", "flock"}
+# Опция обертки, значение которой - строка команды shell.
+WRAPPER_CODE = {"env": {"-S", "--split-string"}, "flock": {"-c", "--command"}}
 WRITERS = {"tee", "mv", "cp", "rm", "ln", "install", "truncate", "rsync", "unlink", "shred", "touch", "sponge", "ed"}
 RSYNC_FILTERS = {"--exclude", "--include", "--filter", "-f"}
 IN_PLACE = {"sed": "efl", "gsed": "efl", "perl": "MmIxeE"}
@@ -72,8 +74,9 @@ DEPTH = 4
 class Guard:
     def __init__(self, cwd: str) -> None:
         self.cwd = cwd or os.getcwd()
-        # Каталог, от которого читаются файлы патчей: его сдвигают cd, git -C и patch -d.
-        self.base = self.cwd
+        # Каталоги, от которых читаются файлы патчей: исходный и названные cd, git -C и patch -d. Набор
+        # только растет: порядок команд и подоболочки не важны, лишний каталог дает лишь лишнюю сверку.
+        self.bases = [self.cwd]
         self._fold: bool | None = None
 
     def fold(self) -> bool:
@@ -115,12 +118,19 @@ class Guard:
     def patched(self, hit: str | None, files: list[str], stdin: list[str]) -> bool:
         return bool(hit) or any(self.diff(body) for body in stdin) or any(self.patch_file(f) for f in files)
 
+    def enter(self, folder: str) -> None:
+        if len(self.bases) < 32:
+            self.bases += [os.path.join(base, folder) for base in self.bases]
+
     def patch_file(self, word: str) -> bool:
-        try:
-            with open(os.path.join(self.base, word), encoding="utf-8", errors="replace") as stream:
-                return self.diff(stream.read(16 * 1024 * 1024))
-        except OSError:
-            return False
+        for base in self.bases:
+            try:
+                with open(os.path.join(base, word), encoding="utf-8", errors="replace") as stream:
+                    if self.diff(stream.read(16 * 1024 * 1024)):
+                        return True
+            except OSError:
+                continue
+        return False
 
     def shell(self, command: str, depth: int = 0) -> str | None:
         """Причина отказа для команды shell или None."""
@@ -129,15 +139,18 @@ class Guard:
         if depth > DEPTH:
             return "вложенность команды глубже разбора" if self.mentions(command) else None
         text, bodies = prepare(command)
-        nested = [found.group(1) or found.group(2) or found.group(3) or "" for found in SUBSTITUTION.finditer(text)]
-        nested += [found.group(1) or found.group(2) or "" for body, expands in bodies if expands
-                   for found in SUBSTITUTION.finditer(body)]
+        found = list(SUBSTITUTION.finditer(single_quotes_blanked(text)))
+        nested = [text[f.start(g):f.end(g)] for f in found for g in (1, 2, 3) if f.group(g) is not None]
+        nested += [f.group(1) or f.group(2) or f.group(3) or "" for body, expands in bodies if expands
+                   for f in SUBSTITUTION.finditer(body)]
         for code in nested:
             problem = self.shell(code, depth + 1)
             if problem:
                 return problem
+        for f in reversed(found):
+            text = text[:f.start()] + " __human_files_substitution__ " + text[f.end():]
         try:
-            tokens = tokenize(SUBSTITUTION.sub(" __human_files_substitution__ ", text))
+            tokens = tokenize(text)
         except ValueError:
             return "команду с защищенным именем не удалось разобрать" if self.mentions(command) else None
         segment: list[str] = []
@@ -176,7 +189,7 @@ class Guard:
             return None
         name, args = os.path.basename(words[0]), words[1:]
         if name == "cd" and args and args[-1] != "-":
-            self.base = os.path.join(self.base, args[-1])
+            self.enter(args[-1])
         if name == "rsync":
             args = [a for i, a in enumerate(args) if a.split("=", 1)[0] not in RSYNC_FILTERS
                     and (i == 0 or args[i - 1] not in RSYNC_FILTERS)]
@@ -197,11 +210,10 @@ class Guard:
             outputs = option_values(args, "-o", "--output")
             if outputs:
                 return "patch -o в защищенный файл" if any(self.path(o) for o in outputs) else None
-            redirected = any(self.patch_file(f) for f in inputs)
             for folder in option_values(args, "-d", "--directory"):
-                self.base = os.path.join(self.base, folder)
-            files = [a for a in args if not a.startswith("-")] + option_values(args, "-i", "--input")
-            return "patch затрагивает защищенный файл" if redirected or self.patched(hit, files, stdin) else None
+                self.enter(folder)
+            files = [a for a in args if not a.startswith("-")] + inputs + option_values(args, "-i", "--input")
+            return "patch затрагивает защищенный файл" if self.patched(hit, files, stdin) else None
         if name in SHELLS or name == "eval":
             flag = next((i for i, a in enumerate(args) if SHELL_CODE.match(a)), None)
             code = [a for a in args[flag + 1:] if a != "--"][:1] if flag is not None else []
@@ -234,7 +246,7 @@ class Guard:
         index = 0
         while index < len(args) and args[index].startswith("-"):
             if args[index] == "-C" and index + 1 < len(args):
-                self.base = os.path.join(self.base, args[index + 1])
+                self.enter(args[index + 1])
             index += 2 if args[index] in GIT_OPTION_ARGS else 1
         if index >= len(args):
             return None
@@ -260,16 +272,18 @@ def unwrap(words: list[str]) -> list[str]:
         if wrapper not in WRAPPERS:
             return words
         words = words[1:]
-        while words and (words[0].startswith("-") or (wrapper == "env" and ASSIGNMENT.match(words[0]))):
-            words = words[2:] if words[0] in WRAPPERS[wrapper] else words[1:]
-        if wrapper in WRAPPER_OPERAND:
-            words = words[1:]
+        for operand in (wrapper in WRAPPER_OPERAND, False):
+            while words and (words[0].startswith("-") or (wrapper == "env" and ASSIGNMENT.match(words[0]))):
+                if words[0] in WRAPPER_CODE.get(wrapper, ()) and len(words) > 1:
+                    return ["sh", "-c", words[1]]
+                words = words[2:] if words[0] in WRAPPERS[wrapper] else words[1:]
+            words = words[1:] if operand else words
     return words
 
 
 def option_values(args: list[str], short: str, long: str) -> list[str]:
     values = [args[i + 1] for i in range(len(args) - 1) if args[i] in {short, long}]
-    values += [a[len(short):] for a in args if a.startswith(short) and len(a) > len(short) and a[1] != "-"]
+    values += [a[len(short):] for a in args if a.startswith(short) and len(a) > len(short)]
     return values + [a.split("=", 1)[1] for a in args if a.startswith(long + "=")]
 
 
@@ -342,6 +356,24 @@ def prepare(command: str) -> tuple[str, list[tuple[str, bool]]]:
         out.append(char)
         index += 1
     return "".join(out), bodies
+
+
+def single_quotes_blanked(text: str) -> str:
+    """Текст той же длины, где содержимое одинарных кавычек заменено пробелами: shell в них не подставляет."""
+    out = list(text)
+    quote = ""
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and quote != "'":
+            index += 2
+            continue
+        if quote == "'" and char != "'":
+            out[index] = " "
+        elif char in "'\"" and quote in ("", char):
+            quote = "" if quote else char
+        index += 1
+    return "".join(out)
 
 
 def tokenize(text: str) -> list[str]:
