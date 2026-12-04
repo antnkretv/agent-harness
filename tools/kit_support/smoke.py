@@ -50,10 +50,7 @@ INSTALLER_PATHS = (".harness/kit/installer", ".harness/kit/kit.json",
                    *(f"{folder}/skills/{name}" for folder in (".agents", ".claude", ".cursor", ".codex")
                      for name in ("harness-init", "harness-sync")))
 
-# Сценарии ставят комплект от имени человека: признаки агентской сессии, в которой идет проверка, в фикстуры не переносятся.
-AGENT_ENV = {pair["var"] for pair in
-             json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))["policies"]["authorship"]["agentEnv"]}
-ENV = {**{key: value for key, value in os.environ.items() if key not in AGENT_ENV and key != "HARNESS_AGENT_RUN"
+ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
           and not key.startswith("HARNESS_TASK_")},
        **IDENTITY, "PYTHONIOENCODING": "utf-8"}
 

@@ -10,7 +10,6 @@ import subprocess
 import sys
 
 from ci_common import forge, git_auth, install_kit, linked, msg, policy, record_files, tracker
-from authorship import session_agent
 from kit_paths import GITHOOKS_TASK
 from manifest import extensions, required
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
@@ -756,8 +755,6 @@ class Workspace:
 def check_local(root: Path, message: str = "") -> dict | None:
     runner = os.environ.get("HARNESS_TASK_BRANCH")
     if os.environ.get("HARNESS_TASK_DETACHED") and not runner:
-        return None
-    if not (session_agent() or runner):
         return None
     branch = git(root, "branch", "--show-current")
     workspace = Workspace(root)

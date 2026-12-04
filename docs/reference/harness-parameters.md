@@ -402,7 +402,7 @@ GitHub закрывает сам.
 `ci-agent`. Процессы и промпты ссылаются полем `runner` на исполнителя: `review-code`, `review-requirements`,
 `review-architecture`, `issue-agent`, `alert-triage`; инструменты исполнителя - `runners.<id>.tools`
 methodology с настройкой `tools` модуля `issue-agent` или `alert-triage`. Признаки авторства агента
-(переменные сессии и подпись) несут поля `policies.authorship` расширений
+(подпись) несут поля `policies.authorship` расширений
 `agents/*` каталога: читатель авторства берет все расширения, а не только выбранные.
 Пул машин CI задает отдельный модуль `runners`.
 
@@ -591,8 +591,8 @@ Git-хуки harness. С включенным модулем `apply` стави�
 
 | Расширение | Что ставит в копию задачи |
 | --- | --- |
-| `githooks/commit-msg` | `commit-msg`: у сессии агента в конвейере ветка копии задачи и трейлер `Task-Branch`, формат сообщения через `commit-format.sh` и трейлеры `Issue` с включенным трекером (номер - из имени ветки или `task-worktree.py start --issue`), `PR` и `Agent` коммиту агента для замера автономии |
-| `githooks/pre-push` | `pre-push`: у сессии агента в конвейере refs и SHA ветки копии задачи, у всех пробелы и маркеры конфликта через `git diff --check`; CR в конце строки хук пробелом не считает: концы строк задают `.editorconfig` проекта и форматтер стека; команды приложений хук не запускает; `reference-transaction`: refs автора |
+| `githooks/commit-msg` | `commit-msg`: в ветке конвейера ветка копии задачи и трейлер `Task-Branch`, формат сообщения через `commit-format.sh` и трейлеры `Issue` с включенным трекером (номер - из имени ветки или `task-worktree.py start --issue`) и `PR` |
+| `githooks/pre-push` | `pre-push`: в ветке конвейера refs и SHA ветки копии задачи, у всех пробелы и маркеры конфликта через `git diff --check`; CR в конце строки хук пробелом не считает: концы строк задают `.editorconfig` проекта и форматтер стека; команды приложений хук не запускает; `reference-transaction`: refs автора |
 
 ### `sdd`
 

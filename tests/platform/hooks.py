@@ -419,7 +419,7 @@ def check_agent_branches() -> None:
 
         def check(branch: str) -> tuple[subprocess.CompletedProcess, subprocess.CompletedProcess, str]:
             run(["git", "switch", "-q", "-C", branch], cwd=repo, env=probe_env())
-            environment = probe_env(AGENT_RUN, CLAUDECODE="1", PYTHONIOENCODING="utf-8")
+            environment = probe_env(AGENT_RUN, PYTHONIOENCODING="utf-8")
             message.write_text("chore: probe\n", encoding="utf-8")
             committed = run([sys.executable, script, "check", "--message", str(message)], cwd=repo, env=environment)
             pushed = run([sys.executable, script, "check", "--push"], cwd=repo, env=environment,

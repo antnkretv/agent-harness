@@ -29,25 +29,19 @@ pr="$(git config --get "branch.$branch.$cfg_prefix-pr" 2>/dev/null || true)"
 trailers="$(harness_python - "$root" "$issue" "$pr" "$branch" 2>/dev/null <<'PY' | tr -d '\r'
 import os, sys
 sys.path.insert(0, os.path.join(sys.argv[1], ".harness", "kit", "lib"))
-import authorship, forge, tracker
+import forge, tracker
 issue, pr, branch = sys.argv[2:5]
 issue = issue or tracker.branch_issue(branch) or ""
 print(tracker.issue_url(issue) if issue else "")
 print(forge.change_url(pr) if pr else "")
-print(authorship.session_agent())
 PY
 )" || trailers=""
 mapfile -t trailer <<<"$trailers"
-issue_url="${trailer[0]:-}" pr_url="${trailer[1]:-}" agent="${trailer[2]:-}"
+issue_url="${trailer[0]:-}" pr_url="${trailer[1]:-}"
 
 if [ -n "$issue_url" ]; then
   git interpret-trailers --in-place --if-exists doNothing \
     --trailer "Issue: $issue_url" "$msg_file"
-fi
-
-if [ -n "$agent" ]; then
-  git interpret-trailers --in-place --if-exists doNothing \
-    --trailer "Agent: $agent" "$msg_file"
 fi
 
 if [ -n "$pr_url" ]; then

@@ -24,7 +24,7 @@ import tempfile
 import time
 from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, methodology, msg
 from process_config import RUNNER_KINDS, dev_kind, phrases
-from authorship import session_agent, sign
+from authorship import sign
 from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, FETCH_TIMEOUT, fetch, git, install_kit, pushed, say, say_err, snapshot
 
 GATE = "check-pipeline.py"
@@ -116,10 +116,7 @@ def drop_tree(head: str, base: str) -> None:
 
 
 def provider(requested: str = "") -> str:
-    chosen = os.environ.get("AGENT_PROVIDER") or ""
-    if chosen:
-        return chosen
-    return next((kind for kind in (requested, session_agent(), dev_kind()) if kind in RUNNER_KINDS), "")
+    return next((kind for kind in (requested, os.environ.get("AGENT_PROVIDER", ""), dev_kind()) if kind in RUNNER_KINDS), "")
 
 
 def emit_pass(base: str, name: str, pr: str, kind: str, data: str) -> dict:

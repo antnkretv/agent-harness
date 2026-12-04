@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import os
-
 from manifest import policy
 from markdown_text import without_code
 
@@ -22,13 +20,6 @@ def signed(text: str, marks: list[str] | None = None) -> bool:
     meaningful = [line for line in lines if line]
     shown = [plain(mark).strip() for mark in (signatures() if marks is None else marks)]
     return bool(meaningful) and any(meaningful[-1].startswith(mark) for mark in shown if mark)
-
-
-def session_agent() -> str:
-    for pair in policy("authorship.agentEnv", every=True):
-        if os.environ.get(pair["var"]):
-            return pair["agent"]
-    return ""
 
 
 def sign(text: str) -> str:

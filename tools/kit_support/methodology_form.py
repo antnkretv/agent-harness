@@ -53,9 +53,7 @@ POLICIES = record({
     "findings": record({"doc": PATH, "defer": {**TEXTS, "pattern": r"[^A-ZА-ЯЁ]*\S"}}),
     "size": record({"doc": PATH, "files": COUNT, "lines": COUNT, "exclude": TEXTS}),
     "postApprovalFix": record({"doc": PATH, "lines": COUNT, "build": {"shape": "texts", "minimum": 0}}),
-    "authorship": record({"doc": PATH, "signatures": TEXTS,
-                          "agentEnv": listed(record({"var": {**TEXT, "pattern": "[A-Z_][A-Z0-9_]*"},
-                                                     "agent": {**TEXT, "pattern": "[a-z0-9-]+"}}), "var") | {"minimum": 0}}),
+    "authorship": record({"doc": PATH, "signatures": TEXTS}),
     "permissions": record({"deny": listed(record({"id": ID, "bash": TEXT, "prefix": {"shape": "flag", "required": True}}), "id")}),
 })
 METHODOLOGY = record({

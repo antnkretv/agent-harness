@@ -700,7 +700,7 @@
     },
     "size": {"doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests", "files": 50, "lines": 1500, "exclude": ["*.lock", ".harness/project/lock.json"]},
     "postApprovalFix": {"doc": ".harness/kit/README.md#правка-после-апрува", "lines": 50, "build": []},
-    "authorship": {"doc": ".harness/kit/CONTRIBUTING.md#4-коммиты-ии-агентов", "signatures": ["<!-- agent -->"], "agentEnv": []},
+    "authorship": {"doc": ".harness/kit/CONTRIBUTING.md#4-коммиты-ии-агентов", "signatures": ["<!-- agent -->"]},
     "permissions": {
       "deny": [
         {"id": "stage-all-short", "bash": "git add -A", "prefix": true},
