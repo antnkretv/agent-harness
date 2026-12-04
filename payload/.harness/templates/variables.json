@@ -125,7 +125,7 @@
       "part": "parts/change-stats"
     },
     "DescriptionFlags": {
-      "about": "флаги сессии и PR в команде сборки описания из вставки prompts/session/description.md: --session, у пересборки описания открытого PR также --change"
+      "about": "флаги сессии и PR в команде сборки описания из вставки prompts/steps/draft-pr/draft-pr/description.md: --session, у пересборки описания открытого PR также --change"
     },
     "DevCost": {
       "about": "затраты разработки PR: модель, время и токены без журналов ревьюеров; у пустой записи из прочитанного журнала - строка о том, что затраты агента недоступны",
