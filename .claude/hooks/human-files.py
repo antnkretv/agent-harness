@@ -30,13 +30,22 @@ WRAPPERS = {
               "--max-lines", "--max-procs", "--replace"},
     "time": {"-f", "-o", "--format", "--output"},
     "exec": {"-a"},
+    "stdbuf": {"-i", "-o", "-e"},
+    "ionice": {"-c", "-n", "-p"},
+    "flock": {"-w", "-E", "-c"},
     "command": set(),
     "builtin": set(),
     "nohup": set(),
+    "setsid": set(),
+    "chronic": set(),
+    "busybox": set(),
 }
-WRITERS = {"tee", "mv", "cp", "rm", "ln", "install", "truncate", "rsync", "unlink", "shred", "touch"}
+# Обертка, у которой перед командой стоит одно позиционное слово: длительность или файл блокировки.
+WRAPPER_OPERAND = {"timeout", "flock"}
+WRITERS = {"tee", "mv", "cp", "rm", "ln", "install", "truncate", "rsync", "unlink", "shred", "touch", "sponge", "ed"}
+RSYNC_FILTERS = {"--exclude", "--include", "--filter", "-f"}
 IN_PLACE = {"sed": "efl", "gsed": "efl", "perl": "MmIxeE"}
-GIT_WRITERS = {"checkout", "restore", "mv", "rm", "stash"}
+GIT_WRITERS = {"checkout", "checkout-index", "restore", "mv", "rm", "stash"}
 STASH_WRITERS = {"push", "save"}
 GIT_PATCHES = {"apply", "am"}
 APPLY_READS = {"--stat", "--numstat", "--summary", "--check"}
@@ -45,16 +54,17 @@ SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 SHELL_CODE = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
 INTERPRETER = re.compile(r"^(?:python[\d.]*|pypy[\d.]*|node|nodejs|deno|bun|ruby|perl|php)$")
 CODE_WRITE = re.compile(r"(?<!stdout\.)(?<!stderr\.)write|unlink|remove|rmtree|rename|os\.replace|shutil|truncate"
-                        r"|symlink|(?<!is)link\(|link_to|appendFile|rmSync|copyFile"
+                        r"|symlink|(?<!is)link\(|link_to|appendFile|rmSync|copyFile|file_put_contents|\.touch\("
+                        r"|system\(|subprocess|popen|spawn|exec\w*\("
                         r"|open\([^)]*,\s*['\"][wax+]|mode\s*=\s*['\"][wax+]|['\"]\+?>")
 FIND_OUTPUTS = {"-fprint", "-fprint0", "-fprintf", "-fls"}
 FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
-SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`|[<>]\(([^()]*)\)")
+SUBSTITUTION = re.compile(r"(?<!\\)\$\(([^()]*)\)|(?<!\\)`((?:[^`\\]|\\.)*)`|(?<!\\)[<>]\(([^()]*)\)")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|\\?([A-Za-z_][^\s;&|<>()'\"]*))")
 HEREDOC_MARK = "__human_files_heredoc_{}__"
 PLACEHOLDER = re.compile("^" + HEREDOC_MARK.format(r"(\d+)") + "$")
-PATCHING = re.compile(r"\b(?:apply|am|patch)\b")
+PATCHING = re.compile(r"\b(?:apply|patch)\b|\bgit\b.*\bam\b")
 DIFF_PATH = re.compile(r"^(?:diff --git|---|\+\+\+|rename from|rename to|copy from|copy to) (.+)$", re.MULTILINE)
 DEPTH = 4
 
@@ -62,6 +72,8 @@ DEPTH = 4
 class Guard:
     def __init__(self, cwd: str) -> None:
         self.cwd = cwd or os.getcwd()
+        # Каталог, от которого читаются файлы патчей: его сдвигают cd, git -C и patch -d.
+        self.base = self.cwd
         self._fold: bool | None = None
 
     def fold(self) -> bool:
@@ -105,7 +117,7 @@ class Guard:
 
     def patch_file(self, word: str) -> bool:
         try:
-            with open(os.path.join(self.cwd, word), encoding="utf-8", errors="replace") as stream:
+            with open(os.path.join(self.base, word), encoding="utf-8", errors="replace") as stream:
                 return self.diff(stream.read(16 * 1024 * 1024))
         except OSError:
             return False
@@ -163,6 +175,11 @@ class Guard:
         if not words:
             return None
         name, args = os.path.basename(words[0]), words[1:]
+        if name == "cd" and args and args[-1] != "-":
+            self.base = os.path.join(self.base, args[-1])
+        if name == "rsync":
+            args = [a for i, a in enumerate(args) if a.split("=", 1)[0] not in RSYNC_FILTERS
+                    and (i == 0 or args[i - 1] not in RSYNC_FILTERS)]
         hit = next((a for a in args if self.word(a)), None)
         if name in WRITERS and hit:
             return f"{name} {hit}"
@@ -180,11 +197,15 @@ class Guard:
             outputs = option_values(args, "-o", "--output")
             if outputs:
                 return "patch -o в защищенный файл" if any(self.path(o) for o in outputs) else None
-            files = [a for a in args if not a.startswith("-")] + inputs + option_values(args, "-i", "--input")
-            return "patch затрагивает защищенный файл" if self.patched(hit, files, stdin) else None
+            redirected = any(self.patch_file(f) for f in inputs)
+            for folder in option_values(args, "-d", "--directory"):
+                self.base = os.path.join(self.base, folder)
+            files = [a for a in args if not a.startswith("-")] + option_values(args, "-i", "--input")
+            return "patch затрагивает защищенный файл" if redirected or self.patched(hit, files, stdin) else None
         if name in SHELLS or name == "eval":
-            flag = next((i for i, a in enumerate(args[:-1]) if SHELL_CODE.match(a)), None)
-            nested = [args[flag + 1]] if name in SHELLS and flag is not None else []
+            flag = next((i for i, a in enumerate(args) if SHELL_CODE.match(a)), None)
+            code = [a for a in args[flag + 1:] if a != "--"][:1] if flag is not None else []
+            nested = code if name in SHELLS else []
             nested += [" ".join(args)] if name == "eval" else []
             nested += stdin if name in SHELLS and all(a.startswith("-") for a in args) else []
             for code in nested:
@@ -212,6 +233,8 @@ class Guard:
     def git(self, args: list[str], stdin: list[str], inputs: list[str]) -> str | None:
         index = 0
         while index < len(args) and args[index].startswith("-"):
+            if args[index] == "-C" and index + 1 < len(args):
+                self.base = os.path.join(self.base, args[index + 1])
             index += 2 if args[index] in GIT_OPTION_ARGS else 1
         if index >= len(args):
             return None
@@ -231,7 +254,7 @@ def unwrap(words: list[str]) -> list[str]:
     """Снимает присваивания, ключевые слова shell и обертки с их опциями: остается сама команда."""
     while words:
         if ASSIGNMENT.match(words[0]) or words[0] in KEYWORDS:
-            words = words[1:]
+            words = words[2:] if words[0] == "function" else words[1:]
             continue
         wrapper = os.path.basename(words[0])
         if wrapper not in WRAPPERS:
@@ -239,13 +262,14 @@ def unwrap(words: list[str]) -> list[str]:
         words = words[1:]
         while words and (words[0].startswith("-") or (wrapper == "env" and ASSIGNMENT.match(words[0]))):
             words = words[2:] if words[0] in WRAPPERS[wrapper] else words[1:]
-        if wrapper == "timeout":
+        if wrapper in WRAPPER_OPERAND:
             words = words[1:]
     return words
 
 
 def option_values(args: list[str], short: str, long: str) -> list[str]:
     values = [args[i + 1] for i in range(len(args) - 1) if args[i] in {short, long}]
+    values += [a[len(short):] for a in args if a.startswith(short) and len(a) > len(short) and a[1] != "-"]
     return values + [a.split("=", 1)[1] for a in args if a.startswith(long + "=")]
 
 
@@ -268,6 +292,8 @@ def prepare(command: str) -> tuple[str, list[tuple[str, bool]]]:
     heredoc в bodies (текст, раскрывает ли shell в нем подстановки). Оператор << без строки-ограничителя
     ниже heredoc не считается."""
     command = command.replace("\\\n", "")
+    lines = command.split("\n")
+    ends = set(lines) | {line.lstrip("\t") for line in lines}
     out: list[str] = []
     bodies: list[tuple[str, bool]] = []
     pending: list[tuple[bool, str, bool]] = []
@@ -279,18 +305,22 @@ def prepare(command: str) -> tuple[str, list[tuple[str, bool]]]:
             out.append(command[index:index + 2])
             index += 2
             continue
-        if quote:
+        if quote == "'" or (quote == '"' and char not in "<\n\""):
             quote = "" if char == quote else quote
         elif char in "'\"":
-            quote = char
-        elif char == "#" and (not out or out[-1][-1] in " \t\n;&|()<>"):
+            quote = "" if char == quote else char
+        elif char == "$" and not quote and command[index + 1:index + 2] in ("'", '"'):
+            index += 1
+            continue
+        elif char == "#" and not quote and (not out or out[-1][-1] in " \t\n;&|()<>"):
             end = command.find("\n", index)
             index = len(command) if end < 0 else end
             continue
         elif command.startswith("<<", index) and not command.startswith("<<<", index):
+            # heredoc бывает и внутри "$(cat <<'EOF' ... )": так пишут тексты коммитов и PR.
             found = HEREDOC.match(command, index)
-            if found and closed(command, found):
-                delimiter = next(g for g in found.groups()[1:] if g is not None)
+            delimiter = next((g for g in found.groups()[1:] if g is not None), None) if found else None
+            if found and delimiter in ends:
                 pending.append((found.group(1) == "-", delimiter, found.group(4) is not None))
                 out.append("<< " + HEREDOC_MARK.format(len(bodies) + len(pending) - 1) + " ")
                 index = found.end()
@@ -312,13 +342,6 @@ def prepare(command: str) -> tuple[str, list[tuple[str, bool]]]:
         out.append(char)
         index += 1
     return "".join(out), bodies
-
-
-def closed(command: str, found: re.Match[str]) -> bool:
-    delimiter = next(g for g in found.groups()[1:] if g is not None)
-    start = command.find("\n", found.end())
-    lines = command[start + 1:].split("\n") if start >= 0 else []
-    return any((line.lstrip("\t") if found.group(1) else line) == delimiter for line in lines)
 
 
 def tokenize(text: str) -> list[str]:

@@ -98,6 +98,21 @@ DENIED_COMMANDS = (
     "bash -c \"bash -c 'bash -c \\\"bash -c \\\\\\\"bash -c rm\\\\\\\\ README.md\\\\\\\"\\\"'\"",
     "find . -fprint README.md -name x",
     "patch -o AGENTS.md src.md fix.patch",
+    "patch -p1 -iAGENTS.patch",
+    "cd sub && git apply inner.patch",
+    "git -C sub apply inner.patch",
+    "patch -d sub -p1 < sub/inner.patch",
+    "bash -c -- 'rm README.md'",
+    "function f { rm README.md; }",
+    "rm $'README.md'",
+    "stdbuf -o0 rm README.md",
+    "flock /tmp/lock rm AGENTS.md",
+    "busybox rm README.md",
+    "echo x | sponge README.md",
+    "git checkout-index -f README.md",
+    "python3 -c \"import os; os.system('rm README.md')\"",
+    "php -r \"file_put_contents('AGENTS.md', 'x')\"",
+    "git commit -m \"$(cat <<EOF\nx\nEOF\n)\" && rm README.md",
 )
 
 ALLOWED_COMMANDS = (
@@ -137,6 +152,12 @@ ALLOWED_COMMANDS = (
     "python3 -c \"import os; print(os.path.islink('README.md'))\"",
     "cat <<'EOF'\n$(rm README.md)\nEOF",
     "nice " * 30 + "cat README.md",
+    "gh pr create --body \"$(cat <<'EOF'\n- отклоняет `echo x > README.md` (см. MAINTAINING.md)\nEOF\n)\"",
+    "git commit -m \"$(cat <<'EOF'\nhook: deny $(rm README.md) (x)\nEOF\n)\"",
+    "git commit -m \"deny \\`rm README.md\\`\"",
+    "rsync -a --exclude README.md src/ dst/",
+    "rsync -a --exclude=AGENTS.md src/ dst/",
+    "cat README.md\n" + "cat <<E\nx\n" * 3000,
 )
 
 
@@ -173,6 +194,8 @@ def main() -> int:
         (Path(cwd) / "fix.patch").write_text("--- a/src/x.py\n+++ b/src/x.py\n", encoding="utf-8")
         (Path(cwd) / "AGENTS.patch").write_text("--- a/AGENTS.md\n+++ b/AGENTS.md\n", encoding="utf-8")
         (Path(cwd) / "link.md").symlink_to("README.md")
+        (Path(cwd) / "sub").mkdir()
+        (Path(cwd) / "sub" / "inner.patch").write_text("--- a/README.md\n+++ b/README.md\n", encoding="utf-8")
         for path in DENIED_PATHS:
             for tool in TOOLS[:-1]:
                 probe(cwd, tool, {"notebook_path" if tool == "NotebookEdit" else "file_path": path}, True)
