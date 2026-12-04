@@ -49,7 +49,6 @@ from ci_common import (  # noqa: E402
 from manifest import module_paths  # noqa: E402
 from pipeline_state import digest  # noqa: E402
 
-AGENT = "issue-agent"
 MANAGED = forge.review_label("managed")
 
 pipeline = process_config
@@ -286,8 +285,9 @@ def command_route(args: argparse.Namespace) -> int:
 
 def command_after_round(args: argparse.Namespace) -> int:
     ref = forge.change_ref(args.change)
-    if AGENT not in module_paths():
-        print(msg("event_module_off", AGENT, ref))
+    module = pipeline_engine.agent_entry()[1]["module"]
+    if module not in module_paths():
+        print(msg("event_module_off", module, ref))
         return 0
     try:
         change = forge.change(args.change)
@@ -309,7 +309,7 @@ def command_after_round(args: argparse.Namespace) -> int:
 
 
 def wake(event: forge.Event, ref: str) -> int:
-    return launch(AGENT, {"HARNESS_AGENT": f"{event.target}-{event.number}"}, ref, event)
+    return launch(pipeline_engine.agent_entry()[1]["module"], {"HARNESS_AGENT": f"{event.target}-{event.number}"}, ref, event)
 
 
 def git(*args: str, cwd: str | None = None, env: dict[str, str] | None = None) -> str:
@@ -423,7 +423,7 @@ def command_session(args: argparse.Namespace) -> int:
             data = workspace.read(branch)
             workspace.validate(Path(data["path"]))
             args.workdir = data["path"]
-        fields, prompt = pipeline.agent_session(AGENT, {"EventKind": event.kind, "EventTarget": event.target,
+        fields, prompt = pipeline.agent_session(pipeline_engine.agent_entry()[0], {"EventKind": event.kind, "EventTarget": event.target,
                                                         "EventNumber": str(event.number), "EventRef": reference(event)})
     except (RuntimeError, OSError, ValueError) as error:
         print(forge.annotation("error", str(error)))
@@ -476,7 +476,7 @@ def command_session(args: argparse.Namespace) -> int:
             print(forge.annotation("error", str(error)))
             return 1
     command = [sys.executable, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline", "pipeline-run.py"), "run",
-               pipeline_engine.entries()[AGENT]["pipeline"],
+               pipeline_engine.agent_entry()[1]["pipeline"],
                "--task", prompt_file, "--workdir", args.workdir, "--reviewer", args.reviewer,
                "--required-check", check_context(),
                "--required-check", READY_STATUS, "--ignore-check", agent_context()]
@@ -494,7 +494,7 @@ def command_session(args: argparse.Namespace) -> int:
             del ready[task_flag:task_flag + 2]
             code = subprocess.run(ready, cwd=args.workdir, stdout=output, stderr=subprocess.STDOUT, check=False).returncode
         if event.kind != "round" or code == 1:
-            stops = pipeline_engine.entries()[AGENT]["until"]
+            stops = pipeline_engine.agent_entry()[1]["until"]
             for mode, until in [*((mode, stop) for stop in stops[:-1] for mode in ("run", "verify")), ("run", stops[-1])]:
                 phase = [*command, "--until", until]
                 phase[2] = mode

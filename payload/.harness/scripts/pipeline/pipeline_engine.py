@@ -19,6 +19,10 @@ def default_entry() -> dict:
     return next(entry for entry in entries().values() if entry.get("default"))
 
 
+def agent_entry() -> tuple[str, dict]:
+    return next((name, entry) for name, entry in entries().items() if entry["kind"] == "agent")
+
+
 def skill_of(pipeline: str) -> str:
     return next((name for name, entry in skills().items() if entry["pipeline"] == pipeline), "")
 

@@ -687,6 +687,9 @@ def check_entries(methodology: dict, problems: list[str]) -> None:
     defaults = [name for name, entry in methodology["entries"].items() if entry.get("default")]
     if len(defaults) != 1 or methodology["entries"][defaults[0]]["kind"] != "skill":
         problems.append(msg("pipeline_entry_default", ", ".join(defaults) or "-"))
+    agents = [name for name, entry in methodology["entries"].items() if entry["kind"] == "agent"]
+    if len(agents) != 1:
+        problems.append(msg("pipeline_entry_agent", ", ".join(agents) or "-"))
     skills: dict[str, str] = {}
     for name, entry in methodology["entries"].items():
         if entry["kind"] == "skill" and skills.setdefault(entry["pipeline"], name) != name:

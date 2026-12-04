@@ -453,6 +453,7 @@
     },
     "issue-agent": {
       "kind": "agent",
+      "module": "issue-agent",
       "pipeline": "change",
       "workspace": "task",
       "until": [

@@ -213,6 +213,9 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["kind", "pipeline", "workspace"],
+        "if": {"properties": {"kind": {"const": "agent"}}},
+        "then": {"required": ["module", "until"]},
+        "else": {"required": ["flags"]},
         "properties": {
           "kind": {"enum": ["skill", "agent"]},
           "default": {"const": true},
