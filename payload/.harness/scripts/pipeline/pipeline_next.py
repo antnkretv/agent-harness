@@ -703,7 +703,7 @@ class MainSession(Session):
     def guard(cls, root: Path, state: dict, paths: list[Path]) -> str:
         main = Workspace(root).common.parent.resolve()
         inside = [path for path in paths if path.resolve().is_relative_to(main)]
-        return msg("gate_release_edit") if inside else ""
+        return msg("gate_main_edit") if inside else ""
 
     def act(self, args: argparse.Namespace) -> dict:
         self.offer.validate(self.pipeline, args)
@@ -723,7 +723,7 @@ class MainSession(Session):
             if position is not None and declaring and all(self.steps.index(pair) < position for pair in declaring):
                 return
             if not step.spec or step.spec.get("ack") != args.done:
-                raise RuntimeError(msg("gate_release_early", " / ".join(wanted)) + "\n" + step.text)
+                raise RuntimeError(msg("gate_mark_early", " / ".join(wanted)) + "\n" + step.text)
             update(self.root, self.state["session"], lambda fresh: fresh["acks"].update({step.key: {"head": step.head}}))
             return
         if flagged:
