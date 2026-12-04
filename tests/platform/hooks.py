@@ -398,12 +398,8 @@ def instruction(name: str) -> re.Pattern[str]:
 
 
 def check_agent_branches() -> None:
-    """Вне конвейера commit-msg и pre-push сессию агента не проверяют: она коммитит без трейлера Task-Branch и
-    пушит любую ветку - и невыделенную ветку конвенции, и общую. В конвейере - ветка с записью реестра задач
-    или HARNESS_TASK_BRANCH - commit-msg ставит Task-Branch, pre-push пропускает только эту ветку, а ветку без
-    записи commit-msg отклоняет, стадии без копии (HARNESS_TASK_DETACHED) pre-push сверяет refs. Check отклоняет
-    коммит агента без Task-Branch только в ветке конвейера: с записью реестра или, как на раннере CI без реестра,
-    с коммитом, чей Task-Branch называет эту ветку."""
+    """Вне конвейера commit-msg сессию агента не проверяет; в копии задачи ставит Task-Branch, а pre-push
+    отклоняет чужую ветку."""
     if not shutil.which("git"):
         print("SKIP agent branches: git is unavailable")
         return
@@ -419,24 +415,18 @@ def check_agent_branches() -> None:
         message = repo / ".git" / "probe-message"
         head = run(["git", "rev-parse", "HEAD"], cwd=repo, env=probe_env()).stdout.strip()
 
-        def check(branch: str, **extra: str) -> tuple[subprocess.CompletedProcess, subprocess.CompletedProcess, str]:
+        def check(branch: str) -> tuple[subprocess.CompletedProcess, subprocess.CompletedProcess, str]:
             run(["git", "switch", "-q", "-C", branch], cwd=repo, env=probe_env())
-            environment = probe_env(AGENT_RUN, CLAUDECODE="1", PYTHONIOENCODING="utf-8", **extra)
+            environment = probe_env(AGENT_RUN, CLAUDECODE="1", PYTHONIOENCODING="utf-8")
             message.write_text("chore: probe\n", encoding="utf-8")
             committed = run([sys.executable, script, "check", "--message", str(message)], cwd=repo, env=environment)
             pushed = run([sys.executable, script, "check", "--push"], cwd=repo, env=environment,
                          input=f"refs/heads/{branch} {head} refs/heads/probe-foreign {'0' * 40}\n")
             return committed, pushed, message.read_text(encoding="utf-8")
 
-        for branch in ("chore/probe-task", "chore/harness-update-1-0-11", "develop"):
-            committed, pushed, text = check(branch)
-            if committed.returncode != 0 or "Task-Branch" in text:
-                fail(f"commit-msg must stay silent for an agent outside the pipeline in {branch}: {committed.stderr.strip()}")
-            if pushed.returncode != 0:
-                fail(f"pre-push must stay silent for an agent outside the pipeline in {branch}: {pushed.stderr.strip()}")
-        committed, _, _ = check("chore/probe-task", HARNESS_TASK_BRANCH="chore/probe-task")
-        if committed.returncode == 0:
-            fail("commit-msg must refuse a pipeline author in a branch without a task record")
+        committed, pushed, text = check("chore/probe-task")
+        if committed.returncode != 0 or "Task-Branch" in text or pushed.returncode != 0:
+            fail(f"hooks must stay silent for an agent outside the pipeline: {committed.stderr.strip()} {pushed.stderr.strip()}")
         branch = "chore/probe-held"
         run(["git", "switch", "-q", "-C", branch], cwd=repo, env=probe_env())
         probe = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import script_paths; "
@@ -448,36 +438,6 @@ def check_agent_branches() -> None:
             fail(f"commit-msg must mark Task-Branch in a held task copy: {committed.stderr.strip()}")
         if pushed.returncode == 0:
             fail("pre-push must refuse a foreign branch from a held task copy")
-        loose = "probe-held"
-        run(["git", "switch", "-q", "-C", loose], cwd=repo, env=probe_env())
-        record = Path(run([sys.executable, "-c", probe, loose], cwd=repo, env=probe_env()).stdout.strip())
-        record.write_text(json.dumps({"branch": loose, "path": str(repo), "phase": "active"}), encoding="utf-8")
-        _, pushed, _ = check(loose)
-        if pushed.returncode == 0:
-            fail("pre-push must refuse a foreign branch from a held task copy outside the branch convention")
-        _, pushed, _ = check("release/probe", HARNESS_TASK_DETACHED="1")
-        if pushed.returncode == 0:
-            fail("pre-push must refuse a foreign ref from a pipeline stage without a task copy")
-
-        def git(*args: str) -> None:
-            if run(["git", "-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
-                    *args], cwd=repo, env=probe_env()).returncode != 0:
-                fail(f"agent branch probe repository: git {args[0]} failed")
-
-        git("switch", "-q", "develop")
-        git("add", "-f", ".harness/project/lock.json")
-        git("commit", "-q", "-m", "chore: lock")
-        for name, refused, marked in ((branch, True, False), ("chore/probe-runner", True, True),
-                                      ("chore/probe-free", False, False)):
-            git("switch", "-q", "-C", name, "develop")
-            if marked:
-                git("commit", "-q", "--allow-empty", "-m", f"chore: marked\n\nTask-Branch: {name}")
-            git("commit", "-q", "--allow-empty", "-m", "chore: agent\n\nCo-authored-by: Claude <noreply@anthropic.com>")
-            verdict = run([sys.executable, script, "ci", "--base", "develop"], cwd=repo,
-                          env=probe_env(PYTHONIOENCODING="utf-8", PR_BRANCH=name))
-            if (verdict.returncode != 0) != refused:
-                fail(f"Check must {'refuse' if refused else 'accept'} an agent commit without Task-Branch in {name}: "
-                     f"{verdict.stderr.strip()}")
 
 
 def check_session_gate() -> None:
@@ -1114,10 +1074,6 @@ def check_powershell_hook() -> None:
 
 def main() -> int:
     try:
-        for path in (".harness/ah.py", ".harness/project/manifest.json", ".harness/kit/methodology.json",
-                     ".harness/kit/lib/manifest.py", ".harness/kit/lib/hook.sh"):
-            if not (ROOT / path).is_file():
-                fail(f"Installed harness file is missing: {ROOT / path}")
         check_configs()
         check_text_lint()
         check_findings_gate()

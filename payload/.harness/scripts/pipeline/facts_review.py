@@ -7,9 +7,8 @@ import sys
 import change_cost
 from ci_common import (READY_STATUS, agent_context, check_context, checks_state, ci_checked, forge, head_checks, moment, msg,
                        protected_status, threads_resolved)
-from facts_change import draft_values, mark_ready as marked_ready, merge_label
-from pipeline_facts import (EXECUTOR, Outcome, act, action, applies, binds, checks, end, judges, observes, prepares,
-                            reports, settles, wait)
+from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
+from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
 from pipeline_state import Blocked, Pending, base_manifest
 from process_config import fallback
 from manifest import methodology, module_on, module_setting
@@ -90,7 +89,6 @@ def review_default(base: str) -> str:
     return module_setting(project, "agents", "review")
 
 
-@binds("reviewed")
 def default_review(state: dict, data: dict) -> None:
     entry = state.setdefault("entry", {})
     if "review" not in entry:
@@ -122,7 +120,6 @@ def pending(context) -> list[dict]:
                         if context.pull and not unreviewed(context) else [])
 
 
-@reports("reviewed")
 def review_report(context, live) -> dict:
     if live is None:
         return {}
@@ -204,11 +201,6 @@ def round_outcome(context, step: dict) -> Outcome | None:
                          "SessionAgent": agent, "ReviewModel": context.local_model()})
 
 
-@checks("reviewed", variants={
-    "request": ("ReviewPasses",), "retry": ("ReviewPasses", "WaitMinutes", "RoundReason"), "carry": ("WaitMinutes",),
-    "wait": ("WaitMinutes",), "fix": ("ReviewPasses", "ChangeLink"),
-    "local": ("ReviewPasses", "WaitMinutes", "RoundReason", "WorkTree", "ChangeNumber", "LocalReasonKey", "LocalContext",
-              "PassFlags", "SessionAgent", "ReviewModel")})
 def reviewed(context, stage: dict, step: dict):
     found = None if unreviewed(context) else round_outcome(context, step)
     if found is None and context.state.get("costed") != context.head:
@@ -216,7 +208,6 @@ def reviewed(context, stage: dict, step: dict):
     return found
 
 
-@prepares("reviewed")
 def round_result(context) -> None:
     if unreviewed(context):
         return
@@ -233,7 +224,6 @@ def round_result(context) -> None:
                      lambda: change_cost.round_result(context.pull.number, context.state, head, verdict))
 
 
-@judges("reviewed")
 def judged(pipeline, request: bool = False) -> str:
     import review_evidence
     import review_verdict
@@ -288,7 +278,6 @@ def judged(pipeline, request: bool = False) -> str:
     raise Pending(msg('runtime_mandatory_review_results_are_pending_resume_after_the_trusted_rev'))
 
 
-@action("review-round", owned=False, flags=(("local", {"default": "", "metavar": "KEY"}),))
 def request_round(context, step, args, head: str = ""):
     pull = context.pull
     if pull is None:
@@ -310,8 +299,6 @@ def request_round(context, step, args, head: str = ""):
     return lambda fresh: fresh["rounds"].append(entry)
 
 
-@checks("ci-green", variants=dict.fromkeys(("fix", "wait", "missing"), (
-    "ChangeNumber", "CheckName", "CheckUrl", "FixLines", "FixDoc")), delegates=True)
 def verified(context, stage: dict, step: dict):
     if not ci_checked():
         return EXECUTOR
@@ -331,7 +318,6 @@ def verified(context, stage: dict, step: dict):
     return act("fix", values)
 
 
-@checks("ready", variants=dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)))
 def ready(context, stage: dict, step: dict):
     if not context.pull.draft:
         return None
@@ -345,7 +331,6 @@ def ready(context, stage: dict, step: dict):
     return None
 
 
-@observes("ready", "release-ready", then="mark-ready")
 def observe_ready(pipeline) -> dict:
     pipeline.readiness.ready_inputs()
     change = pipeline.change()
@@ -376,13 +361,11 @@ def owned_ready(context, head: str) -> None:
     confirmed(context.pull, head, context.state.get("entry", {}).get("review") == "local" or unreviewed(context))
 
 
-@action("mark-ready")
 def mark_ready(context, step, args, head: str = ""):
     owned_ready(context, head)
     marked_ready(context.pull.number, head)
 
 
-@applies("mark-ready")
 def ready_journal(pipeline, step: dict) -> None:
     pipeline.readiness.ready_inputs()
     before = pipeline.snapshot()
@@ -391,14 +374,12 @@ def ready_journal(pipeline, step: dict) -> None:
         raise Blocked(msg('runtime_head_base_changed_while_marking_ready'))
 
 
-@action("handoff")
 def handoff(context, step, args, head: str = ""):
     owned_ready(context, head)
     forge.add_label(context.pull.number, merge_label(context))
     return lambda fresh: fresh["acks"].update({"handoff": {"head": head}})
 
 
-@observes("merge-authorized", history=True)
 def observe_authorized(pipeline) -> dict:
     pipeline.readiness.ready_inputs()
     change = pipeline.change()
@@ -407,7 +388,6 @@ def observe_authorized(pipeline) -> dict:
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 
 
-@settles("merged")
 def settled(context):
     if not (context.path and not context.dirty and context.committed and context.pull):
         return None
@@ -416,9 +396,27 @@ def settled(context):
     return context.pull.state == "merged"
 
 
-@observes("merged", history=True)
 def observe_merged(pipeline) -> dict:
     change = pipeline.change()
     if change.state != 'merged':
         raise Blocked(msg('runtime_merge_requires_a_separate_human_authorization_and_an_observed_mer'))
     return {'change': change.number, 'state': 'merged', 'head': change.head_sha}
+
+
+FACTS = {
+    "reviewed": Fact(reviewed, {
+        "request": ("ReviewPasses",), "retry": ("ReviewPasses", "WaitMinutes", "RoundReason"), "carry": ("WaitMinutes",),
+        "wait": ("WaitMinutes",), "fix": ("ReviewPasses", "ChangeLink"),
+        "local": ("ReviewPasses", "WaitMinutes", "RoundReason", "WorkTree", "ChangeNumber", "LocalReasonKey", "LocalContext",
+                  "PassFlags", "SessionAgent", "ReviewModel")}, report=review_report),
+    "ci-green": Fact(verified, dict.fromkeys(("fix", "wait", "missing"), (
+        "ChangeNumber", "CheckName", "CheckUrl", "FixLines", "FixDoc")), delegates=True),
+    "ready": Fact(ready, dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)), observe=observe_ready,
+                  then="mark-ready"),
+    "merge-authorized": Fact(authorized, handed, observe=observe_authorized, history=True),
+}
+ACTIONS = {
+    "review-round": Action(request_round, owned=False, flags=(("local", {"default": "", "metavar": "KEY"}),)),
+    "mark-ready": Action(mark_ready, apply=ready_journal),
+    "handoff": Action(handoff),
+}

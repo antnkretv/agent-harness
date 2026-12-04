@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .catalog import (
     STACK,
-    app_schema,
+    app_shape,
     shape_problems,
     branch_problems,
     enabled,
@@ -511,7 +511,7 @@ def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entrie
 def app_parser(field: str):
     def parse(raw) -> dict:
         value = {} if raw in ("", None) else object_parser(raw)
-        problems = shape_problems(value, app_schema(field), field)
+        problems = shape_problems(value, app_shape(field), field)
         if problems:
             raise ValueError(problems[0])
         return value

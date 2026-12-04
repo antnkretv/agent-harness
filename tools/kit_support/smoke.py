@@ -55,7 +55,7 @@ AGENT_ENV = {pair["var"] for pair in
              json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))["policies"]["authorship"]["agentEnv"]}
 ENV = {**{key: value for key, value in os.environ.items() if key not in AGENT_ENV and key != "HARNESS_AGENT_RUN"
           and not key.startswith("HARNESS_TASK_")},
-       **IDENTITY}
+       **IDENTITY, "PYTHONIOENCODING": "utf-8"}
 
 
 WINDOWS_REASON = "буквой диска"
@@ -373,11 +373,6 @@ class Smoke:
         self.expect(msg("smoke_self_review_plan"), [sys.executable, ".harness/tests/review-plan.py"])
         self.expect(msg("smoke_self_tracker_close"), [sys.executable, ".harness/tests/tracker-close.py"])
         self.expect(msg("smoke_self_text_forms"), [sys.executable, ".harness/tests/text-forms.py"])
-        self.expect(msg("smoke_self_forge_setup"), [sys.executable, ".harness/tests/forge-setup.py"])
-        self.expect(msg("smoke_self_pipeline_flows"), [sys.executable, ".harness/tests/pipeline-flows.py"])
-        self.expect(msg("smoke_self_methodology_shape"), [sys.executable, ".harness/tests/methodology-shape.py"])
-        self.expect(msg("smoke_self_audit_runner"), [sys.executable, ".harness/tests/audit-runner.py"])
-        self.expect(msg("smoke_self_manifest_shape"), [sys.executable, ".harness/tests/manifest-shape.py"])
         self.restore()
         self.change_gates()
         self.kit_weakening()

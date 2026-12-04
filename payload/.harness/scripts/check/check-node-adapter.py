@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -113,7 +112,6 @@ def check_app(app: dict, files: list[str]) -> list[str]:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("node_adapter_cli")).parse_args()
     apps = [app for app in get_records("apps", []) if app.get("stack") == "node"]
     files = tracked()
     problems, unread = [], []

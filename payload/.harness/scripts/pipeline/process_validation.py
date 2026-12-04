@@ -14,13 +14,13 @@ from kit_paths import visible_path
 from manifest import CATALOG, METHODOLOGY, event_readers, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
 import pipeline_engine as engine
+import facts_release
 import pipeline_facts
 from pipeline_state import Blocked
 import text_templates
 from agent_provider import KINDS
 from process_config import PHRASES, RUNNER_KINDS, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
 from text_templates import fill
-import shape
 
 ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate", "resume")
 REQUIRED_PHRASES = ("decided-missing", "decided-empty", "decided-cut", "decided-resolved", "input-missing",
@@ -519,10 +519,6 @@ def check_contract(problems: list[str]) -> None:
     if not isinstance(methodology, dict):
         problems.append(msg("pipeline_contract_document", METHODOLOGY, harness_file(METHODOLOGY)))
         return
-    found = shape.checked(methodology, "methodology")
-    if found:
-        problems += [f"{METHODOLOGY}: {line}" for line in found]
-        return
     check_references(methodology, problems)
     problems += [f"project/manifest.json: {line}" for line in manifest_problems()]
 
@@ -534,8 +530,6 @@ def check_references(methodology: dict, problems: list[str]) -> None:
             problems.append(msg("pipeline_runner_effort", name, runner["effort"], ", ".join(sorted(EFFORTS))))
     declared = methodology["processes"]
     referenced = [("runner", methodology["runner"]), ("auditRunner", methodology["auditRunner"])]
-    referenced += [(f"processes.{name}.{field}", process[field]) for name, process in declared.items()
-                   for field in ("runner", "auditRunner") if field in process]
     referenced += [(f"review.passes[{entry['id']}].runner", entry["runner"]) for entry in methodology["review"]["passes"]]
     for where, name in referenced:
         if name not in known:
@@ -552,7 +546,7 @@ def check_references(methodology: dict, problems: list[str]) -> None:
             for gate in step.get("gates", []):
                 if not rules.get(gate, {}).get("gate"):
                     problems.append(msg("pipeline_step_gate", stage, gate))
-            if any(fact.settle for fact in pipeline_facts.facts(step)) and step["executor"] == "human" and "method" not in step:
+            if "merged" in step.get("done", []) and step["executor"] == "human" and "method" not in step:
                 problems.append(platform_messages.msg("pipeline_step_method", stage + ".method", "-", "squash, merge, rebase"))
             if step.get("handoff", {}).get("actor") == step["executor"]:
                 problems.append(msg("pipeline_handoff_same_actor", msg("pipeline_where_handoff_step", step["id"]),
@@ -617,7 +611,7 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
             continue
         kind = pipeline_next.SESSIONS[place]
         root = [step for name in methodology["pipelines"][roots[pipeline]] for step in declared.get(name, {}).get("steps", [])]
-        supplied = {name for fact in pipeline_facts.hooked(root, "supply") for name in fact.supplied}
+        supplied = set(facts_release.RELEASE_VALUES) if pipeline_facts.produced(root, "release-pr") else set()
         keys = {stage["id"] for stage in stages}
         for stage in stages:
             for step in stage["definition"]["steps"]:
@@ -659,21 +653,22 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
 
 
 def check_actions(facts: dict, actions: dict, problems: list[str]) -> None:
-    for fact in facts.values():
+    for named, fact in facts.items():
         for field in ("then", "after"):
             name = getattr(fact, field)
             if name and not getattr(actions.get(name), "apply", None):
-                problems.append(msg("pipeline_fact_action", fact.name, field, name))
+                problems.append(msg("pipeline_fact_action", named, field, name))
         if fact.action and not getattr(actions.get(fact.action), "run", None):
-            problems.append(msg("pipeline_fact_action", fact.name, "action", fact.action))
+            problems.append(msg("pipeline_fact_action", named, "action", fact.action))
     owners: dict[str, str] = {}
-    for action in actions.values():
+    for named, action in actions.items():
         for flag, _ in action.flags:
-            if owners.setdefault(flag, action.name) != action.name or flag in ENGINE_FLAGS:
-                problems.append(msg("pipeline_action_flag", flag, action.name, owners[flag]))
+            if owners.setdefault(flag, named) != named or flag in ENGINE_FLAGS:
+                problems.append(msg("pipeline_action_flag", flag, named, owners[flag]))
 
 
 def check_variant(spec: dict, values: set[str], where: str, actions: dict, problems: list[str]) -> None:
+    problems += [msg("pipeline_variant_value", where, "text", name) for name in sorted(set(text_templates.names(spec.get("text", ""))) - values)]
     for path in spec["prompts"]:
         try:
             with open(os.path.join(ROOT, path), encoding="utf-8") as handle:

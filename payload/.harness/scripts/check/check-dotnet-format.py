@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 import os
 import subprocess
 import sys
@@ -12,7 +11,6 @@ from ci_common import ROOT, msg, run_strict  # noqa: E402
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("csharpier_cli")).parse_args()
     run_strict("dotnet", "tool", "restore", unread=msg("dotnet_format_restore"))
     if subprocess.run(["dotnet", "tool", "run", "csharpier", "check", "."], cwd=ROOT).returncode != 0:
         print(msg("dotnet_format_found"))

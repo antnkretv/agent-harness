@@ -19,12 +19,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8")
-    except (AttributeError, ValueError):
-        pass
-
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".harness" / "kit" / "scripts"
 TEXT = SCRIPTS / "text" / "text_templates.py"

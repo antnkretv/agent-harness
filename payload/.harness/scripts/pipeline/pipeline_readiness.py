@@ -14,16 +14,16 @@ import sys
 import time
 
 from ci_common import READY_STATUS, checks_state, ci_checked, forge, head_checks, msg, protected_status, threads_resolved
-from manifest import METHODOLOGY
+from manifest import METHODOLOGY, methodology
 from manifest_defaults import enabled
 import pipeline_engine as engine
+import facts_release
 import pipeline_facts
 from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest
 
 
-def foreign_runner(audits: dict, processes: dict, runners: dict | None = None) -> str:
-    return next((name for name, audit in audits.items() if name not in processes
-                 or audit.get('runner') != process_config.runner_of(processes[name], 'auditRunner', runners)), '')
+def foreign_runner(audits: dict, processes: dict, runner: str) -> str:
+    return next((name for name, audit in audits.items() if name not in processes or audit.get('runner') != runner), '')
 
 
 class Readiness:
@@ -51,7 +51,7 @@ class Readiness:
 
     def waived(self, change) -> bool:
         steps = [step for _, step in engine.pairs(self.pipeline.steps)]
-        return any(fact.waive(self, change) for fact in pipeline_facts.hooked(steps, 'waive'))
+        return pipeline_facts.produced(steps, 'release-pr') and facts_release.cut_unreviewed(self, change)
 
     def require_readers(self, ready: dict) -> None:
         engine.require_readers(ready, self.reviewed())
@@ -164,7 +164,7 @@ class Readiness:
             live_task = review_evidence.task_context(change.number) if live_task is None else live_task
             required = sorted({name for name in self.pipeline.args.required_check if not protected_status(name)})
             snapshot = {'head': change.head_sha, 'base': change.base_sha, 'policy': review_evidence.policy_hash(change.base_sha), 'task': hashlib.sha256(live_task.encode()).hexdigest()}
-            composition, processes, runners = base_definitions(change.base_sha, self.pipeline.args.pipeline)
+            composition, processes, runner = base_definitions(change.base_sha, self.pipeline.args.pipeline)
             audited_processes = engine.audit_processes(composition, processes)
             evidence = forge.review_run(change.number, proof.url, snapshot)
             if not any((job.get('name') == 'pipeline-readiness' and job.get('conclusion') == 'success' for job in evidence['jobs'])):
@@ -174,7 +174,7 @@ class Readiness:
             audited = report.get('snapshot', {})
             if report.get('v') != 1 or report.get('kind') != 'pipeline-audit' or report.get('pipeline') != self.pipeline.args.pipeline or (report.get('change') != change.number) or (report.get('run') != proof.url) or any((audited.get(key) != snapshot[key] for key in ('head', 'base', 'policy'))) or (audited.get('composition') != digest(composition)) or (audited.get('task') != digest([live_task, self.pipeline.args.pipeline, '', change.number, required])) or (report.get('taskContext') != digest(live_task)) or (report.get('requiredChecks') != required) or (proof.description != review_evidence.readiness_fingerprint(change, digest(live_task), policy=snapshot['policy'])) or (set(report.get('processes', {})) != set(audited_processes)):
                 return False
-            if foreign_runner(report['processes'], processes, runners):
+            if foreign_runner(report['processes'], processes, runner):
                 return False
             for name, audit in report['processes'].items():
                 invocation = audit.get('invocation', {})
@@ -231,7 +231,7 @@ class Readiness:
             audits = report.get('processes', {})
             if set(audits) != set(self.pipeline.audit_processes):
                 raise Blocked(msg('runtime_a_mandatory_process_audit_is_missing'))
-            foreign = foreign_runner(audits, self.pipeline.processes)
+            foreign = foreign_runner(audits, self.pipeline.processes, methodology('auditRunner'))
             if foreign:
                 raise Blocked(msg('runtime_process_audit_runner_differs_from_the_trusted_policy') + foreign)
             for name, audit in audits.items():

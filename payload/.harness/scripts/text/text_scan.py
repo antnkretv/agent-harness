@@ -1,5 +1,4 @@
 from __future__ import annotations
-import argparse
 import ast
 import os
 import posixpath
@@ -273,5 +272,4 @@ def check(files: dict[str, str], surfaces) -> int:
 
 
 def main(extra: tuple = ()) -> int:
-    argparse.ArgumentParser(description=msg("textreg_cli")).parse_args()
     return check({path: read(path) for path in tracked()}, (*SURFACES.values(), *extra))

@@ -54,10 +54,6 @@ def ci_kind() -> str:
     return os.environ.get("AGENT_PROVIDER") or next(iter(extensions("ci-agent")), "") or dev_kind()
 
 
-def runner_of(process: dict, field: str, declared: dict | None = None) -> str:
-    return process.get(field) or (methodology(field) if declared is None else declared[field])
-
-
 def effort(name: str) -> str:
     return runners().get(name, {}).get("effort", "")
 

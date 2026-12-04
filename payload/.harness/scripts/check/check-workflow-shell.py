@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 import os
 import re
 import sys
@@ -106,7 +105,6 @@ def problems(path: str) -> list[tuple[int, str]]:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("wfshell_cli")).parse_args()
     total = 0
     failed = 0
     for path in workflow_files():
