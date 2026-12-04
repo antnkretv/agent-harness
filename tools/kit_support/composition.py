@@ -109,8 +109,8 @@ def composition(kit: dict) -> list[str]:
     kept, flagged = set(loader().OWN_ARCHIVE), archive_commands()
     if kept != flagged:
         problems.append(msg("kit_loader_archive", ", ".join(sorted(kept)), ", ".join(sorted(flagged))))
-    rules = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
-    problems += [f"{METHODOLOGY}: {line}" for line in shape_problems(rules, METHODOLOGY_FORM)]
+    methodology = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
+    problems += [f"{METHODOLOGY}: {line}" for line in shape_problems(methodology, METHODOLOGY_FORM)]
     paths = catalog_paths(modules)
     for path, meta in kit["files"].items():
         for module in file_modules(meta) + meta.get("also", []):
@@ -126,7 +126,7 @@ def composition(kit: dict) -> list[str]:
             extensions = modules["modules"].get(owner(meta), {}).get("extensions", {})
             if not extensions or any(meta["at"] not in spec for spec in extensions.values()):
                 problems.append(msg("kit_at_unknown", path, meta["at"]))
-    for record in rules["rules"]:
+    for record in methodology["rules"]:
         meta = kit["files"].get(source_of(record.get("gate") or ""))
         if record["module"] not in paths:
             problems.append(msg("kit_rule_module_unknown", record["id"], record["module"]))
@@ -161,7 +161,7 @@ def composition(kit: dict) -> list[str]:
     problems += project_link_problems(kit)
     problems += notification_problems(kit, modules)
     problems += workflow_role_problems(modules)
-    problems += event_reader_problems(modules)
+    problems += event_reader_problems(modules, methodology)
     problems += adapter_problems(kit, modules)
     problems += wiring_problems(kit, files, paths)
     problems += reference_problems(kit, modules)
@@ -289,10 +289,9 @@ def workflow_role_problems(modules: dict) -> list[str]:
     return problems
 
 
-def event_reader_problems(modules: dict) -> list[str]:
+def event_reader_problems(modules: dict, methodology: dict) -> list[str]:
     """Читатели событий поставщика кода (поле events каталога) - модуль ревью методологии и модули входов kind agent:
     по ним forge-setup.py заводит вебхук событий, а agent-event.py запускает модули."""
-    methodology = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
     launched = {methodology["review"]["module"], *(entry["module"] for entry in methodology["entries"].values()
                                                    if entry["kind"] == "agent")}
     declared = {name for name, spec in modules["modules"].items() if spec.get("events") is True}

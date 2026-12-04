@@ -4,9 +4,9 @@ import json
 import os
 import sys
 from ci_common import forge, msg
-from text_templates import fill, variables
+from text_templates import variables
 from manifest import METHODOLOGY, harness_file
-from process_config import agent_prompts, agent_session, agent_text, agent_values, fallback, passes, phrase, phrases, process_entries, selected_runner, session
+from process_config import agent_prompts, agent_session, fallback, passes, process_entries, selected_runner, session
 from process_validation import check_tool_copies, check_contract, check_docs_free_of_markers, check_fact_copies, check_fallback, check_gitlab_root, check_installed_manifest, check_kinds, check_paths, check_prompts, check_review, check_workflow, diverged
 
 
@@ -41,25 +41,11 @@ def emit_provider(name: str) -> int:
     return 0
 
 
-def emit_prompt(name: str) -> int:
-    entry = next((item for item in agent_prompts() if item["id"] == name), None)
-    if entry is not None:
-        text = agent_text(entry, selected_runner(name))
-    elif name in phrases():
-        text = phrase(name)
-    else:
-        print(msg("pipeline_no_prompt_id", name), file=sys.stderr)
-        return 1
-    print(fill(text, {**given(), **(agent_values(entry) if entry is not None else {})}, os.environ).rstrip("\n"))
-    return 0
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("process_cli"))
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--emit-pass", metavar="ID", help=msg("process_cli_pass"))
     group.add_argument("--emit-fallback", action="store_true", help=msg("process_cli_fallback"))
-    group.add_argument("--emit-prompt", metavar="ID", help=msg("process_cli_prompt"))
     group.add_argument("--emit-agent", metavar="ID", help=msg("process_cli_agent"))
     served = [entry["id"] for entry in agent_prompts()] if os.path.exists(harness_file(METHODOLOGY)) else None
     group.add_argument("--emit-provider", choices=served, help=msg("process_cli_provider"))
@@ -67,7 +53,7 @@ def main() -> int:
     parser.add_argument("--provider", default="", metavar="KIND", help=msg("process_cli_pass_provider"))
     args = parser.parse_args()
 
-    emitting = args.emit_pass or args.emit_fallback or args.emit_prompt or args.emit_agent or args.emit_provider
+    emitting = args.emit_pass or args.emit_fallback or args.emit_agent or args.emit_provider
     if not os.path.exists(harness_file(METHODOLOGY)):
         print(msg("pipeline_no_manifest"),
               file=sys.stderr if emitting else sys.stdout)
@@ -87,8 +73,6 @@ def main() -> int:
             return 0
         if args.emit_fallback:
             return emit_fallback()
-        if args.emit_prompt:
-            return emit_prompt(args.emit_prompt)
         if args.emit_agent:
             return emit_agent(args.emit_agent)
         if args.emit_provider:

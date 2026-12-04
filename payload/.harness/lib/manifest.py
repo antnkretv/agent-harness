@@ -201,8 +201,12 @@ def skills() -> dict[str, dict]:
     return {name: entry for name, entry in methodology("entries").items() if entry["kind"] == "skill"}
 
 
+def catalog() -> dict:
+    return _data(CATALOG)
+
+
 def catalog_module(name: str) -> dict:
-    return (_data(CATALOG).get("modules") or {}).get(name) or {}
+    return (catalog().get("modules") or {}).get(name) or {}
 
 
 def event_readers() -> list[str]:

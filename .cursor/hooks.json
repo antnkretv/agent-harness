@@ -1,6 +1,12 @@
 {
   "version": 1,
   "hooks": {
+    "sessionStart": [
+      {
+        "command": "bash tools/hooks/human-files.sh start",
+        "timeout": 30
+      }
+    ],
     "stop": [
       {
         "command": "bash tools/hooks/human-files.sh cursor",
