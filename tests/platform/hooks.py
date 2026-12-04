@@ -392,9 +392,11 @@ def instruction(name: str) -> re.Pattern[str]:
     import text_templates
 
     path = ROOT / text_templates.PROMPTS / f"{name}.md"
-    if not path.is_file():
-        fail(f"prompt {name} is missing: {path}")
-    return shape(path.read_text(encoding="utf-8").rstrip("\n"), text_templates.Prompt.pattern)
+    if path.is_file():
+        return shape(path.read_text(encoding="utf-8").rstrip("\n"), text_templates.Prompt.pattern)
+    _, process, step, label = name.split("/")
+    steps = read_json(ROOT / ".harness" / "kit" / "methodology.json")["processes"][process]["steps"]
+    return shape(next(item for item in steps if item["id"] == step)["prompts"][label]["text"], text_templates.Prompt.pattern)
 
 
 def check_agent_branches() -> None:
