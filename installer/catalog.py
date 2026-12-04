@@ -244,6 +244,8 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
         holders = [(name, spec)] + [(f"{name}/{extension}", spec.get("extensions", {}).get(extension, {})) for extension in extensions]
         problems += [msg("param_module_requires", manifest_place(path), manifest_place(required))
                      for path, meta in holders for required in meta.get("requires", []) if required not in paths]
+    problems += [msg("param_agent_off", f"modules.agents.settings.{key}", setting(project, "agents", key))
+                 for key in ("developer", "reviewer") if f"agents/{setting(project, 'agents', key)}" not in paths]
     stacks = (modules_of(project).get(STACK) or {}).get("extensions") or {}
     problems += [msg("param_stack_unused", manifest_place(f"{STACK}/{stack}"), stack)
                  for stack in stacks if f"{STACK}/{stack}" not in paths]

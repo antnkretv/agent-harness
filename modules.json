@@ -155,6 +155,22 @@
           "title": "Попутные находки вне постановки"
         },
         "review": {"shape": "choice", "values": ["ci", "local"], "kind": "decision", "default": "local", "title": "Круги ревью сессии по умолчанию"},
+        "developer": {
+          "shape": "choice",
+          "values": ["claude-code", "codex", "cursor"],
+          "kind": "decision",
+          "default": "claude-code",
+          "title": "Агент разработки по умолчанию",
+          "question": "Агент разработки?"
+        },
+        "reviewer": {
+          "shape": "choice",
+          "values": ["claude-code", "codex", "cursor"],
+          "kind": "decision",
+          "default": "claude-code",
+          "title": "Агент локального ревью по умолчанию",
+          "question": "Агент локального ревью?"
+        },
         "pushback": {
           "shape": "choice",
           "values": ["full", "critical", "none"],

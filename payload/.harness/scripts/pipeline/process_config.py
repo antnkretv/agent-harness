@@ -46,12 +46,8 @@ def phrases(root: str = ROOT) -> dict[str, str]:
         return {}
 
 
-def dev_kind() -> str:
-    return next(iter(extensions("agents")), "")
-
-
 def ci_kind() -> str:
-    return os.environ.get("AGENT_PROVIDER") or next(iter(extensions("ci-agent")), "") or dev_kind()
+    return next(iter(extensions("ci-agent")), "") or setting("agents", "developer")
 
 
 def effort(name: str) -> str:

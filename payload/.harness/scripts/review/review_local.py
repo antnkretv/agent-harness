@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, methodology, msg
+from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, methodology, msg, setting
 from process_config import RUNNER_KINDS, phrases
 from authorship import sign
 from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, FETCH_TIMEOUT, fetch, git, install_kit, pushed, say, say_err, snapshot
@@ -450,7 +450,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
                 "snapshot": snapshot(head), "base_snapshot": snapshot(base),
                 "task_hash": original[2],
                 "reason": reason, "reason_key": args.reason, "label": values["label"], "mark": mark,
-                "timeout_minutes": minutes, "provider": args.provider,
+                "timeout_minutes": minutes, "provider": kind,
                 "passes": [{"id": entry["id"],
                             "prompt": os.path.join(work, f"{entry['id']}.prompt.md"),
                             "response": os.path.join(work, f"{entry['id']}.response.md"),
@@ -503,9 +503,7 @@ def pass_prompt(text: str, base: str, prompt_path: str, base_ref: str, reason: s
 def raise_passes(args, reason, entries, base, base_ref, work, head,
                  context, prompt_path, allowed, disallowed, jobs: list, missing: str, minutes: int,
                  data: str) -> str:
-    kind = args.provider
-    if kind not in RUNNER_KINDS:
-        raise RuntimeError(msg("local_provider_required", ", ".join(RUNNER_KINDS)))
+    kind = args.provider or setting("agents", "reviewer")
     for entry in entries:
         name = entry["id"]
         fields = emit_pass(base, name, str(args.pr), kind, data)
@@ -560,7 +558,7 @@ def main() -> int:
     parser.add_argument("--context", metavar="FILE", help=msg("local_cli_context"))
     parser.add_argument("--base", metavar="REF", help=msg("local_cli_base"))
     parser.add_argument("--work", metavar="DIR", help=msg("local_cli_work"))
-    parser.add_argument("--provider", default="", help=msg("local_cli_provider"))
+    parser.add_argument("--provider", default="", choices=("", *RUNNER_KINDS), help=msg("local_cli_provider"))
     parser.add_argument("--keep", action="store_true", help=msg("local_cli_keep"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help=msg("local_cli_dry_run"))
