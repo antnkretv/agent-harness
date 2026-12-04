@@ -193,7 +193,8 @@
           "workflows": {
             "check": ".github/workflows/check.yml",
             "review": ".github/workflows/code-review.yml",
-            "release": ".github/workflows/release.yml"
+            "release": ".github/workflows/release.yml",
+            "reviewInputs": ".github/workflows/review-inputs.yml"
           }
         },
         "gitlab": {

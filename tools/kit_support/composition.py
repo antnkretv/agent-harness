@@ -271,12 +271,20 @@ def adapter_problems(kit: dict, modules: dict) -> list[str]:
 
 
 def workflow_role_problems(modules: dict) -> list[str]:
-    """Роли workflow, которые называет шаг методологии, совпадают с ключами workflows каждого поставщика кода."""
+    """Каждый поставщик кода называет workflows всех ролей, которые называет шаг методологии. Роль сверх них - роль
+    адаптера поставщика: его файл читает ее вызовом workflow("<роль>")."""
     schema = json.loads((KIT / "payload" / ".harness/lib/schemas/methodology.json").read_text(encoding="utf-8"))
     roles = sorted(schema["$defs"]["step"]["properties"]["workflow"]["enum"])
-    return [msg("kit_workflow_roles", f"forge/{name}", ", ".join(sorted(spec.get("workflows", {}))), ", ".join(roles))
-            for name, spec in sorted(modules["modules"]["forge"]["extensions"].items())
-            if sorted(spec.get("workflows", {})) != roles]
+    problems = []
+    for name, spec in sorted(modules["modules"]["forge"]["extensions"].items()):
+        named = spec.get("workflows", {})
+        if not set(roles) <= set(named):
+            problems.append(msg("kit_workflow_roles", f"forge/{name}", ", ".join(sorted(named)), ", ".join(roles)))
+        adapter = KIT / "payload" / ".harness" / "lib" / (spec.get("adapter", "").split(".")[0] + ".py")
+        text = adapter.read_text(encoding="utf-8") if adapter.is_file() else ""
+        problems += [msg("kit_workflow_adapter_role", f"forge/{name}", role, adapter.name, role)
+                     for role in sorted(set(named) - set(roles)) if f'workflow("{role}")' not in text]
+    return problems
 
 
 def notification_problems(kit: dict, modules: dict) -> list[str]:

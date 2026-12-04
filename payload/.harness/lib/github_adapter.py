@@ -449,12 +449,12 @@ class GitHubForge(forge.Forge):
         repository = source.get("repository") or {}
         if (event.get("action") != "completed" or str((event.get("workflow_run") or {}).get("id")) != run
                 or str(source.get("id")) != run or not repository.get("id") or repository.get("full_name") != self.repo()
-                or source.get("path") != ".github/workflows/review-inputs.yml"
+                or source.get("path") != workflow("reviewInputs")
                 or source.get("event") not in ("pull_request_review", "pull_request_review_comment")
                 or source.get("status") != "completed" or source.get("conclusion") != "success"):
             raise forge.ForgeError(msg("event_input_run_untrusted"))
-        workflow = self._call("GET", "actions", "workflows", str(source.get("workflow_id") or ""))
-        if workflow.get("path") != ".github/workflows/review-inputs.yml":
+        declared = self._call("GET", "actions", "workflows", str(source.get("workflow_id") or ""))
+        if declared.get("path") != workflow("reviewInputs"):
             raise forge.ForgeError(msg("event_input_run_untrusted"))
         pulls = source.get("pull_requests") or []
         event_pulls = (event.get("workflow_run") or {}).get("pull_requests") or []
