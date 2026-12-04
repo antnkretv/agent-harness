@@ -11,6 +11,16 @@
             "timeout": 900
           }
         ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/tools/hooks/human-files.sh\" start",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "PostToolUse": [

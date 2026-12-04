@@ -11,7 +11,7 @@ import sys
 import tomllib
 from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, title_key, workflow, workflow_files
 from kit_paths import visible_path
-from manifest import CATALOG, METHODOLOGY, event_readers, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
+from manifest import METHODOLOGY, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
 import pipeline_engine as engine
 import facts_release
@@ -306,12 +306,10 @@ def check_fact_copies(problems: list[str]) -> None:
     compiled: dict[tuple[str, object], re.Pattern[str] | None] = {}
     marks = frozenset(mark.lower() for mark in platform_messages.msg("pipeline_step_marks").split(";"))
     try:
-        with open(harness_file(METHODOLOGY), encoding="utf-8") as handle:
-            methodology = json.load(handle)
+        methodology = manifest_methodology()
         facts = process_facts(methodology)
         project = manifest_project()
-        with open(harness_file(CATALOG), encoding="utf-8") as handle:
-            catalog = json.load(handle)
+        catalog = manifest_catalog()
     except (OSError, ValueError, KeyError) as error:
         problems.append(msg("pipeline_contract_document", ROOT, error))
         return
