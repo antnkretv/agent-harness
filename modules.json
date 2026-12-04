@@ -414,6 +414,7 @@
             "skillPrefix": "/",
             "journaled": true,
             "secretOptional": false,
+            "strayCredentials": [],
             "denies": [],
             "delegate": {
               "start": [
@@ -465,6 +466,9 @@
             "skillPrefix": "$",
             "journaled": true,
             "secretOptional": true,
+            "strayCredentials": [
+              "OPENAI_API_KEY"
+            ],
             "denies": [
               "Bash(gh pr merge:*)",
               "Bash(gh issue close:*)",
@@ -519,6 +523,7 @@
             "skillPrefix": "/",
             "journaled": false,
             "secretOptional": false,
+            "strayCredentials": [],
             "denies": [],
             "delegate": {
               "create": [

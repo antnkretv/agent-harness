@@ -1180,8 +1180,9 @@ prose
 
 ### `payload/.harness/scripts/agent/agent_provider.py`
 
-- `OPENAI_API_KEY` снимается со всех сессий: codex входит через `CODEX_HOME` или `CODEX_API_KEY`, а вход
-  ChatGPT раннера главнее `CODEX_API_KEY`, чтобы сессия молча не ушла в оплату по API.
+- Переменные `strayCredentials` спеки поставщика (у codex - `OPENAI_API_KEY`) снимаются со всех сессий:
+  codex входит через `CODEX_HOME` или `CODEX_API_KEY`, а вход ChatGPT раннера главнее `CODEX_API_KEY`, чтобы
+  сессия молча не ушла в оплату по API.
 - Окружение review собирается из белого списка, потому что прочие переменные CI несут секреты
   проекта и токены площадки, и сверх списка идет только вход исполнителя.
 - Хуки, права и MCP рабочего каталога cursor исполняет сам, а в review они приходят из разбираемой

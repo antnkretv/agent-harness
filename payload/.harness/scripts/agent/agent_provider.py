@@ -71,8 +71,6 @@ def authorized(provider: str) -> bool:
     return not names or any(os.environ.get(name) for name in names)
 
 
-FOREIGN = ("OPENAI_API_KEY",)
-
 REVIEW_ENV = (
     "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP", "TERM", "CI",
     "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy",
@@ -121,7 +119,8 @@ def environment(args: argparse.Namespace) -> dict[str, str]:
                    if (name.upper() if os.name == "nt" else name) in keep or name.startswith(REVIEW_ENV_PREFIXES)},
                 **SESSION_MARK, **launched(args)}
 
-    drop = set(FOREIGN) | {name for kind, names in CREDENTIALS.items() if kind != args.provider for name in names}
+    drop = {name for spec in KINDS.values() for name in spec["strayCredentials"]}
+    drop |= {name for kind, names in CREDENTIALS.items() if kind != args.provider for name in names}
     env = {**{name: value for name, value in os.environ.items() if name not in drop}, **SESSION_MARK, **launched(args)}
     try:
         return forge.git_env(env)

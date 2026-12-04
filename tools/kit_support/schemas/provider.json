@@ -1,8 +1,8 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["binary", "model", "efforts", "commonPrompt", "hook", "skillPrefix", "journaled", "secretOptional", "denies",
-               "delegate"],
+  "required": ["binary", "model", "efforts", "commonPrompt", "hook", "skillPrefix", "journaled", "secretOptional",
+               "strayCredentials", "denies", "delegate"],
   "properties": {
     "binary": {"type": "string", "minLength": 1},
     "model": {"type": "string", "minLength": 1},
@@ -12,6 +12,7 @@
     "skillPrefix": {"type": "string", "pattern": "[^\\sA-Za-z0-9]"},
     "journaled": {"type": "boolean"},
     "secretOptional": {"type": "boolean"},
+    "strayCredentials": {"type": "array", "items": {"type": "string", "pattern": "[A-Z][A-Z0-9_]*"}, "uniqueItems": true},
     "denies": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
     "delegate": {
       "type": "object",
