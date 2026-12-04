@@ -72,10 +72,8 @@ def runner_for(name: str, kind: str) -> dict:
     if kind not in RUNNER_KINDS:
         raise ValueError(msg("pipeline_runner_kind_unknown", name, repr(kind), ', '.join(RUNNER_KINDS)))
     spec = KINDS[kind]
-    found = {"kind": kind, "model": spec["model"], "effort": spec["efforts"].get(effort(name), ""), "tools": tools(name)}
-    if spec.get("commonPrompt"):
-        found["commonPrompt"] = spec["commonPrompt"]
-    return found
+    return {"kind": kind, "model": spec["model"], "effort": spec["efforts"].get(effort(name), ""), "tools": tools(name),
+            "commonPrompt": spec["commonPrompt"]}
 
 
 def selected_runner(name: str) -> dict:
@@ -140,12 +138,9 @@ def session(name: str, change: str = "", data: str = "", decided: str = "") -> d
     }
 
 
-def agent_text(entry: dict, runner: dict | None = None) -> str:
+def agent_text(entry: dict, runner: dict) -> str:
     parts = []
-    common = (runner or {}).get("commonPrompt", entry.get("commonPrompt"))
-    for path in (entry.get("prompt", ""), common):
-        if path is None:
-            continue
+    for path in (entry.get("prompt", ""), runner["commonPrompt"]):
         try:
             with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
                 parts.append(handle.read().strip())

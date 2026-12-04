@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 
 from ci_common import msg, processes
-from manifest import methodology, rules_by_id
+from manifest import methodology, rules_by_id, skills
 import pipeline_facts
 from pipeline_state import Blocked
 import text_templates
@@ -13,10 +13,6 @@ READERS = ("reviews", "threads", "checks")
 
 def entries() -> dict[str, dict]:
     return methodology("entries")
-
-
-def skills() -> dict[str, dict]:
-    return {name: entry for name, entry in entries().items() if entry["kind"] == "skill"}
 
 
 def default_entry() -> dict:

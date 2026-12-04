@@ -61,10 +61,14 @@ def session_file(root: Path, session: str) -> Path:
 
 
 def skill_call(prompt: str, root: Path) -> "re.Match | None":
+    lib = str(root / ".harness" / "kit" / "lib")
+    if lib not in sys.path:
+        sys.path.append(lib)
     try:
-        entries = json.loads((root / ".harness" / "kit" / "methodology.json").read_text(encoding="utf-8"))["entries"]
-        skills = [name for name, entry in entries.items() if entry["kind"] == "skill"]
-    except (OSError, ValueError, LookupError, TypeError, AttributeError):
+        import manifest
+
+        skills = list(manifest.skills())
+    except (ImportError, OSError, ValueError, LookupError, TypeError, AttributeError):
         return None
     names = "|".join(re.escape(str(name)) for name in skills)
     return re.match(rf"\s*[/$](?P<skill>{names})(?=\s|$)", prompt) if names else None

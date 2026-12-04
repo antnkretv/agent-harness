@@ -37,7 +37,8 @@ from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E
 from executables import bash, executable  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
-from manifest import get, get_list, get_record, get_records, harness_file, methodology, module_paths, policy, root, rules, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
+from forge import READY_STATUS  # noqa: E402,F401
+from manifest import get, get_list, get_record, get_records, harness_file, methodology, module_paths, policy, required, root, rules, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
 
 ROOT = root()
 UNCHECKED = 3
@@ -71,10 +72,11 @@ def processes() -> dict[str, dict]:
 def __getattr__(name: str):
     if name in ("forge", "tracker"):
         return importlib.import_module(name)
+    if name == "BASE_BRANCH":
+        return "origin/" + required("git.baseBranch")
     raise AttributeError(name)
 
 
-BASE_BRANCH = "origin/" + get("git.baseBranch", "develop")
 CUT_PREFIX, BACK_PREFIX = "release/", "back-merge/"
 
 
@@ -94,8 +96,6 @@ def head_checks(head: str) -> dict:
             found[check.name] = check
     return found
 
-
-READY_STATUS = "pipeline/ready"
 
 
 def protected_status(name: str) -> bool:
@@ -153,7 +153,7 @@ def threads_resolved(number: int) -> bool:
 
 
 def release_branches() -> tuple[str, str]:
-    return get("git.releaseBranch", "master"), BASE_BRANCH.removeprefix("origin/")
+    return required("git.releaseBranch"), required("git.baseBranch")
 
 
 def release_flow(branch: str) -> bool:
@@ -343,9 +343,9 @@ def block_lines(text: str) -> set[int]:
 
 
 def release_change(branch: str, base: str) -> bool:
-    main = get("git.releaseBranch", "")
+    main = required("git.releaseBranch")
     target = base.removeprefix("origin/")
-    return bool(main and branch and (branch == main or (target == main and branch.startswith(CUT_PREFIX))))
+    return bool(branch and (branch == main or (target == main and branch.startswith(CUT_PREFIX))))
 
 
 def change_body() -> str:
@@ -433,9 +433,8 @@ def base_ref(explicit: str | None) -> str | None:
     upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
     if upstream:
         return upstream
-    if git("rev-parse", "--verify", "--quiet", BASE_BRANCH):
-        return BASE_BRANCH
-    return None
+    base = "origin/" + required("git.baseBranch")
+    return base if git("rev-parse", "--verify", "--quiet", base) else None
 
 
 def changed_since(base: str) -> list[str]:

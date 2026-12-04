@@ -33,6 +33,7 @@ import subprocess  # noqa: E402
 import time  # noqa: E402
 
 from ci_common import (  # noqa: E402
+    READY_STATUS,
     UNCHECKED,
     place_trusted,
     log_tail,
@@ -142,7 +143,7 @@ def invalidate(change) -> None:
     current = forge.commit_results(target.head)
     login = forge.login()
     owned = {name: result for name, result in current.items() if result.author == login}
-    ready = owned.get("pipeline/ready")
+    ready = owned.get(READY_STATUS)
     passes = pipeline.passes()
     proofs = [(entry, proof) for entry in passes
               if (proof := owned.get(review_verdict.context(entry["id"]))) is not None
@@ -198,13 +199,13 @@ def invalidate_statuses(change, target, login) -> None:
             or observed.base_sha != target.base):
         raise RuntimeError(msg("event_input_snapshot_changed"))
     description = msg("event_review_inputs_changed")
-    forge.set_commit_state(target.head, "pipeline/ready", "pending", description, target.url)
+    forge.set_commit_state(target.head, READY_STATUS, "pending", description, target.url)
     for entry in pipeline.passes():
         if not review_verdict.status(target, entry["id"], "pending", description):
             raise RuntimeError(msg("event_invalidation_unobserved", entry["id"]))
-    observed = forge.commit_results(target.head).get("pipeline/ready")
+    observed = forge.commit_results(target.head).get(READY_STATUS)
     if not observed or observed.state != "pending" or observed.author != login or observed.url != target.url:
-        raise RuntimeError(msg("event_invalidation_unobserved", "pipeline/ready"))
+        raise RuntimeError(msg("event_invalidation_unobserved", READY_STATUS))
     label = forge.review_label()
     if label in change.labels:
         forge.remove_label(change.number, label)
@@ -478,7 +479,7 @@ def command_session(args: argparse.Namespace) -> int:
                pipeline_engine.entries()[AGENT]["pipeline"],
                "--task", prompt_file, "--workdir", args.workdir, "--reviewer", args.reviewer,
                "--required-check", check_context(),
-               "--required-check", "pipeline/ready", "--ignore-check", agent_context()]
+               "--required-check", READY_STATUS, "--ignore-check", agent_context()]
     if event.target == "change":
         command += ["--change", str(event.number)]
     else:

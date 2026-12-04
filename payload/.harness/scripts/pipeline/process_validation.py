@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from ci_common import HARNESS_BLOCK, LOCK, ROOT, forge, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, title_key, workflow, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, title_key, workflow, workflow_files
 from kit_paths import visible_path
 from manifest import CATALOG, METHODOLOGY, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
@@ -64,7 +64,8 @@ OPEN_TOOLS = re.compile(r"Bash\(|mcp__")
 
 KEEP_ON_COMMIT = re.compile(r"^[ \t]+on_new_commit:[ \t]*none\b", re.M)
 
-EFFORTS = {level for spec in KINDS.values() for level in spec["efforts"]}
+PROVIDER_FIELDS = ("binary", "model", "efforts", "commonPrompt")
+EFFORTS = {level for spec in KINDS.values() for level in spec.get("efforts", {})}
 
 FIELD_REFERENCE = re.compile(r"\b(?:processes|pipelines|policies|review|tokens|runners|rules)(?:\.[A-Za-z0-9_*~-]+|\[[A-Za-z0-9_*~-]*\])+")
 
@@ -238,24 +239,25 @@ def check_gitlab_root(problems: list[str]) -> None:
         return
     import gitlab_workflow
     events = "review" in paths or "issue-agent" in paths
-    flow = bool(gitlab_workflow.rules(gitlab_workflow.read(ROOT, gitlab_workflow.KIT_FILE) or ""))
+    kit_file = workflow("check")
+    flow = bool(gitlab_workflow.rules(gitlab_workflow.read(ROOT, kit_file) or ""))
     block = HARNESS_BLOCK.search(text)
     kit_keys = {key.strip() for key in ROOT_KEY.findall(block.group(0))} if block else set()
     for key in ROOT_KEY.findall(HARNESS_BLOCK.sub("", text)):
         if events:
             problems.append(msg("pipeline_gitlab_own_key", key))
         elif flow and key.strip() == "workflow":
-            problems.append(msg("pipeline_gitlab_own_workflow", gitlab_workflow.KIT_FILE))
+            problems.append(msg("pipeline_gitlab_own_workflow", kit_file))
         elif key.strip() in kit_keys:
             problems.append(msg("pipeline_gitlab_kit_key", key))
     for item in include_items(text[block.end():] if block else "") if events else []:
         if not GITLAB_OWN_RULE.search(item):
             problems.append(msg("pipeline_gitlab_own_include", item.splitlines()[0].strip()))
-    lost = gitlab_workflow.missing_stages(ROOT)
+    lost = gitlab_workflow.missing_stages(ROOT, kit_file)
     if lost:
         problems.append(msg("pipeline_gitlab_stages", lost[0], ", ".join(lost[1])))
-    for path, kit in gitlab_workflow.missing(ROOT):
-        problems.append(msg("pipeline_gitlab_workflow", path, gitlab_workflow.KIT_FILE, "; ".join(" ".join(rule.split()) for rule in kit)))
+    for path, kit in gitlab_workflow.missing(ROOT, kit_file):
+        problems.append(msg("pipeline_gitlab_workflow", path, kit_file, "; ".join(" ".join(rule.split()) for rule in kit)))
 
 
 def include_items(text: str) -> list[str]:
@@ -523,7 +525,7 @@ def check_contract(problems: list[str]) -> None:
 def check_references(methodology: dict, problems: list[str]) -> None:
     known = methodology["runners"]
     for name, runner in known.items():
-        if runner["effort"] not in EFFORTS:
+        if "effort" in runner and runner["effort"] not in EFFORTS:
             problems.append(msg("pipeline_runner_effort", name, runner["effort"], ", ".join(sorted(EFFORTS))))
     declared = methodology["processes"]
     referenced = [("runner", methodology["runner"]), ("auditRunner", methodology["auditRunner"])]
@@ -533,6 +535,11 @@ def check_references(methodology: dict, problems: list[str]) -> None:
     for where, name in referenced:
         if name not in known:
             problems.append(msg("pipeline_contract_runner", where, "runner", name))
+        elif "effort" not in known[name]:
+            problems.append(msg("pipeline_runner_no_effort", where, name))
+    if methodology["review"]["fallback"]["runner"] not in known:
+        problems.append(msg("pipeline_contract_runner", "review.fallback.runner", "runner",
+                            methodology["review"]["fallback"]["runner"]))
     rules = {rule["id"]: rule for rule in methodology["rules"]}
     for name, process in declared.items():
         for step in process["steps"]:
@@ -893,9 +900,9 @@ def check_github_boundary(relative: str, text: str, jobs: dict[str, str], proble
 def check_pipeline_runtime(relative: str, jobs: dict[str, str], problems: list[str]) -> None:
     commands = [call for body in jobs.values() for call in PIPELINE_CALL.findall(body)]
     audit = any(command == "audit" for command, _ in commands)
-    ready = any(command == "check-ready" and re.search(r"--publish-context[= \t]+pipeline/ready\b", args)
+    ready = any(command == "check-ready" and re.search(r"--publish-context[= \t]+" + re.escape(READY_STATUS) + r"\b", args)
                 for command, args in commands)
-    for command, present in (("audit", audit), ("check-ready --publish-context pipeline/ready", ready)):
+    for command, present in (("audit", audit), ("check-ready --publish-context " + READY_STATUS, ready)):
         if not present:
             problems.append(msg("pipeline_boundary_runtime", relative, command))
 
@@ -1023,12 +1030,13 @@ def diverged(problems: list[str]) -> int:
 
 def check_prompts(problems: list[str]) -> None:
     for kind, spec in KINDS.items():
-        if spec.get("commonPrompt"):
+        missing = [field for field in PROVIDER_FIELDS if field not in spec]
+        if missing:
+            problems.append(msg("pipeline_provider_unset", kind, kind, ", ".join(missing)))
+        else:
             check_target(spec["commonPrompt"], msg("pipeline_where_agent_prompt", kind), problems)
     for item in agent_prompts():
         check_target(item["prompt"], msg("pipeline_where_agent_prompt", item["id"]), problems)
-        if "commonPrompt" in item:
-            check_target(item["commonPrompt"], msg("pipeline_where_agent_prompt", item["id"]), problems)
         for key in ("allow", "deny"):
             if not tools(item["id"])[key]:
                 problems.append(msg("pipeline_agent_tools_unset", item["id"], key))

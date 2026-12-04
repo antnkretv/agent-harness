@@ -14,7 +14,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from commit_text import TYPES as COMMIT_TYPES  # noqa: E402
-from manifest import adapter, get  # noqa: E402
+from manifest import adapter, required  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
@@ -38,7 +38,7 @@ CYRILLIC = dict(zip(map(chr, (*range(0x430, 0x450), 0x451)),
 
 
 def gitflow() -> bool:
-    return get("git.branchConvention", "conventional") == "gitflow"
+    return required("git.branchConvention") == "gitflow"
 
 
 def branch_kinds() -> tuple[str, ...]:
@@ -48,7 +48,7 @@ def branch_kinds() -> tuple[str, ...]:
 def branch_kind(commit_type: str, base: str = "") -> str:
     if not gitflow():
         return commit_type
-    if commit_type == "fix" and base.removeprefix("origin/") == get("git.releaseBranch", ""):
+    if commit_type == "fix" and base.removeprefix("origin/") == required("git.releaseBranch"):
         return "hotfix"
     return FLOWS.get(commit_type, "chore")
 
@@ -290,7 +290,7 @@ def close_merged(adapter: Tracker, sha: str, before: str = "") -> int:
 def close_commit(adapter: Tracker, sha: str, problems: list[str]) -> int:
     import forge
 
-    base = get("git.baseBranch", "develop")
+    base = required("git.baseBranch")
     message = git("log", "-1", "--format=%B", sha)
     if message.returncode:
         print(message.stderr.strip(), file=sys.stderr)

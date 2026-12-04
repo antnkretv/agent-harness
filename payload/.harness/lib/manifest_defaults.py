@@ -174,7 +174,8 @@ def defaulted(project: dict, catalog: dict) -> list[str]:
 
 
 ENV_NAME = "[A-Z][A-Z0-9_]*"
-SHAPES = {"text": {"type": "string"}, "number": {"type": "number"}, "flag": {"type": "boolean"}}
+SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
+CHOICE_SHAPES = ("choice", "choices")
 
 
 def from_setting(spec: dict) -> dict:
@@ -189,7 +190,7 @@ def from_setting(spec: dict) -> dict:
         literal = {"type": "array", "items": {"type": "string"}}
         if spec.get("required") and "default" not in spec:
             literal["minItems"] = 1
-    elif shape in ("choice", "choices"):
+    elif shape in CHOICE_SHAPES:
         literal = {"enum": list(spec.get("values", []))}
         literal = literal if shape == "choice" else {"type": "array", "items": literal, "uniqueItems": True}
     elif shape == "records":
@@ -202,8 +203,10 @@ def from_setting(spec: dict) -> dict:
                    "properties": {name: from_setting(inner) for name, inner in spec["properties"].items()}}
     elif shape == "object":
         literal = {"type": "object"}
+    elif shape == "flag":
+        literal = {"type": "boolean"}
     else:
-        literal = SHAPES.get(shape, {})
+        literal = {}
     sources = spec.get("sources", ["literal"])
     options = [literal] if "literal" in sources else []
     if "secret" in sources:

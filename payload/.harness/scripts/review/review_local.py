@@ -24,8 +24,8 @@ import tempfile
 import time
 from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, methodology, msg
 from process_config import RUNNER_KINDS, dev_kind, phrases
-from authorship import session_agent, sign, signed
-from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, admin_of, DELEGATION, FETCH_TIMEOUT, base_runner, current_base, delegate, fetch, git, install_kit, pushed, say, say_err, snapshot
+from authorship import session_agent, sign
+from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, FETCH_TIMEOUT, fetch, git, install_kit, pushed, say, say_err, snapshot
 
 GATE = "check-pipeline.py"
 
@@ -76,7 +76,9 @@ def local_config(reader, base: str) -> dict:
         say_err(msg("local_block_from_pr"))
         read = methodology
     markers = read("tokens.passMarkers")
-    return {**read("review.fallback"), "label": read("review.labels.local"), "mark": read("tokens.localRound"),
+    fallback = read("review.fallback")
+    return {**fallback, "tools": read(f"runners.{fallback['runner']}.tools"), "label": read("review.labels.local"),
+            "mark": read("tokens.localRound"),
             "passes": [{**entry, "marker": markers[entry["id"]]} for entry in read("review.passes")]}
 
 
@@ -330,7 +332,7 @@ def collect_native(args: argparse.Namespace) -> int:
 
 
 def foreign_work(args: argparse.Namespace) -> str:
-    if not args.work or Path(ROOT).resolve() == admin_of(args.work).resolve():
+    if not args.work:
         return ""
     from task_workspace import Workspace
 
@@ -347,10 +349,6 @@ def run(args: argparse.Namespace) -> int:
     if git("status", "--porcelain"):
         say_err(msg("runtime_a_committed_clean_source_snapshot_is_required"))
         return 1
-    if args.collect and Path(args.work, DELEGATION).exists():
-        saved = json.loads(Path(args.work, DELEGATION).read_text())
-        base_sha = saved["source"]["base_sha"]
-        return delegated(args, args.work, delegate(args, args.work, base_sha, base_runner(base_sha), saved["base_ref"]))
     change = forge.change(int(args.pr))
     if not args.collect:
         base_ref = args.base or getattr(change, "base_sha", "") or BASE_BRANCH
@@ -360,7 +358,6 @@ def run(args: argparse.Namespace) -> int:
             say_err(msg("local_base_stale", FETCH_TIMEOUT, base_ref))
             return 1
         base_sha = git("rev-parse", base_ref)
-        runner = base_runner(base_sha)
         if args.work:
             work = os.path.abspath(args.work)
         else:
@@ -377,10 +374,6 @@ def run(args: argparse.Namespace) -> int:
             work = tempfile.mkdtemp(prefix=git("rev-parse", "--short=12", "HEAD") + "-", dir=sessions)
         os.makedirs(work, exist_ok=True)
         say(msg("local_workdir", work))
-        if (not current_base(base_sha)
-                and git("hash-object", os.path.join(ROOT, RUNNER)) != git("rev-parse", f"{base_sha}:{runner}")):
-            proof_ref = BASE_BRANCH if re.fullmatch(r"[a-f0-9]{40}", base_ref) else base_ref
-            return delegated(args, work, delegate(args, work, base_sha, runner, proof_ref))
     if change is None or change.head_sha != git("rev-parse", "HEAD") or not getattr(change, "base_sha", ""):
         say_err(msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"))
         return 1
@@ -487,24 +480,6 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
     if args.publish:
         publish(int(args.pr), results, values["label"])
     return failed
-
-
-def delegated(args: argparse.Namespace, work: str, code: int) -> int:
-    if not args.publish or args.dry_run:
-        return code
-    saved = Path(work, "round.json")
-    plan = json.loads(saved.read_text(encoding="utf-8")) if saved.is_file() else {}
-    names = [entry["id"] for entry in plan.get("passes", [])] or args.passes or [
-        entry["id"] for entry in review_policy.passes()]
-    results = [{"id": name, "path": str(Path(work, name + ".md"))} for name in names]
-    for result in results:
-        path = Path(result["path"])
-        result["state"] = path.is_file() and signed(path.read_text(encoding="utf-8"))
-    publish(int(args.pr), results, methodology("review.labels.local"))
-    if not code and not args.keep and all(result["state"] for result in results):
-        tree = os.path.join(work, "head")
-        drop_tree(tree, os.path.join(tree, BASE_CONFIG))
-    return code
 
 
 def publish(number: int, results: list[dict], label: str) -> None:
