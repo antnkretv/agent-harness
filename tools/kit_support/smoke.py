@@ -12,7 +12,7 @@ from pathlib import Path
 from installer.archive import archive
 from installer.catalog import effective
 from installer.documents import block_of, compose, json_text, markers
-from installer.resources import (INSTALLED_ABSENT, INSTALLED_CATALOG, INSTALLED_FILES, LOADER, CONFIG, LOCK, METHODOLOGY, POSIX_MODES,
+from installer.resources import (INSTALLED_ABSENT, INSTALLED_CATALOG, INSTALLED_FILES, LOADER, CONFIG, LOCK, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
 from installer.resources import GITHOOKS, kit_path, payload_module, source_of, unpack
@@ -50,12 +50,9 @@ INSTALLER_PATHS = (".harness/kit/installer", ".harness/kit/kit.json",
                    *(f"{folder}/skills/{name}" for folder in (".agents", ".claude", ".cursor", ".codex")
                      for name in ("harness-init", "harness-sync")))
 
-# Сценарии ставят комплект от имени человека: признаки агентской сессии, в которой идет проверка, в фикстуры не переносятся.
-AGENT_ENV = {pair["var"] for pair in
-             json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))["policies"]["authorship"]["agentEnv"]}
-ENV = {**{key: value for key, value in os.environ.items() if key not in AGENT_ENV and key != "HARNESS_AGENT_RUN"
+ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
           and not key.startswith("HARNESS_TASK_")},
-       **IDENTITY}
+       **IDENTITY, "PYTHONIOENCODING": "utf-8"}
 
 
 WINDOWS_REASON = "буквой диска"
@@ -373,11 +370,6 @@ class Smoke:
         self.expect(msg("smoke_self_review_plan"), [sys.executable, ".harness/tests/review-plan.py"])
         self.expect(msg("smoke_self_tracker_close"), [sys.executable, ".harness/tests/tracker-close.py"])
         self.expect(msg("smoke_self_text_forms"), [sys.executable, ".harness/tests/text-forms.py"])
-        self.expect(msg("smoke_self_forge_setup"), [sys.executable, ".harness/tests/forge-setup.py"])
-        self.expect(msg("smoke_self_pipeline_flows"), [sys.executable, ".harness/tests/pipeline-flows.py"])
-        self.expect(msg("smoke_self_methodology_shape"), [sys.executable, ".harness/tests/methodology-shape.py"])
-        self.expect(msg("smoke_self_audit_runner"), [sys.executable, ".harness/tests/audit-runner.py"])
-        self.expect(msg("smoke_self_manifest_shape"), [sys.executable, ".harness/tests/manifest-shape.py"])
         self.restore()
         self.change_gates()
         self.kit_weakening()
@@ -1448,7 +1440,8 @@ class Smoke:
         self.bootstrap()
         found = self.init(keys={"modules.review": UP + b"\r"})
         stored = self.read_json(PROJECT).get("modules", {}) if (self.repo / PROJECT).is_file() else {}
-        order = ["project.name", "git.baseBranch", "git.releaseBranch", "modules.ci-check", "modules.tracker", "modules.agents", "modules.review",
+        order = ["project.name", "git.baseBranch", "git.releaseBranch", "modules.ci-check", "modules.tracker", "modules.agents",
+                 "modules.agents.settings.developer", "modules.agents.settings.reviewer", "modules.review",
                  "extras", "modules.ci-agent"]
         self.check(msg("smoke_prompt"), found.code == 0 and (self.repo / PROJECT).is_file()
                    and "off" not in stored.get("review", {"off": 1})

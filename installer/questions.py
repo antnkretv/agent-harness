@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .catalog import WINDOWS_PATH, setting_schema, shape_problems
+from .catalog import WINDOWS_PATH, shape_problems
 from .resources import NONE, OFF, ON, Refusal, msg
 
 
@@ -237,7 +237,7 @@ def setting_parser(holder: str, key: str, meta: dict):
                 value = text
         if value == "" and meta["shape"] == "text" and not meta.get("required"):
             return value
-        problems = shape_problems(value, setting_schema(meta), f"{holder}.{key}")
+        problems = shape_problems(value, meta, f"{holder}.{key}")
         if problems:
             raise ValueError(problems[0])
         return value

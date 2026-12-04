@@ -19,13 +19,14 @@ from installer.catalog import (
     path_pattern,
     EXPLICIT_PLACES,
     setting_condition,
+    shape_problems,
     wanted,
 )
 from installer.documents import block_of, entry_markers, markers
 from installer.links import installed_links, installed_test
 from installer.cli import archive_commands
 from installer.render import fragment_folder
-from installer.verify import purpose_key, twice
+from installer.verify import purpose_key
 from installer.resources import (
     TEMPLATES as INSTALLER_MESSAGES,
     DOCS_TOKEN,
@@ -42,6 +43,7 @@ from installer.resources import (
     place_of,
 )
 
+from .methodology_form import METHODOLOGY as METHODOLOGY_FORM
 from .catalog_checks import catalog_paths, catalog_problems, setting_holders, unknown_fields
 from .context import KIT, KIT_DOCUMENTS, REFERENCE, SHIPPED, catalog, msg
 from .source import tree_files
@@ -108,7 +110,7 @@ def composition(kit: dict) -> list[str]:
     if kept != flagged:
         problems.append(msg("kit_loader_archive", ", ".join(sorted(kept)), ", ".join(sorted(flagged))))
     rules = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
-    problems += [msg("kit_rule_twice", METHODOLOGY, name) for name in twice(rules["rules"])]
+    problems += [f"{METHODOLOGY}: {line}" for line in shape_problems(rules, METHODOLOGY_FORM)]
     paths = catalog_paths(modules)
     for path, meta in kit["files"].items():
         for module in file_modules(meta) + meta.get("also", []):
@@ -274,8 +276,7 @@ def adapter_problems(kit: dict, modules: dict) -> list[str]:
 def workflow_role_problems(modules: dict) -> list[str]:
     """Каждый поставщик кода называет workflows всех ролей, которые называет шаг методологии. Роль сверх них - роль
     адаптера поставщика: его файл читает ее вызовом workflow("<роль>")."""
-    schema = json.loads((KIT / "payload" / ".harness/lib/schemas/methodology.json").read_text(encoding="utf-8"))
-    roles = sorted(schema["$defs"]["step"]["properties"]["workflow"]["enum"])
+    roles = sorted(METHODOLOGY_FORM["properties"]["processes"]["each"]["properties"]["steps"]["properties"]["workflow"]["values"])
     problems = []
     for name, spec in sorted(modules["modules"]["forge"]["extensions"].items()):
         named = spec.get("workflows", {})

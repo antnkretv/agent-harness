@@ -1,49 +1,23 @@
 {
   "rules": [
-    {
-      "id": "secret-scan",
-      "module": "secrets/gitleaks",
-      "doc": "{{harness.docs}}/gates.md#гейт-проекта",
-      "gate": ".gitleaks.toml"
-    },
+    {"id": "secret-scan", "module": "secrets/gitleaks", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".gitleaks.toml"},
     {
       "id": "diagnostic-integrity",
       "module": "core",
       "doc": "{{harness.docs}}/gates.md#целостность-диагностики",
       "gate": ".harness/kit/scripts/check/check-diagnostic-integrity.py"
     },
-    {
-      "id": "commit-format",
-      "module": "core",
-      "doc": ".harness/kit/CONTRIBUTING.md",
-      "gate": ".harness/kit/scripts/check/check-commits.py",
-      "base": true
-    },
-    {
-      "id": "findings-in-pr",
-      "module": "forge",
-      "doc": ".harness/kit/CONTRIBUTING.md",
-      "gate": ".harness/kit/hooks/forge-text-lint.py"
-    },
-    {
-      "id": "agent-signature",
-      "module": "forge",
-      "doc": ".agents/rules/text.md",
-      "gate": ".harness/kit/hooks/forge-text-lint.py"
-    },
+    {"id": "commit-format", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
+    {"id": "findings-in-pr", "module": "forge", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
+    {"id": "agent-signature", "module": "forge", "doc": ".agents/rules/text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {
       "id": "prose",
       "module": "prose/vale",
       "doc": ".agents/rules/text.md",
       "gate": ".harness/kit/scripts/check/vale-lint.py",
       "inputs": [
-        ".vale.ini",
-        ".vale/",
-        ".harness/kit/scripts/text/code_text.py",
-        ".harness/kit/scripts/text/text_primitives.py",
-        ".harness/kit/scripts/ci_common.py",
-        ".harness/kit/lib/manifest.py",
-        ".harness/project/manifest.json"
+        ".vale.ini", ".vale/", ".harness/kit/scripts/text/code_text.py", ".harness/kit/scripts/text/text_primitives.py", ".harness/kit/scripts/ci_common.py",
+        ".harness/kit/lib/manifest.py", ".harness/project/manifest.json"
       ]
     },
     {
@@ -82,24 +56,9 @@
       "doc": ".agents/rules/specs.md#трассируемость-fr-nnn",
       "gate": ".harness/kit/scripts/check/check-requirements-registry.py"
     },
-    {
-      "id": "docs-structure",
-      "module": "check-text/docs",
-      "doc": ".agents/rules/documentation.md",
-      "gate": ".harness/kit/scripts/check/check-docs.py"
-    },
-    {
-      "id": "agent-files",
-      "module": "core",
-      "doc": ".agents/rules/documentation.md#карта-ролей",
-      "gate": ".harness/kit/scripts/check/check-agent-files.py"
-    },
-    {
-      "id": "doc-symbols",
-      "module": "check-text/docs",
-      "doc": ".agents/rules/documentation.md",
-      "gate": ".harness/kit/scripts/check/check-doc-symbols.py"
-    },
+    {"id": "docs-structure", "module": "check-text/docs", "doc": ".agents/rules/documentation.md", "gate": ".harness/kit/scripts/check/check-docs.py"},
+    {"id": "agent-files", "module": "core", "doc": ".agents/rules/documentation.md#карта-ролей", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
+    {"id": "doc-symbols", "module": "check-text/docs", "doc": ".agents/rules/documentation.md", "gate": ".harness/kit/scripts/check/check-doc-symbols.py"},
     {
       "id": "test-usefulness",
       "module": "test-usefulness",
@@ -112,104 +71,32 @@
       "doc": "{{harness.docs}}/gates.md#гейт-скриптов",
       "gate": ".harness/kit/scripts/check/check-shell.sh"
     },
-    {
-      "id": "area-profiles",
-      "module": "core",
-      "doc": ".harness/kit/CONTRIBUTING.md",
-      "gate": ".harness/kit/scripts/check/check-area-profiles.py"
-    },
-    {
-      "id": "sdd",
-      "module": "sdd/speckit",
-      "doc": ".agents/rules/specs.md"
-    },
-    {
-      "id": "sdd-market",
-      "module": "sdd/speckit",
-      "doc": ".agents/skills/speckit-market/SKILL.md"
-    },
-    {
-      "id": "sdd-clarify",
-      "module": "sdd/speckit",
-      "doc": ".agents/skills/speckit-clarify/SKILL.md"
-    },
-    {
-      "id": "issue-pipeline",
-      "module": "core",
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md"
-    },
-    {
-      "id": "simplify",
-      "module": "core",
-      "doc": ".agents/skills/ah-code-simplifier/SKILL.md"
-    },
-    {
-      "id": "pre-draft-audit",
-      "module": "core",
-      "doc": ".harness/kit/prompts/steps/verification/pre-draft-audit.md"
-    },
+    {"id": "area-profiles", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-area-profiles.py"},
+    {"id": "sdd", "module": "sdd/speckit", "doc": ".agents/rules/specs.md"},
+    {"id": "sdd-market", "module": "sdd/speckit", "doc": ".agents/skills/speckit-market/SKILL.md"},
+    {"id": "sdd-clarify", "module": "sdd/speckit", "doc": ".agents/skills/speckit-clarify/SKILL.md"},
+    {"id": "issue-pipeline", "module": "core", "doc": ".agents/skills/ah-issue-dev/SKILL.md"},
+    {"id": "simplify", "module": "core", "doc": ".agents/skills/ah-code-simplifier/SKILL.md"},
+    {"id": "pre-draft-audit", "module": "core", "doc": ".harness/kit/prompts/steps/verification/pre-draft-audit.md"},
     {
       "id": "pipeline",
       "module": "core",
       "doc": ".harness/kit/README.md",
       "gate": ".harness/kit/scripts/check/check-pipeline.py",
       "copies": [
-        ".agents/skills/ah-issue-dev/SKILL.md",
-        ".agents/skills/ah-review/SKILL.md",
-        ".agents/skills/ah-code-simplifier/SKILL.md",
-        ".agents/skills/README.md",
-        "AGENTS.md",
-        "CLAUDE.md",
-        "CONTRIBUTING.md",
-        "REVIEW.md",
-        ".harness/kit/AGENTS.md",
-        ".harness/kit/CLAUDE.md",
-        ".harness/kit/CONTRIBUTING.md",
-        ".harness/kit/REVIEW.md",
-        "docs/platform/delivery/*.md",
-        "docs/platform/operations/*.md",
-        ".harness/kit/README.md",
-        ".harness/kit/prompts/*/*.md",
-        ".harness/kit/prompts/steps/*/*.md",
-        ".harness/kit/templates/change/request.md",
-        ".github/pull_request_template.md",
-        ".gitlab/merge_request_templates/*.md",
-        ".codex/agents/*.toml",
-        ".harness/kit/scripts/messages.env",
-        ".harness/kit/scripts/*.py",
-        ".harness/kit/scripts/*/*.py",
-        ".harness/kit/lib/*.py",
-        "README.md"
+        ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md", ".agents/skills/README.md",
+        "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/CONTRIBUTING.md",
+        ".harness/kit/REVIEW.md", "docs/platform/delivery/*.md", "docs/platform/operations/*.md", ".harness/kit/README.md", ".harness/kit/prompts/*/*.md",
+        ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md", ".github/pull_request_template.md",
+        ".gitlab/merge_request_templates/*.md", ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*.py",
+        ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
       ]
     },
-    {
-      "id": "project-gate",
-      "module": "core",
-      "doc": "{{harness.docs}}/gates.md#гейт-проекта",
-      "gate": ".harness/kit/scripts/check/check-all.py",
-      "base": true
-    },
-    {
-      "id": "code-review",
-      "module": "review",
-      "doc": ".agents/skills/ah-review/SKILL.md"
-    },
-    {
-      "id": "release-session",
-      "module": "release/tag-flow",
-      "doc": ".agents/skills/ah-release/SKILL.md"
-    },
-    {
-      "id": "architecture-review",
-      "module": "core",
-      "doc": ".agents/skills/ah-architecture-review/SKILL.md"
-    },
-    {
-      "id": "workflow-shell",
-      "module": "forge",
-      "doc": "{{harness.docs}}/gates.md#имена-шагов",
-      "gate": ".harness/kit/scripts/check/check-workflow-shell.py"
-    },
+    {"id": "project-gate", "module": "core", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".harness/kit/scripts/check/check-all.py", "base": true},
+    {"id": "code-review", "module": "review", "doc": ".agents/skills/ah-review/SKILL.md"},
+    {"id": "release-session", "module": "release/tag-flow", "doc": ".agents/skills/ah-release/SKILL.md"},
+    {"id": "architecture-review", "module": "core", "doc": ".agents/skills/ah-architecture-review/SKILL.md"},
+    {"id": "workflow-shell", "module": "forge", "doc": "{{harness.docs}}/gates.md#имена-шагов", "gate": ".harness/kit/scripts/check/check-workflow-shell.py"},
     {
       "id": "workflow-names",
       "module": "forge/github",
@@ -222,30 +109,10 @@
       "doc": "{{harness.docs}}/gates.md#отказ-круга-виден-на-pr",
       "gate": ".harness/kit/scripts/check/check-review-label.py"
     },
-    {
-      "id": "pr-issue-link",
-      "module": "tracker",
-      "doc": ".harness/kit/CONTRIBUTING.md",
-      "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"
-    },
-    {
-      "id": "pr-size",
-      "module": "core",
-      "doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests",
-      "gate": ".harness/kit/scripts/check/check-pr-size.py"
-    },
-    {
-      "id": "architecture-node",
-      "module": "stack/node",
-      "doc": "{{harness.docs}}/gates.md",
-      "gate": ".config/eslint-boundaries.js"
-    },
-    {
-      "id": "node-adapter",
-      "module": "stack/node",
-      "doc": "{{harness.docs}}/gates.md",
-      "gate": ".harness/kit/scripts/check/check-node-adapter.py"
-    },
+    {"id": "pr-issue-link", "module": "tracker", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"},
+    {"id": "pr-size", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests", "gate": ".harness/kit/scripts/check/check-pr-size.py"},
+    {"id": "architecture-node", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".config/eslint-boundaries.js"},
+    {"id": "node-adapter", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".harness/kit/scripts/check/check-node-adapter.py"},
     {
       "id": "build-diagnostics",
       "module": "stack/dotnet",
@@ -258,21 +125,9 @@
       "doc": "{{harness.docs}}/gates.md#форматирование-c",
       "gate": ".harness/kit/scripts/check/check-dotnet-format.py"
     },
-    {
-      "id": "docs-text",
-      "module": "core",
-      "doc": ".agents/skills/ah-docs-text/SKILL.md"
-    },
-    {
-      "id": "code-docs",
-      "module": "core",
-      "doc": ".agents/skills/ah-code-docs/SKILL.md"
-    },
-    {
-      "id": "log-inventory",
-      "module": "core",
-      "doc": ".agents/skills/ah-log-inventory/SKILL.md"
-    }
+    {"id": "docs-text", "module": "core", "doc": ".agents/skills/ah-docs-text/SKILL.md"},
+    {"id": "code-docs", "module": "core", "doc": ".agents/skills/ah-code-docs/SKILL.md"},
+    {"id": "log-inventory", "module": "core", "doc": ".agents/skills/ah-log-inventory/SKILL.md"}
   ],
   "runner": "issue-agent",
   "auditRunner": "review-requirements",
@@ -280,64 +135,22 @@
     "review-code": {
       "effort": "high",
       "tools": {
-        "allow": [
-          "Read",
-          "Grep",
-          "Glob",
-          "TodoWrite",
-          "Task"
-        ],
-        "deny": [
-          "Edit",
-          "Write",
-          "NotebookEdit",
-          "WebFetch",
-          "WebSearch",
-          "Bash(git push:*)",
-          "Bash(git commit:*)"
-        ]
+        "allow": ["Read", "Grep", "Glob", "TodoWrite", "Task"],
+        "deny": ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git commit:*)"]
       }
     },
     "review-requirements": {
       "effort": "medium",
       "tools": {
-        "allow": [
-          "Read",
-          "Grep",
-          "Glob",
-          "TodoWrite",
-          "Task"
-        ],
-        "deny": [
-          "Edit",
-          "Write",
-          "NotebookEdit",
-          "WebFetch",
-          "WebSearch",
-          "Bash(git push:*)",
-          "Bash(git commit:*)"
-        ]
+        "allow": ["Read", "Grep", "Glob", "TodoWrite", "Task"],
+        "deny": ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git commit:*)"]
       }
     },
     "review-architecture": {
       "effort": "high",
       "tools": {
-        "allow": [
-          "Read",
-          "Grep",
-          "Glob",
-          "TodoWrite",
-          "Task"
-        ],
-        "deny": [
-          "Edit",
-          "Write",
-          "NotebookEdit",
-          "WebFetch",
-          "WebSearch",
-          "Bash(git push:*)",
-          "Bash(git commit:*)"
-        ]
+        "allow": ["Read", "Grep", "Glob", "TodoWrite", "Task"],
+        "deny": ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git commit:*)"]
       }
     },
     "issue-agent": {
@@ -345,24 +158,10 @@
       "prompt": ".harness/kit/prompts/agent/issue.md",
       "tools": {
         "allow": [
-          "Read",
-          "Grep",
-          "Glob",
-          "TodoWrite",
-          "Task",
-          "Skill",
-          "Edit",
-          "Write",
-          "Bash(git:*)",
-          "Bash(npm:*)",
-          "Bash(dotnet:*)",
-          "Bash(./.harness/hooks/python.cmd:*)",
-          "Bash(.harness/hooks/python.cmd:*)"
+          "Read", "Grep", "Glob", "TodoWrite", "Task", "Skill", "Edit", "Write", "Bash(git:*)", "Bash(npm:*)", "Bash(dotnet:*)",
+          "Bash(./.harness/hooks/python.cmd:*)", "Bash(.harness/hooks/python.cmd:*)"
         ],
-        "deny": [
-          "Bash(git push --force:*)",
-          "Bash(git push -f:*)"
-        ]
+        "deny": ["Bash(git push --force:*)", "Bash(git push -f:*)"]
       }
     },
     "alert-triage": {
@@ -370,58 +169,23 @@
       "prompt": ".harness/kit/prompts/agent/alert-triage.md",
       "tools": {
         "allow": [
-          "Read",
-          "Grep",
-          "Glob",
-          "TodoWrite",
-          "Task",
-          "Skill",
-          "Edit",
-          "Write",
-          "Bash(git:*)",
-          "Bash(npm:*)",
-          "Bash(dotnet:*)",
-          "Bash(./.harness/hooks/python.cmd:*)",
-          "Bash(.harness/hooks/python.cmd:*)"
+          "Read", "Grep", "Glob", "TodoWrite", "Task", "Skill", "Edit", "Write", "Bash(git:*)", "Bash(npm:*)", "Bash(dotnet:*)",
+          "Bash(./.harness/hooks/python.cmd:*)", "Bash(.harness/hooks/python.cmd:*)"
         ],
         "deny": [
-          "Bash(git push --force:*)",
-          "Bash(git push -f:*)",
-          "Bash(gh pr merge:*)",
-          "Bash(gh issue close:*)",
-          "Bash(./.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*)",
-          "Bash(.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*)",
-          "Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*)",
-          "Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*)",
-          "Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*)",
-          "Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*)",
-          "Bash(python3 .harness/kit/lib/tracker.py update:*)",
-          "Bash(python3 .harness/kit/lib/forge.py ready:*)",
+          "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(gh pr merge:*)", "Bash(gh issue close:*)",
+          "Bash(./.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*)", "Bash(.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*)",
+          "Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*)", "Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*)",
+          "Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*)", "Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*)",
+          "Bash(python3 .harness/kit/lib/tracker.py update:*)", "Bash(python3 .harness/kit/lib/forge.py ready:*)",
           "Bash(python3 .harness/kit/lib/forge.py tag:*)"
         ]
       }
     },
     "review-local": {
       "tools": {
-        "allow": [
-          "Read",
-          "Grep",
-          "Glob",
-          "TodoWrite",
-          "Bash(git diff:*)",
-          "Bash(git log:*)",
-          "Bash(git show:*)",
-          "Bash(git status:*)"
-        ],
-        "deny": [
-          "Edit",
-          "Write",
-          "NotebookEdit",
-          "WebFetch",
-          "WebSearch",
-          "Bash(git push:*)",
-          "Bash(git commit:*)"
-        ]
+        "allow": ["Read", "Grep", "Glob", "TodoWrite", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git status:*)"],
+        "deny": ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git commit:*)"]
       }
     }
   },
@@ -431,87 +195,27 @@
       "default": true,
       "pipeline": "change",
       "workspace": "task",
-      "until": [
-        "merge/ready"
-      ],
+      "until": ["merge/ready"],
       "delegate": ".agents/skills/ah-issue-dev/delegated-task.md",
-      "flags": {
-        "base": ".+",
-        "review": "ci|local",
-        "rounds": "0|[1-9][0-9]*|max",
-        "merge": "human|agent"
-      }
+      "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent"}
     },
-    "ah-release": {
-      "kind": "skill",
-      "pipeline": "release",
-      "workspace": "main",
-      "module": "release/tag-flow",
-      "flags": {
-        "merge": "human|agent"
-      }
-    },
-    "issue-agent": {
-      "kind": "agent",
-      "module": "issue-agent",
-      "pipeline": "change",
-      "workspace": "task",
-      "until": [
-        "draft-pr",
-        "review"
-      ]
-    }
+    "ah-release": {"kind": "skill", "pipeline": "release", "workspace": "main", "module": "release/tag-flow", "flags": {"merge": "human|agent"}},
+    "issue-agent": {"kind": "agent", "module": "issue-agent", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
   },
   "session": {
-    "ack": {
-      "prompt": ".harness/kit/prompts/session/agent-step.md"
-    },
-    "command": {
-      "prompt": ".harness/kit/prompts/session/command-step.md"
-    },
-    "handoff": {
-      "prompt": ".harness/kit/prompts/session/handoff.md",
-      "id": "handoff",
-      "run": "handoff",
-      "action": "handoff"
-    },
-    "watch": {
-      "prompt": ".harness/kit/prompts/session/watch.md"
-    },
-    "report": {
-      "prompt": ".harness/kit/prompts/session/report.md"
-    },
-    "delegate": {
-      "prompt": ".harness/kit/prompts/session/delegate.md"
-    },
-    "wrongCopy": {
-      "prompt": ".harness/kit/prompts/session/wrong-copy.md"
-    }
+    "ack": {"prompt": ".harness/kit/prompts/session/agent-step.md"},
+    "command": {"prompt": ".harness/kit/prompts/session/command-step.md"},
+    "handoff": {"prompt": ".harness/kit/prompts/session/handoff.md", "id": "handoff", "run": "handoff", "action": "handoff"},
+    "watch": {"prompt": ".harness/kit/prompts/session/watch.md"},
+    "report": {"prompt": ".harness/kit/prompts/session/report.md"},
+    "delegate": {"prompt": ".harness/kit/prompts/session/delegate.md"},
+    "wrongCopy": {"prompt": ".harness/kit/prompts/session/wrong-copy.md"}
   },
   "pipelines": {
-    "change": [
-      "develop",
-      "verification",
-      "simplification",
-      "verification",
-      "draft-pr",
-      "review",
-      "final-gates",
-      "merge"
-    ],
-    "release": [
-      "release-cut",
-      "release-merge",
-      "release-deliver",
-      "release-back-merge"
-    ],
-    "release-fix": [
-      "release-fix",
-      "release-close"
-    ],
-    "release-hotfix": [
-      "release-fix"
-    ]
+    "change": ["develop", "verification", "simplification", "verification", "draft-pr", "review", "final-gates", "merge"],
+    "release": ["release-cut", "release-merge", "release-deliver", "release-back-merge"],
+    "release-fix": ["release-fix", "release-close"],
+    "release-hotfix": ["release-fix"]
   },
   "processes": {
     "develop": {
@@ -521,37 +225,26 @@
         {
           "id": "claim",
           "executor": "agent",
-          "done": [
-            "task-branch"
-          ],
+          "done": ["task-branch"],
           "guard": true,
           "prompts": {
             "claim": {
-              "prompt": ".harness/kit/prompts/steps/develop/claim/claim.md"
+              "text": "Конвейер разработки: выдели ветку задачи командой\n./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type <тип заголовка PR> --key <слаг по смыслу задачи> --session ${SessionId} --json\nТип - тип Conventional Commits будущего заголовка PR. Постановке с задачей трекера, в том числе со ссылкой на ее карточку, добавь --issue <ключ задачи>; продолжению PR - --change <номер> без --type и --key. Дальше работай только в каталоге path из вывода команды. Порядок - ${StepDoc}."
             }
           }
         },
         {
           "id": "clarify",
           "executor": "agent",
-          "needs": [
-            "task-branch"
-          ],
-          "done": [
-            "clarified"
-          ],
+          "needs": ["task-branch"],
+          "done": ["clarified"],
           "interactive": true,
           "guard": true,
           "prompts": {
-            "ask": {
-              "prompt": ".harness/kit/prompts/steps/develop/clarify/ask.md"
-            },
-            "wait": {
-              "prompt": ".harness/kit/prompts/steps/develop/clarify/wait.md",
-              "id": "clarify-wait"
-            },
+            "ask": {"prompt": ".harness/kit/prompts/steps/develop/clarify/ask.md"},
+            "wait": {"text": "Конвейер ждет ответов человека на вопросы шага ${StepKey}:\n${ClarifyQuestions}", "id": "clarify-wait"},
             "answered": {
-              "prompt": ".harness/kit/prompts/steps/develop/clarify/answered.md",
+              "text": "Человек ответил на вопросы шага ${StepKey}: запиши принятые решения через ${GateCommand} --assume \"<решение>\" и закрой шаг флагом --clarified.",
               "id": "clarify-answered"
             }
           }
@@ -559,37 +252,21 @@
         {
           "id": "sync-base",
           "executor": "agent",
-          "needs": [
-            "clarified"
-          ],
-          "done": [
-            "base-merged"
-          ],
+          "needs": ["clarified"],
+          "done": ["base-merged"],
           "prompts": {
-            "merge": {
-              "prompt": ".harness/kit/prompts/steps/develop/sync-base/merge.md"
-            }
+            "merge": {"text": "Шаг ${StepKey}: база ${BaseRef} ушла вперед. Закоммить правки и подлей ее в рабочей копии ${WorkTree}: git merge ${BaseRef}."}
           }
         },
         {
           "id": "implement",
           "executor": "agent",
-          "needs": [
-            "base-merged"
-          ],
-          "done": [
-            "committed"
-          ],
-          "gates": [
-            "commit-format"
-          ],
+          "needs": ["base-merged"],
+          "done": ["committed"],
+          "gates": ["commit-format"],
           "prompts": {
-            "commit": {
-              "prompt": ".harness/kit/prompts/session/commit.md"
-            },
-            "implement": {
-              "prompt": ".harness/kit/prompts/steps/develop/implement/implement.md"
-            }
+            "commit": {"prompt": ".harness/kit/prompts/session/commit.md"},
+            "implement": {"text": "Шаг ${StepKey} (${StepDoc}): реализуй задачу в ${WorkTree} и закоммить явными путями."}
           }
         }
       ]
@@ -598,58 +275,23 @@
       "doc": ".agents/skills/ah-issue-dev/SKILL.md",
       "audit": true,
       "steps": [
-        {
-          "id": "test-audit",
-          "executor": "agent",
-          "needs": [
-            "committed"
-          ]
-        },
-        {
-          "id": "finding-audit",
-          "executor": "agent",
-          "needs": [
-            "committed"
-          ]
-        },
-        {
-          "id": "pre-draft-audit",
-          "executor": "agent",
-          "needs": [
-            "committed"
-          ]
-        }
+        {"id": "test-audit", "executor": "agent", "needs": ["committed"]},
+        {"id": "finding-audit", "executor": "agent", "needs": ["committed"]},
+        {"id": "pre-draft-audit", "executor": "agent", "needs": ["committed"]}
       ]
     },
     "simplification": {
       "doc": ".agents/skills/ah-code-simplifier/SKILL.md",
       "audit": true,
       "steps": [
-        {
-          "id": "simplify",
-          "executor": "agent",
-          "needs": [
-            "committed"
-          ],
-          "scope": "round"
-        },
+        {"id": "simplify", "executor": "agent", "needs": ["committed"], "scope": "round"},
         {
           "id": "checkpoint",
           "executor": "agent",
-          "needs": [
-            "committed"
-          ],
-          "done": [
-            "clean"
-          ],
-          "gates": [
-            "commit-format"
-          ],
-          "prompts": {
-            "commit": {
-              "prompt": ".harness/kit/prompts/session/commit.md"
-            }
-          }
+          "needs": ["committed"],
+          "done": ["clean"],
+          "gates": ["commit-format"],
+          "prompts": {"commit": {"prompt": ".harness/kit/prompts/session/commit.md"}}
         }
       ]
     },
@@ -659,33 +301,13 @@
         {
           "id": "draft-pr",
           "executor": "agent",
-          "needs": [
-            "clean"
-          ],
-          "done": [
-            "pushed",
-            "draft-open"
-          ],
-          "gates": [
-            "project-gate",
-            "pr-issue-link"
-          ],
+          "needs": ["clean"],
+          "done": ["pushed", "draft-open"],
+          "gates": ["project-gate", "pr-issue-link"],
           "prompts": {
-            "push": {
-              "prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/push.md"
-            },
-            "draft": {
-              "prompts": [
-                ".harness/kit/prompts/steps/draft-pr/draft-pr/draft.md",
-                ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
-              ]
-            },
-            "stats": {
-              "prompts": [
-                ".harness/kit/prompts/steps/draft-pr/draft-pr/stats.md",
-                ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
-              ]
-            }
+            "push": {"text": "Запушь ветку: git push -u origin HEAD:${TaskBranch}."},
+            "draft": {"prompts": [".harness/kit/prompts/steps/draft-pr/draft-pr/draft.md", ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"]},
+            "stats": {"prompts": [".harness/kit/prompts/steps/draft-pr/draft-pr/stats.md", ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"]}
           }
         }
       ]
@@ -697,44 +319,32 @@
           "id": "review",
           "executor": "script",
           "workflow": "review",
-          "needs": [
-            "draft-open"
-          ],
-          "done": [
-            "reviewed"
-          ],
-          "transitions": {
-            "changes": {
-              "target": "develop",
-              "limit": 5
-            }
-          },
+          "needs": ["draft-open"],
+          "done": ["reviewed"],
+          "transitions": {"changes": {"target": "develop", "limit": 5}},
           "prompts": {
             "request": {
-              "prompt": ".harness/kit/prompts/steps/review/review/request.md",
+              "text": "Шаг ${StepKey}: проходы ${ReviewPasses} на голове ${Head}. Запроси круг командой ${GateCommand} --run review: круг в CI или локальный по условиям задачи она выберет по условиям входа.",
               "run": "review",
               "action": "review-round"
             },
             "retry": {
-              "prompt": ".harness/kit/prompts/steps/review/review/retry.md",
+              "text": "Удаленный круг: ${RoundReason}. Запроси его повторно по проходам ${ReviewPasses} командой ${GateCommand} --run review.",
               "run": "review",
               "action": "review-round"
             },
             "carry": {
-              "prompt": ".harness/kit/prompts/steps/review/review/carry.md",
+              "text": "Шаг ${StepKey}: апрув есть у всех проходов, но на голове ${Head} нет статусов ревью. Запроси круг переноса командой ${GateCommand} --run review: он поставит статусы, проходы не исполняя.",
               "run": "review",
               "action": "review-round"
             },
             "wait": {
-              "prompt": ".harness/kit/prompts/steps/review/review/wait.md",
+              "text": "Удаленный круг запрошен; вердикты ждем до ${WaitMinutes} мин. Жди командой ${GateCommand} --wait: она ждет пару минут и возвращает следующий шаг. Если среда умеет фоновые задачи, запусти вместо нее ${GateCommand} --wait --background фоновой задачей с таймаутом больше ${WaitMinutes} мин и закончи ход: команда вернется, когда придут вердикты или истечет срок, и о ее завершении придет уведомление. Ждать через sleep, Monitor и опрос не нужно.",
               "id": "review-wait"
             },
-            "local": {
-              "prompt": ".harness/kit/prompts/steps/review/review/local.md",
-              "id": "local-review"
-            },
+            "local": {"prompt": ".harness/kit/prompts/steps/review/review/local.md", "id": "local-review"},
             "fix": {
-              "prompt": ".harness/kit/prompts/steps/review/review/fix.md",
+              "text": "Проходы ${ReviewPasses} запросили правки на голове ${Head}: исправь находки по вердиктам в ${ChangeLink}, закоммить и запушь. Затем конвейер запросит новый круг.",
               "id": "fix"
             }
           }
@@ -747,29 +357,21 @@
         {
           "id": "gates",
           "executor": "script",
-          "needs": [
-            "reviewed"
-          ],
-          "done": [
-            "ci-green"
-          ],
-          "command": [
-            "python3",
-            ".harness/kit/scripts/check/check-all.py",
-            "--change"
-          ],
+          "needs": ["reviewed"],
+          "done": ["ci-green"],
+          "command": ["python3", ".harness/kit/scripts/check/check-all.py", "--change"],
           "base": true,
           "since": true,
           "prompts": {
             "fix": {
-              "prompt": ".harness/kit/prompts/steps/final-gates/gates/fix.md"
+              "text": "Check ${CheckName} в CI упал на голове ${Head}: прочитай журнал задания командой ./.harness/hooks/python.cmd .harness/kit/lib/forge.py job-log ${CheckUrl}, исправь причину, закоммить и запушь. Без нового круга конвейер принимает только правку меньше ${FixLines} строк в пределах policies.postApprovalFix; полные условия - ${FixDoc}; иначе конвейер запросит новый круг. Пересобери описание PR ${ChangeNumber} с --change ${ChangeNumber}: конвейер перечислит в нем принятые правки."
             },
             "wait": {
-              "prompt": ".harness/kit/prompts/steps/final-gates/gates/wait.md",
+              "text": "Все проходы одобрены, шаг ${StepKey} ждет Check ${CheckName} в CI на голове ${Head}; check-all локально не запускай. Жди командой ${GateCommand} --wait: она ждет пару минут и возвращает следующий шаг. Если среда умеет фоновые задачи, запусти вместо нее ${GateCommand} --wait --background фоновой задачей с таймаутом не меньше часа и закончи ход: команда вернется, когда Check завершится, и о ее завершении придет уведомление. Ждать через sleep, Monitor и опрос не нужно.",
               "id": "gates-wait"
             },
             "missing": {
-              "prompt": ".harness/kit/prompts/steps/final-gates/gates/missing.md",
+              "text": "Все проходы одобрены, а Check ${CheckName} на голове ${Head} в CI не идет: задания нет, оно пропущено или под этим именем пришел статус, а не задание CI. Подожди командой ${GateCommand} --wait: задание может появиться не сразу после пуша. Если Check так и не появится, конвейер после нескольких одинаковых ответов остановит шаг ${StepKey} и сообщит человеку. Сам check-all локально не запускай: локальный прогон ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py допустим только по явному решению разработчика, промпт шага ${StepDoc}.",
               "id": "gates-missing"
             }
           }
@@ -782,98 +384,55 @@
         {
           "id": "ready",
           "executor": "agent",
-          "needs": [
-            "ci-green"
-          ],
-          "done": [
-            "ready"
-          ],
+          "needs": ["ci-green"],
+          "done": ["ready"],
           "readiness": [
-            {
-              "id": "approvals",
-              "reader": "reviews"
-            },
-            {
-              "id": "threads",
-              "reader": "threads"
-            },
-            {
-              "id": "checks",
-              "reader": "checks"
-            },
-            {
-              "id": "accepted-advice",
-              "reader": "threads",
-              "doc": ".agents/rules/scope-findings.md"
-            }
+            {"id": "approvals", "reader": "reviews"},
+            {"id": "threads", "reader": "threads"},
+            {"id": "checks", "reader": "checks"},
+            {"id": "accepted-advice", "reader": "threads", "doc": ".agents/rules/scope-findings.md"}
           ],
           "prompts": {
             "ready": {
-              "prompt": ".harness/kit/prompts/steps/merge/ready/ready.md"
+              "text": "Все проходы одобрил удаленный круг: переведи PR в Ready по промпту шага ${StepDoc} командой\n./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py ready change --change ${ChangeNumber}\nАргументы команды - в .harness/kit/README.md, раздел Исполнение и подтверждения стадий. Отказ назови в итоговом отчете."
             },
             "unreviewed": {
-              "prompt": ".harness/kit/prompts/steps/merge/ready/unreviewed.md",
+              "text": "Ревью снято флагом --rounds 0 человека: переведи PR ${ChangeNumber} в Ready командой ${GateCommand} --run ready.",
               "id": "ready-local",
               "run": "ready",
               "action": "mark-ready"
             },
             "local": {
-              "prompt": ".harness/kit/prompts/steps/merge/ready/local.md",
+              "text": "Все проходы одобрили основные локальные круги задачи: переведи PR ${ChangeNumber} в Ready командой ${GateCommand} --run ready.",
               "id": "ready-local",
               "run": "ready",
               "action": "mark-ready"
             }
           }
         },
-        {
-          "id": "before-merge",
-          "executor": "human",
-          "needs": [
-            "ready"
-          ],
-          "done": [
-            "merge-authorized"
-          ]
-        },
+        {"id": "before-merge", "executor": "human", "needs": ["ready"], "done": ["merge-authorized"]},
         {
           "id": "merge",
           "executor": "human",
-          "needs": [
-            "merge-authorized"
-          ],
-          "done": [
-            "merged"
-          ],
-          "handoff": {
-            "label": "merge-by-agent",
-            "actor": "agent"
-          },
+          "needs": ["merge-authorized"],
+          "done": ["merged"],
+          "handoff": {"label": "merge-by-agent", "actor": "agent"},
           "method": "squash",
-          "merges": {
-            "into": [
-              "base",
-              "production"
-            ]
-          },
+          "merges": {"into": ["base", "production"]},
           "prompts": {
             "merge": {
-              "prompt": ".harness/kit/prompts/steps/merge/merge/merge.md"
+              "text": "На PR стоит метка ${MergeLabel}: влей его способом ${MergeMethod} (PR ${ChangeNumber}) с ожидаемой головой ${MergeHead}, чтобы другой коммит площадка не влила, и дождись перехода в merged."
             }
           }
         },
         {
           "id": "after-merge",
           "executor": "agent",
-          "needs": [
-            "merged"
-          ],
-          "done": [
-            "issue-closed",
-            "workspace-retired"
-          ],
+          "needs": ["merged"],
+          "done": ["issue-closed", "workspace-retired"],
           "prompts": {
             "cleanup": {
-              "prompt": ".harness/kit/prompts/steps/merge/after-merge/cleanup.md"
+              "text": "PR ${ChangeNumber} влит: убери рабочую копию командой ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py cleanup --change ${ChangeNumber} из основного клона ${MainClone}."
             }
           }
         }
@@ -885,12 +444,10 @@
         {
           "id": "cut",
           "executor": "script",
-          "done": [
-            "release-pr"
-          ],
+          "done": ["release-pr"],
           "prompts": {
             "cut": {
-              "prompt": ".harness/kit/prompts/steps/release-cut/cut/cut.md",
+              "text": "Сессия релиза: открытого release PR в ${ProductionBranch} нет. Срежь релиз командой ./.harness/hooks/python.cmd .harness/kit/scripts/release/release.py cut --push: она создаст ветку релиза от ${BaseBranch} и черновой release PR или назовет, почему срез не нужен. Затем выполни ${GateCommand} --done release-cut: без созданного PR она закончит сессию, с ним назовет следующий шаг.",
               "id": "release-cut",
               "ack": "release-cut"
             }
@@ -904,19 +461,10 @@
         {
           "id": "ready",
           "executor": "agent",
-          "needs": [
-            "release-pr"
-          ],
-          "done": [
-            "release-ready"
-          ],
+          "needs": ["release-pr"],
+          "done": ["release-ready"],
           "workflow": "check",
-          "readiness": [
-            {
-              "id": "checks",
-              "reader": "checks"
-            }
-          ],
+          "readiness": [{"id": "checks", "reader": "checks"}],
           "prompts": {
             "fix": {
               "prompt": ".harness/kit/prompts/steps/release-merge/ready/fix.md",
@@ -927,19 +475,12 @@
                 "into": "base",
                 "abandon": true,
                 "resume": "restart",
-                "command": [
-                  "python3",
-                  ".harness/kit/scripts/check/check-all.py",
-                  "--tree"
-                ]
+                "command": ["python3", ".harness/kit/scripts/check/check-all.py", "--tree"]
               }
             },
-            "wait": {
-              "prompt": ".harness/kit/prompts/session/release-wait.md",
-              "id": "release-wait"
-            },
+            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"},
             "ready": {
-              "prompt": ".harness/kit/prompts/steps/release-merge/ready/ready.md",
+              "text": "Check release PR ${ChangeLink} прошел: переведи PR в Ready командой ${GateCommand} --run ready. Мерж называет следующий шаг: release PR вливает человек, а при вызове с --merge agent - ты.",
               "id": "release-ready",
               "run": "ready",
               "action": "release-ready"
@@ -949,31 +490,16 @@
         {
           "id": "merge",
           "executor": "human",
-          "needs": [
-            "release-ready"
-          ],
-          "done": [
-            "merged"
-          ],
+          "needs": ["release-ready"],
+          "done": ["merged"],
           "method": "merge",
-          "merges": {
-            "into": [
-              "production"
-            ],
-            "from": [
-              "base",
-              "cut"
-            ]
-          },
+          "merges": {"into": ["production"], "from": ["base", "cut"]},
           "prompts": {
             "merge": {
-              "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
+              "text": "Check release PR ${ChangeLink} прошел, PR в Ready, и человек поручил мерж агенту: влей release PR в ${ProductionBranch} способом шага `merge` процесса `release-merge` из ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan release, если защита ветки мерж пропускает; в обход защиты не вливай, а назови человеку ее отказ. Сообщение собери командой ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --change ${ChangeNumber}. Мерж запускает выкатку. Затем выполни ${GateCommand}.",
               "id": "release-merge"
             },
-            "wait": {
-              "prompt": ".harness/kit/prompts/session/release-wait.md",
-              "id": "release-wait"
-            }
+            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
           }
         }
       ]
@@ -984,23 +510,12 @@
         {
           "id": "deliver",
           "executor": "script",
-          "needs": [
-            "merged"
-          ],
-          "done": [
-            "release-delivered"
-          ],
+          "needs": ["merged"],
+          "done": ["release-delivered"],
           "workflow": "release",
           "prompts": {
-            "wait": {
-              "prompt": ".harness/kit/prompts/session/release-wait.md",
-              "id": "release-wait"
-            },
-            "accept": {
-              "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/accept.md",
-              "id": "release-accept",
-              "ack": "release-accept"
-            },
+            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"},
+            "accept": {"prompt": ".harness/kit/prompts/steps/release-deliver/deliver/accept.md", "id": "release-accept", "ack": "release-accept"},
             "hotfix": {
               "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/hotfix.md",
               "id": "release-hotfix",
@@ -1010,11 +525,7 @@
                 "pipeline": "release-hotfix",
                 "into": "production",
                 "resume": "none",
-                "command": [
-                  "python3",
-                  ".harness/kit/scripts/check/check-all.py",
-                  "--tree"
-                ]
+                "command": ["python3", ".harness/kit/scripts/check/check-all.py", "--tree"]
               }
             }
           }
@@ -1024,39 +535,19 @@
     "release-back-merge": {
       "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
       "steps": [
-        {
-          "id": "back-merge",
-          "executor": "script",
-          "needs": [
-            "release-delivered"
-          ],
-          "workflow": "release"
-        },
+        {"id": "back-merge", "executor": "script", "needs": ["release-delivered"], "workflow": "release"},
         {
           "id": "merge",
           "executor": "human",
-          "done": [
-            "merged"
-          ],
+          "done": ["merged"],
           "method": "merge",
-          "merges": {
-            "into": [
-              "base"
-            ],
-            "from": [
-              "production",
-              "back"
-            ]
-          },
+          "merges": {"into": ["base"], "from": ["production", "back"]},
           "prompts": {
             "merge": {
-              "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
+              "text": "Check release PR ${ChangeLink} прошел, PR в Ready, и человек поручил мерж агенту: влей release PR в ${ProductionBranch} способом шага `merge` процесса `release-merge` из ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan release, если защита ветки мерж пропускает; в обход защиты не вливай, а назови человеку ее отказ. Сообщение собери командой ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --change ${ChangeNumber}. Мерж запускает выкатку. Затем выполни ${GateCommand}.",
               "id": "release-merge"
             },
-            "wait": {
-              "prompt": ".harness/kit/prompts/session/release-wait.md",
-              "id": "release-wait"
-            }
+            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
           }
         }
       ]
@@ -1067,12 +558,10 @@
         {
           "id": "checks",
           "executor": "agent",
-          "done": [
-            "fix-green"
-          ],
+          "done": ["fix-green"],
           "prompts": {
             "fix": {
-              "prompt": ".harness/kit/prompts/steps/release-fix/checks/fix.md",
+              "text": "Check PR правки ${FixRef} упал: ${FailedChecks}. Прочитай журналы упавших заданий командой ./.harness/hooks/python.cmd .harness/kit/lib/forge.py job-log <задание>, исправь причину в копии задачи правки, закоммить и запушь в ее ветку. Затем выполни ${GateCommand}.",
               "id": "release-fix-checks"
             }
           }
@@ -1080,12 +569,8 @@
         {
           "id": "review",
           "executor": "agent",
-          "needs": [
-            "fix-green"
-          ],
-          "done": [
-            "fix-ready-status"
-          ],
+          "needs": ["fix-green"],
+          "done": ["fix-ready-status"],
           "prompts": {
             "review": {
               "prompt": ".harness/kit/prompts/steps/release-fix/review/review.md",
@@ -1093,31 +578,21 @@
               "run": "review",
               "action": "fix-review"
             },
-            "wait": {
-              "prompt": ".harness/kit/prompts/session/release-wait.md",
-              "id": "release-wait"
-            }
+            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
           }
         },
         {
           "id": "merge",
           "executor": "human",
-          "needs": [
-            "fix-ready-status"
-          ],
-          "done": [
-            "merged"
-          ],
+          "needs": ["fix-ready-status"],
+          "done": ["merged"],
           "method": "squash",
           "prompts": {
             "merge": {
-              "prompt": ".harness/kit/prompts/steps/release-fix/merge/merge.md",
+              "text": "Check PR правки ${FixRef} прошел, защита его ветки мерж пропускает, и человек поручил мерж агенту: влей PR способом шага `merge` плана задачи ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan change - и в ${BaseBranch}, и хотфиксом в ${ProductionBranch}; сообщение собери командой ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --change <номер>. Затем выполни ${GateCommand}.",
               "id": "release-merge-fix"
             },
-            "wait": {
-              "prompt": ".harness/kit/prompts/session/release-wait.md",
-              "id": "release-wait"
-            }
+            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
           }
         }
       ]
@@ -1128,15 +603,11 @@
         {
           "id": "close",
           "executor": "agent",
-          "needs": [
-            "merged"
-          ],
-          "done": [
-            "release-closed"
-          ],
+          "needs": ["merged"],
+          "done": ["release-closed"],
           "prompts": {
             "close": {
-              "prompt": ".harness/kit/prompts/steps/release-close/close/close.md",
+              "text": "Правка ${FixRef} влита в ${BaseBranch}. Выполни ${GateCommand} --run close: команда закроет release PR ${ChangeLink} как неактуальный и удалит ветку релиза, затем сессия срежет релиз заново.",
               "id": "release-close",
               "run": "close",
               "action": "release-close"
@@ -1152,39 +623,9 @@
     "workflow": "review",
     "commonPrompt": ".harness/kit/prompts/review/common.md",
     "verdict": ".harness/kit/scripts/review/review_verdict.py",
-    "labels": {
-      "request": "run-review",
-      "failed": "review-failed",
-      "managed": "agent-managed",
-      "local": "review-local"
-    },
-    "limits": {
-      "stallRounds": 4,
-      "decidedChars": 800,
-      "contextChars": 6000,
-      "bodyChars": 1500,
-      "maps": {
-        "entries": 200,
-        "places": 3,
-        "frequent": 30
-      }
-    },
-    "prose": {
-      "suffixes": [
-        ".md",
-        ".mdx",
-        ".txt"
-      ],
-      "also": [
-        ".specify/feature.json"
-      ],
-      "except": [
-        ".harness/kit/templates/"
-      ],
-      "machineTextExcept": [
-        "specs/"
-      ]
-    },
+    "labels": {"request": "run-review", "failed": "review-failed", "managed": "agent-managed", "local": "review-local"},
+    "limits": {"stallRounds": 4, "decidedChars": 800, "contextChars": 6000, "bodyChars": 1500, "maps": {"entries": 200, "places": 3, "frequent": 30}},
+    "prose": {"suffixes": [".md", ".mdx", ".txt"], "also": [".specify/feature.json"], "except": [".harness/kit/templates/"], "machineTextExcept": ["specs/"]},
     "passes": [
       {
         "id": "code",
@@ -1211,13 +652,7 @@
         "budget": 1,
         "job": "review-architecture",
         "context": true,
-        "prose": {
-          "except": [
-            "docs/platform/adr/",
-            "AGENTS.md",
-            "CLAUDE.md"
-          ]
-        },
+        "prose": {"except": ["docs/platform/adr/", "AGENTS.md", "CLAUDE.md"]},
         "doc": ".harness/kit/prompts/review/architecture.md",
         "prompt": ".harness/kit/prompts/review/architecture.md",
         "runner": "review-architecture"
@@ -1235,15 +670,8 @@
     }
   },
   "tokens": {
-    "verdicts": {
-      "approve": "апрув",
-      "changes": "правки"
-    },
-    "passMarkers": {
-      "code": "Ревью кода",
-      "requirements": "Ревью требований",
-      "architecture": "Ревью архитектуры"
-    },
+    "verdicts": {"approve": "апрув", "changes": "правки"},
+    "passMarkers": {"code": "Ревью кода", "requirements": "Ревью требований", "architecture": "Ревью архитектуры"},
     "localRound": "Локальный круг",
     "statusPrefix": "review",
     "findingsWaiver": "Отложено по просьбе:",
@@ -1253,116 +681,34 @@
     "issues": {
       "doc": ".harness/kit/CONTRIBUTING.md#12-задачи",
       "types": {
-        "bug": {
-          "commit": "fix"
-        },
-        "enhancement": {
-          "commit": "feat"
-        },
-        "research": {
-          "commit": "docs"
-        },
-        "security": {
-          "commit": "fix"
-        },
-        "chore": {
-          "commit": "chore"
-        }
+        "bug": {"commit": "fix"},
+        "enhancement": {"commit": "feat"},
+        "research": {"commit": "docs"},
+        "security": {"commit": "fix"},
+        "chore": {"commit": "chore"}
       },
-      "priorities": [
-        "P1",
-        "P2",
-        "P3"
-      ]
+      "priorities": ["P1", "P2", "P3"]
     },
     "findings": {
       "doc": ".agents/rules/scope-findings.md",
       "defer": [
-        "не чинилось",
-        "вне объема",
-        "вне scope",
-        "вне скоупа",
-        "out of scope",
-        "не входит в scope",
-        "выходит за рамки",
-        "за рамками",
-        "не в этом pr",
-        "не в текущем pr",
-        "отдельным pr",
-        "отдельного pr",
-        "следующим pr",
-        "separate pr",
-        "отдельная задача",
-        "отдельной задачей",
-        "отдельной задачи",
-        "отдельную задачу",
-        "отложено в задачу",
-        "отложена в задачу",
-        "вынесено в задачу",
-        "записано в задачу",
-        "записаны в задачу",
-        "на потом",
-        "в следующей итерации",
-        "follow-up"
+        "не чинилось", "вне объема", "вне scope", "вне скоупа", "out of scope", "не входит в scope", "выходит за рамки", "за рамками", "не в этом pr",
+        "не в текущем pr", "отдельным pr", "отдельного pr", "следующим pr", "separate pr", "отдельная задача", "отдельной задачей", "отдельной задачи",
+        "отдельную задачу", "отложено в задачу", "отложена в задачу", "вынесено в задачу", "записано в задачу", "записаны в задачу", "на потом",
+        "в следующей итерации", "follow-up"
       ]
     },
-    "size": {
-      "doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests",
-      "files": 50,
-      "lines": 1500,
-      "exclude": [
-        "*.lock",
-        ".harness/project/lock.json"
-      ]
-    },
-    "postApprovalFix": {
-      "doc": ".harness/kit/README.md#правка-после-апрува",
-      "lines": 50,
-      "build": []
-    },
-    "authorship": {
-      "doc": ".harness/kit/CONTRIBUTING.md#4-коммиты-ии-агентов",
-      "signatures": [
-        "<!-- agent -->"
-      ],
-      "agentEnv": [],
-      "commitEmails": [],
-      "commitTrailers": [
-        "Agent:"
-      ]
-    },
+    "size": {"doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests", "files": 50, "lines": 1500, "exclude": ["*.lock", ".harness/project/lock.json"]},
+    "postApprovalFix": {"doc": ".harness/kit/README.md#правка-после-апрува", "lines": 50, "build": []},
+    "authorship": {"doc": ".harness/kit/CONTRIBUTING.md#4-коммиты-ии-агентов", "signatures": ["<!-- agent -->"]},
     "permissions": {
       "deny": [
-        {
-          "id": "stage-all-short",
-          "bash": "git add -A",
-          "prefix": true
-        },
-        {
-          "id": "stage-all-long",
-          "bash": "git add --all",
-          "prefix": true
-        },
-        {
-          "id": "stage-dot",
-          "bash": "git add .",
-          "prefix": false
-        },
-        {
-          "id": "commit-all-short",
-          "bash": "git commit -a",
-          "prefix": true
-        },
-        {
-          "id": "commit-all-long",
-          "bash": "git commit --all",
-          "prefix": true
-        },
-        {
-          "id": "reset-hard",
-          "bash": "git reset --hard",
-          "prefix": true
-        }
+        {"id": "stage-all-short", "bash": "git add -A", "prefix": true},
+        {"id": "stage-all-long", "bash": "git add --all", "prefix": true},
+        {"id": "stage-dot", "bash": "git add .", "prefix": false},
+        {"id": "commit-all-short", "bash": "git commit -a", "prefix": true},
+        {"id": "commit-all-long", "bash": "git commit --all", "prefix": true},
+        {"id": "reset-hard", "bash": "git reset --hard", "prefix": true}
       ]
     }
   }

@@ -215,23 +215,13 @@ def load_kit(folder: Path) -> dict:
     return kit
 
 
-@functools.cache
-def manifest_schema() -> dict:
-    return manifest_defaults().manifest_schema(load_catalog())
-
-
-def shape_problems(value, schema: dict, where: str = "") -> list[str]:
+def shape_problems(value, spec: dict, where: str = "") -> list[str]:
     layer_manifest()
-    shape = payload_module("shape", ".harness/lib/shape.py")
-    return shape.described(shape.problems(value, schema, where, manifest_schema()))
+    return manifest_defaults().shape_problems(value, spec, where)
 
 
-def setting_schema(meta: dict) -> dict:
-    return manifest_defaults().from_setting(meta)
-
-
-def app_schema(field: str) -> dict:
-    return manifest_schema()["$defs"]["app"]["properties"][field]
+def app_shape(field: str) -> dict:
+    return manifest_defaults().APP[field]
 
 
 def manifest_place(path: str) -> str:
@@ -254,6 +244,8 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
         holders = [(name, spec)] + [(f"{name}/{extension}", spec.get("extensions", {}).get(extension, {})) for extension in extensions]
         problems += [msg("param_module_requires", manifest_place(path), manifest_place(required))
                      for path, meta in holders for required in meta.get("requires", []) if required not in paths]
+    problems += [msg("param_agent_off", f"modules.agents.settings.{key}", value) for key in ("developer", "reviewer")
+                 if (value := setting(project, "agents", key)) and f"agents/{value}" not in paths]
     stacks = (modules_of(project).get(STACK) or {}).get("extensions") or {}
     problems += [msg("param_stack_unused", manifest_place(f"{STACK}/{stack}"), stack)
                  for stack in stacks if f"{STACK}/{stack}" not in paths]
@@ -304,7 +296,7 @@ def windows_paths(node, where: str) -> list[str]:
 
 def validate(raw: dict, root: Path, catalog: dict) -> list[str]:
     problems = [line for key in ("docs", "modules", "apps", SETUP) for line in windows_paths(raw.get(key), key)]
-    problems += shape_problems(raw, manifest_schema())
+    problems += shape_problems(raw, manifest_defaults().manifest_shape(catalog))
     if problems:
         return problems
     project = effective(raw)

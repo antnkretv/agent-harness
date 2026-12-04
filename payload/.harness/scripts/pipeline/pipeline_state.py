@@ -44,10 +44,9 @@ def base_manifest(base: str, name: str) -> dict:
     return project_values(loaded) if name == MANIFEST else loaded
 
 
-def base_definitions(base: str, pipeline: str) -> tuple[list[str], dict, dict]:
+def base_definitions(base: str, pipeline: str) -> tuple[list[str], dict, str]:
     declared = base_manifest(base, METHODOLOGY)
-    runners = {field: declared[field] for field in ("runner", "auditRunner")}
-    return declared["pipelines"][pipeline], step_docs(declared["processes"]), runners
+    return declared["pipelines"][pipeline], step_docs(declared["processes"]), declared["auditRunner"]
 
 
 @contextmanager

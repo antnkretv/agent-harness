@@ -274,8 +274,7 @@ def load_catalog_file() -> dict:
 
 DOCS = load_catalog_file()["docs"]["defaults"]
 STACKS_WITH_ADAPTER = tuple(load_catalog_file()["modules"]["stack"]["extensions"])
-KNOWN_STACKS = tuple(json.loads((HERE / "payload" / ".harness" / "lib" / "schemas" / "manifest.json").read_text(encoding="utf-8"))
-                     ["$defs"]["app"]["properties"]["stack"]["enum"])
+KNOWN_STACKS = tuple(payload_module("manifest_defaults", MANIFEST_DEFAULTS).STACKS)
 DOCS_KEYS = tuple(load_catalog_file()["docs"]["paths"])
 
 

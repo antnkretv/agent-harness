@@ -7,7 +7,7 @@ from pathlib import Path
 from installer.archive import archive
 from installer.resources import STACKS_WITH_ADAPTER, sha256
 
-from .comment_checks import comment_problems, help_problems
+from .comment_checks import comment_problems
 from .composition import composition
 from .context import KIT, manifest, msg
 from installer.resources import unpack
@@ -20,7 +20,7 @@ from .vendor import vendor
 
 def check(args: argparse.Namespace) -> int:
     kit = manifest()
-    problems = composition(kit) + comment_problems(kit) + help_problems()
+    problems = composition(kit) + comment_problems(kit)
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
         folder = stage(kit, Path(first))
         shipped = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())

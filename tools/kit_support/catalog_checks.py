@@ -4,11 +4,22 @@ import functools
 import json
 import re
 
-from installer.catalog import FILE_FIELDS, enabled, manifest_defaults, setting_schema, shape_problems
+from installer.catalog import FILE_FIELDS, enabled, manifest_defaults, shape_problems
 from installer.resources import SOURCES
 
 from .context import KIT, msg
 
+# Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next.
+TEXT, ARGV = {"shape": "text", "required": True}, {"shape": "texts", "required": True}
+PROVIDER = {"shape": "object", "properties": {
+    "binary": TEXT, "model": TEXT, "efforts": {"shape": "object", "each": TEXT, "required": True},
+    "commonPrompt": {**TEXT, "pattern": r"\.harness/kit/[^ ]+\.md"}, "hook": {**TEXT, "pattern": "[a-z][a-z0-9-]*"},
+    "skillPrefix": {**TEXT, "pattern": r"[^\sA-Za-z0-9]"}, "journaled": {"shape": "flag", "required": True},
+    "secretOptional": {"shape": "flag", "required": True},
+    "strayCredentials": {**ARGV, "pattern": "[A-Z][A-Z0-9_]*", "minimum": 0}, "denies": {**ARGV, "minimum": 0},
+    "delegate": {"shape": "object", "required": True, "properties": {
+        "create": {"shape": "texts"}, "start": ARGV, "resume": ARGV, "mode": {"shape": "text", "pattern": "--[a-z-]+"},
+        "learn": {"shape": "text"}}}}}
 NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS, REASON_WORDS, REPLACEMENT_WORDS = 5, 8, 12, 14, 30
 STANDARD_ROWS = {
     "`modules.<м>.title`": NAME_WORDS, "`modules.<м>.question`": QUESTION_WORDS, "`off.reason`": REASON_WORDS,
@@ -69,7 +80,7 @@ def catalog_problems(modules: dict) -> list[str]:
             if "origin" in meta and (not isinstance(meta["origin"], str) or not re.fullmatch(r"[a-z0-9.-]+", meta["origin"])):
                 problems.append(msg("kit_catalog_origin_host", f"{name}/{extension}"))
             if name == "agents" or "provider" in meta:
-                problems += [f"modules.json: {line}" for line in shape_problems(meta.get("provider"), provider_schema(),
+                problems += [f"modules.json: {line}" for line in shape_problems(meta.get("provider"), PROVIDER,
                                                                                  f"{name}/{extension}.provider")]
         if spec.get("required") and "off" in spec:
             problems.append(msg("kit_catalog_required_off", name))
@@ -102,7 +113,7 @@ def catalog_problems(modules: dict) -> list[str]:
                 problems += question_breaks(f"{place}.question", setting["question"])
             if not set(setting.get("labels", {})) <= set(values or []):
                 problems.append(msg("kit_catalog_values", place))
-            if "default" in setting and shape_problems(setting["default"], setting_schema(setting)):
+            if "default" in setting and shape_problems(setting["default"], setting):
                 problems.append(msg("kit_catalog_default", place))
             order = modules["order"]
             for required in setting.get("requires", []):
@@ -158,12 +169,6 @@ def standard_problems() -> list[str]:
             for line in (KIT / "MAINTAINING.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
     return [msg("kit_text_standard", field, msg("kit_text_limit", limit)) for field, limit in STANDARD_ROWS.items()
             if msg("kit_text_limit", limit) not in rows.get(field, "")]
-
-
-@functools.cache
-def provider_schema() -> dict:
-    """Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next."""
-    return json.loads((KIT / "tools" / "kit_support" / "schemas" / "provider.json").read_text(encoding="utf-8"))
 
 
 @functools.cache

@@ -46,16 +46,8 @@ def phrases(root: str = ROOT) -> dict[str, str]:
         return {}
 
 
-def dev_kind() -> str:
-    return next(iter(extensions("agents")), "")
-
-
 def ci_kind() -> str:
-    return os.environ.get("AGENT_PROVIDER") or next(iter(extensions("ci-agent")), "") or dev_kind()
-
-
-def runner_of(process: dict, field: str, declared: dict | None = None) -> str:
-    return process.get(field) or (methodology(field) if declared is None else declared[field])
+    return next(iter(extensions("ci-agent")), "") or setting("agents", "developer")
 
 
 def effort(name: str) -> str:
@@ -117,7 +109,7 @@ def pass_values(entry: dict, change: str = "", data: str = "", decided: str = ""
     }
 
 
-def session(name: str, change: str = "", data: str = "", decided: str = "") -> dict:
+def session(name: str, change: str = "", data: str = "", decided: str = "", kind: str = "") -> dict:
     entry = next((p for p in passes() if p["id"] == name), None)
     if entry is None:
         raise ValueError(msg("pipeline_no_pass", name))
@@ -126,7 +118,7 @@ def session(name: str, change: str = "", data: str = "", decided: str = "") -> d
         prompt = prompt_text(entry)
     except OSError:
         raise ValueError(msg("pipeline_no_prompt_files", name)) from None
-    runner = selected_runner(entry["runner"])
+    runner = runner_for(entry["runner"], kind) if kind else selected_runner(entry["runner"])
     return {
         "kind": runner["kind"],
         "model": runner["model"],

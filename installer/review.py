@@ -67,7 +67,7 @@ def unpack(archive: Path, expected: str, destination: Path) -> Path:
     return roots[0]
 
 
-def project(raw: dict, remote: str) -> dict:
+def project(raw: dict, remote: str, provider: str) -> dict:
     address = urlsplit(remote if "://" in remote else "ssh://" + remote.replace(":", "/", 1))
     if (address.scheme not in ("https", "ssh") or not address.hostname or address.password
             or address.query or address.fragment or address.scheme == "https" and address.username):
@@ -105,7 +105,8 @@ def project(raw: dict, remote: str) -> dict:
     branches = {"baseBranch": "develop", "releaseBranch": "master",
                 "branchConvention": convention if convention in BRANCH_CONVENTIONS else BRANCH_CONVENTIONS[0]}
     return {"project": {"gitConfigPrefix": prefix, "name": prefix}, "git": branches,
-            "modules": {**modules, "agents": {"settings": {"cli": cli}}}}
+            "modules": {**modules, "agents": {"settings": {"cli": cli, "developer": provider, "reviewer": provider},
+                                              "extensions": {provider: {}}}}}
 
 
 def overlay(kit: Path, target: Path, config: dict) -> None:
@@ -227,7 +228,7 @@ def run(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(prefix="harness-review-kit-") as directory:
         kit = unpack(archive, args.sha256, Path(directory))
         raw = effective(json.loads(git(root, "show", f"HEAD:{PROJECT}")))
-        config = project(raw, git(root, "remote", "get-url", "origin"))
+        config = project(raw, git(root, "remote", "get-url", "origin"), args.provider)
         config["git"]["baseBranch"] = base_ref
         documents = policy_documents(kit, config, root, initial["base_sha"])
         expected_files = overlaid(kit, config)

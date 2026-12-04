@@ -9,7 +9,7 @@ from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, gener
 
 STANDARD = rules_by_id()["comment-layer"]["doc"]
 
-SETTINGS = {key: value for key in ("plain", "doc", "density", "constantFloor", "traceability", "moodGuard", "history", "failure")
+SETTINGS = {key: value for key in ("plain", "doc", "density", "constantFloor")
             if (value := setting("check-text/code-comments", key)) is not None}
 
 HASH_SUFFIXES = (".sh", ".bash", ".ps1", ".psm1", ".yml", ".yaml", ".py", ".toml")
@@ -26,7 +26,7 @@ SHEBANG = re.compile(r"^#!.*\b(?:ba|z|k)?sh\b|^#!.*\bpython3?\b|^#!.*\bpwsh\b")
 HELP_RANGE = re.compile(r"""sed\s+-n\s+["']?(\d+),(\d+)p["']?\s+["']?\$0""")
 HELP_SCAN = re.compile(r"""awk\s+'NR==1\{next\}\s*/\^#/|print_header_help\s+["']?\$0""")
 
-TRACEABILITY = re.compile(SETTINGS.get("traceability", r"(?!)"))
+TRACEABILITY = re.compile(r"\bN?FR-\d+\b")
 DOC_REFERENCE = re.compile(r"""<(?:see|seealso|paramref|typeparamref)\s+(?:cref|langword|name|href)="([^"]*)"\s*/>|\{@link(?:code|plain)?\s+([^}|\s]+)[^}]*\}""")
 DOC_TAG = re.compile(r"</?[A-Za-z][\w:-]*(?:\s+[\w:-]+=\"[^\"]*\")*\s*/?>|(?<!\S)@\w+|\{[^{}]*\}")
 
@@ -37,10 +37,15 @@ SCRIPT_CONSTANT = re.compile(r"\bconst\s+([A-Z][A-Z0-9_]*)\s*(?::\s*number\s*)?=
 COMMENT_NUMBER = re.compile(r"(?<![\w.,:/-])([1-9][\d_]*(?:[.,]\d+)?|0[.,]\d+)(?![\d_%:/-]|[.,]\d)")
 PROJECT_FILE = ".csproj"
 
-MOOD_GUARD = re.compile(SETTINGS.get("moodGuard", r"(?!)"), re.IGNORECASE)
+MOOD_GUARD = re.compile(r"\b(?:иначе|бы|если|когда|без\s+(?:этого|него|нее|них)|otherwise|would|without|if|when)\b", re.IGNORECASE)
 
-HISTORY = tuple(re.compile(pattern, re.IGNORECASE) for pattern in SETTINGS.get("history", []))
-FAILURE = tuple(re.compile(pattern, re.IGNORECASE) for pattern in SETTINGS.get("failure", []))
+HISTORY = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+    r"\bраньше\s+(?:здесь|тут|был[аио]?|использовал\w*)\b",
+    r"\bпередела(?:л|ла|ло|ли|но|ны)\b",
+    r"\bв\s+(?:прошлой|предыдущей|старой)\s+(?:версии|реализации)\b",
+    r"\b(?:PR|MR|issue)\s*[#!]\d+"))
+FAILURE = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+    r"\bпада(?:л|ла|ло|ли)\b", r"\bупал[аио]?\b", r"\bломал(?:ся|ась|ось|ись)?\b", r"\bинцидент\w*", r"\bcrashed\b"))
 
 
 def tracked_files() -> list[str]:

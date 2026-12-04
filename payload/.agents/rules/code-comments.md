@@ -129,8 +129,8 @@ public bool IsWithinWindow(DateOnly date, DateOnly start) => date.DayNumber - st
 ```
 
 Гейт проверяет историю (`history`), пометки требований (`traceability`), объем (`volume`),
-долю (`density`) и значения констант (`constant`) по настройкам расширения `check-text/code-comments`: словам
-истории и сбоя, шаблону пометки и пределам (ключи: [параметры]({{harness.docs}}/harness-parameters.md#check-text)).
+долю (`density`) и значения констант (`constant`); пределы задают настройки расширения `check-text/code-comments`
+([параметры]({{harness.docs}}/harness-parameters.md#check-text)).
 
 Правило `constant` отклоняет в комментарии число, равное значению числовой константы: в C# -
 объявленной в самом файле или в проекте `.csproj` и названной в файле, в TypeScript и JavaScript -

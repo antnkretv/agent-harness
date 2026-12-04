@@ -18,19 +18,7 @@ import runpy
 import sys
 from pathlib import Path
 
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8")
-    except (AttributeError, ValueError):
-        pass
-
-_root = Path(__file__).resolve().parents[2]
-if not (_root / ".harness").is_dir():
-    _root = _root.parent
-for _path in (".harness/project/manifest.json", ".harness/kit/methodology.json", ".harness/kit/lib/manifest.py"):
-    if not (_root / _path).is_file():
-        raise SystemExit(f"Installed harness file is missing: {_root / _path}")
-ROOT = str(_root)
+ROOT = str(Path(__file__).resolve().parents[2])
 runpy.run_path(os.path.join(ROOT, ".harness", "kit", "scripts", "script_paths.py"))
 from ci_common import methodology
 import review_policy as plan

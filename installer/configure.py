@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .catalog import (
     STACK,
-    app_schema,
+    app_shape,
     shape_problems,
     branch_problems,
     enabled,
@@ -110,6 +110,10 @@ def configured(s: Session) -> dict:
     checked = s.ask(yesno("modules.ci-check", s.catalog["modules"]["ci-check"]["question"], ON)) == ON
     tracker_of(s, forge, origin)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
+    for key in ("developer", "reviewer"):
+        meta, holder = s.catalog["modules"]["agents"]["settings"][key], "modules.agents.settings"
+        titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
+        s.ask(Question(f"{holder}.{key}", "single", meta["question"], titles, agents[0], setting_parser(holder, key, meta)))
     if checked:
         review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
     else:
@@ -511,7 +515,7 @@ def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entrie
 def app_parser(field: str):
     def parse(raw) -> dict:
         value = {} if raw in ("", None) else object_parser(raw)
-        problems = shape_problems(value, app_schema(field), field)
+        problems = shape_problems(value, app_shape(field), field)
         if problems:
             raise ValueError(problems[0])
         return value

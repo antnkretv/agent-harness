@@ -19,6 +19,9 @@ from ci_common import change_env, forge, log_tail, moment, msg
 from executables import executable
 from manifest import module_paths
 import pipeline_engine as engine
+import facts_change
+import facts_release
+import facts_review
 import pipeline_facts
 from pipeline_state import digest, locked, write_json
 from process_config import fallback
@@ -237,7 +240,7 @@ def session_values(state: dict) -> dict:
 
 def terms(state: dict) -> str:
     context = Course(state)
-    return "".join(fact.terms(context) for fact in pipeline_facts.hooked(context.step_list, "terms"))
+    return facts_change.terms(context) if pipeline_facts.produced(context.step_list, "task-branch") else ""
 
 
 
@@ -339,8 +342,8 @@ def attach(root: Path, session: str, data: dict) -> None:
         state = {**fresh_state(session, state["agent"], state.get("transcript", "")), "entry": dict(heard), "heard": heard}
     state.update(branch=data["branch"], change=data.get("change", 0))
     state.setdefault("entry", {})
-    for fact in pipeline_facts.hooked(pipeline_steps(state), "bind"):
-        fact.bind(state, data)
+    if pipeline_facts.produced(pipeline_steps(state), "reviewed"):
+        facts_review.default_review(state, data)
     save(root, state)
 
 
@@ -369,7 +372,7 @@ def report(flow: "Session", pull, known: bool | None, outcome: str) -> dict:
     found = {"PipelineState": outcome, "EntryTerms": terms(state),
              "ChangeLink": forge.change_link(pull.number) if pull else str(state.get("change") or "-"),
              "ReviewVerdicts": msg("value_unavailable"), "Assumptions": msg("value_no")}
-    for fact in pipeline_facts.hooked(flow.step_list, "report"):
+    for fact in pipeline_facts.reported(flow.step_list):
         found.update(fact.report(flow, known))
     return found
 
@@ -438,8 +441,7 @@ class Session(Course):
 
     @cached_property
     def pull(self):
-        locate = next((fact.locate for fact in pipeline_facts.hooked(self.step_list, "locate")), None)
-        return locate(self) if locate else None
+        return facts_release.release_change(self) if pipeline_facts.produced(self.step_list, "release-pr") else None
 
     @property
     def subject(self):
@@ -494,8 +496,8 @@ class Session(Course):
 
     def values(self, step: dict, **extra) -> dict:
         found = {**session_values(self.state), "StepKey": step["id"], "StepDoc": step["doc"]}
-        for fact in pipeline_facts.hooked(self.step_list, "supply"):
-            found.update(fact.supply(self))
+        if pipeline_facts.produced(self.step_list, "release-pr"):
+            found.update(facts_release.release_values(self))
         return {**found, **extra}
 
     def final(self, kind: str, outcome: str, **fields) -> Step:
@@ -546,28 +548,21 @@ class Session(Course):
         return self.walk(engine.pairs(engine.stages(name)))
 
     def prepare(self) -> None:
-        if self.bound:
-            for fact in pipeline_facts.hooked(self.step_list, "prepare"):
-                fact.prepare(self)
+        if self.bound and pipeline_facts.produced(self.step_list, "reviewed"):
+            facts_review.round_result(self)
 
     def route(self) -> Step | None:
-        for name in self.offer.actions:
-            found = pipeline_facts.actions()[name]
-            answer = found.route(self) if found.route else None
-            if answer is not None:
-                return answer
-        return None
+        return facts_release.follow_detour(self) if "detour" in self.offer.actions else None
 
     def settled(self) -> Step | None:
         for index, (stage, step) in enumerate(self.steps):
-            for fact in pipeline_facts.facts(step):
-                if not fact.settle:
-                    continue
-                found = fact.settle(self)
-                if isinstance(found, pipeline_facts.Outcome):
-                    return self.answer(stage, step, found)
-                if found:
-                    return self.walk(self.steps[index + 1:])
+            if "merged" not in step.get("done", []):
+                continue
+            found = facts_review.settled(self)
+            if isinstance(found, pipeline_facts.Outcome):
+                return self.answer(stage, step, found)
+            if found:
+                return self.walk(self.steps[index + 1:])
         return None
 
     def next(self) -> Step:
@@ -816,8 +811,8 @@ def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", 
     def heard(state: dict) -> None:
         if human:
             state.pop("stall", None)
-            for fact in pipeline_facts.hooked(pipeline_steps(state), "hear"):
-                fact.hear(state)
+            if pipeline_facts.produced(pipeline_steps(state), "clarified"):
+                facts_change.answered(state)
         if transcript:
             state["transcript"] = transcript
 

@@ -99,7 +99,7 @@
 | `requires`, `settings`, `secretsUse` | то же, что у модуля |
 | `secrets` | секреты площадки, которые нужны расширению |
 | `credentials` | у агента в CI: переменные входа CLI, которые агент принимает сверх `secrets` |
-| `provider` | у агента разработки: CLI поставщика `binary`, модель `model`, карта усилий методологии в усилия CLI `efforts`, общий промпт агента задач и разбора алертов `commonPrompt`, имя агента в хуках сессии `hook`, префикс вызова скилла `skillPrefix`, журнал сессии для учета затрат `journaled`, вход без секрета окружения `secretOptional`, переменные входа CLI мимо секретов комплекта `strayCredentials` (сессия агента любого поставщика стартует без них), запреты инструментов исполнителя `denies` и аргументы передачи задачи исполнителю `delegate` (`start`, `resume`, `create`, `mode`, `learn`; `{id}` - идентификатор сессии). Форму задает схема `tools/kit_support/schemas/provider.json`, ее проверяет `tools/kit.py check`; набор поставщиков сверяет `check-pipeline.py` с таблицами кода `agent_runtime` и `session_log` |
+| `provider` | у агента разработки: CLI поставщика `binary`, модель `model`, карта усилий методологии в усилия CLI `efforts`, общий промпт агента задач и разбора алертов `commonPrompt`, имя агента в хуках сессии `hook`, префикс вызова скилла `skillPrefix`, журнал сессии для учета затрат `journaled`, вход без секрета окружения `secretOptional`, переменные входа CLI мимо секретов комплекта `strayCredentials` (сессия агента любого поставщика стартует без них), запреты инструментов исполнителя `denies` и аргументы передачи задачи исполнителю `delegate` (`start`, `resume`, `create`, `mode`, `learn`; `{id}` - идентификатор сессии). Форму задает `PROVIDER` в `tools/kit_support/catalog_checks.py`, ее проверяет `tools/kit.py check`; набор поставщиков сверяет `check-pipeline.py` с таблицами кода `agent_runtime` и `session_log` |
 | `adapter` | реализация интерфейса модуля в `.harness/lib`: `<файл>.<класс>` |
 | `changeTemplate`, `issueTemplate` | пути установки формы запроса на изменение и формы задачи; на них ссылается `at` файла формы |
 | `origin` | часть хоста из `git remote get-url origin`, по которой вопрос "Где репозиторий?" предлагает расширение по умолчанию |
@@ -110,10 +110,10 @@
 
 | Поле | Что задает |
 | --- | --- |
-| `shape`, `fields`, `values`, `properties` | форма: `text`, `texts`, `number`, `records` (`fields.required`, `fields.optional`), `choice` и `choices` (`values` - список значений), `flag`, `object` (`properties` - поля объекта со своей схемой `shape`, без поля - любой объект); схему значения строит из формы `from_setting` в `.harness/lib/manifest_defaults.py` |
+| `shape`, `fields`, `values`, `properties`, `each` | форма: `text`, `texts`, `number`, `records` (`fields.required`, `fields.optional`), `choice` и `choices` (`values` - список значений), `flag`, `object` (`properties` - поля объекта со своей формой `shape`, `each` - одна форма всех полей, без них - любой объект); значение по форме проверяет `shape_problems` в `.harness/lib/manifest_defaults.py` |
 | `kind` | `decision` - решение владельца, `fact` - факт дерева |
 | `sources` | откуда значение: `literal`, `env`, `secret`; без поля - только литерал |
-| `required`, `default`, `pattern`, `minimum` | обязательность, значение по умолчанию, шаблон строки, нижняя граница числа; настройка без `question` берет ответ владельца в манифесте или `default` без вопроса |
+| `required`, `default`, `pattern`, `minimum` | обязательность, значение по умолчанию, шаблон строки, нижняя граница числа (`0` у списка - пустой список допустим); настройка без `question` берет ответ владельца в манифесте или `default` без вопроса |
 | `title` | имя настройки: его называет отказ приемки о незаданном факте; что задает настройка и как ответить - [справочник](docs/reference/harness-parameters.md#модули) |
 | `question`, `labels` | вопрос дерева, когда модуль или расширение настройки выбраны; у `choice` - короткие варианты `значение => метка`, без `labels` вариант - само значение |
 | `requires` | пути, без которых настройка не нужна: установщик ее не спрашивает, значение остается по умолчанию; модуль пути стоит в `order` раньше модуля настройки |

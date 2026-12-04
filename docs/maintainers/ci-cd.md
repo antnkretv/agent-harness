@@ -181,7 +181,7 @@ Markdown в разметку канала. Уведомления при это�
 Исполнителя всех сессий агента в CI задает расширение модуля `ci-agent`: `claude-code`, `codex` или
 `cursor`. Установщик пишет его в файлы CI переменной `AGENT_PROVIDER`. Модель и перевод уровня усилия
 в параметр провайдера задает комплект (`provider` расширения модуля `agents` каталога `modules.json`), переменные
-входа CLI - `secrets` и `credentials` расширения модуля `ci-agent`. Поле `runner` процесса или прохода
+входа CLI - `secrets` и `credentials` расширения модуля `ci-agent`. Поле `runner` методологии или прохода
 называет исполнителя из `runners` методологии: там его усилие, промпты и инструменты, а настройка `tools` модуля `issue-agent` или
 `alert-triage` в `project/manifest.json` дополняет инструменты агента задач и разбора алертов.
 
@@ -444,11 +444,10 @@ git тоже (`--output`).
 
 Если модуль `review` выключен, локальный круг ставится сразу: проходы идут параллельными агентами
 авторской сессии. Модель проходов - модель комплекта для провайдера сессии (`provider.model` расширения
-модуля `agents` каталога); для неизвестного провайдера проходы идут моделью сессии.
+модуля `agents` каталога).
 
-С `--execute` скрипт запускает сессии через `agent-run.py --mode review`. Исполнитель - `AGENT_PROVIDER`,
-иначе аргумент `--provider`, иначе провайдер авторской сессии, иначе агент разработки (модуль
-`agents`). Маркер вердикта называет исполнителя, который разбирал PR.
+С `--execute` скрипт запускает сессии через `agent-run.py --mode review`. Исполнитель - аргумент
+`--provider`, без него - `agents.reviewer` манифеста. Маркер вердикта называет исполнителя, который разбирал PR.
 
 База пакета - снимок базы PR у поставщика кода (`base_sha`), а не свежая ветка в origin: база, ушедшая
 вперед, круг не роняет. `--base` должен указывать на тот же снимок, иначе скрипт откажет. Исключение:
@@ -464,7 +463,7 @@ origin и при ушедшей вперед базе отказывает.
 ./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --provider <провайдер> --context TestResults/review-context.md
 ./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --collect --work <каталог круга из вывода подготовки>
 ./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --collect --work <каталог круга из вывода подготовки> --publish
-./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --execute --publish --context TestResults/review-context.md
+./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --provider <агент> --execute --publish --context TestResults/review-context.md
 ```
 
 `--reason` - ключ причины из записи `LocalReason` реестра
@@ -598,7 +597,7 @@ Ready не получает метку мержа без зеленых пров
 
 ### Замер автономии
 
-Замер показывает, какая доля PR агента доходит до Ready без человека. След человека - комментарий, ревью с телом или коммит без подписи агента до перевода в Ready. Подписи объявляет запись `policies.authorship` в [methodology.json](../../payload/.harness/methodology.json): комментарий агента без подписи отклоняет хук [forge-text-lint.py](../../payload/.harness/hooks/forge-text-lint.py), коммиту агента `commit-msg` ставит трейлер `Agent: <среда>` по переменной окружения среды. Опрос, который считает долю, проект подключает сам: формат записей выжимки и подписи стабильны.
+Замер показывает, какая доля PR агента доходит до Ready без человека. След человека - комментарий, ревью с телом или коммит без подписи агента до перевода в Ready. Подписи объявляет запись `policies.authorship` в [methodology.json](../../payload/.harness/methodology.json): комментарий агента без подписи отклоняет хук [forge-text-lint.py](../../payload/.harness/hooks/forge-text-lint.py). Опрос, который считает долю, проект подключает сам: формат записей выжимки и подписи стабильны.
 
 - PR агента - PR, в котором до перевода в Ready есть коммит агента.
 - Записи ботов и коммит слияния базы следом человека не считаются.

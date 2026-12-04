@@ -18,6 +18,7 @@ import tempfile
 from ci_common import ROOT, bash, agent_run_command, change_env, forge, tracker, msg, log_tail, workflow
 from manifest import methodology
 import pipeline_engine as engine
+import facts_review
 import pipeline_facts
 from pipeline_state import Blocked, SourceTree, Journal, digest, file_hash
 from pipeline_readiness import Readiness
@@ -163,7 +164,7 @@ class Pipeline:
         return {'argv': argv, 'exit': result.returncode, 'log': str(path), 'sha256': file_hash(path)}
 
     def agent(self, definition: dict, step: dict, key: str, audit: bool) -> dict:
-        reference = process_config.runner_of(definition, 'auditRunner' if audit else 'runner')
+        reference = methodology('auditRunner' if audit else 'runner')
         if not process_config.effort(reference):
             raise Blocked(msg('runtime_missing_agent_runner') + str(reference))
         selected = process_config.selected_runner(str(reference))
@@ -342,12 +343,11 @@ class Pipeline:
         return 'success', False
 
     def verdict(self, definition: dict, request: bool = False) -> str | None:
-        judges = [(step, fact.verdict) for step in definition.get('steps', []) for fact in pipeline_facts.facts(step)
-                  if fact.verdict]
-        if not judges:
+        judged = [step for step in definition.get('steps', []) if 'reviewed' in step.get('done', [])]
+        if not judged:
             return None
-        self.answered = judges[0][0]
-        return judges[0][1](self, request)
+        self.answered = judged[0]
+        return facts_review.judged(self, request)
 
     def settled(self) -> int:
         found = engine.readiness_step(self.steps)
@@ -362,7 +362,7 @@ class Pipeline:
             raise Blocked(msg('runtime_merged_head_differs_from_the_previously_verified_ready_head'))
         steps = self.processes[stage['process']]['steps']
         merged = next(position for position, item in enumerate(steps)
-                      if any(fact.settle for fact in pipeline_facts.facts(item)))
+                      if 'merged' in item.get('done', []))
         before = tuple(item['id'] for item in steps[:merged])
         for entry in self.steps[index:]:
             skipped = before if entry is stage else ()

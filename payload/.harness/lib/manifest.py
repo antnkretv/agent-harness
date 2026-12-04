@@ -8,7 +8,7 @@ import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from manifest_defaults import STACK, effective, enabled, manifest_schema, module_on  # noqa: E402
+from manifest_defaults import STACK, effective, enabled, manifest_shape, module_on, shape_problems  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 CATALOG = "state/modules.json"
@@ -323,15 +323,13 @@ def _joined(kit, extra):
 
 
 def problems(raw: dict | None = None, catalog: dict | None = None) -> list[str]:
-    import shape
-
     if raw is None:
         try:
             with open(harness_file(MANIFEST), encoding="utf-8") as handle:
                 raw = json.load(handle)
         except (OSError, ValueError) as error:
             return [f"{MANIFEST}: {error}"]
-    return shape.checked(raw, manifest_schema(_data(CATALOG) if catalog is None else catalog))
+    return shape_problems(raw, manifest_shape(_data(CATALOG) if catalog is None else catalog), "")
 
 
 def extension_value(module: str, field: str) -> str:

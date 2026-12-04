@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -86,7 +85,6 @@ def app_hook_directories(configured_apps: list[dict[str, str]]) -> list[str]:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("profiles_cli")).parse_args()
     failures = []
     configured_apps = get_records("apps", [])
 

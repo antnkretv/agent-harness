@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import copy
 import json
-import os
+import re
 
 STACK = "stack"
-SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schemas")
 
 
 def module_on(entry: object) -> bool:
@@ -176,81 +175,117 @@ def defaulted(project: dict, catalog: dict) -> list[str]:
 ENV_NAME = "[A-Z][A-Z0-9_]*"
 SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
 CHOICE_SHAPES = ("choice", "choices")
+KINDS = {"text": str, "texts": list, "number": (int, float), "records": list, "choice": str, "choices": list,
+         "flag": bool, "object": dict}
+OFF = {"shape": "object", "required": True, "properties": {
+    "reason": {"shape": "text", "required": True}, "replacement": {"shape": "text"}}}
 
 
-def from_setting(spec: dict) -> dict:
-    shape = spec.get("shape")
-    if shape == "text":
-        literal = {"type": "string", **({"pattern": spec["pattern"]} if spec.get("pattern") else {})}
-        if spec.get("required") and "default" not in spec:
-            literal["minLength"] = 1
-    elif shape == "number":
-        literal = {"type": "number", **({"minimum": spec["minimum"]} if "minimum" in spec else {})}
-    elif shape == "texts":
-        literal = {"type": "array", "items": {"type": "string"}}
-        if spec.get("required") and "default" not in spec:
-            literal["minItems"] = 1
-    elif shape in CHOICE_SHAPES:
-        literal = {"enum": list(spec.get("values", []))}
-        literal = literal if shape == "choice" else {"type": "array", "items": literal, "uniqueItems": True}
-    elif shape == "records":
-        fields = spec.get("fields", {})
-        literal = {"type": "array", "items": {
-            "type": "object", "additionalProperties": False, "required": list(fields.get("required", [])),
-            "properties": {name: {"type": "string"} for name in [*fields.get("required", []), *fields.get("optional", [])]}}}
-    elif shape == "object" and "properties" in spec:
-        literal = {"type": "object", "additionalProperties": False,
-                   "properties": {name: from_setting(inner) for name, inner in spec["properties"].items()}}
-    elif shape == "object":
-        literal = {"type": "object"}
-    elif shape == "flag":
-        literal = {"type": "boolean"}
-    else:
-        literal = {}
+def _item(spec: dict) -> dict:
+    if spec["shape"] == "texts":
+        return {"shape": "text", **({"pattern": spec["pattern"]} if "pattern" in spec else {})}
+    if spec["shape"] == "choices":
+        return {"shape": "choice", "values": spec["values"]}
+    fields = spec.get("fields", {})
+    return {"shape": "object", "properties": spec.get("properties") or {
+        name: {"shape": "text", "required": name in fields.get("required", [])}
+        for name in [*fields.get("required", []), *fields.get("optional", [])]}}
+
+
+def shape_problems(value, spec: dict, where: str) -> list[str]:
+    from platform_messages import msg
+
     sources = spec.get("sources", ["literal"])
-    options = [literal] if "literal" in sources else []
-    if "secret" in sources:
-        options.append({"type": "object", "additionalProperties": False, "required": ["secret"],
-                        "properties": {"secret": {"type": "string", "pattern": ENV_NAME}}})
-    if "env" in sources:
-        options.append({"type": "object", "additionalProperties": False, "required": ["env"],
-                        "properties": {"env": {"type": "string", "pattern": ENV_NAME}, "default": literal}})
-    return options[0] if len(options) == 1 else {"anyOf": options}
+    if isinstance(value, dict) and value.keys() & {"secret", "env"} and set(sources) - {"literal"}:
+        kind = "secret" if "secret" in value else "env"
+        if kind not in sources or set(value) - {kind, "default" if kind == "env" else kind} \
+                or not isinstance(value[kind], str) or not re.fullmatch(ENV_NAME, value[kind]):
+            return [msg("shape_value", where, json.dumps(value, ensure_ascii=False), f"{{{kind}: {ENV_NAME}}}")]
+        return shape_problems(value["default"], {**spec, "sources": ["literal"]}, where) if "default" in value else []
+    shape = spec["shape"] if "literal" in sources else "/".join(sources)
+    if not isinstance(value, KINDS.get(shape, ())) or isinstance(value, bool) != (shape == "flag"):
+        return [msg("shape_value", where, json.dumps(value, ensure_ascii=False), shape)]
+    if spec.get("required") and "default" not in spec and value in ("", []) and spec.get("minimum") != 0:
+        return [msg("shape_missing", where)]
+    expected = spec.get("pattern") or ", ".join(spec.get("values", [])) or spec.get("minimum")
+    if shape == "text" and "pattern" in spec and not re.fullmatch(spec["pattern"], value) \
+            or shape == "choice" and value not in spec["values"] or shape == "number" and value < spec.get("minimum", value):
+        return [msg("shape_value", where, json.dumps(value, ensure_ascii=False), expected)]
+    if shape in ("texts", "choices", "records"):
+        found = [line for index, item in enumerate(value) for line in shape_problems(item, _item(spec), f"{where}[{index}]")]
+        keys = [item.get(spec["key"]) for item in value if isinstance(item, dict)] if "key" in spec else []
+        return found + [msg("shape_value", where, key, spec["key"]) for key in {key for key in keys if keys.count(key) > 1}]
+    if shape != "object":
+        return []
+    if spec.get("off") and "off" in value:
+        return shape_problems(value, {"shape": "object", "properties": {"off": OFF}}, where)
+    properties, each = spec.get("properties"), spec.get("each")
+    if each is not None and isinstance(spec.get("default"), dict) and spec["default"]:
+        properties = dict.fromkeys(spec["default"], each)
+    found = [msg("shape_missing", f"{where}.{name}" if where else name) for name, inner in (properties or {}).items()
+             if inner.get("required") and "default" not in inner and name not in value]
+    for name, item in value.items():
+        place = f"{where}.{name}" if where else name
+        inner = each if properties is None else properties.get(name)
+        if properties is not None and inner is None or "names" in spec and not re.fullmatch(spec["names"], name):
+            found.append(msg("shape_unknown", place))
+        elif inner is not None:
+            found += shape_problems(item, inner, place)
+    return found
 
 
-def _settings_schema(specs: dict) -> dict:
-    return {"type": "object", "additionalProperties": False,
-            "required": [key for key, meta in specs.items() if meta.get("required") and "default" not in meta],
-            "properties": {key: from_setting(meta) for key, meta in specs.items()}}
+def _holder(spec: dict, extensions: dict | None = None) -> dict:
+    settings = spec.get("settings") or {}
+    properties = {"settings": {"shape": "object", "properties": settings,
+                               "required": any(meta.get("required") and "default" not in meta for meta in settings.values())}}
+    if extensions:
+        properties["extensions"] = {"shape": "object", "properties": extensions}
+    return {"shape": "object", "off": True, "properties": properties}
 
 
-def _holder_schema(spec: dict, extensions: dict | None) -> dict:
-    properties = {"off": {"$ref": "#/$defs/off"}}
-    specs = spec.get("settings") or {}
-    if specs:
-        properties["settings"] = _settings_schema(specs)
-    if extensions is not None:
-        properties["extensions"] = {"type": "object", "additionalProperties": False, "properties": extensions}
-    on = {"required": ["settings"]} if properties.get("settings", {}).get("required") else {}
-    return {"type": "object", "additionalProperties": False, "properties": properties,
-            "if": {"required": ["off"]},
-            "then": {"additionalProperties": False, "properties": {"off": {"$ref": "#/$defs/off"}}}, "else": on}
+ID = "[a-z][a-z0-9-]*"
+TEXT = {"shape": "text"}
+TEXTS = {"shape": "texts"}
+COMMAND = {"shape": "text", "pattern": r"[^\n]*\S[^\n]*", "required": True}
+BRANCH = {"shape": "text", "pattern": r"[\w./-]+", "required": True}
+ROLES = "format|lint|analyze|architecture|test"
+RULE = {"doc": {"shape": "text", "pattern": r"[^\s#]+(#\S+)?", "required": True}, "gate": TEXT, "command": TEXTS,
+        "inputs": TEXTS, "copies": TEXTS, "base": {"shape": "flag"},
+        "module": {"shape": "text", "pattern": ID + "(/[a-z0-9-]+)?"}}
+COMMITS = ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert"]
+STACKS = ["node", "dotnet", "python", "go", "jvm", "other"]
+DOC_KEYS = ("instructionRoots", "machineTextPrefixes", "liveDocPrefixes", "typedPrefixes", "generatedSegments",
+            "historicalPrefixes", "generatedPrefixes", "payloadPrefixes")
+APP = {
+    "id": {"shape": "text", "pattern": "[a-z0-9][a-z0-9-]*", "required": True}, "path": {**TEXT, "required": True},
+    "stack": {"shape": "choice", "values": STACKS, "required": True}, "check": COMMAND,
+    "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "properties": {"command": COMMAND, "cwd": TEXT}}},
+    "waivers": {"shape": "object", "names": ROLES, "each": {**TEXT, "required": True}},
+    "configs": TEXTS, "doc": TEXT, "skill": TEXT,
+}
+MANIFEST = {
+    "project": {"shape": "object", "required": True, "properties": {
+        "name": {"shape": "text", "pattern": "[A-Za-z0-9][A-Za-z0-9 ._-]*", "required": True},
+        "gitConfigPrefix": {"shape": "text", "pattern": "[a-z0-9][a-z0-9-]*", "required": True}}},
+    "git": {"shape": "object", "required": True, "properties": {
+        "baseBranch": BRANCH, "releaseBranch": BRANCH,
+        "branchConvention": {"shape": "choice", "values": ["conventional", "gitflow"], "required": True}}},
+    "docs": {"shape": "object", "properties": {"index": TEXT, **{key: TEXTS for key in DOC_KEYS}}},
+    "apps": {"shape": "records", "key": "id", "properties": APP},
+    "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "off": True, "properties": RULE}},
+    "policies": {"shape": "object", "properties": {
+        "issues": {"shape": "object", "properties": {"priorities": TEXTS, "types": {"shape": "object", "names": ID, "each": {
+            "shape": "object", "properties": {"commit": {"shape": "choice", "values": COMMITS, "required": True}}}}}},
+        "size": {"shape": "object", "properties": {"exclude": TEXTS}},
+        "postApprovalFix": {"shape": "object", "properties": {"build": TEXTS}},
+        "findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
+    "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},
+                                                "session": {"shape": "texts", "pattern": COMMAND["pattern"]}}},
+}
 
 
-def manifest_schema(catalog: dict) -> dict:
-    with open(os.path.join(SCHEMA, "manifest.json"), encoding="utf-8") as handle:
-        schema = json.load(handle)
-    with open(os.path.join(SCHEMA, "methodology.json"), encoding="utf-8") as handle:
-        shared = json.load(handle)["$defs"]
-    rule = copy.deepcopy(shared["rule"])
-    del rule["properties"]["id"]
-    rule["required"] = [name for name in rule["required"] if name not in ("id", "module")]
-    schema["$defs"] = {**shared, **schema["$defs"], "ownRule": rule}
+def manifest_shape(catalog: dict) -> dict:
     specs = catalog.get("modules") or {}
-    modules = {}
-    for name, spec in specs.items():
-        extensions = {extension: _holder_schema(meta, None) for extension, meta in (spec.get("extensions") or {}).items()}
-        modules[name] = _holder_schema(spec, extensions if extensions else None)
-    schema["properties"]["modules"] = {"type": "object", "additionalProperties": False, "properties": modules,
-                                       "required": [name for name, spec in specs.items() if spec.get("required")]}
-    return schema
+    modules = {name: {**_holder(spec, {extension: _holder(meta) for extension, meta in (spec.get("extensions") or {}).items()}),
+                      "required": bool(spec.get("required"))} for name, spec in specs.items()}
+    return {"shape": "object", "properties": {**MANIFEST, "modules": {"shape": "object", "required": True, "properties": modules}}}

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 import hashlib
 import os
 import sys
@@ -25,7 +24,6 @@ def written(path: str, entry: dict) -> bytes | None:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("kit_files_cli")).parse_args()
     files = shell_files()
     if not files:
         print(msg("harness_files_no_lock", f"{KIT_LINK}/{FILES_STATE}"))

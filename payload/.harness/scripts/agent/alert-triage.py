@@ -21,6 +21,7 @@ import urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import agent_provider  # noqa: E402
+from process_config import ci_kind  # noqa: E402
 import rest  # noqa: E402
 import session_cost  # noqa: E402
 import text_templates  # noqa: E402
@@ -657,7 +658,7 @@ def dispatch(number: str, agent: bool) -> None:
 def run_select(_: argparse.Namespace) -> int:
     if not forge.repo():
         raise Refused(msg("triage_no_repository"))
-    provider = os.environ.get("AGENT_PROVIDER", "")
+    provider = ci_kind()
     agent = provider in agent_provider.KINDS and agent_provider.authorized(provider)
     number = os.environ.get("ISSUE", "").strip()
     if number:

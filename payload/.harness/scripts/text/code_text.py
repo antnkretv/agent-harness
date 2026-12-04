@@ -136,43 +136,17 @@ def js_surface(files: dict[str, str]) -> list[Violation]:
 PY_PRINTERS = {"print", "exit", "error", "fail", "die", "warn", "warning", "say", "log", "write"}
 PY_DECLARATION_KWARGS = {"metavar", "prog", "usage"}
 PY_REGEX = {"compile", "search", "match", "fullmatch", "sub", "subn", "findall", "finditer", "split"}
-PY_HELP_ARGUMENTS = {
-    "": {"help": None, "epilog": None},
-    "ArgumentParser": {"description": 2, "epilog": 3},
-    "add_parser": {"description": None},
-    "add_subparsers": {"title": None, "description": None},
-    "add_argument_group": {"title": 0, "description": 1},
-}
-HELP_FORMAT = re.compile(r"%\([^)]*\)[a-z]")
-
-
-def help_arguments(node: ast.Call) -> list[tuple[str, ast.AST]]:
-    table = {**PY_HELP_ARGUMENTS[""], **PY_HELP_ARGUMENTS.get(getattr(node.func, "id", getattr(node.func, "attr", "")), {})}
-    found = [(kw.arg, kw.value) for kw in node.keywords if kw.arg in table]
-    return found + [(arg, node.args[at]) for arg, at in table.items() if at is not None and at < len(node.args)]
-
-
-def help_nodes(value: ast.AST):
-    pending = [value]
-    while pending:
-        node = pending.pop()
-        if not (isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "msg"):
-            yield node
-            pending.extend(ast.iter_child_nodes(node))
-
-
-def cli_help(value: ast.AST) -> bool:
-    return any(isinstance(node, ast.Name) and node.id == "__doc__" or isinstance(node, ast.Attribute)
-               and node.attr == "__doc__" or isinstance(node, ast.Constant)
-               and isinstance(node.value, str) and re.search(r"[^\W\d_]", HELP_FORMAT.sub("", node.value))
-               for node in help_nodes(value))
+PY_HELP_KWARGS = {"help", "description", "epilog", "title"}
+PY_PARSERS = {"ArgumentParser", "add_argument", "add_parser", "add_subparsers", "add_argument_group",
+              "add_mutually_exclusive_group"}
 
 
 def help_literals(path: str, text: str, tree: ast.AST) -> list[Violation]:
-    return [Violation(path, value.lineno, msg("textreg_rule_cli_help", arg),
-                      (ast.get_source_segment(text, value) or "").split("\n")[0][:80])
+    return [Violation(path, kw.value.lineno, msg("textreg_rule_cli_help", kw.arg),
+                      (ast.get_source_segment(text, kw.value) or "").split("\n")[0][:80])
             for node in ast.walk(tree) if isinstance(node, ast.Call)
-            for arg, value in help_arguments(node) if cli_help(value)]
+            and getattr(node.func, "id", getattr(node.func, "attr", "")) in PY_PARSERS for kw in node.keywords
+            if kw.arg in PY_HELP_KWARGS and isinstance(kw.value, (ast.Constant, ast.JoinedStr)) and words(py_literal(kw.value))]
 
 
 def py_literal(node: ast.AST) -> str:
@@ -201,8 +175,8 @@ def python_exempt(tree: ast.AST) -> set[int]:
         inner: list[ast.AST] = []
         if isinstance(node, ast.keyword) and node.arg in PY_DECLARATION_KWARGS:
             inner = [node.value]
-        elif isinstance(node, ast.Call) and help_arguments(node):
-            exempt.update(id(child) for _, value in help_arguments(node) for child in help_nodes(value))
+        elif isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in PY_PARSERS:
+            inner = [kw.value for kw in node.keywords if kw.arg in PY_HELP_KWARGS]
         elif isinstance(node, ast.Call) and getattr(node.func, "attr", "") in PY_REGEX \
                 and getattr(getattr(node.func, "value", None), "id", "") == "re":
             inner = node.args[:1]
@@ -237,10 +211,8 @@ def python_file(path: str, text: str) -> list[Violation]:
         if isinstance(node, ast.Call):
             name = getattr(node.func, "id", getattr(node.func, "attr", ""))
             if name in printers and name != "msg":
-                declared = {id(value) for _, value in help_arguments(node)}
                 for value in [*node.args, *(kw.value for kw in node.keywords if kw.arg not in PY_DECLARATION_KWARGS)]:
-                    if id(value) not in declared:
-                        check(value, msg("textreg_rule_literal", name))
+                    check(value, msg("textreg_rule_literal", name))
         elif isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
             for arg in node.exc.args:
                 check(arg, msg("textreg_rule_raise"))

@@ -6,7 +6,6 @@ from ci_common import msg, processes
 from manifest import methodology, rules_by_id, skills
 import pipeline_facts
 from pipeline_state import Blocked
-import shape
 import text_templates
 
 
@@ -14,7 +13,7 @@ CHECKS = "checks"
 
 
 def readers() -> list[str]:
-    return shape.schema("methodology")["$defs"]["readiness"]["properties"]["reader"]["enum"]
+    return ["reviews", "threads", CHECKS]
 
 
 def entries() -> dict[str, dict]:
@@ -110,8 +109,7 @@ def walk(found: Iterable[tuple[dict, dict]], visit: Callable[[dict, dict], objec
 
 def variant_spec(value: dict) -> dict:
     spec = dict(value)
-    if "prompt" in spec:
-        spec["prompts"] = [spec.pop("prompt")]
+    spec["prompts"] = [spec.pop("prompt")] if "prompt" in spec else spec.get("prompts", [])
     return spec
 
 
@@ -123,6 +121,8 @@ def variant(step: dict, name: str) -> dict:
 
 
 def render(spec: dict, values: dict) -> str:
+    if "text" in spec:
+        return text_templates.fill(spec["text"], values)
     return "\n".join(text_templates.prompt_file(path, values) for path in spec["prompts"])
 
 
@@ -167,7 +167,7 @@ def readiness_step(found: list[dict]) -> tuple[dict, dict] | None:
 
 
 def judged(found: list[dict]) -> list[tuple[dict, dict]]:
-    return [(stage, step) for stage, step in pairs(found) if any(fact.verdict for fact in pipeline_facts.facts(step))]
+    return [(stage, step) for stage, step in pairs(found) if "reviewed" in step.get("done", [])]
 
 
 def require_readers(ready: dict, reviewed: bool) -> None:

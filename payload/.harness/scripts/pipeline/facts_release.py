@@ -11,7 +11,8 @@ import ci_common
 from executables import executable
 from facts_change import awaited, current_draft, labelled, mark_ready
 from manifest import workflow
-from pipeline_facts import act, action, checks, end, locates, observes, routes, supplies, wait, waives
+from facts_review import observe_merged, observe_ready
+from pipeline_facts import Action, Fact, act, end, wait
 from pipeline_state import Blocked
 from process_config import fallback
 import text_templates
@@ -68,7 +69,6 @@ def waiting(sha: str, state: str):
     return wait("wait", {"ReleaseState": state}, head=sha)
 
 
-@locates("release-pr")
 def release_change(context):
     number = context.remembered("release", 0)
     if number:
@@ -79,7 +79,6 @@ def release_change(context):
     return found[0] if found else None
 
 
-@waives("release-pr")
 def cut_unreviewed(readiness, change) -> bool:
     found = readiness.base_entry(change, "release-pr")
     if not found:
@@ -90,7 +89,9 @@ def cut_unreviewed(readiness, change) -> bool:
             and cut_of(change.head_sha, source))
 
 
-@supplies("release-pr", "ProductionBranch", "BaseBranch", "ChangeNumber", "ChangeLink", "FixRef", "PollMinutes")
+RELEASE_VALUES = ("ProductionBranch", "BaseBranch", "ChangeNumber", "ChangeLink", "FixRef", "PollMinutes")
+
+
 def release_values(context) -> dict:
     pull, found = context.pull, fix(context)
     production, base = branches(context)
@@ -99,7 +100,6 @@ def release_values(context) -> dict:
             "FixRef": forge.change_ref(found.number) if found else "", "PollMinutes": fallback("pollMinutes")}
 
 
-@checks("release-pr", variants={"cut": ()})
 def cut(context, stage: dict, step: dict):
     if context.pull is not None:
         return None
@@ -117,12 +117,10 @@ def cuttable(context) -> bool:
     return plan(git(context.root, "rev-parse", f"origin/{base}^{{commit}}"), major=False)["mode"] == "release"
 
 
-@observes("release-pr")
 def observe_release(pipeline) -> dict:
     return current_draft(pipeline)
 
 
-@checks("release-ready", variants={"fix": ("FailedChecks",), "wait": ("ReleaseState",), "ready": ()})
 def release_ready(context, stage: dict, step: dict):
     pull = context.pull
     if pull.state == "closed":
@@ -146,7 +144,6 @@ def release_ready(context, stage: dict, step: dict):
     return None if checked else waiting(sha, msg("gate_release_checks"))
 
 
-@action("release-ready")
 def mark_release_ready(context, step, args, head: str = "") -> None:
     mark_ready(context.pull.number, step.head)
 
@@ -157,7 +154,6 @@ def merge_variants(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
     return handed(step, steps) if labelled(steps) else {"merge": (), "wait": ("ReleaseState",)}
 
 
-@checks("merged", variants=merge_variants)
 def merged(context, stage: dict, step: dict):
     if context.subject.state == "merged":
         return None
@@ -185,8 +181,6 @@ def released(context, step: dict, sha: str) -> dict:
     return {name: check for name, check in checks_of(context, sha, True).items() if own(check)}
 
 
-@checks("release-delivered", variants={"wait": ("ReleaseState",), "accept": ("SHA", "ReleaseJobs"),
-                                        "hotfix": ("FailedChecks", "SHA")})
 def delivered(context, stage: dict, step: dict):
     found_fix = fix(context)
     sha = found_fix.merge_sha if found_fix is not None and found_fix.state == "merged" \
@@ -207,12 +201,10 @@ def delivered(context, stage: dict, step: dict):
     return act("accept", {"SHA": sha, "ReleaseJobs": ", ".join(sorted(found))}, head=sha)
 
 
-@observes("release-delivered")
 def observe_delivery(pipeline) -> dict:
     raise Blocked(msg('runtime_release_completion_requires_observed_release_workflow_and_back_me'))
 
 
-@checks("fix-green", variants={"fix": ("FailedChecks",)})
 def fix_green(context, stage: dict, step: dict):
     found_fix = fix(context)
     if found_fix.state == "closed":
@@ -224,7 +216,6 @@ def fix_green(context, stage: dict, step: dict):
     return None
 
 
-@checks("fix-ready-status", variants={"review": (), "wait": ("ReleaseState",)})
 def fix_ready(context, stage: dict, step: dict):
     found_fix = fix(context)
     found = checks_of(context, found_fix.head_sha, False) if found_fix.state == "open" else {}
@@ -248,7 +239,6 @@ def fix_ready(context, stage: dict, step: dict):
     return act("review", head=found_fix.head_sha)
 
 
-@action("fix-review")
 def request_fix_review(context, step, args, head: str = "") -> None:
     found_fix = fix(context)
     forge.request_review(found_fix.number)
@@ -258,14 +248,12 @@ def request_fix_review(context, step, args, head: str = "") -> None:
                             "since": context.now()})
 
 
-@checks("release-closed", variants={"close": ()})
 def release_closed(context, stage: dict, step: dict):
     if context.pull.state == "open" or git(context.root, "ls-remote", "--heads", "origin", "refs/heads/" + context.pull.head):
         return act("close", head=fix(context).merge_sha)
     return None
 
 
-@action("release-close")
 def close_release(context, step, args, head: str = "") -> None:
     pull = context.pull
     if pull.state == "open":
@@ -281,7 +269,6 @@ def close_release(context, step, args, head: str = "") -> None:
             raise
 
 
-@action("detour", flags=(("fix", {"type": int, "default": 0, "metavar": "PR"}),))
 def start_detour(context, step, args, head: str = "") -> None:
     spec = (step.spec or {}).get("detour")
     if not spec:
@@ -300,7 +287,6 @@ def start_detour(context, step, args, head: str = "") -> None:
     context.keep(detour={**spec, "change": args.fix, "from": step.key})
 
 
-@routes("detour")
 def follow_detour(context):
     found = detour(context)
     if not found or found.get("abandon") and context.pull is not None and context.pull.state == "merged":
@@ -317,3 +303,22 @@ def follow_detour(context):
         step = context.renewed().next()
         return step if step.head else replace(step, head=head)
     return None
+
+
+FACTS = {
+    "release-pr": Fact(cut, {"cut": ()}, observe=observe_release),
+    "release-ready": Fact(release_ready, {"fix": ("FailedChecks",), "wait": ("ReleaseState",), "ready": ()},
+                          observe=observe_ready, then="mark-ready"),
+    "merged": Fact(merged, merge_variants, observe=observe_merged, history=True),
+    "release-delivered": Fact(delivered, {"wait": ("ReleaseState",), "accept": ("SHA", "ReleaseJobs"),
+                                          "hotfix": ("FailedChecks", "SHA")}, observe=observe_delivery),
+    "fix-green": Fact(fix_green, {"fix": ("FailedChecks",)}),
+    "fix-ready-status": Fact(fix_ready, {"review": (), "wait": ("ReleaseState",)}),
+    "release-closed": Fact(release_closed, {"close": ()}),
+}
+ACTIONS = {
+    "release-ready": Action(mark_release_ready),
+    "fix-review": Action(request_fix_review),
+    "release-close": Action(close_release),
+    "detour": Action(start_detour, flags=(("fix", {"type": int, "default": 0, "metavar": "PR"}),)),
+}
