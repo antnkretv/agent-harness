@@ -175,7 +175,7 @@ def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
         problems.append(msg("pipeline_prompt_marker_missing", where))
 
     bar = entry["doc"]
-    if "${ReviewBase}/" + bar not in text:
+    if bar != entry["prompt"] and "${ReviewBase}/" + bar not in text:
         problems.append(msg("pipeline_prompt_bar_not_base", where, bar))
 
     if "${ReviewDecided}" not in text:

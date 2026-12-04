@@ -49,7 +49,7 @@
 - [ ] {{#if setting:agents.findings=same-pr}}Находки по пути починены здесь и перечислены в разделе "Находки"{{else}}Находки разобраны по политике `agents.findings`, дефекты PR починены в нем{{/if}} - `.agents/rules/scope-findings.md`
 - [ ] Для каждой сущности определен свой SoT - `.harness/kit/CONTRIBUTING.md` §13, SoT
 - [ ] Код соответствует принципам DRY и KISS - `.harness/kit/CONTRIBUTING.md` §13, DRY и KISS <!-- when: feat fix refactor chore -->
-- [ ] Новые запросы к данным сверены с запросами модуля - `.harness/kit/prompts/review/criteria/requirements.md` <!-- when: feat fix refactor -->
+- [ ] Новые запросы к данным сверены с запросами модуля - `.harness/kit/prompts/review/requirements.md` <!-- when: feat fix refactor -->
 - [ ] Права и принадлежность данных берутся из серверного контекста - `.harness/kit/CONTRIBUTING.md` §13, безопасность <!-- when: feat fix refactor -->
 - [ ] Новые тесты проверяют бизнес-правила, по сценарию на правило - [критерий полезности теста](/.agents/rules/test-usefulness.md) <!-- when: feat fix -->
 - [ ] Тексты, ошибки и новые комментарии соответствуют стандартам - [текста](/.agents/rules/text.md) и [комментариев](/.agents/rules/code-comments.md)

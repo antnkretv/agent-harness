@@ -1202,7 +1202,7 @@
         "budget": 2,
         "job": "review-requirements",
         "context": true,
-        "doc": ".harness/kit/prompts/review/criteria/requirements.md",
+        "doc": ".harness/kit/prompts/review/requirements.md",
         "prompt": ".harness/kit/prompts/review/requirements.md",
         "runner": "review-requirements"
       },
@@ -1218,7 +1218,7 @@
             "CLAUDE.md"
           ]
         },
-        "doc": ".harness/kit/prompts/review/criteria/architecture.md",
+        "doc": ".harness/kit/prompts/review/architecture.md",
         "prompt": ".harness/kit/prompts/review/architecture.md",
         "runner": "review-architecture"
       }

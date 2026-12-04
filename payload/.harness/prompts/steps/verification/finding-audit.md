@@ -3,8 +3,8 @@
 Если голова, база и правила аудита не изменились, используй подтверждение прошлого прогона.
 
 Пройди по собственному дифу теми же планками, что и круг: [`.harness/kit/REVIEW.md`](../../../REVIEW.md),
-[`.harness/kit/prompts/review/criteria/requirements.md`](../../../prompts/review/criteria/requirements.md) и
-[`.harness/kit/prompts/review/criteria/architecture.md`](../../../prompts/review/criteria/architecture.md). Планки бери с
+[`.harness/kit/prompts/review/requirements.md`](../../../prompts/review/requirements.md) и
+[`.harness/kit/prompts/review/architecture.md`](../../../prompts/review/architecture.md). Планки бери с
 базовой ветки - оттуда же, откуда их берет круг.
 
 Сравнивай с базой целиком, а не по последним коммитам.
@@ -31,7 +31,7 @@
 6. **Поверхность без читателя.** У поля контракта, события, параметра и признака, которые завел
    этот PR, есть вызывающий. Недостижимую ветку сними.
 7. **Масштаб путей PR.** Запрос в цикле, выборку без предела, полный проход по растущей таблице и
-   обход чаще нужного проверь по [`architecture.md`](../../../prompts/review/criteria/architecture.md).
+   обход чаще нужного проверь по [`architecture.md`](../../../prompts/review/architecture.md).
 8. **Структура папок.** Новую папку с одним файлом или папку, где после удаления остался один
    файл, проверь на лишнее дробление. Объединяй по ответственности; число файлов не заменяет
    смысловую границу и не требует создавать искусственный второй файл.
