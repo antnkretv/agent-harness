@@ -402,7 +402,7 @@ GitHub закрывает сам.
 `ci-agent`. Процессы и промпты ссылаются полем `runner` на исполнителя: `review-code`, `review-requirements`,
 `review-architecture`, `issue-agent`, `alert-triage`; инструменты исполнителя - `runners.<id>.tools`
 methodology с настройкой `tools` модуля `issue-agent` или `alert-triage`. Признаки авторства агента
-(переменные сессии, почты и трейлеры коммитов, подпись) несут поля `policies.authorship` расширений
+(переменные сессии и подпись) несут поля `policies.authorship` расширений
 `agents/*` каталога: читатель авторства берет все расширения, а не только выбранные.
 Пул машин CI задает отдельный модуль `runners`.
 
