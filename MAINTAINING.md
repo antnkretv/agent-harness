@@ -45,17 +45,20 @@ Smoke не подтверждает настройку секретов, дос�
 
 - **Отклоняется детерминированно:** Edit, Write, MultiEdit и NotebookEdit по пути, в том числе через
   символьную ссылку; в Bash - перенаправление `>`, `>>`, `>|`, `&>`, в том числе с heredoc, `tee`,
-  `sed -i`, `perl -i`, `gawk -i inplace`, `mv`, `cp`, `rm`, `ln`, `install`, `truncate`, `touch`, `dd of=`,
-  `rsync`, `unlink`, `shred`, `find` с `-delete` или `-exec`, `git checkout`, `restore`, `mv`, `rm` и
-  `stash` с таким путем, `git apply`, `git am` и `patch`, если патч из файла или heredoc затрагивает такой
-  файл. Команды внутри `bash -c`, `sh -c`, `eval`, `$(...)`, после `sudo`, `env` и присваиваний разбираются так же.
+  `sed -i`, `perl -i`, `gawk -i inplace`, `mv`, `cp`, `rm`, `ln`, `install`, `truncate`, `touch`, `rsync`,
+  `unlink`, `shred` с таким путем, в том числе источником, `dd of=`, `find` с `-delete` или с `-exec`
+  такой команды, `git checkout`, `restore`, `mv`, `rm` и `stash push` с таким путем, `git apply`, `git am`
+  и `patch`, если патч из файла или heredoc затрагивает такой файл. Так же разбираются команды внутри
+  `bash -c` и связок вроде `bash -lc`, `sh -c`, `eval`, `$(...)` и обратных кавычек, в том числе в
+  двойных кавычках, после `sudo`, `env`, `nice`, `timeout`, `xargs` с их опциями и после присваиваний.
 - **Отклоняется по признаку:** код `python -c`, `node -e`, `perl -e` и heredoc интерпретатора, если в нем
   есть защищенное имя и признак записи (`write`, `remove`, `rename`, режим `"w"` и подобные). Такой код
   отклоняется, даже если пишет в другой файл: правь его инструментом правки или скриптом в файле.
 - **Не ловится:** имя из переменной, glob или вычисленное (`f=README.md; rm "$f"`, `rm R*.md`), путь
   из конвейера (`echo README.md | xargs rm`), удаление каталога целиком (`rm -r docs`), операции над
   всем деревом (`git checkout .`, `git reset --hard`, `git merge`, `git stash` без пути), запись скриптом
-  из файла (`python3 tool.py --out README.md`), патч из конвейера (`git diff | git apply`).
+  из файла (`python3 tool.py --out README.md`), код и патч из конвейера (`git diff | git apply`,
+  `cat <<EOF | python3`), вложенные скобки в `$(...)`.
 - Без интерпретатора Python хук не запускается, и Claude Code пропускает вызов: запрет держится, пока
   работает лаунчер `payload/.harness/hooks/python.cmd`.
 

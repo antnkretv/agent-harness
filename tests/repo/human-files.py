@@ -61,6 +61,22 @@ DENIED_COMMANDS = (
     "echo $(rm README.md)",
     "ls; echo x > AGENTS.md # заметка",
     "echo 'unbalanced > README.md",
+    "git apply AGENTS.patch",
+    "echo \"# Title\" > README.md",
+    "printf '# x\\n' >> docs/AGENTS.md",
+    "git commit -m \"#12 fix\" && rm README.md",
+    "bash -c \"echo '# h' > README.md\"",
+    "x=\"$(rm README.md)\"",
+    "echo \"`rm AGENTS.md`\"",
+    "sudo -u root rm README.md",
+    "env -u FOO rm AGENTS.md",
+    "nice -n 5 rm README.md",
+    "timeout -s KILL 5 rm README.md",
+    "bash -lc 'rm README.md'",
+    "find . -name AGENTS.md -exec rm {} \\;",
+    "git stash -- README.md",
+    "perl -0777 -pi -e 's/a/b/' AGENTS.md",
+    "x=$((1<<2))\nrm README.md",
 )
 
 ALLOWED_COMMANDS = (
@@ -81,6 +97,12 @@ ALLOWED_COMMANDS = (
     "echo x > notes.md # README.md правит человек",
     "git apply fix.patch",
     "ls docs",
+    "git stash show -p -- README.md",
+    "perl -Mstrict -ne 'print' README.md",
+    "perl -MList::Util=sum -lane 'print' AGENTS.md",
+    "find . -name README.md -exec grep -l agent {} +",
+    "dd if=README.md of=/tmp/x",
+    "echo $# > /tmp/count # README.md",
 )
 
 
@@ -104,34 +126,39 @@ def denied(event: dict, project: str) -> bool:
 
 def main() -> int:
     problems = []
+    count = 0
+
+    def probe(cwd: str, tool: str, data: dict, expected: bool, note: str = "") -> None:
+        nonlocal count
+        count += 1
+        if denied({"tool_name": tool, "tool_input": data, "cwd": cwd}, cwd) != expected:
+            problems.append(f"{'не отклонен' if expected else 'отклонен'}{note}: {tool} {json.dumps(data, ensure_ascii=False)}")
+
     with tempfile.TemporaryDirectory() as cwd:
+        subprocess.run(["git", "init", "-q", cwd], check=True)
         (Path(cwd) / "fix.patch").write_text("--- a/src/x.py\n+++ b/src/x.py\n", encoding="utf-8")
         (Path(cwd) / "AGENTS.patch").write_text("--- a/AGENTS.md\n+++ b/AGENTS.md\n", encoding="utf-8")
         (Path(cwd) / "link.md").symlink_to("README.md")
-        cases = [(tool, {key: path}, True) for path in DENIED_PATHS
-                 for tool, key in (("Edit", "file_path"), ("Write", "file_path"), ("MultiEdit", "file_path"),
-                                   ("NotebookEdit", "notebook_path"))]
-        cases += [("Write", {"file_path": path}, False) for path in ALLOWED_PATHS]
-        cases += [("Edit", {"file_path": "link.md"}, True), ("Read", {"file_path": "README.md"}, False)]
-        cases += [("Bash", {"command": command}, True) for command in DENIED_COMMANDS]
-        cases += [("Bash", {"command": "git apply AGENTS.patch"}, True)]
-        cases += [("Bash", {"command": command}, False) for command in ALLOWED_COMMANDS]
-        subprocess.run(["git", "init", "-q", cwd], check=True)
-        for tool, data, expected in cases:
-            if denied({"tool_name": tool, "tool_input": data, "cwd": cwd}, cwd) != expected:
-                problems.append(f"{'не отклонен' if expected else 'отклонен'}: {tool} {json.dumps(data, ensure_ascii=False)}")
+        for path in DENIED_PATHS:
+            for tool in TOOLS[:-1]:
+                probe(cwd, tool, {"notebook_path" if tool == "NotebookEdit" else "file_path": path}, True)
+        for path in ALLOWED_PATHS:
+            probe(cwd, "Write", {"file_path": path}, False)
+        probe(cwd, "Edit", {"file_path": "link.md"}, True)
+        probe(cwd, "Read", {"file_path": "README.md"}, False)
+        for command in DENIED_COMMANDS:
+            probe(cwd, "Bash", {"command": command}, True)
+        for command in ALLOWED_COMMANDS:
+            probe(cwd, "Bash", {"command": command}, False)
         subprocess.run(["git", "-C", cwd, "config", "core.ignorecase", "true"], check=True)
-        folded = [("Write", {"file_path": "docs/readme.md"}), ("Bash", {"command": "rm Agents.md"})]
-        cases += [(tool, data, True) for tool, data in folded]
-        for tool, data in folded:
-            if not denied({"tool_name": tool, "tool_input": data, "cwd": cwd}, cwd):
-                problems.append(f"не отклонен при core.ignorecase: {tool} {json.dumps(data, ensure_ascii=False)}")
+        probe(cwd, "Write", {"file_path": "docs/readme.md"}, True, " при core.ignorecase")
+        probe(cwd, "Bash", {"command": "rm Agents.md"}, True, " при core.ignorecase")
     settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
     entries = [entry for entry in settings["hooks"].get("PreToolUse", [])
                if any("human-files.py" in hook["command"] for hook in entry["hooks"])]
     if len(entries) != 1 or set(entries[0]["matcher"].split("|")) != set(TOOLS):
         problems.append(f"PreToolUse в .claude/settings.json не подключает хук на {'|'.join(TOOLS)}")
-    print("\n".join(problems) or f"human-files: {len(cases)} проб, отказы и пропуски верны")
+    print("\n".join(problems) or f"human-files: {count} проб, отказы и пропуски верны")
     return 1 if problems else 0
 
 
