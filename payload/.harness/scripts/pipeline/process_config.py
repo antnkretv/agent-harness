@@ -118,7 +118,7 @@ def session(name: str, change: str = "", data: str = "", decided: str = "", kind
         prompt = prompt_text(entry)
     except OSError:
         raise ValueError(msg("pipeline_no_prompt_files", name)) from None
-    runner = runner_for(entry["runner"], kind) if kind else selected_runner(entry["runner"])
+    runner = runner_for(entry["runner"], kind or ci_kind("reviewer"))
     return {
         "kind": runner["kind"],
         "model": runner["model"],

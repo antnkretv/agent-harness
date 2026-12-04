@@ -282,7 +282,7 @@ def manifest_shape(catalog: dict, methodology: dict) -> dict:
     modules = {name: {**_holder(spec, {extension: _holder(meta) for extension, meta in (spec.get("extensions") or {}).items()}),
                       "required": bool(spec.get("required"))} for name, spec in specs.items()}
     known = {rule["id"]: {"shape": "object", "off": True, "properties": {
-        **RULE, "settings": {"shape": "object", "properties": rule.get("settings") or {}}}} for rule in methodology.get("rules", [])}
+        "settings": {"shape": "object", "properties": rule.get("settings") or {}}}} for rule in methodology.get("rules", [])}
     rules = {**MANIFEST["rules"], "properties": known}
     return {"shape": "object", "properties": {**MANIFEST, "rules": rules,
                                               "modules": {"shape": "object", "required": True, "properties": modules}}}
