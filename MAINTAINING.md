@@ -209,8 +209,10 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
 ## Границы конфигурации процессов
 
 Что хранит `methodology.json` - [что объявляет
-конвейер](payload/.harness/README.md#что-объявляет-конвейер), настройки `agents.cli`, `issue-agent.tools` и
-`alert-triage.tools` манифеста - [модуль `agents`](docs/reference/harness-parameters.md#agents). Журналы и подтверждения - артефакты
+конвейер](payload/.harness/README.md#что-объявляет-конвейер), настройка `agents.cli` манифеста - [модуль
+`agents`](docs/reference/harness-parameters.md#agents), `issue-agent.tools` - [модуль
+`issue-agent`](docs/reference/harness-parameters.md#issue-agent), `alert-triage.tools` - [модуль
+`alert-triage`](docs/reference/harness-parameters.md#alert-triage). Журналы и подтверждения - артефакты
 прогона, в конфиги их не пиши.
 
 Решение проекта о правиле живет в разделе `rules` манифеста, а не в `methodology.json`: у реестра
