@@ -480,7 +480,7 @@ class Session:
         return self.state["acks"].get(engine.key(stage, step), {})
 
     def values(self, step: dict, **extra) -> dict:
-        found = {**session_values(self.state), "StepKey": step["id"], "StepDoc": step.get("doc", "")}
+        found = {**session_values(self.state), "StepKey": step["id"], "StepDoc": step["doc"]}
         for fact in pipeline_facts.hooked(self.step_list, "supply"):
             found.update(fact.supply(self))
         return {**found, **extra}
