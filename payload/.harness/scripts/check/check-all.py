@@ -15,8 +15,8 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, msg, rules_by_id, setting, shell_scripts  # noqa: E402
-from manifest import own_entries, unset_roles  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, msg, rules_by_id, shell_scripts  # noqa: E402
+from manifest import dotnet_solution, own_entries, unset_roles  # noqa: E402
 
 
 @dataclass
@@ -29,6 +29,7 @@ class Gate:
     cwd: str = "."
     title: str = ""
     unset: list[str] | None = None
+    missing: tuple[str, str] | None = None
 
 
 @dataclass
@@ -43,8 +44,6 @@ class Outcome:
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
-CODE_GATES = ("secret-scan", "diagnostic-integrity", "tool-pins", "shell-scripts", "comment-layer",
-              "node-adapter", "dotnet-format", "build-diagnostics")
 
 
 def prose_needed(changed: list[str]) -> bool:
@@ -54,57 +53,19 @@ def prose_needed(changed: list[str]) -> bool:
                           capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip())
 
 
-GITLEAKS_IMAGE = ("zricethezav/gitleaks:v8.30.1@sha256:"
-                  "c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f")
-GITLEAKS_CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "harness",
-                            GITLEAKS_IMAGE.split("@")[0].replace("/", "-").replace(":", "-"))
+GITLEAKS_SETUP = ".harness/kit/utils/provisioning/scripts/ensure-gitleaks.sh"
 
 
-def git_dirs() -> tuple[str, str] | None:
-    dirs = git("rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir").splitlines()
-    return (dirs[0], dirs[1]) if len(dirs) == 2 else None
-
-
-def bind(source: str, target: str) -> list[str]:
-    return ["--mount", f'type=bind,"source={source}",target={target}']
-
-
-def gitleaks() -> list[str] | None:
+def gitleaks() -> str | None:
     local = os.path.expanduser("~/.local/bin/gitleaks")
-    found = shutil.which("gitleaks") or (local if os.access(local, os.X_OK) else None)
-    if found:
-        return [found]
-    linux = sys.platform.startswith("linux")
-    if linux and os.access(GITLEAKS_CACHE, os.X_OK):
-        return [GITLEAKS_CACHE]
-    if not shutil.which("docker"):
-        return None
-    if not linux:
-        if not (dirs := git_dirs()):
-            return None
-        tree, common = dirs
-        inner = "/git/" + os.path.relpath(tree, common).replace(os.sep, "/")
-        return ["docker", "run", "--rm", *bind(ROOT, "/repo"), *bind(common, "/git"), "-w", "/repo",
-                "-e", f"GIT_DIR={inner}", "-e", "GIT_WORK_TREE=/repo", "-e", "GIT_CONFIG_COUNT=1",
-                "-e", "GIT_CONFIG_KEY_0=safe.directory", "-e", "GIT_CONFIG_VALUE_0=*", GITLEAKS_IMAGE]
-    try:
-        os.makedirs(os.path.dirname(GITLEAKS_CACHE), exist_ok=True)
-    except OSError:
-        return None
-    created = subprocess.run(["docker", "create", GITLEAKS_IMAGE], capture_output=True, text=True)
-    if created.returncode != 0:
-        return None
-    container = created.stdout.strip()
-    try:
-        copied = subprocess.run(["docker", "cp", f"{container}:/usr/bin/gitleaks", GITLEAKS_CACHE], capture_output=True)
-        return [GITLEAKS_CACHE] if copied.returncode == 0 else None
-    finally:
-        subprocess.run(["docker", "rm", container], capture_output=True)
+    return shutil.which("gitleaks") or (local if os.access(local, os.X_OK) else None)
 
 
-def secret_scan(*arguments: str, config: str = ".gitleaks.toml") -> list[str]:
-    command = gitleaks()
-    return [*command, *arguments, f"--config={config}", "--redact=100", "--no-banner"] if command else []
+def secret_scan(*arguments: str, config: str = ".gitleaks.toml", docs: bool = False) -> Gate:
+    found = gitleaks()
+    if not found:
+        return Gate("secret-scan", [], docs=docs, missing=("gitleaks", GITLEAKS_SETUP))
+    return Gate("secret-scan", [found, *arguments, f"--config={config}", "--redact=100", "--no-banner"], docs=docs)
 
 
 def write_ignored(path: str) -> None:
@@ -116,15 +77,19 @@ def write_ignored(path: str) -> None:
 
 
 def tree_scan() -> Gate:
-    command, dirs = gitleaks(), git_dirs()
-    if not command or not dirs:
-        return Gate("secret-scan", [])
-    path = os.path.join(dirs[0], "harness-gitleaks-tree.toml")
-    seen = "/git/" + os.path.relpath(path, dirs[1]).replace(os.sep, "/") if command[0] == "docker" else path
-    return Gate("secret-scan", secret_scan("dir", ".", config=seen), prepare=lambda: write_ignored(path))
+    path = os.path.join(git("rev-parse", "--path-format=absolute", "--git-dir"), "harness-gitleaks-tree.toml")
+    gate = secret_scan("dir", ".", config=path)
+    gate.prepare = lambda: write_ignored(path)
+    return gate
 
 
 FORMATTER_INPUTS = (".csharpierignore", ".editorconfig", "dotnet-tools.json")
+CONFIGURATION = re.compile(r"(?:^|\s)(?:-c|--configuration)[\s=]+([\w.-]+)")
+
+
+def build_configuration(app: dict) -> str:
+    found = CONFIGURATION.search(app["check"])
+    return found[1] if found else "Debug"
 
 
 def formatter_input(path: str) -> bool:
@@ -139,7 +104,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
     python = sys.executable
     scripts = ".harness/kit/scripts/check/"
     gates = [
-        Gate("secret-scan", secret_scan("git", ".", f"--log-opts={base}..HEAD"), docs=True),
+        secret_scan("git", ".", f"--log-opts={base}..HEAD", docs=True),
         tree_scan(),
         Gate("commit-format", [python, scripts + "check-commits.py", "--base", base], docs=True),
         Gate("diagnostic-integrity", [python, scripts + "check-diagnostic-integrity.py", "--base", base]),
@@ -178,10 +143,10 @@ def plan(base: str, changed: list[str], docs: bool = False,
     stacks = {app.get("stack") for app in apps}
     if "node" in stacks:
         gates.append(Gate("node-adapter", [python, scripts + "check-node-adapter.py"], code=True))
-    if setting("stack/dotnet", "solution") and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
+    if dotnet_solution() and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
         gates.append(Gate("dotnet-format", [python, scripts + "check-dotnet-format.py"], code=True))
     if "dotnet" in stacks:
-        configuration = setting("stack/dotnet", "configuration")
+        configuration = build_configuration(next(app for app in apps if app.get("stack") == "dotnet"))
         gates.append(Gate("build-diagnostics", [python, scripts + "check-build-diagnostics.py", "--configuration", configuration], code=True))
     for app in apps:
         gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"],
@@ -234,8 +199,8 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
             return Outcome(title, "error", note=msg("all_disabled_no_reason", gate.rule))
         note = msg("all_disabled", off["reason"], off["replacement"]) if off["replacement"] else off["reason"]
         return Outcome(title, "skipped", note=note, off=off["module"])
-    if not gate.command:
-        return Outcome(title, "error", note=msg("all_no_runner", gate.rule))
+    if gate.missing:
+        return Outcome(title, "error", note=msg("all_tool_missing", *gate.missing))
     if gate.prepare:
         gate.prepare()
     outcome = timed(title, gate.command, ROOT)
@@ -274,7 +239,7 @@ def report(outcomes: list[Outcome]) -> int:
 
 
 def staged(outcomes: list[Outcome], path: str) -> None:
-    failed = sorted({o.rule for o in outcomes if o.rule in CODE_GATES and o.status == "failed" and o.code == 1})
+    failed = sorted({o.rule for o in outcomes if o.rule and o.status == "failed" and o.code == 1})
     left = [f"{o.title} - {o.note}" for o in outcomes if o.status in ("failed", "error") and o.rule not in failed]
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"failed": failed, "left": left}, handle, ensure_ascii=False, indent=2)

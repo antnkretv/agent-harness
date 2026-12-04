@@ -27,7 +27,7 @@ harness-agent:
     - job: harness-agent-duplicate
       artifacts: true
   variables:
-    AGENT_PROVIDER: '{{harness.extension.ci-agent}}'
+    AGENT_PROVIDER: '{{modules.agents.settings.developer}}'
   script:
     - |
       set -euo pipefail

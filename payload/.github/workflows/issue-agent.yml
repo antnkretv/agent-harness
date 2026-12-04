@@ -18,7 +18,7 @@ permissions:
   actions: read
 
 env:
-  AGENT_PROVIDER: '{{harness.extension.ci-agent}}'
+  AGENT_PROVIDER: '{{modules.agents.settings.developer}}'
 
 jobs:
   gate:

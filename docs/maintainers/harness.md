@@ -22,7 +22,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 Модуль без расширения может включаться своими настройками, как `alert-triage`.
 
 Приложение `apps[]` включает путь `stack/<стек>` своего стека - адаптер `.harness/dotnet/` или `.config/`;
-настройки стека лежат в `modules.stack.extensions.<стек>.settings`. Модуль, чьи пути `requires` в каталоге не
+модуля стека нет, решение .NET лежит в `apps[].solution`, настройки гейтов стека - в `rules.<id>.settings`. Модуль, чьи пути `requires` в каталоге не
 включены, выключается без вопроса.
 
 Включенные пути решают, что лежит в дереве. Файл комплекта ставится, когда включен путь его модуля.
@@ -45,11 +45,11 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | SDD | [delivery/sdd](../../payload/.agents/rules/specs.md), правило агентов `.agents/rules/specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
 | манифесты | `.harness/project/manifest.json`, `methodology.json` | ядро |
 | гейты дерева | `.harness/kit/scripts/` | ядро; гейт технологии или поставщика - модуль этой технологии |
-| git-хуки | `.harness/kit/githooks/` | `githooks` |
+| git-хуки | `.harness/kit/githooks/` | ядро |
 | поставщик кода и трекер | `.harness/kit/lib/forge.py`, `tracker.py`; `.github/`, `.gitlab/` | интерфейсы - ядро, реализации - `forge`, `tracker` |
-| CI | `.github/workflows/`, `.github/actions/`; `.gitlab-ci.yml`, `.gitlab/ci/` | `forge`, `ci-check`, `runners`, `review`, `issue-agent`, `alert-triage`, `release`, `tracker` |
+| CI | `.github/workflows/`, `.github/actions/`; `.gitlab-ci.yml`, `.gitlab/ci/` | `forge`, `review`, `issue-agent`, `alert-triage`, `release`, `tracker` |
 | стенды | `.harness/kit/utils/mcp-stand/`; серверы MCP агентов в `.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml` | `stands` |
-| адаптеры стеков | `.harness/dotnet/`, `.config/` | расширения модулей сторон |
+| адаптеры стеков | `.harness/dotnet/`, `.config/` | пути `stack/<стек>` приложений |
 | окружение | `.harness/kit/utils/provisioning/` | ядро; установщик инструмента - модуль или стек, которому он нужен ([agents/environment](environment.md)) |
 | `lock.json` | `.harness/project/` | ядро: версия комплекта и объект git манифеста |
 
@@ -184,7 +184,7 @@ python3 .harness/ah.py install --archive agent-harness-<версия>.tar.gz  # 
 которые ставил прошлый прогон, а версия из lock больше не ставит, он снимает. Повтор ничего не меняет и
 не печатает. Запись поставленных файлов лежит в git-каталоге рабочей копии: у ветки и
 `task-worktree` со своим lock своя версия, и после переключения `install` ставит ее. Другую сборку, чем в
-lock, `install` не ставит. С включенным модулем `githooks` `install` ставит и `core.hooksPath` =
+lock, `install` не ставит. `install` ставит и `core.hooksPath` =
 `.harness/kit/githooks`: иначе свежий клон в CI и облачной сессии не прошел бы приемку `verify`.
 
 Хуки Claude Code, Cursor и Codex в `.claude/settings.json`, `.cursor/hooks.json` и `.codex/hooks.json`
@@ -356,9 +356,9 @@ GitLab, `jira_adapter.py` у Jira. Выключенный трекер оста�
 отказывают, и вызывающий идет к замене из каталога - например, ветки задач без проверки. Поставщик кода
 обязателен: без расширения `forge` в манифесте `forge.active()` завершает процесс отказом `forge_unset`.
 
-Исполнителя круга ревью, агента задач и разбора алертов установщик пишет в файлы CI из расширения
-модуля `ci-agent`, пулы раннеров - из настроек модуля `runners`
-([параметры](../reference/harness-parameters.md#runners)). Метки и секреты у поставщика сверяет
+Исполнителя круга ревью установщик пишет в файлы CI из `agents.reviewer`, агента задач и разбора
+алертов - из `agents.developer`, пулы раннеров - из настройки `runners` поставщика кода
+([параметры](../reference/harness-parameters.md#forge)). Метки и секреты у поставщика сверяет
 [`forge-setup.py`](../../payload/.harness/scripts/release/forge-setup.py); у GitLab он же заводит вебхук событий
 ([ci-cd](ci-cd.md#события-gitlab)).
 
@@ -380,13 +380,13 @@ GitLab, `jira_adapter.py` у Jira. Выключенный трекер оста�
 4. карту областей: у каждого приложения манифеста есть область с его id, покрывающая его каталог;
    служебные `docs` и `agents` на месте;
 5. инструменты включенных путей из `dependencies` комплекта;
-6. `core.hooksPath` = `.harness/kit/githooks`, когда включен модуль `githooks`;
+6. `core.hooksPath` = `.harness/kit/githooks`;
 7. гейты дерева: конвейер, файлы агентов, документы, реестры текста, комментарии, ссылки на ADR,
    профили областей, метка круга ревью; гейт правила, выключенного записью реестра, не идет, и
    приемка называет его предупреждением, а гейт невключенного пути не ставился и не ищется;
 8. отрицательные пробы: каждый гейт обязан отказать на заведомо плохом входе - сообщение коммита,
    голый номер ADR, PR без связи с задачей, текст сверх предела слов, комментарий-история, когда
-   включено расширение `check-text/code-comments` и его слова истории ловят текст пробы, и, если установлен Vale,
+   правило `comment-layer` не снято и его слова истории ловят текст пробы, и, если установлен Vale,
    значение `messages.env` с длинным тире.
 
 В CI файлы комплекта сверяет с `lock.json` гейт `harness-files`, остальное дерево Check проверяет

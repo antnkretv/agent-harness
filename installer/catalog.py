@@ -13,6 +13,7 @@ from .resources import (
     DOCS_TOKEN,
     CATALOG,
     HERE,
+    METHODOLOGY,
     SERVICE_AREAS,
     SETUP,
     STACKS_WITH_ADAPTER,
@@ -32,11 +33,13 @@ def load_catalog() -> dict:
     return load_json(HERE / CATALOG, msg("no_catalog", HERE / CATALOG))
 
 
+@functools.cache
+def load_methodology() -> dict:
+    return load_json(HERE / "payload" / METHODOLOGY, msg("no_methodology", HERE))
+
+
 def manifest_defaults():
     return payload_module("manifest_defaults", MANIFEST_DEFAULTS)
-
-
-STACK = "stack"
 
 
 def effective(project: dict) -> dict:
@@ -234,7 +237,7 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
     paths = enabled(project)
     for name, entry in modules_of(project).items():
         spec = catalog["modules"].get(name, {})
-        if name == STACK or not is_on(entry):
+        if not is_on(entry):
             continue
         extensions = [extension for extension in entry.get("extensions") or {} if f"{name}/{extension}" in paths]
         bounds = spec.get("select", {"max": 0})
@@ -246,9 +249,6 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
                      for path, meta in holders for required in meta.get("requires", []) if required not in paths]
     problems += [msg("param_agent_off", f"modules.agents.settings.{key}", value) for key in ("developer", "reviewer")
                  if (value := setting(project, "agents", key)) and f"agents/{value}" not in paths]
-    stacks = (modules_of(project).get(STACK) or {}).get("extensions") or {}
-    problems += [msg("param_stack_unused", manifest_place(f"{STACK}/{stack}"), stack)
-                 for stack in stacks if f"{STACK}/{stack}" not in paths]
     return problems
 
 
@@ -296,15 +296,12 @@ def windows_paths(node, where: str) -> list[str]:
 
 def validate(raw: dict, root: Path, catalog: dict) -> list[str]:
     problems = [line for key in ("docs", "modules", "apps", SETUP) for line in windows_paths(raw.get(key), key)]
-    problems += shape_problems(raw, manifest_defaults().manifest_shape(catalog))
+    problems += shape_problems(raw, manifest_defaults().manifest_shape(catalog, load_methodology()))
     if problems:
         return problems
     project = effective(raw)
     problems += branch_problems(project["git"]["baseBranch"], project["git"]["releaseBranch"])
     problems += module_problems(project, catalog)
-    solution = setting(project, f"{STACK}/dotnet", "solution")
-    if isinstance(solution, str) and solution and not (root / solution).is_file():
-        problems.append(msg("param_solution", solution))
     for app in project.get("apps", []):
         problems += app_problems(app, root)
     return problems
@@ -324,6 +321,8 @@ def app_problems(app: dict, root: Path) -> list[str]:
         problems.append(msg("param_app_check_bad", where, problem))
     if stack == "node" and not package.is_file():
         problems.append(msg("param_node_package", where, path))
+    if stack == "dotnet" and not inside(root, app.get("solution"), Path.is_file):
+        problems.append(msg("param_solution", where, app.get("solution") or "-"))
     entries = app.get("entries", {})
     for role, entry in entries.items():
         cwd = entry.get("cwd", path)

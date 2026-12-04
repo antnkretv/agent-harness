@@ -16,11 +16,11 @@ import tempfile
 import time
 from pathlib import Path
 
-from .catalog import effective, enabled, load_catalog
+from .catalog import effective, load_catalog
 from .documents import json_text
 from .render import plan
-from .resources import (GITHOOKS, KIT_LINK, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
-                        msg, payload_module, prefixes, repository, say, sha256, visible_path)
+from .resources import (KIT_LINK, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
+                        hooks_set, msg, payload_module, prefixes, repository, say, sha256, visible_path)
 from .state import Installer
 from .verify import installed_kit
 
@@ -333,9 +333,8 @@ def install(args: argparse.Namespace) -> int:
     every = plan(kit_root(), kit, load_catalog(), project, root, lock)
     layer_checked(root, every)
     installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""))
-    hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
-    if "githooks" in enabled(project) and hooks != GITHOOKS:
-        git(root, "config", "core.hooksPath", GITHOOKS, check=False)
+    if replaced := hooks_set(root):
+        print(replaced, file=sys.stderr)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")
     if installer.report:

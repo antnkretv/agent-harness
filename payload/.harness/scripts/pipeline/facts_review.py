@@ -5,7 +5,7 @@ import hashlib
 import sys
 
 import change_cost
-from ci_common import (READY_STATUS, agent_context, check_context, checks_state, ci_checked, forge, head_checks, moment, msg,
+from ci_common import (READY_STATUS, agent_context, check_context, checks_state, forge, head_checks, moment, msg,
                        protected_status, threads_resolved)
 from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
@@ -300,8 +300,6 @@ def request_round(context, step, args, head: str = ""):
 
 
 def verified(context, stage: dict, step: dict):
-    if not ci_checked():
-        return EXECUTOR
     check = head_checks(context.head).get(check_context())
     state = getattr(check, "state", "")
     if state == "success" and getattr(check, "kind", "") == "job":
@@ -346,9 +344,9 @@ def confirmed(pull, head: str, local: bool) -> None:
         raise RuntimeError(msg("runtime_review_threads_are_unreadable_or_unresolved"))
     checks = head_checks(head)
     check = checks.get(check_context())
-    if ci_checked() and getattr(check, "state", "") != "success":
+    if getattr(check, "state", "") != "success":
         raise RuntimeError(msg("runtime_missing_or_unsuccessful_required_check") + check_context())
-    if ci_checked() and getattr(check, "kind", "") != "job":
+    if getattr(check, "kind", "") != "job":
         raise RuntimeError(msg("runtime_required_ci_job_is_missing_a_same_name_status_is_insufficient") + check_context())
     if checks_state(checks, lambda name: name == agent_context() or local and protected_status(name)):
         raise RuntimeError(msg("runtime_a_pr_check_is_pending_or_failed"))

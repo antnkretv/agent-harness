@@ -31,7 +31,7 @@ $solution = ''
 $manifest = Join-Path $root '.harness/project/manifest.json'
 if (Test-Path $manifest) {
   try {
-    $solution = (Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).modules.stack.extensions.dotnet.settings.solution
+    $solution = @((Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).apps | Where-Object { $_.stack -eq 'dotnet' -and $_.solution } | ForEach-Object { $_.solution })[0]
   } catch {
     [Console]::Error.WriteLine((Get-PlatformMessage cleanup_manifest_unparsed))
     exit 0

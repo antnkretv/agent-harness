@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import defaulted, effective, enabled, load_catalog, load_kit, lookup, setting, validate, wanted
+from .catalog import defaulted, effective, enabled, load_catalog, load_kit, lookup, manifest_defaults, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, app_prefix, plan
 from .resources import (
@@ -213,9 +213,6 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             rows.append(Requirement(item["name"], need, expected, item.get("source", "-"), "info", purpose))
             continue
         version = found_version(item["probe"])
-        if version is None and item.get("alternative") and located(item["alternative"]):
-            rows.append(Requirement(item["name"], need, expected, item["alternative"], "ok", purpose))
-            continue
         if version is None:
             level = miss
         elif item.get("minimum") and version != "?" and version_tuple(version) < version_tuple(item["minimum"]):
@@ -293,8 +290,8 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
 
 
 def stack_files(root: Path, project: dict) -> list[Finding]:
-    solution = lookup(project, "modules.stack.extensions.dotnet.settings.solution", "")
-    if not isinstance(solution, str) or not solution:
+    solution = manifest_defaults().solution(project)
+    if not solution:
         return []
     found = shipped_module("lib/dotnet_sdk.py").pin(root / solution, root)
     where = found.path.relative_to(root).as_posix()
@@ -393,10 +390,8 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
             ("check-pr-issue-link.py", [python, ".harness/kit/scripts/check/check-pr-issue-link.py"],
              {"PR_BRANCH": branch, "PR_NUMBER": "", "PR_BODY": msg("probe_pr_body")}, None, "pr_issue_missing"),
         ]
-        history = setting(project, "check-text/code-comments", "history", [])
-        if any(re.search(pattern, msg("probe_history_comment"), re.IGNORECASE) for pattern in history):
-            cases.append(("check-comments.py", [python, ".harness/kit/scripts/check/check-comments.py", "--files", str(bad_comment)],
-                          {}, None, "comments_failed"))
+        cases.append(("check-comments.py", [python, ".harness/kit/scripts/check/check-comments.py", "--files", str(bad_comment)],
+                      {}, None, "comments_failed"))
         cases.append(("forge-text-lint.py", [python, ".harness/kit/hooks/forge-text-lint.py"], {}, overflow, "textlint_words_over"))
         prose = ".harness/kit/scripts/check/vale-lint.py"
         if located("vale"):
@@ -499,7 +494,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += stack_files(root, project)
     findings += tools(kit, project)
     hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
-    if "githooks" in enabled(project) and hooks != GITHOOKS:
+    if hooks != GITHOOKS:
         findings.append(Finding("error", msg("verify_hooks_path", hooks or "-")))
     off = disabled_gates(rules)
     every = plan(HERE, kit, catalog, project, root, lock)

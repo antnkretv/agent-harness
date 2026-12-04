@@ -33,7 +33,7 @@ variables:
     - |
       set -euo pipefail
       scripts=.harness/kit/utils/provisioning/scripts
-      solution=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .modules.stack.extensions.dotnet.settings.solution || true)
+      solution=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py solution || true)
       if [ -n "$solution" ]; then
         bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
       fi
@@ -43,15 +43,13 @@ variables:
         bash "$scripts/ensure-npm.sh"
       fi
       for tool in vale shellcheck gitleaks; do
-        if [ -f "$scripts/ensure-$tool.sh" ]; then
-          bash "$scripts/ensure-$tool.sh"
-        fi
+        bash "$scripts/ensure-$tool.sh"
       done
       . "$scripts/toolchain-env.sh"
       if [ -n "${AGENT_PROVIDER:-}" ]; then
         harness_ensure_agent_cli "$AGENT_PROVIDER"
       fi
-{{#if module:ci-check}}
+
 harness-check:
   extends: .harness-toolchain
   stage: test
@@ -83,4 +81,3 @@ harness-check:
       done
       [ "$HARNESS_TARGET" = "$HARNESS_BASE" ] || scope+=(--since "$HARNESS_TARGET")
       ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base "$HARNESS_BASE" ${scope[@]+"${scope[@]}"}
-{{/if}}

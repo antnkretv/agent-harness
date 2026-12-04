@@ -9,7 +9,7 @@ from pathlib import Path
 
 import ci_common
 import dotnet_sdk
-from ci_common import LIVE_DOC_PREFIXES, app_prefix, get_list, get_records, msg, setting, tracked, workflow_files
+from ci_common import LIVE_DOC_PREFIXES, app_prefix, dotnet_solution, get_list, get_records, msg, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
@@ -302,7 +302,7 @@ def main() -> int:
         findings, version = node_contracts()
         failures.extend(findings)
         print(f"  Node.js: .node-version = {version}")
-    solution = setting("stack/dotnet", "solution")
+    solution = dotnet_solution()
     if "dotnet" in active or solution:
         if not solution or not (ROOT / solution).is_file():
             failures.append(msg("pins_solution_missing", solution or msg("value_absent")))

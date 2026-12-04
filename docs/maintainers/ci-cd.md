@@ -8,11 +8,11 @@
 
 | Конвейер | Модуль | Триггер | Что делает |
 | --- | --- | --- | --- |
-| [`check.yml`](../../payload/.github/workflows/check.yml) | `ci-check` с `forge/github` | pull request | ставит toolchain из манифеста, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
-| [`harness.yml`](../../payload/.gitlab/ci/harness.yml), задача `harness-check` | `ci-check` с `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*`, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
+| [`check.yml`](../../payload/.github/workflows/check.yml) | `forge/github` | pull request | ставит toolchain из манифеста, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
+| [`harness.yml`](../../payload/.gitlab/ci/harness.yml), задача `harness-check` | `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*`, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
 | [`events.yml`](../../payload/.gitlab/ci/events.yml), задача `harness-event` | `review` или `issue-agent` с `forge/gitlab` | вебхук событий MR и комментариев: конвейер источника `trigger` | [событие GitLab](#события-gitlab) поднимает конвейер круга ревью или агента задач |
-| [`project-check.yml`](../../payload/.github/workflows/project-check.yml) | `ci-check` с `forge/github` | задание `project` файла `check.yml` | свои задания Check проекта, которым не нужна рабочая копия гейтов; файл принадлежит проекту ([расширения проекта](harness.md#расширения-проекта)) |
-| [`project-check.yml`](../../payload/.gitlab/ci/project-check.yml) | `ci-check` с `forge/gitlab` | `include` из `.gitlab-ci.yml` | свои задачи Check проекта от шаблона `.project-check`; файл принадлежит проекту |
+| [`project-check.yml`](../../payload/.github/workflows/project-check.yml) | `forge/github` | задание `project` файла `check.yml` | свои задания Check проекта, которым не нужна рабочая копия гейтов; файл принадлежит проекту ([расширения проекта](harness.md#расширения-проекта)) |
+| [`project-check.yml`](../../payload/.gitlab/ci/project-check.yml) | `forge/gitlab` | `include` из `.gitlab-ci.yml` | свои задачи Check проекта от шаблона `.project-check`; файл принадлежит проекту |
 | [`code-review.yml`](../../payload/.github/workflows/code-review.yml) | `review` | метка `review.labels.request` на PR | [круг ревью](#проходы-ревью), вердикт статусом `review/<проход>`, страж `verdict-guard` |
 | [`review-inputs.yml`](../../payload/.github/workflows/review-inputs.yml) | `review` | построчный комментарий и ревью PR | сигнал без прав: его завершение запускает `code-review` с доверенной ветки ([инвалидация](#проходы-ревью)) |
 | [`review.yml`](../../payload/.gitlab/ci/review.yml), задача `harness-review` | `review` | конвейер с `HARNESS_REVIEW=<iid>` | дочерний конвейер круга `review-round.yml`; круги одного MR идут по одному |
@@ -164,11 +164,11 @@ Markdown в разметку канала. Уведомления при это�
 
 ## Переключатели раннеров
 
-Пул раннеров по виду задания, файлы и задания каждого вида - модуль `runners`
-([параметры](../reference/harness-parameters.md#runners)). Установщик пишет пул вида задания в файлы CI.
+Пул раннеров по виду задания, файлы и задания каждого вида - настройка `runners` поставщика кода
+([параметры](../reference/harness-parameters.md#forge)). Установщик пишет пул вида задания в файлы CI.
 
 Переменные CI не переопределяют модель и усилие исполнителя: модель задает комплект по
-провайдеру модуля `ci-agent`, усилие - по процессу ([исполнитель сессии](#исполнитель-сессии-агента)).
+провайдеру агента CI, усилие - по процессу ([исполнитель сессии](#исполнитель-сессии-агента)).
 
 Срок задания задает `timeout-minutes` соответствующего workflow. Срок сессии внутри задания
 задает константа `SESSION_MINUTES` скрипта; у `pipeline-run.py` - флаг `--timeout-minutes`.
@@ -178,10 +178,11 @@ Markdown в разметку канала. Уведомления при это�
 
 ## Исполнитель сессии агента
 
-Исполнителя всех сессий агента в CI задает расширение модуля `ci-agent`: `claude-code`, `codex` или
-`cursor`. Установщик пишет его в файлы CI переменной `AGENT_PROVIDER`. Модель и перевод уровня усилия
+Исполнителя сессий агента в CI задает роль модуля: круга ревью - `agents.reviewer`, агента задач и
+разбора алертов - `agents.developer` ([агенты в CI](../reference/harness-parameters.md#агенты-в-ci)).
+Установщик пишет его в файлы CI переменной `AGENT_PROVIDER`. Модель и перевод уровня усилия
 в параметр провайдера задает комплект (`provider` расширения модуля `agents` каталога `modules.json`), переменные
-входа CLI - `secrets` и `credentials` расширения модуля `ci-agent`. Поле `runner` методологии или прохода
+входа CLI - `ciSecrets` и `ciCredentials` того же расширения. Поле `runner` методологии или прохода
 называет исполнителя из `runners` методологии: там его усилие, промпты и инструменты, а настройка `tools` модуля `issue-agent` или
 `alert-triage` в `project/manifest.json` дополняет инструменты агента задач и разбора алертов.
 
@@ -211,7 +212,7 @@ npm скрипт сначала ставит Node: версию `.node-version` 
 Вход `codex` - ChatGPT в `CODEX_HOME/auth.json` раннера (по умолчанию `~/.codex`; вход -
 `codex login --device-auth` на машине раннера под его пользователем) или секрет `CODEX_API_KEY`. При
 обоих берется вход ChatGPT. Codex с входом ChatGPT идет на своем раннере с томом `CODEX_HOME`: его
-метки или теги задает модуль `runners`. Провайдер без авторизации не подменяется другим исполнителем:
+метки или теги задает настройка `runners` поставщика кода. Провайдер без авторизации не подменяется другим исполнителем:
 круг не стартует, и это видно на PR.
 
 Серверы MCP стендов модуля `stands/mcp-stand` установщик пишет агентам разработки: `.mcp.json` у

@@ -4,8 +4,8 @@
 
 Как облачная сессия агента и раннер CI получают тулчейн проекта. Набор шагов задает манифест
 `.harness/project/manifest.json`: решение .NET
-`stack/dotnet.solution` и `.node-version` в корне. Установщики инструментов приходят с модулями,
-которым инструмент нужен. Версии инструментов хранятся в машинных источниках, установщики -
+`apps[].solution` и `.node-version` в корне. Установщики Vale, shellcheck и gitleaks идут всегда, остальные
+приходят с модулями и стеками, которым инструмент нужен. Версии инструментов хранятся в машинных источниках, установщики -
 официальные.
 
 ## Python
@@ -170,9 +170,9 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 
 | Скрипт | Путь | Что ставит | Источник версии |
 | --- | --- | --- | --- |
-| `ensure-vale.sh` | `prose/vale` | Vale в `~/.local/bin` | `VALE_VERSION` скрипта |
-| `ensure-shellcheck.sh` | `shell/shellcheck` | shellcheck в `~/.local/bin` | `SHELLCHECK_VERSION` скрипта |
-| `ensure-gitleaks.sh` | `secrets/gitleaks` | gitleaks в `~/.local/bin` для скана секретов без Docker | `GITLEAKS_VERSION` скрипта |
+| `ensure-vale.sh` | `core` | Vale в `~/.local/bin` | `VALE_VERSION` скрипта |
+| `ensure-shellcheck.sh` | `core` | shellcheck в `~/.local/bin` | `SHELLCHECK_VERSION` скрипта |
+| `ensure-gitleaks.sh` | `core` | gitleaks в `~/.local/bin` для скана секретов | `GITLEAKS_VERSION` скрипта |
 | `ensure-dotnet-sdk.sh` | `stack/dotnet` | .NET SDK официальным `dotnet-install.sh` с проверкой подписи | ближайший вверх от решения `global.json` |
 | `ensure-pwsh.sh` | `stack/dotnet` | PowerShell для хука очистки кода .NET | `PWSH_VERSION` скрипта |
 | `ensure-node.sh` | `stack/node`, `review`, `issue-agent`, `alert-triage` | Node.js через NVM образа или архив nodejs.org | `.node-version`, без файла - `agents.cli.nodeVersion` |

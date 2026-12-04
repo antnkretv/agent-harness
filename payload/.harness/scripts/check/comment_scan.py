@@ -5,12 +5,11 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, generated, git, listed, machine_text, msg, payload, rules_by_id, setting, skill_path, tracked
+from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, generated, git, listed, machine_text, msg, payload, rule_setting, rules_by_id, skill_path, tracked
 
 STANDARD = rules_by_id()["comment-layer"]["doc"]
 
-SETTINGS = {key: value for key in ("plain", "doc", "density", "constantFloor")
-            if (value := setting("check-text/code-comments", key)) is not None}
+SETTINGS = {key: rule_setting("comment-layer", key) for key in ("plain", "doc", "density", "constantFloor")}
 
 HASH_SUFFIXES = (".sh", ".bash", ".ps1", ".psm1", ".yml", ".yaml", ".py", ".toml")
 CONSTANT_SUFFIXES = (".cs", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
@@ -348,9 +347,6 @@ def main() -> int:
     parser.add_argument("--worktree", action="store_true", help=msg("help_worktree"))
     args = parser.parse_args()
 
-    if not SETTINGS:
-        say(msg("comments_unset"))
-        return 0
     if args.all:
         candidates = tracked_files()
     elif args.files:

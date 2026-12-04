@@ -13,7 +13,7 @@ on:
 permissions: {}
 
 env:
-  AGENT_PROVIDER: '{{harness.extension.ci-agent}}'
+  AGENT_PROVIDER: '{{modules.agents.settings.developer}}'
 
 jobs:
   select:
@@ -55,17 +55,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ inputs.issue }}
-          AGENT_SECRET: {{#if module:ci-agent/codex}}${{ secrets.AGENT_GITHUB_TOKEN != '' }}{{/if}}{{#if module:ci-agent/claude-code}}${{ secrets.AGENT_GITHUB_TOKEN != '' && (secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '') }}{{/if}}{{#if module:ci-agent/cursor}}${{ secrets.AGENT_GITHUB_TOKEN != '' && secrets.CURSOR_API_KEY != '' }}{{/if}}
+          AGENT_SECRET: {{#if setting:agents.developer=codex}}${{ secrets.AGENT_GITHUB_TOKEN != '' }}{{/if}}{{#if setting:agents.developer=claude-code}}${{ secrets.AGENT_GITHUB_TOKEN != '' && (secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '') }}{{/if}}{{#if setting:agents.developer=cursor}}${{ secrets.AGENT_GITHUB_TOKEN != '' && secrets.CURSOR_API_KEY != '' }}{{/if}}
         run: >-
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/alert-triage.py select
+
+{{#if module:notifications}}
+      - name: Resolve notification secrets
+        id: channels
+        if: always() && steps.select.outcome != 'skipped'
+        run: >-
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/notify/notify.py secrets >> "$GITHUB_OUTPUT"
 
       - name: link
         if: always() && steps.select.outcome != 'skipped'
         env:
-          {{modules.alert-triage.settings.notifyToken.secret}}: ${{ secrets.{{modules.alert-triage.settings.notifyToken.secret}} }}
+          SECRET_NAME_1: ${{ steps.channels.outputs.secret-1 }}
+          SECRET_VALUE_1: ${{ secrets[steps.channels.outputs.secret-1] }}
         run: >-
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/alert-triage.py link
-
+{{/if}}
   triage:
 {{#if modules.alert-triage.settings.environment}}    environment: {{modules.alert-triage.settings.environment}}
 {{/if}}    env:

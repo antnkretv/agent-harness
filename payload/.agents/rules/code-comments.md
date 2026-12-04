@@ -97,7 +97,7 @@ public bool IsWithinWindow(DateOnly date, DateOnly start) => date.DayNumber - st
 
 ## 8. Порог объема
 
-Пределы объема и доли комментариев - настройки расширения `check-text/code-comments` манифеста harness с
+Пределы объема и доли комментариев - настройки `rules.comment-layer.settings` манифеста harness с
 умолчаниями комплекта: строки, слова
 и символы обычного и документирующего комментария (`plain`, `doc`), доля поясняющих строк от строк
 кода (`density`) и нижняя граница чисел правила констант (`constantFloor`).
@@ -129,8 +129,8 @@ public bool IsWithinWindow(DateOnly date, DateOnly start) => date.DayNumber - st
 ```
 
 Гейт проверяет историю (`history`), пометки требований (`traceability`), объем (`volume`),
-долю (`density`) и значения констант (`constant`); пределы задают настройки расширения `check-text/code-comments`
-([параметры]({{harness.docs}}/harness-parameters.md#check-text)).
+долю (`density`) и значения констант (`constant`); пределы задают настройки правила `comment-layer`
+([параметры]({{harness.docs}}/harness-parameters.md#comment-layer)).
 
 Правило `constant` отклоняет в комментарии число, равное значению числовой константы: в C# -
 объявленной в самом файле или в проекте `.csproj` и названной в файле, в TypeScript и JavaScript -

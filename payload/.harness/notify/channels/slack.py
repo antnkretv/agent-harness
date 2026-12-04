@@ -46,18 +46,18 @@ def call(token: str, method: str, message: dict | None = None, **query: object) 
     return answer
 
 
-def thread(token: str, channel: str) -> str:
+def thread(token: str, channel: str, template: str) -> str:
     try:
-        pattern = re.compile(os.environ["NOTIFY_SLACK_THREAD_MATCH"])
+        pattern = re.compile(template.replace("{}", re.escape(os.environ["NOTIFY_THREAD_KEY"])))
     except re.error as error:
-        raise Refused(f"NOTIFY_SLACK_THREAD_MATCH: {error}") from None
+        raise Refused(f"{EXTENSION}.thread: {error}") from None
     name = channel.lstrip("#")
     listed = call(token, "conversations.list", types="public_channel", exclude_archived="true", limit=1000)
     found = [item["id"] for item in listed.get("channels", []) if item.get("name") == name]
     if not found:
         raise Refused(f"conversations.list: {name}")
     history = call(token, "conversations.history", channel=found[0], limit=200,
-                   oldest=os.environ.get("NOTIFY_SLACK_THREAD_SINCE") or "0")
+                   oldest=os.environ.get("NOTIFY_THREAD_SINCE") or "0")
     for message in history.get("messages", []):
         texts = [message.get("text", "")] + [
             attachment.get(field, "") for attachment in message.get("attachments", []) for field in ("title", "fallback")
@@ -80,11 +80,12 @@ def main() -> int:
     token = setting(EXTENSION, "token", "")
     if not token:
         return SKIPPED
-    channel = os.environ.get("NOTIFY_SLACK_CHANNEL") or setting(EXTENSION, "channel", "")
+    channel = setting(EXTENSION, "channel", "")
+    template = setting(EXTENSION, "thread", "")
     message = {"channel": channel, "text": f"{heading(os.environ['NOTIFY_TITLE'])}\n\n{mrkdwn(os.environ['NOTIFY_BODY'])}"}
-    if os.environ.get("NOTIFY_SLACK_THREAD_MATCH"):
+    if template and os.environ.get("NOTIFY_THREAD_KEY"):
         try:
-            parent = thread(token, channel)
+            parent = thread(token, channel, template)
         except Refused as error:
             print(error, file=sys.stderr)
             parent = ""

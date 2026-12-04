@@ -111,6 +111,8 @@ def composition(kit: dict) -> list[str]:
         problems.append(msg("kit_loader_archive", ", ".join(sorted(kept)), ", ".join(sorted(flagged))))
     methodology = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
     problems += [f"{METHODOLOGY}: {line}" for line in shape_problems(methodology, METHODOLOGY_FORM)]
+    problems += [f"{METHODOLOGY}: {line}" for rule in methodology["rules"] for key, setting in (rule.get("settings") or {}).items()
+                 for line in shape_problems(setting.get("default"), setting, f"rules.{rule['id']}.settings.{key}")]
     paths = catalog_paths(modules)
     for path, meta in kit["files"].items():
         for module in file_modules(meta) + meta.get("also", []):

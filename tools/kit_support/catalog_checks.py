@@ -200,6 +200,6 @@ def every_module(modules: dict) -> dict:
     """Проект со всеми модулями и расширениями каталога."""
     return {"modules": {name: {"extensions": {extension: {} for extension in spec.get("extensions", {})}}
                         for name, spec in modules["modules"].items()},
-            "apps": [{"stack": stack} for stack in modules["modules"]["stack"]["extensions"]]}
+            "apps": [{"stack": stack} for stack in modules["stacks"]]}
 
 

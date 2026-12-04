@@ -200,7 +200,7 @@ def compose(number: int, label: str, failed: str) -> dict:
     except forge.ForgeError as error:
         report("warning", msg("round_unlabel_failed", failed, error))
 
-    provider = pipeline.ci_kind()
+    provider = pipeline.ci_kind("reviewer")
     if provider not in pipeline.RUNNER_KINDS:
         raise RoundError(msg("round_provider_unknown", provider, ", ".join(pipeline.RUNNER_KINDS)))
     entries = planner.passes()
@@ -475,7 +475,7 @@ def run_pass(args: argparse.Namespace) -> int:
         if published is not None:
             return 0 if verdict.restate(target, name, published.state, planner.headline(published.body)) else 1
     try:
-        install_cli(pipeline.ci_kind())
+        install_cli(pipeline.ci_kind("reviewer"))
     except (RoundError, OSError) as error:
         report("error", str(error))
         return 1

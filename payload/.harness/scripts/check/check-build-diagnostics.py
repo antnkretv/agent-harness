@@ -15,20 +15,20 @@ from urllib.request import url2pathname
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, UNCHECKED, annotation, msg, setting, tracked  # noqa: E402
+from ci_common import ROOT, UNCHECKED, annotation, dotnet_solution, msg, rule_setting, tracked  # noqa: E402
 from generated_sources import generated as owned_generated  # noqa: E402
 from tool_pins import solution_projects  # noqa: E402
 
 LOG_NAME = "diagnostics.sarif"
 SOURCE_FILES = frozenset(tracked())
-SOLUTION = setting("stack/dotnet", "solution")
+SOLUTION = dotnet_solution()
 SOLUTION_ROOT = os.path.dirname(SOLUTION) or "."
 SUPPRESSOR = re.compile(r'SuppressionDescriptor\s+\w+\s*=\s*new\(\s*"([A-Z]+\d+)",\s*"([A-Z]+\d+)"')
 
 
 @functools.cache
 def semantic_suppressions() -> dict[str, str]:
-    found = {str(entry.get("suppressor")): str(entry.get("rule")) for entry in setting("stack/dotnet", "suppressions")}
+    found = {str(entry.get("suppressor")): str(entry.get("rule")) for entry in rule_setting("build-diagnostics", "suppressions")}
     for path in SOURCE_FILES:
         if path.endswith(".cs") and (path.startswith(SOLUTION_ROOT + "/") or SOLUTION_ROOT == "."):
             with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as handle:

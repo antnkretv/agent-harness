@@ -7,7 +7,7 @@ import shutil
 import tarfile
 from pathlib import Path
 
-from .catalog import SOURCE_KEYS, STACK, enabled, load_kit, shipped_bytes, shipped_entry, wanted
+from .catalog import SOURCE_KEYS, enabled, load_kit, shipped_bytes, shipped_entry, wanted
 from .configure import answers_from, configured, known_id
 from .documents import json_text
 from .questions import Pending, Session
@@ -25,14 +25,17 @@ from .resources import (
     runtime_files,
 )
 
+STACKS = "stacks"
+
+
 def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict, list[str]]:
     data = load_json(source, msg("no_config", source))
-    known = list(catalog["modules"][STACK]["extensions"])
+    known = list(catalog["stacks"])
     if isinstance(data.get("decisions"), dict):
         given = dict(data["decisions"])
-        stacks = given.pop(f"modules.{STACK}", [])
+        stacks = given.pop(STACKS, [])
         if not isinstance(stacks, list) or set(stacks) - set(known):
-            raise Refusal(msg("configure_bad_answer", f"modules.{STACK}", msg("answer_not_option", stacks, ", ".join(known))))
+            raise Refusal(msg("configure_bad_answer", STACKS, msg("answer_not_option", stacks, ", ".join(known))))
         for key in given:
             known_id(key, catalog)
     elif isinstance(data.get("modules"), dict):
@@ -49,7 +52,7 @@ def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict, list[str]
     facts = sorted(set(given) - session.seen) if isinstance(data.get("decisions"), dict) else []
     if facts:
         raise Refusal(msg("pack_not_decision", ", ".join(facts)))
-    decided = {**session.decided, **({f"modules.{STACK}": [stack for stack in known if stack in stacks]} if stacks else {})}
+    decided = {**session.decided, **({STACKS: [stack for stack in known if stack in stacks]} if stacks else {})}
     return dict(sorted(decided.items())), modules, stacks
 
 

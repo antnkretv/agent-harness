@@ -6,7 +6,6 @@ import re
 from pathlib import Path
 
 from .catalog import (
-    STACK,
     app_shape,
     shape_problems,
     branch_problems,
@@ -98,8 +97,8 @@ EXTRAS, SOLUTIONS, PACKAGES = "extras", "solutions", "packages"
 TREE_ONLY = (EXTRAS, SOLUTIONS, PACKAGES)
 STAND = re.compile(r"stand\.([1-9][0-9]*)\.(name|url|more)")
 YES, NO = "yes", "no"
+CODEX = "codex"
 STAND_LIST = "modules.stands.extensions.mcp-stand.settings.list"
-SOLUTION = "modules.stack.extensions.dotnet.settings.solution"
 SCRIPTS_FIRST = ("check", "test", "lint", "build")
 
 
@@ -107,25 +106,20 @@ def configured(s: Session) -> dict:
     origin = origin_parts(s.root)
     identity = identity_of(s)
     forge = forge_of(s, origin)
-    checked = s.ask(yesno("modules.ci-check", s.catalog["modules"]["ci-check"]["question"], ON)) == ON
     tracker_of(s, forge, origin)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
     for key in ("developer", "reviewer"):
         meta, holder = s.catalog["modules"]["agents"]["settings"][key], "modules.agents.settings"
         titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
         s.ask(Question(f"{holder}.{key}", "single", meta["question"], titles, agents[0], setting_parser(holder, key, meta)))
-    if checked:
-        review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
-    else:
-        review = OFF
-        s.pick("modules.review", OFF)
+    review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
     mode = "ci" if review == ON else "local"
     if "modules.review" in s.incoming:
         s.pick("modules.agents.settings.review", mode)
     else:
         derive(s, "modules.agents.settings.review", mode)
     apps = apps_of(s, identity["project"]["name"])
-    extras_of(s, agents, review == ON)
+    extras_of(s, review == ON)
     modules = module_entries(s, apps)
     own = {key: s.value(key, object_parser, {}, decision=False) for key in OWN_SECTIONS}
     return {**identity, "docs": docs_entries(s), **({"apps": apps} if apps else {}), "modules": modules,
@@ -179,7 +173,6 @@ def forge_of(s: Session, origin: dict) -> str:
     if origin.get("path"):
         derive(s, f"{where}.{'repo' if forge == 'github' else 'project'}", origin["path"])
         derive(s, f"{where}.url", "https://github.com" if host == "github.com" else origin["server"])
-    derive(s, "modules.runners", "github-actions" if forge == "github" else "gitlab-runner")
     return forge
 
 
@@ -267,7 +260,7 @@ def known_apps(s: Session) -> list[dict]:
 
 
 def solution_of(s: Session, app: dict, solutions: list[str]) -> str | None:
-    stored = s.stored(SOLUTION, optional_text)
+    stored = app.get("solution", MISSING)
     inside = [path for path in solutions if folder_of(path) == app["path"]
               or folder_of(path).startswith(app["path"] + "/") or app["path"].startswith(folder_of(path) + "/")
               or folder_of(path) == "."]
@@ -300,6 +293,9 @@ def apps_of(s: Session, project: str) -> list[dict]:
     keys = {(stack, path) for stack, path, _ in selected}
     keys |= {("dotnet", app["path"]) for app in known if app["stack"] == "dotnet" and not solution_of(s, app, solutions)}
     apps = [app for app in known if app["stack"] not in STACKS_WITH_ADAPTER or (app["stack"], app["path"]) in keys]
+    for app in apps:
+        if app["stack"] == "dotnet" and (found := solution_of(s, app, solutions)):
+            app["solution"] = found
     taken = {app["id"] for app in apps}
     for stack, path, solution in selected:
         if any((app["stack"], app["path"]) == (stack, path) for app in apps):
@@ -310,7 +306,7 @@ def apps_of(s: Session, project: str) -> list[dict]:
             file = posixpath.basename(solution)
             check = s.value(f"apps.{name}.check", present,
                             f"dotnet build {file} -c Release && dotnet test {file} -c Release --no-build", decision=False)
-            app = {"id": name, "path": path, "stack": "dotnet", "check": check}
+            app = {"id": name, "path": path, "stack": "dotnet", "check": check, "solution": solution}
         else:
             scripts = list(package_scripts(s.root / path / "package.json") or {})
             commands = [f"npm run {script}" for script in scripts]
@@ -328,8 +324,6 @@ def apps_of(s: Session, project: str) -> list[dict]:
             if key in app:
                 s.answers[f"apps.{app['id']}.{key}"] = s.answers.get(f"apps.{app['id']}.{key}") or {"value": app[key], "by": "owner"}
     s.pick("apps", [app["id"] for app in apps])
-    if chosen_solutions and any(app["stack"] == "dotnet" for app in apps):
-        s.pick(SOLUTION, chosen_solutions[0])
     return apps
 
 
@@ -341,6 +335,11 @@ def app_id(path: str, project: str, stack: str, taken: set[str]) -> str:
     raise Refusal(msg("configure_app_id", path))
 
 
+def answered(s: Session, key: str):
+    entry = s.answers.get(key, {})
+    return entry.get("value", entry.get("raw"))
+
+
 def module_on(s: Session, name: str) -> bool | None:
     entry = s.answers.get(f"modules.{name}")
     if entry is None:
@@ -349,14 +348,11 @@ def module_on(s: Session, name: str) -> bool | None:
     return value not in (OFF, [OFF]) and value != "" and value is not None
 
 
-def extras_of(s: Session, agents: list[str], review: bool) -> list[str]:
+def extras_of(s: Session, review: bool) -> list[str]:
     catalog = s.catalog["modules"]
-    paths = {"core", "ci-agent", "forge", "tracker"} if module_on(s, "tracker") else {"core", "ci-agent", "forge"}
-    if module_on(s, "ci-check"):
-        paths.add("ci-check")
+    paths = {"core", "forge", "tracker"} if module_on(s, "tracker") else {"core", "forge"}
     for name in ("forge", "tracker"):
-        entry = s.answers.get(f"modules.{name}", {})
-        value = entry.get("value", entry.get("raw"))
+        value = answered(s, f"modules.{name}")
         if isinstance(value, str) and value != OFF:
             paths.add(f"{name}/{value}")
     names = [name for name in s.catalog["extras"] if not unmet(catalog[name], frozenset(paths))]
@@ -366,18 +362,10 @@ def extras_of(s: Session, agents: list[str], review: bool) -> list[str]:
                             + [option(NONE, msg("option_nothing"))], [NONE], module_parser([*names, NONE], 1, None, True)),
                    inferred=inferred)
     chosen = [name for name in picked if name != NONE]
-    users = {"ci-agent", *(name for name, spec in catalog.items() if "ci-agent" in spec.get("requires", []))}
-    ci = any(name in chosen for name in users) or review
-    if ci:
-        values = list(catalog["ci-agent"]["extensions"])
-        first = next((agent for agent in agents if agent in values), values[0])
-        model = s.ask(module_question(s, "modules.ci-agent", "ci-agent", "single", first))
-        asked_settings(s, "ci-agent", [model])
-    else:
-        s.pick("modules.ci-agent", OFF)
+    roles = {catalog[name]["agent"] for name in chosen if "agent" in catalog[name]} | ({catalog["review"]["agent"]} if review else set())
+    if CODEX in {answered(s, f"modules.agents.settings.{role}") for role in roles}:
+        setting_ask(s, "agents", CODEX, "auth")
     for name in s.catalog["extras"]:
-        if name == "ci-agent":
-            continue
         if name not in chosen:
             s.pick(f"modules.{name}", OFF)
         elif "question" in catalog[name]:
@@ -452,13 +440,8 @@ def lenient(name: str, spec: dict, values: list[str], multi: bool, bounds: dict)
 
 def module_entries(s: Session, apps: list[dict]) -> dict:
     entries: dict = {}
-    stacks = [stack for stack in s.catalog["modules"][STACK]["extensions"] if any(app["stack"] == stack for app in apps)]
     for name in s.catalog["order"]:
         spec = s.catalog["modules"][name]
-        if name == STACK:
-            if stacks:
-                entries[name] = module_settings(s, name, spec, stacks, entries)
-            continue
         paths = enabled({"modules": entries, "apps": apps})
         if unmet(spec, paths):
             continue
@@ -547,7 +530,7 @@ def answers_from(project: dict, catalog: dict, installed: frozenset[str] = froze
     for name, spec in catalog["modules"].items():
         entry = modules.get(name)
         if not isinstance(entry, dict):
-            if name != STACK and name in installed and not unmet(spec, paths):
+            if name in installed and not unmet(spec, paths):
                 found[f"modules.{name}"] = OFF
             continue
         found.update(holder_answers(f"modules.{name}", entry))
@@ -555,8 +538,6 @@ def answers_from(project: dict, catalog: dict, installed: frozenset[str] = froze
         for extension, holder in extensions.items():
             if isinstance(holder, dict):
                 found.update(holder_answers(f"modules.{name}.extensions.{extension}", holder))
-        if name == STACK:
-            continue
         if not is_on(entry):
             found[f"modules.{name}"] = OFF
             continue

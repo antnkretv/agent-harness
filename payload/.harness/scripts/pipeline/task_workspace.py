@@ -11,7 +11,7 @@ import sys
 
 from ci_common import forge, git_auth, install_kit, linked, msg, policy, record_files, tracker
 from kit_paths import GITHOOKS_TASK
-from manifest import extensions, required
+from manifest import required
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, digest, locked, write_json
 
@@ -33,10 +33,6 @@ def kit_only(path: Path, entry: Path, placed: set[str]) -> bool:
     files = [Path(top, file).relative_to(path).as_posix() for top, _, names in os.walk(path / name)
              if "__pycache__" not in Path(top).parts for file in names]
     return bool(files) and all(file in placed for file in files)
-
-
-def hooked() -> bool:
-    return bool(extensions("githooks"))
 
 
 REMOTE = frozenset({"fetch", "push", "ls-remote", "worktree", "merge", "merge-tree", "bundle"})
@@ -497,7 +493,7 @@ class Workspace:
         installed = install_kit(str(path))
         if installed is not None and installed.returncode:
             raise Blocked(msg("workspace_install_failed", path, (installed.stderr or installed.stdout).strip()))
-        if hooked() and not self.primary(path) and git(path, "config", "--worktree", "--get", "core.hooksPath",
+        if not self.primary(path) and git(path, "config", "--worktree", "--get", "core.hooksPath",
                                                        optional=True) != GITHOOKS_TASK:
             git(path, "config", "extensions.worktreeConfig", "true")
             git(path, "config", "--worktree", "core.hooksPath", GITHOOKS_TASK)
@@ -789,7 +785,7 @@ def inherited_commits(root: Path, base: str, branches: set[str]) -> set[str]:
 
 
 def check_ci(root: Path, base: str, branch: str) -> None:
-    if not branch or branch.startswith("release/") or not hooked():
+    if not branch or branch.startswith("release/"):
         return
     entries = commits(root, base + "..HEAD")
     foreign = {marks[0] for _, _, marks in entries if len(marks) == 1 and marks[0] != branch}

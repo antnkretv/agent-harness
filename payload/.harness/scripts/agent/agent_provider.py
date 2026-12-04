@@ -18,15 +18,11 @@ from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_
 HERE = Path(__file__).resolve().parent
 SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
-def extension(module: str, kind: str) -> dict:
-    return (catalog_module(module).get("extensions") or {}).get(kind) or {}
-
-
 def credentials(kind: str) -> tuple[str, ...]:
-    spec = extension("ci-agent", kind)
+    spec = (catalog_module("agents").get("extensions") or {}).get(kind) or {}
     chosen = [name for setting in (spec.get("settings") or {}).values()
               for names in (setting.get("secrets") or {}).values() for name in names]
-    return tuple(dict.fromkeys([*spec.get("secrets", []), *chosen, *spec.get("credentials", [])]))
+    return tuple(dict.fromkeys([*spec.get("ciSecrets", []), *chosen, *spec.get("ciCredentials", [])]))
 
 
 KINDS = {kind: spec["provider"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}

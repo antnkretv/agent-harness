@@ -24,6 +24,10 @@ manifest_get() {
   printf '%s\n' "${2-}"
 }
 
+manifest_solution() {
+  harness_python "$_MANIFEST_PY" solution 2>/dev/null | tr -d '\r' || true
+}
+
 manifest_list() {
   local out
   out="$(_manifest_raw "$1" "${3:-project/manifest.json}")" && { printf '%s\n' "$out"; return 0; }

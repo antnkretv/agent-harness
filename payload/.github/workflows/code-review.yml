@@ -41,7 +41,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  AGENT_PROVIDER: '{{harness.extension.ci-agent}}'
+  AGENT_PROVIDER: '{{modules.agents.settings.reviewer}}'
 
 jobs:
   invalidate-inputs:
@@ -136,7 +136,7 @@ jobs:
           VAR_VALUE_1: ${{ vars[steps.slots.outputs.var-1] }}
           PR: ${{ github.event.pull_request.number }}
           REVIEW_TRUSTED_PUBLISHER: 'true'
-          AGENT_SECRET: {{#if module:ci-agent/codex}}'true'{{/if}}{{#if module:ci-agent/claude-code}}${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}{{/if}}{{#if module:ci-agent/cursor}}${{ secrets.CURSOR_API_KEY != '' }}{{/if}}
+          AGENT_SECRET: {{#if setting:agents.reviewer=codex}}'true'{{/if}}{{#if setting:agents.reviewer=claude-code}}${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}{{/if}}{{#if setting:agents.reviewer=cursor}}${{ secrets.CURSOR_API_KEY != '' }}{{/if}}
         run: >-
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/review/review-round.py prepare --change "$PR" --outputs --plan .review-round/plan.json
 

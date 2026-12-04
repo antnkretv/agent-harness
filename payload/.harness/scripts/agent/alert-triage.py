@@ -668,34 +668,24 @@ def run_select(_: argparse.Namespace) -> int:
     return 0
 
 
-def notifier() -> str:
-    path = config("notify") or (NOTIFY if "notifications" in module_paths() else "")
-    return os.path.join(ROOT, path) if path else ""
-
-
 def link(_: argparse.Namespace) -> int:
     try:
         with open(episodes_file(), encoding="utf-8") as handle:
             entries = json.load(handle)
     except (OSError, ValueError):
         return 0
-    notify = notifier()
-    if not notify:
+    if "notifications" not in module_paths():
         return 0
-    channel, thread = config("notifyChannel"), config("notifyThread")
     failed = False
     for entry in entries:
         env = dict(os.environ,
                    NOTIFY_KIND="alert-triage",
                    NOTIFY_TITLE=msg("triage_link_title", entry["alertname"]),
                    NOTIFY_BODY=msg("triage_link_body", entry["issue"], entry["url"], entry["note"]),
-                   NOTIFY_SLACK_THREAD_SINCE=str(entry["since"]))
-        if channel:
-            env["NOTIFY_SLACK_CHANNEL"] = channel
-        if thread:
-            env["NOTIFY_SLACK_THREAD_MATCH"] = thread.replace("{}", re.escape(entry["alertname"]))
+                   NOTIFY_THREAD_KEY=entry["alertname"],
+                   NOTIFY_THREAD_SINCE=str(entry["since"]))
         try:
-            failed |= subprocess.run([notify], env=env, timeout=NOTIFY_TIMEOUT, check=False).returncode != 0
+            failed |= subprocess.run([os.path.join(ROOT, NOTIFY)], env=env, timeout=NOTIFY_TIMEOUT, check=False).returncode != 0
         except subprocess.TimeoutExpired:
             print(msg("triage_link_timeout", entry["issue"], NOTIFY_TIMEOUT), file=sys.stderr)
             failed = True

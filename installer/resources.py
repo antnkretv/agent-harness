@@ -97,6 +97,14 @@ def git(root: Path, *args: str, check: bool = True, input: str | None = None) ->
     return done.stdout.strip()
 
 
+def hooks_set(root: Path) -> str:
+    current = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
+    if current == GITHOOKS:
+        return ""
+    git(root, "config", "core.hooksPath", GITHOOKS, check=False)
+    return msg("hooks_path_replaced", current, GITHOOKS) if current else ""
+
+
 def hidden(root: Path, paths) -> list[tuple[str, str, str, str]]:
     tracked = set(git(root, "ls-files", "-z").split("\0"))
     wanted = [path for path in paths if path not in tracked and (root / path).is_file()]
@@ -259,7 +267,7 @@ SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
-APP_FIELDS = ("path", "stack", "check", "entries", "configs", "waivers", "doc", "skill")
+APP_FIELDS = ("path", "stack", "check", "solution", "entries", "configs", "waivers", "doc", "skill")
 
 
 @functools.cache
@@ -273,7 +281,7 @@ def load_catalog_file() -> dict:
 
 
 DOCS = load_catalog_file()["docs"]["defaults"]
-STACKS_WITH_ADAPTER = tuple(load_catalog_file()["modules"]["stack"]["extensions"])
+STACKS_WITH_ADAPTER = tuple(load_catalog_file()["stacks"])
 KNOWN_STACKS = tuple(payload_module("manifest_defaults", MANIFEST_DEFAULTS).STACKS)
 DOCS_KEYS = tuple(load_catalog_file()["docs"]["paths"])
 

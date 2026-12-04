@@ -13,7 +13,7 @@
 [самопроверки поставки](../../../../.agents/rules/test-usefulness.md#самопроверки-поставки) аудируй по их
 исключениям: пункты 2-4 к ним не применяются.
 
-{{#if module:test-usefulness}}Счет сценариев печатает `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-test-budget.py`. {{/if}}Диалект и величины
+Счет сценариев печатает `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-test-budget.py`. Диалект и величины
 счета - [критерий полезности теста](../../../../.agents/rules/test-usefulness.md). Остаток и
 полезность добираешь ты, пунктами 1 и 3 выше.
 

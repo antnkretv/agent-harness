@@ -26,10 +26,16 @@ def app_stacks(project: dict) -> list[str]:
     return list(dict.fromkeys(app["stack"] for app in apps if isinstance(app, dict) and isinstance(app.get("stack"), str)))
 
 
+def solution(project: dict) -> str:
+    apps = project.get("apps") if isinstance(project, dict) and isinstance(project.get("apps"), list) else []
+    return next((app["solution"] for app in apps if isinstance(app, dict) and app.get("stack") == "dotnet"
+                 and isinstance(app.get("solution"), str) and app["solution"]), "")
+
+
 def enabled(project: dict) -> frozenset[str]:
     paths = {"core"}
     for name, entry in _modules(project).items():
-        if name == STACK or not module_on(entry):
+        if not module_on(entry):
             continue
         paths.add(name)
         paths.update(f"{name}/{extension}" for extension in _extensions(entry))
@@ -93,15 +99,7 @@ def effective(project: dict, catalog: dict) -> dict:
     if found:
         data["docs"] = found
     specs = catalog.get("modules") or {}
-    modules = _modules(data)
-    stack = modules.get(STACK) if isinstance(modules.get(STACK), dict) else {}
-    given = stack.get("extensions") if isinstance(stack.get("extensions"), dict) else {}
-    known = (specs.get(STACK) or {}).get("extensions") or {}
-    stacks = {name: copy.deepcopy(given.get(name) if isinstance(given.get(name), dict) else {})
-              for name in app_stacks(data) if name in known}
-    entry = {STACK: {"extensions": stacks}} if stacks else {}
-    modules = {**entry, **modules, **entry} if STACK in modules else {**entry, **modules}
-    data["modules"] = modules = {name: value for name, value in modules.items() if name != STACK or stacks}
+    modules = data["modules"] = _modules(data)
     paths = enabled(data)
     for name, entry in modules.items():
         spec = specs.get(name) or {}
@@ -145,11 +143,6 @@ def stripped(project: dict, catalog: dict) -> dict:
                     del holder["settings"]
         if entry.get("extensions") == {}:
             del entry["extensions"]
-    stack = _modules(data).get(STACK)
-    if isinstance(stack, dict):
-        stack["extensions"] = {name: holder for name, holder in (stack.get("extensions") or {}).items() if holder}
-        if not stack["extensions"]:
-            del data["modules"][STACK]
     return data
 
 
@@ -176,7 +169,7 @@ ENV_NAME = "[A-Z][A-Z0-9_]*"
 SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
 CHOICE_SHAPES = ("choice", "choices")
 KINDS = {"text": str, "texts": list, "number": (int, float), "records": list, "choice": str, "choices": list,
-         "flag": bool, "object": dict}
+         "flag": bool, "object": dict, "any": object}
 OFF = {"shape": "object", "required": True, "properties": {
     "reason": {"shape": "text", "required": True}, "replacement": {"shape": "text"}}}
 
@@ -221,13 +214,13 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
         return shape_problems(value, {"shape": "object", "properties": {"off": OFF}}, where)
     properties, each = spec.get("properties"), spec.get("each")
     if each is not None and isinstance(spec.get("default"), dict) and spec["default"]:
-        properties = dict.fromkeys(spec["default"], each)
+        properties, each = dict.fromkeys(spec["default"], each), None
     found = [msg("shape_missing", f"{where}.{name}" if where else name) for name, inner in (properties or {}).items()
              if inner.get("required") and "default" not in inner and name not in value]
     for name, item in value.items():
         place = f"{where}.{name}" if where else name
-        inner = each if properties is None else properties.get(name)
-        if properties is not None and inner is None or "names" in spec and not re.fullmatch(spec["names"], name):
+        inner = (properties or {}).get(name, each)
+        if inner is None or "names" in spec and not re.fullmatch(spec["names"], name):
             found.append(msg("shape_unknown", place))
         elif inner is not None:
             found += shape_problems(item, inner, place)
@@ -261,7 +254,7 @@ APP = {
     "stack": {"shape": "choice", "values": STACKS, "required": True}, "check": COMMAND,
     "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "properties": {"command": COMMAND, "cwd": TEXT}}},
     "waivers": {"shape": "object", "names": ROLES, "each": {**TEXT, "required": True}},
-    "configs": TEXTS, "doc": TEXT, "skill": TEXT,
+    "configs": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,
 }
 MANIFEST = {
     "project": {"shape": "object", "required": True, "properties": {
@@ -284,8 +277,12 @@ MANIFEST = {
 }
 
 
-def manifest_shape(catalog: dict) -> dict:
+def manifest_shape(catalog: dict, methodology: dict) -> dict:
     specs = catalog.get("modules") or {}
     modules = {name: {**_holder(spec, {extension: _holder(meta) for extension, meta in (spec.get("extensions") or {}).items()}),
                       "required": bool(spec.get("required"))} for name, spec in specs.items()}
-    return {"shape": "object", "properties": {**MANIFEST, "modules": {"shape": "object", "required": True, "properties": modules}}}
+    known = {rule["id"]: {"shape": "object", "off": True, "properties": {
+        **RULE, "settings": {"shape": "object", "properties": rule.get("settings") or {}}}} for rule in methodology.get("rules", [])}
+    rules = {**MANIFEST["rules"], "properties": known}
+    return {"shape": "object", "properties": {**MANIFEST, "rules": rules,
+                                              "modules": {"shape": "object", "required": True, "properties": modules}}}

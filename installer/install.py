@@ -20,7 +20,7 @@ from .resources import (
     SETTINGS_DEFAULTS,
     git,
     index_modes,
-    GITHOOKS,
+    hooks_set,
     kit_path,
     kit_tree,
     prefixes,
@@ -163,14 +163,11 @@ def apply(args: argparse.Namespace) -> int:
         if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
             shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
-        if "prose/vale" in enabled(project):
-            built = run_gate(root, [sys.executable, kit_path(GLOSSARY_RULE_TOOL), "--glossary"])
-            if built.returncode:
-                installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE_TOOL, (built.stderr or built.stdout).strip()))
-        if "githooks" in enabled(project):
-            git(root, "config", "core.hooksPath", GITHOOKS, check=False)
-        elif git(root, "config", "--local", "--get", "core.hooksPath", check=False) == GITHOOKS:
-            git(root, "config", "--unset", "core.hooksPath", check=False)
+        built = run_gate(root, [sys.executable, kit_path(GLOSSARY_RULE_TOOL), "--glossary"])
+        if built.returncode:
+            installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE_TOOL, (built.stderr or built.stdout).strip()))
+        if replaced := hooks_set(root):
+            installer.warnings.append(replaced)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])
             if not quiet:

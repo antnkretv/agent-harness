@@ -31,7 +31,7 @@ from ci_common import (  # noqa: E402
     rules_by_id,
     msg,
     payload,
-    setting,
+    rule_setting,
     skill_path,
 )
 
@@ -52,11 +52,11 @@ COORDINATE = re.compile(
 
 
 GLOSSARY_RULES = {
-    "Glossary": (True, setting("prose/vale", "glossaryLevel"), "~registry"),
+    "Glossary": (True, rule_setting("prose", "glossaryLevel"), "~registry"),
     "RegistryGlossary": (True, "warning", "registry"),
     "UserGlossary": (False, "warning", "registry"),
 }
-REGISTRY_FILES = ("messages.env", *setting("prose/vale", "localeDictionaries"))
+REGISTRY_FILES = ("messages.env", *rule_setting("prose", "localeDictionaries"))
 REGISTRY_CLASSES = ("*LogMessages.cs", "*ErrorMessages.cs", "*UserMessages.cs", "*MetricMessages.cs")
 VALUES_FORMAT = ".messages.txt"
 
@@ -284,7 +284,7 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
     lines, locations = [], {}
     glossary_exceptions = {
         (entry["path"], entry["key"], entry["value"])
-        for entry in setting("prose/vale", "glossaryValueExceptions")
+        for entry in rule_setting("prose", "glossaryValueExceptions")
     }
     for path in paths:
         with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
@@ -458,9 +458,10 @@ def main() -> int:
     viewed = [p for p in files if view_path(p)]
 
     alerts: list[dict] = lint_coordinates(files)
+    if not vale and (values or viewed):
+        say(msg("vale_no_binary"))
+        return UNCHECKED
     if not vale:
-        if values or viewed:
-            say(msg("vale_no_binary"))
         return report(alerts, files)
 
     options = [SCAN_LEVEL, "--output=JSON"]

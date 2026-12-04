@@ -1,6 +1,6 @@
 {
   "rules": [
-    {"id": "secret-scan", "module": "secrets/gitleaks", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".gitleaks.toml"},
+    {"id": "secret-scan", "module": "core", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".gitleaks.toml"},
     {
       "id": "diagnostic-integrity",
       "module": "core",
@@ -12,9 +12,19 @@
     {"id": "agent-signature", "module": "forge", "doc": ".agents/rules/text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {
       "id": "prose",
-      "module": "prose/vale",
+      "module": "core",
       "doc": ".agents/rules/text.md",
       "gate": ".harness/kit/scripts/check/vale-lint.py",
+      "settings": {
+        "glossaryLevel": {"shape": "choice", "values": ["suggestion", "warning"], "default": "suggestion", "title": "Уровень правила Glossary"},
+        "glossaryValueExceptions": {
+          "shape": "records",
+          "fields": {"required": ["path", "key", "value", "reason"]},
+          "default": [],
+          "title": "Исключения глоссария в значениях реестров"
+        },
+        "localeDictionaries": {"shape": "texts", "default": ["ru.json"], "title": "Словари локалей"}
+      },
       "inputs": [
         ".vale.ini", ".vale/", ".harness/kit/scripts/text/code_text.py", ".harness/kit/scripts/text/text_primitives.py", ".harness/kit/scripts/ci_common.py",
         ".harness/kit/lib/manifest.py", ".harness/project/manifest.json"
@@ -22,9 +32,20 @@
     },
     {
       "id": "comment-layer",
-      "module": "check-text/code-comments",
+      "module": "core",
       "doc": ".agents/rules/code-comments.md",
-      "gate": ".harness/kit/scripts/check/check-comments.py"
+      "gate": ".harness/kit/scripts/check/check-comments.py",
+      "settings": {
+        "plain": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 3, "words": 40, "chars": 300}, "title": "Предел обычного комментария"},
+        "doc": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 6, "words": 70, "chars": 500}, "title": "Предел doc-комментария"},
+        "density": {
+          "shape": "object",
+          "properties": {"max": {"shape": "number", "minimum": 0}, "floor": {"shape": "number", "minimum": 0}},
+          "default": {"max": 0.25, "floor": 5},
+          "title": "Плотность комментариев файла"
+        },
+        "constantFloor": {"shape": "number", "minimum": 0, "default": 10, "title": "Порог строк файла для проверки констант"}
+      }
     },
     {
       "id": "harness-files",
@@ -34,13 +55,13 @@
     },
     {
       "id": "text-registry",
-      "module": "check-text/text-registry",
+      "module": "core",
       "doc": "{{harness.docs}}/gates.md#реестры-текста",
       "gate": ".harness/kit/scripts/check/check-text-registry.py"
     },
     {
       "id": "adr-reference",
-      "module": "check-text/docs",
+      "module": "core",
       "doc": ".agents/rules/documentation.md#архитектурные-решения",
       "gate": ".harness/kit/scripts/check/check-adr-refs.py"
     },
@@ -56,18 +77,31 @@
       "doc": ".agents/rules/specs.md#трассируемость-fr-nnn",
       "gate": ".harness/kit/scripts/check/check-requirements-registry.py"
     },
-    {"id": "docs-structure", "module": "check-text/docs", "doc": ".agents/rules/documentation.md", "gate": ".harness/kit/scripts/check/check-docs.py"},
+    {
+      "id": "docs-structure",
+      "module": "core",
+      "doc": ".agents/rules/documentation.md",
+      "gate": ".harness/kit/scripts/check/check-docs.py",
+      "settings": {
+        "checks": {
+          "shape": "choices",
+          "values": ["index", "names", "adr-headers", "types", "status-lexicon", "size"],
+          "default": [],
+          "title": "Проверки документов проекта"
+        }
+      }
+    },
     {"id": "agent-files", "module": "core", "doc": ".agents/rules/documentation.md#карта-ролей", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
-    {"id": "doc-symbols", "module": "check-text/docs", "doc": ".agents/rules/documentation.md", "gate": ".harness/kit/scripts/check/check-doc-symbols.py"},
+    {"id": "doc-symbols", "module": "core", "doc": ".agents/rules/documentation.md", "gate": ".harness/kit/scripts/check/check-doc-symbols.py"},
     {
       "id": "test-usefulness",
-      "module": "test-usefulness",
+      "module": "core",
       "doc": ".agents/rules/test-usefulness.md",
       "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
     {
       "id": "shell-scripts",
-      "module": "shell/shellcheck",
+      "module": "core",
       "doc": "{{harness.docs}}/gates.md#гейт-скриптов",
       "gate": ".harness/kit/scripts/check/check-shell.sh"
     },
@@ -112,12 +146,21 @@
     {"id": "pr-issue-link", "module": "tracker", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"},
     {"id": "pr-size", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests", "gate": ".harness/kit/scripts/check/check-pr-size.py"},
     {"id": "architecture-node", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".config/eslint-boundaries.js"},
-    {"id": "node-adapter", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".harness/kit/scripts/check/check-node-adapter.py"},
+    {
+      "id": "node-adapter",
+      "module": "stack/node",
+      "doc": "{{harness.docs}}/gates.md",
+      "gate": ".harness/kit/scripts/check/check-node-adapter.py",
+      "settings": {"rules": {"shape": "texts", "default": [], "title": "Обязательные правила ESLint"}}
+    },
     {
       "id": "build-diagnostics",
       "module": "stack/dotnet",
       "doc": "{{harness.docs}}/gates.md#ноль-предупреждений-и-сообщений-сборки",
-      "gate": ".harness/kit/scripts/check/check-build-diagnostics.py"
+      "gate": ".harness/kit/scripts/check/check-build-diagnostics.py",
+      "settings": {
+        "suppressions": {"shape": "records", "fields": {"required": ["suppressor", "rule"]}, "default": [], "title": "Программные подавители проекта"}
+      }
     },
     {
       "id": "dotnet-format",

@@ -34,6 +34,8 @@ def listed(item: dict, key: str) -> dict:
     return {"shape": "records", "properties": item["properties"], "key": key, "required": True}
 
 
+RULE_SETTING = record({"shape": choice(*manifest_defaults().SETTING_SHAPES), "title": TEXT}, {
+    name: {"shape": "any"} for name in ("default", "values", "fields", "each", "properties", "minimum", "pattern")})
 DETOUR = record({"pipeline": ID, "into": choice("base", "production"), "resume": choice("restart", "none"), "command": TEXTS},
                 {"abandon": FLAG})
 VARIANT = record({}, {"prompt": PATH, "prompts": PATHS, "text": TEXT, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR})
@@ -57,7 +59,8 @@ POLICIES = record({
     "permissions": record({"deny": listed(record({"id": ID, "bash": TEXT, "prefix": {"shape": "flag", "required": True}}), "id")}),
 })
 METHODOLOGY = record({
-    "rules": listed(record({"id": ID, "module": {**RULE["module"], "required": True}}, RULE), "id"),
+    "rules": listed(record({"id": ID, "module": {**RULE["module"], "required": True}},
+                           {**RULE, "settings": {"shape": "object", "names": "[a-z][A-Za-z]*", "each": RULE_SETTING}}), "id"),
     "runner": ID, "auditRunner": ID,
     "runners": table(record({}, {"effort": TEXT, "prompt": PATH, "tools": record({"allow": TEXTS, "deny": TEXTS})})),
     "entries": table(record({"kind": choice("skill", "agent"), "pipeline": ID, "workspace": choice("task", "main")}, {

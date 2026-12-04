@@ -9,7 +9,7 @@ workflow:
     - python3 .harness/ah.py install
   tags: {{harness.runner.review}}
   variables:
-    AGENT_PROVIDER: '{{harness.extension.ci-agent}}'
+    AGENT_PROVIDER: '{{modules.agents.settings.reviewer}}'
     GIT_DEPTH: "1"
 
 .review-account:

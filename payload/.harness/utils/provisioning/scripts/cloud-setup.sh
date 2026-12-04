@@ -16,20 +16,15 @@ cd "$REPO_ROOT" || { warn @cd_failed "$REPO_ROOT"; exit 1; }
 say @web_setup_repo "$REPO_ROOT"
 
 scripts=.harness/kit/utils/provisioning/scripts
-solution="$(manifest_get '.modules.stack.extensions.dotnet.settings.solution' '')"
+solution="$(manifest_solution)"
 steps="$(manifest_list '.setup.snapshot' '')"
 
 failed=0
 
-if [ -x "$scripts/ensure-vale.sh" ]; then
-  say @web_setup_vale
-  "$scripts/ensure-vale.sh" >/dev/null || { warn @check_failed ensure-vale.sh; failed=1; }
-fi
-
-if [ -x "$scripts/ensure-shellcheck.sh" ]; then
-  say @web_setup_shellcheck
-  "$scripts/ensure-shellcheck.sh" >/dev/null || { warn @check_failed ensure-shellcheck.sh; failed=1; }
-fi
+for tool in vale shellcheck gitleaks; do
+  say "@web_setup_$tool"
+  "$scripts/ensure-$tool.sh" >/dev/null || { warn @check_failed "ensure-$tool.sh"; failed=1; }
+done
 
 if [ -n "$solution" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
   say @web_setup_dotnet

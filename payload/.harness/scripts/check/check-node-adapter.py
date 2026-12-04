@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, UNCHECKED, app_prefix, generated_path, get_records, harness_file, msg, setting, tracked  # noqa: E402
+from ci_common import ROOT, UNCHECKED, app_prefix, generated_path, get_records, harness_file, msg, rule_setting, tracked  # noqa: E402
 from manifest import waived  # noqa: E402
 
 CONFIGS = ("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts")
@@ -88,7 +88,7 @@ def check_app(app: dict, files: list[str]) -> list[str]:
     if not sources:
         return [msg("node_adapter_no_sources", app["id"])]
     modules = rule_modules(prefix + config)
-    declared = setting("stack/node", "rules")
+    declared = rule_setting("node-adapter", "rules")
     found, error = adapter_config(folder, config, [path[len(prefix):] for path in sources], modules)
     if found is None:
         raise Unread(msg("node_adapter_print_failed", app["id"], config, error))

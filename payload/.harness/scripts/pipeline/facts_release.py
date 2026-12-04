@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 
-from ci_common import (CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, ci_checked, failing,
+from ci_common import (CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, failing,
                        forge, head_checks, moment, msg, opened_into, protected_status, release_branches, runs_finished)
 import ci_common
 from executables import executable
@@ -53,7 +53,7 @@ def skipped(name: str) -> bool:
 
 
 def green(found: dict) -> bool:
-    return not ci_checked() or getattr(found.get(check_context()), "kind", "") == "job"
+    return getattr(found.get(check_context()), "kind", "") == "job"
 
 
 def checks_of(context, sha: str, merged: bool) -> dict:
@@ -135,7 +135,7 @@ def release_ready(context, stage: dict, step: dict):
     state = checks_state(checks_found, skipped)
     if state == "failure":
         return waiting(sha, msg("gate_release_red", failed(checks_found)))
-    checked = (not ci_checked() or getattr(check, "state", "") == "success") and green(checks_found) and not state
+    checked = getattr(check, "state", "") == "success" and green(checks_found) and not state
     if checked and pull.draft:
         base = branches(context)[1]
         if not cut_of(sha, base):

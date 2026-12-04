@@ -40,7 +40,7 @@ done
 [ -n "$REPO" ] || REPO="$(harness_project_root)"
 cd "$REPO" || die @no_dir "$REPO"
 
-solution="$(manifest_get '.modules.stack.extensions.dotnet.settings.solution' '')"
+solution="$(manifest_solution)"
 apps="$(manifest_list '.apps[].path' '')"
 steps=""
 [ "$STEPS" = 0 ] || steps="$(manifest_list '.setup.session' '')"

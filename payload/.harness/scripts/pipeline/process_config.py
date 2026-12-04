@@ -4,7 +4,7 @@ import re
 from collections.abc import Mapping
 from ci_common import ROOT, msg, processes
 from text_templates import fill
-from manifest import catalog_module, extensions, methodology, rules_by_id, setting
+from manifest import catalog_module, methodology, rules_by_id, setting
 from agent_provider import KINDS
 from review_inputs import body_chars
 from review_policy import PHRASES
@@ -46,8 +46,8 @@ def phrases(root: str = ROOT) -> dict[str, str]:
         return {}
 
 
-def ci_kind() -> str:
-    return next(iter(extensions("ci-agent")), "") or setting("agents", "developer")
+def ci_kind(role: str = "developer") -> str:
+    return setting("agents", role)
 
 
 def effort(name: str) -> str:
