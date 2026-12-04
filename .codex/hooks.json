@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash tools/hooks/human-files.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
