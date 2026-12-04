@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["binary", "model", "efforts", "commonPrompt", "hook", "skillPrefix", "journaled", "secretOptional", "denies",
+               "delegate"],
+  "properties": {
+    "binary": {"type": "string", "minLength": 1},
+    "model": {"type": "string", "minLength": 1},
+    "efforts": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
+    "commonPrompt": {"type": "string", "pattern": "\\.harness/kit/[^ ]+\\.md"},
+    "hook": {"type": "string", "pattern": "[a-z][a-z0-9-]*"},
+    "skillPrefix": {"type": "string", "pattern": "[^\\sA-Za-z0-9]"},
+    "journaled": {"type": "boolean"},
+    "secretOptional": {"type": "boolean"},
+    "denies": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "delegate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "resume"],
+      "properties": {
+        "create": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "start": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "resume": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "mode": {"type": "string", "pattern": "--[a-z-]+"},
+        "learn": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

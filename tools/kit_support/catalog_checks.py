@@ -68,6 +68,9 @@ def catalog_problems(modules: dict) -> list[str]:
             problems += text_breaks(f"{name}/{extension}.title", meta.get("title"), NAME_WORDS, NAME_MARKS)
             if "origin" in meta and (not isinstance(meta["origin"], str) or not re.fullmatch(r"[a-z0-9.-]+", meta["origin"])):
                 problems.append(msg("kit_catalog_origin_host", f"{name}/{extension}"))
+            if name == "agents" or "provider" in meta:
+                problems += [f"modules.json: {line}" for line in shape_problems(meta.get("provider"), provider_schema(),
+                                                                                 f"{name}/{extension}.provider")]
         if spec.get("required") and "off" in spec:
             problems.append(msg("kit_catalog_required_off", name))
         if not spec.get("required"):
@@ -155,6 +158,12 @@ def standard_problems() -> list[str]:
             for line in (KIT / "MAINTAINING.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
     return [msg("kit_text_standard", field, msg("kit_text_limit", limit)) for field, limit in STANDARD_ROWS.items()
             if msg("kit_text_limit", limit) not in rows.get(field, "")]
+
+
+@functools.cache
+def provider_schema() -> dict:
+    """Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next."""
+    return json.loads((KIT / "tools" / "kit_support" / "schemas" / "provider.json").read_text(encoding="utf-8"))
 
 
 @functools.cache

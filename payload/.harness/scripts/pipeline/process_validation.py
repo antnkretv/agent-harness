@@ -64,8 +64,6 @@ OPEN_TOOLS = re.compile(r"Bash\(|mcp__")
 
 KEEP_ON_COMMIT = re.compile(r"^[ \t]+on_new_commit:[ \t]*none\b", re.M)
 
-PROVIDER_FIELDS = ("binary", "model", "efforts", "commonPrompt", "hook", "skillPrefix", "journaled", "secretOptional", "denies",
-                   "delegate")
 EFFORTS = {level for spec in KINDS.values() for level in spec.get("efforts", {})}
 
 FIELD_REFERENCE = re.compile(r"\b(?:processes|pipelines|policies|review|tokens|runners|rules)(?:\.[A-Za-z0-9_*~-]+|\[[A-Za-z0-9_*~-]*\])+")
@@ -1040,11 +1038,7 @@ def diverged(problems: list[str]) -> int:
 
 def check_prompts(problems: list[str]) -> None:
     for kind, spec in KINDS.items():
-        missing = [field for field in PROVIDER_FIELDS if field not in spec]
-        if missing:
-            problems.append(msg("pipeline_provider_unset", kind, kind, ", ".join(missing)))
-        else:
-            check_target(spec["commonPrompt"], msg("pipeline_where_agent_prompt", kind), problems)
+        check_target(spec["commonPrompt"], msg("pipeline_where_agent_prompt", kind), problems)
     for item in agent_prompts():
         check_target(item["prompt"], msg("pipeline_where_agent_prompt", item["id"]), problems)
         for key in ("allow", "deny"):
