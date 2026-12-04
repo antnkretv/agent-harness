@@ -11,7 +11,6 @@ import ci_common
 from executables import executable
 from facts_change import awaited, current_draft, labelled, mark_ready
 from manifest import workflow
-import pipeline_engine as engine
 from pipeline_facts import act, action, checks, end, locates, observes, routes, supplies, wait, waives
 from pipeline_state import Blocked
 from process_config import fallback
@@ -308,7 +307,7 @@ def follow_detour(context):
         return None
     context.origin = found["from"]
     context.focus = fix(context)
-    step = context.walk(engine.pairs(engine.stages(found["pipeline"])))
+    step = context.walk_pipeline(found["pipeline"])
     context.focus = None
     if step:
         return step

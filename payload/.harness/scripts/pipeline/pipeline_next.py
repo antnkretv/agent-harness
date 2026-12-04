@@ -236,7 +236,8 @@ def session_values(state: dict) -> dict:
 
 
 def terms(state: dict) -> str:
-    return "".join(fact.terms(state) for fact in pipeline_facts.hooked(pipeline_steps(state), "terms"))
+    context = Course(state)
+    return "".join(fact.terms(context) for fact in pipeline_facts.hooked(context.step_list, "terms"))
 
 
 
@@ -400,15 +401,29 @@ def stalled(state: dict, step: Step) -> bool:
     return stall.get("key") == key_of(step) and stall.get("count", 0) >= STALL
 
 
-class Session:
+class Course:
+
+    def __init__(self, state: dict):
+        self.state = state
+        self.pipeline = state_pipeline(state)
+        self.stages = engine.stages(self.pipeline)
+        self.steps = engine.pairs(self.stages)
+
+    @property
+    def step_list(self) -> list[dict]:
+        return [step for _, step in self.steps]
+
+    def step_of(self, fact: str) -> dict:
+        return next((step for step in self.step_list if fact in step.get("done", [])), {})
+
+
+class Session(Course):
 
     VALUES = ("SessionId", "GateCommand", "StepKey", "StepDoc")
 
     def __init__(self, root: Path, state: dict):
-        self.root, self.state = root, state
-        self.pipeline = state_pipeline(state)
-        self.stages = engine.stages(self.pipeline)
-        self.steps = engine.pairs(self.stages)
+        super().__init__(state)
+        self.root = root
         self.focus = None
         self.origin = ""
         self.cache: dict = {}
@@ -429,10 +444,6 @@ class Session:
     @property
     def subject(self):
         return self.focus or self.pull
-
-    @property
-    def step_list(self) -> list[dict]:
-        return [step for _, step in self.steps]
 
     @cached_property
     def offer(self) -> "Offer":
@@ -530,6 +541,9 @@ class Session:
 
     def walk(self, found: list[tuple[dict, dict]]) -> Step | None:
         return engine.walk(found, self.evaluate)
+
+    def walk_pipeline(self, name: str) -> Step | None:
+        return self.walk(engine.pairs(engine.stages(name)))
 
     def prepare(self) -> None:
         if self.bound:

@@ -10,13 +10,14 @@ import review_evidence
 from task_workspace import Workspace, git
 
 
-def terms(state: dict) -> str:
+def terms(context) -> str:
     from facts_review import review_default, round_limit
 
-    entry = state.get("entry", {})
+    entry = context.state.get("entry", {})
     base = entry.get("base") or BASE_BRANCH
     return msg("gate_entry", base.removeprefix("origin/"), entry.get("review") or review_default(base),
-               entry.get("rounds") or round_limit(state) or "max", entry.get("merge") or "human")
+               entry.get("rounds") or round_limit(context, context.step_of("reviewed")) or "max",
+               entry.get("merge") or "human")
 
 
 describes("task-branch")(terms)
@@ -24,7 +25,7 @@ describes("task-branch")(terms)
 
 @checks("task-branch", variants={"claim": ()})
 def branch(context, stage: dict, step: dict):
-    return None if context.data else act("claim", tail=terms(context.state))
+    return None if context.data else act("claim", tail=terms(context))
 
 
 def evidence_claim(pipeline) -> dict:

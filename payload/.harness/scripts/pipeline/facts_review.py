@@ -8,7 +8,6 @@ import change_cost
 from ci_common import (READY_STATUS, agent_context, check_context, checks_state, ci_checked, forge, head_checks, moment, msg,
                        protected_status, threads_resolved)
 from facts_change import draft_values, mark_ready as marked_ready, merge_label
-import pipeline_engine as engine
 from pipeline_facts import (EXECUTOR, Outcome, act, action, applies, binds, checks, end, judges, observes, prepares,
                             reports, settles, wait)
 from pipeline_state import Blocked, Pending, base_manifest
@@ -99,20 +98,15 @@ def default_review(state: dict, data: dict) -> None:
         state["defaulted"] = ["review"]
 
 
-def review_step(state: dict) -> dict:
-    found = engine.stages(engine.state_pipeline(state))
-    return next((step for _, step in engine.pairs(found) if "reviewed" in step.get("done", [])), {})
-
-
-def round_limit(state: dict, step: dict | None = None) -> int | None:
-    rounds = state.get("entry", {}).get("rounds", "")
+def round_limit(context, step: dict) -> int | None:
+    rounds = context.state.get("entry", {}).get("rounds", "")
     if rounds:
         return None if rounds == "max" else int(rounds)
-    return (review_step(state) if step is None else step).get("transitions", {}).get("changes", {}).get("limit")
+    return step.get("transitions", {}).get("changes", {}).get("limit")
 
 
-def unreviewed(state: dict) -> bool:
-    return round_limit(state) == 0
+def unreviewed(context) -> bool:
+    return round_limit(context, context.step_of("reviewed")) == 0
 
 
 def history(context) -> tuple[dict, set[str], list[tuple[str, str, str]]]:
@@ -125,7 +119,7 @@ def current(context) -> dict:
 
 def pending(context) -> list[dict]:
     return context.memo("pending", lambda: pending_passes(context.pull, current(context), history(context)[2])
-                        if context.pull and not unreviewed(context.state) else [])
+                        if context.pull and not unreviewed(context) else [])
 
 
 @reports("reviewed")
@@ -182,7 +176,7 @@ def round_outcome(context, step: dict) -> Outcome | None:
         return carry(context)
     fixes = [entry["id"] for entry in waiting
              if found.get(entry["id"], {}).get("state") == "changes" and fresh(found[entry["id"]])]
-    limit = round_limit(state, step)
+    limit = round_limit(context, step)
     if limit is not None and len(returned) >= limit and (fixes or head not in returned):
         return end("blocked", msg("gate_round_limit", len(returned), limit))
     if fixes:
@@ -216,7 +210,7 @@ def round_outcome(context, step: dict) -> Outcome | None:
     "local": ("ReviewPasses", "WaitMinutes", "RoundReason", "WorkTree", "ChangeNumber", "LocalReasonKey", "LocalContext",
               "PassFlags", "SessionAgent", "ReviewModel")})
 def reviewed(context, stage: dict, step: dict):
-    found = None if unreviewed(context.state) else round_outcome(context, step)
+    found = None if unreviewed(context) else round_outcome(context, step)
     if found is None and context.state.get("costed") != context.head:
         context.cost("costed", context.head, lambda: change_cost.publish(context.pull.number, context.state))
     return found
@@ -224,7 +218,7 @@ def reviewed(context, stage: dict, step: dict):
 
 @prepares("reviewed")
 def round_result(context) -> None:
-    if unreviewed(context.state):
+    if unreviewed(context):
         return
     try:
         done = list(current(context).values()) if context.pull and context.pull.state == "open" else []
@@ -341,7 +335,7 @@ def verified(context, stage: dict, step: dict):
 def ready(context, stage: dict, step: dict):
     if not context.pull.draft:
         return None
-    skipped = unreviewed(context.state)
+    skipped = unreviewed(context)
     values = {"ChangeNumber": context.pull.number}
     if not skipped and all(item["source"] == "remote" for item in current(context).values()):
         return act("ready", values)
@@ -379,7 +373,7 @@ def confirmed(pull, head: str, local: bool) -> None:
 
 
 def owned_ready(context, head: str) -> None:
-    confirmed(context.pull, head, context.state.get("entry", {}).get("review") == "local" or unreviewed(context.state))
+    confirmed(context.pull, head, context.state.get("entry", {}).get("review") == "local" or unreviewed(context))
 
 
 @action("mark-ready")
