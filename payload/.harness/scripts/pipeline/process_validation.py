@@ -664,6 +664,13 @@ def check_variant(spec: dict, values: set[str], where: str, actions: dict, probl
 
 
 def check_entries(methodology: dict, problems: list[str]) -> None:
+    defaults = [name for name, entry in methodology["entries"].items() if entry.get("default")]
+    if len(defaults) != 1 or methodology["entries"][defaults[0]]["kind"] != "skill":
+        problems.append(msg("pipeline_entry_default", ", ".join(defaults) or "-"))
+    skills: dict[str, str] = {}
+    for name, entry in methodology["entries"].items():
+        if entry["kind"] == "skill" and skills.setdefault(entry["pipeline"], name) != name:
+            problems.append(msg("pipeline_entry_twice", f"entries.{name}", entry["pipeline"], skills[entry["pipeline"]]))
     for name, entry in methodology["entries"].items():
         pipeline = methodology["pipelines"].get(entry["pipeline"])
         if pipeline is None:
@@ -674,7 +681,7 @@ def check_entries(methodology: dict, problems: list[str]) -> None:
                 problems.append(msg("pipeline_entry_stop", f"entries.{name}.until", stop))
         if entry.get("delegate"):
             check_target(entry["delegate"], f"entries.{name}.delegate", problems)
-        if "flags" not in entry:
+        if entry["kind"] == "agent":
             try:
                 engine.audit_processes(pipeline, methodology["processes"], {rule["id"]: rule for rule in methodology["rules"]})
             except Blocked as error:

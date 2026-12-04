@@ -191,7 +191,7 @@ def background(transcript: str) -> bool:
 
 
 def pipeline_of(entry: dict) -> str:
-    return entry.get("pipeline") or next(iter(engine.skills().values()))["pipeline"]
+    return entry.get("pipeline") or engine.default_entry()["pipeline"]
 
 
 def state_pipeline(state: dict) -> str:
@@ -807,7 +807,9 @@ def before_edit(root: Path, state: dict, paths: list[Path]) -> str:
 
 
 def delegation(state: dict) -> str:
-    doc = next(entry["delegate"] for entry in engine.entries().values() if entry.get("delegate"))
+    doc = engine.entry_of(state_pipeline(state)).get("delegate")
+    if not doc:
+        return ""
     return engine.render(engine.session("delegate"), {**session_values(state), "DelegateDoc": doc})
 
 

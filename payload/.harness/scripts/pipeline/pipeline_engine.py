@@ -16,7 +16,11 @@ def entries() -> dict[str, dict]:
 
 
 def skills() -> dict[str, dict]:
-    return {name: entry for name, entry in entries().items() if "flags" in entry}
+    return {name: entry for name, entry in entries().items() if entry["kind"] == "skill"}
+
+
+def default_entry() -> dict:
+    return next(entry for entry in entries().values() if entry.get("default"))
 
 
 def skill_of(pipeline: str) -> str:
@@ -29,11 +33,6 @@ def entry_of(pipeline: str) -> dict:
 
 def entry_pipelines() -> tuple[str, ...]:
     return tuple(dict.fromkeys(entry["pipeline"] for entry in skills().values()))
-
-
-def stops(pipeline: str) -> list[str]:
-    return next((entry["until"] for entry in entries().values() if entry["pipeline"] == pipeline and entry.get("until")),
-                [])
 
 
 def session(name: str) -> dict:

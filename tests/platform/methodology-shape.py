@@ -127,6 +127,11 @@ def audit_composition(data: dict) -> str:
     return "entries.issue-agent"
 
 
+def second_default(data: dict) -> str:
+    data["entries"]["ah-release"]["default"] = True
+    return "ah-issue-dev, ah-release"
+
+
 PROBES = {"неизвестный ключ": unknown_key, "неверный тип": wrong_type, "пропуск обязательного": missing_required,
           "гейт не называет правило": bad_reference, "факт вне реестра": unknown_fact,
           "входной факт раньше не производится": need_unreached, "мертвый факт реестра": dead_fact,
@@ -134,7 +139,8 @@ PROBES = {"неизвестный ключ": unknown_key, "неверный ти
           "значение промпта не дает вариант": value_uncovered, "действие вне реестра": unknown_action,
           "переход в пустоту": transition_target, "объезд в неизвестный конвейер": detour_unknown,
           "конвейер вне входов": pipeline_unreachable, "остановка входа вне конвейера": entry_stop,
-          "промпт без ссылки": prompt_unreferenced, "состав аудита CI у входа agent": audit_composition}
+          "промпт без ссылки": prompt_unreferenced, "состав аудита CI у входа agent": audit_composition,
+          "два входа по умолчанию": second_default}
 
 
 def contract(data: dict) -> list[str]:

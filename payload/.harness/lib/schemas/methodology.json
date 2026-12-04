@@ -212,8 +212,10 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["pipeline", "workspace"],
+        "required": ["kind", "pipeline", "workspace"],
         "properties": {
+          "kind": {"enum": ["skill", "agent"]},
+          "default": {"const": true},
           "pipeline": {"$ref": "#/$defs/id"},
           "workspace": {"enum": ["task", "main"]},
           "flags": {

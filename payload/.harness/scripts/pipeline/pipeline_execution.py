@@ -38,7 +38,7 @@ class Pipeline:
         if args.command in ('audit', 'check-ready', 'ready'):
             self.audit_processes = engine.audit_processes(self.composition, self.processes)
         if not args.until:
-            stops = engine.stops(args.pipeline)
+            stops = engine.entry_of(args.pipeline).get('until', [])
             if not stops:
                 raise Blocked(msg('runtime_explicit_stop_required') + args.pipeline)
             args.until = stops[-1]

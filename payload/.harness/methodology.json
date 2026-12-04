@@ -406,6 +406,8 @@
   },
   "entries": {
     "ah-issue-dev": {
+      "kind": "skill",
+      "default": true,
       "pipeline": "change",
       "workspace": "task",
       "until": [
@@ -420,6 +422,7 @@
       }
     },
     "ah-release": {
+      "kind": "skill",
       "pipeline": "release",
       "workspace": "main",
       "module": "release/tag-flow",
@@ -428,6 +431,7 @@
       }
     },
     "issue-agent": {
+      "kind": "agent",
       "pipeline": "change",
       "workspace": "task",
       "until": [

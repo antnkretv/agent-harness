@@ -911,7 +911,8 @@ def pipeline_modes() -> None:
         ah, entry = load_loader(root)
         (root / ".git").mkdir()
         (root / ".harness" / "kit" / "methodology.json").write_text(json.dumps(
-            {"entries": {"ah-issue-dev": {"pipeline": "change", "workspace": "task", "flags": {}}}}), encoding="utf-8")
+            {"entries": {"ah-issue-dev": {"kind": "skill", "default": True, "pipeline": "change", "workspace": "task",
+                                          "flags": {}}}}), encoding="utf-8")
         lock = root / ".harness" / "project" / "lock.json"
         lock.write_text(json.dumps({"kit": {"name": "agent-harness", "tree": "0" * 64,
                                             "repository": (root / "missing").as_uri()}}), encoding="utf-8")

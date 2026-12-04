@@ -63,7 +63,7 @@ def session_file(root: Path, session: str) -> Path:
 def skill_call(prompt: str, root: Path) -> "re.Match | None":
     try:
         entries = json.loads((root / ".harness" / "kit" / "methodology.json").read_text(encoding="utf-8"))["entries"]
-        skills = [name for name, entry in entries.items() if "flags" in entry]
+        skills = [name for name, entry in entries.items() if entry["kind"] == "skill"]
     except (OSError, ValueError, LookupError, TypeError, AttributeError):
         return None
     names = "|".join(re.escape(str(name)) for name in skills)
