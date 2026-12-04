@@ -143,7 +143,7 @@ Python он проверяет через `python.cmd`, push в origin - про�
 токены поставщика кода и `CURSOR_API_KEY` - по переменным среды. Модули он узнает из манифеста, поэтому
 после `init` его повторяют.
 
-Недостающее ставят скрипты `$KIT/payload/.harness/provisioning/scripts/`, их можно звать до установки:
+Недостающее ставят скрипты `$KIT/payload/.harness/utils/provisioning/scripts/`, их можно звать до установки:
 
 - `ensure-vale.sh` - модуль Vale;
 - `ensure-shellcheck.sh` - модуль shellcheck;
@@ -156,14 +156,14 @@ Python он проверяет через `python.cmd`, push в origin - про�
 ```bash
 # стек .NET
 SDK_PROJECT_DIR="$PWD/<каталог решения>"
-bash "$KIT/payload/.harness/provisioning/scripts/ensure-dotnet-sdk.sh" --repo "$SDK_PROJECT_DIR"
-. "$KIT/payload/.harness/provisioning/lib/dotnet.sh"
+bash "$KIT/payload/.harness/utils/provisioning/scripts/ensure-dotnet-sdk.sh" --repo "$SDK_PROJECT_DIR"
+. "$KIT/payload/.harness/utils/provisioning/lib/dotnet.sh"
 export DOTNET_ROOT="$(resolve_dotnet_sdk_root "$SDK_PROJECT_DIR" "$HOME/.dotnet")"
 export PATH="$DOTNET_ROOT:$PATH"
 # модуль Vale
-bash "$KIT/payload/.harness/provisioning/scripts/ensure-vale.sh"
+bash "$KIT/payload/.harness/utils/provisioning/scripts/ensure-vale.sh"
 # модуль shellcheck
-bash "$KIT/payload/.harness/provisioning/scripts/ensure-shellcheck.sh"
+bash "$KIT/payload/.harness/utils/provisioning/scripts/ensure-shellcheck.sh"
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
@@ -342,7 +342,7 @@ PR установки в CI проходит только Check (`harness-check`
 
 Владелец вставляет в поле setup script настроек окружения облачного агента (Claude Code web, облачный агент
 Cursor) сниппет: он находит checkout, ставит комплект по lock и передает управление
-`.harness/kit/provisioning/scripts/cloud-setup.sh`. Тот ставит инструменты гейтов harness и языковые серверы
+`.harness/kit/utils/provisioning/scripts/cloud-setup.sh`. Тот ставит инструменты гейтов harness и языковые серверы
 стеков `dotnet` и `node` для агентов. Прежний скрипт проекта заменяется. Пока скрипт не перенастроен, это
 действие владельца в отчете.
 
@@ -350,7 +350,7 @@ Cursor) сниппет: он находит checkout, ставит компле�
 #!/bin/bash
 for d in "$PWD" /home/user/* /workspace/* "$HOME"/*; do
   [ -f "$d/.harness/ah.py" ] || continue
-  cd "$d" && python3 .harness/ah.py install && exec .harness/kit/provisioning/scripts/cloud-setup.sh
+  cd "$d" && python3 .harness/ah.py install && exec .harness/kit/utils/provisioning/scripts/cloud-setup.sh
   exit 0
 done
 exit 0
@@ -399,7 +399,7 @@ PR (на GitLab - запрос на слияние) открывается че�
   В разделе "Что не сделано и почему" PR установки - ссылка на этот раздел, без пересказа.
 - Остальные гейты - файлы агентов, формат коммитов, контракт конвейера - проверяют подключение комплекта;
   вывод `apply` называет красные. Их нарушение, красная команда приложения и отказ `verify` - работа этого
-  PR: агент чинит нарушение по рецепту из вывода гейта или выключает правило записью `rules.disabled` с
+  PR: агент чинит нарушение по рецепту из вывода гейта или выключает правило записью `rules.<id>.off` с
   `reason` и `replacement` ([как снять правило](payload/.harness/README.md#как-снять-правило)).
 - Гейты выключенных модулей Check не запускает: их подгонка идет, когда модуль включат.
 
@@ -444,7 +444,7 @@ PR (на GitLab - запрос на слияние) открывается че�
 | `apply` код 1, модуль вне архива | архив собран под другие решения | [архив под новые решения](PARAMETERS.md#архив-под-решения): `ah.py pack` полного комплекта |
 | `apply` код 1, серверы TOML | таблица `mcp_servers` проекта в `.codex/config.toml` повторяет сервер блока комплекта | снять названные таблицы из файла проекта, повторить `apply` |
 | `verify` код 1, другой комплект | `verify` запущен другой сборкой: другая версия, другой `tree` или другая сборка под решения | запустить `verify` той сборкой, которой шла установка (`kit.version` и `kit.tree` в `lock.json`); после установки архивом под решения - архивом `ah.py pack` с теми же решениями |
-| `verify`: правило выключено без причины | запись `rules.disabled` в `.harness/project/manifest.json` без `reason` и `replacement` | дописать поля или удалить запись |
+| `verify`: правило выключено без причины | запись `rules.<id>.off` в `.harness/project/manifest.json` без `reason` | дописать причину или удалить запись |
 | `verify`: нет `global.json` у решения .NET или в нем нет полной `sdk.version` | SDK ставят по ближайшему к решению `global.json`: шаг Setup .NET в CI, `ensure-dotnet-sdk.sh`, облачная сессия | положить в каталог решения `global.json` с полной `sdk.version` выпущенного SDK и добавить его в индекс вместе с путями установки |
 | `verify`: проба прошла | гейт не отказал на заведомом нарушении | гейт сломан: не обходить, разобрать вывод гейта |
 | `не найден ...` в `doctor` или `verify` | нет инструмента | поставить скриптом из раздела "Зависимости" |
@@ -456,7 +456,7 @@ PR (на GitLab - запрос на слияние) открывается че�
 - [ ] повторный `apply` печатает `изменено: 0`;
 - [ ] `verify --no-gates`: ошибок 0;
 - [ ] гейты ядра зеленые: `check-all.py --base origin/<base>` без отказов, с проверкой в CI - Check на голове
-  PR; нарушение починено по рецепту гейта или правило выключено записью `rules.disabled` с причиной и заменой;
+  PR; нарушение починено по рецепту гейта или правило выключено записью `rules.<id>.off` с причиной и заменой;
 - [ ] PR установки открыт, локальный круг ревью прошел;
 - [ ] GitHub: администратор подтвердил защиту веток и доступы из раздела "Поставщик кода"; непроверенные
   настройки и ответы 403 остаются блокерами.
@@ -480,8 +480,7 @@ PR (на GitLab - запрос на слияние) открывается че�
 
 - PR: <ссылка>, Check: <зеленый | красный: шаг и причина>
 - Готовность установки: <подтверждена | блокеры>
-- Форма проекта: <бэкенд и фронтенд | только бэкенд | только фронтенд>
-- Приложения: <id - сторона - стек - check>
+- Приложения: <id - стек - check>
 - Модули: <модуль/расширение | модуль выключен - причина>
 - Решения владельца: <id - значение>
 - Выключенные правила: <id - причина - замена | нет>

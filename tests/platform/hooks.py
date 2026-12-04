@@ -40,7 +40,7 @@ SESSION_START = ".harness/kit/hooks/session-start.sh"
 DISPATCH = ".harness/hooks/dispatch.py"
 CLAUDE_HOOK = DISPATCH + '" '
 PLAIN_HOOK = DISPATCH + " "
-SESSION_ENV = ".harness/kit/provisioning/scripts/session-env.sh"
+SESSION_ENV = ".harness/kit/utils/provisioning/scripts/session-env.sh"
 NEXT_STEP = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change"
 AGENT_RUN = ("HARNESS_AGENT_RUN",)
 # Поставщик пробы без репозитория и токена: адаптер отказывает до сети, и task-worktree.py идет дальше без сверки
@@ -226,27 +226,29 @@ def check_release_merge() -> None:
     красный Check ведет к правке, а не к мержу."""
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
     import script_paths  # noqa: F401
+    import facts_release
     import pipeline_next
     from types import SimpleNamespace
 
-    context = pipeline_next.check_context()
+    context = facts_release.check_context()
     pull = SimpleNamespace(number=7, head_sha="a" * 40, draft=False, state="open", head="develop")
-    forge = pipeline_next.forge
-    saved = (pipeline_next.head_checks, pipeline_next.ci_checked, forge.change_link, forge.change_ref)
+    forge = facts_release.forge
+    saved = (facts_release.head_checks, facts_release.ci_checked, forge.change_link, forge.change_ref)
     try:
-        pipeline_next.ci_checked = lambda: True
+        facts_release.ci_checked = lambda: True
         forge.change_link = forge.change_ref = lambda number: f"#{number}"
         for merge, state, expected in (("agent", "success", "release-merge"), ("", "success", "release-wait"),
                                        ("human", "success", "release-wait"), ("agent", "failure", "release-fix")):
-            pipeline_next.head_checks = lambda sha, state=state: {
+            facts_release.head_checks = lambda sha, state=state: {
                 context: SimpleNamespace(name=context, state=state, kind="job", url="")}
-            release = pipeline_next.Release(ROOT, {"session": "probe-release", "entry": {"merge": merge} if merge else {}})
-            release.__dict__.update(pull=pull, fix=None)
-            found = release.opened(pull).id
+            entry = {"pipeline": "release", **({"merge": merge} if merge else {})}
+            release = pipeline_next.MainSession(ROOT, {"session": "probe-release", "entry": entry, "acks": {}})
+            release.__dict__.update(pull=pull)
+            found = release.walk(release.steps[1:3]).id
             if found != expected:
                 fail(f"release PR with --merge {merge or '-'} and Check {state} must lead to {expected}, got {found}")
     finally:
-        pipeline_next.head_checks, pipeline_next.ci_checked, forge.change_link, forge.change_ref = saved
+        facts_release.head_checks, facts_release.ci_checked, forge.change_link, forge.change_ref = saved
 
 
 def check_pipeline_deny() -> None:
@@ -273,7 +275,9 @@ def check_merge_gate() -> None:
     pulls = {"1": ("feature/probe", base), "2": ("fix/probe", release), "3": (base, release),
              "4": (merge_policy.CUT_PREFIX + "v9.9.9", release), "5": (release, base),
              "6": (merge_policy.BACK_PREFIX + "v9.9.9", base)}
-    task, cut, back = (merge_policy.declared(name) for name in ("merge", "release-merge", "release-back-merge"))
+    declared = read_json(ROOT / ".harness" / "kit" / "methodology.json")["processes"]
+    task, cut, back = (next(step["method"] for step in declared[name]["steps"] if step["id"] == "merge")
+                       for name in ("merge", "release-merge", "release-back-merge"))
     wanted = {"1": task, "2": task, "3": cut, "4": cut, "5": back, "6": back}
     method = registry(".harness/kit/messages.env", "perms_merge_method")
     tools = merge_policy.forge.tools
@@ -306,10 +310,11 @@ def check_merge_gate() -> None:
 
 def check_findings_gate() -> None:
     """Отсрочка находки: отказ на объявлении, пропуск на цитате и на оговорке."""
-    findings = read_json(ROOT / ".harness" / "kit" / "methodology.json").get("policies", {}).get("findings", {})
-    waiver = findings.get("waiver", "")
+    methodology = read_json(ROOT / ".harness" / "kit" / "methodology.json")
+    findings, tokens = methodology["policies"]["findings"], methodology["tokens"]
+    waiver = tokens["findingsWaiver"]
     phrase = "отдельной задачей"
-    if not waiver or phrase not in findings.get("defer", []):
+    if phrase not in findings["defer"]:
         print("SKIP findings gate: словаря отсрочки в манифесте нет")
         return
 
@@ -327,7 +332,7 @@ def check_findings_gate() -> None:
     announced = f"Правка чинит отбор проходов. Найденную опечатку в скрипте беру {phrase}."
     denied = expect_json(SHARED_LINT, payload(announced))
     # Документ правила сверяется с объявленным, а не с копией строки в тесте.
-    if denied.get("deny") is not True or findings.get("doc", "") not in denied.get("reason", ""):
+    if denied.get("deny") is not True or findings["doc"] not in denied.get("reason", ""):
         fail("shared forge text hook did not refuse a deferred finding")
 
     expect_silent(SHARED_LINT, payload(f"{announced}\n{waiver} #12"))
@@ -336,14 +341,10 @@ def check_findings_gate() -> None:
     expect_silent(SHARED_LINT, payload(announced, tools.prefix + tools.documents[0]))
 
     # Вердикт круга пишет ревьюер: отказ от совета его словами автору не переписать.
-    methodology = read_json(ROOT / ".harness" / "kit" / "methodology.json")
-    review = methodology.get("processes", {}).get("review", {})
-    signature = (methodology.get("policies", {}).get("authorship", {}).get("signatures") or [""])[0]
-    mark = (review.get("fallback") or {}).get("mark", "")
-    marker = next((entry.get("marker", "") for entry in review.get("steps", []) if entry.get("marker")), "")
-    if mark and marker:
-        expect_silent(SHARED_LINT, payload(f"{marker}. {mark}\n\n{announced}", template="review/verdict",
-                                           data={"ReviewMode": mark}))
+    mark = tokens["localRound"]
+    marker = next(iter(tokens["passMarkers"].values()))
+    expect_silent(SHARED_LINT, payload(f"{marker}. {mark}\n\n{announced}", template="review/verdict",
+                                       data={"ReviewMode": mark}))
 
 
 def check_marker_gate() -> None:
@@ -492,9 +493,10 @@ def check_session_gate() -> None:
         # без репозитория в сеть не ходит.
         manifest = read_json(repo / ".harness" / "project" / "manifest.json")
         modules = manifest.setdefault("modules", {})
-        for settings in modules.get("forge", {}).get("extensions", {}).values():
+        for holder in modules.get("forge", {}).get("extensions", {}).values():
+            settings = holder.get("settings", {})
             settings.update({key: "" for key in ("repo", "project") if key in settings})
-        modules.setdefault("tracker", {})["extensions"] = {}
+        modules.pop("tracker", None)
         (repo / ".harness" / "project" / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
         base = manifest.get("git", {}).get("baseBranch", "main")
         origin = Path(work) / "origin.git"
@@ -536,7 +538,7 @@ def check_session_gate() -> None:
         allowed(edit(repo / "file.txt"), "session outside the pipeline")
         allowed(hook("tool", {"session_id": led, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}),
                 "first pipeline call")
-        refused(edit(repo / "file.txt"), instruction("session/claim"), "edit before claim")
+        refused(edit(repo / "file.txt"), instruction("steps/develop/claim/claim"), "edit before claim")
 
         # Условия входа задает сообщение человека, которое начинается с вызова скилла: остальное их не меняет.
         asked = "probe-entry-session"
@@ -561,7 +563,7 @@ def check_session_gate() -> None:
         allowed(edit(repo / "file.txt", free), "same edit from a session outside the pipeline")
 
         copy = Path(json.loads(tool("task-worktree.py", "start", "--type", "chore", "--key", "probe", "--session", led, "--json"))["path"])
-        refused(edit(copy / "file.txt"), instruction("session/clarify"), "edit before clarify")
+        refused(edit(copy / "file.txt"), instruction("steps/develop/clarify/ask"), "edit before clarify")
         tool("pipeline-run.py", "next", "change", "--session", led, "--clarified")
         allowed(edit(copy / "file.txt"), "edit in the task copy after clarify")
         refused(edit(repo / "file.txt"), instruction("session/wrong-copy"), "edit outside the task copy")
@@ -663,7 +665,7 @@ def check_session_gate() -> None:
                     "message": {"content": [{"type": "tool_result", "tool_use_id": use}]}}
             return json.dumps(call) + "\n" + json.dumps(done) + "\n"
 
-        implement = instruction("session/implement")
+        implement = instruction("steps/develop/implement/implement")
         stop = {"session_id": led, "transcript_path": str(journal)}
         journal.write_text(launch("toolu_server", "npm run dev"), encoding="utf-8")
         if not implement.fullmatch(hook("stop", stop)[0].get("reason", "")):
@@ -907,7 +909,8 @@ def pipeline_modes() -> None:
         ah, entry = load_loader(root)
         (root / ".git").mkdir()
         (root / ".harness" / "kit" / "methodology.json").write_text(json.dumps(
-            {"processes": {"develop": {"doc": ".agents/skills/ah-issue-dev/SKILL.md"}}}), encoding="utf-8")
+            {"entries": {"ah-issue-dev": {"kind": "skill", "default": True, "pipeline": "change", "workspace": "task",
+                                          "flags": {}}}}), encoding="utf-8")
         lock = root / ".harness" / "project" / "lock.json"
         lock.write_text(json.dumps({"kit": {"name": "agent-harness", "tree": "0" * 64,
                                             "repository": (root / "missing").as_uri()}}), encoding="utf-8")
@@ -987,7 +990,7 @@ def check_session_start() -> None:
         return
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         project = Path(work).resolve() / "project"
-        scripts = project / ".harness" / "kit" / "provisioning" / "scripts"
+        scripts = project / ".harness" / "kit" / "utils" / "provisioning" / "scripts"
         scripts.mkdir(parents=True)
         if run(["git", "init", "-q", str(project)], env=probe_env()).returncode != 0:
             fail("session start probe repository was not created")
@@ -1060,7 +1063,7 @@ def check_session_env() -> None:
 
         extension(1)
         broken = run([bash, script, "--export"], cwd=repo, env=probe_env())
-        named = registry(".harness/kit/provisioning/messages.env", "session_env_extension_failed")
+        named = registry(".harness/kit/utils/provisioning/messages.env", "session_env_extension_failed")
         if broken.returncode != 1 or "export PATH=" not in broken.stdout or "HARNESS_PROBE_ENV" in broken.stdout \
                 or not named.search(broken.stderr):
             fail(f"session-env.sh --export must name a failed extension and keep the toolchain: {broken.stdout!r} {broken.stderr!r}")
@@ -1112,7 +1115,7 @@ def check_powershell_hook() -> None:
 def main() -> int:
     try:
         for path in (".harness/ah.py", ".harness/project/manifest.json", ".harness/kit/methodology.json",
-                     ".harness/kit/pipelines.json", ".harness/kit/lib/manifest.py", ".harness/kit/lib/hook.sh"):
+                     ".harness/kit/lib/manifest.py", ".harness/kit/lib/hook.sh"):
             if not (ROOT / path).is_file():
                 fail(f"Installed harness file is missing: {ROOT / path}")
         check_configs()

@@ -5,7 +5,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from pipeline_state import journals, stage_ids  # noqa: E402
+import pipeline_engine  # noqa: E402
+from pipeline_state import journals  # noqa: E402
 from task_workspace import Workspace  # noqa: E402
 from text_data import inert  # noqa: E402
 from session_results import session_result  # noqa: E402
@@ -32,6 +33,7 @@ import subprocess  # noqa: E402
 import time  # noqa: E402
 
 from ci_common import (  # noqa: E402
+    READY_STATUS,
     UNCHECKED,
     place_trusted,
     log_tail,
@@ -40,15 +42,14 @@ from ci_common import (  # noqa: E402
     agent_context,
     check_context,
     forge,
-    get,
     msg,
     tracker,
+    workflow,
 )
-from manifest import module_paths  # noqa: E402
+from manifest import methodology, module_paths  # noqa: E402
 from pipeline_state import digest  # noqa: E402
 
-AGENT = "issue-agent"
-MANAGED = forge.review_label("managedLabel")
+MANAGED = forge.review_label("managed")
 
 pipeline = process_config
 
@@ -81,7 +82,7 @@ def account(agent: str = "") -> str:
 
 
 def guard_job() -> str:
-    jobs = process_validation.ci_jobs(get("processes.review.workflow", "", file="methodology.json"))
+    jobs = process_validation.ci_jobs(workflow("review"))
     return process_validation.calling(process_validation.round_jobs(jobs), "guard")
 
 
@@ -141,7 +142,7 @@ def invalidate(change) -> None:
     current = forge.commit_results(target.head)
     login = forge.login()
     owned = {name: result for name, result in current.items() if result.author == login}
-    ready = owned.get("pipeline/ready")
+    ready = owned.get(READY_STATUS)
     passes = pipeline.passes()
     proofs = [(entry, proof) for entry in passes
               if (proof := owned.get(review_verdict.context(entry["id"]))) is not None
@@ -172,7 +173,7 @@ def invalidate(change) -> None:
                              for review in reversed(reviews) if review.author == login
                              and review_evidence.trusted_review(change.number, review) == review_evidence.TRUSTED]
                     marks.reverse()
-                approved = review_policy.counts(marks, entry.get("marker", ""), target.head, target.base,
+                approved = review_policy.counts(marks, review_policy.marker(entry), target.head, target.base,
                                                  target.policy, target.task)[1] == review_policy.OK
                 stale = not (approved and review_evidence.trusted_status(change.number, proof, snapshot, name, marks))
                 continue
@@ -197,13 +198,13 @@ def invalidate_statuses(change, target, login) -> None:
             or observed.base_sha != target.base):
         raise RuntimeError(msg("event_input_snapshot_changed"))
     description = msg("event_review_inputs_changed")
-    forge.set_commit_state(target.head, "pipeline/ready", "pending", description, target.url)
+    forge.set_commit_state(target.head, READY_STATUS, "pending", description, target.url)
     for entry in pipeline.passes():
         if not review_verdict.status(target, entry["id"], "pending", description):
             raise RuntimeError(msg("event_invalidation_unobserved", entry["id"]))
-    observed = forge.commit_results(target.head).get("pipeline/ready")
+    observed = forge.commit_results(target.head).get(READY_STATUS)
     if not observed or observed.state != "pending" or observed.author != login or observed.url != target.url:
-        raise RuntimeError(msg("event_invalidation_unobserved", "pipeline/ready"))
+        raise RuntimeError(msg("event_invalidation_unobserved", READY_STATUS))
     label = forge.review_label()
     if label in change.labels:
         forge.remove_label(change.number, label)
@@ -273,9 +274,9 @@ def command_route(args: argparse.Namespace) -> int:
         if type(event.number) is not int or event.number < 1:
             print(annotation("error", "event_unread", msg("forge_no_change", event.number)))
             return 1
-        return launch("review", {"HARNESS_INVALIDATE": str(event.number)}, reference(event), event)
+        return launch(methodology("review.module"), {"HARNESS_INVALIDATE": str(event.number)}, reference(event), event)
     if review:
-        return launch("review", {"HARNESS_REVIEW": str(event.number)}, reference(event), event)
+        return launch(methodology("review.module"), {"HARNESS_REVIEW": str(event.number)}, reference(event), event)
     if agent:
         return wake(event, reference(event))
     print(msg("event_route_idle", event.kind))
@@ -284,8 +285,9 @@ def command_route(args: argparse.Namespace) -> int:
 
 def command_after_round(args: argparse.Namespace) -> int:
     ref = forge.change_ref(args.change)
-    if AGENT not in module_paths():
-        print(msg("event_module_off", AGENT, ref))
+    module = pipeline_engine.agent_entry()[1]["module"]
+    if module not in module_paths():
+        print(msg("event_module_off", module, ref))
         return 0
     try:
         change = forge.change(args.change)
@@ -307,7 +309,7 @@ def command_after_round(args: argparse.Namespace) -> int:
 
 
 def wake(event: forge.Event, ref: str) -> int:
-    return launch(AGENT, {"HARNESS_AGENT": f"{event.target}-{event.number}"}, ref, event)
+    return launch(pipeline_engine.agent_entry()[1]["module"], {"HARNESS_AGENT": f"{event.target}-{event.number}"}, ref, event)
 
 
 def git(*args: str, cwd: str | None = None, env: dict[str, str] | None = None) -> str:
@@ -421,7 +423,7 @@ def command_session(args: argparse.Namespace) -> int:
             data = workspace.read(branch)
             workspace.validate(Path(data["path"]))
             args.workdir = data["path"]
-        fields, prompt = pipeline.agent_session(AGENT, {"EventKind": event.kind, "EventTarget": event.target,
+        fields, prompt = pipeline.agent_session(pipeline_engine.agent_entry()[0], {"EventKind": event.kind, "EventTarget": event.target,
                                                         "EventNumber": str(event.number), "EventRef": reference(event)})
     except (RuntimeError, OSError, ValueError) as error:
         print(forge.annotation("error", str(error)))
@@ -473,10 +475,11 @@ def command_session(args: argparse.Namespace) -> int:
         except forge.ForgeError as error:
             print(forge.annotation("error", str(error)))
             return 1
-    command = [sys.executable, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline", "pipeline-run.py"), "run", "change",
+    command = [sys.executable, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline", "pipeline-run.py"), "run",
+               pipeline_engine.agent_entry()[1]["pipeline"],
                "--task", prompt_file, "--workdir", args.workdir, "--reviewer", args.reviewer,
                "--required-check", check_context(),
-               "--required-check", "pipeline/ready", "--ignore-check", agent_context()]
+               "--required-check", READY_STATUS, "--ignore-check", agent_context()]
     if event.target == "change":
         command += ["--change", str(event.number)]
     else:
@@ -491,8 +494,8 @@ def command_session(args: argparse.Namespace) -> int:
             del ready[task_flag:task_flag + 2]
             code = subprocess.run(ready, cwd=args.workdir, stdout=output, stderr=subprocess.STDOUT, check=False).returncode
         if event.kind != "round" or code == 1:
-            draft, review = stage_ids("change", "draft-pr")
-            for mode, until in (("run", draft), ("verify", draft), ("run", review)):
+            stops = pipeline_engine.agent_entry()[1]["until"]
+            for mode, until in [*((mode, stop) for stop in stops[:-1] for mode in ("run", "verify")), ("run", stops[-1])]:
                 phase = [*command, "--until", until]
                 phase[2] = mode
                 code = subprocess.run(phase, cwd=args.workdir, stdout=output, stderr=subprocess.STDOUT, check=False).returncode

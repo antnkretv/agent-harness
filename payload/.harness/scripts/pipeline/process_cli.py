@@ -5,16 +5,18 @@ import os
 import sys
 from ci_common import forge, msg
 from text_templates import fill, variables
+from manifest import METHODOLOGY, harness_file
 from process_config import agent_prompts, agent_session, agent_text, agent_values, fallback, passes, phrase, phrases, process_entries, selected_runner, session
-from process_validation import MANIFEST, check_authorship, check_tool_copies, check_contract, check_docs_free_of_markers, check_fact_copies, check_fallback, check_findings, check_gitlab_root, check_graph, check_installed_manifest, check_handoff, check_kinds, check_paths, check_prompts, check_review, check_workflow, diverged
+from process_validation import check_tool_copies, check_contract, check_docs_free_of_markers, check_fact_copies, check_fallback, check_gitlab_root, check_installed_manifest, check_kinds, check_paths, check_prompts, check_review, check_workflow, diverged
 
 
 def emit_fallback() -> int:
-    if not fallback("label", ""):
-        print(msg("pipeline_no_fallback"), file=sys.stderr)
-        return 1
-    for key in ("label", "mark", "runner", "waitMinutes", "pollMinutes", "retries", "timeoutMinutes"):
-        print(f"{key}={fallback(key, '')}")
+    from manifest import methodology
+
+    print(f"label={methodology('review.labels.local')}")
+    print(f"mark={methodology('tokens.localRound')}")
+    for key in ("script", "waitMinutes", "pollMinutes", "retries", "timeoutMinutes"):
+        print(f"{key}={fallback(key)}")
     return 0
 
 
@@ -33,18 +35,17 @@ def emit_agent(name: str) -> int:
 
 
 def emit_provider(name: str) -> int:
-    entry = next((entry for entry in agent_prompts() if entry.get("id") == name), None)
-    if entry is None:
+    if not any(entry["id"] == name for entry in agent_prompts()):
         raise ValueError(msg("pipeline_no_agent_runner", name))
-    print(selected_runner(str(entry.get("runner", "")))["kind"])
+    print(selected_runner(name)["kind"])
     return 0
 
 
 def emit_prompt(name: str) -> int:
-    entry = next((item for item in agent_prompts() if item.get("id") == name), None)
+    entry = next((item for item in agent_prompts() if item["id"] == name), None)
     if entry is not None:
-        text = agent_text(entry)
-    elif any(item.get("id") == name for item in phrases()):
+        text = agent_text(entry, selected_runner(name))
+    elif name in phrases():
         text = phrase(name)
     else:
         print(msg("pipeline_no_prompt_id", name), file=sys.stderr)
@@ -60,13 +61,13 @@ def main() -> int:
     group.add_argument("--emit-fallback", action="store_true", help=msg("process_cli_fallback"))
     group.add_argument("--emit-prompt", metavar="ID", help=msg("process_cli_prompt"))
     group.add_argument("--emit-agent", metavar="ID", help=msg("process_cli_agent"))
-    group.add_argument("--emit-provider", choices=("issue-agent", "alert-triage"),
-                       help=msg("process_cli_provider"))
+    served = [entry["id"] for entry in agent_prompts()] if os.path.exists(harness_file(METHODOLOGY)) else None
+    group.add_argument("--emit-provider", choices=served, help=msg("process_cli_provider"))
     parser.add_argument("--change", default="", metavar="N", help=msg("process_cli_change"))
     args = parser.parse_args()
 
     emitting = args.emit_pass or args.emit_fallback or args.emit_prompt or args.emit_agent or args.emit_provider
-    if not os.path.exists(MANIFEST):
+    if not os.path.exists(harness_file(METHODOLOGY)):
         print(msg("pipeline_no_manifest"),
               file=sys.stderr if emitting else sys.stdout)
         return 1
@@ -102,10 +103,6 @@ def main() -> int:
         return 1
 
     check_paths(problems)
-    check_graph(problems)
-    check_handoff(problems)
-    check_findings(problems)
-    check_authorship(problems)
     check_review(problems)
     check_workflow(problems)
     check_fallback(problems)

@@ -10,6 +10,7 @@ from pathlib import Path
 from installer.catalog import (
     FILE_FIELDS,
     catalog_setting,
+    effective,
     condition_path,
     file_modules,
     lookup,
@@ -37,9 +38,7 @@ from installer.resources import (
     PLACEHOLDER,
     SEED_FOLDERS,
     SERVICE_AREAS,
-    SIDES,
     SETTINGS_DEFAULTS,
-    STACKS_WITH_ADAPTER,
     place_of,
 )
 
@@ -109,11 +108,8 @@ def composition(kit: dict) -> list[str]:
     if kept != flagged:
         problems.append(msg("kit_loader_archive", ", ".join(sorted(kept)), ", ".join(sorted(flagged))))
     rules = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
-    problems += [msg("kit_rule_twice", METHODOLOGY, name) for name in twice(rules)]
+    problems += [msg("kit_rule_twice", METHODOLOGY, name) for name in twice(rules["rules"])]
     paths = catalog_paths(modules)
-    sided = sorted(path.split("/", 1)[1] for path in paths if path.startswith("stack/"))
-    if sided != sorted(STACKS_WITH_ADAPTER):
-        problems.append(msg("kit_stacks_adapter", ", ".join(sided), ", ".join(sorted(STACKS_WITH_ADAPTER))))
     for path, meta in kit["files"].items():
         for module in file_modules(meta) + meta.get("also", []):
             if module not in paths:
@@ -128,13 +124,13 @@ def composition(kit: dict) -> list[str]:
             extensions = modules["modules"].get(owner(meta), {}).get("extensions", {})
             if not extensions or any(meta["at"] not in spec for spec in extensions.values()):
                 problems.append(msg("kit_at_unknown", path, meta["at"]))
-    # Модуль правила с гейтом-файлом - модуль этого файла: второе объявление разошлось бы с ним молча.
-    for record in rules["modules"]:
-        if source_of(record.get("gate") or "") in kit["files"]:
-            if "module" in record:
-                problems.append(msg("kit_rule_module_twice", record["id"], record["gate"]))
-        elif record.get("module") not in paths:
-            problems.append(msg("kit_rule_module_unknown", record["id"], record.get("module")))
+    for record in rules["rules"]:
+        meta = kit["files"].get(source_of(record.get("gate") or ""))
+        if record["module"] not in paths:
+            problems.append(msg("kit_rule_module_unknown", record["id"], record["module"]))
+        elif meta is not None and record["module"] not in file_modules(meta):
+            problems.append(msg("kit_rule_module_file", record["id"], record["module"], record["gate"],
+                                ", ".join(file_modules(meta))))
     folders = {fragment_folder(path) for path in paths}
     for path in files:
         if path.startswith("fragments/"):
@@ -162,6 +158,8 @@ def composition(kit: dict) -> list[str]:
                     problems.append(msg("kit_block_markers", path, begin))
     problems += project_link_problems(kit)
     problems += notification_problems(kit, modules)
+    problems += workflow_role_problems(modules)
+    problems += event_reader_problems(modules)
     problems += adapter_problems(kit, modules)
     problems += wiring_problems(kit, files, paths)
     problems += reference_problems(kit, modules)
@@ -175,8 +173,7 @@ def composition(kit: dict) -> list[str]:
     problems += [msg("kit_dep_purpose_stale", key) for key in INSTALLER_MESSAGES if key.startswith("dep_") and key not in named]
     for item in kit.get("dependencies", []):
         if item.get("pinSetting"):
-            defaults = {"agents": {key: meta["default"] for key, meta in modules["agents"].items()}}
-            pinned = lookup(defaults, item["pinSetting"])
+            pinned = lookup(effective({"modules": {name: {} for name in modules["modules"]}}), item["pinSetting"])
             if pinned != item.get("pinned"):
                 problems.append(msg("kit_pin_drift", item["name"], item.get("pinned"), item["pinSetting"], pinned or "-"))
         if item.get("pinFile"):
@@ -192,7 +189,6 @@ MODULE_PATH = r"[a-z][a-z0-9-]*(?:/[a-z][a-z0-9-]*)?"
 
 NOTIFICATIONS = "notifications"
 CHANNELS = ".harness/notify/channels/"
-RELEASE = ".github/workflows/release.yml"
 SECRET_SLOT = re.compile(r"secrets\[steps\.[\w-]+\.outputs\.secret-(\d+)\]")
 WIRED = re.compile(r"((?:\.claude|\.codex|\.cursor|\.harness)/[\w./-]+\.(?:py|sh|ps1))")
 AGENT_DIRS = (".claude/", ".cursor/", ".codex/")
@@ -207,12 +203,8 @@ def strings(node):
 
 
 def condition_paths(*paths: str) -> frozenset[str]:
-    """Включенные пути наименьшей установки, где условие держится: путь, его модуль, у стороны - stack/."""
-    found = {"core"}
-    for path in paths:
-        name, _, extension = path.partition("/")
-        found |= {path, name} | ({f"stack/{extension}"} if name in SIDES and extension else set())
-    return frozenset(found)
+    """Включенные пути наименьшей установки, где условие держится: путь и его модуль."""
+    return frozenset({"core", *paths, *(path.partition("/")[0] for path in paths)})
 
 
 def condition_problems(where: str, text: str, paths: frozenset[str]) -> list[str]:
@@ -279,6 +271,33 @@ def adapter_problems(kit: dict, modules: dict) -> list[str]:
     return problems
 
 
+def workflow_role_problems(modules: dict) -> list[str]:
+    """Каждый поставщик кода называет workflows всех ролей, которые называет шаг методологии. Роль сверх них - роль
+    адаптера поставщика: его файл читает ее вызовом workflow("<роль>")."""
+    schema = json.loads((KIT / "payload" / ".harness/lib/schemas/methodology.json").read_text(encoding="utf-8"))
+    roles = sorted(schema["$defs"]["step"]["properties"]["workflow"]["enum"])
+    problems = []
+    for name, spec in sorted(modules["modules"]["forge"]["extensions"].items()):
+        named = spec.get("workflows", {})
+        if not set(roles) <= set(named):
+            problems.append(msg("kit_workflow_roles", f"forge/{name}", ", ".join(sorted(named)), ", ".join(roles)))
+        adapter = KIT / "payload" / ".harness" / "lib" / (spec.get("adapter", "").split(".")[0] + ".py")
+        text = adapter.read_text(encoding="utf-8") if adapter.is_file() else ""
+        problems += [msg("kit_workflow_adapter_role", f"forge/{name}", role, adapter.name, role)
+                     for role in sorted(set(named) - set(roles)) if f'workflow("{role}")' not in text]
+    return problems
+
+
+def event_reader_problems(modules: dict) -> list[str]:
+    """Читатели событий поставщика кода (поле events каталога) - модуль ревью методологии и модули входов kind agent:
+    по ним forge-setup.py заводит вебхук событий, а agent-event.py запускает модули."""
+    methodology = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
+    launched = {methodology["review"]["module"], *(entry["module"] for entry in methodology["entries"].values()
+                                                   if entry["kind"] == "agent")}
+    declared = {name for name, spec in modules["modules"].items() if spec.get("events") is True}
+    return [msg("kit_event_readers", ", ".join(sorted(declared)), ", ".join(sorted(launched)))] if declared != launched else []
+
+
 def notification_problems(kit: dict, modules: dict) -> list[str]:
     """Канал уведомлений - расширение модуля notifications: у каждого расширения каталога есть исполняемый адаптер
     channels/<имя>.sh и политика onFailure, файлы каталога каналов принадлежат своему расширению, а релиз передает
@@ -297,9 +316,10 @@ def notification_problems(kit: dict, modules: dict) -> list[str]:
             problems.append(msg("kit_notify_foreign", path))
     needed = sum("secret" in setting.get("sources", []) for meta in channels.values()
                  for setting in meta.get("settings", {}).values())
-    slots = len(set(SECRET_SLOT.findall((KIT / "payload" / RELEASE).read_text(encoding="utf-8"))))
+    release = modules["modules"]["forge"]["extensions"]["github"]["workflows"]["release"]
+    slots = len(set(SECRET_SLOT.findall((KIT / "payload" / release).read_text(encoding="utf-8"))))
     if needed > slots:
-        problems.append(msg("kit_notify_slots", RELEASE, slots, needed))
+        problems.append(msg("kit_notify_slots", release, slots, needed))
     return problems
 
 

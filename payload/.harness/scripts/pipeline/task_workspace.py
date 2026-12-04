@@ -9,10 +9,10 @@ import shutil
 import subprocess
 import sys
 
-from ci_common import LOCK, forge, get, git_auth, install_kit, linked, msg, record_files, tracker
+from ci_common import LOCK, forge, git_auth, install_kit, linked, msg, policy, record_files, tracker
 from authorship import agent_commit, session_agent
 from kit_paths import GITHOOKS_TASK
-from manifest import extensions
+from manifest import extensions, required
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, digest, locked, write_json
 
@@ -95,8 +95,8 @@ def named(branch: str, issue: str = "", key: str = "", kind: str = "", base: str
 
 
 def issue_type(issue) -> str:
-    found = [get(f"policies.issues.types.{label}.commit", "", "methodology.json") for label in issue.labels]
-    return next((value for value in found if value), "fix")
+    types = policy("issues.types")
+    return next((types[label]["commit"] for label in issue.labels if label in types), "fix")
 
 
 class Workspace:
@@ -369,7 +369,7 @@ class Workspace:
             raise Blocked(msg("workspace_change_mismatch", str(change)))
         if not (pull or issue or kind and key):
             raise Blocked(msg("workspace_identity_required"))
-        base = base or "origin/" + (pull.base if pull else get("git.baseBranch", "develop"))
+        base = base or "origin/" + (pull.base if pull else required("git.baseBranch"))
         if not base.startswith("origin/") or not git(self.root, "remote", "get-url", "origin", optional=True):
             raise Blocked(msg("workspace_base_invalid", base))
         git(self.root, "check-ref-format", "refs/heads/" + base[7:])

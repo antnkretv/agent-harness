@@ -1,8 +1,9 @@
 Сработал триггер конвейера ah-issue-dev.
 Событие: ${EventKind}. Цель: ${EventTarget} ${EventRef}, номер для команд - ${EventNumber}.
 
-Действуй по .agents/skills/ah-issue-dev/SKILL.md, разделам `review`, `ready`, `pr-event`,
-`review-comments` и `issue-event`. Получи актуальную структуру командой
+Действуй по .agents/skills/ah-issue-dev/SKILL.md, разделам `pr-event` и `issue-event`, и промптам шагов
+.harness/kit/prompts/steps/review/review.md с разделом `review-comments` и
+.harness/kit/prompts/steps/merge/ready.md. Получи актуальную структуру командой
 `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan change`.
 
 Виды события:

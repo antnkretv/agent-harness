@@ -87,7 +87,7 @@ def node_contracts() -> tuple[list[str], str]:
         action = read(SETUP_NODE_ACTION)
         if "node-version-file: .node-version" not in action:
             findings.append(msg("pins_setup_node"))
-        if ".harness/kit/provisioning/scripts/ensure-npm.sh" not in action:
+        if ".harness/kit/utils/provisioning/scripts/ensure-npm.sh" not in action:
             findings.append(msg("pins_setup_npm"))
         for workflow in map(Path, workflow_files()):
             if "actions/setup-node@" in read(workflow):
@@ -304,7 +304,7 @@ def main() -> int:
         findings, version = node_contracts()
         failures.extend(findings)
         print(f"  Node.js: .node-version = {version}")
-    solution = setting("backend/dotnet", "solution", "")
+    solution = setting("stack/dotnet", "solution")
     if "dotnet" in active or solution:
         if not solution or not (ROOT / solution).is_file():
             failures.append(msg("pins_solution_missing", solution or msg("value_absent")))

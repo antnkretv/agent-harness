@@ -21,14 +21,14 @@ from tool_pins import solution_projects  # noqa: E402
 
 LOG_NAME = "diagnostics.sarif"
 SOURCE_FILES = frozenset(tracked())
-SOLUTION = setting("backend/dotnet", "solution", "")
+SOLUTION = setting("stack/dotnet", "solution")
 SOLUTION_ROOT = os.path.dirname(SOLUTION) or "."
 SUPPRESSOR = re.compile(r'SuppressionDescriptor\s+\w+\s*=\s*new\(\s*"([A-Z]+\d+)",\s*"([A-Z]+\d+)"')
 
 
 @functools.cache
 def semantic_suppressions() -> dict[str, str]:
-    found = {str(entry.get("suppressor")): str(entry.get("rule")) for entry in setting("backend/dotnet", "suppressions")}
+    found = {str(entry.get("suppressor")): str(entry.get("rule")) for entry in setting("stack/dotnet", "suppressions")}
     for path in SOURCE_FILES:
         if path.endswith(".cs") and (path.startswith(SOLUTION_ROOT + "/") or SOLUTION_ROOT == "."):
             with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as handle:

@@ -10,23 +10,12 @@ from pathlib import Path
 from .resources import (
     MANIFEST_DEFAULTS,
     payload_module,
-    BRANCH,
     DOCS_TOKEN,
-    BRANCH_CONVENTIONS,
     CATALOG,
-    ENV_NAME,
-    GIT_PREFIX,
     HERE,
-    KNOWN_STACKS,
-    NAME,
-    OWN_SECTIONS,
-    PROJECT_NAME,
     SERVICE_AREAS,
     SETUP,
-    SETUP_PHASES,
-    SIDES,
     STACKS_WITH_ADAPTER,
-    app_roles,
     layer_manifest,
     load_json,
     msg,
@@ -43,14 +32,11 @@ def load_catalog() -> dict:
     return load_json(HERE / CATALOG, msg("no_catalog", HERE / CATALOG))
 
 
-@functools.cache
-def reference_link(module: str) -> str:
-    kit = load_json(HERE / "kit.json", msg("no_kit", HERE))
-    return f"{docs_url(kit)}/harness-parameters.md#{module}"
-
-
 def manifest_defaults():
     return payload_module("manifest_defaults", MANIFEST_DEFAULTS)
+
+
+STACK = "stack"
 
 
 def effective(project: dict) -> dict:
@@ -92,7 +78,7 @@ def setting(project: dict, path: str, key: str, missing=None):
     entry = modules_of(project).get(name)
     if not is_on(entry):
         return missing
-    holder = (entry.get("extensions") or {}).get(extension) if extension else entry.get("settings")
+    holder = ((entry.get("extensions") or {}).get(extension) or {}).get("settings") if extension else entry.get("settings")
     return holder.get(key, missing) if isinstance(holder, dict) else missing
 
 
@@ -229,45 +215,23 @@ def load_kit(folder: Path) -> dict:
     return kit
 
 
-def reference(spec: dict, value):
-    sources = spec.get("sources", ["literal"])
-    if isinstance(value, dict) and "secret" in sources and set(value) == {"secret"}:
-        return "secret"
-    if isinstance(value, dict) and "env" in sources and "env" in value and set(value) <= {"env", "default"}:
-        return "env"
-    return None
+@functools.cache
+def manifest_schema() -> dict:
+    return manifest_defaults().manifest_schema(load_catalog())
 
 
-SETTING_SHAPES = ("text", "texts", "records", "choice", "choices", "flag", "object")
+def shape_problems(value, schema: dict, where: str = "") -> list[str]:
+    layer_manifest()
+    shape = payload_module("shape", ".harness/lib/shape.py")
+    return shape.described(shape.problems(value, schema, where, manifest_schema()))
 
 
-def shape_problems(where: str, spec: dict, value) -> list[str]:
-    shape = spec["shape"]
-    if shape == "text":
-        good = isinstance(value, str) and (not spec.get("pattern") or re.fullmatch(spec["pattern"], value))
-    elif shape == "texts":
-        good = isinstance(value, str) or isinstance(value, list) and all(isinstance(item, str) for item in value)
-    elif shape == "records":
-        fields = spec.get("fields", {})
-        known = set(fields.get("required", [])) | set(fields.get("optional", []))
-        good = isinstance(value, list) and all(
-            isinstance(item, dict) and set(fields.get("required", [])) <= set(item) and set(item) <= known
-            and all(isinstance(field, str) for field in item.values()) for item in value)
-    elif shape == "choice":
-        good = isinstance(value, str) and value in spec.get("values", {})
-    elif shape == "choices":
-        good = isinstance(value, list) and all(isinstance(item, str) and item in spec.get("values", {}) for item in value)
-    elif shape == "flag":
-        good = isinstance(value, bool)
-    else:
-        good = isinstance(value, dict)
-    return [] if good else [msg("param_setting_shape", where, shape_name(shape), json.dumps(value, ensure_ascii=False))]
+def setting_schema(meta: dict) -> dict:
+    return manifest_defaults().from_setting(meta)
 
 
-def shape_name(shape: str) -> str:
-    return {"text": msg("shape_text"), "texts": msg("shape_texts"), "records": msg("shape_records"),
-            "choice": msg("shape_choice"), "choices": msg("shape_choices"), "flag": msg("shape_flag"),
-            "object": msg("shape_object")}[shape]
+def app_schema(field: str) -> dict:
+    return manifest_schema()["$defs"]["app"]["properties"][field]
 
 
 def manifest_place(path: str) -> str:
@@ -275,88 +239,24 @@ def manifest_place(path: str) -> str:
     return f"modules.{name}.extensions.{extension}" if extension else f"modules.{name}"
 
 
-def fact_missing(place: str, spec: dict, module: str) -> str:
-    text = msg("param_fact_missing", place, spec.get("title", ""), reference_link(module))
-    if load_catalog()["modules"].get(module, {}).get("required"):
-        return text
-    return text + ". " + msg("param_fact_off", module)
-
-
-def setting_problems(holder: str, module: str, specs: dict, values) -> list[str]:
-    if values is None:
-        values = {}
-    if not isinstance(values, dict):
-        return [msg("param_settings_object", holder)]
-    problems = [msg("param_setting_unknown", f"{holder}.{key}") for key in sorted(set(values) - set(specs))]
-    for key, spec in specs.items():
-        place = f"{holder}.{key}"
-        if key not in values:
-            if spec.get("required"):
-                problems.append(fact_missing(place, spec, module))
-            continue
-        value = values[key]
-        kind = reference(spec, value)
-        if kind == "secret":
-            if not ENV_NAME.fullmatch(str(value["secret"])):
-                problems.append(msg("param_secret_name", place, value["secret"]))
-            continue
-        if kind == "env":
-            if not ENV_NAME.fullmatch(str(value["env"])):
-                problems.append(msg("param_env_name", place, value["env"]))
-            if "default" in value:
-                problems += shape_problems(place, spec, value["default"])
-            continue
-        if "literal" not in spec.get("sources", ["literal"]):
-            problems.append(msg("param_literal_forbidden", place, ", ".join(spec["sources"])))
-            continue
-        problems += shape_problems(place, spec, value)
-        if spec.get("required") and value in ("", [], {}):
-            problems.append(fact_missing(place, spec, module))
-    return problems
-
-
 def module_problems(project: dict, catalog: dict) -> list[str]:
     problems = []
-    specs = catalog.get("modules", {})
-    found = project.get("modules", {})
-    if not isinstance(found, dict):
-        return [msg("param_modules_object")]
     paths = enabled(project)
-    for name in sorted(set(found) - set(specs)):
-        problems.append(msg("param_module_unknown", name, ", ".join(sorted(specs))))
-    for name, spec in specs.items():
-        entry = found.get(name)
-        if entry is None or isinstance(entry, dict) and "off" in entry:
-            if spec.get("required"):
-                problems.append(msg("param_module_required", name))
-            elif entry is not None and (set(entry) != {"off"} or not isinstance(entry["off"], str)):
-                problems.append(msg("param_module_off", name))
+    for name, entry in modules_of(project).items():
+        spec = catalog["modules"].get(name, {})
+        if name == STACK or not is_on(entry):
             continue
-        if not isinstance(entry, dict) or set(entry) - {"settings", "extensions"}:
-            problems.append(msg("param_module_shape", name))
-            continue
-        extensions = entry.get("extensions", {})
-        if not isinstance(extensions, dict):
-            problems.append(msg("param_module_shape", name))
-            continue
-        known = spec.get("extensions", {})
-        problems += [msg("param_extension_unknown", manifest_place(f"{name}/{extension}"), ", ".join(sorted(known)) or "-")
-                     for extension in sorted(set(extensions) - set(known))]
+        extensions = [extension for extension in entry.get("extensions") or {} if f"{name}/{extension}" in paths]
         bounds = spec.get("select", {"max": 0})
         low, high = bounds.get("min", 0), bounds.get("max")
         if len(extensions) < low or high is not None and len(extensions) > high:
             problems.append(msg("param_extension_count", name, len(extensions), low, "-" if high is None else high))
-        for required in spec.get("requires", []):
-            if required not in paths:
-                problems.append(msg("param_module_requires", manifest_place(name), manifest_place(required)))
-        problems += setting_problems(f"modules.{name}.settings", name, spec.get("settings", {}), entry.get("settings"))
-        for extension, values in extensions.items():
-            if extension not in known:
-                continue
-            for required in known[extension].get("requires", []):
-                if required not in paths:
-                    problems.append(msg("param_module_requires", manifest_place(f"{name}/{extension}"), manifest_place(required)))
-            problems += setting_problems(f"modules.{name}.extensions.{extension}", name, known[extension].get("settings", {}), values)
+        holders = [(name, spec)] + [(f"{name}/{extension}", spec.get("extensions", {}).get(extension, {})) for extension in extensions]
+        problems += [msg("param_module_requires", manifest_place(path), manifest_place(required))
+                     for path, meta in holders for required in meta.get("requires", []) if required not in paths]
+    stacks = (modules_of(project).get(STACK) or {}).get("extensions") or {}
+    problems += [msg("param_stack_unused", manifest_place(f"{STACK}/{stack}"), stack)
+                 for stack in stacks if f"{STACK}/{stack}" not in paths]
     return problems
 
 
@@ -402,138 +302,57 @@ def windows_paths(node, where: str) -> list[str]:
     return []
 
 
-def validate(project: dict, root: Path, catalog: dict) -> list[str]:
-    problems = [line for key in ("docs", "modules", "apps", SETUP) for line in windows_paths(project.get(key), key)]
-
-    def need(path: str, pattern: str = r".+") -> str:
-        found = lookup(project, path)
-        if not isinstance(found, str) or not re.fullmatch(pattern, found):
-            problems.append(msg("param_invalid", path, pattern))
-            return ""
-        return found
-
-    need("project.name", PROJECT_NAME)
-    need("project.gitConfigPrefix", GIT_PREFIX)
-    base, release = need("git.baseBranch", BRANCH), need("git.releaseBranch", BRANCH)
-    problems += branch_problems(base, release)
-    need("git.branchConvention", "|".join(BRANCH_CONVENTIONS))
+def validate(raw: dict, root: Path, catalog: dict) -> list[str]:
+    problems = [line for key in ("docs", "modules", "apps", SETUP) for line in windows_paths(raw.get(key), key)]
+    problems += shape_problems(raw, manifest_schema())
+    if problems:
+        return problems
+    project = effective(raw)
+    problems += branch_problems(project["git"]["baseBranch"], project["git"]["releaseBranch"])
     problems += module_problems(project, catalog)
-    problems += setting_problems("agents", "agents", catalog["agents"], project.get("agents"))
-    paths = enabled(project)
-    solution = setting(project, "backend/dotnet", "solution")
+    solution = setting(project, f"{STACK}/dotnet", "solution")
     if isinstance(solution, str) and solution and not (root / solution).is_file():
         problems.append(msg("param_solution", solution))
-    apps = project.get("apps")
-    if not isinstance(apps, list):
-        problems.append(msg("param_apps"))
-        apps = []
-    seen = set()
-    for app in apps:
-        if not isinstance(app, dict):
-            problems.append(msg("param_app_record", app))
-            continue
-        name, path, stack = app.get("id", ""), app.get("path", ""), app.get("stack", "")
-        where = name or path or "?"
-        if not isinstance(name, str) or not NAME.match(name) or name in seen:
-            problems.append(msg("param_app_id", where))
-        elif name in SERVICE_AREAS:
-            problems.append(msg("param_app_id_reserved", where, ", ".join(SERVICE_AREAS)))
-        seen.add(name)
-        if not isinstance(path, str) or not path or not (root / path).is_dir():
-            problems.append(msg("param_app_path", where, path))
-        elif path != posixpath.normpath(path) or path.startswith("/"):
-            problems.append(msg("param_app_path_form", where, path, posixpath.normpath(path).strip("/")))
-        if stack not in KNOWN_STACKS:
-            problems.append(msg("param_app_stack", where, stack, ", ".join(KNOWN_STACKS)))
-        side = app.get("side", "")
-        if side not in SIDES:
-            problems.append(msg("param_app_side", where, side, ", ".join(SIDES)))
-        elif side not in paths:
-            problems.append(msg("param_app_side_off", where, side))
-        elif stack in STACKS_WITH_ADAPTER and f"{side}/{stack}" not in paths:
-            problems.append(msg("param_app_extension", where, manifest_place(f"{side}/{stack}")))
-        check = app.get("check", "")
-        package = root / path / "package.json" if isinstance(path, str) else None
-        if not full_check(check):
-            problems.append(msg("param_app_check", where))
-        elif problem := check_problem(stack, check, package_scripts(package) if package else None):
-            problems.append(msg("param_app_check_bad", where, problem))
-        if stack == "node" and package:
-            if not package.is_file():
-                problems.append(msg("param_node_package", where, path))
-        problems += entry_problems(app, where, root)
-        entries = app.get("entries") if isinstance(app.get("entries"), dict) else {}
-        if stack not in STACKS_WITH_ADAPTER and stack in KNOWN_STACKS and "architecture" not in entries and not waived(app, "architecture"):
-            problems.append(msg("param_architecture", where, stack))
-    problems += [msg("param_section_unknown", key, ", ".join(SECTIONS)) for key in sorted(set(project) - set(SECTIONS))]
-    rules = project.get("rules", {})
-    if not isinstance(rules, dict) or set(rules) - {"disabled", "own"} or not all(
-            isinstance(rules.get(key, []), list) and all(isinstance(entry, dict) for entry in rules.get(key, []))
-            for key in ("disabled", "own")):
-        problems.append(msg("param_rules_shape"))
-    setup = project.get(SETUP, {})
-    if not isinstance(setup, dict) or set(setup) - set(SETUP_PHASES) or not all(
-            isinstance(commands, list) and all(isinstance(command, str) and command.strip() and "\n" not in command for command in commands)
-            for commands in setup.values()):
-        problems.append(msg("param_setup_shape", SETUP, ", ".join(SETUP_PHASES)))
-    named = project.get("project") if isinstance(project.get("project"), dict) else {}
-    problems += [msg("param_section_unknown", f"project.{key}", "name, gitConfigPrefix")
-                 for key in sorted(set(named) - {"name", "gitConfigPrefix"})]
+    for app in project.get("apps", []):
+        problems += app_problems(app, root)
     return problems
 
 
-SECTIONS = ("project", "git", "docs", "agents", "apps", "modules", *OWN_SECTIONS)
-def off_texts(catalog: dict, project: dict, path: str) -> tuple[str, str]:
-    name, _, extension = path.partition("/")
-    if name == "stack":
-        return msg("off_stack", extension), msg("off_stack_replacement")
-    off = catalog["modules"][name].get("off", {})
-    entry = modules_of(project).get(name)
-    if extension and is_on(entry):
-        return msg("off_extension", extension, name), msg("off_extension_replacement")
-    reason = entry["off"] if isinstance(entry, dict) and entry.get("off") else off.get("reason", msg("off_module", name))
-    return reason, off["replacement"]
+def app_problems(app: dict, root: Path) -> list[str]:
+    where, path, stack, check = app["id"], app["path"], app["stack"], app["check"]
+    problems = [msg("param_app_id_reserved", where, ", ".join(SERVICE_AREAS))] if where in SERVICE_AREAS else []
+    if not (root / path).is_dir():
+        problems.append(msg("param_app_path", where, path))
+    elif path != posixpath.normpath(path) or path.startswith("/"):
+        problems.append(msg("param_app_path_form", where, path, posixpath.normpath(path).strip("/")))
+    package = root / path / "package.json"
+    if not full_check(check):
+        problems.append(msg("param_app_check", where))
+    elif problem := check_problem(stack, check, package_scripts(package)):
+        problems.append(msg("param_app_check_bad", where, problem))
+    if stack == "node" and not package.is_file():
+        problems.append(msg("param_node_package", where, path))
+    entries = app.get("entries", {})
+    for role, entry in entries.items():
+        cwd = entry.get("cwd", path)
+        if not full_check(entry["command"]):
+            problems.append(msg("param_app_check", where))
+        elif not inside(root, cwd, Path.is_dir):
+            problems.append(msg("param_app_entry_cwd", where, role, cwd))
+        elif entry["command"].startswith("npm run ") and (
+                problem := check_problem("node", entry["command"], package_scripts(root / cwd / "package.json") or {})):
+            problems.append(msg("param_app_entry_script", where, role, cwd, problem))
+    problems += [msg("param_app_entry_waiver", where, role) for role in app.get("waivers", {}) if role in entries]
+    problems += [msg("param_app_config_missing", where, config) for config in app.get("configs", [])
+                 if not inside(root, config, Path.is_file)]
+    if stack not in STACKS_WITH_ADAPTER and "architecture" not in entries and not waived(app, "architecture"):
+        problems.append(msg("param_architecture", where, stack))
+    return problems
 
 
 def inside(root: Path, value, present) -> bool:
     return isinstance(value, str) and bool(value) and value == posixpath.normpath(value) and not value.startswith("/") \
         and (root / value).resolve().is_relative_to(root.resolve()) and present(root / value)
-
-
-def entries_shape(entries, roles: tuple[str, ...]) -> bool:
-    return isinstance(entries, dict) and not set(entries) - set(roles) and all(
-        isinstance(entry, dict) and set(entry) <= {"command", "cwd"} and full_check(entry.get("command"))
-        for entry in entries.values())
-
-
-def entry_problems(app: dict, where: str, root: Path) -> list[str]:
-    entries, roles = app.get("entries", {}), app_roles()
-    if not entries_shape(entries, roles):
-        return [msg("param_app_entries", where, ", ".join(roles))]
-    problems = []
-    for role, entry in entries.items():
-        cwd = entry.get("cwd", app.get("path"))
-        if not inside(root, cwd, Path.is_dir):
-            problems.append(msg("param_app_entry_cwd", where, role, cwd))
-        elif entry["command"].startswith("npm run ") and (
-                problem := check_problem("node", entry["command"], package_scripts(root / cwd / "package.json") or {})):
-            problems.append(msg("param_app_entry_script", where, role, cwd, problem))
-    waivers = app.get("waivers", {})
-    if not waivers_shape(waivers, roles):
-        problems.append(msg("param_app_waivers", where, ", ".join(roles)))
-    else:
-        problems += [msg("param_app_entry_waiver", where, role) for role in waivers if role in entries]
-    configs = app.get("configs", [])
-    if not isinstance(configs, list) or not all(isinstance(path, str) and path for path in configs):
-        problems.append(msg("param_app_configs", where))
-    else:
-        problems += [msg("param_app_config_missing", where, path) for path in configs if not inside(root, path, Path.is_file)]
-    return problems
-
-
-def waivers_shape(waivers, roles: tuple[str, ...]) -> bool:
-    return isinstance(waivers, dict) and not set(waivers) - set(roles) and all(
-        isinstance(reason, str) and reason.strip() for reason in waivers.values())
 
 
 def waived(app: dict, role: str) -> bool:
@@ -542,13 +361,3 @@ def waived(app: dict, role: str) -> bool:
 
 def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
     return [required for required in spec.get("requires", []) if required not in paths]
-
-
-def inapplicable(spec: dict) -> str:
-    return msg("off_inapplicable", ", ".join(unmet(spec, frozenset())))
-
-
-def own_reason(spec: dict, reason) -> bool:
-    return isinstance(reason, str) and bool(reason.strip()) and reason not in (
-        spec.get("off", {}).get("reason"), inapplicable(spec))
-

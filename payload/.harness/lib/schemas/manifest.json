@@ -1,0 +1,126 @@
+{
+  "$defs": {
+    "branch": {"type": "string", "pattern": "[\\w./-]+"},
+    "list": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "off": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason"],
+      "properties": {
+        "reason": {"$ref": "#/$defs/text"},
+        "replacement": {"$ref": "#/$defs/text"}
+      }
+    },
+    "command": {"type": "string", "pattern": "[^\\n]*\\S[^\\n]*"},
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command"],
+      "properties": {
+        "command": {"$ref": "#/$defs/command"},
+        "cwd": {"$ref": "#/$defs/text"}
+      }
+    },
+    "issueTypes": {
+      "type": "object",
+      "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["commit"],
+        "properties": {"commit": {"enum": ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert"]}}
+      }
+    },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "stack", "check"],
+      "properties": {
+        "id": {"type": "string", "pattern": "[a-z0-9][a-z0-9-]*"},
+        "path": {"$ref": "#/$defs/text"},
+        "stack": {"enum": ["node", "dotnet", "python", "go", "jvm", "other"]},
+        "check": {"$ref": "#/$defs/command"},
+        "entries": {"type": "object", "propertyNames": {"pattern": "format|lint|analyze|architecture|test"}, "additionalProperties": {"$ref": "#/$defs/entry"}},
+        "waivers": {"type": "object", "propertyNames": {"pattern": "format|lint|analyze|architecture|test"}, "additionalProperties": {"$ref": "#/$defs/text"}},
+        "configs": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "doc": {"$ref": "#/$defs/text"},
+        "skill": {"$ref": "#/$defs/text"}
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["project", "git", "modules"],
+  "properties": {
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "gitConfigPrefix"],
+      "properties": {
+        "name": {"type": "string", "pattern": "[A-Za-z0-9][A-Za-z0-9 ._-]*"},
+        "gitConfigPrefix": {"type": "string", "pattern": "[a-z0-9][a-z0-9-]*"}
+      }
+    },
+    "git": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseBranch", "releaseBranch", "branchConvention"],
+      "properties": {
+        "baseBranch": {"$ref": "#/$defs/branch"},
+        "releaseBranch": {"$ref": "#/$defs/branch"},
+        "branchConvention": {"enum": ["conventional", "gitflow"]}
+      }
+    },
+    "docs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "index": {"$ref": "#/$defs/text"},
+        "instructionRoots": {"$ref": "#/$defs/list"},
+        "machineTextPrefixes": {"$ref": "#/$defs/list"},
+        "liveDocPrefixes": {"$ref": "#/$defs/list"},
+        "typedPrefixes": {"$ref": "#/$defs/list"},
+        "generatedSegments": {"$ref": "#/$defs/list"},
+        "historicalPrefixes": {"$ref": "#/$defs/list"},
+        "generatedPrefixes": {"$ref": "#/$defs/list"},
+        "payloadPrefixes": {"$ref": "#/$defs/list"}
+      }
+    },
+    "apps": {"type": "array", "items": {"$ref": "#/$defs/app"}, "uniqueKeys": "id"},
+    "modules": {"type": "object"},
+    "rules": {
+      "type": "object",
+      "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},
+      "additionalProperties": {
+        "if": {"required": ["off"]},
+        "then": {"type": "object", "additionalProperties": false, "properties": {"off": {"$ref": "#/$defs/off"}}},
+        "else": {"$ref": "#/$defs/ownRule"}
+      }
+    },
+    "policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "types": {"$ref": "#/$defs/issueTypes"},
+            "priorities": {"$ref": "#/$defs/list"}
+          }
+        },
+        "size": {"type": "object", "additionalProperties": false, "properties": {"exclude": {"$ref": "#/$defs/list"}}},
+        "postApprovalFix": {"type": "object", "additionalProperties": false, "properties": {"build": {"$ref": "#/$defs/list"}}},
+        "findings": {"type": "object", "additionalProperties": false, "properties": {"defer": {"$ref": "#/$defs/list"}}}
+      }
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "snapshot": {"type": "array", "items": {"$ref": "#/$defs/command"}},
+        "session": {"type": "array", "items": {"$ref": "#/$defs/command"}}
+      }
+    }
+  }
+}

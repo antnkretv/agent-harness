@@ -10,6 +10,7 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from ci_common import REVIEW_SCHEMA, ROOT, annotation, forge, linked, msg
+from manifest import catalog_module
 from executables import command as executable_command
 from agent_models import Session, SessionError
 from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_denies
@@ -17,29 +18,30 @@ from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_
 HERE = Path(__file__).resolve().parent
 SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
-CODEX_UNATTENDED = ("exec", "--json", "--sandbox", "danger-full-access", "--config", 'approval_policy="never"')
+def extension(module: str, kind: str) -> dict:
+    return (catalog_module(module).get("extensions") or {}).get(kind) or {}
 
-KINDS = {
-    "claude-code": {"binary": "claude", "denies": (), "model": "claude-opus-5-5",
-                    "efforts": {"medium": "medium", "high": "high", "max": "max"},
-                    "delegate": {"start": ("-p", "--session-id", "{id}"), "resume": ("-p", "--resume", "{id}"),
-                                 "mode": "--permission-mode"}},
-    "codex": {"binary": "codex", "denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
-              "model": "gpt-6.1-sol", "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
-              "commonPrompt": ".harness/kit/prompts/agent/unattended-codex.md",
-              "delegate": {"start": CODEX_UNATTENDED, "resume": (*CODEX_UNATTENDED, "resume", "{id}"), "learn": "thread_id"}},
-    "cursor": {"binary": "cursor-agent", "denies": (), "model": "grok-4.7", "efforts": {},
-               "delegate": {"create": ("create-chat",), "start": ("-p", "--force", "--trust", "--resume", "{id}"),
-                            "resume": ("-p", "--force", "--trust", "--resume", "{id}")}},
-}
+
+def credentials(kind: str) -> tuple[str, ...]:
+    spec = extension("ci-agent", kind)
+    chosen = [name for setting in (spec.get("settings") or {}).values()
+              for names in (setting.get("secrets") or {}).values() for name in names]
+    return tuple(dict.fromkeys([*spec.get("secrets", []), *chosen, *spec.get("credentials", [])]))
+
+
+KINDS = {kind: spec["provider"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}
 
 BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}
 
-CREDENTIALS = {
-    "claude-code": ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"),
-    "codex": ("CODEX_API_KEY",),
-    "cursor": ("CURSOR_API_KEY",),
-}
+CREDENTIALS = {kind: credentials(kind) for kind in KINDS}
+
+
+def hook_kind(agent: str) -> str:
+    return next((kind for kind, spec in KINDS.items() if spec["hook"] == agent), agent)
+
+
+def journaled_agents() -> set[str]:
+    return {spec["hook"] for spec in KINDS.values() if spec["journaled"]}
 
 
 def session_link() -> str:
@@ -65,11 +67,9 @@ def authorized(provider: str) -> bool:
     given = (os.environ.get("AGENT_SECRET") or "").strip().lower()
     if given:
         return given == "true"
-    names = () if provider == "codex" else CREDENTIALS.get(provider, ())
+    names = () if KINDS[provider]["secretOptional"] else CREDENTIALS[provider]
     return not names or any(os.environ.get(name) for name in names)
 
-
-FOREIGN = ("OPENAI_API_KEY",)
 
 REVIEW_ENV = (
     "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP", "TERM", "CI",
@@ -119,7 +119,8 @@ def environment(args: argparse.Namespace) -> dict[str, str]:
                    if (name.upper() if os.name == "nt" else name) in keep or name.startswith(REVIEW_ENV_PREFIXES)},
                 **SESSION_MARK, **launched(args)}
 
-    drop = set(FOREIGN) | {name for kind, names in CREDENTIALS.items() if kind != args.provider for name in names}
+    drop = {name for spec in KINDS.values() for name in spec["strayCredentials"]}
+    drop |= {name for kind, names in CREDENTIALS.items() if kind != args.provider for name in names}
     env = {**{name: value for name, value in os.environ.items() if name not in drop}, **SESSION_MARK, **launched(args)}
     try:
         return forge.git_env(env)

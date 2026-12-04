@@ -13,21 +13,20 @@ from collections.abc import Mapping
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import BASE_BRANCH, ROOT, git, msg  # noqa: E402
+from ci_common import ROOT, git, msg, required  # noqa: E402
 import text_data  # noqa: E402
 import text_forms  # noqa: E402
 from text_primitives import Violation, line_of  # noqa: E402
 
 FOLDER = text_forms.FOLDER
 REGISTRY = FOLDER + "variables.json"
-PROMPTS = ".harness/kit/prompts/"
-METHODOLOGY = ".harness/kit/methodology.json"
+KIT_PREFIX = ".harness/kit/"
+PROMPTS = KIT_PREFIX + "prompts/"
 OLD = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 PRINTF = re.compile(r"%s")
 INLINE = re.compile(r"`[^`\n]*`")
 INLINE_SPLIT = re.compile(f"({INLINE.pattern})")
 PROMPT_CALL = re.compile(r"""\btext_templates\.prompt\(\s*["']([^"']+)["']""")
-CALLED_PROMPTS = PROMPTS + "session/"
 TEMPLATES = text_forms.TEMPLATES
 NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
 FIELDS = {"about", "form", "part", "prompt", "required", "values"}
@@ -69,12 +68,16 @@ def fill(text: str, values: Mapping[str, object], env: Mapping[str, str] | None 
 
 
 def prompt(name: str, values: Mapping[str, object] | None = None) -> str:
-    path = os.path.join(os.path.dirname(TEMPLATES), "prompts", name + ".md")
+    return prompt_file(PROMPTS + name + ".md", values)
+
+
+def prompt_file(path: str, values: Mapping[str, object] | None = None) -> str:
+    local = os.path.join(os.path.dirname(TEMPLATES), path.removeprefix(KIT_PREFIX))
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open(local, encoding="utf-8") as handle:
             text = handle.read().rstrip("\n")
     except OSError:
-        raise ValueError(msg("prompt_missing", PROMPTS + name + ".md")) from None
+        raise ValueError(msg("prompt_missing", path)) from None
     return fill(text, values or {})
 
 
@@ -202,9 +205,6 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
     for name, places in asked.items():
         if PROMPTS + name + ".md" not in files:
             found += [Violation(path, line, msg("prompt_call_missing"), name) for path, line in places]
-    for path in files:
-        if path.startswith(CALLED_PROMPTS) and path.endswith(".md") and path[len(PROMPTS):-len(".md")] not in asked:
-            found.append(Violation(path, 1, msg("prompt_uncalled"), path))
     for path, body in prompts(files).items():
         used.update(names(body))
         for number, (line, inside) in enumerate(text_forms.fenced(body.split("\n")), 1):
@@ -242,15 +242,7 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
 
 
 def prompts(files: Mapping[str, str]) -> dict[str, str]:
-    try:
-        phrases = json.loads(files.get(METHODOLOGY, "") or "{}").get("prompts", {}).get("phrases", [])
-    except (ValueError, AttributeError):
-        phrases = []
-    found = {path: text for path, text in files.items() if path.endswith(".md") and path.startswith(PROMPTS)}
-    phrase = "\n".join(str(item.get("text", "")) for item in phrases if isinstance(item, dict))
-    if phrase:
-        found[METHODOLOGY] = phrase
-    return found
+    return {path: text for path, text in files.items() if path.endswith(".md") and path.startswith(PROMPTS)}
 
 
 def headings(lines: list[str]):
@@ -442,7 +434,7 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
 def linked(text: str) -> str:
     import forge
 
-    base = BASE_BRANCH.removeprefix("origin/")
+    base = required("git.baseBranch")
 
     def absolute(found: re.Match) -> str:
         if not os.path.exists(os.path.join(ROOT, found.group(1))):

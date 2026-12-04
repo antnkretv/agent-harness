@@ -5,17 +5,12 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, skill_path, tracked
+from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, generated, git, listed, machine_text, msg, payload, rules_by_id, setting, skill_path, tracked
 
-STANDARD = modules().get("comment-layer", {}).get("doc") or ".agents/rules/code-comments.md"
+STANDARD = rules_by_id()["comment-layer"]["doc"]
 
-RULES = get_record("docs.comments", {})
-RULE_KEYS = ("plain", "doc", "density", "constantFloor", "traceability", "moodGuard", "history", "failure")
-NESTED_KEYS = {"plain": ("lines", "words", "chars"), "doc": ("lines", "words", "chars"), "density": ("max", "floor")}
-MISSING = [key for key in RULE_KEYS if key not in RULES] + [
-    f"{key}.{field}" for key, fields in NESTED_KEYS.items() if isinstance(RULES.get(key), dict)
-    for field in fields if field not in RULES[key]] if RULES else []
-SETTINGS = {} if MISSING else RULES
+SETTINGS = {key: value for key in ("plain", "doc", "density", "constantFloor", "traceability", "moodGuard", "history", "failure")
+            if (value := setting("check-text/code-comments", key)) is not None}
 
 HASH_SUFFIXES = (".sh", ".bash", ".ps1", ".psm1", ".yml", ".yaml", ".py", ".toml")
 CONSTANT_SUFFIXES = (".cs", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
@@ -24,7 +19,7 @@ LINTED_SUFFIXES = HASH_SUFFIXES + SLASH_SUFFIXES
 
 PRAGMA = re.compile(r"comments-check:\s*(off|on)\b")
 
-DIRECTIVE = re.compile(r"^(?:shellcheck\s|noqa\b|pylint:|type:\s*ignore|eslint-|@ts-|<reference\s)")
+DIRECTIVE = re.compile(r"^(?:shellcheck\s|noqa\b|pylint:|type:\s*ignore|eslint-|@ts-|<reference\s|(?:harness|project):(?:begin|end)\b|Requires\s+-)")
 
 SHEBANG = re.compile(r"^#!.*\b(?:ba|z|k)?sh\b|^#!.*\bpython3?\b|^#!.*\bpwsh\b")
 
@@ -348,12 +343,9 @@ def main() -> int:
     parser.add_argument("--worktree", action="store_true", help=msg("help_worktree"))
     args = parser.parse_args()
 
-    if not RULES:
+    if not SETTINGS:
         say(msg("comments_unset"))
         return 0
-    if MISSING:
-        say(msg("comments_rules_incomplete", ", ".join(MISSING)))
-        return 1
     if args.all:
         candidates = tracked_files()
     elif args.files:

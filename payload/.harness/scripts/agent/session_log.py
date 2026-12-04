@@ -14,8 +14,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 from ci_common import annotation, executable, forge, moment, msg
 from session_cost import number, seconds, usage
-
-DEFAULT_KIND = "claude-code"
+from manifest import catalog_module
 
 MAX_TARGET = 120
 MAX_DOCS = 20
@@ -693,7 +692,7 @@ def read_cursor(items: list, final: dict) -> dict:
     return out
 
 
-READERS = {DEFAULT_KIND: read_claude_code, "codex": read_codex, "cursor": read_cursor}
+READERS = {"claude-code": read_claude_code, "codex": read_codex, "cursor": read_cursor}
 
 TOKEN_TITLES = (
     ("input", msg("digest_tokens_input")),
@@ -768,7 +767,7 @@ def report(record: dict) -> None:
 
 
 def digest(path: str, kind: str) -> None:
-    kind = kind or DEFAULT_KIND
+    kind = kind or catalog_module("agents")["default"][0]
     reader = READERS.get(kind)
     if reader is None:
         warn("digest_kind_unknown", kind)

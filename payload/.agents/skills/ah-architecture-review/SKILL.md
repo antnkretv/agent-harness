@@ -22,7 +22,7 @@ description: Независимое архитектурное ревью PR, AD
 ## Источники
 
 Всегда прочитай [`.harness/kit/REVIEW.md`](../../../.harness/REVIEW.md) и специализированную планку
-[`.harness/kit/review/architecture.md`](../../../.harness/review/architecture.md). Затем используй:
+[`.harness/kit/prompts/review/criteria/architecture.md`](../../../.harness/prompts/review/criteria/architecture.md). Затем используй:
 
 - корневой [`.harness/kit/AGENTS.md`](../../../.harness/AGENTS.md) и применимый skill области;
 - карту системы из индекса [`docs/README.md`]({{harness.docs}}/README.md) и релевантные Accepted ADR;

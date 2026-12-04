@@ -15,12 +15,9 @@ from .catalog import (
     enabled,
     holds,
     installed_path,
-    is_on,
     load_catalog,
     lookup,
-    missing_path,
     modules_of,
-    off_texts,
     owner,
     setting,
     setting_or_default,
@@ -42,7 +39,6 @@ from .resources import (
     Item,
     LEFTOVER,
     MARKDOWN_LINK,
-    METHODOLOGY,
     PLACEHOLDER,
     Refusal,
     kit_path,
@@ -100,8 +96,8 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
         "harness.installDate": datetime.date.today().isoformat(),
         **runner_pools(project),
-        **{f"harness.extension.{name}": next(iter(entry["extensions"])) for name, entry in modules_of(project).items()
-           if is_on(entry) and isinstance(entry.get("extensions"), dict) and len(entry["extensions"]) == 1},
+        **{f"harness.extension.{name}": chosen[0] for name in modules_of(project)
+           if len(chosen := [path.partition("/")[2] for path in enabled(project) if path.startswith(name + "/")]) == 1},
     }
 
 
@@ -125,28 +121,6 @@ def render(text: str, project: dict, extra: dict[str, str], where: str) -> str:
     return PLACEHOLDER.sub(value, text)
 
 
-def rule_condition(record: dict, files: dict) -> dict:
-    return files.get(source_of(record.get("gate") or ""), record)
-
-
-def disabled_modules(text: str, kit: dict, catalog: dict, project: dict) -> str:
-    data = json.loads(text)
-    paths = enabled(project)
-    for module in data.get("modules", []):
-        missing = missing_path(rule_condition(module, {**kit.get("absent", {}), **kit["files"]}), paths)
-        if missing is None:
-            continue
-        module["enabled"] = False
-        module["disabledReason"], module["replacement"] = off_texts(catalog, project, missing)
-        module["disabledBy"] = missing
-    absent = absent_paths(kit, paths, catalog)
-    for step in data.get("processes", {}).get("review", {}).get("steps", []):
-        prose = step.get("prose", {})
-        if "except" in prose:
-            prose["except"] = [path for path in prose["except"] if path not in absent]
-    return json_text(data)
-
-
 def app_prefix(path: str) -> str:
     return "" if path in ("", ".") else path.rstrip("/") + "/"
 
@@ -161,7 +135,7 @@ def app_areas(text: str, project: dict) -> str:
 AGENT_SERVERS = {".mcp.json": "claude-code", ".cursor/mcp.json": "cursor", ".codex/config.toml": "codex"}
 CLAUDE_SETTINGS = ".claude/settings.json"
 TOML_KEY = re.compile(r"[A-Za-z0-9_-]+")
-LSP_BRIDGE = ".harness/provisioning/scripts/lsp-mcp.mjs"
+LSP_BRIDGE = ".harness/utils/provisioning/scripts/lsp-mcp.mjs"
 LSP_SERVER = {"script": kit_path(LSP_BRIDGE), "timeout": 300}
 
 
@@ -340,8 +314,6 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         if path.endswith(".md") and absent:
             data = relink(data.decode("utf-8"), path, absent).encode("utf-8")
         data = prune(path, data)
-        if path == METHODOLOGY:
-            data = disabled_modules(data.decode("utf-8"), kit, catalog, project).encode("utf-8")
         if path == AREA_MAP:
             data = app_areas(data.decode("utf-8"), project).encode("utf-8")
         if path in AGENT_SERVERS:
@@ -360,7 +332,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
-    solution = setting(project, "backend/dotnet", "solution")
+    solution = setting(project, "stack/dotnet", "solution")
     if solution:
         items.append(dotnet_wiring(root, posixpath.dirname(solution)))
     items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
@@ -402,7 +374,7 @@ def dotnet_wiring(root: Path, folder: str) -> Item:
     imported = f"$(MSBuildThisFileDirectory){prefix}.harness/dotnet/Harness.Build.targets"
     own = "\n  ".join(markers(path, PROJECT_BLOCK))
     text = f'<Project>\n  {own}\n  {begin}\n  <Import Project="{imported}" />\n  {end}\n</Project>\n'
-    return Item(path, "block", "backend/dotnet", text.encode("utf-8"), False, "dotnet")
+    return Item(path, "block", "stack/dotnet", text.encode("utf-8"), False, "dotnet")
 
 
 NODE_ADAPTER = "layerBoundaries"
@@ -434,9 +406,10 @@ def remediation(root: Path, project: dict) -> list[str]:
         payload_scripts(kit_root())
         import gitlab_workflow
 
-        lines += [msg("remediation_gitlab_workflow", path, gitlab_workflow.KIT_FILE,
+        kit_file = load_catalog()["modules"]["forge"]["extensions"]["gitlab"]["workflows"]["check"]
+        lines += [msg("remediation_gitlab_workflow", path, kit_file,
                       "".join("\n      " + line for rule in rules for line in rule.splitlines()))
-                  for path, rules in gitlab_workflow.missing(str(root))]
+                  for path, rules in gitlab_workflow.missing(str(root), kit_file)]
     lines += [msg("verify_entries_unset", app.get("id"), ", ".join(unset)) for app in project.get("apps", [])
               if isinstance(app, dict) and (unset := layer_manifest()["unset_roles"](app))]
     for app in project.get("apps", []) if "stack/node" in enabled(project) else []:

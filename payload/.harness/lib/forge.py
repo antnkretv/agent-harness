@@ -15,10 +15,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from manifest import adapter, get, root as tree_root  # noqa: E402
+from manifest import adapter, get, methodology, root as tree_root  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
+READY_STATUS = "pipeline/ready"
 LOG_LINES = 400
 CLOSE_NOTE = "comment/close-note"
 MENTION = re.compile(r"@(?:claude|codex|cursor)\b")
@@ -449,22 +450,14 @@ class Forge:
         self._refuse()
 
 
-def review_label(field: str = "label") -> str:
-    return get(f"processes.review.{field}", "", file="methodology.json")
+def review_label(kind: str = "request") -> str:
+    return methodology(f"review.labels.{kind}")
 
 
-def declared_labels(node) -> set[str]:
-    found: set[str] = set()
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if (key == "label" or key.endswith("Label")) and isinstance(value, str) and value:
-                found.add(value)
-            else:
-                found |= declared_labels(value)
-    elif isinstance(node, list):
-        for item in node:
-            found |= declared_labels(item)
-    return found
+def declared_labels() -> set[str]:
+    handoffs = {step["handoff"]["label"] for process in methodology("processes").values()
+                for step in process["steps"] if "handoff" in step}
+    return set(methodology("review.labels").values()) | handoffs
 
 
 @functools.lru_cache(maxsize=None)

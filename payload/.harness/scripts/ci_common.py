@@ -32,11 +32,13 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 
 import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
+from platform_messages import title, title_key  # noqa: E402,F401
 from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
-from manifest import get, get_list, get_map, get_record, get_records, harness_file, module_paths, root, rules, secrets, setting  # noqa: E402,F401
+from forge import READY_STATUS  # noqa: E402,F401
+from manifest import get, get_list, get_record, get_records, harness_file, methodology, module_paths, policy, required, root, rules, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
 
 ROOT = root()
 UNCHECKED = 3
@@ -54,50 +56,27 @@ def moment(value: str) -> float:
         return 0.0
 
 
-def process_definitions(declared: dict) -> dict:
-    resolved = {}
-    visiting = set()
+STEP_PROMPTS = ".harness/kit/prompts/steps"
 
-    def resolve(process: str, identity: str) -> dict:
-        key = (process, identity)
-        if key in visiting:
-            raise ValueError(platform_messages.msg("pipeline_step_reference", "/".join(key)))
-        if key in resolved:
-            return resolved[key]
-        entries = declared.get(process, {}).get("steps", [])
-        matches = [entry for entry in entries if entry.get("id", entry.get("ref", "").rpartition("/")[2]) == identity]
-        if len(matches) != 1:
-            raise ValueError(platform_messages.msg("pipeline_step_reference", "/".join(key)))
-        entry = matches[0]
-        visiting.add(key)
-        if "ref" in entry:
-            target = entry["ref"]
-            if process == "review" or not isinstance(target, str) or target.count("/") != 1 or set(entry) - {"ref", "requires"}:
-                raise ValueError(platform_messages.msg("pipeline_step_reference", str(target)))
-            parent, name = target.split("/")
-            result = {**resolve(parent, name), **entry}
-        else:
-            result = dict(entry)
-        visiting.remove(key)
-        resolved[key] = result
-        return result
 
-    return {name: {**process, "steps": [resolve(name, step.get("id", step.get("ref", "").rpartition("/")[2]))
-                                      for step in process.get("steps", [])]}
+def step_docs(declared: dict) -> dict[str, dict]:
+    return {name: {**process, "steps": [{**step, "doc": f"{STEP_PROMPTS}/{name}/{step['id']}.md"}
+                                        for step in process["steps"]]}
             for name, process in declared.items()}
 
 
 def processes() -> dict[str, dict]:
-    return process_definitions(get_map("processes", {}, file="methodology.json"))
+    return step_docs(methodology("processes"))
 
 
 def __getattr__(name: str):
     if name in ("forge", "tracker"):
         return importlib.import_module(name)
+    if name == "BASE_BRANCH":
+        return "origin/" + required("git.baseBranch")
     raise AttributeError(name)
 
 
-BASE_BRANCH = "origin/" + get("git.baseBranch", "develop")
 CUT_PREFIX, BACK_PREFIX = "release/", "back-merge/"
 
 
@@ -118,11 +97,9 @@ def head_checks(head: str) -> dict:
     return found
 
 
-READY_STATUS = "pipeline/ready"
-
 
 def protected_status(name: str) -> bool:
-    return name == READY_STATUS or name.startswith(get("processes.review.statusPrefix", "review", file="methodology.json") + "/")
+    return name == READY_STATUS or name.startswith(methodology("tokens.statusPrefix") + "/")
 
 
 def failing(checks: dict, skip) -> list:
@@ -176,15 +153,11 @@ def threads_resolved(number: int) -> bool:
 
 
 def release_branches() -> tuple[str, str]:
-    return get("git.releaseBranch", "master"), BASE_BRANCH.removeprefix("origin/")
+    return required("git.releaseBranch"), required("git.baseBranch")
 
 
 def release_flow(branch: str) -> bool:
     return branch in release_branches() or branch.startswith((CUT_PREFIX, BACK_PREFIX))
-
-
-def modules() -> dict[str, dict]:
-    return {record["id"]: record for record in rules() if record.get("id")}
 
 
 LOCK = ".harness/project/lock.json"
@@ -370,9 +343,9 @@ def block_lines(text: str) -> set[int]:
 
 
 def release_change(branch: str, base: str) -> bool:
-    main = get("git.releaseBranch", "")
+    main = required("git.releaseBranch")
     target = base.removeprefix("origin/")
-    return bool(main and branch and (branch == main or (target == main and branch.startswith(CUT_PREFIX))))
+    return bool(branch and (branch == main or (target == main and branch.startswith(CUT_PREFIX))))
 
 
 def change_body() -> str:
@@ -460,9 +433,8 @@ def base_ref(explicit: str | None) -> str | None:
     upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
     if upstream:
         return upstream
-    if git("rev-parse", "--verify", "--quiet", BASE_BRANCH):
-        return BASE_BRANCH
-    return None
+    base = "origin/" + required("git.baseBranch")
+    return base if git("rev-parse", "--verify", "--quiet", base) else None
 
 
 def changed_since(base: str) -> list[str]:
@@ -541,8 +513,8 @@ def unemphasized(text: str) -> str:
     return MD_UNDERSCORES.sub(marker, plain)
 
 
-def heading_anchor(title: str) -> str:
-    parts = CODE_SPAN.split(MD_LINK_TEXT.sub(r"\1", title))
+def heading_anchor(heading: str) -> str:
+    parts = CODE_SPAN.split(MD_LINK_TEXT.sub(r"\1", heading))
     text = "".join(part.strip("`") if part.startswith("`") else unemphasized(part) for part in parts)
     slug = re.sub(r"[^\w\- ]", "", text.strip().lower(), flags=re.UNICODE).replace(" ", "-")
     return re.sub("-{2,}", "-", slug) if importlib.import_module("forge").name == "gitlab" else slug

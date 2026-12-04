@@ -17,7 +17,7 @@ _FORMAT = importlib.util.spec_from_file_location("harness_message_format", HERE 
 _FORMATTER = importlib.util.module_from_spec(_FORMAT)
 _FORMAT.loader.exec_module(_FORMATTER)
 LINE, format_message = _FORMATTER.LINE, _FORMATTER.format_message
-ENTRY = re.compile(r"^MSG_([a-z][a-z0-9_]*)='[^']*'\n?", re.MULTILINE)
+ENTRY = re.compile(rf"^MSG_([a-z][a-z0-9_]*)='[^']*'(?:[ \t]+{_FORMATTER.MACHINE_MARK})?\n?", re.MULTILINE)
 
 try:
     TEMPLATES = dict(LINE.findall((HERE / "messages.env").read_text(encoding="utf-8")))
@@ -55,10 +55,8 @@ AREA_MAP = ".harness/project/area-map.json"
 SETTINGS = ".harness/settings.env"
 SETTINGS_DEFAULTS = ".harness/settings.defaults.env"
 SETUP = "setup"
-SETUP_PHASES = ("snapshot", "session")
-OWN_SECTIONS = ("rules", SETUP)
+OWN_SECTIONS = ("rules", "policies", SETUP)
 SKILLS = ".agents/skills"
-SIDES = ("backend", "frontend")
 SOURCES = ("literal", "env", "secret")
 ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 PLACEHOLDER = re.compile(r"\{\{([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.-]+)\}\}")
@@ -72,8 +70,6 @@ BLOCK_MARKERS = {
 }
 HASH_MARKERS = ("# harness:begin {id}", "# harness:end {id}")
 PROJECT_BLOCK = "project"
-STACKS_WITH_ADAPTER = ("node", "dotnet")
-KNOWN_STACKS = STACKS_WITH_ADAPTER + ("python", "go", "jvm", "other")
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 PROJECT_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._-]*"
 GIT_PREFIX = r"[a-z0-9][a-z0-9-]*"
@@ -263,16 +259,12 @@ SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
-APP_FIELDS = ("path", "side", "stack", "check", "entries", "configs", "waivers", "doc", "skill")
+APP_FIELDS = ("path", "stack", "check", "entries", "configs", "waivers", "doc", "skill")
 
 
 @functools.cache
 def layer_manifest() -> dict:
     return runpy.run_path(str(HERE / "payload" / ".harness" / "lib" / "manifest.py"))
-
-
-def app_roles() -> tuple[str, ...]:
-    return layer_manifest()["APP_ROLES"]
 
 
 @functools.cache
@@ -281,6 +273,9 @@ def load_catalog_file() -> dict:
 
 
 DOCS = load_catalog_file()["docs"]["defaults"]
+STACKS_WITH_ADAPTER = tuple(load_catalog_file()["modules"]["stack"]["extensions"])
+KNOWN_STACKS = tuple(json.loads((HERE / "payload" / ".harness" / "lib" / "schemas" / "manifest.json").read_text(encoding="utf-8"))
+                     ["$defs"]["app"]["properties"]["stack"]["enum"])
 DOCS_KEYS = tuple(load_catalog_file()["docs"]["paths"])
 
 

@@ -2,19 +2,18 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from ci_common import MACHINE_TEXT_PREFIXES, annotation, get, get_list, get_records, msg
+from ci_common import MACHINE_TEXT_PREFIXES, annotation, harness_file, methodology, msg, title
+from review_inputs import prose_suffixes
 from text_data import marked
 import text_templates
-
-PIPELINE = "methodology.json"
 
 MARKUP = re.compile(r"^[#*_> \t]+")
 
 BLOCK = "changes"
 OK = "approved"
 
-CHANGES = re.compile(rf"\b{re.escape(get('processes.review.verdicts.changes', 'changes', file=PIPELINE))}\b[.\s]*$")
-APPROVE = re.compile(rf"\b{re.escape(get('processes.review.verdicts.approve', 'approve', file=PIPELINE))}\b[.\s]*$")
+CHANGES = re.compile(rf"\b{re.escape(methodology('tokens.verdicts.changes'))}\b[.\s]*$")
+APPROVE = re.compile(rf"\b{re.escape(methodology('tokens.verdicts.approve'))}\b[.\s]*$")
 
 BUDGET_MARK = "review-budget-record"
 RECORD_VERSION = 1
@@ -43,33 +42,45 @@ class Route:
 
 
 def passes() -> list[dict]:
-    return get_records("processes.review.steps", [], file=PIPELINE)
+    return methodology("review.passes")
+
+
+def marker(entry: dict) -> str:
+    return methodology("tokens.passMarkers")[entry["id"]]
+
+
+PHRASES = ".harness/kit/prompts/review/phrases.md"
 
 
 def round_paths() -> set[str]:
-    found = {get("processes.review.doc", "", file=PIPELINE)}
+    review = methodology("review")
+    found = {review["doc"], review["commonPrompt"], review["fallback"]["doc"], review["fallback"]["prompt"],
+             review["fallback"]["script"], PHRASES}
     for entry in passes():
-        found.add(entry.get("doc", ""))
-        found.add(entry.get("prompt", ""))
-    for key in ("doc", "prompt", "runner"):
-        found.add(get(f"processes.review.fallback.{key}", "", file=PIPELINE))
-    return {path.partition("#")[0] for path in found if path}
+        found.update((entry["doc"], entry["prompt"]))
+    return {path.partition("#")[0] for path in found}
+
+
+def absent() -> set[str]:
+    try:
+        with open(harness_file("state/absent.json"), encoding="utf-8") as handle:
+            return set(json.load(handle))
+    except (OSError, ValueError):
+        return set()
 
 
 def not_prose() -> set[str]:
+    prose = methodology("review.prose")
     shared = set(MACHINE_TEXT_PREFIXES)
-    return ((shared - set(get_list("processes.review.machineTextExcept", [], file=PIPELINE))) | round_paths()
-            | set(get_list("processes.review.proseExcept", [], file=PIPELINE)))
+    return (shared - set(prose.get("machineTextExcept", []))) | round_paths() | set(prose.get("except", []))
 
 
 def prose_only(entry: dict, changed: list[str]) -> bool:
-    rule = entry.get("prose") or {}
-    suffixes = tuple(rule.get("suffixes", []))
-    if not suffixes or not changed:
+    if "prose" not in entry or not changed:
         return False
-    skipped = tuple(set(rule.get("except", [])) | not_prose())
-    named = set(get_list("processes.review.proseAlso", [], file=PIPELINE))
-    return all(path in named or (path.endswith(suffixes) and not path.startswith(skipped))
+    skipped = tuple((set(entry["prose"].get("except", [])) - absent()) | not_prose())
+    named = set(methodology("review.prose").get("also", []))
+    return all(path in named or (path.endswith(prose_suffixes()) and not path.startswith(skipped))
                for path in changed)
 
 
@@ -81,8 +92,8 @@ def headline(body: str) -> str:
     data = marked(body or "", "review/verdict")
     if not data:
         return ""
-    mark = get("processes.review.fallback.mark", "", file=PIPELINE)
-    mode = f"{mark}: " if mark and data.get("ReviewMode", "").startswith(mark) else ""
+    mark = methodology("tokens.localRound")
+    mode = f"{mark}: " if data.get("ReviewMode", "").startswith(mark) else ""
     return f"{data.get('ReviewType', '')}. {mode}{data.get('ReviewVerdict', '')}."
 
 
@@ -107,8 +118,7 @@ def held(state: str, headline: str) -> bool:
 
 
 def local(headline: str) -> bool:
-    mark = get("processes.review.fallback.mark", "", file=PIPELINE)
-    return bool(mark) and mark in headline
+    return methodology("tokens.localRound") in headline
 
 
 def settled(state: str, headline: str) -> bool:
@@ -146,7 +156,7 @@ def counts(marks: list[Mark], marker: str, head: str, base: str = "", policy: st
 
 
 def covered(events: list[tuple[str, str, str]]) -> dict[str, str]:
-    names = [entry.get("id", "") for entry in passes()]
+    names = [entry["id"] for entry in passes()]
     latest: dict[str, str] = {}
     since, fresh = "", set()
     for name, state, sha in events:
@@ -165,7 +175,7 @@ def covered(events: list[tuple[str, str, str]]) -> dict[str, str]:
 def mark_events(marks: list[Mark]) -> list[tuple[str, str, str]]:
     found = []
     for mark in marks:
-        name = next((entry.get("id", "") for entry in passes() if mine(mark, entry.get("marker", ""))), "")
+        name = next((entry["id"] for entry in passes() if mine(mark, marker(entry))), "")
         if not name:
             continue
         if held(mark.state, mark.headline):
@@ -190,13 +200,13 @@ def reopened(approved: str, head: str, fetch: str = "", branch: str = "") -> str
 
 def route(marks: list[Mark], changed: list[str], head: str, base: str = "", policy: str = "", task: str = "",
           fetch: str = "", branch: str = "") -> list[Route]:
-    stall = get("processes.review.stallRounds", 0, file=PIPELINE)
+    stall = methodology("review.limits.stallRounds")
     found = []
     approved = covered(mark_events(marks))
     for entry in passes():
-        name = entry.get("id", "")
-        spent, last, streak, since = counts(marks, entry.get("marker", ""), head, base, policy, task)
-        budget = entry.get("budget", 0)
+        name = entry["id"]
+        spent, last, streak, since = counts(marks, marker(entry), head, base, policy, task)
+        budget = entry["budget"]
 
         within = spent < budget
         run, why = within, msg("plan_budget_spent")
@@ -218,7 +228,7 @@ def route(marks: list[Mark], changed: list[str], head: str, base: str = "", poli
 
         stalled = ""
         if stall and streak >= stall and since:
-            values = {"ReviewTitle": entry.get("title") or name, "SHA": since, "StallRounds": streak,
+            values = {"ReviewTitle": title("pass", name), "SHA": since, "StallRounds": streak,
                       "StallLimit": stall}
             stalled = (text_templates.render("comment/review-stalled", values) + "\n\n"
                        + text_templates.mark("comment/review-stalled", {"ReviewTitle": values["ReviewTitle"],

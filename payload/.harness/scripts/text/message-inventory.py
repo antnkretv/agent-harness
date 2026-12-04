@@ -378,7 +378,7 @@ def mark_duplicates(messages: list[Message]) -> None:
 def inventory(prefixes: list[str]) -> list[Message]:
     files = {path: read(path) for path in tracked() if not payload(path)}
     files = {path: text for path, text in files.items() if text}
-    dictionaries = set(setting("prose/vale", "localeDictionaries", []) or [])
+    dictionaries = set(setting("prose/vale", "localeDictionaries", []))
 
     def registries(test) -> list[str]:
         return [path for path in files if test(path) and (not prefixes or path.startswith(tuple(prefixes)))]

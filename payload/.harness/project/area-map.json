@@ -59,7 +59,7 @@
     },
     {
       "prefixes": [
-        ".harness/kit/mcp-stand/"
+        ".harness/kit/utils/mcp-stand/"
       ],
       "consumers": [],
       "why": "инструмент стенда ставится на стенд и не меняет ни сборку, ни проверки областей"
@@ -87,10 +87,8 @@
     },
     {
       "prefixes": [
-        ".harness/kit/pipelines.json",
         ".harness/kit/prompts/",
         ".harness/kit/templates/",
-        ".harness/kit/review/",
         ".harness/kit/README.md",
         ".harness/kit/methodology.json",
         ".harness/project/lock.json"

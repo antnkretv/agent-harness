@@ -35,9 +35,9 @@ for _path in ("tracker.py", "forge.py", "manifest.py"):
 sys.path.insert(0, str(LIB))
 import forge  # noqa: E402
 import tracker  # noqa: E402
-from manifest import get  # noqa: E402
+from manifest import required  # noqa: E402
 
-BASE = get("git.baseBranch", "develop")
+BASE = required("git.baseBranch")
 failed = 0
 checked = 0
 

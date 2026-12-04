@@ -1,50 +1,43 @@
 {
-  "agents": {
-    "cli": {
-      "shape": "object",
-      "kind": "decision",
-      "required": true,
-      "default": {
-        "claudeVersion": "2.1.280",
-        "codexVersion": "0.162.1",
-        "cursorVersion": "2026.10.22-27dcf5f",
-        "nodeVersion": "24.22.0"
-      },
-      "title": "Версии CLI агентов и Node.js",
-      "static": true
-    },
-    "tools": {
-      "shape": "object",
-      "kind": "decision",
-      "required": true,
-      "default": {
-        "issue-agent": {
-          "allowedTools": "Read,Grep,Glob,TodoWrite,Task,Skill,Edit,Write,Bash(git:*),Bash(npm:*),Bash(dotnet:*),Bash(./.harness/hooks/python.cmd:*),Bash(.harness/hooks/python.cmd:*)",
-          "disallowedTools": "Bash(git push --force:*),Bash(git push -f:*)"
-        },
-        "alert-triage": {
-          "allowedTools": "Read,Grep,Glob,TodoWrite,Task,Skill,Edit,Write,Bash(git:*),Bash(npm:*),Bash(dotnet:*),Bash(./.harness/hooks/python.cmd:*),Bash(.harness/hooks/python.cmd:*)",
-          "disallowedTools": "Bash(git push --force:*),Bash(git push -f:*),Bash(gh pr merge:*),Bash(gh issue close:*),Bash(./.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*),Bash(.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*),Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*),Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*),Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*),Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*),Bash(python3 .harness/kit/lib/tracker.py update:*),Bash(python3 .harness/kit/lib/forge.py ready:*),Bash(python3 .harness/kit/lib/forge.py tag:*)"
-        }
-      },
-      "title": "Инструменты агентов в CI",
-      "static": true
-    }
-  },
   "docs": {
     "defaults": {
       "index": "docs/README.md",
-      "instructionRoots": [""],
-      "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/", ".harness/hooks/", ".harness/kit/"],
-      "liveDocPrefixes": ["docs/features/"],
-      "typedPrefixes": ["docs/"],
-      "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
+      "instructionRoots": [
+        ""
+      ],
+      "machineTextPrefixes": [
+        ".agents/",
+        ".claude/",
+        ".codex/",
+        ".cursor/",
+        ".specify/",
+        "specs/",
+        ".harness/hooks/",
+        ".harness/kit/"
+      ],
+      "liveDocPrefixes": [
+        "docs/features/"
+      ],
+      "typedPrefixes": [
+        "docs/"
+      ],
+      "generatedSegments": [
+        "/node_modules/",
+        "/bin/",
+        "/obj/",
+        "/dist/",
+        "Migrations/"
+      ],
       "historicalPrefixes": [],
-      "generatedPrefixes": [],
-      "comments": {},
-      "checks": []
+      "generatedPrefixes": []
     },
-    "paths": ["generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes"]
+    "paths": [
+      "generatedSegments",
+      "generatedPrefixes",
+      "machineTextPrefixes",
+      "liveDocPrefixes",
+      "historicalPrefixes"
+    ]
   },
   "extras": [
     "ci-agent",
@@ -62,8 +55,7 @@
     "stands"
   ],
   "order": [
-    "backend",
-    "frontend",
+    "stack",
     "forge",
     "ci-check",
     "tracker",
@@ -85,11 +77,10 @@
     "notifications"
   ],
   "modules": {
-    "backend": {
-      "title": "Бэкенд",
-      "select": {"min": 0},
+    "stack": {
+      "title": "Стеки приложений",
       "off": {
-        "reason": "в проекте нет бэкенда",
+        "reason": "в проекте нет приложений",
         "replacement": "не требуется, проверять нечего"
       },
       "extensions": {
@@ -97,16 +88,46 @@
           "title": ".NET",
           "settings": {
             "solution": {
-              "shape": "text", "kind": "fact", "required": true,
+              "shape": "text",
+              "kind": "fact",
+              "required": true,
               "title": "Решение .NET"
             },
             "configuration": {
-              "shape": "text", "kind": "decision", "default": "Release",
+              "shape": "text",
+              "kind": "decision",
+              "default": "Release",
               "title": "Конфигурация сборки"
             },
             "suppressions": {
-              "shape": "records", "fields": {"required": ["suppressor", "rule"]}, "kind": "decision", "default": [],
+              "shape": "records",
+              "fields": {
+                "required": [
+                  "suppressor",
+                  "rule"
+                ]
+              },
+              "kind": "decision",
+              "default": [],
               "title": "Программные подавители проекта"
+            }
+          },
+          "policies": {
+            "postApprovalFix": {
+              "build": [
+                "*.csproj",
+                "*.props",
+                "*.targets",
+                "*.sln",
+                "*.slnx",
+                "*/global.json",
+                "global.json"
+              ]
+            },
+            "size": {
+              "exclude": [
+                "*.lock.json"
+              ]
             }
           }
         },
@@ -114,27 +135,25 @@
           "title": "Node.js и TypeScript",
           "settings": {
             "rules": {
-              "shape": "texts", "kind": "decision", "default": [],
+              "shape": "texts",
+              "kind": "decision",
+              "default": [],
               "title": "Обязательные правила ESLint"
             }
-          }
-        }
-      }
-    },
-    "frontend": {
-      "title": "Фронтенд",
-      "select": {"min": 1, "max": 1},
-      "off": {
-        "reason": "в проекте нет фронтенда",
-        "replacement": "не требуется, проверять нечего"
-      },
-      "extensions": {
-        "node": {
-          "title": "Node.js и TypeScript",
-          "settings": {
-            "rules": {
-              "shape": "texts", "kind": "decision", "default": [],
-              "title": "Обязательные правила ESLint"
+          },
+          "policies": {
+            "postApprovalFix": {
+              "build": [
+                "*package.json",
+                "*package-lock.json",
+                "*tsconfig*.json"
+              ]
+            },
+            "size": {
+              "exclude": [
+                "*-lock.json",
+                "*-lock.yaml"
+              ]
             }
           }
         }
@@ -143,7 +162,10 @@
     "forge": {
       "title": "Поставщик кода",
       "question": "Где репозиторий?",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "required": true,
       "extensions": {
         "github": {
@@ -153,13 +175,26 @@
           "changeTemplate": ".github/pull_request_template.md",
           "settings": {
             "repo": {
-              "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path",
+              "shape": "text",
+              "kind": "fact",
+              "required": true,
+              "pattern": "[\\w.-]+/[\\w.-]+",
+              "origin": "path",
               "title": "Репозиторий GitHub"
             },
             "url": {
-              "shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+",
+              "shape": "text",
+              "kind": "decision",
+              "default": "https://github.com",
+              "pattern": "https?://\\S+",
               "title": "Адрес сервера GitHub"
             }
+          },
+          "workflows": {
+            "check": ".github/workflows/check.yml",
+            "review": ".github/workflows/code-review.yml",
+            "release": ".github/workflows/release.yml",
+            "reviewInputs": ".github/workflows/review-inputs.yml"
           }
         },
         "gitlab": {
@@ -167,17 +202,32 @@
           "adapter": "gitlab_adapter.GitLabForge",
           "origin": "gitlab",
           "changeTemplate": ".gitlab/merge_request_templates/Default.md",
-          "secrets": ["GITLAB_TOKEN"],
+          "secrets": [
+            "GITLAB_TOKEN"
+          ],
           "secretsUse": "события, публикация круга ревью и закрытие задач в конвейере GitLab; нужен с первого из них",
           "settings": {
             "project": {
-              "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+", "origin": "path",
+              "shape": "text",
+              "kind": "fact",
+              "required": true,
+              "pattern": "[\\w.-]+(?:/[\\w.-]+)+",
+              "origin": "path",
               "title": "Проект GitLab"
             },
             "url": {
-              "shape": "text", "kind": "fact", "default": "https://gitlab.com", "pattern": "https?://\\S+", "origin": "server",
+              "shape": "text",
+              "kind": "fact",
+              "default": "https://gitlab.com",
+              "pattern": "https?://\\S+",
+              "origin": "server",
               "title": "Адрес сервера GitLab"
             }
+          },
+          "workflows": {
+            "check": ".gitlab/ci/harness.yml",
+            "review": ".gitlab/ci/review-round.yml",
+            "release": ".gitlab/ci/release.yml"
           }
         }
       }
@@ -186,7 +236,10 @@
       "title": "Трекер задач",
       "secretsUse": "закрытие задач после мержа; нужен с первого мержа, который закрывает задачу ссылкой Closes",
       "question": "Трекер задач?",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "off": {
         "reason": "в проекте нет трекера задач",
         "replacement": "ветки задач, связь PR с задачей и закрытие задач после мержа ведет автор PR вручную, без гейта"
@@ -198,7 +251,11 @@
           "issueTemplate": ".github/ISSUE_TEMPLATE.md",
           "settings": {
             "repo": {
-              "shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path",
+              "shape": "text",
+              "kind": "fact",
+              "required": true,
+              "pattern": "[\\w.-]+/[\\w.-]+",
+              "origin": "path",
               "title": "Репозиторий задач",
               "question": "Репозиторий задач?"
             }
@@ -210,29 +267,51 @@
           "issueTemplate": ".harness/issue-template.md",
           "settings": {
             "url": {
-              "shape": "text", "kind": "decision", "required": true, "pattern": "https?://\\S+",
+              "shape": "text",
+              "kind": "decision",
+              "required": true,
+              "pattern": "https?://\\S+",
               "title": "Адрес Jira",
               "question": "Адрес Jira?"
             },
             "projects": {
-              "shape": "texts", "kind": "decision", "required": true,
+              "shape": "texts",
+              "kind": "decision",
+              "required": true,
               "title": "Ключи проектов Jira",
               "question": "Ключ проекта Jira?"
             },
             "user": {
-              "shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": "",
+              "shape": "text",
+              "kind": "decision",
+              "sources": [
+                "literal",
+                "env"
+              ],
+              "default": "",
               "title": "Учетная запись Jira"
             },
             "token": {
-              "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "JIRA_TOKEN"},
+              "shape": "text",
+              "kind": "decision",
+              "sources": [
+                "secret"
+              ],
+              "default": {
+                "secret": "JIRA_TOKEN"
+              },
               "title": "Токен Jira"
             },
             "issueType": {
-              "shape": "text", "kind": "decision", "default": "Task",
+              "shape": "text",
+              "kind": "decision",
+              "default": "Task",
               "title": "Тип новых задач Jira"
             },
             "doneTransition": {
-              "shape": "text", "kind": "decision", "default": "",
+              "shape": "text",
+              "kind": "decision",
+              "default": "",
               "title": "Переход закрытия задачи Jira"
             }
           }
@@ -242,45 +321,255 @@
     "agents": {
       "title": "Агенты разработки",
       "question": "Какие агенты?",
-      "select": {"min": 1},
-      "default": ["claude-code"],
+      "select": {
+        "min": 1
+      },
+      "default": [
+        "claude-code"
+      ],
       "required": true,
       "settings": {
         "findings": {
           "shape": "choice",
-          "values": ["same-pr", "separate-pr", "report", "ignore"],
+          "values": [
+            "same-pr",
+            "separate-pr",
+            "report",
+            "ignore"
+          ],
           "kind": "decision",
           "default": "same-pr",
           "title": "Попутные находки вне постановки"
         },
         "review": {
           "shape": "choice",
-          "values": ["ci", "local"],
+          "values": [
+            "ci",
+            "local"
+          ],
           "kind": "decision",
           "default": "local",
           "title": "Круги ревью сессии по умолчанию"
         },
         "pushback": {
           "shape": "choice",
-          "values": ["full", "critical", "none"],
+          "values": [
+            "full",
+            "critical",
+            "none"
+          ],
           "kind": "decision",
           "default": "full",
           "title": "Спор агента с постановщиком задачи"
         },
         "envScript": {
-          "shape": "text", "kind": "fact", "default": "",
+          "shape": "text",
+          "kind": "fact",
+          "default": "",
           "title": "Скрипт окружения запуска проекта"
+        },
+        "cli": {
+          "shape": "object",
+          "kind": "decision",
+          "default": {
+            "claudeVersion": "2.1.280",
+            "codexVersion": "0.162.1",
+            "cursorVersion": "2026.10.22-27dcf5f",
+            "nodeVersion": "24.22.0"
+          },
+          "title": "Версии CLI агентов и Node.js",
+          "properties": {
+            "claudeVersion": {
+              "shape": "text",
+              "pattern": "[A-Za-z0-9_.-]+"
+            },
+            "codexVersion": {
+              "shape": "text",
+              "pattern": "[A-Za-z0-9_.-]+"
+            },
+            "cursorVersion": {
+              "shape": "text",
+              "pattern": "[A-Za-z0-9_.-]+"
+            },
+            "nodeVersion": {
+              "shape": "text",
+              "pattern": "[A-Za-z0-9_.-]+"
+            }
+          }
         }
       },
       "extensions": {
-        "claude-code": {"title": "Claude Code"},
-        "codex": {"title": "Codex"},
-        "cursor": {"title": "Cursor"}
+        "claude-code": {
+          "title": "Claude Code",
+          "provider": {
+            "binary": "claude",
+            "model": "claude-opus-5-5",
+            "efforts": {
+              "medium": "medium",
+              "high": "high",
+              "max": "max"
+            },
+            "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
+            "hook": "claude",
+            "skillPrefix": "/",
+            "journaled": true,
+            "secretOptional": false,
+            "strayCredentials": [],
+            "denies": [],
+            "delegate": {
+              "start": [
+                "-p",
+                "--session-id",
+                "{id}"
+              ],
+              "resume": [
+                "-p",
+                "--resume",
+                "{id}"
+              ],
+              "mode": "--permission-mode"
+            }
+          },
+          "policies": {
+            "authorship": {
+              "signatures": [
+                "_Generated by [Claude Code](https://claude.ai/code)_"
+              ],
+              "agentEnv": [
+                {
+                  "var": "CLAUDECODE",
+                  "agent": "claude-code"
+                }
+              ],
+              "commitEmails": [
+                "noreply@anthropic.com"
+              ],
+              "commitTrailers": [
+                "Claude-Session:",
+                "Co-authored-by: Claude"
+              ]
+            }
+          }
+        },
+        "codex": {
+          "title": "Codex",
+          "provider": {
+            "binary": "codex",
+            "model": "gpt-6.1-sol",
+            "efforts": {
+              "medium": "medium",
+              "high": "high",
+              "max": "xhigh"
+            },
+            "commonPrompt": ".harness/kit/prompts/agent/unattended-codex.md",
+            "hook": "codex",
+            "skillPrefix": "$",
+            "journaled": true,
+            "secretOptional": true,
+            "strayCredentials": [
+              "OPENAI_API_KEY"
+            ],
+            "denies": [
+              "Bash(gh pr merge:*)",
+              "Bash(gh issue close:*)",
+              "Bash(glab mr merge:*)",
+              "Bash(glab issue close:*)"
+            ],
+            "delegate": {
+              "start": [
+                "exec",
+                "--json",
+                "--sandbox",
+                "danger-full-access",
+                "--config",
+                "approval_policy=\"never\""
+              ],
+              "resume": [
+                "exec",
+                "--json",
+                "--sandbox",
+                "danger-full-access",
+                "--config",
+                "approval_policy=\"never\"",
+                "resume",
+                "{id}"
+              ],
+              "learn": "thread_id"
+            }
+          },
+          "policies": {
+            "authorship": {
+              "agentEnv": [
+                {
+                  "var": "CODEX_SANDBOX",
+                  "agent": "codex"
+                },
+                {
+                  "var": "CODEX_SANDBOX_NETWORK_DISABLED",
+                  "agent": "codex"
+                }
+              ]
+            }
+          }
+        },
+        "cursor": {
+          "title": "Cursor",
+          "provider": {
+            "binary": "cursor-agent",
+            "model": "grok-4.7",
+            "efforts": {},
+            "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
+            "hook": "cursor",
+            "skillPrefix": "/",
+            "journaled": false,
+            "secretOptional": false,
+            "strayCredentials": [],
+            "denies": [],
+            "delegate": {
+              "create": [
+                "create-chat"
+              ],
+              "start": [
+                "-p",
+                "--force",
+                "--trust",
+                "--resume",
+                "{id}"
+              ],
+              "resume": [
+                "-p",
+                "--force",
+                "--trust",
+                "--resume",
+                "{id}"
+              ]
+            }
+          },
+          "policies": {
+            "authorship": {
+              "agentEnv": [
+                {
+                  "var": "CURSOR_AGENT",
+                  "agent": "cursor"
+                }
+              ],
+              "commitEmails": [
+                "cursoragent@cursor.com"
+              ],
+              "commitTrailers": [
+                "Co-authored-by: Cursor"
+              ]
+            }
+          }
+        }
       }
     },
     "runners": {
       "title": "Раннеры CI",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "off": {
         "reason": "проект не назначает раннеры заданиям CI",
         "replacement": "задания идут на ubuntu-latest у GitHub и на раннерах без тегов у GitLab"
@@ -288,52 +577,107 @@
       "extensions": {
         "github-actions": {
           "title": "GitHub Actions",
-          "requires": ["forge/github"],
+          "requires": [
+            "forge/github"
+          ],
           "settings": {
             "check": {
-              "shape": "texts", "kind": "decision", "default": ["ubuntu-latest"],
+              "shape": "texts",
+              "kind": "decision",
+              "default": [
+                "ubuntu-latest"
+              ],
               "title": "Метки заданий проверки"
             },
             "review": {
-              "shape": "texts", "kind": "decision", "requires": ["review"], "default": ["ubuntu-latest"],
+              "shape": "texts",
+              "kind": "decision",
+              "requires": [
+                "review"
+              ],
+              "default": [
+                "ubuntu-latest"
+              ],
               "title": "Метки заданий круга ревью"
             },
             "agent": {
-              "shape": "texts", "kind": "decision", "requires": ["issue-agent"], "default": ["ubuntu-latest"],
+              "shape": "texts",
+              "kind": "decision",
+              "requires": [
+                "issue-agent"
+              ],
+              "default": [
+                "ubuntu-latest"
+              ],
               "title": "Метки заданий агента задач"
             },
             "triage": {
-              "shape": "texts", "kind": "decision", "requires": ["alert-triage"], "default": ["ubuntu-latest"],
+              "shape": "texts",
+              "kind": "decision",
+              "requires": [
+                "alert-triage"
+              ],
+              "default": [
+                "ubuntu-latest"
+              ],
               "title": "Метки заданий разбора алертов"
             },
             "release": {
-              "shape": "texts", "kind": "decision", "requires": ["release"], "default": ["ubuntu-latest"],
+              "shape": "texts",
+              "kind": "decision",
+              "requires": [
+                "release"
+              ],
+              "default": [
+                "ubuntu-latest"
+              ],
               "title": "Метки заданий релиза и выкладки"
             },
             "variables": {
-              "shape": "object", "kind": "decision", "default": {},
+              "shape": "object",
+              "kind": "decision",
+              "default": {},
               "title": "Переменные репозитория с метками заданий"
             }
           }
         },
         "gitlab-runner": {
           "title": "GitLab Runner",
-          "requires": ["forge/gitlab"],
+          "requires": [
+            "forge/gitlab"
+          ],
           "settings": {
             "check": {
-              "shape": "texts", "kind": "decision", "default": [],
+              "shape": "texts",
+              "kind": "decision",
+              "default": [],
               "title": "Теги заданий проверки"
             },
             "review": {
-              "shape": "texts", "kind": "decision", "requires": ["review"], "default": [],
+              "shape": "texts",
+              "kind": "decision",
+              "requires": [
+                "review"
+              ],
+              "default": [],
               "title": "Теги заданий круга ревью"
             },
             "agent": {
-              "shape": "texts", "kind": "decision", "requires": ["issue-agent"], "default": [],
+              "shape": "texts",
+              "kind": "decision",
+              "requires": [
+                "issue-agent"
+              ],
+              "default": [],
               "title": "Теги заданий агента задач"
             },
             "release": {
-              "shape": "texts", "kind": "decision", "requires": ["release"], "default": [],
+              "shape": "texts",
+              "kind": "decision",
+              "requires": [
+                "release"
+              ],
+              "default": [],
               "title": "Теги заданий релиза"
             }
           }
@@ -345,34 +689,63 @@
       "secretsUse": "ревью, агент задач и разбор алертов в CI; нужны с первого запуска любого из них",
       "question": "Модель в CI?",
       "item": "Агент в CI",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "off": {
         "reason": "агентов в CI нет",
         "replacement": "ревью и задачи ведет агент разработки локально, алерты разбирает дежурный по уведомлениям"
       },
       "extensions": {
-        "claude-code": {"title": "Claude Code", "secrets": ["CLAUDE_CODE_OAUTH_TOKEN"]},
+        "claude-code": {
+          "title": "Claude Code",
+          "secrets": [
+            "CLAUDE_CODE_OAUTH_TOKEN"
+          ],
+          "credentials": [
+            "ANTHROPIC_API_KEY"
+          ]
+        },
         "codex": {
           "title": "Codex",
           "settings": {
             "auth": {
-              "shape": "choice", "kind": "decision",
-              "values": ["api-key", "chatgpt"],
+              "shape": "choice",
+              "kind": "decision",
+              "values": [
+                "api-key",
+                "chatgpt"
+              ],
               "default": "api-key",
-              "secrets": {"api-key": ["CODEX_API_KEY"]},
+              "secrets": {
+                "api-key": [
+                  "CODEX_API_KEY"
+                ]
+              },
               "title": "Вход Codex",
               "question": "Вход Codex?",
-              "labels": {"api-key": "API-ключ", "chatgpt": "ChatGPT"}
+              "labels": {
+                "api-key": "API-ключ",
+                "chatgpt": "ChatGPT"
+              }
             }
           }
         },
-        "cursor": {"title": "Cursor", "secrets": ["CURSOR_API_KEY"]}
+        "cursor": {
+          "title": "Cursor",
+          "secrets": [
+            "CURSOR_API_KEY"
+          ]
+        }
       }
     },
     "ci-check": {
       "title": "Проверка в CI",
       "question": "Проверка в CI?",
-      "select": {"max": 0},
+      "select": {
+        "max": 0
+      },
       "off": {
         "reason": "проверка Check в CI не подключена",
         "replacement": "гейты запускают git-хуки и сам проект: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<базовая ветка>; Ready не ждет Check"
@@ -382,9 +755,19 @@
       "title": "Ревью PR агентами в CI",
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
       "question": "Ревью в CI?",
-      "requires": ["ci-check", "ci-agent"],
-      "forgeSecrets": {"gitlab": ["GITLAB_READ_TOKEN"]},
-      "select": {"max": 0},
+      "requires": [
+        "ci-check",
+        "ci-agent"
+      ],
+      "events": true,
+      "forgeSecrets": {
+        "gitlab": [
+          "GITLAB_READ_TOKEN"
+        ]
+      },
+      "select": {
+        "max": 0
+      },
       "off": {
         "reason": "круг ревью в CI не подключен",
         "replacement": "ревью идет локальным кругом скилла ah-review независимыми агентами"
@@ -394,19 +777,52 @@
       "title": "Агент задач в CI",
       "secretsUse": "агент задач в CI; нужны с первого обращения к нему в задаче или запросе",
       "item": "Агент задач",
-      "requires": ["ci-check", "tracker", "ci-agent"],
-      "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"], "gitlab": ["AGENT_GITLAB_TOKEN"]},
-      "select": {"max": 0},
+      "requires": [
+        "ci-check",
+        "tracker",
+        "ci-agent"
+      ],
+      "events": true,
+      "forgeSecrets": {
+        "github": [
+          "AGENT_GITHUB_TOKEN"
+        ],
+        "gitlab": [
+          "AGENT_GITLAB_TOKEN"
+        ]
+      },
+      "select": {
+        "max": 0
+      },
       "off": {
         "reason": "агент задач в CI не подключен",
         "replacement": "задачу и PR ведет агент разработчика скиллом ah-issue-dev"
+      },
+      "settings": {
+        "tools": {
+          "shape": "object",
+          "properties": {
+            "allow": {
+              "shape": "texts"
+            },
+            "deny": {
+              "shape": "texts"
+            }
+          },
+          "kind": "decision",
+          "default": {},
+          "title": "Инструменты агента задач сверх комплекта"
+        }
       }
     },
     "stands": {
       "title": "Диагностика стендов через MCP",
       "secretsUse": "серверы MCP стендов у агентов CI; нужны с первого задания, которое читает стенд",
       "item": "Стенды",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "off": {
         "reason": "агенты не читают стенды через MCP",
         "replacement": "журналы и телеметрию стенда агенту передает человек"
@@ -416,7 +832,15 @@
           "title": "mcp-stand",
           "settings": {
             "list": {
-              "shape": "records", "fields": {"required": ["name", "url"]}, "kind": "decision", "default": [],
+              "shape": "records",
+              "fields": {
+                "required": [
+                  "name",
+                  "url"
+                ]
+              },
+              "kind": "decision",
+              "default": [],
               "title": "Стенды"
             }
           }
@@ -427,82 +851,165 @@
       "title": "Разбор алертов агентом в CI",
       "secretsUse": "отбор и разбор алертов в CI; нужны с первого срабатывания алерта",
       "item": "Разбор алертов",
-      "requires": ["forge/github", "tracker/github-issues", "ci-agent"],
-      "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"]},
-      "select": {"max": 0},
+      "requires": [
+        "forge/github",
+        "tracker/github-issues",
+        "ci-agent"
+      ],
+      "forgeSecrets": {
+        "github": [
+          "AGENT_GITHUB_TOKEN"
+        ]
+      },
+      "select": {
+        "max": 0
+      },
       "off": {
         "reason": "разбор алертов агентом в CI не подключен",
         "replacement": "алерты разбирает дежурный по уведомлениям"
       },
       "settings": {
         "grafana": {
-          "shape": "text", "kind": "decision", "required": true, "sources": ["literal"], "pattern": "https?://\\S+",
+          "shape": "text",
+          "kind": "decision",
+          "required": true,
+          "sources": [
+            "literal"
+          ],
+          "pattern": "https?://\\S+",
           "title": "Адрес Grafana",
           "question": "Адрес Grafana?"
         },
         "auth": {
-          "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "GRAFANA_TRIAGE_AUTH"},
+          "shape": "text",
+          "kind": "decision",
+          "sources": [
+            "secret"
+          ],
+          "default": {
+            "secret": "GRAFANA_TRIAGE_AUTH"
+          },
           "title": "Секрет входа раннера разбора в Grafana"
         },
         "alertmanager": {
-          "shape": "text", "kind": "decision", "default": "",
+          "shape": "text",
+          "kind": "decision",
+          "default": "",
           "title": "Источник Alertmanager в Grafana"
         },
         "header": {
-          "shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z0-9-]+)?",
+          "shape": "text",
+          "kind": "decision",
+          "default": "",
+          "pattern": "([A-Za-z0-9-]+)?",
           "title": "Заголовок маршрута раннера разбора"
         },
         "pathsFile": {
-          "shape": "text", "kind": "fact", "default": "", "pattern": "(\\S+\\.py)?",
+          "shape": "text",
+          "kind": "fact",
+          "default": "",
+          "pattern": "(\\S+\\.py)?",
           "title": "Файл словаря путей Grafana"
         },
         "environment": {
-          "shape": "text", "kind": "decision", "default": "",
+          "shape": "text",
+          "kind": "decision",
+          "default": "",
           "title": "Окружение заданий разбора"
         },
         "selectRunnerVar": {
-          "shape": "text", "kind": "decision", "default": "", "pattern": "([A-Z][A-Z0-9_]*)?",
+          "shape": "text",
+          "kind": "decision",
+          "default": "",
+          "pattern": "([A-Z][A-Z0-9_]*)?",
           "title": "Переменная раннеров отбора"
         },
         "severities": {
-          "shape": "texts", "kind": "decision", "default": ["critical", "warning"],
+          "shape": "texts",
+          "kind": "decision",
+          "default": [
+            "critical",
+            "warning"
+          ],
           "title": "Разбираемые значения severity"
         },
         "component": {
-          "shape": "text", "kind": "decision", "default": "component", "pattern": "[A-Za-z_][A-Za-z0-9_]*",
+          "shape": "text",
+          "kind": "decision",
+          "default": "component",
+          "pattern": "[A-Za-z_][A-Za-z0-9_]*",
           "title": "Метка компонента алерта"
         },
         "group": {
-          "shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z_][A-Za-z0-9_]*)?",
+          "shape": "text",
+          "kind": "decision",
+          "default": "",
+          "pattern": "([A-Za-z_][A-Za-z0-9_]*)?",
           "title": "Метка группы ошибки"
         },
         "label": {
-          "shape": "text", "kind": "decision", "default": "alert", "pattern": "[\\w.:-]+",
+          "shape": "text",
+          "kind": "decision",
+          "default": "alert",
+          "pattern": "[\\w.:-]+",
           "title": "Метка issue алертов"
         },
         "cooldownHours": {
-          "shape": "text", "kind": "decision", "default": "24", "pattern": "[0-9]+",
+          "shape": "number",
+          "minimum": 0,
+          "kind": "decision",
+          "default": 24,
           "title": "Пауза после разбора в часах"
         },
         "limit": {
-          "shape": "text", "kind": "decision", "default": "3", "pattern": "[1-9][0-9]*",
+          "shape": "number",
+          "minimum": 1,
+          "kind": "decision",
+          "default": 3,
           "title": "Лимит разборов за прогон"
         },
         "notify": {
-          "shape": "text", "kind": "decision", "default": "",
+          "shape": "text",
+          "kind": "decision",
+          "default": "",
           "title": "Скрипт рассылки ссылки на issue"
         },
         "notifyToken": {
-          "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "SLACK_BOT_TOKEN"},
+          "shape": "text",
+          "kind": "decision",
+          "sources": [
+            "secret"
+          ],
+          "default": {
+            "secret": "SLACK_BOT_TOKEN"
+          },
           "title": "Секрет токена канала ссылки"
         },
         "notifyChannel": {
-          "shape": "text", "kind": "decision", "default": "",
+          "shape": "text",
+          "kind": "decision",
+          "default": "",
           "title": "Канал ссылки на issue"
         },
         "notifyThread": {
-          "shape": "text", "kind": "decision", "default": "",
+          "shape": "text",
+          "kind": "decision",
+          "default": "",
           "title": "Шаблон сообщения алерта для треда"
+        },
+        "tools": {
+          "shape": "object",
+          "properties": {
+            "allow": {
+              "shape": "texts"
+            },
+            "deny": {
+              "shape": "texts"
+            }
+          },
+          "kind": "decision",
+          "default": {},
+          "title": "Инструменты разбора алертов сверх комплекта"
         }
       }
     },
@@ -510,53 +1017,198 @@
       "title": "Git-хуки",
       "question": "Какие хуки?",
       "item": "Git-хуки",
-      "select": {"min": 1},
-      "default": ["commit-msg", "pre-push"],
+      "select": {
+        "min": 1
+      },
+      "default": [
+        "commit-msg",
+        "pre-push"
+      ],
       "off": {
         "reason": "git-хуки harness не ставятся",
         "replacement": "формат коммитов PR и гейты дерева проверяет Check: ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py; привязку Task-Branch без хука commit-msg Check не проверяет"
       },
       "extensions": {
-        "commit-msg": {"title": "commit-msg"},
-        "pre-push": {"title": "pre-push"}
+        "commit-msg": {
+          "title": "commit-msg"
+        },
+        "pre-push": {
+          "title": "pre-push"
+        }
       }
     },
     "sdd": {
       "title": "Разработка от спецификации",
       "item": "Spec Kit",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "off": {
         "reason": "фичи ведутся без спецификаций",
         "replacement": "постановку несет задача трекера"
       },
       "extensions": {
-        "speckit": {"title": "Spec Kit"}
+        "speckit": {
+          "title": "Spec Kit"
+        }
       }
     },
     "check-text": {
       "title": "Проверки текстов и документов проекта",
       "item": "Проверка текстов",
-      "select": {"min": 1},
+      "select": {
+        "min": 1
+      },
       "off": {
         "reason": "проверки текстов и документов проекта не подключены",
         "replacement": "ссылки документов, реестры сообщений и комментарии кода проверяет ревью"
       },
       "extensions": {
         "docs": {
-          "title": "Документы и ссылки"
+          "title": "Документы и ссылки",
+          "settings": {
+            "checks": {
+              "shape": "choices",
+              "values": [
+                "index",
+                "names",
+                "adr-headers",
+                "types",
+                "status-lexicon",
+                "size"
+              ],
+              "kind": "decision",
+              "default": [],
+              "title": "Дополнительные проверки структуры docs"
+            }
+          }
         },
         "text-registry": {
           "title": "Реестры сообщений"
         },
         "code-comments": {
-          "title": "Слой комментариев кода"
+          "title": "Слой комментариев кода",
+          "settings": {
+            "plain": {
+              "shape": "object",
+              "properties": {
+                "lines": {
+                  "shape": "number",
+                  "minimum": 1
+                },
+                "words": {
+                  "shape": "number",
+                  "minimum": 1
+                },
+                "chars": {
+                  "shape": "number",
+                  "minimum": 1
+                }
+              },
+              "kind": "decision",
+              "default": {
+                "lines": 3,
+                "words": 40,
+                "chars": 300
+              },
+              "title": "Пределы объема обычного комментария"
+            },
+            "doc": {
+              "shape": "object",
+              "properties": {
+                "lines": {
+                  "shape": "number",
+                  "minimum": 1
+                },
+                "words": {
+                  "shape": "number",
+                  "minimum": 1
+                },
+                "chars": {
+                  "shape": "number",
+                  "minimum": 1
+                }
+              },
+              "kind": "decision",
+              "default": {
+                "lines": 6,
+                "words": 70,
+                "chars": 500
+              },
+              "title": "Пределы объема doc-комментария"
+            },
+            "density": {
+              "shape": "object",
+              "properties": {
+                "max": {
+                  "shape": "number",
+                  "minimum": 0
+                },
+                "floor": {
+                  "shape": "number",
+                  "minimum": 0
+                }
+              },
+              "kind": "decision",
+              "default": {
+                "max": 0.25,
+                "floor": 5
+              },
+              "title": "Предел доли строк комментариев в файле"
+            },
+            "constantFloor": {
+              "shape": "number",
+              "minimum": 0,
+              "kind": "decision",
+              "default": 10,
+              "title": "Наименьшее число константы в комментарии"
+            },
+            "traceability": {
+              "shape": "text",
+              "kind": "decision",
+              "default": "\\bN?FR-\\d+\\b",
+              "title": "Шаблон ссылки на требование"
+            },
+            "moodGuard": {
+              "shape": "text",
+              "kind": "decision",
+              "default": "\\b(?:иначе|бы|если|когда|без\\s+(?:этого|него|нее|них)|otherwise|would|without|if|when)\\b",
+              "title": "Шаблон условного наклонения"
+            },
+            "history": {
+              "shape": "texts",
+              "kind": "decision",
+              "default": [
+                "\\bраньше\\s+(?:здесь|тут|был[аио]?|использовал\\w*)\\b",
+                "\\bпередела(?:л|ла|ло|ли|но|ны)\\b",
+                "\\bв\\s+(?:прошлой|предыдущей|старой)\\s+(?:версии|реализации)\\b",
+                "\\b(?:PR|MR|issue)\\s*[#!]\\d+"
+              ],
+              "title": "Шаблоны истории правки"
+            },
+            "failure": {
+              "shape": "texts",
+              "kind": "decision",
+              "default": [
+                "\\bпада(?:л|ла|ло|ли)\\b",
+                "\\bупал[аио]?\\b",
+                "\\bломал(?:ся|ась|ось|ись)?\\b",
+                "\\bинцидент\\w*",
+                "\\bcrashed\\b"
+              ],
+              "title": "Шаблоны рассказа о сбое"
+            }
+          }
         }
       }
     },
     "test-usefulness": {
       "title": "Полезность тестов",
       "item": "Полезность тестов",
-      "select": {"max": 0},
+      "select": {
+        "max": 0
+      },
       "off": {
         "reason": "бюджет новых тестов не проверяется",
         "replacement": "полезность новых тестов разбирает ревью и шаг test-audit конвейера"
@@ -565,7 +1217,10 @@
     "prose": {
       "title": "Правила письма человеческого текста",
       "item": "Vale",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "off": {
         "reason": "правила письма не подключены",
         "replacement": "текст проверяет ревью"
@@ -575,15 +1230,35 @@
           "title": "Vale",
           "settings": {
             "glossaryLevel": {
-              "shape": "choice", "kind": "decision", "values": ["suggestion", "warning"], "default": "suggestion",
+              "shape": "choice",
+              "kind": "decision",
+              "values": [
+                "suggestion",
+                "warning"
+              ],
+              "default": "suggestion",
               "title": "Уровень терминов глоссария"
             },
             "glossaryValueExceptions": {
-              "shape": "records", "fields": {"required": ["path", "key", "value", "reason"]}, "kind": "decision", "default": [],
+              "shape": "records",
+              "fields": {
+                "required": [
+                  "path",
+                  "key",
+                  "value",
+                  "reason"
+                ]
+              },
+              "kind": "decision",
+              "default": [],
               "title": "Исключения глоссария для значений реестров"
             },
             "localeDictionaries": {
-              "shape": "texts", "kind": "decision", "default": ["ru.json"],
+              "shape": "texts",
+              "kind": "decision",
+              "default": [
+                "ru.json"
+              ],
               "title": "Словари интерфейса для Vale"
             }
           }
@@ -593,32 +1268,45 @@
     "secrets": {
       "title": "Поиск секретов",
       "item": "gitleaks",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "off": {
         "reason": "поиск секретов harness не подключен",
         "replacement": "секреты в дереве ищут только ревью и защита push поставщика кода, если включена"
       },
       "extensions": {
-        "gitleaks": {"title": "gitleaks"}
+        "gitleaks": {
+          "title": "gitleaks"
+        }
       }
     },
     "shell": {
       "title": "Проверка shell-скриптов",
       "item": "shellcheck",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "off": {
         "reason": "shell-скрипты не проверяются",
         "replacement": "скрипты проекта проверяет только ревью, скрипты комплекта - shellcheck в его репозитории"
       },
       "extensions": {
-        "shellcheck": {"title": "shellcheck"}
+        "shellcheck": {
+          "title": "shellcheck"
+        }
       }
     },
     "release": {
       "title": "Релиз",
       "secretsUse": "срез релиза и обратное слияние; нужен с первого релиза",
       "item": "Релизы",
-      "select": {"min": 1, "max": 1},
+      "select": {
+        "min": 1,
+        "max": 1
+      },
       "off": {
         "reason": "релиз идет вне конвейера harness",
         "replacement": "версию и тег ставит процесс проекта"
@@ -628,7 +1316,14 @@
           "title": "Релиз по тегу",
           "settings": {
             "token": {
-              "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "RELEASE_TOKEN"}, "static": true,
+              "shape": "text",
+              "kind": "decision",
+              "sources": [
+                "secret"
+              ],
+              "default": {
+                "secret": "RELEASE_TOKEN"
+              },
               "title": "Токен записи релиза"
             }
           }
@@ -640,14 +1335,18 @@
       "secretsUse": "рассылка уведомлений конвейера; нужен с первого уведомления",
       "question": "Канал уведомлений?",
       "item": "Уведомления",
-      "select": {"min": 1},
+      "select": {
+        "min": 1
+      },
       "off": {
         "reason": "уведомления не подключены",
         "replacement": "итог релиза остается в сводке прогона CI"
       },
       "settings": {
         "events": {
-          "shape": "object", "kind": "decision", "default": {},
+          "shape": "object",
+          "kind": "decision",
+          "default": {},
           "title": "Каналы по видам уведомлений"
         }
       },
@@ -656,7 +1355,13 @@
           "title": "Комментарий в PR",
           "settings": {
             "onFailure": {
-              "shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn",
+              "shape": "choice",
+              "values": [
+                "fatal",
+                "warn"
+              ],
+              "kind": "decision",
+              "default": "warn",
               "title": "Отказ доставки"
             }
           }
@@ -665,16 +1370,35 @@
           "title": "Slack",
           "settings": {
             "channel": {
-              "shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": "releases",
+              "shape": "text",
+              "kind": "decision",
+              "sources": [
+                "literal",
+                "env"
+              ],
+              "default": "releases",
               "title": "Канал Slack",
               "question": "Канал Slack?"
             },
             "token": {
-              "shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "SLACK_BOT_TOKEN"},
+              "shape": "text",
+              "kind": "decision",
+              "sources": [
+                "secret"
+              ],
+              "default": {
+                "secret": "SLACK_BOT_TOKEN"
+              },
               "title": "Токен бота Slack"
             },
             "onFailure": {
-              "shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn",
+              "shape": "choice",
+              "values": [
+                "fatal",
+                "warn"
+              ],
+              "kind": "decision",
+              "default": "warn",
               "title": "Отказ доставки"
             }
           }

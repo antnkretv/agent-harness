@@ -27,7 +27,7 @@
 делай: фича ради фичи недопустима. Спека называет пользу до реализации, а не после. Попутная
 находка объем фичи не расширяет: с ней поступают по
 [scope-findings](../../.agents/rules/scope-findings.md).
-**Гейт:** проход требований ревью (`.harness/kit/review/requirements.md`).
+**Гейт:** проход требований ревью (`.harness/kit/prompts/review/criteria/requirements.md`).
 
 ## Дельта проекта
 

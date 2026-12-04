@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import LIVE_DOC_PREFIXES, ROOT, UNCHECKED, generated, get_list, kit_owned, msg, skill_path, tracked  # noqa: E402
+from ci_common import LIVE_DOC_PREFIXES, ROOT, UNCHECKED, generated, get_list, kit_owned, methodology, msg, skill_path, tracked  # noqa: E402
 from generated_sources import authored  # noqa: E402
 
 SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/docs/" for path in get_list("apps[].path", [])
@@ -38,7 +38,7 @@ def names(path: str) -> list[str]:
 
 BINARY = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".woff", ".woff2",
           ".ttf", ".pdf", ".zip", ".gz", ".webp", ".mp4", ".drawio")
-PROSE = (".md", ".txt")
+PROSE = tuple(methodology("review.prose.suffixes"))
 TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 

@@ -20,12 +20,15 @@
 | `docs` | пути документации и классы текста ([раздел](#раздел-docs)) | гейты документов, текста и комментариев |
 | `apps[]` | приложения ([раздел](#приложение-apps)); пустой список допустим | гейты, области, хуки |
 | `modules` | модули, их расширения и настройки ([раздел](#модули)) | установщик, гейты, хуки, воркфлоу |
-| `agents` | версии CLI и именованные исполнители процессов ([раздел](#agents)) | установщик, запуск сессий, круг ревью |
-| `rules` | необязательно: снятые правила комплекта `disabled` и свои правила проекта `own` ([как снять правило](../../payload/.harness/README.md#как-снять-правило)) | `check-all.py`, `verify`, гейты документов и копий |
+| `rules` | необязательно: карта по id правила - снятое правило комплекта `{"off": {"reason": ..., "replacement": ...}}` или свое правило проекта записью реестра `rules[]` methodology без `id` ([как снять правило](../../payload/.harness/README.md#как-снять-правило)) | `check-all.py`, `verify`, гейты документов и копий |
+| `policies` | необязательно: списки проекта, которые дополняют политики комплекта: `issues.types`, `issues.priorities`, `size.exclude`, `postApprovalFix.build`, `findings.defer`; пункт комплекта проект не удаляет ([политики](#политики-проекта)) | гейты размера PR и правки после апрува, хук текстов, конвейер задач |
 | `setup.snapshot` | необязательно: однострочные команды Bash подготовки снапшота окружения, идут из корня репозитория по порядку списка после общего тулчейна; отказ команды роняет подготовку; пустой список - шаги не настроены | `cloud-setup.sh` |
 | `setup.session` | необязательно: однострочные команды Bash старта сессии для того, что не переживает снапшот, например демона контейнеров; идут из корня репозитория по порядку списка, отказ называется и старт не останавливает; пустой список - шаги не настроены | `ensure-repo-deps.sh --steps` и `--only-steps`: хук старта удаленной сессии, `.cursor/start.sh --steps` |
 
-Обязательны все ключи, кроме `docs`, `rules` и `setup`. Без `docs` читатель берет значение по умолчанию, которое пишет и
+Обязательны `project`, `git` и `modules`; `apps` без приложений не пишется. Форму манифеста задает схема
+[`schemas/manifest.json`](../../payload/.harness/lib/schemas/manifest.json) с записями модулей из каталога
+`modules.json`: неизвестный ключ, неверный тип и пропуск обязательного отклоняют `ah init`, `apply`, `verify` и гейт
+`pipeline`. Без `docs` читатель берет значение по умолчанию, которое пишет и
 настройка. У идентичности запасных значений нет
 ([`.harness/kit/README.md`](../../payload/.harness/README.md#два-разных-отказа)).
 
@@ -35,8 +38,7 @@
 | --- | --- | --- |
 | `id` | да | имя области в карте и профиле; `[a-z0-9-]`, уникально, не `docs` и не `agents` - это служебные области |
 | `path` | да | каталог приложения от корня репозитория без `./` и `/` в конце; `.` - корень |
-| `side` | да | сторона `backend` или `frontend`; ее модуль включен, а у стека с адаптером включено расширение `<сторона>/<стек>` |
-| `stack` | да | `node`, `dotnet`, `python`, `go`, `jvm` или `other` |
+| `stack` | да | `node`, `dotnet`, `python`, `go`, `jvm` или `other`; приложение включает путь `stack/<стек>` ([стеки](#стеки-приложений)) |
 | `check` | да | полный гейт приложения для CI и ручного запуска, строка Bash; у `node` - `npm run <скрипт>` со скриптом из `scripts` в `package.json` приложения, у другого стека `npm run` не принимается |
 | `doc` | нет | документ приложения для таблицы областей |
 | `skill` | нет | скилл приложения для таблицы областей |
@@ -79,13 +81,13 @@
 
 | Стек | Адаптер | Требования к проекту |
 | --- | --- | --- |
-| `node` | расширение `node` модуля стороны | корневые `package.json` с workspaces и lock-файл, `.node-version`, `eslint.config` приложения подключает конфиги `.config/`, ESLint и `@typescript-eslint/parser` в devDependencies |
-| `dotnet` | расширение `dotnet` модуля `backend` | `global.json` и `Directory.Packages.props` у решения, журнал диагностик сборки в SARIF; C# в раскладке CSharpier - манифест `.config/dotnet-tools.json` и настройки `.vscode` ставит комплект, раскладку держит гейт `dotnet-format` ([форматирование C#](gates.md#форматирование-c)) |
+| `node` | расширение `stack/node` | корневые `package.json` с workspaces и lock-файл, `.node-version`, `eslint.config` приложения подключает конфиги `.config/`, ESLint и `@typescript-eslint/parser` в devDependencies |
+| `dotnet` | расширение `stack/dotnet` | `global.json` и `Directory.Packages.props` у решения, журнал диагностик сборки в SARIF; C# в раскладке CSharpier - манифест `.config/dotnet-tools.json` и настройки `.vscode` ставит комплект, раскладку держит гейт `dotnet-format` ([форматирование C#](gates.md#форматирование-c)) |
 | `python`, `go`, `jvm`, `other` | нет | `entries.architecture` или `waivers.architecture` ([гейт стека](gates.md#стек-без-адаптера)) |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
-[`lsp-mcp.mjs`](../../payload/.harness/provisioning/scripts/lsp-mcp.mjs), установщик
-[`ensure-lsp.sh`](../../payload/.harness/provisioning/scripts/ensure-lsp.sh) и
+[`lsp-mcp.mjs`](../../payload/.harness/utils/provisioning/scripts/lsp-mcp.mjs), установщик
+[`ensure-lsp.sh`](../../payload/.harness/utils/provisioning/scripts/ensure-lsp.sh) и
 [`.lsp-mcp.json`](../../payload/.lsp-mcp.json) с серверами включенных стеков: `csharp-ls` у `dotnet`,
 `typescript-language-server` у `node`. Сервер `lsp` попадает в конфиг MCP каждого включенного агента
 ([серверы MCP агентов](#серверы-mcp-агентов)). Серверы ставят старт сессии и setup script облачного агента.
@@ -105,12 +107,25 @@ C# - .NET SDK проекта.
 | `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../../payload/.harness/scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../../payload/.harness/scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../payload/.agents/rules/documentation.md#живой-документ-и-снимок) |
 | `docs.generatedSegments`, `docs.generatedPrefixes` | `node_modules`, `bin`, `obj`, `dist`, миграции | сгенерированное: гейты автора его не разбирают |
 | `docs.payloadPrefixes` | нет | деревья поставки для других репозиториев: их проверяют гейты того дерева, а не этого |
-| `docs.checks` | нет | проверки документов, которые проект включает в гейте `docs-structure`: `index` - достижимость из `docs.index`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа |
-| `docs.comments` | нет | правила гейта `comment-layer`: пределы `plain` и `doc` (`lines`, `words`, `chars`), `density` (`max`, `floor`), `constantFloor`, шаблоны `history`, `failure`, `moodGuard` и `traceability`. Ключи задаются вместе: неполный набор, в том числе без поля `plain`, `doc` или `density`, - отказ с именами недостающих; без ключа гейт пишет "не настроено" ([стандарт комментариев](../../payload/.agents/rules/code-comments.md#8-порог-объема)) |
 
 Настройка спрашивает `generatedSegments`, `generatedPrefixes`, `machineTextPrefixes`,
 `liveDocPrefixes` и `historicalPrefixes` вопросами `docs.<ключ>` со значением по умолчанию из комплекта
-или прежнего ответа. Остальные ключи задает ответ `docs` - объект JSON.
+или прежнего ответа. Остальные ключи задает ответ `docs` - объект JSON. Раздел `docs` задает только классы
+путей: проверки документов и правила комментариев - настройки модуля [`check-text`](#check-text).
+
+### Политики проекта
+
+Раздел `policies` дополняет списки [`methodology.json`](../../payload/.harness/methodology.json) и расширений
+каталога: список проекта идет после списка комплекта, повторы отбрасываются, удалить пункт комплекта нельзя.
+Числа ревью, протокольные строки, запреты команд агентов, признаки авторства и текст - только комплект.
+
+| Ключ | Что дополняет |
+| --- | --- |
+| `policies.issues.types` | типы задач `{"<тип>": {"commit": "<тип коммита>"}}` |
+| `policies.issues.priorities` | приоритеты задач |
+| `policies.size.exclude` | шаблоны файлов вне предела размера PR; lock-файлы стеков дают расширения `stack/<стек>` |
+| `policies.postApprovalFix.build` | шаблоны файлов сборки, правка которых после апрува требует нового круга; файлы стеков дают расширения `stack/<стек>` |
+| `policies.findings.defer` | фразы отложенной находки, которые хук текстов поставщика кода отклоняет |
 
 ## Настройки окружения
 
@@ -150,26 +165,27 @@ C# - .NET SDK проекта.
 
 ```json
 "modules": {
-  "backend": { "extensions": { "dotnet": { "solution": "src/App.slnx" } } },
+  "stack": { "extensions": { "dotnet": { "settings": { "solution": "src/App.slnx" } } } },
   "notifications": { "settings": { "events": { "release": ["forge"] } }, "extensions": { "forge": {} } },
-  "release": { "off": "релиз идет вне конвейера harness" }
+  "release": { "off": { "reason": "релиз идет вне конвейера harness", "replacement": "тег ставит процесс проекта" } }
 }
 ```
 
 - **Включенный модуль:** объект с необязательными `settings` и `extensions`; ключ `extensions` -
-  выбранное расширение, значение - его настройки. Число расширений задает `select` каталога:
-  `min` и `max`.
-- **Выключенный модуль:** `{ "off": "<причина>" }`. Модуль вне раздела тоже выключен. По
-  умолчанию выключены все модули без значения каталога `default`. Поставщика кода `ah init` берет из
-  хоста `git remote get-url origin` ([вопросы установщика](../../INSTALL.md#настройка-вопросы-установщика)).
-- **Включенные пути:** `core`, `<модуль>`, `<модуль>/<расширение>`, а у расширений модулей сторон
-  `backend` и `frontend` - еще `stack/<расширение>`. Путь ставит файлы комплекта и включает записи
-  реестра правил. Запись реестра невключенного пути получает
-  `enabled: false`, `disabledReason` и `replacement` из текстов выключения каталога, а `disabledBy` - сам
-  невключенный путь.
-- **Приемка:** сверяет раздел с каталогом: модуль и расширение известны, их число в границах; у
-  настройки ключ известен, форма и источник допустимы, обязательный факт задан. Условие поля
-  `requires` - [каталог `modules.json`](../../PARAMETERS.md#каталог-modulesjson).
+  выбранное расширение, значение - объект с необязательными `settings`. Включенный модуль без настроек и
+  расширений - `{}`. Число расширений задает `select` каталога: `min` и `max`.
+- **Выключенный модуль:** модуля нет в разделе. Причину проекта несет запись
+  `{ "off": { "reason": "<причина>", "replacement": "<замена>" } }`, `replacement` необязателен; так же
+  выключается расширение. Причину каталога и текст неприменимости читатель выводит сам, в файл они не
+  пишутся. По умолчанию выключены все модули без значения каталога `default`. Поставщика кода `ah init`
+  берет из хоста `git remote get-url origin` ([вопросы установщика](../../INSTALL.md#настройка-вопросы-установщика)).
+- **Включенные пути:** `core`, `<модуль>`, `<модуль>/<расширение>` и `stack/<стек>` каждого стека из `apps`.
+  Путь ставит файлы комплекта и включает записи реестра правил, чье поле `module` называет этот путь.
+  Правило невключенного пути читатель реестра снимает при чтении с причиной и заменой из записи `off` или
+  текстов выключения каталога; в файлы это не пишется.
+- **Приемка:** форму раздела сверяет схема манифеста: модуль, расширение и настройка известны, форма и
+  источник значения допустимы, обязательный факт задан. Смысл сверяет установщик: число расширений в
+  границах, пути поля `requires` включены - [каталог `modules.json`](../../PARAMETERS.md#каталог-modulesjson).
 
 ### Значение настройки
 
@@ -187,8 +203,8 @@ C# - .NET SDK проекта.
 
 Вид настройки решает, кто дает значение ([схема настройки](../../PARAMETERS.md#каталог-modulesjson)).
 Настройку с вопросом дерева `ah init` спрашивает, когда выбран ее модуль или расширение и включены пути, которых
-она требует ([дерево вопросов](../../INSTALL.md#настройка-вопросы-установщика)). Настройку без вопроса,
-решение `static` и настройку, чьи пути не включены, установка пишет без вопроса: ответом владельца из
+она требует ([дерево вопросов](../../INSTALL.md#настройка-вопросы-установщика)). Настройку без вопроса
+и настройку, чьи пути не включены, установка пишет без вопроса: ответом владельца из
 манифеста или значением по умолчанию. `ah change` задает вопросы дерева заново, а решения вне дерева не
 спрашивает и сохраняет; меняет их правка манифеста и `apply`. Пустой необязательный текстовый факт без значения по умолчанию в
 манифест не пишется. Обязательный факт без значения - отказ приемки.
@@ -196,43 +212,32 @@ C# - .NET SDK проекта.
 | Форма | Значение |
 | --- | --- |
 | `text` | строка; шаблон `pattern` каталога, если он задан |
-| `texts` | строка или список строк |
+| `texts` | список строк |
+| `number` | число; нижняя граница `minimum` каталога, если она задана |
 | `records` | список объектов строковых полей; обязательные и необязательные поля называет каталог |
 | `choice` | одно значение из `values` каталога |
 | `choices` | список значений из `values` |
 | `flag` | `true` или `false` |
-| `object` | объект |
+| `object` | объект; у объекта с `properties` каталога - только названные поля своих форм |
 
 Путь в настройке - от корня репозитория без ведущего `/`.
 
-### `backend`
+### `stack`
 
-Бэкенд проекта, расширение - его стек. Модуль стороны: форма проекта (`shape`) решает, есть ли
-бэкенд, а включенный без расширения бэкенд идет стеком без адаптера.
-
-| Расширение | Что ставит |
-| --- | --- |
-| `backend/dotnet` | адаптер .NET `.harness/dotnet/`: журнал диагностик SARIF `Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`, гейты `build-diagnostics` и `dotnet-format`; анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture` |
-| `backend/node` | адаптер node, как у фронтенда; бэкенд на node - явный выбор при обеих сторонах |
-
-| Настройка | Вид | Форма | Что задает |
-| --- | --- | --- | --- |
-| `backend/dotnet.solution` | `fact` | `text` | решение `.sln` или `.slnx`, которое собирает CI, при нескольких - из задания проверки; обязательно. По нему Check и сессия агента ставят SDK, `apply` пишет импорт журнала диагностик, `ensure-repo-deps.sh` зовет `dotnet restore` |
-| `backend/dotnet.configuration` | `decision` | `text` | конфигурация MSBuild, в которой `check` приложения собирает и тестирует решение, а гейт `build-diagnostics` читает журнал диагностик |
-| `backend/dotnet.suppressions` | `decision` | `records` | пары `suppressor` - `rule` программных подавителей из пакетов: их подавления засчитывает `check-build-diagnostics.py`; подавители из исходников решения он находит сам |
-| `backend/node.rules` | `decision` | `texts` | модули обязательных правил ESLint, как у `frontend/node.rules` |
-
-### `frontend`
-
-Фронтенд проекта, расширение - его стек; модуль стороны, как `backend`.
+Стеки приложений. Модуль без вопроса: расширение `stack/<стек>` включает приложение `apps[]` с этим стеком,
+а запись модуля в манифесте несет только настройки стеков. Настройки стека без его приложения - отказ приемки.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `frontend/node` | границы слоев ESLint `.config/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](gates.md#node)) |
+| `stack/dotnet` | адаптер .NET `.harness/dotnet/`: журнал диагностик SARIF `Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`, гейты `build-diagnostics` и `dotnet-format`; анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture` |
+| `stack/node` | границы слоев ESLint `.config/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](gates.md#node)) |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `frontend/node.rules` | `decision` | `texts` | модули от корня, чей экспорт `required` гейт `node-adapter` держит на каждом исходнике приложения стороны; конфиг ESLint приложения обязан их импортировать. Пусто - гейт сверяет только слои |
+| `stack/dotnet.solution` | `fact` | `text` | решение `.sln` или `.slnx`, которое собирает CI, при нескольких - из задания проверки; обязательно. По нему Check и сессия агента ставят SDK, `apply` пишет импорт журнала диагностик, `ensure-repo-deps.sh` зовет `dotnet restore` |
+| `stack/dotnet.configuration` | `decision` | `text` | конфигурация MSBuild, в которой `check` приложения собирает и тестирует решение, а гейт `build-diagnostics` читает журнал диагностик |
+| `stack/dotnet.suppressions` | `decision` | `records` | пары `suppressor` - `rule` программных подавителей из пакетов: их подавления засчитывает `check-build-diagnostics.py`; подавители из исходников решения он находит сам |
+| `stack/node.rules` | `decision` | `texts` | модули от корня, чей экспорт `required` гейт `node-adapter` держит на каждом исходнике каждого приложения стека `node`; конфиг ESLint приложения обязан их импортировать. Пусто - гейт сверяет только слои |
 
 ### `forge`
 
@@ -387,17 +392,18 @@ GitHub закрывает сам.
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `agents.cli` | `decision` | `object` | корневой объект `agents.cli` проекта: версии `claudeVersion`, `codexVersion`, `cursorVersion` и `nodeVersion`, по которым старт сессии и CI ставят CLI и Node; `nodeVersion` - когда в репозитории нет `.node-version` |
-| `agents.tools` | `decision` | `object` | корневая карта `agents.tools` проекта: записи `issue-agent` и `alert-triage` с полями `allowedTools` и `disallowedTools` - разрешенные и запрещенные инструменты агента в CI через запятую. Модель и усилие не настраиваются ([`ci-agent`](#ci-agent)) |
+| `agents.cli` | `decision` | `object` | версии `claudeVersion`, `codexVersion`, `cursorVersion` и `nodeVersion`, по которым старт сессии и CI ставят CLI и Node; `nodeVersion` - когда в репозитории нет `.node-version` |
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([находки по пути](../../payload/.agents/rules/scope-findings.md)) |
 | `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
 | `agents.pushback` | `decision` | `choice` | спор агента с постановщиком задачи: `full` (по умолчанию) - каждое утверждение проверяется, агент называет пробелы и спорные места в архитектуре, требованиях, производительности и сложности кода и предлагает лучшее решение; `critical` - оспариваются только отклонения от архитектуры, требований и логики; `none` - агент не спорит. Тем же значением шаг `speckit-market` решает, оспаривать ли ответы `clarify`. Уточнение по вопросу запрашивается один раз: выбор человека закрывает вопрос |
-| `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../../payload/.harness/provisioning/scripts/session-env.sh): в файлах старта Bash и в файле окружения удаленной сессии; пусто - только общий тулчейн |
+| `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../../payload/.harness/utils/provisioning/scripts/session-env.sh): в файлах старта Bash и в файле окружения удаленной сессии; пусто - только общий тулчейн |
 
-`agents.cli` и `agents.tools` - решения `static` ([вид и форма](#вид-и-форма)). Их меняют
-правкой манифеста и `apply`, а `pack` переносит их в архив под решения. Они лежат в корне манифеста; выбор агента
-остается в `modules.agents`, агента CI - в `modules.ci-agent`. Процессы и промпты ссылаются полем `runner` на
-исполнителя: `review-code`, `review-requirements`, `review-architecture`, `issue-agent`, `alert-triage`.
+`agents.cli` установка не спрашивает: его меняют правкой манифеста и `apply`. Агента CI выбирает модуль
+`ci-agent`. Процессы и промпты ссылаются полем `runner` на исполнителя: `review-code`, `review-requirements`,
+`review-architecture`, `issue-agent`, `alert-triage`; инструменты исполнителя - `runners.<id>.tools`
+methodology с настройкой `tools` модуля `issue-agent` или `alert-triage`. Признаки авторства агента
+(переменные сессии, почты и трейлеры коммитов, подпись) несут поля `policies.authorship` расширений
+`agents/*` каталога: читатель авторства берет все расширения, а не только выбранные.
 Пул машин CI задает отдельный модуль `runners`.
 
 #### Правила и ссылки агентов
@@ -437,7 +443,7 @@ Cursor Cloud. На Windows без права на символическую с�
 
 Агент в CI - ответ на вопрос "Какую модель вы используете в CI?". Один ответ задает
 исполнителя ревью, агента задач и разбора алертов в CI. Модель - модель комплекта для провайдера
-(`KINDS` в `agent_provider.py`), усилие - по процессу (`efforts` методологии).
+(`provider.model` расширения модуля `agents` каталога), усилие - по исполнителю (`runners.<исполнитель>.effort` методологии).
 Выключен - агентов в CI нет: модули `review`, `issue-agent` и `alert-triage` выключаются, ревью и
 задачи ведет агент разработки локально, алерты разбирает дежурный. Установщик подставляет провайдера
 в файлы CI.
@@ -469,11 +475,15 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 `ah-issue-dev`. Токен записи агента: секрет `AGENT_GITHUB_TOKEN` у GitHub, переменная
 `AGENT_GITLAB_TOKEN` у GitLab. Исполнителя задает модуль `ci-agent`.
 
+| Настройка | Вид | Форма | Что задает |
+| --- | --- | --- | --- |
+| `issue-agent.tools` | `decision` | `object` | инструменты агента задач сверх комплекта: списки `allow` и `deny` дополняют `runners.issue-agent.tools` methodology; убрать инструмент комплекта нельзя |
+
 ### `stands`
 
 Стенды проекта: агенты читают диагностику стенда через MCP. Расширение ставит инструмент
-`.harness/kit/mcp-stand/` - экземпляр на стенд со своим конфигом, учетными данными и сетью
-([README](../../payload/.harness/mcp-stand/README.md)) - и сервер MCP каждого стенда у агентов разработки:
+`.harness/kit/utils/mcp-stand/` - экземпляр на стенд со своим конфигом, учетными данными и сетью
+([README](../../payload/.harness/utils/mcp-stand/README.md)) - и сервер MCP каждого стенда у агентов разработки:
 `.mcp.json` у Claude Code, `.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Вход агента
 разработки - OAuth экземпляра. Выключен - агенты не читают стенды через MCP.
 
@@ -515,11 +525,12 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 | `alert-triage.component` | `decision` | `text` | метка компонента, вторая часть ключа issue, у алерта без метки - `-`; по умолчанию `component` |
 | `alert-triage.group` | `decision` | `text` | метка группы ошибки: третья часть ключа, свое issue и тред уведомления; пусто - ключ без группы |
 | `alert-triage.label` | `decision` | `text` | метка issue алертов; по умолчанию `alert` |
-| `alert-triage.cooldownHours` | `decision` | `text` | часы после завершенного разбора, в которые новое срабатывание открытого issue ждет в очереди, ручной запуск с номером issue не ждет; по умолчанию `24`, `0` - без паузы |
-| `alert-triage.limit` | `decision` | `text` | разборов на прогон отбора; по умолчанию `3`, остальные ждут в очереди |
+| `alert-triage.cooldownHours` | `decision` | `number` | часы после завершенного разбора, в которые новое срабатывание открытого issue ждет в очереди, ручной запуск с номером issue не ждет; по умолчанию `24`, `0` - без паузы |
+| `alert-triage.limit` | `decision` | `number` | разборов на прогон отбора; по умолчанию `3`, остальные ждут в очереди |
 | `alert-triage.notify` | `decision` | `text` | скрипт рассылки с контрактом `.harness/kit/notify/notify.sh` для ссылки на issue; пусто - рассылка модуля `notifications`, без модуля ссылки нет |
 | `alert-triage.notifyToken` | `decision` | `text` | секрет токена канала, который шаг `link` передает рассылке переменной с именем секрета: у рассылки `notifications` - как `notifications/slack.token`; по умолчанию `SLACK_BOT_TOKEN`; пустой секрет - Slack ссылку пропускает |
 | `alert-triage.notifyChannel` | `decision` | `text` | канал ссылки, переменная `NOTIFY_SLACK_CHANNEL` рассылки; тред ищется только в публичном канале; пусто - канал настроек рассылки |
+| `alert-triage.tools` | `decision` | `object` | инструменты агента разбора сверх комплекта: списки `allow` и `deny` дополняют `runners.alert-triage.tools` methodology |
 | `alert-triage.notifyThread` | `decision` | `text` | регулярное выражение, по которому рассылка ищет сообщение алерта для треда ссылки, `{}` - имя алерта с группой ошибки; пусто - отдельное сообщение |
 
 #### Как идет разбор
@@ -553,7 +564,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
    `<!-- alert-analysis: N -->` после начала сессии. В нем подтвержденная внешняя причина
    (`alert-result: external`) или PR (`alert-result: pr` и `alert-pr`) со ссылкой на issue в описании
    PR агента либо в комментарии агента после начала сессии. PR смержен либо открыт под меткой
-   `processes.review.managedLabel` с запросом круга: меткой `processes.review.label` или прогоном ревью на текущей голове. Учетную запись агента дает `AGENT_GITHUB_TOKEN`. Без него отбор
+   `review.labels.managed` с запросом круга: меткой `review.labels.request` или прогоном ревью на текущей голове. Учетную запись агента дает `AGENT_GITHUB_TOKEN`. Без него отбор
    считает агента выключенным. При той же учетной записи, что у отбора, разбор не засчитывается.
    Неизвестная причина оставляет разбор незавершенным. Итог - комментарий-подтверждение с маркером
    `alert-completed` или `alert-failed`.
@@ -653,7 +664,22 @@ Vale проверяет только реестры текста, который
 | --- | --- |
 | `check-text/docs` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py` и гейты `docs-structure`, `doc-symbols`, `adr-reference`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git, структура `docs/`, имена кода и ADR в документах |
 | `check-text/text-registry` | `check-text-registry.py` и гейт `text-registry`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](gates.md#реестры-текста)); язык текста гейт не проверяет |
-| `check-text/code-comments` | `check-comments.py`, хук правки `comments-file` у Claude Code и Cursor и гейт `comment-layer` по правилам `docs.comments` |
+| `check-text/code-comments` | `check-comments.py`, хук правки `comments-file` у Claude Code и Cursor и гейт `comment-layer` по настройкам расширения |
+
+| Настройка | Вид | Форма | Что задает |
+| --- | --- | --- | --- |
+| `check-text/docs.checks` | `decision` | `choices` | проверки документов, которые проект включает в гейте `docs-structure`: `index` - достижимость из `docs.index`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа; по умолчанию пусто |
+| `check-text/code-comments.plain` | `decision` | `object` | пределы обычного комментария: `lines`, `words`, `chars`; по умолчанию 3, 40 и 300 ([стандарт комментариев](../../payload/.agents/rules/code-comments.md#8-порог-объема)) |
+| `check-text/code-comments.doc` | `decision` | `object` | пределы doc-комментария: `lines`, `words`, `chars`; по умолчанию 6, 70 и 500 |
+| `check-text/code-comments.density` | `decision` | `object` | доля строк комментариев в файле `max` и наименьшее число строк `floor`, с которого она считается; по умолчанию 0.25 и 5 |
+| `check-text/code-comments.constantFloor` | `decision` | `number` | наименьшее целое, которое комментарий не повторяет за константой кода; по умолчанию 10 |
+| `check-text/code-comments.traceability` | `decision` | `text` | шаблон ссылки на требование, которой нет места в комментарии; по умолчанию `FR-<номер>` и `NFR-<номер>` |
+| `check-text/code-comments.moodGuard` | `decision` | `text` | шаблон условного наклонения, при котором слово сбоя не считается рассказом о сбое |
+| `check-text/code-comments.history` | `decision` | `texts` | шаблоны истории правки в комментарии |
+| `check-text/code-comments.failure` | `decision` | `texts` | шаблоны рассказа о сбое в комментарии |
+
+Значение проекта сливается с умолчанием: в объекте `plain`, `doc` или `density` проект задает только меняемые
+поля, а список шаблонов заменяет список комплекта целиком.
 
 ### `test-usefulness`
 
@@ -671,7 +697,7 @@ Vale проверяет только реестры текста, который
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `release/tag-flow.token` | `decision` | `text` | секрет токена записи, которым задания среза и обратного слияния создают ветку и PR, чтобы на PR сам стартовал Check; только ссылка на секрет, по умолчанию `RELEASE_TOKEN`; `static` - установка не спрашивает, меняет правка манифеста и `apply` |
+| `release/tag-flow.token` | `decision` | `text` | секрет токена записи, которым задания среза и обратного слияния создают ветку и PR, чтобы на PR сам стартовал Check; только ссылка на секрет, по умолчанию `RELEASE_TOKEN`; установка не спрашивает, меняет правка манифеста и `apply` |
 
 ### `notifications`
 
@@ -701,7 +727,7 @@ Vale проверяет только реестры текста, который
 | `.harness/project/manifest.json` | манифест проекта ([манифест](#манифест-проекта)), в том числе шаги подготовки окружения `setup.snapshot` и `setup.session`: команды из корня репозитория по порядку списка | `init`, `change` |
 | `.harness/project/area-map.json` | карта областей ([area-map](area-map.md)) | `apply`, заготовкой |
 | `.harness/project/messages.env` | сообщения проекта в форме `MSG_<ключ>='<текст>'`; читатели реестров берут их после реестров комплекта, и сообщение проекта перекрывает сообщение комплекта с тем же ключом. Гейт реестра текста принимает ключ проекта в файлах проекта внутри каталогов слоя `.harness/`, `.github/`, `.harness/kit/githooks/` и `.gitlab*`: их читатели этот реестр загружают; файлу комплекта и скрипту вне этих каталогов ключ проекта чужой | проект |
-| `.harness/project/checks/` | скрипты гейтов своих правил `rules.own`: путь называют поля `gate` и `command` записи ([как снять правило](../../payload/.harness/README.md#как-снять-правило)) | проект |
+| `.harness/project/checks/` | скрипты гейтов своих правил раздела `rules`: путь называют поля `gate` и `command` записи ([как снять правило](../../payload/.harness/README.md#как-снять-правило)) | проект |
 | `.harness/project/ci/check/*.sh` | шаги фазы приложений проекта в задании Check: `check.yml` и задача `harness-check` GitLab запускают их через `bash` по имени перед гейтами в той же рабочей копии, и гейт диагностик читает журналы их сборки; при хотя бы одном шаге `check-all.py` идет с `--gates-only`, команды `apps[].check` выполняет фаза, а отказ шага роняет Check | проект |
 | `.github/workflows/project-check.yml`, `.gitlab/ci/project-check.yml` | свои задания Check, которым не нужна рабочая копия гейтов: GitHub зовет reusable workflow заданием `project` файла `check.yml`, GitLab подключает файл из `.gitlab-ci.yml` и дает шаблон `.project-check` | `apply`, заготовкой |
 | `.github/workflows/project-deploy.yml`, `.gitlab/ci/project-deploy.yml` | выкладка релиза ([релиз](release.md#конвейер-релиза)) | `apply`, заготовкой с модулем `release` |
@@ -710,7 +736,7 @@ Vale проверяет только реестры текста, который
 Правку файла или блока комплекта отклоняют гейт `harness-files` и `ah.py verify`, а следующий `apply` пишет
 файл версией комплекта: отличие проекта держат манифест, заготовки, блоки project, места выше и раздел
 `rules` манифеста. Места для перекрытия промптов, шаблонов, планок ревью и конвейеров пока нет: такое
-отличие проект держит правилом `rules.disabled` с заменой или блоком project.
+отличие проект держит записью `rules.<id>.off` с заменой или блоком project.
 
 ## Внешние зависимости
 
@@ -735,14 +761,13 @@ Vale проверяет только реестры текста, который
 | csharp-ls | `stack/dotnet` | `installation.csharp` в `.lsp-mcp.json` |
 | typescript-language-server, TypeScript | `stack/node` | `installation.npm` в `.lsp-mcp.json` |
 | lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`; Node.js моста - с PATH |
-| пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/kit/mcp-stand/requirements.txt`, digest образа в `.harness/kit/mcp-stand/Dockerfile` |
+| пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/kit/utils/mcp-stand/requirements.txt`, digest образа в `.harness/kit/utils/mcp-stand/Dockerfile` |
 
 ## Конвейер ah-issue-dev и площадка
 
-Композиции объявлены в [`.harness/kit/pipelines.json`](../../payload/.harness/pipelines.json): только ссылки
-на процессы, зависимости и переходы. Определения процессов, промпты и политики лежат в
-[`.harness/kit/methodology.json`](../../payload/.harness/methodology.json); исполнители и версии CLI - в
-`agents` манифеста проекта. Связи сверяет
+Композиции `pipelines`, определения процессов, исполнители `runners`, круг ревью и политики лежат в
+[`.harness/kit/methodology.json`](../../payload/.harness/methodology.json); версии CLI и инструменты агентов в
+CI - в `agents` манифеста проекта. Связи сверяет
 [`check-pipeline.py`](../../payload/.harness/scripts/check/check-pipeline.py), исполнение и подтверждения стадий -
 [`pipeline-run.py`](../../payload/.harness/scripts/pipeline/pipeline-run.py), инструкции агента -
 [`ah-issue-dev`](../../payload/.agents/skills/ah-issue-dev/SKILL.md).
@@ -752,7 +777,7 @@ Vale проверяет только реестры текста, который
 
 | Настройка GitHub | Значение |
 | --- | --- |
-| метки | `processes.review.label`, `processes.review.failedLabel`, `processes.review.managedLabel`, `processes.review.fallback.label` и `processes.merge.steps[merge].handoff.label` методологии; с модулем `alert-triage` - `alert-triage.label`; с `tracker/github-issues` - метки задачи `policies.issues.types` и `policies.issues.priorities` с их описаниями |
+| метки | `review.labels` (`request`, `failed`, `managed`, `local`) и `processes.merge.steps[merge].handoff.label` методологии; с модулем `alert-triage` - `alert-triage.label`; с `tracker/github-issues` - метки задачи `policies.issues.types` и `policies.issues.priorities` с описаниями `title_issue_type_<тип>` и `title_priority_<приоритет>` из `.harness/kit/messages.env` |
 | секрет `CLAUDE_CODE_OAUTH_TOKEN` | исполнитель `claude-code` ревью, агента задач и разбора алертов |
 | секрет `CURSOR_API_KEY` | исполнитель `cursor` |
 | секрет `CODEX_API_KEY` | исполнитель `codex` с `auth` = `api-key` |
@@ -784,7 +809,7 @@ Vale проверяет только реестры текста, который
 триггера конвейера `<адрес API>/projects/<id>/ref/<git.baseBranch>/trigger/pipeline?token=<токен>`. Вебхук и
 токен триггера с описанием `harness-events` заводит `forge-setup.py`, когда у `GITLAB_TOKEN` есть права
 Maintainer; без них он печатает шаги владельцу. Задача `harness-event` поднимает по метке
-`processes.review.label` конвейер круга, по обращению к агенту участника проекта - конвейер агента.
+`review.labels.request` конвейер круга, по обращению к агенту участника проекта - конвейер агента.
 
 Конвейеры событий и работ комплекта несут переменную `HARNESS_PIPELINE`. С модулем `review` или
 `issue-agent` свои задания и `workflow` проекта лежат в файлах `include` с правилом

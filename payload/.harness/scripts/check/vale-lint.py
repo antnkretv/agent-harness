@@ -16,6 +16,7 @@ import re  # noqa: E402
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
 
+from message_format import machine_keys  # noqa: E402
 from ci_common import (  # noqa: E402
     GLOSSARY,
     LIVE_DOC_PREFIXES,
@@ -26,9 +27,8 @@ from ci_common import (  # noqa: E402
     generated,
     listed,
     glossary_patterns,
-    get_list,
     machine_text,
-    modules,
+    rules_by_id,
     msg,
     payload,
     setting,
@@ -52,11 +52,11 @@ COORDINATE = re.compile(
 
 
 GLOSSARY_RULES = {
-    "Glossary": (True, setting("prose/vale", "glossaryLevel", "suggestion"), "~registry"),
+    "Glossary": (True, setting("prose/vale", "glossaryLevel"), "~registry"),
     "RegistryGlossary": (True, "warning", "registry"),
     "UserGlossary": (False, "warning", "registry"),
 }
-REGISTRY_FILES = ("messages.env", *setting("prose/vale", "localeDictionaries", []))
+REGISTRY_FILES = ("messages.env", *setting("prose/vale", "localeDictionaries"))
 REGISTRY_CLASSES = ("*LogMessages.cs", "*ErrorMessages.cs", "*UserMessages.cs", "*MetricMessages.cs")
 VALUES_FORMAT = ".messages.txt"
 
@@ -140,8 +140,8 @@ def find_vale() -> str | None:
 
 
 def gate_inputs() -> tuple[str, ...]:
-    record = modules().get("prose", {})
-    return tuple(item for item in (record.get("gate"), GLOSSARY, *record.get("inputs", [])) if item)
+    record = rules_by_id()["prose"]
+    return (record["gate"], GLOSSARY, *record.get("inputs", []))
 
 
 def touches_inputs(paths: list[str]) -> bool:
@@ -282,20 +282,20 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
     if not paths:
         return []
     lines, locations = [], {}
-    machine = get_list("policies.text.machineMessages", [], file="methodology.json")
     glossary_exceptions = {
         (entry["path"], entry["key"], entry["value"])
-        for entry in setting("prose/vale", "glossaryValueExceptions", [])
+        for entry in setting("prose/vale", "glossaryValueExceptions")
     }
     for path in paths:
         with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
             text = handle.read()
+        machine = machine_keys(text) if path.endswith(".env") else set()
         line, previous = 1, 0
         try:
             for key, value, offset in code_text.registry_entries(path, text):
                 line += text.count("\n", previous, offset)
                 previous = offset
-                if path.endswith(".env") and key in machine:
+                if key in machine:
                     continue
                 locations[len(lines) + 1] = (path, key, line, value)
                 lines.extend((re.sub(r"\s+", " ", value), ""))

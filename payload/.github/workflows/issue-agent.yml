@@ -100,7 +100,7 @@ jobs:
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/forge.py export-env "AGENT_PROVIDER=$provider"
 
       - name: agent-cli
-        run: bash .harness/kit/provisioning/scripts/ensure-agent-cli.sh "$AGENT_PROVIDER" --ci
+        run: bash .harness/kit/utils/provisioning/scripts/ensure-agent-cli.sh "$AGENT_PROVIDER" --ci
 
       - name: workdir
         run: >-

@@ -32,8 +32,8 @@ variables:
     - python3 .harness/ah.py install
     - |
       set -euo pipefail
-      scripts=.harness/kit/provisioning/scripts
-      solution=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .modules.backend.extensions.dotnet.solution || true)
+      scripts=.harness/kit/utils/provisioning/scripts
+      solution=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .modules.stack.extensions.dotnet.settings.solution || true)
       if [ -n "$solution" ]; then
         bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
       fi

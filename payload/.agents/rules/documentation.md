@@ -36,12 +36,12 @@ paths:
 | `.specify/templates/` | шаблоны артефактов Spec Kit |
 | `.harness/kit/README.md` | устройство скриптов и хуков платформы |
 | `.harness/kit/AGENTS.md`, `.harness/kit/CONTRIBUTING.md`, `.harness/kit/REVIEW.md` | правила комплекта harness: проект их не правит, обновление комплекта их перезаписывает; справка комплекта - `{{harness.docs}}/README.md` |
-| `.harness/project/manifest.json`, `.harness/kit/methodology.json`, `.harness/kit/pipelines.json` | исполняемые величины конвейера |
+| `.harness/project/manifest.json`, `.harness/kit/methodology.json` | исполняемые величины конвейера |
 | `.harness/kit/templates/` (форма описания PR - `changeTemplate` поставщика кода, форма задачи - `issueTemplate` трекера) | шаблоны публикуемых текстов, формы тела PR и задачи и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
-| `.harness/kit/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
+| `.harness/kit/utils/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
 | [`.agents/skills/README.md`](../skills/README.md) | индекс skills и подключение поставки |
 | `.agents/skills/<имя>/SKILL.md`, его `references/` и соседние файлы скилла | шаги агента в своей задаче: команда и ссылка на документ механизма, без объяснения механизма |
-| `.claude/`, `.cursor/`, `.codex/`, `.harness/kit/prompts/`, `.harness/kit/review/`, `.harness/kit/hooks/` | агентские активы: настройки агентов, промпты и правила ревью исполнителей, хуки |
+| `.claude/`, `.cursor/`, `.codex/`, `.harness/kit/prompts/`, `.harness/kit/hooks/` | агентские активы: настройки агентов, промпты и правила ревью исполнителей, хуки |
 | `docs/platform/architecture/<стек>-rules.md` | правила кода, архитектуры и сборки стека, которые задает проект |
 | `AnalyzerReleases.*.md` проекта анализаторов | машинный реестр правил анализаторов |
 | `docs/platform/delivery/`, `docs/platform/operations/` | выкладка и эксплуатация проекта |
@@ -74,7 +74,7 @@ paths:
   (дата в конце имени либо путь из `docs.historicalPrefixes`) и машинный текст (`docs.machineTextPrefixes`).
   Исключение: `README.md` с собственным содержанием тип объявляет.
 - **Область проверки:** область, где строка обязательна, задает ключ `docs.typedPrefixes` манифеста
-  `project/manifest.json`, по умолчанию `docs/`. Строку и значение проверяет гейт `docs-structure` (область `docs`), если проект включил проверку `types` в `docs.checks`.
+  `project/manifest.json`, по умолчанию `docs/`. Строку и значение проверяет гейт `docs-structure` (область `docs`), если проект включил проверку `types` в настройке `check-text/docs.checks`.
 
 ## Живой документ и снимок
 
@@ -193,7 +193,7 @@ docs/features/
 
 Ссылки, якоря, секреты, диаграммы и инструкции агентов гейт проверяет всегда. Индекс, имена файлов,
 шапку ADR, тип Diataxis, словарь статусов и размер документа он проверяет, только когда проект
-включил их в `docs.checks` манифеста (параметры: `{{harness.docs}}/harness-parameters.md`).
+включил их в настройке `check-text/docs.checks` манифеста (параметры: `{{harness.docs}}/harness-parameters.md`).
 
 Якорь ссылки `файл.md#раздел` сверяется со слагом заголовка цели по правилу поставщика кода проекта:
 у GitLab подряд идущие дефисы схлопываются в один, у GitHub - сохраняются.
@@ -202,5 +202,5 @@ docs/features/
 прохода `--anchors` и пути вне охвата - [ссылки и якоря документов]({{harness.docs}}/gates.md#ссылки-и-якоря-документов).
 
 После структурной правки дополнительно запусти tests документации затронутой области. Review проверяет
-смысл по `.harness/kit/review/requirements.md`, но не повторяет
+смысл по `.harness/kit/prompts/review/criteria/requirements.md`, но не повторяет
 механические ошибки этих гейтов.

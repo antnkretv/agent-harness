@@ -8,13 +8,15 @@ from dataclasses import dataclass, field
 
 from ci_common import kit_owned, msg, record_files
 from generated_sources import authored, installed
-from manifest import get, get_record
-
-PIPELINE = "methodology.json"
+from manifest import methodology, policy
 
 
 def body_chars() -> int:
-    return int(get("processes.review.bodyChars", 0, file=PIPELINE))
+    return methodology("review.limits.bodyChars")
+
+
+def prose_suffixes() -> tuple[str, ...]:
+    return tuple(methodology("review.prose.suffixes"))
 
 DIFF = "pr.diff"
 REMOVED = "removed.md"
@@ -45,8 +47,6 @@ MARKUP = re.compile(r"[`*]")
 
 MESSAGE_PREFIX = "MSG_"
 
-PROSE = (".md", ".mdx")
-
 SHORT = 4
 LONG = 80
 SHOWN = 120
@@ -75,8 +75,8 @@ class Change:
 
 
 def limits() -> tuple[int, int, int]:
-    found = get_record("processes.review.maps", {}, file=PIPELINE)
-    return int(found.get("entries", 0)), int(found.get("places", 0)), int(found.get("frequent", 0))
+    found = methodology("review.limits.maps")
+    return found["entries"], found["places"], found["frequent"]
 
 
 def git(cwd: str, *args: str, env: dict | None = None, check: bool = True) -> subprocess.CompletedProcess:
@@ -99,7 +99,7 @@ def token(text: str, prose: bool = False) -> str:
 
 def anchors(path: str, line: str) -> list[str]:
     suffix = os.path.splitext(path)[1].lower()
-    if suffix in PROSE:
+    if suffix in prose_suffixes():
         heading = HEADING.match(line)
         row = ROW.match(line)
         if heading:
@@ -192,7 +192,7 @@ def places(rows: list[tuple[str, int, str]], shown: int) -> list[str]:
 
 
 def prose(path: str) -> bool:
-    return os.path.splitext(path)[1].lower() in PROSE
+    return os.path.splitext(path)[1].lower() in prose_suffixes()
 
 
 def removed_map(change: Change, hits: dict[str, Hits], entries: int, shown: int, frequent: int) -> str:
@@ -308,7 +308,7 @@ def expected(data: str) -> list[str]:
             paths += PLACE.findall(handle.read())
     except FileNotFoundError:
         pass
-    owned, exclude = kit_owned(), get_record("policies.size", {}, file="methodology.json").get("exclude", [])
+    owned, exclude = kit_owned(), policy("size.exclude")
     return sorted({path for path in paths if authored(path, owned, exclude)})
 
 

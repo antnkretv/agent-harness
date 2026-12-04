@@ -6,7 +6,7 @@ runs:
     - id: solution
       shell: bash
       run: |
-        solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json .modules.backend.extensions.dotnet.solution)
+        solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json .modules.stack.extensions.dotnet.settings.solution)
         echo "dir=$(dirname "$solution")" >> "$GITHUB_OUTPUT"
         "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/dotnet_sdk.py "$solution" >> "$GITHUB_OUTPUT"
 
@@ -16,7 +16,7 @@ runs:
 
     - shell: bash
       run: |
-        . .harness/kit/provisioning/lib/dotnet.sh
+        . .harness/kit/utils/provisioning/lib/dotnet.sh
         dir="$(dotnet_vstest_artifacts_base)"
         [ -z "$dir" ] || echo "VSTEST_ARTIFACTS_BASE_DIRECTORY=$dir" >> "$GITHUB_ENV"
 

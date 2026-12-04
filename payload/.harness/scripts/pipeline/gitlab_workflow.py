@@ -4,7 +4,6 @@ import os
 import re
 
 ENTRY = ".gitlab-ci.yml"
-KIT_FILE = ".gitlab/ci/harness.yml"
 BLOCK = re.compile(r"# harness:begin core\n.*?# harness:end core\n?", re.S)
 LOCAL = re.compile(r"^\s*-?\s*local:\s*['\"]?([^'\"\s#]+)", re.M)
 ITEM = re.compile(r"^(\s*)-\s")
@@ -109,9 +108,9 @@ def kit_files(root: str) -> list[str]:
     return [path.lstrip("/") for path in LOCAL.findall(block.group(0))] if block else []
 
 
-def missing_stages(root: str) -> tuple[str, list[str]] | None:
+def missing_stages(root: str, kit_file: str) -> tuple[str, list[str]] | None:
     needed = {stage for path in kit_files(root) for stage in STAGE.findall(read(root, path) or "")}
-    for path in [ENTRY, *reversed([path.lstrip("/") for path in project_files(root)])]:
+    for path in [ENTRY, *reversed([path.lstrip("/") for path in project_files(root, kit_file)])]:
         text = read(root, path) or ""
         listed = stages(BLOCK.sub("", text) if path == ENTRY else text)
         if listed is not None:
@@ -120,15 +119,15 @@ def missing_stages(root: str) -> tuple[str, list[str]] | None:
     return None
 
 
-def project_files(root: str) -> list[str]:
+def project_files(root: str, kit_file: str) -> list[str]:
     text = read(root, ENTRY) or ""
-    return [path for path in LOCAL.findall(BLOCK.sub("", text)) if path.lstrip("/") != KIT_FILE]
+    return [path for path in LOCAL.findall(BLOCK.sub("", text)) if path.lstrip("/") != kit_file]
 
 
-def missing(root: str) -> list[tuple[str, list[str]]]:
-    kit = [item for item in rules(read(root, KIT_FILE) or "") if plain(item) != ALWAYS]
+def missing(root: str, kit_file: str) -> list[tuple[str, list[str]]]:
+    kit = [item for item in rules(read(root, kit_file) or "") if plain(item) != ALWAYS]
     found = []
-    for path in project_files(root):
+    for path in project_files(root, kit_file):
         own = rules(read(root, path.lstrip("/")) or "")
         if not section(read(root, path.lstrip("/")) or "", "workflow"):
             continue

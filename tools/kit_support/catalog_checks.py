@@ -4,12 +4,11 @@ import functools
 import json
 import re
 
-from installer.catalog import FILE_FIELDS, SETTING_SHAPES, enabled, setting_problems
+from installer.catalog import FILE_FIELDS, enabled, manifest_defaults, setting_schema, shape_problems
 from installer.resources import SOURCES
 
 from .context import KIT, msg
 
-CHOICE_SHAPES = ("choice", "choices")
 NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS, REASON_WORDS, REPLACEMENT_WORDS = 5, 8, 12, 14, 30
 STANDARD_ROWS = {
     "`modules.<м>.title`": NAME_WORDS, "`modules.<м>.question`": QUESTION_WORDS, "`off.reason`": REASON_WORDS,
@@ -39,7 +38,7 @@ def setting_holders(modules: dict):
     """Носители настроек каталога: модуль и каждое его расширение - путь и схемы настроек."""
     for name, spec in modules["modules"].items():
         settings = spec.get("settings", {})
-        yield name, {**settings, **modules.get("agents", {})} if name == "agents" else settings
+        yield name, settings
         for extension, meta in spec.get("extensions", {}).items():
             yield f"{name}/{extension}", meta.get("settings", {})
 
@@ -69,6 +68,9 @@ def catalog_problems(modules: dict) -> list[str]:
             problems += text_breaks(f"{name}/{extension}.title", meta.get("title"), NAME_WORDS, NAME_MARKS)
             if "origin" in meta and (not isinstance(meta["origin"], str) or not re.fullmatch(r"[a-z0-9.-]+", meta["origin"])):
                 problems.append(msg("kit_catalog_origin_host", f"{name}/{extension}"))
+            if name == "agents" or "provider" in meta:
+                problems += [f"modules.json: {line}" for line in shape_problems(meta.get("provider"), provider_schema(),
+                                                                                 f"{name}/{extension}.provider")]
         if spec.get("required") and "off" in spec:
             problems.append(msg("kit_catalog_required_off", name))
         if not spec.get("required"):
@@ -85,10 +87,10 @@ def catalog_problems(modules: dict) -> list[str]:
             place = f"{where}.{key}"
             problems += unknown_fields(place, setting, schema_fields("setting"))
             problems += text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
-            if setting.get("shape") not in SETTING_SHAPES or setting.get("kind") not in ("decision", "fact"):
+            if setting.get("shape") not in manifest_defaults().SETTING_SHAPES or setting.get("kind") not in ("decision", "fact"):
                 problems.append(msg("kit_catalog_setting", place))
             values = setting.get("values")
-            if (setting.get("shape") in CHOICE_SHAPES) != isinstance(values, list) or values == [] \
+            if (setting.get("shape") in manifest_defaults().CHOICE_SHAPES) != isinstance(values, list) or values == [] \
                     or isinstance(values, list) and not all(isinstance(value, str) for value in values):
                 problems.append(msg("kit_catalog_values", place))
             if not set(setting.get("sources", ["literal"])) <= set(SOURCES):
@@ -100,9 +102,7 @@ def catalog_problems(modules: dict) -> list[str]:
                 problems += question_breaks(f"{place}.question", setting["question"])
             if not set(setting.get("labels", {})) <= set(values or []):
                 problems.append(msg("kit_catalog_values", place))
-            if setting.get("static") and (setting.get("kind") != "decision" or "default" not in setting):
-                problems.append(msg("kit_catalog_static", place))
-            if "default" in setting and setting_problems(where, where.partition("/")[0], {key: setting}, {key: setting["default"]}):
+            if "default" in setting and shape_problems(setting["default"], setting_schema(setting)):
                 problems.append(msg("kit_catalog_default", place))
             order = modules["order"]
             for required in setting.get("requires", []):
@@ -161,6 +161,12 @@ def standard_problems() -> list[str]:
 
 
 @functools.cache
+def provider_schema() -> dict:
+    """Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next."""
+    return json.loads((KIT / "tools" / "kit_support" / "schemas" / "provider.json").read_text(encoding="utf-8"))
+
+
+@functools.cache
 def schema_fields(kind: str) -> frozenset[str]:
     document, caption = SCHEMA_TABLES[kind]
     lines = (KIT / document).read_text(encoding="utf-8").splitlines()
@@ -188,6 +194,7 @@ def schema_problems() -> list[str]:
 def every_module(modules: dict) -> dict:
     """Проект со всеми модулями и расширениями каталога."""
     return {"modules": {name: {"extensions": {extension: {} for extension in spec.get("extensions", {})}}
-                        for name, spec in modules["modules"].items()}}
+                        for name, spec in modules["modules"].items()},
+            "apps": [{"stack": stack} for stack in modules["modules"]["stack"]["extensions"]]}
 
 

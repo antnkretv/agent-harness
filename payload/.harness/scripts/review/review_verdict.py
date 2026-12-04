@@ -17,11 +17,9 @@ import re
 import sys
 import time
 from dataclasses import dataclass, replace
-from ci_common import annotation, forge, get, get_records, msg
+from ci_common import annotation, forge, methodology, msg
 
-PIPELINE = "methodology.json"
-
-STATE = {state: (result, get(f"processes.review.verdicts.{state}", state, file=PIPELINE))
+STATE = {state: (result, methodology(f"tokens.verdicts.{state}"))
          for state, result in (("approve", "success"), ("changes", "failure"))}
 
 MAX_BODY = 60000
@@ -46,18 +44,14 @@ def say(message: str, stream=None) -> None:
 
 
 def entry(name: str) -> dict:
-    found = next((item for item in get_records("processes.review.steps", [], file=PIPELINE)
-                  if item.get("id") == name), None)
+    found = next((item for item in methodology("review.passes") if item["id"] == name), None)
     if found is None:
         raise RuntimeError(msg("pipeline_no_pass", name))
     return found
 
 
 def context(name: str) -> str:
-    prefix = get("processes.review.statusPrefix", "", file=PIPELINE)
-    if not prefix:
-        raise RuntimeError(msg("verdict_no_prefix"))
-    return f"{prefix}/{name}"
+    return f"{methodology('tokens.statusPrefix')}/{name}"
 
 
 def transient(error: forge.ForgeError) -> bool:
@@ -176,7 +170,7 @@ def landed(target: Target, name: str) -> tuple[bool, forge.Review | None]:
 
 def decide(target: Target, name: str, decision: str) -> bool:
     result, said = STATE[decision]
-    return status(target, name, result, f"{entry(name).get('marker', '')}: {said}")
+    return status(target, name, result, f"{planner.marker(entry(name))}: {said}")
 
 
 def restate(target: Target, name: str, state: str, headline: str) -> bool:
@@ -236,7 +230,7 @@ def refuse(target: Target, name: str, why: str) -> bool:
 
 def pending(target: Target, name: str) -> bool:
     say(msg("verdict_pending_note", name))
-    return status(target, name, "pending", msg("verdict_pending_status", entry(name).get("marker", "")))
+    return status(target, name, "pending", msg("verdict_pending_status", planner.marker(entry(name))))
 
 
 def skip(target: Target, name: str, why: str, outcome: str, changed: list[str] | None) -> bool:
@@ -247,7 +241,7 @@ def skip(target: Target, name: str, why: str, outcome: str, changed: list[str] |
         read, found = listed(target)
         reviewer = forge.login()
         heads = [(item, planner.headline(item.body)) for item in found if item.author == reviewer]
-        valid = read and any(planner.mine(planner.Mark(item.state, head, item.sha), entry(name).get("marker", ""))
+        valid = read and any(planner.mine(planner.Mark(item.state, head, item.sha), planner.marker(entry(name)))
                              and planner.settled(item.state, head) and not planner.local(head) for item, head in heads)
         return decide(target, name, "approve") if valid else refuse(target, name, msg('runtime_current_approval_missing'))
     if outcome == "not-applicable" and changed is not None and planner.prose_only(entry(name), changed):
@@ -259,7 +253,7 @@ def publish(target: Target, name: str, log: str) -> bool:
     if not trusted_publisher(target):
         say(msg('runtime_refusing_review_publication_outside_the_protected_ci_publisher_jo'), sys.stderr)
         return False
-    marker = entry(name).get("marker", "")
+    marker = planner.marker(entry(name))
     if not current(target):
         return refuse(target, name, msg('runtime_stale_or_missing_review_snapshot'))
     read, found = landed(target, name)

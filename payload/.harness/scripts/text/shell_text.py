@@ -2,9 +2,10 @@ from __future__ import annotations
 import re
 from ci_common import msg
 from code_text import js_text
+from message_format import MACHINE_MARK
 from text_primitives import CYRILLIC, KEY, Violation, is_shell, line_of, words
 
-MSG_LINE = re.compile(rf"^(?:ARG[ \t]+)?MSG_({KEY})='([^']*)'", re.MULTILINE)
+MSG_LINE = re.compile(rf"^(?:ARG[ \t]+)?MSG_({KEY})='([^']*)'(?:[ \t]+{MACHINE_MARK})?", re.MULTILINE)
 
 LIB_HELPERS = {"say", "die", "error", "log", "info", "debug", "warn", "changed", "unchanged", "reject_arg",
                "section", "row", "annotate", "usage_die", "check_fail", "check_verdict"}

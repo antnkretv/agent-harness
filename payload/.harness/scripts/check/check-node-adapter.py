@@ -89,7 +89,7 @@ def check_app(app: dict, files: list[str]) -> list[str]:
     if not sources:
         return [msg("node_adapter_no_sources", app["id"])]
     modules = rule_modules(prefix + config)
-    declared = setting(f"{app.get('side', 'frontend')}/node", "rules", [])
+    declared = setting("stack/node", "rules")
     found, error = adapter_config(folder, config, [path[len(prefix):] for path in sources], modules)
     if found is None:
         raise Unread(msg("node_adapter_print_failed", app["id"], config, error))

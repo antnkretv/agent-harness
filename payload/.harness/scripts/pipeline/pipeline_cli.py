@@ -11,10 +11,20 @@ import sys
 import tempfile
 import shutil
 
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, forge, tracker, msg
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, forge, tracker, msg, workflow
 from pipeline_execution import Pipeline
-from pipeline_state import Blocked, Pending, locked, stages
+import pipeline_engine as engine
+from pipeline_state import Blocked, Pending, locked
 from task_workspace import Workspace
+
+
+def planned(pipeline: str) -> list[dict]:
+    stages = engine.stages(pipeline)
+    for stage in stages:
+        stage["definition"] = {**stage["definition"], "steps": [
+            {**step, "workflowPath": workflow(step["workflow"])} if step.get("workflow") else step
+            for step in stage["definition"]["steps"]]}
+    return stages
 
 
 def main() -> int:
@@ -48,7 +58,7 @@ def main() -> int:
             process_validation.check_contract(problems)
             if problems:
                 raise Blocked("\n".join(problems))
-            print(json.dumps({"pipeline": args.pipeline, "steps": stages(args.pipeline)}, ensure_ascii=False,
+            print(json.dumps({"pipeline": args.pipeline, "steps": planned(args.pipeline)}, ensure_ascii=False,
                              indent=2))
             return 0
         if args.workdir:
@@ -62,7 +72,7 @@ def main() -> int:
             review_round.checkout(worktree, {"change": change.number, "head": change.head_sha,
                 "base": change.base, "base_sha": change.base_sha, "fetch": change.fetch_ref})
         data = None
-        if args.command == "run" and args.pipeline == "change":
+        if args.command == "run" and engine.entry_of(args.pipeline).get("workspace") == "task":
             workspace = Workspace(worktree)
             data = workspace.prepare(issue=args.issue, key=args.task_key, kind=args.task_type, base=args.base, change=args.change,
                                      resume_merged=True)

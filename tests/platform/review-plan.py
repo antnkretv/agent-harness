@@ -27,13 +27,12 @@ for _stream in (sys.stdout, sys.stderr):
 _root = Path(__file__).resolve().parents[2]
 if not (_root / ".harness").is_dir():
     _root = _root.parent
-for _path in (".harness/project/manifest.json", ".harness/kit/methodology.json", ".harness/kit/pipelines.json",
-              ".harness/kit/lib/manifest.py"):
+for _path in (".harness/project/manifest.json", ".harness/kit/methodology.json", ".harness/kit/lib/manifest.py"):
     if not (_root / _path).is_file():
         raise SystemExit(f"Installed harness file is missing: {_root / _path}")
 ROOT = str(_root)
 runpy.run_path(os.path.join(ROOT, ".harness", "kit", "scripts", "script_paths.py"))
-from ci_common import get
+from ci_common import methodology
 import review_policy as plan
 import review_verdict as verdict
 import review_local as local
@@ -128,7 +127,7 @@ report("проход сверх бюджета на этой голове не �
 
 decided, _ = run([(OK, HEAD)], ["src/App/Foo.cs"])
 report("апрув текущей головы закрывает проход", "false", decided.get("run_architecture"))
-marker = next(entry["marker"] for entry in plan.passes() if entry["id"] == "architecture")
+marker = next(plan.marker(entry) for entry in plan.passes() if entry["id"] == "architecture")
 current = plan.Mark(OK, marker, HEAD, base="base-a", policy="policy-a", task="task-a")
 report("другие база, политика и постановка наследуют апрув", OK,
        plan.counts([current], marker, HEAD, "base-b", "policy-b", "task-b")[1])
@@ -149,7 +148,7 @@ report("правки сверх бюджета не выдают апрув", "f
 
 # Локальный круг прошлых вердиктов не знает и поднимает все проходы, поэтому его
 # апрув выдан не глядя на удержание: закрыть им проход значит потерять находку.
-MARK = get("processes.review.fallback.mark", "", file=plan.PIPELINE)
+MARK = methodology("tokens.localRound")
 
 
 def local_head(state: str) -> str:
@@ -208,7 +207,7 @@ def committed(repo: str, files: dict[str, str], message: str) -> str:
 
 
 def approved_rows(sha: str) -> list[tuple[str, str, str]]:
-    return [(OK, f"{entry['marker']}: {sha}", sha) for entry in plan.passes()]
+    return [(OK, f"{plan.marker(entry)}: {sha}", sha) for entry in plan.passes()]
 
 
 def git_in(repo: str, *args: str) -> str:
@@ -257,11 +256,11 @@ with tempfile.TemporaryDirectory() as repo:
     approved = committed(repo, {"src/App/Foo.cs": "a\n", "src/App/Bar.cs": "b\n"}, "base")
     head = committed(repo, {"src/App/Bar.cs": "b;\n"}, "fix")
     first = plan.passes()[0]
-    rows = approved_rows(approved) + [(OK, f"{first['marker']}: {head}", head)]
+    rows = approved_rows(approved) + [(OK, f"{plan.marker(first)}: {head}", head)]
     routes = planned(repo, rows, ["src/App/Bar.cs"], head, named_log)
     report("апрув новой головы одним проходом апрувы других не продлевает", everyone - {first["id"]}, running(routes))
-    rows = [(OK, f"{first['marker']}: {approved}", approved)] + [
-        (OK, f"{entry['marker']}: {head}", head) for entry in plan.passes()[1:]]
+    rows = [(OK, f"{plan.marker(first)}: {approved}", approved)] + [
+        (OK, f"{plan.marker(entry)}: {head}", head) for entry in plan.passes()[1:]]
     routes = planned(repo, rows, ["src/App/Bar.cs"], head, named_log)
     report("апрув, выданный до апрува всех проходов, покрывает голову общего апрува", set(), running(routes))
 

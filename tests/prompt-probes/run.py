@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import concurrent.futures as cf
 import importlib
 import json
@@ -54,7 +53,7 @@ CHANGE_TOOLS = "Read,Grep,Glob,Edit,Write,Bash"
 DENY = "WebFetch,WebSearch,Task,Bash(git push:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(gh:*)"
 TEXT_TEMPLATES = os.path.join(".harness", "kit", "scripts", "text", "text_templates.py")
 CHANGE_METRICS = ("checklist_max", "checklist_median", "code_per_100_words", "own_links", "pass")
-ANSWERS = ("shape=backend", "modules.backend=none", "modules.agents=claude-code", "modules.ci-agent=claude-code", "modules.review=on",
+ANSWERS = ("modules.agents=claude-code", "modules.ci-agent=claude-code", "modules.review=on",
            "modules.prose=vale")
 IDENTITY = {"GIT_AUTHOR_NAME": "probe", "GIT_AUTHOR_EMAIL": "probe@example.invalid",
             "GIT_COMMITTER_NAME": "probe", "GIT_COMMITTER_EMAIL": "probe@example.invalid"}
@@ -314,14 +313,14 @@ def probe_review(cfg: dict, side: str, work: str, trace: list) -> tuple[dict, di
     base = os.path.join(tree, harness.trust.BASE_CONFIG)
     git("worktree", "add", "--detach", base, base_sha, cwd=tree)
     try:
-        values = local.fallback_reader(local.base_reader(base), base)
+        values = local.local_config(local.base_reader(base), base)
         data = os.path.join(tree, local.INPUT_DIR)
         fields = local.emit_pass(base, "code", INPUTS["review_change"], "claude-code", data)
         harness.maps.write_inputs(tree, data, base_sha, head_sha)
-        prompt = local.pass_prompt(fields["prompt"], base, local.setting(values, "prompt", ""), base_sha,
+        prompt = local.pass_prompt(fields["prompt"], base, values["prompt"], base_sha,
                                    INPUTS["review_reason"], "", "", data)
-        reply = claude(cfg, tree, prompt, trace, sources="user", tools=local.setting(values, "allowedTools", ""),
-                       deny=local.denies(values), effort=fields["effort"], timeout=3600)
+        reply = claude(cfg, tree, prompt, trace, sources="user", tools=",".join(values["tools"]["allow"]),
+                       deny=",".join(values["tools"]["deny"]), effort=fields["effort"], timeout=3600)
         return grade_review(harness, reply["text"]), meta(reply, artifact=reply["text"])
     finally:
         git("worktree", "remove", "--force", base, cwd=tree, check=False)
@@ -457,10 +456,11 @@ def positive(cast, wanted: str):
 
 def review_model(tree: str) -> str:
     """Модель проб - модель комплекта для Claude Code в пробном проекте: та, что ведет ревью у поставки."""
-    source = read(os.path.join(tree, ".harness", "kit", "scripts", "agent", "agent_provider.py"))
-    kinds = next((node.value for node in ast.parse(source).body if isinstance(node, ast.Assign)
-                  and any(isinstance(target, ast.Name) and target.id == "KINDS" for target in node.targets)), None)
-    model = ast.literal_eval(kinds).get("claude-code", {}).get("model") if kinds is not None else None
+    try:
+        catalog = json.loads(read(os.path.join(tree, ".harness", "kit", "state", "modules.json")))
+        model = catalog["modules"]["agents"]["extensions"]["claude-code"]["provider"]["model"]
+    except (OSError, ValueError, KeyError, TypeError):
+        model = None
     if not model:
         raise ProbeError("harness", msg("probe_no_model"))
     return model

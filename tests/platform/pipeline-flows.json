@@ -1,0 +1,3411 @@
+{
+ "plan": {
+  "change": [
+   {
+    "stage": "develop",
+    "step": "claim",
+    "executor": "agent",
+    "needs": [],
+    "done": [
+     "task-branch"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": true,
+    "prompts": {
+     "claim": {
+      "prompt": ".harness/kit/prompts/steps/develop/claim/claim.md"
+     }
+    }
+   },
+   {
+    "stage": "develop",
+    "step": "clarify",
+    "executor": "agent",
+    "needs": [
+     "task-branch"
+    ],
+    "done": [
+     "clarified"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": true,
+    "guard": true,
+    "prompts": {
+     "ask": {
+      "prompt": ".harness/kit/prompts/steps/develop/clarify/ask.md"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/steps/develop/clarify/wait.md",
+      "id": "clarify-wait"
+     },
+     "answered": {
+      "prompt": ".harness/kit/prompts/steps/develop/clarify/answered.md",
+      "id": "clarify-answered"
+     }
+    }
+   },
+   {
+    "stage": "develop",
+    "step": "sync-base",
+    "executor": "agent",
+    "needs": [
+     "clarified"
+    ],
+    "done": [
+     "base-merged"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/develop/sync-base/merge.md"
+     }
+    }
+   },
+   {
+    "stage": "develop",
+    "step": "implement",
+    "executor": "agent",
+    "needs": [
+     "base-merged"
+    ],
+    "done": [
+     "committed"
+    ],
+    "gates": [
+     "commit-format"
+    ],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "commit": {
+      "prompt": ".harness/kit/prompts/session/commit.md"
+     },
+     "implement": {
+      "prompt": ".harness/kit/prompts/steps/develop/implement/implement.md"
+     }
+    }
+   },
+   {
+    "stage": "verification",
+    "step": "test-audit",
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
+   },
+   {
+    "stage": "verification",
+    "step": "finding-audit",
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
+   },
+   {
+    "stage": "verification",
+    "step": "pre-draft-audit",
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
+   },
+   {
+    "stage": "simplification",
+    "step": "simplify",
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "round",
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
+   },
+   {
+    "stage": "simplification",
+    "step": "checkpoint",
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [
+     "clean"
+    ],
+    "gates": [
+     "commit-format"
+    ],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "commit": {
+      "prompt": ".harness/kit/prompts/session/commit.md"
+     }
+    }
+   },
+   {
+    "stage": "verification.2",
+    "step": "test-audit",
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
+   },
+   {
+    "stage": "verification.2",
+    "step": "finding-audit",
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
+   },
+   {
+    "stage": "verification.2",
+    "step": "pre-draft-audit",
+    "executor": "agent",
+    "needs": [
+     "committed"
+    ],
+    "done": [],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
+   },
+   {
+    "stage": "draft-pr",
+    "step": "draft-pr",
+    "executor": "agent",
+    "needs": [
+     "clean"
+    ],
+    "done": [
+     "pushed",
+     "draft-open"
+    ],
+    "gates": [
+     "project-gate",
+     "pr-issue-link"
+    ],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "push": {
+      "prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/push.md"
+     },
+     "draft": {
+      "prompts": [
+       ".harness/kit/prompts/steps/draft-pr/draft-pr/draft.md",
+       ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
+      ]
+     },
+     "stats": {
+      "prompts": [
+       ".harness/kit/prompts/steps/draft-pr/draft-pr/stats.md",
+       ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"
+      ]
+     }
+    }
+   },
+   {
+    "stage": "review",
+    "step": "review",
+    "executor": "script",
+    "needs": [
+     "draft-open"
+    ],
+    "done": [
+     "reviewed"
+    ],
+    "gates": [],
+    "workflow": "review",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {
+     "changes": {
+      "target": "develop",
+      "limit": 5
+     }
+    },
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "request": {
+      "prompt": ".harness/kit/prompts/steps/review/review/request.md",
+      "run": "review",
+      "action": "review-round"
+     },
+     "retry": {
+      "prompt": ".harness/kit/prompts/steps/review/review/retry.md",
+      "run": "review",
+      "action": "review-round"
+     },
+     "carry": {
+      "prompt": ".harness/kit/prompts/steps/review/review/carry.md",
+      "run": "review",
+      "action": "review-round"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/steps/review/review/wait.md",
+      "id": "review-wait"
+     },
+     "local": {
+      "prompt": ".harness/kit/prompts/steps/review/review/local.md",
+      "id": "local-review"
+     },
+     "fix": {
+      "prompt": ".harness/kit/prompts/steps/review/review/fix.md",
+      "id": "fix"
+     }
+    }
+   },
+   {
+    "stage": "final-gates",
+    "step": "gates",
+    "executor": "script",
+    "needs": [
+     "reviewed"
+    ],
+    "done": [
+     "ci-green"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [
+     "python3",
+     ".harness/kit/scripts/check/check-all.py",
+     "--change"
+    ],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "fix": {
+      "prompt": ".harness/kit/prompts/steps/final-gates/gates/fix.md"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/steps/final-gates/gates/wait.md",
+      "id": "gates-wait"
+     },
+     "missing": {
+      "prompt": ".harness/kit/prompts/steps/final-gates/gates/missing.md",
+      "id": "gates-missing"
+     }
+    }
+   },
+   {
+    "stage": "merge",
+    "step": "ready",
+    "executor": "agent",
+    "needs": [
+     "ci-green"
+    ],
+    "done": [
+     "ready"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [
+     "approvals",
+     "threads",
+     "checks",
+     "accepted-advice"
+    ],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "ready": {
+      "prompt": ".harness/kit/prompts/steps/merge/ready/ready.md"
+     },
+     "unreviewed": {
+      "prompt": ".harness/kit/prompts/steps/merge/ready/unreviewed.md",
+      "id": "ready-local",
+      "run": "ready",
+      "action": "mark-ready"
+     },
+     "local": {
+      "prompt": ".harness/kit/prompts/steps/merge/ready/local.md",
+      "id": "ready-local",
+      "run": "ready",
+      "action": "mark-ready"
+     }
+    }
+   },
+   {
+    "stage": "merge",
+    "step": "before-merge",
+    "executor": "human",
+    "needs": [
+     "ready"
+    ],
+    "done": [
+     "merge-authorized"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
+   },
+   {
+    "stage": "merge",
+    "step": "merge",
+    "executor": "human",
+    "needs": [
+     "merge-authorized"
+    ],
+    "done": [
+     "merged"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "squash",
+    "handoff": {
+     "label": "merge-by-agent",
+     "actor": "agent"
+    },
+    "merges": {
+     "into": [
+      "base",
+      "production"
+     ]
+    },
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/merge/merge/merge.md"
+     }
+    }
+   },
+   {
+    "stage": "merge",
+    "step": "after-merge",
+    "executor": "agent",
+    "needs": [
+     "merged"
+    ],
+    "done": [
+     "issue-closed",
+     "workspace-retired"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "cleanup": {
+      "prompt": ".harness/kit/prompts/steps/merge/after-merge/cleanup.md"
+     }
+    }
+   }
+  ],
+  "release": [
+   {
+    "stage": "release-cut",
+    "step": "cut",
+    "executor": "script",
+    "needs": [],
+    "done": [
+     "release-pr"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "cut": {
+      "prompt": ".harness/kit/prompts/steps/release-cut/cut/cut.md",
+      "id": "release-cut",
+      "ack": "release-cut"
+     }
+    }
+   },
+   {
+    "stage": "release-merge",
+    "step": "ready",
+    "executor": "agent",
+    "needs": [
+     "release-pr"
+    ],
+    "done": [
+     "release-ready"
+    ],
+    "gates": [],
+    "workflow": "check",
+    "command": [],
+    "readiness": [
+     "checks"
+    ],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "fix": {
+      "prompt": ".harness/kit/prompts/steps/release-merge/ready/fix.md",
+      "id": "release-fix",
+      "action": "detour",
+      "detour": {
+       "pipeline": "release-fix",
+       "into": "base",
+       "abandon": true,
+       "resume": "restart",
+       "command": [
+        "python3",
+        ".harness/kit/scripts/check/check-all.py",
+        "--tree"
+       ]
+      }
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     },
+     "ready": {
+      "prompt": ".harness/kit/prompts/steps/release-merge/ready/ready.md",
+      "id": "release-ready",
+      "run": "ready",
+      "action": "release-ready"
+     }
+    }
+   },
+   {
+    "stage": "release-merge",
+    "step": "merge",
+    "executor": "human",
+    "needs": [
+     "release-ready"
+    ],
+    "done": [
+     "merged"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "merge",
+    "handoff": {},
+    "merges": {
+     "into": [
+      "production"
+     ],
+     "from": [
+      "base",
+      "cut"
+     ]
+    },
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
+      "id": "release-merge"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   },
+   {
+    "stage": "release-deliver",
+    "step": "deliver",
+    "executor": "script",
+    "needs": [
+     "merged"
+    ],
+    "done": [
+     "release-delivered"
+    ],
+    "gates": [],
+    "workflow": "release",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     },
+     "accept": {
+      "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/accept.md",
+      "id": "release-accept",
+      "ack": "release-accept"
+     },
+     "hotfix": {
+      "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/hotfix.md",
+      "id": "release-hotfix",
+      "ack": "release-accept",
+      "action": "detour",
+      "detour": {
+       "pipeline": "release-hotfix",
+       "into": "production",
+       "resume": "none",
+       "command": [
+        "python3",
+        ".harness/kit/scripts/check/check-all.py",
+        "--tree"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "stage": "release-back-merge",
+    "step": "back-merge",
+    "executor": "script",
+    "needs": [
+     "release-delivered"
+    ],
+    "done": [],
+    "gates": [],
+    "workflow": "release",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {}
+   },
+   {
+    "stage": "release-back-merge",
+    "step": "merge",
+    "executor": "human",
+    "needs": [],
+    "done": [
+     "merged"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "merge",
+    "handoff": {},
+    "merges": {
+     "into": [
+      "base"
+     ],
+     "from": [
+      "production",
+      "back"
+     ]
+    },
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
+      "id": "release-merge"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   }
+  ],
+  "release-fix": [
+   {
+    "stage": "release-fix",
+    "step": "checks",
+    "executor": "agent",
+    "needs": [],
+    "done": [
+     "fix-green"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "fix": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/checks/fix.md",
+      "id": "release-fix-checks"
+     }
+    }
+   },
+   {
+    "stage": "release-fix",
+    "step": "review",
+    "executor": "agent",
+    "needs": [
+     "fix-green"
+    ],
+    "done": [
+     "fix-ready-status"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "review": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/review/review.md",
+      "id": "release-fix-review",
+      "run": "review",
+      "action": "fix-review"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   },
+   {
+    "stage": "release-fix",
+    "step": "merge",
+    "executor": "human",
+    "needs": [
+     "fix-ready-status"
+    ],
+    "done": [
+     "merged"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "squash",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/merge/merge.md",
+      "id": "release-merge-fix"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   },
+   {
+    "stage": "release-close",
+    "step": "close",
+    "executor": "agent",
+    "needs": [
+     "merged"
+    ],
+    "done": [
+     "release-closed"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "close": {
+      "prompt": ".harness/kit/prompts/steps/release-close/close/close.md",
+      "id": "release-close",
+      "run": "close",
+      "action": "release-close"
+     }
+    }
+   }
+  ],
+  "release-hotfix": [
+   {
+    "stage": "release-fix",
+    "step": "checks",
+    "executor": "agent",
+    "needs": [],
+    "done": [
+     "fix-green"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "fix": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/checks/fix.md",
+      "id": "release-fix-checks"
+     }
+    }
+   },
+   {
+    "stage": "release-fix",
+    "step": "review",
+    "executor": "agent",
+    "needs": [
+     "fix-green"
+    ],
+    "done": [
+     "fix-ready-status"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "review": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/review/review.md",
+      "id": "release-fix-review",
+      "run": "review",
+      "action": "fix-review"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   },
+   {
+    "stage": "release-fix",
+    "step": "merge",
+    "executor": "human",
+    "needs": [
+     "fix-ready-status"
+    ],
+    "done": [
+     "merged"
+    ],
+    "gates": [],
+    "workflow": "",
+    "command": [],
+    "readiness": [],
+    "method": "squash",
+    "handoff": {},
+    "merges": {},
+    "transition": {},
+    "scope": "",
+    "interactive": false,
+    "guard": false,
+    "prompts": {
+     "merge": {
+      "prompt": ".harness/kit/prompts/steps/release-fix/merge/merge.md",
+      "id": "release-merge-fix"
+     },
+     "wait": {
+      "prompt": ".harness/kit/prompts/session/release-wait.md",
+      "id": "release-wait"
+     }
+    }
+   }
+  ]
+ },
+ "scenarios": {
+  "change/remote": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "80bc485aee5e"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "9be509dd31a8"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "fc0043a81581"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "221149447160"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "df3c453a99d0"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "7f8378729a9d"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "ee134ab02369"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "7bb869bbb6b6"
+   },
+   {
+    "do": "drafted",
+    "id": "review",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "4c356dcf35ed"
+   },
+   {
+    "do": "--run review",
+    "id": "review-wait",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "88b87bdec95d"
+   },
+   {
+    "do": "round requested",
+    "id": "review-wait",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "88b87bdec95d"
+   },
+   {
+    "do": "check pending",
+    "id": "gates-wait",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "6904b988006d"
+   },
+   {
+    "do": "check green",
+    "id": "gates",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "47a24969e1b4"
+   },
+   {
+    "do": "--run gates",
+    "id": "ready",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "6b277e56cd34"
+   },
+   {
+    "do": "gates passed",
+    "id": "ready",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "6b277e56cd34"
+   },
+   {
+    "do": "ready, human merge",
+    "id": "before-merge",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "713f0f78032a"
+   },
+   {
+    "do": "watcher alive",
+    "id": "before-merge",
+    "head": "<remote-1>",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "1350ca9a38b1",
+    "text": "f041c5a2cce1"
+   },
+   {
+    "do": "--run handoff",
+    "exit": 1,
+    "error": "f8088825ac34"
+   },
+   {
+    "do": "merged",
+    "id": "after-merge",
+    "head": "<remote-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d7cfc58a83df"
+   },
+   {
+    "do": "cleanup",
+    "id": "-"
+   },
+   {
+    "do": "retired",
+    "id": "done",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "2550f35f0d36",
+    "text": "7e194958da9c"
+   }
+  ],
+  "change/local": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "b07759448042"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d0a4f0815ad3"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "799f759dc5de"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "26bf846d65f5"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "226f07eca4e5"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d4fcfa2aaf12"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "99745bb4d032"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "87b3f64419d7"
+   },
+   {
+    "do": "--run review",
+    "id": "local-review",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d2d53b2d0cee"
+   },
+   {
+    "do": "local round",
+    "id": "local-review",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d2d53b2d0cee"
+   },
+   {
+    "do": "check pending",
+    "id": "gates-wait",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "113fceb3da68"
+   },
+   {
+    "do": "check green",
+    "id": "gates",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "5f7c41c4209f"
+   },
+   {
+    "do": "--run gates",
+    "id": "ready-local",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "5c84a0110281"
+   },
+   {
+    "do": "local approvals",
+    "id": "ready-local",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "5c84a0110281"
+   },
+   {
+    "do": "--run ready",
+    "id": "before-merge",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "287850558b36"
+   },
+   {
+    "do": "ready",
+    "id": "before-merge",
+    "head": "<local-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "287850558b36"
+   },
+   {
+    "do": "closed",
+    "id": "done",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "6e781eb9d533",
+    "text": "183c271d16ac"
+   }
+  ],
+  "change/indirect-local": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "c23a31979efd"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "fd68c26aa929"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "3d8d540fce96"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "fc4768a3be1f"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "e320b34c388b"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "410112c8ca77"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "4ac56d60ef1d"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "7e7766d3242b"
+   },
+   {
+    "do": "--run review --local unavailable",
+    "id": "local-review",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "074923475ca6"
+   },
+   {
+    "do": "check pending",
+    "id": "gates-wait",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "3bd86a48638f"
+   },
+   {
+    "do": "check green",
+    "id": "gates",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "5114315cc7f1"
+   },
+   {
+    "do": "--run gates",
+    "id": "before-merge",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "1db8e971772f"
+   },
+   {
+    "do": "indirect approvals",
+    "id": "before-merge",
+    "head": "<indirect-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "1db8e971772f"
+   }
+  ],
+  "change/remote-silent": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "ce6a5941137f"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "88af7a158cc8"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "5f91e47d7f14"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "c1c693f186ec"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "6ca9ff25395e"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "7d09cdba079a"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "948b41ea0377"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "27449b94900e"
+   },
+   {
+    "do": "--run review",
+    "id": "review-wait",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "a9174575e1bb"
+   },
+   {
+    "do": "waiting",
+    "id": "review-wait",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "a9174575e1bb"
+   },
+   {
+    "do": "retry",
+    "id": "review",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "0cef4daae9e6"
+   },
+   {
+    "do": "--run review",
+    "id": "review-wait",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "a9174575e1bb"
+   },
+   {
+    "do": "fallback to local",
+    "id": "local-review",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "55a28953b90a"
+   },
+   {
+    "do": "--run review",
+    "id": "local-review",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "8e0fc93d68cd"
+   },
+   {
+    "do": "forge refused",
+    "id": "local-review",
+    "head": "<silent-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "8e0fc93d68cd"
+   }
+  ],
+  "change/rounds-0": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "1edc8cc640fb"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "0403a115f4ce"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "a99ba8a9e3b4"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "a5bcaef7df7b"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d9d0c755db70"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "ee6ad7a641da"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d93df21d5723"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d8b82b93c268"
+   },
+   {
+    "do": "drafted",
+    "id": "gates-missing",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": true,
+    "report": null,
+    "text": "d5ffbe35fbb7"
+   },
+   {
+    "do": "check pending",
+    "id": "gates-wait",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "31426409c1e9"
+   },
+   {
+    "do": "check green",
+    "id": "gates",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "53ca6007fe34"
+   },
+   {
+    "do": "--run gates",
+    "id": "ready-local",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "20ba276e5a9c"
+   },
+   {
+    "do": "ready unreviewed",
+    "id": "ready-local",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "20ba276e5a9c"
+   },
+   {
+    "do": "--run ready",
+    "id": "before-merge",
+    "head": "<unreviewed-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "4f4c4d7ecefd"
+   }
+  ],
+  "change/round-limit": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "017b31274906"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "1ea5da11fef7"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "4db69c9a0852"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<limit-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "8c272d76c048"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<limit-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "c87d3ea46277"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<limit-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "6f19f047c83d"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<limit-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "16a3215336f8"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<limit-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "e747143423b5"
+   },
+   {
+    "do": "--run review",
+    "id": "local-review",
+    "head": "<limit-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "27eb830f8301"
+   },
+   {
+    "do": "limit reached",
+    "id": "blocked",
+    "head": "<limit-1>",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "43f407b493b9",
+    "text": "cf85c5abef31"
+   }
+  ],
+  "change/changes-round": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "9c7b8ccdb18f"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "419a11a57155"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "42908dc7a5a8"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<changes-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "ae2a0956ef25"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<changes-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "424586d49e03"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<changes-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "0adbaa4e73a2"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<changes-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "f92ab8ddc511"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<changes-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "2317a53bb96d"
+   },
+   {
+    "do": "--run review",
+    "id": "local-review",
+    "head": "<changes-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "6f3a4073fbaf"
+   },
+   {
+    "do": "changes",
+    "id": "fix",
+    "head": "<changes-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "0d0d0d17f0a4"
+   },
+   {
+    "do": "fix committed",
+    "id": "test-audit",
+    "head": "<changes-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "c663724b91b6"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<changes-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "48077d6803c6"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<changes-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "32daaf770080"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<changes-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "f04ac98c8b0a"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<changes-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "f92ab8ddc511"
+   },
+   {
+    "do": "pushed fix",
+    "id": "review",
+    "head": "<changes-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "f12d61a6f804"
+   },
+   {
+    "do": "--run review",
+    "id": "local-review",
+    "head": "<changes-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "02efba1f3d79"
+   },
+   {
+    "do": "second round",
+    "id": "local-review",
+    "head": "<changes-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "02efba1f3d79"
+   },
+   {
+    "do": "--done release-cut",
+    "exit": 1,
+    "error": "01b2e17dae90"
+   }
+  ],
+  "change/carry": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "7f0d79d5f1d1"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "edd98228aa9c"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "f211629b5164"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<carry-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "f6a2e06385a8"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<carry-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "bfdb72c566af"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<carry-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "8d1dc732d2cf"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<carry-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "2c44019407b8"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<carry-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "3dcf5b2c3888"
+   },
+   {
+    "do": "--run review",
+    "id": "review-wait",
+    "head": "<carry-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "4795c1d9fdec"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<carry-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "c78c2fe64b76"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<carry-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "388247be1d01"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<carry-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "cd2563e561dd"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<carry-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "2c44019407b8"
+   },
+   {
+    "do": "accepted fix, no statuses",
+    "id": "review",
+    "head": "<carry-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "3dcb6dd6139d"
+   },
+   {
+    "do": "--run review",
+    "id": "review-wait",
+    "head": "<carry-2>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "4795c1d9fdec"
+   },
+   {
+    "do": "carry round",
+    "id": "review-wait",
+    "head": "<carry-2>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "4795c1d9fdec"
+   },
+   {
+    "do": "carry timed out",
+    "id": "review",
+    "head": "<carry-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "3dcb6dd6139d"
+   },
+   {
+    "do": "--run review --local unavailable",
+    "id": "blocked",
+    "head": "<carry-2>",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "fdf6ca4b3e77",
+    "text": "b1ffbead9aa8"
+   },
+   {
+    "do": "carry failed",
+    "id": "blocked",
+    "head": "<carry-2>",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "fdf6ca4b3e77",
+    "text": "b1ffbead9aa8"
+   }
+  ],
+  "change/stale-approval": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "771cdaf25b57"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "848cd12dfb0e"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "0ac78477c0c1"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<stale-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "7853c3328f23"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<stale-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "776b4b5b9f44"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<stale-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "4e999e11049e"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<stale-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "e4ac2f7bbdba"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<stale-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d795b3e8e756"
+   },
+   {
+    "do": "--run review",
+    "id": "review-wait",
+    "head": "<stale-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "846fd21beb8c"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<stale-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "49a300d0d7e1"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<stale-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "9eb1779e90c4"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<stale-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "702f6190f003"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<stale-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "e4ac2f7bbdba"
+   },
+   {
+    "do": "stale approval",
+    "id": "review",
+    "head": "<stale-2>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "e0b809cf63ea"
+   }
+  ],
+  "change/handoff-agent": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "5437d328ee1d"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "25e24124c649"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "e4d418e4bedd"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "1054f9893cca"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "0527945f4723"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "f7ebbf29e3a3"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "19b5c266cd90"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "61b98adf10c8"
+   },
+   {
+    "do": "--run review",
+    "id": "review-wait",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "bb8bb06ac009"
+   },
+   {
+    "do": "check pending",
+    "id": "gates-wait",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "fc351c37ee33"
+   },
+   {
+    "do": "check green",
+    "id": "gates",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "91dd46f49342"
+   },
+   {
+    "do": "--run gates",
+    "id": "ready",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "68e5a5527e38"
+   },
+   {
+    "do": "handoff asked",
+    "id": "handoff",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "90d31b7be171"
+   },
+   {
+    "do": "--run handoff",
+    "id": "merge",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "3c7d50efaae4"
+   },
+   {
+    "do": "labelled",
+    "id": "merge",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "3c7d50efaae4"
+   },
+   {
+    "do": "merged",
+    "id": "after-merge",
+    "head": "<handoff-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "44f722327cb9"
+   }
+  ],
+  "change/label-merge": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "69ae89b91452"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "9d1a9bf41751"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "3978a17a6d73"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "006f116a812d"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "c3d31eb125d3"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "00f52bba3314"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "87ea36152a3b"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "99caa6374e4e"
+   },
+   {
+    "do": "--run review",
+    "id": "review-wait",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "2fe671d02e5f"
+   },
+   {
+    "do": "check pending",
+    "id": "gates-wait",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "358cd741b201"
+   },
+   {
+    "do": "check green",
+    "id": "gates",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "3e3724bd2b11"
+   },
+   {
+    "do": "--run gates",
+    "id": "ready",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "f71b593252ef"
+   },
+   {
+    "do": "label set by human",
+    "id": "merge",
+    "head": "<label-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "80eac5e10209"
+   }
+  ],
+  "change/gates": [
+   {
+    "do": "before claim",
+    "id": "claim",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "78cad9e93e21"
+   },
+   {
+    "do": "claimed",
+    "id": "clarify",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "fede6addfde5"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "df957eb6e847"
+   },
+   {
+    "do": "--done test-audit",
+    "id": "finding-audit",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "c12c5971b15e"
+   },
+   {
+    "do": "--done finding-audit",
+    "id": "pre-draft-audit",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "b60be74bb3fa"
+   },
+   {
+    "do": "--done pre-draft-audit",
+    "id": "simplify",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "0c758ba11096"
+   },
+   {
+    "do": "--done simplify",
+    "id": "draft-pr",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "1b785d9e454c"
+   },
+   {
+    "do": "pushed",
+    "id": "draft-pr",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "6676ed3d8457"
+   },
+   {
+    "do": "--run review",
+    "id": "review-wait",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "bdeea884f12e"
+   },
+   {
+    "do": "check missing",
+    "id": "gates-missing",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": true,
+    "report": null,
+    "text": "64ff44955861"
+   },
+   {
+    "do": "stop on missing check",
+    "id": "stop",
+    "text": "64ff44955861"
+   },
+   {
+    "do": "stop on missing check",
+    "id": "stop",
+    "text": "64ff44955861"
+   },
+   {
+    "do": "stop on missing check",
+    "id": "stop",
+    "text": "14af2fb0d2ab"
+   },
+   {
+    "do": "stop on missing check",
+    "id": "stop",
+    "text": ""
+   },
+   {
+    "do": "check red",
+    "id": "gates",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "8d1cb44d0069"
+   },
+   {
+    "do": "--run gates",
+    "id": "gates",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "1e6ec2d3ce32"
+   },
+   {
+    "do": "--run gates",
+    "id": "ready",
+    "head": "<gates-1>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "b9115b5558c3"
+   }
+  ],
+  "change/edit-guard": [
+   {
+    "do": "main before claim",
+    "id": "edit",
+    "text": "fcf1db486c17"
+   },
+   {
+    "do": "copy before clarify",
+    "id": "edit",
+    "text": "d15d6da379c4"
+   },
+   {
+    "do": "--question Какой формат?",
+    "id": "clarify-wait",
+    "head": "<base>",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "1f4a9be6640c"
+   },
+   {
+    "do": "copy with open question",
+    "id": "edit",
+    "text": "1f4a9be6640c"
+   },
+   {
+    "do": "question answered",
+    "id": "clarify-answered",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "6553559316c1"
+   },
+   {
+    "do": "--clarified",
+    "id": "implement",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "259678351c38"
+   },
+   {
+    "do": "copy after clarify",
+    "id": "edit",
+    "text": ""
+   },
+   {
+    "do": "main after clarify",
+    "id": "edit",
+    "text": "710212264c00"
+   },
+   {
+    "do": "outside the project",
+    "id": "edit",
+    "text": ""
+   }
+  ],
+  "change/delegate": [
+   {
+    "do": "prompt after close",
+    "id": "delegate",
+    "text": "d12c9afc8371"
+   },
+   {
+    "do": "--delegate <file>",
+    "exit": 1,
+    "error": "517f2f928c49"
+   }
+  ],
+  "release/empty": [
+   {
+    "do": "next",
+    "id": "release-cut",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "899f13599e96"
+   },
+   {
+    "do": "--done release-cut",
+    "id": "done",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "a886f769d115",
+    "text": "27239f96c578"
+   },
+   {
+    "do": "--done release-accept",
+    "exit": 1,
+    "error": "3df807ca2aca"
+   }
+  ],
+  "release/cut-missing": [
+   {
+    "do": "--done release-cut",
+    "id": "blocked",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "f6b453820807",
+    "text": "a58d9f20d999"
+   }
+  ],
+  "release/human": [
+   {
+    "do": "next",
+    "id": "release-cut",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "17c0d7c5844e"
+   },
+   {
+    "do": "--done release-cut",
+    "id": "release-wait",
+    "head": "<base>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "21d5f39a5789"
+   },
+   {
+    "do": "checks running",
+    "id": "release-wait",
+    "head": "<base>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "21d5f39a5789"
+   },
+   {
+    "do": "checks green",
+    "id": "release-ready",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "ecdd157381cf"
+   },
+   {
+    "do": "--run ready",
+    "id": "release-wait",
+    "head": "<base>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "d0bab0b5b86e"
+   },
+   {
+    "do": "ready, human merge",
+    "id": "release-wait",
+    "head": "<base>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "d0bab0b5b86e"
+   },
+   {
+    "do": "merged, nothing started",
+    "id": "release-wait",
+    "head": "<merge#1701>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "c4bbaeaadf34"
+   },
+   {
+    "do": "delivery running",
+    "id": "release-wait",
+    "head": "<merge#1701>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "c4bbaeaadf34"
+   },
+   {
+    "do": "delivered",
+    "id": "release-accept",
+    "head": "<merge#1701>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "31eb7f1f6b82"
+   },
+   {
+    "do": "--done release-accept",
+    "id": "done",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "ba424600af97",
+    "text": "7cabe6f60c6b"
+   },
+   {
+    "do": "accepted",
+    "id": "done",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "ba424600af97",
+    "text": "7cabe6f60c6b"
+   }
+  ],
+  "release/agent": [
+   {
+    "do": "agent merges",
+    "id": "release-merge",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "bf25cdbff04a"
+   },
+   {
+    "do": "other check red",
+    "id": "release-wait",
+    "head": "<base>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "cc3b59bc2aed"
+   }
+  ],
+  "release/fix": [
+   {
+    "do": "check red",
+    "id": "release-fix",
+    "head": "<base>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "2bde70139884"
+   },
+   {
+    "do": "--fix <fix>",
+    "id": "release-fix-review",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "b44f6ffff00b"
+   },
+   {
+    "do": "fix checks red",
+    "id": "release-fix-checks",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "7d71c15a1a60"
+   },
+   {
+    "do": "fix needs review",
+    "id": "release-fix-review",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "b44f6ffff00b"
+   },
+   {
+    "do": "--run review",
+    "id": "release-wait",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "a6b08a1a3fc3"
+   },
+   {
+    "do": "fix review running",
+    "id": "release-wait",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "a6b08a1a3fc3"
+   },
+   {
+    "do": "fix review silent",
+    "id": "release-fix-review",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "b44f6ffff00b"
+   },
+   {
+    "do": "retry still asked",
+    "id": "release-fix-review",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "b44f6ffff00b"
+   },
+   {
+    "do": "--run review",
+    "id": "release-wait",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "a6b08a1a3fc3"
+   },
+   {
+    "do": "fix review stalled",
+    "id": "blocked",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "16c83a1c370f",
+    "text": "a61bfc861180"
+   },
+   {
+    "do": "fix approved",
+    "id": "release-merge-fix",
+    "head": "<fix-head>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "4c62b25d24cb"
+   },
+   {
+    "do": "fix merged",
+    "id": "release-close",
+    "head": "<merge#1902>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "2697d39de558"
+   },
+   {
+    "do": "--run close",
+    "id": "release-cut",
+    "head": "<merge#1902>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d5d3309fd65b"
+   },
+   {
+    "do": "recut",
+    "id": "release-cut",
+    "head": "",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "d5d3309fd65b"
+   }
+  ],
+  "release/fix-closed": [
+   {
+    "do": "--fix <fix>",
+    "id": "release-fix-review",
+    "head": "<sha>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "a777d67be84b"
+   },
+   {
+    "do": "fix closed",
+    "id": "done",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "39257f13eb51",
+    "text": "c743fd230feb"
+   }
+  ],
+  "release/hotfix": [
+   {
+    "do": "release open",
+    "id": "release-wait",
+    "head": "<base>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "ef71869134c0"
+   },
+   {
+    "do": "delivery failed",
+    "id": "release-hotfix",
+    "head": "<merge#2101>",
+    "terminal": false,
+    "counted": true,
+    "poll": false,
+    "report": null,
+    "text": "ede99037cc77"
+   },
+   {
+    "do": "--fix <fix>",
+    "id": "release-wait",
+    "head": "<hotfix-head>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "9b129302afed"
+   },
+   {
+    "do": "hotfix open",
+    "id": "release-wait",
+    "head": "<hotfix-head>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "9b129302afed"
+   },
+   {
+    "do": "hotfix merged, nothing started",
+    "id": "release-wait",
+    "head": "<merge#2102>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "019e3f85fef7"
+   },
+   {
+    "do": "--done release-accept",
+    "id": "done",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "809a4df93fc6",
+    "text": "54e1e73e59ca"
+   },
+   {
+    "do": "accepted",
+    "id": "done",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "809a4df93fc6",
+    "text": "54e1e73e59ca"
+   }
+  ],
+  "release/delivery-missing": [
+   {
+    "do": "release open",
+    "id": "release-wait",
+    "head": "<base>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "5e9d545acb33"
+   },
+   {
+    "do": "merged",
+    "id": "release-wait",
+    "head": "<merge#2201>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "8e2111832e5e"
+   },
+   {
+    "do": "two hours",
+    "id": "release-wait",
+    "head": "<merge#2201>",
+    "terminal": false,
+    "counted": false,
+    "poll": true,
+    "report": null,
+    "text": "8e2111832e5e"
+   },
+   {
+    "do": "over three hours",
+    "id": "done",
+    "head": "",
+    "terminal": true,
+    "counted": true,
+    "poll": false,
+    "report": "b91a3877b08d",
+    "text": "79eb7501e97e"
+   }
+  ]
+ }
+}

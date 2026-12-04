@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import importlib
 import json
 import os
@@ -7,10 +8,11 @@ import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from manifest_defaults import effective, module_on  # noqa: E402
+from manifest_defaults import STACK, effective, enabled, manifest_schema, module_on  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 CATALOG = "state/modules.json"
+METHODOLOGY = "methodology.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
@@ -92,6 +94,15 @@ def get(path: str, default, file: str = MANIFEST):
     return value
 
 
+def required(path: str):
+    value = _walk(path, MANIFEST)
+    if value is None or isinstance(value, (list, dict)) or value == "":
+        from platform_messages import msg
+
+        raise KeyError(msg("manifest_key_missing", path))
+    return value
+
+
 def values(path: str, file: str = MANIFEST):
     if "[]." in path:
         head, field = path.split("[].", 1)
@@ -117,13 +128,6 @@ def get_list(path: str, default, file: str = MANIFEST):
 def get_record(path: str, default, file: str = MANIFEST):
     value = _walk(path, file)
     return value if isinstance(value, dict) else default
-
-
-def get_map(path: str, default, file: str = MANIFEST):
-    value = get_record(path, None, file)
-    if value is not None and all(isinstance(item, dict) for item in value.values()):
-        return value
-    return default
 
 
 def get_records(path: str, default, file: str = MANIFEST):
@@ -182,29 +186,89 @@ def unset_roles(app: dict) -> list[str]:
     return [role for role in APP_ROLES if role not in entries and not waived(app, role)]
 
 
-def rule_records(methodology: dict, project: dict) -> list[dict]:
-    own = project.get("rules") if isinstance(project.get("rules"), dict) else {}
-    disabled = {entry.get("id"): entry for entry in own.get("disabled", []) if isinstance(entry, dict)}
-    records = []
-    for record in methodology.get("modules", []):
-        if not isinstance(record, dict):
-            continue
-        if record.get("id") in disabled:
-            entry = disabled[record["id"]]
-            record = {key: value for key, value in record.items() if key != "disabledBy"}
-            record.update(enabled=False, disabledReason=entry.get("reason", ""), replacement=entry.get("replacement", ""))
+def methodology(path: str = ""):
+    node = _data(METHODOLOGY)
+    for step in path.split(".") if path else ():
+        if not isinstance(node, dict) or step not in node:
+            from platform_messages import msg
+
+            raise KeyError(msg("methodology_key_missing", path, step))
+        node = node[step]
+    return node
+
+
+def skills() -> dict[str, dict]:
+    return {name: entry for name, entry in methodology("entries").items() if entry["kind"] == "skill"}
+
+
+def catalog_module(name: str) -> dict:
+    return (_data(CATALOG).get("modules") or {}).get(name) or {}
+
+
+def event_readers() -> list[str]:
+    return sorted(name for name, spec in (_data(CATALOG).get("modules") or {}).items() if spec.get("events"))
+
+
+def module_setting(project: dict, module: str, key: str):
+    entry = (project.get("modules") or {}).get(module)
+    values = entry.get("settings") or {} if module_on(entry) else {}
+    return values[key] if key in values else catalog_module(module)["settings"][key]["default"]
+
+
+def workflow(role: str) -> str:
+    known = catalog_module("forge").get("extensions") or {}
+    return next((str(known[name]["workflows"][role]) for name in extensions("forge")
+                 if role in (known.get(name) or {}).get("workflows", {})), "")
+
+
+def off_texts(catalog: dict, project: dict, path: str) -> dict:
+    from platform_messages import msg
+
+    name, _, extension = path.partition("/")
+    entry = (project.get("modules") or {}).get(name)
+    holder = ((entry.get("extensions") or {}).get(extension) if extension else entry) if isinstance(entry, dict) else None
+    if isinstance(holder, dict) and isinstance(holder.get("off"), dict):
+        return {"reason": holder["off"].get("reason", ""), "replacement": holder["off"].get("replacement", ""), "module": path}
+    if name == STACK:
+        return {"reason": msg("off_stack", extension), "replacement": msg("off_stack_replacement"), "module": path}
+    if extension and module_on(entry):
+        return {"reason": msg("off_extension", extension, name), "replacement": msg("off_extension_replacement"),
+                "module": path}
+    off = ((catalog.get("modules") or {}).get(name) or {}).get("off") or {}
+    return {"reason": off.get("reason", msg("off_module", name)), "replacement": off.get("replacement", ""), "module": path}
+
+
+def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
+    given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
+    paths = enabled(project)
+    records, known = [], set()
+    for record in methodology.get("rules", []):
+        record = dict(record)
+        known.add(record.get("id"))
+        entry = given.get(record.get("id"))
+        if isinstance(entry, dict) and isinstance(entry.get("off"), dict):
+            record["off"] = {"reason": entry["off"].get("reason", ""), "replacement": entry["off"].get("replacement", ""),
+                             "module": ""}
+        elif record.get("module") not in paths:
+            record["off"] = off_texts(catalog, project, str(record.get("module")))
         records.append(record)
-    return records + [record for record in own.get("own", []) if isinstance(record, dict)]
+    return records + [{"id": name, **record} for name, record in given.items()
+                      if name not in known and isinstance(record, dict) and "off" not in record]
 
 
 def rules() -> list[dict]:
-    return rule_records(_data("methodology.json"), _data(MANIFEST))
+    return rule_records(_data(METHODOLOGY), _data(MANIFEST), _data(CATALOG))
+
+
+def rules_by_id() -> dict[str, dict]:
+    return {record["id"]: record for record in rules() if record.get("id")}
 
 
 def entry_extensions(entry: object) -> dict[str, dict]:
     if not module_on(entry) or not isinstance(entry.get("extensions"), dict):
         return {}
-    return {name: settings if isinstance(settings, dict) else {} for name, settings in entry["extensions"].items()}
+    return {name: holder.get("settings") if isinstance(holder.get("settings"), dict) else {}
+            for name, holder in entry["extensions"].items() if module_on(holder)}
 
 
 def extensions(module: str) -> dict[str, dict]:
@@ -212,11 +276,7 @@ def extensions(module: str) -> dict[str, dict]:
 
 
 def module_paths() -> list[str]:
-    entries = _walk("modules", MANIFEST)
-    if not isinstance(entries, dict):
-        return []
-    named = [name for name, entry in entries.items() if module_on(entry)]
-    return [path for name in named for path in (name, *(f"{name}/{extension}" for extension in extensions(name)))]
+    return sorted(enabled(_data(MANIFEST)) - {"core"})
 
 
 def _settings(path: str) -> tuple[dict, dict] | None:
@@ -224,7 +284,7 @@ def _settings(path: str) -> tuple[dict, dict] | None:
     entry = _walk(f"modules.{name}", MANIFEST)
     if not module_on(entry):
         return None
-    spec = (_data(CATALOG).get("modules") or {}).get(name) or {}
+    spec = catalog_module(name)
     if extension:
         values = extensions(name).get(extension)
         spec = (spec.get("extensions") or {}).get(extension) or {}
@@ -233,17 +293,54 @@ def _settings(path: str) -> tuple[dict, dict] | None:
     return (values, spec) if values is not None else None
 
 
-def _known_extensions(module: str) -> dict:
-    return ((_data(CATALOG).get("modules") or {}).get(module) or {}).get("extensions") or {}
+def policy(path: str, every: bool = False):
+    value = copy.deepcopy(methodology(f"policies.{path}"))
+    paths = enabled(_data(MANIFEST))
+    sources = [meta.get("policies") or {} for name, spec in (_data(CATALOG).get("modules") or {}).items()
+               for extension, meta in (spec.get("extensions") or {}).items() if every or f"{name}/{extension}" in paths]
+    sources.append(get_record("policies", {}))
+    for source in sources:
+        value = _joined(value, _walk_value(source, path))
+    return value
+
+
+def _walk_value(node, path: str):
+    for step in path.split("."):
+        if not isinstance(node, dict) or step not in node:
+            return None
+        node = node[step]
+    return node
+
+
+def _joined(kit, extra):
+    if extra is None:
+        return kit
+    if isinstance(kit, dict) and isinstance(extra, dict):
+        return {**kit, **{key: _joined(kit.get(key), item) for key, item in extra.items()}}
+    if isinstance(kit, list) and isinstance(extra, list):
+        return [*kit, *(item for item in extra if item not in kit)]
+    return kit if kit is not None else extra
+
+
+def problems(raw: dict | None = None, catalog: dict | None = None) -> list[str]:
+    import shape
+
+    if raw is None:
+        try:
+            with open(harness_file(MANIFEST), encoding="utf-8") as handle:
+                raw = json.load(handle)
+        except (OSError, ValueError) as error:
+            return [f"{MANIFEST}: {error}"]
+    return shape.checked(raw, manifest_schema(_data(CATALOG) if catalog is None else catalog))
 
 
 def extension_value(module: str, field: str) -> str:
-    known = _known_extensions(module)
+    known = catalog_module(module).get("extensions") or {}
     return next((str(known[name][field]) for name in extensions(module) if field in (known.get(name) or {})), "")
 
 
 def adapter(module: str):
-    known = _known_extensions(module)
+    known = catalog_module(module).get("extensions") or {}
     for name, settings in extensions(module).items():
         source, _, cls = ((known.get(name) or {}).get("adapter") or "").rpartition(".")
         if source:
@@ -318,8 +415,7 @@ def secrets(path: str) -> list[str]:
 def secrets_use(path: str) -> str:
     found = _settings(path)
     name = path.partition("/")[0]
-    module = (_data(CATALOG).get("modules") or {}).get(name) or {}
-    return str((found[1] if found else {}).get("secretsUse") or module.get("secretsUse") or "")
+    return str((found[1] if found else {}).get("secretsUse") or catalog_module(name).get("secretsUse") or "")
 
 
 def slot_names(paths: list[str]) -> tuple[list[str], list[str]]:
