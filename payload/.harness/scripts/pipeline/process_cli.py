@@ -5,7 +5,7 @@ import os
 import sys
 from ci_common import forge, msg
 from text_templates import fill, variables
-from manifest import METHODOLOGY, catalog_requiring, harness_file
+from manifest import METHODOLOGY, harness_file
 from process_config import agent_prompts, agent_session, agent_text, agent_values, fallback, passes, phrase, phrases, process_entries, selected_runner, session
 from process_validation import check_tool_copies, check_contract, check_docs_free_of_markers, check_fact_copies, check_fallback, check_gitlab_root, check_installed_manifest, check_kinds, check_paths, check_prompts, check_review, check_workflow, diverged
 
@@ -61,7 +61,8 @@ def main() -> int:
     group.add_argument("--emit-fallback", action="store_true", help=msg("process_cli_fallback"))
     group.add_argument("--emit-prompt", metavar="ID", help=msg("process_cli_prompt"))
     group.add_argument("--emit-agent", metavar="ID", help=msg("process_cli_agent"))
-    group.add_argument("--emit-provider", choices=catalog_requiring("ci-agent"), help=msg("process_cli_provider"))
+    served = [entry["id"] for entry in agent_prompts()] if os.path.exists(harness_file(METHODOLOGY)) else None
+    group.add_argument("--emit-provider", choices=served, help=msg("process_cli_provider"))
     parser.add_argument("--change", default="", metavar="N", help=msg("process_cli_change"))
     args = parser.parse_args()
 

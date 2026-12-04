@@ -205,10 +205,6 @@ def catalog_module(name: str) -> dict:
     return (_data(CATALOG).get("modules") or {}).get(name) or {}
 
 
-def catalog_requiring(path: str) -> list[str]:
-    return sorted(name for name, spec in (_data(CATALOG).get("modules") or {}).items() if path in spec.get("requires", []))
-
-
 def event_readers() -> list[str]:
     return sorted(name for name, spec in (_data(CATALOG).get("modules") or {}).items() if spec.get("events"))
 
