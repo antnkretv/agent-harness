@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import argparse
+import filecmp
 import os
+import re
+import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -16,8 +21,53 @@ PREFIX = "harness-"
 ADAPTERS = ((".claude", ".md", True), (".cursor", ".mdc", False))
 
 
+def linked(path: str | os.PathLike[str]) -> bool:
+    try:
+        found = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISLNK(found.st_mode) or bool(getattr(found, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def glob_pattern(pattern: str) -> str:
+    found, index = "", 0
+    while index < len(pattern):
+        if pattern.startswith("**/", index):
+            found, index = found + "(?:.*/)?", index + 3
+        elif pattern.startswith("**", index):
+            found, index = found + ".*", index + 2
+        elif pattern[index] == "*":
+            found, index = found + "[^/]*", index + 1
+        elif pattern[index] == "?":
+            found, index = found + "[^/]", index + 1
+        elif pattern[index] == "{" and "}" in pattern[index:]:
+            end = pattern.index("}", index)
+            found += "(?:" + "|".join(glob_pattern(part) for part in pattern[index + 1:end].split(",")) + ")"
+            index = end + 1
+        else:
+            found, index = found + re.escape(pattern[index]), index + 1
+    return found
+
+
+def glob_matches(pattern: str, path: str) -> bool:
+    pattern = pattern.strip().removeprefix("./")
+    if pattern.endswith("/"):
+        pattern += "**"
+    expression = re.compile(glob_pattern(pattern))
+    return bool(expression.fullmatch(path) or ("/" not in pattern and expression.fullmatch(path.rsplit("/", 1)[-1])))
+
+
+def rule_files(root: Path) -> list[Path]:
+    found = []
+    for walked, folders, names in os.walk(root / RULES) if (root / RULES).is_dir() else ():
+        folders[:] = sorted(name for name in folders if not linked(os.path.join(walked, name)))
+        found += [Path(walked, name) for name in sorted(names) if name.endswith(".md")
+                  and os.path.isfile(os.path.join(walked, name))]
+    return found
+
+
 def wanted(root: Path) -> dict[Path, Path]:
-    rules = sorted((root / RULES).glob("*.md")) if (root / RULES).is_dir() else []
+    rules = rule_files(root)
     links = {}
     for folder, suffix, skills in ADAPTERS:
         if not (root / folder).is_dir():
@@ -25,12 +75,22 @@ def wanted(root: Path) -> dict[Path, Path]:
         if skills and (root / SKILLS).is_dir():
             links[root / folder / "skills"] = root / SKILLS
         for rule in rules:
-            links[root / folder / "rules" / (PREFIX + rule.stem + suffix)] = rule
+            place = rule.parent.relative_to(root / RULES)
+            links[root / folder / "rules" / place / (PREFIX + rule.stem + suffix)] = rule
     return links
 
 
+def placed(path: Path, top: Path) -> bool:
+    if not path.name.startswith(PREFIX):
+        return False
+    return path.parent == top or linked(path) or os.name == "nt"
+
+
 def current(link: Path, target: Path) -> bool:
-    return link.exists() and os.path.samefile(link, target)
+    if not link.exists():
+        return False
+    return os.path.samefile(link, target) or (os.name == "nt" and link.is_file() and not linked(link)
+                                              and target.is_file() and filecmp.cmp(link, target, shallow=False))
 
 
 def place(link: Path, target: Path) -> None:
@@ -40,7 +100,10 @@ def place(link: Path, target: Path) -> None:
         if os.name != "nt":
             raise
         if not target.is_dir():
-            os.link(target, link)
+            if os.path.realpath(target) == os.path.abspath(target):
+                os.link(target, link)
+            else:
+                shutil.copy2(target, link)
             return
         done = subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(target)],
                               capture_output=True, text=True)
@@ -61,27 +124,36 @@ def stale(root: Path, keep: set[Path]) -> list[Path]:
     found = []
     for folder, suffix, _ in ADAPTERS:
         rules = root / folder / "rules"
-        if rules.is_dir():
-            found += [path for path in rules.glob(PREFIX + "*" + suffix) if path not in keep]
+        for walked, folders, names in os.walk(rules) if rules.is_dir() and not linked(rules) else ():
+            folders[:] = [name for name in folders if not linked(os.path.join(walked, name))]
+            found += [Path(walked, name) for name in names if name.endswith(suffix)
+                      and placed(Path(walked, name), rules) and Path(walked, name) not in keep]
     return found
 
 
 def ensure(root: Path) -> None:
     links = wanted(root)
+    tops = {root / folder / "rules" for folder, _, _ in ADAPTERS}
     for path in stale(root, set(links)):
         path.unlink(missing_ok=True)
+        folder = path.parent
+        while folder not in tops and not any(folder.iterdir()):
+            folder.rmdir()
+            folder = folder.parent
     for link, target in links.items():
-        if link.exists() or link.is_symlink():
+        if link.exists() or linked(link):
             if current(link, target):
                 continue
-            if link.is_dir() and not link.is_symlink():
+            if link.is_dir() and not linked(link):
                 raise OSError(msg("agent_links_occupied", link.relative_to(root)))
             link.unlink(missing_ok=True)
         make(link, target)
 
 
 def main() -> int:
-    root = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2])
+    parser = argparse.ArgumentParser(description=msg("agent_links_cli"))
+    parser.add_argument("root", help=msg("agent_links_cli_root"))
+    root = Path(parser.parse_args().root)
     try:
         ensure(root)
     except OSError as error:

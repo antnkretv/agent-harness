@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+msg_file="$1"
+[ ! -s "$msg_file" ] || [ -z "$(tail -c 1 "$msg_file")" ] || printf '\n' >> "$msg_file"
+
+# shellcheck source=../../scripts/ci-common.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/ci-common.sh"
+root="$(harness_project_root)"
+
+harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --message "$msg_file" || exit 1
+
+verdict="$("$root/.harness/kit/scripts/check/commit-format.sh" "$msg_file")"
+merge=
+if [ "$verdict" = exempt ]; then
+  grep -v '^#' "$msg_file" | grep -m 1 '[^[:space:]]' | grep -q '^Merge ' || exit 0
+  merge=1
+fi
+
+cfg_prefix="$(manifest_get '.project.gitConfigPrefix' '')"
+[ -n "$cfg_prefix" ] || die @commit_no_identity
+
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+
+issue="$(git config --get "branch.$branch.$cfg_prefix-issue" 2>/dev/null || true)"
+
+pr="$(git config --get "branch.$branch.$cfg_prefix-pr" 2>/dev/null || true)"
+
+trailers="$(harness_python - "$root" "$issue" "$pr" "$branch" 2>/dev/null <<'PY' | tr -d '\r'
+import os, sys
+sys.path.insert(0, os.path.join(sys.argv[1], ".harness", "kit", "lib"))
+import forge, tracker
+issue, pr, branch = sys.argv[2:5]
+issue = issue or tracker.branch_issue(branch) or ""
+print(tracker.issue_url(issue) if issue else "")
+print(forge.change_url(pr) if pr else "")
+PY
+)" || trailers=""
+mapfile -t trailer <<<"$trailers"
+issue_url="${trailer[0]:-}" pr_url="${trailer[1]:-}"
+
+if [ -n "$issue_url" ]; then
+  git interpret-trailers --in-place --if-exists doNothing \
+    --trailer "Issue: $issue_url" "$msg_file"
+fi
+
+if [ -n "$pr_url" ]; then
+  git interpret-trailers --in-place --if-exists doNothing \
+    --trailer "PR: $pr_url" "$msg_file"
+elif [ -z "$pr" ] && [ -z "$merge" ]; then
+  warn @commit_no_pr "$branch" "$branch" "$cfg_prefix"
+fi
+
+exit 0

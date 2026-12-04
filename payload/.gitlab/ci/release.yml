@@ -18,7 +18,7 @@ harness-release:
     strategy: depend
 
 harness-release-cut:
-  extends: .harness-pipeline-account
+  extends: [.harness-install, .harness-pipeline-account]
   stage: deploy
   image: $HARNESS_CI_IMAGE
   tags: {{harness.runner.release}}
@@ -29,4 +29,4 @@ harness-release-cut:
   variables:
     GIT_DEPTH: "0"
   script:
-    - ./.harness/hooks/python.cmd .harness/scripts/release/release.py cut --push --release-token
+    - ./.harness/hooks/python.cmd .harness/kit/scripts/release/release.py cut --push --release-token

@@ -1,12 +1,3 @@
-"""Сборка и сверка комплекта harness в его репозитории.
-
-    payload/.harness/hooks/python.cmd tools/kit.py build [--out <каталог>] [--commit]   # каталог и архив полного комплекта
-    payload/.harness/hooks/python.cmd tools/kit.py build --config <файл>     # архив под решения манифеста или config.json
-    payload/.harness/hooks/python.cmd tools/kit.py check [--adapters | --no-smoke]  # состав, следы, комментарии, воспроизводимость, smoke
-
-Порядок сопровождения - MAINTAINING.md, раздел "Сопровождение".
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -24,6 +15,7 @@ from installer.resources import unpack
 from .packaging import build, stage
 from .smoke import smoke
 from .source import leak_rules, leaks
+from .vendor import vendor
 
 
 def check(args: argparse.Namespace) -> int:
@@ -32,7 +24,7 @@ def check(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
         folder = stage(kit, Path(first))
         shipped = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
-        problems += leaks(leak_rules(kit, installed=False), folder, [path for path in shipped if path not in kit["provenance"]])
+        problems += leaks(leak_rules(kit, installed=False), folder, [path for path in shipped if path != "kit.json"])
         packed = [archive(folder), archive(stage(kit, Path(second)))]
         digests = {sha256(path.read_bytes()) for path in packed}
         if len(digests) != 1:
@@ -53,18 +45,20 @@ def check(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=msg("kit_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
-    built = commands.add_parser("build", help="собрать каталог и архив комплекта")
-    built.add_argument("--out", default=str(KIT / "dist"), help="каталог результата")
-    built.add_argument("--config", help="манифест проекта или config.json: архив под эти решения")
-    built.add_argument("--commit", action="store_true", help="записать в kit.json коммит checkout без правок: проект на нем ставится без выпуска")
+    built = commands.add_parser("build", help=msg("kit_cli_build"))
+    built.add_argument("--out", default=str(KIT / "dist"), help=msg("kit_cli_out"))
+    built.add_argument("--config", help=msg("kit_cli_config"))
     built.set_defaults(handler=build)
-    checked = commands.add_parser("check", help="сверка комплекта и smoke-установка")
+    checked = commands.add_parser("check", help=msg("kit_cli_check"))
     smoked = checked.add_mutually_exclusive_group()
-    smoked.add_argument("--adapters", action="store_true", help="smoke с приложениями node и dotnet")
-    smoked.add_argument("--no-smoke", action="store_true", help="без smoke: состав, следы, комментарии, воспроизводимость")
+    smoked.add_argument("--adapters", action="store_true", help=msg("kit_cli_adapters"))
+    smoked.add_argument("--no-smoke", action="store_true", help=msg("kit_cli_no_smoke"))
     checked.set_defaults(handler=check)
+    vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
+    vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
+    vendored.set_defaults(handler=vendor)
     args = parser.parse_args()
     return args.handler(args)
 

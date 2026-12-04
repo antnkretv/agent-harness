@@ -20,18 +20,19 @@ GH_VALUED = {"--subject", "-t", "--body", "-b", "--body-file", "-F", "--author-e
 Lookup = Callable[[str], "tuple[str, str] | None"]
 
 
-def declared(process: str) -> str:
-    steps = processes().get(process, {}).get("steps", [])
-    return next((str(step["method"]) for step in steps if step.get("id") == "merge" and step.get("method")), "")
+def roles(branch: str) -> set[str]:
+    release, base = release_branches()
+    found = {"production"} if branch == release else {"base"} if branch == base else set()
+    return found | ({"cut"} if branch.startswith(CUT_PREFIX) else {"back"} if branch.startswith(BACK_PREFIX) else set())
 
 
 def required(head: str, target: str) -> str:
-    release, base = release_branches()
-    if target == release:
-        return declared("release-merge" if head == base or head.startswith(CUT_PREFIX) else "merge")
-    if target == base:
-        return declared("release-back-merge" if head == release or head.startswith(BACK_PREFIX) else "merge")
-    return ""
+    into, came = roles(target), roles(head)
+    steps = [step for process in processes().values() for step in process["steps"]
+             if step.get("method") and set(step.get("merges", {}).get("into", [])) & into]
+    exact = [step for step in steps if set(step["merges"].get("from", [])) & came]
+    general = [step for step in steps if "from" not in step["merges"]]
+    return str((exact or general or [{}])[0].get("method", ""))
 
 
 def verdict(head: str, target: str, method: str) -> str:

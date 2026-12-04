@@ -2,9 +2,7 @@
 from __future__ import annotations
 
 import json
-import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -12,19 +10,19 @@ TEXT_FIELDS = ("body", "title", "message", "commit_message", "description")
 BODY_FIELDS = ("body", "description")
 COMMIT_FIELDS = ("message", "commit_message")
 
-ROOT = str(Path(__file__).resolve().parents[2])
-sys.path.insert(0, os.path.join(ROOT, ".harness", "lib"))
+sys.path.insert(0, str(Path(__file__).parents[1] / "lib"))
+from manifest import root as project_root  # noqa: E402
+ROOT = project_root()
 import agent_hook
 import forge
 from authorship import signatures, signed
 from commit_text import BODY_WORDS, HEADER_CHARS, body_words, header_fault
 from commit_text import foreign as commit_foreign
 from markdown_text import foreign
-from manifest import get, get_list, setting
+from manifest import get, methodology, policy, setting
 from platform_messages import msg
 from text_data import altered, marked, rendered
 
-METHODOLOGY = "methodology.json"
 WORD_CAPS = {"comment": 200, "commit": BODY_WORDS}
 
 
@@ -41,11 +39,11 @@ def word_cap(tools, action: str, field: str) -> int | None:
 
 
 def defer_phrases() -> tuple[str, ...]:
-    return tuple(get_list("policies.findings.defer", (), file=METHODOLOGY))
+    return tuple(policy("findings.defer"))
 
 
 def waiver() -> str:
-    return get("policies.findings.waiver", "", file=METHODOLOGY)
+    return methodology("tokens.findingsWaiver")
 
 
 def own_text(text: str) -> str:
@@ -56,8 +54,6 @@ def own_text(text: str) -> str:
 
 def deferrals(text: str) -> list[str]:
     phrases, mark = defer_phrases(), waiver()
-    if not phrases or not mark:
-        return []
     if re.search(rf"^\s*{re.escape(mark)}\s*\S", text, re.I | re.M):
         return []
     body = own_text(text).lower()
@@ -65,8 +61,7 @@ def deferrals(text: str) -> list[str]:
 
 
 def verdict(text: str) -> bool:
-    mark = get("processes.review.fallback.mark", "", file=METHODOLOGY)
-    return bool(mark) and marked(text, "review/verdict").get("ReviewMode", "").startswith(mark)
+    return marked(text, "review/verdict").get("ReviewMode", "").startswith(methodology("tokens.localRound"))
 
 
 def title_faults(title: str) -> list[str]:
@@ -122,9 +117,6 @@ def evaluate(payload: dict) -> str | None:
     if not chunks and not absent:
         return None
 
-    linter = os.path.join(ROOT, ".harness", "scripts", "check", "vale-lint.py")
-    lints = os.path.isfile(linter)
-
     checks_defer = action not in tools.documents and setting("agents", "findings") == "same-pr"
     style: list[str] = []
     defer: list[str] = []
@@ -152,25 +144,13 @@ def evaluate(payload: dict) -> str | None:
         found = deferrals(text) if checks_defer and not reviewed else []
         if found:
             defer.append(msg("textlint_deferred", field, ', '.join(found)))
-        if not lints:
-            continue
-        result = subprocess.run(
-            [sys.executable, linter, "--stdin", *(("--ext", ".commit.md") if field in COMMIT_FIELDS else ()),
-             "--label", msg("textlint_field_label", field)],
-            input=text.encode("utf-8"),
-            capture_output=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            style.append(result.stderr.decode("utf-8", "replace").strip())
 
     if not style and not defer and not unsigned:
         return None
 
     notes = []
     if defer:
-        doc = get("policies.findings.doc", "", file=METHODOLOGY)
-        notes.append(msg("textlint_defer_note", f" ({doc})" if doc else "", waiver()))
+        notes.append(msg("textlint_defer_note", f" ({methodology('policies.findings.doc')})", waiver()))
 
     return (
         msg("textlint_failed", project_name()) + "\n"

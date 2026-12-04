@@ -1,19 +1,10 @@
-"""Текст для людей живет в реестре своего корня.
-
-Поверхность - способ, которым текст доходит до читателя. Каждая поверхность -
-функция из таблицы SURFACES: она обходит свои файлы и возвращает нарушения.
-
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-text-registry.py
-"""
-
 from __future__ import annotations
-import argparse
 import ast
 import os
 import posixpath
 import re
 from collections.abc import Set
-from ci_common import ROOT, generated_path, lock_files, msg, tracked as listed
+from ci_common import ROOT, generated_path, shell_files, msg, skill_path, tracked as listed
 from generated_sources import VENDORED
 from code_text import frontend_surface, js_surface, powershell_surface, python_surface
 from shell_text import MSG_LINE, WORKFLOW_ROOT, balanced, lex, shell_surface, workflow_surface
@@ -27,17 +18,18 @@ def ci_yaml(path: str) -> bool:
     return path.startswith(CI_ROOTS) and path.endswith((".yml", ".yaml"))
 TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__)/|\.test\.|(^|/)test_[^/]*\.py$|_test\.py$")
 
-SHARED_REGISTRY = ".harness/provisioning/messages.env"
+SHARED_REGISTRY = ".harness/kit/utils/provisioning/messages.env"
 PROJECT_REGISTRY = ".harness/project/messages.env"
-LAYER_ROOTS = (".harness/", ".github/", ".githooks/", ".gitlab/", ".gitlab-ci.yml")
+NAMED_KEYS = "title_"
+LAYER_ROOTS = (".harness/", ".github/", ".gitlab/", ".gitlab-ci.yml")
 
 BORROWED_REGISTRY = {
-    ".githooks/": ".harness/scripts/messages.env",
-    ".harness/project/checks/": ".harness/scripts/messages.env",
-    ".github/workflows/": ".harness/scripts/messages.env",
-    ".github/actions/": ".harness/scripts/messages.env",
-    ".claude/": ".harness/messages.env",
-    ".codex/": ".harness/messages.env",
+    ".harness/kit/githooks/": ".harness/kit/scripts/messages.env",
+    ".harness/project/checks/": ".harness/kit/scripts/messages.env",
+    ".github/workflows/": ".harness/kit/scripts/messages.env",
+    ".github/actions/": ".harness/kit/scripts/messages.env",
+    ".claude/": ".harness/kit/messages.env",
+    ".codex/": ".harness/kit/messages.env",
 }
 
 SPEC = re.compile(r"%(.)", re.DOTALL)
@@ -223,7 +215,7 @@ def registry_surface(files: dict[str, str]) -> list[Violation]:
 
     used: set[str] = set()
     dependencies: dict[str, set[str]] = {}
-    kit_files = set(lock_files())
+    kit_files = set(shell_files())
     for path, text in files.items():
         if not (is_shell(path, text) or path.endswith((".py", ".ps1", ".yml", ".yaml"))
                 or os.path.basename(path) == "Dockerfile"):
@@ -250,7 +242,7 @@ def registry_surface(files: dict[str, str]) -> list[Violation]:
                 found.append(Violation(path, number, msg("textreg_key_undeclared"), key))
     for path, entries in registries.items():
         for key, number in entries.items():
-            if key not in used:
+            if key not in used and not key.startswith(NAMED_KEYS):
                 found.append(Violation(path, number, msg("textreg_key_unused"), key))
     return found
 
@@ -268,7 +260,7 @@ SURFACES = {
 
 
 def check(files: dict[str, str], surfaces) -> int:
-    violations = {v for surface in surfaces for v in surface(files)}
+    violations = {v for surface in surfaces for v in surface(files) if not skill_path(v.path)}
     failed = sorted(violations, key=lambda v: (v.path, v.line, v.rule))
     for v in failed:
         print(f"{v.path}:{v.line}: {v.rule}: {v.snippet.strip()[:120]}")
@@ -280,5 +272,4 @@ def check(files: dict[str, str], surfaces) -> int:
 
 
 def main(extra: tuple = ()) -> int:
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     return check({path: read(path) for path in tracked()}, (*SURFACES.values(), *extra))

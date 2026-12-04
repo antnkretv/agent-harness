@@ -21,13 +21,15 @@ import urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import agent_provider  # noqa: E402
+from process_config import ci_kind  # noqa: E402
 import rest  # noqa: E402
 import session_cost  # noqa: E402
 import text_templates  # noqa: E402
 from ci_common import ROOT, forge, git, module_paths, msg, release_branches, setting, tracker  # noqa: E402
+from kit_paths import kit_path  # noqa: E402
 
 MODULE = "alert-triage"
-NOTIFY = os.path.join(".harness", "notify", "notify.sh")
+NOTIFY = kit_path(".harness/notify/notify.sh")
 PATHS = "GRAFANA_OPS_PATHS"
 
 MIN_STEP = 60
@@ -656,7 +658,7 @@ def dispatch(number: str, agent: bool) -> None:
 def run_select(_: argparse.Namespace) -> int:
     if not forge.repo():
         raise Refused(msg("triage_no_repository"))
-    provider = os.environ.get("AGENT_PROVIDER", "")
+    provider = ci_kind("developer")
     agent = provider in agent_provider.KINDS and agent_provider.authorized(provider)
     number = os.environ.get("ISSUE", "").strip()
     if number:
@@ -666,34 +668,24 @@ def run_select(_: argparse.Namespace) -> int:
     return 0
 
 
-def notifier() -> str:
-    path = config("notify") or (NOTIFY if "notifications" in module_paths() else "")
-    return os.path.join(ROOT, path) if path else ""
-
-
 def link(_: argparse.Namespace) -> int:
     try:
         with open(episodes_file(), encoding="utf-8") as handle:
             entries = json.load(handle)
     except (OSError, ValueError):
         return 0
-    notify = notifier()
-    if not notify:
+    if "notifications" not in module_paths():
         return 0
-    channel, thread = config("notifyChannel"), config("notifyThread")
     failed = False
     for entry in entries:
         env = dict(os.environ,
                    NOTIFY_KIND="alert-triage",
                    NOTIFY_TITLE=msg("triage_link_title", entry["alertname"]),
                    NOTIFY_BODY=msg("triage_link_body", entry["issue"], entry["url"], entry["note"]),
-                   NOTIFY_SLACK_THREAD_SINCE=str(entry["since"]))
-        if channel:
-            env["NOTIFY_SLACK_CHANNEL"] = channel
-        if thread:
-            env["NOTIFY_SLACK_THREAD_MATCH"] = thread.replace("{}", re.escape(entry["alertname"]))
+                   NOTIFY_THREAD_KEY=entry["alertname"],
+                   NOTIFY_THREAD_SINCE=str(entry["since"]))
         try:
-            failed |= subprocess.run([notify], env=env, timeout=NOTIFY_TIMEOUT, check=False).returncode != 0
+            failed |= subprocess.run([os.path.join(ROOT, NOTIFY)], env=env, timeout=NOTIFY_TIMEOUT, check=False).returncode != 0
         except subprocess.TimeoutExpired:
             print(msg("triage_link_timeout", entry["issue"], NOTIFY_TIMEOUT), file=sys.stderr)
             failed = True
@@ -714,7 +706,7 @@ def fixed(number: str, value: str | None, agent: str, since: str) -> bool:
             note.author == agent and moment(note.created) >= moment(since) and refers(note.body, number)
             for note in forge.notes(change.number)):
         return False
-    return change.state == "merged" or (change.state == "open" and forge.review_label("managedLabel") in change.labels
+    return change.state == "merged" or (change.state == "open" and forge.review_label("managed") in change.labels
                                         and forge.review_requested(change.number, change.head_sha))
 
 
@@ -780,63 +772,63 @@ def analysis(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Разбор алертов: отбор, ссылка в канале уведомлений, телеметрия.")
+    parser = argparse.ArgumentParser(description=msg("triage_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
 
-    commands.add_parser("select", help="записать срабатывания и продолжить незавершенные разборы").set_defaults(run=run_select)
-    commands.add_parser("link", help="ссылка на issue в треде алерта канала уведомлений").set_defaults(run=link)
-    commands.add_parser("published", help="проверить результат разбора и записать успех или провал").set_defaults(run=published)
-    note = commands.add_parser("analysis", help="разбор или итог разбора комментарием в issue с маркерами результата")
+    commands.add_parser("select", help=msg("triage_cli_select")).set_defaults(run=run_select)
+    commands.add_parser("link", help=msg("triage_cli_link")).set_defaults(run=link)
+    commands.add_parser("published", help=msg("triage_cli_published")).set_defaults(run=published)
+    note = commands.add_parser("analysis", help=msg("triage_cli_analysis"))
     note.add_argument("--issue", type=int, required=True)
     note.add_argument("--body-file", required=True)
     result = note.add_mutually_exclusive_group()
-    result.add_argument("--pr", type=int, help="итог: исправление в PR с этим номером")
-    result.add_argument("--external", action="store_true", help="итог: подтверждена внешняя причина")
+    result.add_argument("--pr", type=int, help=msg("triage_cli_pr"))
+    result.add_argument("--external", action="store_true", help=msg("triage_cli_external"))
     note.set_defaults(run=analysis)
 
-    query = commands.add_parser("prom", help="запрос PromQL: мгновенный или за период")
+    query = commands.add_parser("prom", help=msg("triage_cli_prom"))
     query.add_argument("expr")
-    query.add_argument("--range", type=duration, help="период до --end, например 3h; без него - мгновенный")
-    query.add_argument("--step", type=duration, help="шаг периода; по умолчанию около 60 точек")
+    query.add_argument("--range", type=duration, help=msg("triage_cli_range"))
+    query.add_argument("--step", type=duration, help=msg("triage_cli_step"))
     query.add_argument("--end", type=point, default=now().timestamp(),
-                       help="конец: RFC3339 или unix-время; по умолчанию сейчас")
-    query.add_argument("--limit", type=int, default=30, help="рядов в выводе")
+                       help=msg("triage_cli_end"))
+    query.add_argument("--limit", type=int, default=30, help=msg("triage_cli_series"))
     query.set_defaults(run=prom)
 
     window = argparse.ArgumentParser(add_help=False)
-    window.add_argument("--since", type=duration, default=3600, help="период до --end, по умолчанию 1h")
+    window.add_argument("--since", type=duration, default=3600, help=msg("triage_cli_since"))
     window.add_argument("--end", type=point, default=now().timestamp(),
-                        help="конец: RFC3339 или unix-время; по умолчанию сейчас")
+                        help=msg("triage_cli_end"))
 
-    logs = commands.add_parser("loki", parents=[window], help="запрос LogQL: строки журнала или метрика по ним")
+    logs = commands.add_parser("loki", parents=[window], help=msg("triage_cli_loki"))
     logs.add_argument("expr")
-    logs.add_argument("--limit", type=int, default=100, help="строк журнала, самые новые")
+    logs.add_argument("--limit", type=int, default=100, help=msg("triage_cli_lines"))
     logs.set_defaults(run=loki)
 
-    search = commands.add_parser("traces", parents=[window], help="поиск трасс Tempo запросом TraceQL")
+    search = commands.add_parser("traces", parents=[window], help=msg("triage_cli_traces"))
     search.add_argument("expr")
-    search.add_argument("--limit", type=int, default=20, help="трасс в выводе")
+    search.add_argument("--limit", type=int, default=20, help=msg("triage_cli_trace_limit"))
     search.set_defaults(run=traces)
 
-    one = commands.add_parser("trace", help="дерево спанов одной трассы: смещение, длительность, служба, отказ")
+    one = commands.add_parser("trace", help=msg("triage_cli_trace"))
     one.add_argument("trace_id", type=trace_id)
-    one.add_argument("--limit", type=int, default=SPANS, help="спанов в выводе")
+    one.add_argument("--limit", type=int, default=SPANS, help=msg("triage_cli_spans"))
     one.set_defaults(run=trace)
 
-    found = commands.add_parser("metrics", help="имена метрик Prometheus по регулярному выражению")
+    found = commands.add_parser("metrics", help=msg("triage_cli_metrics"))
     found.add_argument("pattern", nargs="?", default="")
     found.set_defaults(run=metrics)
 
-    streams = commands.add_parser("labels", help="метки потоков Loki или значения одной метки")
+    streams = commands.add_parser("labels", help=msg("triage_cli_labels"))
     streams.add_argument("name", nargs="?")
-    streams.add_argument("--since", type=duration, default=3600, help="период, по умолчанию 1h")
+    streams.add_argument("--since", type=duration, default=3600, help=msg("triage_cli_labels_since"))
     streams.set_defaults(run=loki_labels)
 
-    commands.add_parser("alerts", help="алерты по пути alerts маршрута вместе с заглушенными").set_defaults(run=alerts)
+    commands.add_parser("alerts", help=msg("triage_cli_alerts")).set_defaults(run=alerts)
 
-    live = commands.add_parser("release", help="релиз, работавший в заданный момент, и его изменения от предыдущего")
+    live = commands.add_parser("release", help=msg("triage_cli_release"))
     live.add_argument("--at", type=point, required=True,
-                      help="момент: RFC3339 или unix-время, обычно начало отказа")
+                      help=msg("triage_cli_at"))
     live.set_defaults(run=release)
 
     args = parser.parse_args()

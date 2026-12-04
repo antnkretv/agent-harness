@@ -8,7 +8,7 @@ url="$repository/releases/download/v$version/$name-$version.tar.gz"
 
 fail() {
   printf 'agent-harness: %s\n' "$1" >&2
-  exit 2
+  exit 1
 }
 
 case "${OS:-}:${OSTYPE:-}" in
@@ -41,7 +41,7 @@ kit="$(find "$work/kit" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
 [ -f "$kit/ah.py" ] || fail "в архиве нет каталога комплекта с ah.py"
 
 python=(bash "$kit/payload/.harness/hooks/python.cmd")
-"${python[@]}" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null \
-  || fail "нужен Python 3.11 или новее: интерпретатор, который выбирает .harness/hooks/python.cmd, не найден или старше"
+"${python[@]}" -c 'import sys; sys.exit(sys.version_info < (3, 11, 4))' 2>/dev/null \
+  || fail "нужен Python 3.11.4 или новее: интерпретатор, который выбирает .harness/hooks/python.cmd, не найден или старше"
 
 "${python[@]}" -B "$kit/ah.py" init --target "$root" --archive "$archive" </dev/tty

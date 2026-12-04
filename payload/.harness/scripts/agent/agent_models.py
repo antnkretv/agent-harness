@@ -15,19 +15,12 @@ class Stopped(Exception):
         self.signum = signum
 
 
-@dataclass(frozen=True)
-class Server:
-    url: str
-    token: str
-
-
 @dataclass
 class Session:
     args: argparse.Namespace
     prompt: str
     env: dict[str, str]
     workdir: Path
-    servers: dict[str, Server]
     temp: Path
     undo: list[Callable[[], None]] = field(default_factory=list)
 

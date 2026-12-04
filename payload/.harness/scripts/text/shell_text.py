@@ -2,17 +2,16 @@ from __future__ import annotations
 import re
 from ci_common import msg
 from code_text import js_text
+from message_format import MACHINE_MARK
 from text_primitives import CYRILLIC, KEY, Violation, is_shell, line_of, words
 
-MSG_LINE = re.compile(rf"^(?:ARG[ \t]+)?MSG_({KEY})='([^']*)'", re.MULTILINE)
+MSG_LINE = re.compile(rf"^(?:ARG[ \t]+)?MSG_({KEY})='([^']*)'(?:[ \t]+{MACHINE_MARK})?", re.MULTILINE)
 
 LIB_HELPERS = {"say", "die", "error", "log", "info", "debug", "warn", "changed", "unchanged", "reject_arg",
-               "section", "row", "annotate", "say_err", "usage_die", "check_fail", "check_verdict",
-               "platform_say", "platform_warn", "platform_die"}
+               "section", "row", "annotate", "usage_die", "check_fail", "check_verdict"}
 
 KEY_FIRST = {"say", "die", "error", "log", "info", "debug", "warn", "changed", "unchanged", "section",
-             "say_err", "usage_die", "check_fail", "check_verdict", "platform_say", "platform_warn",
-             "platform_die"}
+             "usage_die", "check_fail", "check_verdict"}
 
 FUNCTION_DEF = re.compile(r"^[ \t]*(?:function[ \t]+)?([A-Za-z_][\w-]*)[ \t]*\(\)", re.MULTILINE)
 

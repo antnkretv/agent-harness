@@ -2,7 +2,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shlex
 import shutil
 import subprocess
@@ -10,39 +9,35 @@ import sys
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from urllib.parse import urlsplit
-from ci_common import REVIEW_SCHEMA, ROOT, annotation, forge, msg
+from ci_common import REVIEW_SCHEMA, ROOT, annotation, forge, linked, msg
+from manifest import catalog_module
 from executables import command as executable_command
-from manifest import environ
-from agent_models import Server, Session, SessionError
+from agent_models import Session, SessionError
 from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_denies
 
 HERE = Path(__file__).resolve().parent
 SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
-CODEX_UNATTENDED = ("exec", "--json", "--sandbox", "danger-full-access", "--config", 'approval_policy="never"')
+def credentials(kind: str) -> tuple[str, ...]:
+    spec = (catalog_module("agents").get("extensions") or {}).get(kind) or {}
+    chosen = [name for setting in (spec.get("settings") or {}).values()
+              for names in (setting.get("secrets") or {}).values() for name in names]
+    return tuple(dict.fromkeys([*spec.get("secrets", []), *chosen, *spec.get("credentials", [])]))
 
-KINDS = {
-    "claude-code": {"binary": "claude", "denies": (), "model": "claude-opus-5-5",
-                    "efforts": {"medium": "medium", "high": "high", "max": "max"},
-                    "delegate": {"start": ("-p", "--session-id", "{id}"), "resume": ("-p", "--resume", "{id}"),
-                                 "mode": "--permission-mode"}},
-    "codex": {"binary": "codex", "denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
-              "model": "gpt-6.1-sol", "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
-              "commonPrompt": ".harness/prompts/agent/unattended-codex.md",
-              "delegate": {"start": CODEX_UNATTENDED, "resume": (*CODEX_UNATTENDED, "resume", "{id}"), "learn": "thread_id"}},
-    "cursor": {"binary": "cursor-agent", "denies": (), "model": "grok-4.7", "efforts": {},
-               "delegate": {"create": ("create-chat",), "start": ("-p", "--force", "--trust", "--resume", "{id}"),
-                            "resume": ("-p", "--force", "--trust", "--resume", "{id}")}},
-}
+
+KINDS = {kind: spec["provider"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}
 
 BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}
 
-CREDENTIALS = {
-    "claude-code": ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"),
-    "codex": ("CODEX_API_KEY",),
-    "cursor": ("CURSOR_API_KEY",),
-}
+CREDENTIALS = {kind: credentials(kind) for kind in KINDS}
+
+
+def hook_kind(agent: str) -> str:
+    return next((kind for kind, spec in KINDS.items() if spec["hook"] == agent), agent)
+
+
+def journaled_agents() -> set[str]:
+    return {spec["hook"] for spec in KINDS.values() if spec["journaled"]}
 
 
 def session_link() -> str:
@@ -68,11 +63,9 @@ def authorized(provider: str) -> bool:
     given = (os.environ.get("AGENT_SECRET") or "").strip().lower()
     if given:
         return given == "true"
-    names = () if provider == "codex" else CREDENTIALS.get(provider, ())
+    names = () if KINDS[provider]["secretOptional"] else CREDENTIALS[provider]
     return not names or any(os.environ.get(name) for name in names)
 
-
-FOREIGN = ("OPENAI_API_KEY",)
 
 REVIEW_ENV = (
     "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP", "TERM", "CI",
@@ -87,11 +80,6 @@ REVIEW_ENV_PREFIXES = ("LC_", "XDG_")
 SESSION_MARK = {"HARNESS_AGENT_RUN": "1"}
 
 CURSOR_WORKSPACE_CONFIG = (".cursor", ".claude/settings.json", ".claude/settings.local.json")
-
-SERVER_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
-ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-
-LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 AGENT_NAME = "harness-agent"
 AGENT_EMAIL = "harness-agent@users.noreply.invalid"
@@ -114,53 +102,22 @@ def read_prompt(path: str) -> str:
     return text
 
 
-def allowed_url(url: object) -> bool:
-    if not isinstance(url, str):
-        return False
-    parts = urlsplit(url)
-    return parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in LOCAL_HOSTS)
-
-
-def read_servers(path: str | None) -> dict[str, Server]:
-    if not path:
-        return {}
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        raise SessionError(msg("agent_run_mcp_unread", path, error)) from error
-    entries = data.get("mcpServers") if isinstance(data, dict) else None
-    if not isinstance(entries, dict):
-        raise SessionError(msg("agent_run_mcp_unread", path, "mcpServers"))
-    servers = {}
-    for name, entry in entries.items():
-        entry = entry if isinstance(entry, dict) else {}
-        token = entry.get("bearerTokenEnv", "")
-        if not SERVER_NAME.match(name) or not allowed_url(entry.get("url")) \
-                or not isinstance(token, str) or (token and not ENV_NAME.match(token)):
-            raise SessionError(msg("agent_run_mcp_server_invalid", name))
-        if token and not environ(token):
-            raise SessionError(msg("agent_run_mcp_no_token", name, token))
-        servers[name] = Server(entry["url"], token)
-    return servers
-
-
 def launched(args: argparse.Namespace) -> dict[str, str]:
     return {"HARNESS_AGENT_MODEL": args.model or "", "HARNESS_AGENT_EFFORT": args.effort or ""}
 
 
-def environment(args: argparse.Namespace, servers: dict[str, Server]) -> dict[str, str]:
-    bearer = {server.token: environ(server.token) for server in servers.values() if server.token}
+def environment(args: argparse.Namespace) -> dict[str, str]:
     if args.mode != "agent":
         keep = set(REVIEW_ENV) | set(CREDENTIALS[args.provider])
         if os.name == "nt":
             keep = {name.upper() for name in keep}
         return {**{name: value for name, value in os.environ.items()
                    if (name.upper() if os.name == "nt" else name) in keep or name.startswith(REVIEW_ENV_PREFIXES)},
-                **bearer, **SESSION_MARK, **launched(args)}
+                **SESSION_MARK, **launched(args)}
 
-    drop = set(FOREIGN) | {name for kind, names in CREDENTIALS.items() if kind != args.provider for name in names}
-    env = {**{name: value for name, value in os.environ.items() if name not in drop}, **bearer, **SESSION_MARK,
-           **launched(args)}
+    drop = {name for spec in KINDS.values() for name in spec["strayCredentials"]}
+    drop |= {name for kind, names in CREDENTIALS.items() if kind != args.provider for name in names}
+    env = {**{name: value for name, value in os.environ.items() if name not in drop}, **SESSION_MARK, **launched(args)}
     try:
         return forge.git_env(env)
     except forge.ForgeError as error:
@@ -220,13 +177,6 @@ def claude_command(session: Session) -> list[str]:
     command += ["--settings", str(settings)]
     if session.review:
         command += ["--json-schema", SCHEMA.read_text(encoding="utf-8")]
-    if session.servers:
-        config = session.temp / "mcp.json"
-        write_private(config, {"mcpServers": {
-            name: {"type": "http", "url": server.url,
-                   **({"headers": {"Authorization": "Bearer " + env[server.token]}} if server.token else {})}
-            for name, server in session.servers.items()}})
-        command += ["--mcp-config", str(config)]
     return command
 
 
@@ -271,10 +221,6 @@ def codex_command(session: Session) -> list[str]:
         command += ["--config", 'forced_login_method="chatgpt"']
     if args.effort:
         command += ["--config", "model_reasoning_effort=" + json.dumps(args.effort)]
-    for name, server in session.servers.items():
-        command += ["--config", f"mcp_servers.{name}.url={json.dumps(server.url)}"]
-        if server.token:
-            command += ["--config", f"mcp_servers.{name}.bearer_token_env_var={json.dumps(server.token)}"]
     if session.review:
         command += ["--output-schema", str(SCHEMA), "--config", 'web_search="disabled"']
         codex_probe(env, session.workdir, sandbox_options)
@@ -320,8 +266,6 @@ def cursor_command(session: Session) -> list[str]:
         command.append("--force")
     for folder in args.add_dir:
         command += ["--add-dir", folder]
-    if session.servers:
-        command.append("--approve-mcps")
     return command
 
 
@@ -361,12 +305,6 @@ def cursor_home(session: Session) -> Path:
     write_private(config / "cli-config.json", settings)
     write_private(config / "hooks.json", {"version": 1, "hooks": {"preToolUse": [
         {"command": deny_hook(session, "cursor"), "failClosed": True}]}})
-
-    if session.servers:
-        write_private(config / "mcp.json", {"mcpServers": {
-            name: {"url": server.url,
-                   **({"headers": {"Authorization": "Bearer ${env:" + server.token + "}"}} if server.token else {})}
-            for name, server in session.servers.items()}})
     return home
 
 
@@ -380,7 +318,7 @@ def hide(session: Session, name: str) -> None:
 
     def restore() -> None:
         if os.path.lexists(path):
-            if path.is_dir() and not path.is_symlink():
+            if path.is_dir() and not linked(path):
                 shutil.rmtree(path)
             else:
                 path.unlink()

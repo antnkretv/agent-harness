@@ -15,8 +15,10 @@ import tarfile
 import tempfile
 from urllib.parse import urlsplit
 
+from .catalog import effective, load_kit
 from .documents import json_text
-from .resources import BRANCH_CONVENTIONS, PROJECT, Refusal, git as runtime_git, msg, sha256
+from .resources import (BRANCH_CONVENTIONS, INSTALLED_CATALOG, KIT_LINK, LOCK, PROJECT, Refusal, agent_links, git as runtime_git,
+                        msg, sha256, visible_path)
 
 RUNNER = ".harness/scripts/review/review-local.py"
 RECEIPT = ".review-delegation.json"
@@ -37,7 +39,8 @@ def digest(path: Path) -> str:
 
 
 def inventory(root: Path) -> dict[str, str]:
-    if root.is_symlink() or any(path.is_symlink() for path in root.rglob("*")):
+    linked = agent_links().linked
+    if linked(root) or any(linked(path) for path in root.rglob("*")):
         raise Refusal(msg("review_bootstrap_symlink"))
     return {path.relative_to(root).as_posix(): digest(path) for path in sorted(root.rglob("*")) if path.is_file()}
 
@@ -64,7 +67,7 @@ def unpack(archive: Path, expected: str, destination: Path) -> Path:
     return roots[0]
 
 
-def project(raw: dict, remote: str) -> dict:
+def project(raw: dict, remote: str, provider: str) -> dict:
     address = urlsplit(remote if "://" in remote else "ssh://" + remote.replace(":", "/", 1))
     if (address.scheme not in ("https", "ssh") or not address.hostname or address.password
             or address.query or address.fragment or address.scheme == "https" and address.username):
@@ -79,7 +82,8 @@ def project(raw: dict, remote: str) -> dict:
     declared = raw.get("modules", {}).get("forge", {}).get("extensions", {})
     if len(declared) != 1 or next(iter(declared)) not in ("github", "gitlab"):
         raise Refusal(msg("review_bootstrap_forge"))
-    kind, settings = next(iter(declared.items()))
+    kind, holder = next(iter(declared.items()))
+    settings = holder.get("settings", {}) if isinstance(holder, dict) else {}
     forge_key = "repo" if kind == "github" else "project"
     declared_url = urlsplit(str(settings.get("url") or ""))
     if (address.scheme == "ssh" and declared_url.scheme == "https" and declared_url.hostname == address.hostname
@@ -87,21 +91,22 @@ def project(raw: dict, remote: str) -> dict:
         server = "https://" + declared_url.netloc
     if settings.get(forge_key) != repository or settings.get("url", server).rstrip("/") != server:
         raise Refusal(msg("review_bootstrap_authority"))
-    modules = {"forge": {"extensions": {kind: {forge_key: repository, "url": server}}}}
-    cli = raw.get("agents", {}).get("cli", {})
+    modules = {"forge": {"extensions": {kind: {"settings": {forge_key: repository, "url": server}}}}}
+    cli = raw.get("modules", {}).get("agents", {}).get("settings", {}).get("cli", {})
     if not cli or set(cli) - {"codexVersion", "claudeVersion", "cursorVersion", "nodeVersion"} or any(
             not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", value) for value in cli.values()):
         raise Refusal(msg("review_bootstrap_cli"))
     trackers = raw.get("modules", {}).get("tracker", {}).get("extensions", {})
     if "github-issues" in trackers:
-        if kind != "github" or trackers["github-issues"].get("repo") != repository:
+        if kind != "github" or trackers["github-issues"].get("settings", {}).get("repo") != repository:
             raise Refusal(msg("review_bootstrap_tracker"))
-        modules["tracker"] = {"extensions": {"github-issues": {"repo": repository}}}
+        modules["tracker"] = {"extensions": {"github-issues": {"settings": {"repo": repository}}}}
     convention = raw.get("git", {}).get("branchConvention")
     branches = {"baseBranch": "develop", "releaseBranch": "master",
                 "branchConvention": convention if convention in BRANCH_CONVENTIONS else BRANCH_CONVENTIONS[0]}
     return {"project": {"gitConfigPrefix": prefix, "name": prefix}, "git": branches,
-            "agents": {"cli": cli}, "modules": modules}
+            "modules": {**modules, "agents": {"settings": {"cli": cli, "developer": provider, "reviewer": provider},
+                                              "extensions": {provider: {}}}}}
 
 
 def overlay(kit: Path, target: Path, config: dict) -> None:
@@ -111,16 +116,25 @@ def overlay(kit: Path, target: Path, config: dict) -> None:
         raise Refusal(msg("review_bootstrap_symlink"))
     if platform.exists():
         shutil.rmtree(intended)
-    shutil.copytree(kit / "payload/.harness", intended)
-    catalog = target / ".harness/state/modules.json"
+    shutil.copytree(kit / "payload/.harness", target / KIT_LINK)
+    shutil.copytree(kit / "payload/.harness/project", intended / "project")
+    catalog = target / INSTALLED_CATALOG
     catalog.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(kit / "modules.json", catalog)
     (target / PROJECT).write_text(json_text(config), encoding="utf-8", newline="\n")
 
 
-POLICY_FILES = ("AGENTS.md", "REVIEW.md", "CONTRIBUTING.md", "specs/README.md", "docs/README.md", ".specify/memory/constitution.md",
+def overlaid(kit: Path, config: dict) -> dict[str, str]:
+    files = {f"{KIT_LINK}/{path}": value for path, value in inventory(kit / "payload/.harness").items()}
+    files |= {f".harness/project/{path}": value for path, value in inventory(kit / "payload/.harness/project").items()}
+    files[INSTALLED_CATALOG] = digest(kit / "modules.json")
+    files[PROJECT] = sha256(json_text(config).encode())
+    return files
+
+
+POLICY_FILES = ("AGENTS.md", "specs/README.md", "docs/README.md", ".specify/memory/constitution.md",
                 ".harness/AGENTS.md", ".harness/REVIEW.md", ".harness/CONTRIBUTING.md", ".harness/README.md")
-POLICY_PREFIXES = ("docs/platform/", ".harness/docs/", ".agents/skills/")
+POLICY_PREFIXES = ("docs/platform/", ".agents/skills/")
 
 
 def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str, bytes]:
@@ -132,7 +146,7 @@ def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str
     sys.modules[name] = module
     package.loader.exec_module(module)
     renderer, blocks_seed = (importlib.import_module(name + "." + child) for child in ("render", "documents"))
-    metadata = json.loads((kit / "kit.json").read_text(encoding="utf-8"))
+    metadata = load_kit(kit)
     extra = {**renderer.computed(metadata, config), "harness.installDate": git(root, "show", "-s", "--format=%cs", base)}
     existing = set(git(root, "ls-tree", "-r", "--name-only", base).splitlines())
     files = {}
@@ -146,13 +160,19 @@ def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str
             content = renderer.render(content.decode("utf-8"), config, extra, path).encode("utf-8")
         if entry.get("role") == "seed":
             content = blocks_seed.seeded(path, content.decode("utf-8")).encode("utf-8")
-        files[path] = content
+        files[path] = files[visible_path(path)] = content
     return files
 
 
 def engine(admin: Path):
     sys.dont_write_bytecode = True
-    runpy.run_path(str(admin / ".harness/scripts/script_paths.py"))
+    layer = (admin / KIT_LINK).resolve()
+    for name, module in list(sys.modules.items()):
+        found = getattr(module, "__file__", None)
+        if found and not name.startswith("installer") and "/.harness/" in Path(found).as_posix() \
+                and not Path(found).resolve().is_relative_to(layer):
+            del sys.modules[name]
+    runpy.run_path(str(admin / KIT_LINK / "scripts/script_paths.py"))
     import review_local
     return review_local
 
@@ -198,8 +218,7 @@ def run(args: argparse.Namespace) -> int:
     git(root, "check-ref-format", "refs/heads/" + base_ref)
     initial = source_state(root, branch, base_ref, None)
     context = {str(Path(args.context).resolve()): digest(Path(args.context))} if args.context else {}
-    if any(path.startswith(".harness/scripts/") and PurePosixPath(path).name == PurePosixPath(RUNNER).name
-           for path in git(root, "ls-tree", "-r", "--name-only", initial["base_sha"]).splitlines()):
+    if LOCK in git(root, "ls-tree", "-r", "--name-only", initial["base_sha"]).splitlines():
         raise Refusal(msg("review_bootstrap_established"))
     if not args.collect and work.exists() and any(work.iterdir()):
         raise Refusal(msg("review_bootstrap_packet_exists"))
@@ -208,13 +227,11 @@ def run(args: argparse.Namespace) -> int:
     admin = control / ".review-admin"
     with tempfile.TemporaryDirectory(prefix="harness-review-kit-") as directory:
         kit = unpack(archive, args.sha256, Path(directory))
-        raw = json.loads(git(root, "show", f"HEAD:{PROJECT}"))
-        config = project(raw, git(root, "remote", "get-url", "origin"))
+        raw = effective(json.loads(git(root, "show", f"HEAD:{PROJECT}")))
+        config = project(raw, git(root, "remote", "get-url", "origin"), args.provider)
         config["git"]["baseBranch"] = base_ref
         documents = policy_documents(kit, config, root, initial["base_sha"])
-        expected_files = {".harness/" + path: value for path, value in inventory(kit / "payload/.harness").items()}
-        expected_files[".harness/state/modules.json"] = digest(kit / "modules.json")
-        expected_files[PROJECT] = sha256(json_text(config).encode())
+        expected_files = overlaid(kit, config)
         policy = work / "head/.review-base"
         anchor = {"archive": str(archive), "sha256": args.sha256, "tools": expected_files,
                   "policy": {**expected_files, **{path: sha256(content)

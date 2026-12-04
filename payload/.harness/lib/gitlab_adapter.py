@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 
 import forge
 import rest
-from manifest import get
+from manifest import required
 from platform_messages import msg
 
 SERVER = "https://gitlab.com"
@@ -35,7 +35,6 @@ REPEAT_LIMIT = 1000
 REPEAT_SKEW = 60
 IDLE_PIPELINES = ("canceled", "skipped")
 TRUSTED_VARIABLE_ROLES = ("maintainer", "owner")
-READY = "pipeline/ready"
 HOOK_TIME = "%Y-%m-%d %H:%M:%S UTC"
 
 VERDICT = re.compile(r"^<!-- harness-review: (approve|changes|comment) ([0-9a-f]{7,64}) -->[ \t]*$", re.MULTILINE)
@@ -259,7 +258,7 @@ class GitLabForge(forge.Forge):
             if not self._protected(branch):
                 raise forge.ForgeError(msg("gitlab_target_unprotected", self.change_ref(event.number), branch or "-"))
             return branch
-        return str(get("git.baseBranch", "develop"))
+        return str(required("git.baseBranch"))
 
     def _protected(self, branch: str) -> bool:
         if branch and branch not in self.protected:
@@ -680,12 +679,6 @@ class GitLabForge(forge.Forge):
         found = self._merge_request(number)
         return self._as_change(found) if found is not None else None
 
-    def historical_heads(self, pull: forge.Change, before: int) -> list[str]:
-        if pull.cross_repo:
-            return []
-        return sorted({forge.observed_head(item.get("head_commit_sha"), item.get("created_at"), before)
-                       for item in self._pages(f"merge_requests/{pull.number}/versions")} - {""})
-
     def change_files(self, number: int) -> list[str] | None:
         try:
             found = self._merge_request(number)
@@ -1041,7 +1034,7 @@ class GitLabForge(forge.Forge):
         self._sync_ready(sha, context, state)
 
     def _sync_ready(self, sha: str, context: str, state: str) -> None:
-        number = self._status_change(sha) if context == READY else None
+        number = self._status_change(sha) if context == forge.READY_STATUS else None
         if number is not None and state == "success":
             self._approve(number, sha)
         elif number is not None:

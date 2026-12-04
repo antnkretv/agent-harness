@@ -1,8 +1,8 @@
 # Claude Code
 
 @AGENTS.md
-@.harness/AGENTS.md
-@.harness/CLAUDE.md
+@.harness/kit/AGENTS.md
+@.harness/kit/CLAUDE.md
 
 <!-- project:begin -->
 <!-- project:end -->

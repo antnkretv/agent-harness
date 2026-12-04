@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Версия релиза из git-тегов и текст о релизе."""
-
 from __future__ import annotations
 
 import argparse
@@ -8,8 +6,7 @@ import os
 import re
 import sys
 
-if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import text_templates  # noqa: E402
 from areas import deploy_areas, load_map, resolve  # noqa: E402
@@ -316,7 +313,7 @@ def command_back_merge(args: argparse.Namespace) -> None:
 def next_arguments(step: argparse.ArgumentParser) -> None:
     step.add_argument("--ref", default="HEAD")
     step.add_argument("--major", action="store_true")
-    step.add_argument("--version", default="", help="откат: выложить уже выпущенную версию")
+    step.add_argument("--version", default="", help=msg("release_cli_version"))
 
 
 def report_arguments(report: argparse.ArgumentParser) -> None:
@@ -325,14 +322,14 @@ def report_arguments(report: argparse.ArgumentParser) -> None:
     report.add_argument("--previous", default="")
     report.add_argument("--ref", default="HEAD")
     outcomes = ("success", "failure", "cancelled", "skipped")
-    report.add_argument("--build", choices=outcomes, help="итог сборки")
-    report.add_argument("--deploy", choices=outcomes, help="итог выкладки")
-    report.add_argument("--tagged", choices=outcomes, help="итог тега")
-    report.add_argument("--body-file", default="", help="файл текста отчета без заголовка")
+    report.add_argument("--build", choices=outcomes, help=msg("release_cli_build"))
+    report.add_argument("--deploy", choices=outcomes, help=msg("release_cli_deploy"))
+    report.add_argument("--tagged", choices=outcomes, help=msg("release_cli_tagged"))
+    report.add_argument("--body-file", default="", help=msg("release_cli_body_file"))
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+def main() -> int:
+    parser = argparse.ArgumentParser(description=msg("release_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
 
     step = commands.add_parser("next")
@@ -348,21 +345,22 @@ def main() -> None:
     unconnected.set_defaults(handler=command_no_deploy)
 
     cut = commands.add_parser("cut")
-    cut.add_argument("--push", action="store_true", help="создать ветку и черновой PR в ветку релиза")
+    cut.add_argument("--push", action="store_true", help=msg("release_cli_push"))
     cut.set_defaults(handler=command_cut)
 
-    back = commands.add_parser("back-merge", help="PR обратного слияния выпущенного коммита в базовую ветку")
+    back = commands.add_parser("back-merge", help=msg("release_cli_back_merge"))
     back.add_argument("--tag", required=True)
-    back.add_argument("--ref", required=True, help="точный SHA выпущенного коммита")
+    back.add_argument("--ref", required=True, help=msg("release_cli_ref"))
     back.set_defaults(handler=command_back_merge)
 
     for command in (cut, back):
         command.add_argument("--release-token", action="store_true",
-                             help="ветку и PR создает токен из настройки release/tag-flow.token, а не учетные данные вызывающего")
+                             help=msg("release_cli_token"))
 
     args = parser.parse_args()
     args.handler(args)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

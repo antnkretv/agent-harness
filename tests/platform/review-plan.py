@@ -18,22 +18,9 @@ import runpy
 import sys
 from pathlib import Path
 
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8")
-    except (AttributeError, ValueError):
-        pass
-
-_root = Path(__file__).resolve().parents[2]
-if not (_root / ".harness").is_dir():
-    _root = _root.parent
-for _path in (".harness/project/manifest.json", ".harness/methodology.json", ".harness/pipelines.json",
-              ".harness/lib/manifest.py"):
-    if not (_root / _path).is_file():
-        raise SystemExit(f"Installed harness file is missing: {_root / _path}")
-ROOT = str(_root)
-runpy.run_path(os.path.join(ROOT, ".harness", "scripts", "script_paths.py"))
-from ci_common import get
+ROOT = str(Path(__file__).resolve().parents[2])
+runpy.run_path(os.path.join(ROOT, ".harness", "kit", "scripts", "script_paths.py"))
+from ci_common import methodology
 import review_policy as plan
 import review_verdict as verdict
 import review_local as local
@@ -47,8 +34,8 @@ HEAD = "d0f5e7c1a2b3c4d5e6f708192a3b4c5d6e7f8091"
 CASES = [
     ("проза круг не поднимает", [], ["docs/features/orders/README.md"], False),
     ("проза и код - поднимает", [], ["docs/README.md", "src/App/Foo.cs"], True),
-    ("машинный текст прозой не считается", [], [".agents/skills/issue-dev/SKILL.md"], True),
-    ("файл круга прозой не считается", [], ["REVIEW.md"], True),
+    ("машинный текст прозой не считается", [], [".agents/skills/ah-issue-dev/SKILL.md"], True),
+    ("файл круга прозой не считается", [], [".harness/kit/REVIEW.md"], True),
     ("свое исключение прохода", [], ["AGENTS.md"], True),
     ("пустой список файлов - диф непрозаический", [], [], True),
     ("удержание сильнее отбора", [(BLOCK, "aaa1111")], ["docs/README.md"], True),
@@ -92,7 +79,7 @@ report("проза проход кода снимает", "false", decided.get("
 report("проза проход требований не снимает", "true", decided.get("run_requirements"))
 
 # Спека - проза отбора: общий с линтом список звал ее машинным текстом.
-# Каталога трека тут нет: путь specs/NNN-слаг падет после его архивации.
+# Каталога трека тут нет: путь specs/<номер>-слаг падет после его архивации.
 decided, _ = run([], [".specify/feature.json", "specs/README.md"])
 report("спека прозой считается", "false", decided.get("run_architecture"))
 report("спека проход кода снимает", "false", decided.get("run_code"))
@@ -128,7 +115,7 @@ report("проход сверх бюджета на этой голове не �
 
 decided, _ = run([(OK, HEAD)], ["src/App/Foo.cs"])
 report("апрув текущей головы закрывает проход", "false", decided.get("run_architecture"))
-marker = next(entry["marker"] for entry in plan.passes() if entry["id"] == "architecture")
+marker = next(plan.marker(entry) for entry in plan.passes() if entry["id"] == "architecture")
 current = plan.Mark(OK, marker, HEAD, base="base-a", policy="policy-a", task="task-a")
 report("другие база, политика и постановка наследуют апрув", OK,
        plan.counts([current], marker, HEAD, "base-b", "policy-b", "task-b")[1])
@@ -149,7 +136,7 @@ report("правки сверх бюджета не выдают апрув", "f
 
 # Локальный круг прошлых вердиктов не знает и поднимает все проходы, поэтому его
 # апрув выдан не глядя на удержание: закрыть им проход значит потерять находку.
-MARK = get("processes.review.fallback.mark", "", file=plan.PIPELINE)
+MARK = methodology("tokens.localRound")
 
 
 def local_head(state: str) -> str:
@@ -208,7 +195,7 @@ def committed(repo: str, files: dict[str, str], message: str) -> str:
 
 
 def approved_rows(sha: str) -> list[tuple[str, str, str]]:
-    return [(OK, f"{entry['marker']}: {sha}", sha) for entry in plan.passes()]
+    return [(OK, f"{plan.marker(entry)}: {sha}", sha) for entry in plan.passes()]
 
 
 def git_in(repo: str, *args: str) -> str:
@@ -257,11 +244,11 @@ with tempfile.TemporaryDirectory() as repo:
     approved = committed(repo, {"src/App/Foo.cs": "a\n", "src/App/Bar.cs": "b\n"}, "base")
     head = committed(repo, {"src/App/Bar.cs": "b;\n"}, "fix")
     first = plan.passes()[0]
-    rows = approved_rows(approved) + [(OK, f"{first['marker']}: {head}", head)]
+    rows = approved_rows(approved) + [(OK, f"{plan.marker(first)}: {head}", head)]
     routes = planned(repo, rows, ["src/App/Bar.cs"], head, named_log)
     report("апрув новой головы одним проходом апрувы других не продлевает", everyone - {first["id"]}, running(routes))
-    rows = [(OK, f"{first['marker']}: {approved}", approved)] + [
-        (OK, f"{entry['marker']}: {head}", head) for entry in plan.passes()[1:]]
+    rows = [(OK, f"{plan.marker(first)}: {approved}", approved)] + [
+        (OK, f"{plan.marker(entry)}: {head}", head) for entry in plan.passes()[1:]]
     routes = planned(repo, rows, ["src/App/Bar.cs"], head, named_log)
     report("апрув, выданный до апрува всех проходов, покрывает голову общего апрува", set(), running(routes))
 

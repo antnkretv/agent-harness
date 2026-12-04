@@ -13,7 +13,7 @@ import re  # noqa: E402
 from ci_common import ROOT, forge, msg, workflow_files  # noqa: E402
 
 REQUEST = forge.review_label()
-FAILED = forge.review_label("failedLabel")
+FAILED = forge.review_label("failed")
 
 pipeline = process_config
 
