@@ -2,21 +2,33 @@ from __future__ import annotations
 
 from dataclasses import replace
 import os
+import re
 import subprocess
 
 from ci_common import (CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, ci_checked, failing,
                        forge, head_checks, moment, msg, opened_into, protected_status, release_branches, runs_finished)
+import ci_common
 from executables import executable
 from facts_change import awaited, current_draft, labelled, mark_ready
 from manifest import workflow
 import pipeline_engine as engine
-from pipeline_facts import act, action, checks, end, locates, observes, routes, supplies, wait
+from pipeline_facts import act, action, checks, end, locates, observes, routes, supplies, wait, waives
 from pipeline_state import Blocked
 from process_config import fallback
 import text_templates
 from task_workspace import git
 
 RELEASE_START_MINUTES = 180
+
+
+def cut_of(head: str, source: str) -> bool:
+    if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
+        return False
+    subprocess.run(["git", "-C", ci_common.ROOT, "fetch", "--quiet", "origin", source], capture_output=True, check=False,
+                   timeout=60)
+    found = subprocess.run(["git", "-C", ci_common.ROOT, "merge-base", "--is-ancestor", head, f"origin/{source}"],
+                           capture_output=True, check=False, timeout=30)
+    return found.returncode == 0
 
 
 def branches(context) -> tuple[str, str]:
@@ -68,6 +80,17 @@ def release_change(context):
     return found[0] if found else None
 
 
+@waives("release-pr")
+def cut_unreviewed(readiness, change) -> bool:
+    found = readiness.base_entry(change, "release-pr")
+    if not found:
+        return False
+    git_config = found[0].get("git", {})
+    release, source = git_config.get("releaseBranch"), git_config.get("baseBranch")
+    return (bool(release and source) and change.base == release and ci_common.release_change(change.head, change.base)
+            and cut_of(change.head_sha, source))
+
+
 @supplies("release-pr", "ProductionBranch", "BaseBranch", "ChangeNumber", "ChangeLink", "FixRef", "PollMinutes")
 def release_values(context) -> dict:
     pull, found = context.pull, fix(context)
@@ -117,7 +140,6 @@ def release_ready(context, stage: dict, step: dict):
         return waiting(sha, msg("gate_release_red", failed(checks_found)))
     checked = (not ci_checked() or getattr(check, "state", "") == "success") and green(checks_found) and not state
     if checked and pull.draft:
-        from pipeline_readiness import cut_of
         base = branches(context)[1]
         if not cut_of(sha, base):
             return end("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), base))

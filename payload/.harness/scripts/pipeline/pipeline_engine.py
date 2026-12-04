@@ -27,6 +27,12 @@ def entry_of(pipeline: str) -> dict:
     return skills().get(skill_of(pipeline), {})
 
 
+def producer(declared: dict, fact: str) -> dict:
+    return next((entry for entry in declared["entries"].values()
+                 if any(fact in step.get("done", []) for name in declared["pipelines"].get(entry["pipeline"], [])
+                        for step in declared["processes"][name]["steps"])), {})
+
+
 def entry_pipelines() -> tuple[str, ...]:
     return tuple(dict.fromkeys(entry["pipeline"] for entry in skills().values()))
 

@@ -65,6 +65,7 @@ class Fact:
     terms: Callable | None = None
     hear: Callable | None = None
     bind: Callable | None = None
+    waive: Callable | None = None
     history: bool = False
     first: bool = False
     then: str = ""
@@ -153,6 +154,10 @@ def hears(*names: str):
 
 def binds(*names: str):
     return _hook(names, "bind")
+
+
+def waives(*names: str):
+    return _hook(names, "waive")
 
 
 def _act(name: str, **fields) -> None:

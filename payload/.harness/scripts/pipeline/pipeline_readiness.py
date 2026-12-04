@@ -13,22 +13,14 @@ import subprocess
 import sys
 import time
 
-from ci_common import READY_STATUS, ROOT, checks_state, ci_checked, forge, head_checks, msg, protected_status, release_change, threads_resolved
+from ci_common import READY_STATUS, checks_state, ci_checked, forge, head_checks, msg, protected_status, threads_resolved
 from manifest import METHODOLOGY
 from manifest_defaults import enabled
 import pipeline_engine as engine
+import pipeline_facts
 from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest
 
 CHECK_RUNS = 'checks'
-
-
-def cut_of(head: str, source: str) -> bool:
-    if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
-        return False
-    subprocess.run(["git", "-C", ROOT, "fetch", "--quiet", "origin", source], capture_output=True, check=False, timeout=60)
-    found = subprocess.run(["git", "-C", ROOT, "merge-base", "--is-ancestor", head, f"origin/{source}"],
-                           capture_output=True, check=False, timeout=30)
-    return found.returncode == 0
 
 
 def foreign_runner(audits: dict, processes: dict, runners: dict | None = None) -> str:
@@ -46,18 +38,22 @@ class Readiness:
     def reviewed(self) -> bool:
         return bool(self.pipeline.judged_steps())
 
-    def release_change(self, change) -> bool:
+    def base_entry(self, change, fact: str) -> tuple[dict, dict] | None:
         try:
             project = base_manifest(change.base_sha, 'project/manifest.json')
-            composition = base_manifest(change.base_sha, METHODOLOGY)['pipelines'].get(self.pipeline.args.pipeline)
+            declared = base_manifest(change.base_sha, METHODOLOGY)
+            if declared['pipelines'].get(self.pipeline.args.pipeline) != self.pipeline.composition:
+                return None
+            entry = engine.producer(declared, fact)
         except (Blocked, AttributeError, KeyError, ValueError):
-            return False
-        git, module = project.get('git', {}), engine.entry_of('release').get('module', '')
-        release, source = git.get('releaseBranch'), git.get('baseBranch')
-        return (bool(release and source and module) and module in enabled(project)
-                and change.base == release and composition == self.pipeline.composition
-                and release_change(change.head, change.base)
-                and cut_of(change.head_sha, source))
+            return None
+        if not entry or entry.get('module') and entry['module'] not in enabled(project):
+            return None
+        return project, entry
+
+    def waived(self, change) -> bool:
+        steps = [step for _, step in engine.pairs(self.pipeline.steps)]
+        return any(fact.waive(self, change) for fact in pipeline_facts.hooked(steps, 'waive'))
 
     def require_readers(self, ready: dict) -> None:
         engine.require_readers(ready, self.reviewed())
@@ -203,7 +199,7 @@ class Readiness:
     def ready(self) -> int:
         self.ready_inputs()
         change = self.pipeline.change()
-        if self.reviewed() or not self.release_change(change):
+        if self.reviewed() or not self.waived(change):
             self.ready_proof(change)
         head, base = (change.head_sha, change.base_sha)
         if change.state != 'open':
