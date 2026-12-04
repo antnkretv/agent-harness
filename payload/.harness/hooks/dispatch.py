@@ -68,10 +68,13 @@ def skill_call(prompt: str, root: Path) -> "re.Match | None":
         import manifest
 
         skills = list(manifest.skills())
+        prefixes = {str(spec["provider"]["skillPrefix"])
+                    for spec in manifest.catalog_module("agents")["extensions"].values()}
     except (ImportError, OSError, ValueError, LookupError, TypeError, AttributeError):
         return None
     names = "|".join(re.escape(str(name)) for name in skills)
-    return re.match(rf"\s*[/$](?P<skill>{names})(?=\s|$)", prompt) if names else None
+    marks = "|".join(re.escape(mark) for mark in sorted(prefixes))
+    return re.match(rf"\s*(?:{marks})(?P<skill>{names})(?=\s|$)", prompt) if names and marks else None
 
 
 def tool(payload: dict) -> str:
