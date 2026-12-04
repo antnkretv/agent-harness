@@ -827,6 +827,7 @@ class Smoke:
             "---\r\ndescription: smoke\r\nglobs: README.md\r\nalwaysApply: false\r\n---\r\n\r\n# Windows\r\n".encode())
         self.write(".claude/rules/team/flow.md", "---\npaths: [\"README.md\", \"docs/**\"]\n---\n\n# Поток\n")
         self.write(".cursor/rules/team/plain.mdc", "---\ndescription: smoke\nalwaysApply: false\n---\n\n# Без матчеров\n")
+        self.write(".cursor/rules/правило.mdc", "---\ndescription: smoke\nalwaysApply: false\n---\n\n# Правило\n")
         self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n"
                    "# smoke\n\nПравило - [legacy.mdc](../../rules/team/legacy.mdc), путь `.cursor/rules/team/legacy.mdc`,"
                    " имя legacy.mdc, скиллы в `.cursor/skills`.\n")
@@ -846,7 +847,8 @@ class Smoke:
         self.expect(msg("smoke_rules_moved"), self.harness("install"), reason="-> .agents/skills/plain/SKILL.md")
         plain = self.read(".agents/skills/plain/SKILL.md")
         self.check(msg("smoke_rules_requested"), plain.startswith('---\nname: plain\ndescription: "smoke"\n---\n\n# Без матчеров')
-                   and not (self.repo / ".agents/rules/team/plain.md").exists())
+                   and not (self.repo / ".agents/rules/team/plain.md").exists()
+                   and self.read(".agents/skills/правило/SKILL.md").startswith("---\nname: правило\n"))
         windows = (self.repo / ".agents/rules/team/windows.md").read_bytes()
         self.check(msg("smoke_rules_front_kept"), windows.count(b"---\r\n") == 2 and b'  - "README.md"\r\n' in windows
                    and '  - "docs/**"\n' in self.read(".agents/rules/team/flow.md"))

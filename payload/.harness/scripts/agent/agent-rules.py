@@ -179,12 +179,12 @@ class Plan:
         self.problems.append(msg("agent_rules_name_taken", path, place, stem))
 
     def skill_taken(self, folder: str) -> bool:
-        return (os.path.exists(os.path.join(ROOT, folder)) or folder in self.folders.values()
-                or any(target.startswith(folder + "/") for target in [*self.moves.values(), *self.layer]))
+        named = folder.casefold() + "/"
+        return (os.path.exists(os.path.join(ROOT, folder))
+                or any(f"{target}/".casefold().startswith(named) for target in [*self.folders.values(), *self.moves.values(), *self.layer]))
 
     def place_skill(self, path: str) -> None:
-        stem = posixpath.splitext(posixpath.basename(path))[0]
-        folder = f"{agent_links.SKILLS}/{re.sub(r'[^a-z0-9]+', '-', stem.lower()).strip('-')}"
+        folder = f"{agent_links.SKILLS}/{posixpath.splitext(posixpath.basename(path))[0]}"
         if self.skill_taken(folder):
             self.problems.append(msg("agent_rules_skill_taken", path, folder))
             return
