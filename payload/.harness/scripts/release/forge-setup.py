@@ -14,7 +14,7 @@ from manifest import event_readers, secrets_use  # noqa: E402
 def wanted_labels() -> dict[str, str]:
     labels = dict.fromkeys(forge.declared_labels(), msg("setup_label_description"))
     if "alert-triage" in module_paths():
-        labels[str(setting("alert-triage", "label", "alert"))] = msg("setup_label_description")
+        labels[str(setting("alert-triage", "label"))] = msg("setup_label_description")
     if "tracker/github-issues" in module_paths():
         issues = policy("issues")
         labels.update({**{name: title("issue_type", name) for name in issues["types"]},

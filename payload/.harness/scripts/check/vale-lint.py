@@ -52,7 +52,7 @@ COORDINATE = re.compile(
 
 
 GLOSSARY_RULES = {
-    "Glossary": (True, setting("prose/vale", "glossaryLevel", "suggestion"), "~registry"),
+    "Glossary": (True, setting("prose/vale", "glossaryLevel"), "~registry"),
     "RegistryGlossary": (True, "warning", "registry"),
     "UserGlossary": (False, "warning", "registry"),
 }
