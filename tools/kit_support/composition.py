@@ -393,14 +393,19 @@ def rule_reference_problems(methodology: dict) -> list[str]:
     expected = {f"{rule['id']}.{key}": setting["shape"] for rule in methodology["rules"]
                 for key, setting in (rule.get("settings") or {}).items()}
     text = (KIT / REFERENCE).read_text(encoding="utf-8")
-    section = text.split(msg("kit_rule_settings_section"), 1)[-1].split("\n## ", 1)[0]
-    documented, rule = {}, None
+    section = text.split(msg("kit_rule_settings_section") + "\n", 1)[-1].split("\n## ", 1)[0]
+    documented, rule, problems = {}, None, []
     for line in section.splitlines():
-        if heading := RULE_HEADING.match(line):
+        if line.startswith("### "):
+            rule = None
+        elif heading := RULE_HEADING.match(line):
             rule = heading.group(1)
         elif rule and (row := RULE_ROW.match(line)):
-            documented[f"{rule}.{row.group(1)}"] = row.group(2)
-    problems = [msg("kit_rule_reference_stale", item) for item in sorted(set(documented) - set(expected))]
+            item = f"{rule}.{row.group(1)}"
+            if item in documented:
+                problems.append(msg("kit_reference_twice", f"rules.{item}"))
+            documented[item] = row.group(2)
+    problems += [msg("kit_rule_reference_stale", item) for item in sorted(set(documented) - set(expected))]
     problems += [msg("kit_rule_reference_missing", item) for item in sorted(set(expected) - set(documented))]
     return problems + [msg("kit_rule_reference_shape", item, documented[item], shape) for item, shape in sorted(expected.items())
                        if item in documented and documented[item] != shape]

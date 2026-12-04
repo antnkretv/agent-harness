@@ -167,7 +167,7 @@ class Pipeline:
         reference = methodology('auditRunner' if audit else 'runner')
         if not process_config.effort(reference):
             raise Blocked(msg('runtime_missing_agent_runner') + str(reference))
-        selected = process_config.selected_runner(str(reference))
+        selected = process_config.runner_for(str(reference), process_config.ci_kind("reviewer" if audit else "developer"))
         kind = selected['kind']
         owners = definition.get('steps', []) if step.get('processAudit') else []
         paths = list(dict.fromkeys(filter(None, [definition.get('doc', ''), step.get('doc', ''),

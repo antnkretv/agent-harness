@@ -96,10 +96,11 @@ def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
 
     def edit(data: dict) -> dict | None:
         rules = data.setdefault("rules", {})
-        added = [name for name in failed if name not in rules]
+        added = [name for name in failed if "off" not in rules.get(name, {})]
         if not added:
             return None
-        rules.update({name: {"off": {"reason": msg("stage_reason"), "replacement": msg("stage_replacement")}} for name in added})
+        for name in added:
+            rules.setdefault(name, {})["off"] = {"reason": msg("stage_reason"), "replacement": msg("stage_replacement")}
         return {"rules": rules}
 
     manifest_rewritten(root, edit)

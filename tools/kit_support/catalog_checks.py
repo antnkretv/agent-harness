@@ -10,6 +10,8 @@ from installer.resources import SOURCES
 from .context import KIT, msg
 
 CATALOG_FILE = "modules.json"
+# Поля настройки, которых читатель правила rule_setting не читает: значение - литерал манифеста или default.
+RULE_UNREAD = frozenset({"kind", "question", "labels", "requires", "origin", "sources", "secrets", "required"})
 # Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next.
 TEXT, ARGV = {"shape": "text", "required": True}, {"shape": "texts", "required": True}
 PROVIDER = {"shape": "object", "properties": {
@@ -144,8 +146,8 @@ def rule_setting_problems(methodology: dict) -> list[str]:
         for key, setting in (rule.get("settings") or {}).items():
             place = f"rules.{rule['id']}.settings.{key}"
             problems += setting_problems(place, setting)
-            if "default" not in setting or {"kind", "question", "requires", "origin"} & set(setting):
-                problems.append(msg("kit_catalog_setting", place))
+            if "default" not in setting or RULE_UNREAD & set(setting):
+                problems.append(msg("kit_rule_setting", place, ", ".join(sorted(RULE_UNREAD))))
     return problems
 
 

@@ -211,7 +211,8 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
     if shape != "object":
         return []
     if spec.get("off") and "off" in value:
-        return shape_problems(value, {"shape": "object", "properties": {"off": OFF}}, where)
+        kept = {"settings": spec["properties"]["settings"]} if spec["off"] == "settings" else {}
+        return shape_problems(value, {"shape": "object", "properties": {"off": OFF, **kept}}, where)
     properties, each = spec.get("properties"), spec.get("each")
     if each is not None and isinstance(spec.get("default"), dict) and spec["default"]:
         properties, each = dict.fromkeys(spec["default"], each), None
@@ -281,7 +282,7 @@ def manifest_shape(catalog: dict, methodology: dict) -> dict:
     specs = catalog.get("modules") or {}
     modules = {name: {**_holder(spec, {extension: _holder(meta) for extension, meta in (spec.get("extensions") or {}).items()}),
                       "required": bool(spec.get("required"))} for name, spec in specs.items()}
-    known = {rule["id"]: {"shape": "object", "off": True, "properties": {
+    known = {rule["id"]: {"shape": "object", "off": "settings", "properties": {
         "settings": {"shape": "object", "properties": rule.get("settings") or {}}}} for rule in methodology.get("rules", [])}
     rules = {**MANIFEST["rules"], "properties": known}
     return {"shape": "object", "properties": {**MANIFEST, "rules": rules,
