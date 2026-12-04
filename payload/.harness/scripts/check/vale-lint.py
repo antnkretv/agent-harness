@@ -56,7 +56,7 @@ GLOSSARY_RULES = {
     "RegistryGlossary": (True, "warning", "registry"),
     "UserGlossary": (False, "warning", "registry"),
 }
-REGISTRY_FILES = ("messages.env", *setting("prose/vale", "localeDictionaries", []))
+REGISTRY_FILES = ("messages.env", *setting("prose/vale", "localeDictionaries"))
 REGISTRY_CLASSES = ("*LogMessages.cs", "*ErrorMessages.cs", "*UserMessages.cs", "*MetricMessages.cs")
 VALUES_FORMAT = ".messages.txt"
 
@@ -284,7 +284,7 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
     lines, locations = [], {}
     glossary_exceptions = {
         (entry["path"], entry["key"], entry["value"])
-        for entry in setting("prose/vale", "glossaryValueExceptions", [])
+        for entry in setting("prose/vale", "glossaryValueExceptions")
     }
     for path in paths:
         with open(os.path.join(ROOT, path), encoding="utf-8") as handle:

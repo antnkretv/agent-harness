@@ -21,7 +21,7 @@ from tool_pins import solution_projects  # noqa: E402
 
 LOG_NAME = "diagnostics.sarif"
 SOURCE_FILES = frozenset(tracked())
-SOLUTION = setting("stack/dotnet", "solution", "")
+SOLUTION = setting("stack/dotnet", "solution")
 SOLUTION_ROOT = os.path.dirname(SOLUTION) or "."
 SUPPRESSOR = re.compile(r'SuppressionDescriptor\s+\w+\s*=\s*new\(\s*"([A-Z]+\d+)",\s*"([A-Z]+\d+)"')
 

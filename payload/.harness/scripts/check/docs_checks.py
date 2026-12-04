@@ -728,7 +728,7 @@ def main() -> int:
                                              msg("docs_hint_status")),
             "size": lambda: report(msg("docs_title_size"), check_size(files), msg("docs_hint_size")),
         }
-        passed += [conventions[name]() for name in setting("check-text/docs", "checks", []) if name in conventions]
+        passed += [conventions[name]() for name in setting("check-text/docs", "checks") if name in conventions]
         passed += [
             report(msg("docs_title_links"), check_links(files + [f for f in every if platform_document(f)]),
                    msg("docs_hint_links")),

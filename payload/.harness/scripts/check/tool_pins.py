@@ -304,7 +304,7 @@ def main() -> int:
         findings, version = node_contracts()
         failures.extend(findings)
         print(f"  Node.js: .node-version = {version}")
-    solution = setting("stack/dotnet", "solution", "")
+    solution = setting("stack/dotnet", "solution")
     if "dotnet" in active or solution:
         if not solution or not (ROOT / solution).is_file():
             failures.append(msg("pins_solution_missing", solution or msg("value_absent")))
