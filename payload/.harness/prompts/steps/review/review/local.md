@@ -9,5 +9,5 @@
 Ответ, который сбор отклонил, передай тому же агенту с текстом отказа и собери заново.
 4. Когда сбор принял все ответы, опубликуй вердикты тем же вызовом с --publish.
 
-Если ${SessionAgent} не может запустить независимый проход, запусти круг одной командой: скрипт выберет исполнителя по порядку владельца и опубликует вердикты. Нет исполнителя - назови отказ и оставь PR в Draft.
-./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr ${ChangeNumber} --reason ${LocalReasonKey} --provider ${SessionAgent} --context ${LocalContext} ${PassFlags} --execute --publish
+Если ${SessionAgent} не может запустить независимый проход, запусти круг одной командой: скрипт запустит агента ревью `agents.reviewer` манифеста и опубликует вердикты. Нет исполнителя - назови отказ и оставь PR в Draft.
+./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr ${ChangeNumber} --reason ${LocalReasonKey} --context ${LocalContext} ${PassFlags} --execute --publish

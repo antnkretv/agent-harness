@@ -497,7 +497,8 @@ def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entrie
         for key, meta in specs.items():
             if unmet(meta, paths):
                 continue
-            found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
+            first = chosen[0] if chosen and meta.get("values") == list(spec.get("extensions", {})) else MISSING
+            found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", first),
                             decision=meta["kind"] == "decision")
             if found is not MISSING and not (found == "" and meta["kind"] == "fact" and "default" not in meta):
                 values[key] = found

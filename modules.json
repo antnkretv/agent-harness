@@ -159,17 +159,17 @@
           "shape": "choice",
           "values": ["claude-code", "codex", "cursor"],
           "kind": "decision",
-          "default": "claude-code",
           "title": "Агент разработки по умолчанию",
-          "question": "Агент разработки?"
+          "question": "Агент разработки?",
+          "required": true
         },
         "reviewer": {
           "shape": "choice",
           "values": ["claude-code", "codex", "cursor"],
           "kind": "decision",
-          "default": "claude-code",
           "title": "Агент локального ревью по умолчанию",
-          "question": "Агент локального ревью?"
+          "question": "Агент локального ревью?",
+          "required": true
         },
         "pushback": {
           "shape": "choice",

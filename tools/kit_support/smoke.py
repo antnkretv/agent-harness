@@ -12,7 +12,7 @@ from pathlib import Path
 from installer.archive import archive
 from installer.catalog import effective
 from installer.documents import block_of, compose, json_text, markers
-from installer.resources import (INSTALLED_ABSENT, INSTALLED_CATALOG, INSTALLED_FILES, LOADER, CONFIG, LOCK, METHODOLOGY, POSIX_MODES,
+from installer.resources import (INSTALLED_ABSENT, INSTALLED_CATALOG, INSTALLED_FILES, LOADER, CONFIG, LOCK, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
 from installer.resources import GITHOOKS, kit_path, payload_module, source_of, unpack
