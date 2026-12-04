@@ -229,7 +229,7 @@
           "guard": true,
           "prompts": {
             "claim": {
-              "text": "Конвейер разработки: выдели ветку задачи командой ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type <тип заголовка PR> --key <слаг по смыслу задачи> --session ${SessionId} --json Тип - тип Conventional Commits будущего заголовка PR. Постановке с задачей трекера, в том числе со ссылкой на ее карточку, добавь --issue <ключ задачи>; продолжению PR - --change <номер> без --type и --key. Дальше работай только в каталоге path из вывода команды. Порядок - ${StepDoc}."
+              "text": "Конвейер разработки: выдели ветку задачи командой\n./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type <тип заголовка PR> --key <слаг по смыслу задачи> --session ${SessionId} --json\nТип - тип Conventional Commits будущего заголовка PR. Постановке с задачей трекера, в том числе со ссылкой на ее карточку, добавь --issue <ключ задачи>; продолжению PR - --change <номер> без --type и --key. Дальше работай только в каталоге path из вывода команды. Порядок - ${StepDoc}."
             }
           }
         },
@@ -242,7 +242,7 @@
           "guard": true,
           "prompts": {
             "ask": {"prompt": ".harness/kit/prompts/steps/develop/clarify/ask.md"},
-            "wait": {"text": "Конвейер ждет ответов человека на вопросы шага ${StepKey}: ${ClarifyQuestions}", "id": "clarify-wait"},
+            "wait": {"text": "Конвейер ждет ответов человека на вопросы шага ${StepKey}:\n${ClarifyQuestions}", "id": "clarify-wait"},
             "answered": {
               "text": "Человек ответил на вопросы шага ${StepKey}: запиши принятые решения через ${GateCommand} --assume \"<решение>\" и закрой шаг флагом --clarified.",
               "id": "clarify-answered"
@@ -394,7 +394,7 @@
           ],
           "prompts": {
             "ready": {
-              "text": "Все проходы одобрил удаленный круг: переведи PR в Ready по промпту шага ${StepDoc} командой ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py ready change --change ${ChangeNumber} Аргументы команды - в .harness/kit/README.md, раздел Исполнение и подтверждения стадий. Отказ назови в итоговом отчете."
+              "text": "Все проходы одобрил удаленный круг: переведи PR в Ready по промпту шага ${StepDoc} командой\n./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py ready change --change ${ChangeNumber}\nАргументы команды - в .harness/kit/README.md, раздел Исполнение и подтверждения стадий. Отказ назови в итоговом отчете."
             },
             "unreviewed": {
               "text": "Ревью снято флагом --rounds 0 человека: переведи PR ${ChangeNumber} в Ready командой ${GateCommand} --run ready.",

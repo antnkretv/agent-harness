@@ -205,7 +205,7 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
     shape = spec["shape"] if "literal" in sources else "/".join(sources)
     if not isinstance(value, KINDS.get(shape, ())) or isinstance(value, bool) != (shape == "flag"):
         return [msg("shape_value", where, json.dumps(value, ensure_ascii=False), shape)]
-    if spec.get("required") and "default" not in spec and value in ("", []):
+    if spec.get("required") and "default" not in spec and value in ("", []) and spec.get("minimum") != 0:
         return [msg("shape_missing", where)]
     expected = spec.get("pattern") or ", ".join(spec.get("values", [])) or spec.get("minimum")
     if shape == "text" and "pattern" in spec and not re.fullmatch(spec["pattern"], value) \
@@ -220,11 +220,13 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
     if spec.get("off") and "off" in value:
         return shape_problems(value, {"shape": "object", "properties": {"off": OFF}}, where)
     properties, each = spec.get("properties"), spec.get("each")
-    found = [msg("shape_missing", f"{where}.{name}") for name, inner in (properties or {}).items()
+    if each is not None and isinstance(spec.get("default"), dict) and spec["default"]:
+        properties = dict.fromkeys(spec["default"], each)
+    found = [msg("shape_missing", f"{where}.{name}" if where else name) for name, inner in (properties or {}).items()
              if inner.get("required") and "default" not in inner and name not in value]
     for name, item in value.items():
         place = f"{where}.{name}" if where else name
-        inner = (properties or {}).get(name, each)
+        inner = each if properties is None else properties.get(name)
         if properties is not None and inner is None or "names" in spec and not re.fullmatch(spec["names"], name):
             found.append(msg("shape_unknown", place))
         elif inner is not None:

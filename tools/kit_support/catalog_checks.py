@@ -12,11 +12,11 @@ from .context import KIT, msg
 # Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next.
 TEXT, ARGV = {"shape": "text", "required": True}, {"shape": "texts", "required": True}
 PROVIDER = {"shape": "object", "properties": {
-    "binary": TEXT, "model": TEXT, "efforts": {"shape": "object", "each": TEXT},
+    "binary": TEXT, "model": TEXT, "efforts": {"shape": "object", "each": TEXT, "required": True},
     "commonPrompt": {**TEXT, "pattern": r"\.harness/kit/[^ ]+\.md"}, "hook": {**TEXT, "pattern": "[a-z][a-z0-9-]*"},
     "skillPrefix": {**TEXT, "pattern": r"[^\sA-Za-z0-9]"}, "journaled": {"shape": "flag", "required": True},
     "secretOptional": {"shape": "flag", "required": True},
-    "strayCredentials": {"shape": "texts", "pattern": "[A-Z][A-Z0-9_]*", "default": []}, "denies": {"shape": "texts", "default": []},
+    "strayCredentials": {**ARGV, "pattern": "[A-Z][A-Z0-9_]*", "minimum": 0}, "denies": {**ARGV, "minimum": 0},
     "delegate": {"shape": "object", "required": True, "properties": {
         "create": {"shape": "texts"}, "start": ARGV, "resume": ARGV, "mode": {"shape": "text", "pattern": "--[a-z-]+"},
         "learn": {"shape": "text"}}}}}
@@ -171,7 +171,6 @@ def standard_problems() -> list[str]:
             if msg("kit_text_limit", limit) not in rows.get(field, "")]
 
 
-@functools.cache
 @functools.cache
 def schema_fields(kind: str) -> frozenset[str]:
     document, caption = SCHEMA_TABLES[kind]
