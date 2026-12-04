@@ -89,7 +89,6 @@
             }
           }
         },
-        "doc": {"$ref": "#/$defs/path"},
         "prompts": {
           "type": "object",
           "propertyNames": {"pattern": "[a-z][a-z0-9-]*"},

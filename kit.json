@@ -137,7 +137,6 @@
     ".harness/prompts/steps/verification/test-audit.md": {"render": true},
     ".harness/prompts/steps/draft-pr/draft-pr.md": {"render": true},
     ".harness/prompts/steps/final-gates/gates.md": {"render": true},
-    ".harness/prompts/steps/release-merge/ready.md": {"render": true},
     ".harness/utils/provisioning/lib/dotnet.sh": {"module": "stack/dotnet"},
     ".harness/utils/provisioning/messages.env": {"extend": ".harness/project/messages.env"},
     ".harness/utils/provisioning/patches/lsp-mcp-server-1.1.26.patch": {"module": ["stack/dotnet", "stack/node"]},

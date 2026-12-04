@@ -59,7 +59,7 @@ STEP_PROMPTS = ".harness/kit/prompts/steps"
 
 
 def step_docs(declared: dict) -> dict[str, dict]:
-    return {name: {**process, "steps": [{**step, "doc": step.get("doc") or f"{STEP_PROMPTS}/{name}/{step['id']}.md"}
+    return {name: {**process, "steps": [{**step, "doc": f"{STEP_PROMPTS}/{name}/{step['id']}.md"}
                                         for step in process["steps"]]}
             for name, process in declared.items()}
 

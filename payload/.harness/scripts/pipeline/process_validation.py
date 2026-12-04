@@ -23,7 +23,6 @@ from text_templates import fill
 import shape
 
 ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate", "resume")
-STEP_PROMPT = r"\.harness/kit/prompts/steps/[a-z0-9-]+/[a-z0-9-]+\.md"
 REQUIRED_PHRASES = ("decided-missing", "decided-empty", "decided-cut", "decided-resolved", "input-missing",
                     "input-diff", "input-context", "input-context-cut", "local-context-missing")
 
@@ -125,16 +124,11 @@ def check_calls(path: str, where: str, problems: list[str]) -> None:
 
 
 def check_paths(problems: list[str]) -> None:
-    declared = load_methodology() or {}
-    places = reachable(declared)[0] if declared else {}
-    tasks = {process for pipeline, place in places.items() if place == "task" for process in declared["pipelines"][pipeline]}
     for name, process in processes().items():
         where = msg("pipeline_where_pipeline", name)
         check_target(process["doc"], where, problems)
         for step in process["steps"]:
             step_where = msg("pipeline_where_step", where, step["id"])
-            if name in tasks and step["executor"] == "agent" and not re.fullmatch(STEP_PROMPT, step["doc"]):
-                problems.append(platform_messages.msg("pipeline_agent_section", step_where))
             check_target(step["doc"], step_where, problems)
             for item in step.get("readiness", []):
                 if item.get("doc"):

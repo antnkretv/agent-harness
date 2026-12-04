@@ -866,7 +866,6 @@
           "done": [
             "release-pr"
           ],
-          "doc": ".agents/skills/ah-release/SKILL.md",
           "prompts": {
             "cut": {
               "prompt": ".harness/kit/prompts/steps/release-cut/cut/cut.md",
@@ -944,7 +943,6 @@
               "cut"
             ]
           },
-          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
           "prompts": {
             "merge": {
               "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
@@ -971,7 +969,6 @@
             "release-delivered"
           ],
           "workflow": "release",
-          "doc": ".agents/skills/ah-release/SKILL.md",
           "prompts": {
             "wait": {
               "prompt": ".harness/kit/prompts/session/release-wait.md",
@@ -1011,8 +1008,7 @@
           "needs": [
             "release-delivered"
           ],
-          "workflow": "release",
-          "doc": ".agents/skills/ah-release/SKILL.md"
+          "workflow": "release"
         },
         {
           "id": "merge",
@@ -1030,7 +1026,6 @@
               "back"
             ]
           },
-          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
           "prompts": {
             "merge": {
               "prompt": ".harness/kit/prompts/steps/release-merge/merge/merge.md",
@@ -1053,7 +1048,6 @@
           "done": [
             "fix-green"
           ],
-          "doc": ".agents/skills/ah-release/SKILL.md",
           "prompts": {
             "fix": {
               "prompt": ".harness/kit/prompts/steps/release-fix/checks/fix.md",
@@ -1070,7 +1064,6 @@
           "done": [
             "fix-ready-status"
           ],
-          "doc": ".agents/skills/ah-release/SKILL.md",
           "prompts": {
             "review": {
               "prompt": ".harness/kit/prompts/steps/release-fix/review/review.md",
@@ -1094,7 +1087,6 @@
             "merged"
           ],
           "method": "squash",
-          "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
           "prompts": {
             "merge": {
               "prompt": ".harness/kit/prompts/steps/release-fix/merge/merge.md",
@@ -1120,7 +1112,6 @@
           "done": [
             "release-closed"
           ],
-          "doc": ".agents/skills/ah-release/SKILL.md",
           "prompts": {
             "close": {
               "prompt": ".harness/kit/prompts/steps/release-close/close/close.md",
