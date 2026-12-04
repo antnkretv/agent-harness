@@ -57,7 +57,8 @@ def print_secrets() -> None:
     print(msg("setup_secrets_plan"))
     for secret, owner in sorted(needed.items()):
         print(msg("setup_secret_use", secret, owner, secrets_use(owner) or msg("value_absent")))
-    print(forge.secrets_where())
+    if where := forge.secrets_where():
+        print(where)
 
 
 def check_secrets() -> int:

@@ -4,6 +4,6 @@ ${ChangeIssues}
 
 ${ChangeFixes}
 
-${ChangeStats}
-
 ${ChangeAttribution}
+
+${ChangeStats}

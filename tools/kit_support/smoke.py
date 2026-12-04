@@ -839,6 +839,10 @@ class Smoke:
                     ".harness/kit/scripts/agent/agent-rules.py", "--dry-run"], reason=".agents/rules/team/legacy.md")
         shutil.rmtree(junction)
         self.check(msg("smoke_rules_dry_run_kept"), (self.repo / ".cursor/rules/team/legacy.mdc").is_file())
+        self.write(".codex/skills/plain/SKILL.md", "---\nname: plain\ndescription: smoke\n---\n\n# Скилл\n")
+        self.expect(msg("smoke_rules_skill_clash"), [sys.executable, ".harness/kit/scripts/agent/agent-rules.py", "--dry-run"],
+                    1, reason=".agents/skills/plain")
+        shutil.rmtree(self.repo / ".codex/skills")
         self.expect(msg("smoke_rules_moved"), self.harness("install"), reason="-> .agents/skills/plain/SKILL.md")
         plain = self.read(".agents/skills/plain/SKILL.md")
         self.check(msg("smoke_rules_requested"), plain.startswith('---\nname: plain\ndescription: "smoke"\n---\n\n# Без матчеров')

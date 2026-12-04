@@ -400,8 +400,7 @@ def provisioning(tool: str) -> str:
 
 
 def installed_program(tool: str) -> str | None:
-    local = os.path.expanduser(f"~/.local/bin/{tool}")
-    return shutil.which(tool) or (local if os.path.isfile(local) and os.access(local, os.X_OK) else None)
+    return shutil.which(tool) or shutil.which(tool, path=os.path.expanduser("~/.local/bin"))
 
 
 @functools.cache

@@ -143,7 +143,11 @@ def outside_text(path: str, text: str, kit: str) -> str:
 def compose(path: str, current: str, template: str, kit: str) -> str:
     block = template[slice(*block_of(template, *markers(path, kit)))]
     found = layout(path, current, kit)
-    content = "\n\n".join([found.mine] * bool(found.mine) + [part.lstrip("\n").rstrip() for part in found.outside if part.strip()])
+    outside = found.outside
+    lines, preamble = outside[0].lstrip("\n").split("\n"), block.split("\n\n", 1)[0].split("\n")[1:]
+    if lines[:len(preamble)] == preamble:
+        outside[0] = "\n".join(lines[len(preamble):])
+    content = "\n\n".join([found.mine] * bool(found.mine) + [part.lstrip("\n").rstrip() for part in outside if part.strip()])
     begin, end = markers(path, PROJECT_BLOCK)
     own = begin + "\n" + (content + "\n" if content else "") + ("  " if found.head else "") + end
     first, second = (own, block) if layout(path, template, kit).project_first else (block, own)

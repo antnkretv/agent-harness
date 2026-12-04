@@ -178,10 +178,14 @@ class Plan:
                 return
         self.problems.append(msg("agent_rules_name_taken", path, place, stem))
 
+    def skill_taken(self, folder: str) -> bool:
+        return (os.path.exists(os.path.join(ROOT, folder)) or folder in self.folders.values()
+                or any(target.startswith(folder + "/") for target in [*self.moves.values(), *self.layer]))
+
     def place_skill(self, path: str) -> None:
-        folder = f"{agent_links.SKILLS}/{posixpath.splitext(posixpath.basename(path))[0]}"
-        if (os.path.exists(os.path.join(ROOT, folder)) or folder in self.folders.values()
-                or any(target.startswith(folder + "/") for target in [*self.moves.values(), *self.layer])):
+        stem = posixpath.splitext(posixpath.basename(path))[0]
+        folder = f"{agent_links.SKILLS}/{re.sub(r'[^a-z0-9]+', '-', stem.lower()).strip('-')}"
+        if self.skill_taken(folder):
             self.problems.append(msg("agent_rules_skill_taken", path, folder))
             return
         self.moves[path] = folder + "/SKILL.md"
@@ -215,8 +219,7 @@ class Plan:
                     self.removed.append(source)
                     continue
                 target = f"{agent_links.SKILLS}/{name}"
-                if (os.path.exists(os.path.join(ROOT, target)) or target in self.folders.values()
-                        or any(path.startswith(target + "/") for path in self.layer)):
+                if self.skill_taken(target):
                     self.problems.append(msg("agent_rules_skill_taken", source, target))
                     continue
                 self.folders[source] = target
