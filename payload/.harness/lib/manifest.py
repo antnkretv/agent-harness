@@ -8,7 +8,7 @@ import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from manifest_defaults import STACK, dotnet_app, effective, enabled, manifest_shape, merged, module_on, shape_problems  # noqa: E402
+from manifest_defaults import STACK, dotnet_apps, effective, enabled, manifest_shape, merged, module_on, shape_problems  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
@@ -397,8 +397,8 @@ def rule_setting(rule: str, key: str):
     return merged(default, values[key]) if key in values else copy.deepcopy(default)
 
 
-def dotnet_solution() -> str:
-    return dotnet_app(project()).get("solution", "")
+def dotnet_solutions() -> list[str]:
+    return list(dict.fromkeys(app["solution"] for app in dotnet_apps(project())))
 
 
 def references(path: str, kind: str) -> list[str]:

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import ci_common
 import dotnet_sdk
-from ci_common import LIVE_DOC_PREFIXES, app_prefix, dotnet_solution, get_list, get_records, msg, tracked, workflow_files
+from ci_common import LIVE_DOC_PREFIXES, app_prefix, dotnet_solutions, get_list, get_records, msg, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
@@ -302,15 +302,17 @@ def main() -> int:
         findings, version = node_contracts()
         failures.extend(findings)
         print(f"  Node.js: .node-version = {version}")
-    solution = dotnet_solution()
-    if "dotnet" in active or solution:
-        if not solution or not (ROOT / solution).is_file():
-            failures.append(msg("pins_solution_missing", solution or msg("value_absent")))
-        else:
-            findings, sdk, count = dotnet_contracts(ROOT / solution)
-            failures.extend(findings)
-            print(f"  .NET SDK: {relative(dotnet_sdk.pin(ROOT / solution, ROOT).path)} = {sdk}")
-            print(msg("pins_summary_nuget", count))
+    solutions = dotnet_solutions()
+    if "dotnet" in active and not solutions:
+        failures.append(msg("pins_solution_missing", msg("value_absent")))
+    for solution in solutions:
+        if not (ROOT / solution).is_file():
+            failures.append(msg("pins_solution_missing", solution))
+            continue
+        findings, sdk, count = dotnet_contracts(ROOT / solution)
+        failures.extend(findings)
+        print(f"  .NET SDK: {relative(dotnet_sdk.pin(ROOT / solution, ROOT).path)} = {sdk}")
+        print(msg("pins_summary_nuget", count))
     if failures:
         print("\n" + msg("pins_diverged"))
         for failure in failures:

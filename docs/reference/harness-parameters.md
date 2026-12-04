@@ -40,7 +40,7 @@
 | `path` | да | каталог приложения от корня репозитория без `./` и `/` в конце; `.` - корень |
 | `stack` | да | `node`, `dotnet`, `python`, `go`, `jvm` или `other`; приложение включает путь `stack/<стек>` ([стеки](#стеки-приложений)) |
 | `check` | да | полный гейт приложения для CI и ручного запуска, строка Bash; у `node` - `npm run <скрипт>` со скриптом из `scripts` в `package.json` приложения, у другого стека `npm run` не принимается |
-| `solution` | у `dotnet` | решение `.sln` или `.slnx` от корня репозитория, которое собирает `check`; настройка предлагает его из дерева. По решению первого приложения `dotnet` Check и сессия агента ставят SDK, `apply` пишет импорт журнала диагностик, `ensure-repo-deps.sh` зовет `dotnet restore` |
+| `solution` | у `dotnet` | решение `.sln` или `.slnx` от корня репозитория, которое собирает `check`; настройка предлагает выбранное в вопросе "Решения .NET?". По решению каждого приложения `dotnet` Check и сессия агента ставят SDK, `apply` пишет импорт журнала диагностик, `ensure-repo-deps.sh` зовет `dotnet restore`, гейт `build-diagnostics` читает его журналы |
 | `doc` | нет | документ приложения для таблицы областей |
 | `skill` | нет | скилл приложения для таблицы областей |
 | `entries` | нет | точки входа проверок приложения по ролям ([раздел](#точки-входа-приложения)); у стека без адаптера роль `architecture` - гейт его границ |
@@ -90,7 +90,7 @@
 
 | Путь | Что ставит |
 | --- | --- |
-| `stack/dotnet` | адаптер .NET `.harness/dotnet/`: журнал диагностик SARIF `Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`, гейты `build-diagnostics` и `dotnet-format`; анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture`. Гейт `build-diagnostics` читает журнал конфигурации из `-c` или `--configuration` команды `check`, без них - `Debug` |
+| `stack/dotnet` | адаптер .NET `.harness/dotnet/`: журнал диагностик SARIF `Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`, гейты `build-diagnostics` и `dotnet-format`; анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture`. Гейт `build-diagnostics` идет по каждому приложению `dotnet` и читает журнал его решения в конфигурации из `-c` или `--configuration` его команды `check`, без них - `Debug` |
 | `stack/node` | границы слоев ESLint `.config/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](gates.md#node)) |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
@@ -522,9 +522,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 ### githooks
 
 Git-хуки комплекта `.harness/kit/githooks` ставятся всегда: `apply` ставит основному клону `core.hooksPath` =
-`.harness/kit/githooks`; на старте сессии агента то же делает установка слоя `ah.py install`. Прежний `core.hooksPath`
-проекта, например husky, `apply` заменяет и называет предупреждением отчета: его хуки больше не
-запускаются. Формат коммитов ветки проверяет и гейт `commit-format` в Check.
+`.harness/kit/githooks`; на старте сессии агента то же делает установка слоя `ah.py install`. Формат коммитов ветки проверяет и гейт `commit-format` в Check.
 
 Вне конвейера хуки ничего не проверяют и не блокируют: основной клон получает только хуки синхронизации.
 `post-checkout` ставит версию комплекта из lock после переключения ветки, `post-merge` - после мержа и

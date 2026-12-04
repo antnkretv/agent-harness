@@ -16,7 +16,7 @@ cd "$REPO_ROOT" || { warn @cd_failed "$REPO_ROOT"; exit 1; }
 say @web_setup_repo "$REPO_ROOT"
 
 scripts=.harness/kit/utils/provisioning/scripts
-solution="$(manifest_get '.apps[].solution' '')"
+solutions="$(manifest_list '.apps[].solution' '')"
 steps="$(manifest_list '.setup.snapshot' '')"
 
 failed=0
@@ -28,9 +28,11 @@ say @web_setup_shellcheck
 say @web_setup_gitleaks
 "$scripts/ensure-gitleaks.sh" >/dev/null || { warn @check_failed ensure-gitleaks.sh; failed=1; }
 
-if [ -n "$solution" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
+if [ -n "$solutions" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
   say @web_setup_dotnet
-  "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")" || { warn @check_failed ensure-dotnet-sdk.sh; failed=1; }
+  while IFS= read -r solution; do
+    "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")" || { warn @check_failed ensure-dotnet-sdk.sh; failed=1; }
+  done <<< "$solutions"
   say @web_setup_pwsh
   "$scripts/ensure-pwsh.sh" >/dev/null || warn @web_setup_optional_failed ensure-pwsh.sh
 fi

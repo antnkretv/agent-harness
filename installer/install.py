@@ -20,7 +20,7 @@ from .resources import (
     SETTINGS_DEFAULTS,
     git,
     index_modes,
-    hooks_set,
+    GITHOOKS,
     kit_path,
     kit_tree,
     prefixes,
@@ -167,8 +167,7 @@ def apply(args: argparse.Namespace) -> int:
         built = run_gate(root, [sys.executable, kit_path(GLOSSARY_RULE_TOOL), "--glossary"])
         if built.returncode:
             installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE_TOOL, (built.stderr or built.stdout).strip()))
-        if replaced := hooks_set(root):
-            installer.warnings.append(replaced)
+        git(root, "config", "core.hooksPath", GITHOOKS, check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])
             if not quiet:

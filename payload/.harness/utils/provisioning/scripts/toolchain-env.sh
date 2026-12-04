@@ -66,11 +66,12 @@ _toolchain_compute() {
   if [ -r "$_toolchain_root/.harness/kit/utils/provisioning/lib/dotnet.sh" ]; then
     # shellcheck source=../lib/dotnet.sh
     . "$_toolchain_root/.harness/kit/utils/provisioning/lib/dotnet.sh"
-    solution="$(manifest_get '.apps[].solution' '')"
-    dir="$_toolchain_root"
-    [ -z "$solution" ] || dir="$_toolchain_root/$(dirname "$solution")"
-    sdk="$(resolve_dotnet_sdk_root "$dir" "${DOTNET_INSTALL_DIR:-$HOME/.dotnet}")"
-    [ -z "$sdk" ] || DOTNET_ROOT="$sdk"
+    while IFS= read -r solution; do
+      dir="$_toolchain_root"
+      [ -z "$solution" ] || dir="$_toolchain_root/$(dirname "$solution")"
+      sdk="$(resolve_dotnet_sdk_root "$dir" "${DOTNET_INSTALL_DIR:-$HOME/.dotnet}")"
+      [ -z "$sdk" ] || { DOTNET_ROOT="$sdk"; break; }
+    done <<< "$(manifest_list '.apps[].solution' '')"
     vstest="$(dotnet_vstest_artifacts_base)"
     [ -z "$vstest" ] || VSTEST_ARTIFACTS_BASE_DIRECTORY="$vstest"
   fi

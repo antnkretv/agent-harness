@@ -289,9 +289,10 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
 
 
 def stack_files(root: Path, project: dict) -> list[Finding]:
-    solution = manifest_defaults().dotnet_app(project).get("solution", "")
-    if not solution:
-        return []
+    return [finding for app in manifest_defaults().dotnet_apps(project) for finding in solution_pin(root, app["solution"])]
+
+
+def solution_pin(root: Path, solution: str) -> list[Finding]:
     found = shipped_module("lib/dotnet_sdk.py").pin(root / solution, root)
     where = found.path.relative_to(root).as_posix()
     if found.problem == "missing":

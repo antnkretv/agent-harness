@@ -21,7 +21,7 @@ if [ "${AGENT_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
-solution="$(manifest_get '.apps[].solution' '')"
+solutions="$(manifest_list '.apps[].solution' '')"
 
 scripts=.harness/kit/utils/provisioning/scripts
 status=0
@@ -49,8 +49,10 @@ run() {
   { say "${say[@]}"; tail -n "+$((before + 1))" "$log" | tail -n 15; } >&"$out"
 }
 
-if [ -n "$solution" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
-  run @session_dotnet hard "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
+if [ -n "$solutions" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
+  while IFS= read -r solution; do
+    run @session_dotnet hard "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
+  done <<< "$solutions"
   run @session_pwsh @session_pwsh_failed "$scripts/ensure-pwsh.sh"
 fi
 

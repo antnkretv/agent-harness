@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
 from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, methodology, msg, rules_by_id, shell_scripts  # noqa: E402
-from manifest import dotnet_app, dotnet_solution, own_entries, project, unset_roles  # noqa: E402
+from manifest import dotnet_solutions, own_entries, unset_roles  # noqa: E402
 
 
 @dataclass
@@ -88,7 +88,7 @@ CONFIGURATION = re.compile(r"(?:^|\s)(?:-c|--configuration)[\s=]+([\w.-]+)")
 
 
 def build_configuration(app: dict) -> str:
-    found = CONFIGURATION.search(app.get("check", ""))
+    found = CONFIGURATION.search(app["check"])
     return found[1] if found else "Debug"
 
 
@@ -143,11 +143,11 @@ def plan(base: str, changed: list[str], docs: bool = False,
     stacks = {app.get("stack") for app in apps}
     if "node" in stacks:
         gates.append(Gate("node-adapter", [python, scripts + "check-node-adapter.py"], code=True))
-    if dotnet_solution() and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
+    if dotnet_solutions() and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
         gates.append(Gate("dotnet-format", [python, scripts + "check-dotnet-format.py"], code=True))
-    if "dotnet" in stacks:
-        configuration = build_configuration(dotnet_app(project()))
-        gates.append(Gate("build-diagnostics", [python, scripts + "check-build-diagnostics.py", "--configuration", configuration], code=True))
+    gates += [Gate("build-diagnostics", [python, scripts + "check-build-diagnostics.py", "--configuration", build_configuration(app),
+                                         "--solution", app["solution"]], code=True)
+              for app in apps if app["stack"] == "dotnet" and app.get("solution")]
     for app in apps:
         gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"],
                        title=msg("all_role_title", app["id"], role, entry["command"]))

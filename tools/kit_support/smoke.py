@@ -984,7 +984,7 @@ class Smoke:
         self.plant("Unused.cs", "src/Modules/Sample/Sample.Domain/Shared/Services/Unused.cs")
         run(["dotnet", "build", "Sample.slnx", "-c", "Release"], solution)
         self.expect(msg("smoke_dotnet_diagnostics"), [sys.executable, ".harness/kit/scripts/check/check-build-diagnostics.py",
-                                                       "--configuration", "Release"], -1, reason="CS0168")
+                                                       "--configuration", "Release", "--solution", "src/Sample.slnx"], -1, reason="CS0168")
         self.restore()
         targets = "src/Directory.Build.targets"
         text = self.read(targets)

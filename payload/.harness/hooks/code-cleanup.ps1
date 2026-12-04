@@ -27,25 +27,19 @@ function Get-PlatformMessage {
   })
 }
 
-$solution = ''
+$solutions = @()
 $manifest = Join-Path $root '.harness/project/manifest.json'
 if (Test-Path $manifest) {
   try {
-    $solution = @((Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).apps | Where-Object { $_.stack -eq 'dotnet' -and $_.solution } | ForEach-Object { $_.solution })[0]
+    $solutions = @((Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).apps | Where-Object { $_.stack -eq 'dotnet' -and $_.solution } | ForEach-Object { $_.solution })
   } catch {
     [Console]::Error.WriteLine((Get-PlatformMessage cleanup_manifest_unparsed))
     exit 0
   }
 }
 
-if (-not $solution) {
+if (-not $solutions) {
   [Console]::Error.WriteLine((Get-PlatformMessage cleanup_no_solution))
-  exit 0
-}
-
-$sln = Join-Path $root $solution
-if (-not (Test-Path $sln)) {
-  [Console]::Error.WriteLine((Get-PlatformMessage cleanup_solution_missing $solution))
   exit 0
 }
 
@@ -54,8 +48,15 @@ $staged = @(git -c core.quotepath=false -C $root diff --cached --name-only --dif
 $formattable = $staged | Where-Object { $_ -match '\.(cs|csproj|props|targets)$' -or $_ -eq '.editorconfig' }
 if (-not $formattable) { exit 0 }
 
-dotnet format style $sln --verbosity quiet | Out-Null
-dotnet format analyzers $sln --no-restore --verbosity quiet | Out-Null
+foreach ($solution in $solutions) {
+  $sln = Join-Path $root $solution
+  if (-not (Test-Path $sln)) {
+    [Console]::Error.WriteLine((Get-PlatformMessage cleanup_solution_missing $solution))
+    continue
+  }
+  dotnet format style $sln --verbosity quiet | Out-Null
+  dotnet format analyzers $sln --no-restore --verbosity quiet | Out-Null
+}
 
 Push-Location $root
 dotnet tool restore | Out-Null

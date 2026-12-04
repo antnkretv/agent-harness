@@ -40,7 +40,7 @@ done
 [ -n "$REPO" ] || REPO="$(harness_project_root)"
 cd "$REPO" || die @no_dir "$REPO"
 
-solution="$(manifest_get '.apps[].solution' '')"
+solutions="$(manifest_list '.apps[].solution' '')"
 apps="$(manifest_list '.apps[].path' '')"
 steps=""
 [ "$STEPS" = 0 ] || steps="$(manifest_list '.setup.session' '')"
@@ -65,9 +65,11 @@ fi
 
 status=0
 
-if [ -n "$solution" ]; then
-  say @repo_deps_root_command "dotnet restore $solution"
-  dotnet restore "$solution" || { warn @check_failed "dotnet restore"; status=1; }
+if [ -n "$solutions" ]; then
+  while IFS= read -r solution; do
+    say @repo_deps_root_command "dotnet restore $solution"
+    dotnet restore "$solution" || { warn @check_failed "dotnet restore"; status=1; }
+  done <<< "$solutions"
 else
   say @repo_deps_no_solution
 fi

@@ -30,9 +30,8 @@ def app_stacks(project: dict) -> list[str]:
     return list(dict.fromkeys(app["stack"] for app in _apps(project) if isinstance(app.get("stack"), str)))
 
 
-def dotnet_app(project: dict) -> dict:
-    return next((app for app in _apps(project) if app.get("stack") == "dotnet" and isinstance(app.get("solution"), str)
-                 and app["solution"]), {})
+def dotnet_apps(project: dict) -> list[dict]:
+    return [app for app in _apps(project) if app.get("stack") == "dotnet" and isinstance(app.get("solution"), str) and app["solution"]]
 
 
 def enabled(project: dict) -> frozenset[str]:
