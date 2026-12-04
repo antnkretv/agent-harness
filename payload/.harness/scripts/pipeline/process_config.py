@@ -113,7 +113,7 @@ def pass_values(entry: dict, change: str = "", data: str = "", decided: str = ""
     }
 
 
-def session(name: str, change: str = "", data: str = "", decided: str = "") -> dict:
+def session(name: str, change: str = "", data: str = "", decided: str = "", kind: str = "") -> dict:
     entry = next((p for p in passes() if p["id"] == name), None)
     if entry is None:
         raise ValueError(msg("pipeline_no_pass", name))
@@ -122,7 +122,7 @@ def session(name: str, change: str = "", data: str = "", decided: str = "") -> d
         prompt = prompt_text(entry)
     except OSError:
         raise ValueError(msg("pipeline_no_prompt_files", name)) from None
-    runner = selected_runner(entry["runner"])
+    runner = runner_for(entry["runner"], kind) if kind else selected_runner(entry["runner"])
     return {
         "kind": runner["kind"],
         "model": runner["model"],

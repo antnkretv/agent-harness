@@ -446,9 +446,8 @@ git тоже (`--output`).
 авторской сессии. Модель проходов - модель комплекта для провайдера сессии (`provider.model` расширения
 модуля `agents` каталога); для неизвестного провайдера проходы идут моделью сессии.
 
-С `--execute` скрипт запускает сессии через `agent-run.py --mode review`. Исполнитель - `AGENT_PROVIDER`,
-иначе аргумент `--provider`, иначе провайдер авторской сессии, иначе агент разработки (модуль
-`agents`). Маркер вердикта называет исполнителя, который разбирал PR.
+С `--execute` скрипт запускает сессии через `agent-run.py --mode review`. Исполнитель - аргумент
+`--provider`: скилл передает CLI своей сессии, без аргумента проходы не запускаются. Маркер вердикта называет исполнителя, который разбирал PR.
 
 База пакета - снимок базы PR у поставщика кода (`base_sha`), а не свежая ветка в origin: база, ушедшая
 вперед, круг не роняет. `--base` должен указывать на тот же снимок, иначе скрипт откажет. Исключение:
@@ -464,7 +463,7 @@ origin и при ушедшей вперед базе отказывает.
 ./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --provider <провайдер> --context TestResults/review-context.md
 ./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --collect --work <каталог круга из вывода подготовки>
 ./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --collect --work <каталог круга из вывода подготовки> --publish
-./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --execute --publish --context TestResults/review-context.md
+./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --provider <агент> --execute --publish --context TestResults/review-context.md
 ```
 
 `--reason` - ключ причины из записи `LocalReason` реестра

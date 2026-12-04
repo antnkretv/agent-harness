@@ -64,6 +64,7 @@ def main() -> int:
     served = [entry["id"] for entry in agent_prompts()] if os.path.exists(harness_file(METHODOLOGY)) else None
     group.add_argument("--emit-provider", choices=served, help=msg("process_cli_provider"))
     parser.add_argument("--change", default="", metavar="N", help=msg("process_cli_change"))
+    parser.add_argument("--provider", default="", metavar="KIND", help=msg("process_cli_pass_provider"))
     args = parser.parse_args()
 
     emitting = args.emit_pass or args.emit_fallback or args.emit_prompt or args.emit_agent or args.emit_provider
@@ -81,7 +82,7 @@ def main() -> int:
         if args.emit_pass:
             values = given()
             print(json.dumps(session(args.emit_pass, forge.change_link(args.change) if args.change else "",
-                                     values.get("ReviewInput", ""), values.get("ReviewDecided", "")),
+                                     values.get("ReviewInput", ""), values.get("ReviewDecided", ""), args.provider),
                              ensure_ascii=False))
             return 0
         if args.emit_fallback:

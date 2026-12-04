@@ -23,7 +23,7 @@ import sys
 import tempfile
 import time
 from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, methodology, msg
-from process_config import RUNNER_KINDS, dev_kind, phrases
+from process_config import RUNNER_KINDS, phrases
 from authorship import sign
 from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, FETCH_TIMEOUT, fetch, git, install_kit, pushed, say, say_err, snapshot
 
@@ -115,16 +115,12 @@ def drop_tree(head: str, base: str) -> None:
             git("worktree", "remove", "--force", path, repo=path, check=False)
 
 
-def provider(requested: str = "") -> str:
-    return next((kind for kind in (requested, os.environ.get("AGENT_PROVIDER", ""), dev_kind()) if kind in RUNNER_KINDS), "")
-
-
 def emit_pass(base: str, name: str, pr: str, kind: str, data: str) -> dict:
     gate = base_script(base, GATE)
     if gate is None:
         raise RuntimeError(msg("local_base_gate_missing", name, base, GATE))
-    env = dict(os.environ, AGENT_PROVIDER=kind, ReviewInput=data)
-    result = subprocess.run([sys.executable, gate, "--emit-pass", name, "--change", pr],
+    env = dict(os.environ, ReviewInput=data)
+    result = subprocess.run([sys.executable, gate, "--emit-pass", name, "--change", pr, "--provider", kind],
                             capture_output=True, text=True, encoding="utf-8",
                             env=env, check=False)
     if result.returncode != 0:
@@ -467,7 +463,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
         return 0
 
     limit = time.time() + (float(minutes) + 1) * 60
-    stamp = {"SHA": head_sha, "Provider": kind or args.provider, "Task": original[2],
+    stamp = {"SHA": head_sha, "Provider": kind, "Task": original[2],
              "Round": change_cost.round_of(int(args.pr), head_sha), "Reason": args.reason}
     results = [collect(job, mark, reason, work, limit, stamp) for job in jobs]
     if original != (snapshot(head), snapshot(base), review_evidence.task_hash(int(args.pr))):
@@ -507,7 +503,9 @@ def pass_prompt(text: str, base: str, prompt_path: str, base_ref: str, reason: s
 def raise_passes(args, reason, entries, base, base_ref, work, head,
                  context, prompt_path, allowed, disallowed, jobs: list, missing: str, minutes: int,
                  data: str) -> str:
-    kind = provider(args.provider)
+    kind = args.provider
+    if kind not in RUNNER_KINDS:
+        raise RuntimeError(msg("local_provider_required", ", ".join(RUNNER_KINDS)))
     for entry in entries:
         name = entry["id"]
         fields = emit_pass(base, name, str(args.pr), kind, data)
@@ -562,7 +560,7 @@ def main() -> int:
     parser.add_argument("--context", metavar="FILE", help=msg("local_cli_context"))
     parser.add_argument("--base", metavar="REF", help=msg("local_cli_base"))
     parser.add_argument("--work", metavar="DIR", help=msg("local_cli_work"))
-    parser.add_argument("--provider", default="session", help=msg("local_cli_provider"))
+    parser.add_argument("--provider", default="", help=msg("local_cli_provider"))
     parser.add_argument("--keep", action="store_true", help=msg("local_cli_keep"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help=msg("local_cli_dry_run"))
