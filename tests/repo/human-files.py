@@ -132,6 +132,8 @@ DENIED_COMMANDS = (
     "gawk --include=inplace '{print}' README.md",
     "sed -i -e 's/a/b/' -e 's/c/d/' docs/README.md",
     "perl -i -pe 's/OLD/x/' AGENTS.md",
+    "git rm ':(literal)README.md'",
+    "git checkout -- ':(top)AGENTS.md'",
 )
 
 ALLOWED_COMMANDS = (
@@ -179,6 +181,7 @@ ALLOWED_COMMANDS = (
     "gh api repos/o/r/issues -f body='see `rm AGENTS.md` and $(rm README.md)'",
     "y=$(cat README.md - <<'EOF'\nfooter\nEOF\n)",
     "git apply --exclude=README.md fix.patch",
+    "git commit -F - <<\\EOF\nhook: `rm README.md` and $(rm AGENTS.md)\nEOF",
     "sed -i 's/README\\.txt/README.md/' MAINTAINING.md",
     "sed -i -e 's/x/AGENTS.md/' MAINTAINING.md",
     "perl -pi -e 's/OLD/AGENTS.md/' MAINTAINING.md",
@@ -207,6 +210,7 @@ def denied(event: dict, project: str) -> bool:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     problems = []
     count = 0
 

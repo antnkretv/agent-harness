@@ -49,13 +49,15 @@ Smoke не подтверждает настройку секретов, дос�
   `sed -i` и `perl -i` с таким файлом (не в тексте программы), `gawk -i inplace` и `--include=inplace`, `mv`, `cp`, `rm`, `ln`, `install`, `truncate`, `touch`, `rsync`,
   `unlink`, `shred`, `sponge`, `ed` с таким путем, в том числе источником (кроме фильтров `rsync`
   `--exclude` и `--include`), `dd of=`, `find` с `-delete`, `-fprint` в такой файл или с `-exec` такой
-  команды, `git checkout`, `checkout-index`, `restore`, `mv`, `rm` и `stash push` с таким путем,
+  команды, `git checkout`, `checkout-index`, `restore`, `mv`, `rm` и `stash push` с таким путем, в том
+  числе с магией pathspec вроде `:(top)`,
   `git apply`, `git am` и `patch`, если патч из файла, перенаправления или heredoc затрагивает такой файл;
   файл патча ищется от исходного каталога и от каждого, названного в команде `cd`, `git -C` или
   `patch -d`. Так же разбираются команды внутри `bash -c` и связок вроде `bash -lc`, `sh -c`, `eval`,
   `env -S`, `flock -c`, `$(...)`, обратных кавычек, `<(...)` и `>(...)`, в том числе в двойных кавычках
-  и в heredoc без кавычек у ограничителя, но не в одинарных кавычках; после `sudo`, `env`, `nice`, `timeout`, `xargs`,
-  `time`, `stdbuf`, `ionice`, `flock`, `setsid`, `chronic`, `busybox` с их опциями, присваиваний и
+  и в heredoc без кавычек и `\` у ограничителя, но не в одинарных кавычках; после `sudo`, `doas`, `env`,
+  `nice`, `timeout`, `xargs`, `time`, `stdbuf`, `ionice`, `flock`, `setsid`, `chronic`, `busybox`, `exec`,
+  `command`, `builtin`, `nohup` с их опциями, присваиваний и
   ключевых слов `if`, `then`, `do`, `{`, `!`, `function`; с именем, разорванным кавычками, `$'...'` или `\`,
   и с продолжением строки. Комментарии, `<<` и экранированные обратные кавычки в кавычках не считаются;
   heredoc внутри `"$(cat <<'EOF' ... )"` - данные, а не команды. Вложенность глубже пяти уровней с

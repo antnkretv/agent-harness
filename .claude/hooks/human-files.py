@@ -68,6 +68,7 @@ HEREDOC_MARK = "__human_files_heredoc_{}__"
 PLACEHOLDER = re.compile(HEREDOC_MARK.format(r"(\d+)"))
 PATCHING = re.compile(r"\b(?:apply|patch)\b|\bgit\b.*\bam\b")
 DIFF_PATH = re.compile(r"^(?:diff --git|---|\+\+\+|rename from|rename to|copy from|copy to) (.+)$", re.MULTILINE)
+PATHSPEC_MAGIC = re.compile(r"^:(?:\([^)]*\)|[/!^]*)")
 DEPTH = 4
 
 
@@ -94,7 +95,7 @@ class Guard:
         return self._fold
 
     def name(self, path: str) -> bool:
-        name = path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+        name = PATHSPEC_MAGIC.sub("", path).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
         return name in PROTECTED or (name.lower() in FOLDED and self.fold())
 
     def path(self, path: str) -> bool:
@@ -364,7 +365,8 @@ def prepare(command: str, bodies: list[tuple[str, bool]]) -> str:
             found = HEREDOC.match(command, index)
             delimiter = next((g for g in found.groups()[1:] if g is not None), None) if found else None
             if found and delimiter in ends:
-                pending.append((found.group(1) == "-", delimiter, found.group(4) is not None))
+                expands = found.group(4) is not None and command[found.start(4) - 1] != "\\"
+                pending.append((found.group(1) == "-", delimiter, expands))
                 out.append("<< " + HEREDOC_MARK.format(len(bodies) + len(pending) - 1) + " ")
                 index = found.end()
                 continue
@@ -436,6 +438,7 @@ def deny(detail: str) -> None:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     raw = sys.stdin.read()
     try:
         detail = verdict(json.loads(raw))
