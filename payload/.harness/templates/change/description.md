@@ -5,3 +5,5 @@ ${ChangeIssues}
 ${ChangeFixes}
 
 ${ChangeStats}
+
+${ChangeAttribution}

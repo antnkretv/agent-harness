@@ -719,11 +719,8 @@ def check_prompt_files(referenced: set[str], problems: list[str]) -> None:
 
 
 def titled(methodology: dict) -> list[str]:
-    keys = [title_key("rule", rule["id"]) for rule in methodology["rules"]]
-    for name, process in methodology["processes"].items():
-        keys.append(title_key("process", name))
-        keys += [title_key("step", f"{name}_{step['id']}") for step in process["steps"]]
-        keys += [title_key("readiness", item["id"]) for step in process["steps"] for item in step.get("readiness", [])]
+    keys = [title_key("readiness", item["id"]) for process in methodology["processes"].values()
+            for step in process["steps"] for item in step.get("readiness", [])]
     keys += [title_key("pass", entry["id"]) for entry in methodology["review"]["passes"]]
     keys += [title_key("issue_type", name) for name in methodology["policies"]["issues"]["types"]]
     keys += [title_key("priority", name) for name in methodology["policies"]["issues"]["priorities"]]

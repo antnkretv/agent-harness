@@ -284,6 +284,15 @@ def module_paths() -> list[str]:
     return sorted(enabled(_data(MANIFEST)) - {"core"})
 
 
+def modules_at(folder: str) -> set[str]:
+    try:
+        with open(os.path.join(folder, ".harness", MANIFEST), encoding="utf-8") as handle:
+            raw = json.load(handle)
+    except (OSError, ValueError):
+        return set()
+    return enabled(project_values(raw)) if isinstance(raw, dict) else set()
+
+
 def _settings(path: str) -> tuple[dict, dict] | None:
     name, _, extension = path.partition("/")
     entry = _walk(f"modules.{name}", MANIFEST)

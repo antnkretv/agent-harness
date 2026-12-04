@@ -318,6 +318,9 @@ class GitLabForge(forge.Forge):
     def owner_steps(self, base: str, release: str) -> str:
         return msg("gitlab_owner_steps", base, release)
 
+    def secrets_where(self) -> str:
+        return msg("gitlab_secrets_where")
+
     def ci_files(self) -> list[str]:
         return [".gitlab-ci.yml", ".gitlab/ci/*.yml"]
 

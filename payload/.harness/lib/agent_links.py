@@ -19,6 +19,7 @@ SKILLS = ".agents/skills"
 RULES = ".agents/rules"
 PREFIX = "harness-"
 ADAPTERS = ((".claude", ".md", True), (".cursor", ".mdc", False))
+AGENT_FOLDERS = {"agents/claude-code": ".claude", "agents/codex": ".codex", "agents/cursor": ".cursor"}
 
 
 def linked(path: str | os.PathLike[str]) -> bool:
@@ -57,6 +58,12 @@ def glob_matches(pattern: str, path: str) -> bool:
     return bool(expression.fullmatch(path) or ("/" not in pattern and expression.fullmatch(path.rsplit("/", 1)[-1])))
 
 
+def agent_folders(root: Path) -> set[str]:
+    from manifest import modules_at
+
+    return {folder for module, folder in AGENT_FOLDERS.items() if module in modules_at(str(root))}
+
+
 def rule_files(root: Path) -> list[Path]:
     found = []
     for walked, folders, names in os.walk(root / RULES) if (root / RULES).is_dir() else ():
@@ -68,9 +75,10 @@ def rule_files(root: Path) -> list[Path]:
 
 def wanted(root: Path) -> dict[Path, Path]:
     rules = rule_files(root)
+    chosen = agent_folders(root)
     links = {}
     for folder, suffix, skills in ADAPTERS:
-        if not (root / folder).is_dir():
+        if folder not in chosen:
             continue
         if skills and (root / SKILLS).is_dir():
             links[root / folder / "skills"] = root / SKILLS

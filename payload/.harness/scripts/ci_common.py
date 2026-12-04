@@ -383,10 +383,10 @@ def git(*args: str) -> str:
     ).stdout.strip()
 
 
-def run_strict(*args: str, unread: str) -> str:
+def run_strict(*args: str, unread: str, env: Mapping[str, str] | None = None) -> str:
     if args[:1] == ("git",):
         args = ("git", "-c", "core.quotepath=false", *args[1:])
-    done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", env=env)
     if done.returncode != 0:
         why = done.stderr.strip().splitlines()
         print(f"x {' '.join(args)}: {why[0] if why else msg('gate_exit_code', done.returncode)}", file=sys.stderr)
@@ -395,8 +395,29 @@ def run_strict(*args: str, unread: str) -> str:
     return done.stdout
 
 
+def provisioning(tool: str) -> str:
+    return f".harness/kit/utils/provisioning/scripts/ensure-{tool}.sh"
+
+
+def installed_program(tool: str) -> str | None:
+    local = os.path.expanduser(f"~/.local/bin/{tool}")
+    return shutil.which(tool) or (local if os.path.isfile(local) and os.access(local, os.X_OK) else None)
+
+
+def program(tool: str) -> str | None:
+    found = installed_program(tool)
+    if not found:
+        subprocess.run([bash(), provisioning(tool)], cwd=ROOT, stdout=subprocess.DEVNULL, check=False)
+        found = installed_program(tool)
+    return found
+
+
 def payload(path: str) -> bool:
     return path.startswith(PAYLOAD_PREFIXES)
+
+
+def kit_layer(path: str) -> bool:
+    return path.startswith(KIT_LINK + "/")
 
 
 def app_prefix(path: str) -> str:
@@ -434,25 +455,22 @@ def base_ref(explicit: str | None) -> str | None:
     return base if git("rev-parse", "--verify", "--quiet", base) else None
 
 
-def changed_since(base: str) -> list[str]:
+def worktree_diff(base: str, *options: str) -> tuple[str, str]:
     unread = msg("all_no_diff", base)
     fork = run_strict("git", "merge-base", base, "HEAD", unread=unread).strip()
-    listed = run_strict("git", "diff", "--name-only", "-z", fork, unread=unread).split("\0")
-    untracked = run_strict("git", "ls-files", "--others", "--exclude-standard", "-z", unread=unread).split("\0")
-    return with_kit(sorted({path for path in listed + untracked if path}), fork)
+    index = run_strict("git", "rev-parse", "--path-format=absolute", "--git-path", "index", unread=unread).strip()
+    with tempfile.TemporaryDirectory() as folder:
+        staged = os.path.join(folder, "index")
+        if os.path.isfile(index):
+            shutil.copyfile(index, staged)
+        env = {**os.environ, "GIT_INDEX_FILE": staged}
+        run_strict("git", "add", "--intent-to-add", "--", ".", unread=unread, env=env)
+        return fork, run_strict("git", "diff", *options, fork, unread=unread, env=env)
 
 
-def changed_files(base: str, worktree: bool) -> list[str]:
-    chunks = [git("diff", "--name-only", f"{base}...HEAD")]
-    if worktree:
-        chunks.append(git("diff", "--name-only", "--cached"))
-        chunks.append(git("diff", "--name-only"))
-    seen: list[str] = []
-    for chunk in chunks:
-        for path in chunk.splitlines():
-            if path and path not in seen:
-                seen.append(path)
-    return with_kit(seen, base)
+def changed_since(base: str) -> list[str]:
+    fork, listed = worktree_diff(base, "--name-only", "-z")
+    return with_kit(sorted(path for path in listed.split("\0") if path), fork)
 
 
 def with_kit(paths: list[str], base: str) -> list[str]:

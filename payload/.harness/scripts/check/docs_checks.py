@@ -558,7 +558,10 @@ def own_files(directory: str) -> list[str]:
 
 def check_rules() -> list[str]:
     problems = []
+    chosen = agent_links.agent_folders(Path(ROOT))
     for directory in RULE_ADAPTER_DIRS:
+        if directory.split("/")[0] not in chosen:
+            continue
         for path in own_files(directory):
             link = agent_links.placed(Path(ROOT, path), Path(ROOT, directory))
             if path.endswith((".md", ".mdc")) and not link:

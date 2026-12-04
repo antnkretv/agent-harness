@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 
@@ -56,6 +57,7 @@ def print_secrets() -> None:
     print(msg("setup_secrets_plan"))
     for secret, owner in sorted(needed.items()):
         print(msg("setup_secret_use", secret, owner, secrets_use(owner) or msg("value_absent")))
+    print(forge.secrets_where())
 
 
 def check_secrets() -> int:
@@ -103,6 +105,7 @@ def ensure_event_hook() -> int:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("setup_cli")).parse_args()
     print_secrets()
     if forge.missing():
         print(msg("setup_unavailable", forge.missing()), file=sys.stderr)

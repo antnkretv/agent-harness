@@ -112,6 +112,9 @@ def composition(kit: dict) -> list[str]:
     methodology = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
     problems += [f"{METHODOLOGY}: {line}" for line in shape_problems(methodology, METHODOLOGY_FORM)]
     problems += [f"{METHODOLOGY}: {line}" for line in rule_setting_problems(methodology)]
+    seeds = {path for path, meta in kit["files"].items() if meta.get("role") == "seed"}
+    problems += [msg("kit_rule_seed_anchor", rule["id"], rule["doc"]) for rule in methodology["rules"]
+                 if rule["doc"].partition("#")[0] in seeds and "#" in rule["doc"]]
     paths = catalog_paths(modules)
     for path, meta in kit["files"].items():
         for module in file_modules(meta) + meta.get("also", []):

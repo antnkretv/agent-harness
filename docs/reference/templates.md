@@ -116,6 +116,8 @@
 - `--commit SHA` - полный SHA в `${SHA}`;
 - `--issue` и `--refs` - строки связи с задачей в `${ChangeIssues}`;
 - `--session <id>` - блок статистики `${ChangeStats}`.
+- `--set ChangeAttribution=<строка>` - строка атрибуции, которую среда агента требует в конце описания PR:
+  `change/description` ставит ее после блока статистики, а форма тела ее не принимает.
 
 Текст агента у поставщика кода заканчивается подписью из `policies.authorship.signatures`: без нее
 его отклоняет хук `forge-text-lint.py`, `render` дописывает ее сам.

@@ -5,7 +5,7 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_files, generated, git, listed, machine_text, msg, payload, rule_setting, rules_by_id, skill_path, tracked
+from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_since, generated, git, kit_layer, listed, machine_text, msg, payload, rule_setting, rules_by_id, skill_path, tracked
 
 STANDARD = rules_by_id()["comment-layer"]["doc"]
 
@@ -44,7 +44,7 @@ HISTORY = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
     r"\bв\s+(?:прошлой|предыдущей|старой)\s+(?:версии|реализации)\b",
     r"\b(?:PR|MR|issue)\s*[#!]\d+"))
 FAILURE = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
-    r"\bпада(?:л|ла|ло|ли)\b", r"\bупал[аио]?\b", r"\bломал(?:ся|ась|ось|ись)?\b", r"\bинцидент\w*", r"\bcrashed\b"))
+    r"\bпада(?:л|ла|ло|ли)\b", r"\bупал[аио]?\b", r"\bломал(?:ся|ась|ось|ись)?\b", r"\bcrashed\b"))
 
 
 def tracked_files() -> list[str]:
@@ -68,7 +68,7 @@ def family(path: str, text: str) -> str | None:
 def selectable(paths: list[str]) -> list[str]:
     picked = []
     for path in paths:
-        if machine_text(path) or payload(path) or skill_path(path):
+        if machine_text(path) or payload(path) or kit_layer(path) or skill_path(path):
             continue
         if not path.endswith(LINTED_SUFFIXES) and "." in os.path.basename(path):
             continue
@@ -344,7 +344,6 @@ def main() -> int:
     scope.add_argument("--all", action="store_true", help=msg("comments_cli_all"))
     scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
     parser.add_argument("--base", help=msg("help_base"))
-    parser.add_argument("--worktree", action="store_true", help=msg("help_worktree"))
     args = parser.parse_args()
 
     if "off" in rules_by_id()["comment-layer"]:
@@ -358,7 +357,7 @@ def main() -> int:
         if not base:
             say(msg("gate_no_base"))
             return UNCHECKED
-        candidates = changed_files(base, args.worktree)
+        candidates = changed_since(base)
 
     files = selectable(candidates)
     if not files:

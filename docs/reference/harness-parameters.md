@@ -384,7 +384,8 @@ methodology с настройкой `tools` модуля `issue-agent` или `a
 
 В каталогах агентов правила лежат только ссылками `.claude/rules/<подкаталог>/harness-<имя>.md` и
 `.cursor/rules/<подкаталог>/harness-<имя>.mdc` в том же подкаталоге, что и правило; скиллы Claude Code читает
-по ссылке `.claude/skills`. Ссылки ставит [`agent_links.py`](../../payload/.harness/lib/agent_links.py): неверную
+по ссылке `.claude/skills`. Ссылки и перенос идут только в каталоги агентов из `modules.agents`: каталог
+невыбранного агента принадлежит проекту, гейт `agent-files` его правила не сверяет. Ссылки ставит [`agent_links.py`](../../payload/.harness/lib/agent_links.py): неверную
 заменяет, ссылку на исчезнувшее правило удаляет. В git ссылки не попадают: в свежем клоне их ставит первая
 установка слоя - `python3 .harness/ah.py install`, хук старта сессии любого агента или `install` окружения
 Cursor Cloud. На Windows без права на символическую ссылку ставится junction для каталога и жесткая ссылка

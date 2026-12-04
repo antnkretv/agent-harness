@@ -343,6 +343,9 @@ class Forge:
     def owner_steps(self, base: str, release: str) -> str:
         return ""
 
+    def secrets_where(self) -> str:
+        return ""
+
     def change(self, number: int) -> Change | None:
         self._refuse()
 

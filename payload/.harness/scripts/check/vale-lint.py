@@ -13,7 +13,6 @@ import functools  # noqa: E402
 import json  # noqa: E402
 import posixpath  # noqa: E402
 import re  # noqa: E402
-import shutil  # noqa: E402
 import subprocess  # noqa: E402
 
 from message_format import machine_keys  # noqa: E402
@@ -23,14 +22,16 @@ from ci_common import (  # noqa: E402
     ROOT,
     UNCHECKED,
     base_ref,
-    changed_files,
+    changed_since,
     generated,
     listed,
     glossary_patterns,
+    kit_layer,
     machine_text,
     rules_by_id,
     msg,
     payload,
+    program,
     rule_setting,
     skill_path,
 )
@@ -126,19 +127,6 @@ def say(message: str) -> None:
     print(msg("vale_say", message), file=sys.stderr)
 
 
-def find_vale() -> str | None:
-    explicit = os.environ.get("VALE_BIN")
-    if explicit and os.path.isfile(explicit) and os.access(explicit, os.X_OK):
-        return explicit
-    found = shutil.which("vale")
-    if found:
-        return found
-    fallback = os.path.expanduser("~/.local/bin/vale")
-    if os.path.isfile(fallback) and os.access(fallback, os.X_OK):
-        return fallback
-    return None
-
-
 def gate_inputs() -> tuple[str, ...]:
     record = rules_by_id()["prose"]
     return (record["gate"], GLOSSARY, *record.get("inputs", []))
@@ -210,7 +198,8 @@ def selectable(paths: list[str]) -> list[str]:
     for path in paths:
         if not checked(path):
             continue
-        if skill_path(path) or (machine_text(path) and not registry_path(path)) or generated(path) or payload(path):
+        if (skill_path(path) or (machine_text(path) and not registry_path(path)) or generated(path) or payload(path)
+                or kit_layer(path)):
             continue
         if not os.path.isfile(os.path.join(ROOT, path)):
             continue
@@ -407,7 +396,6 @@ def main() -> int:
     scope.add_argument("--docs", action="store_true", help=msg("vale_cli_docs"))
     scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
     parser.add_argument("--base", help=msg("help_base"))
-    parser.add_argument("--worktree", action="store_true", help=msg("help_worktree"))
     parser.add_argument("--glossary", action="store_true", help=msg("vale_cli_glossary"))
     parser.add_argument(
         "--scope",
@@ -434,7 +422,7 @@ def main() -> int:
                   "**/*" + VALUES_FORMAT, ", ".join(REGISTRY_CLASSES)), file=sys.stderr)
         return 1
 
-    vale = find_vale()
+    vale = program("vale")
 
     if args.all or args.docs:
         candidates = [path for path in tracked_files() if args.all or live_doc(path)]
@@ -445,7 +433,7 @@ def main() -> int:
         if not base:
             say(msg("gate_no_base"))
             return UNCHECKED
-        candidates = changed_files(base, args.worktree)
+        candidates = changed_since(base)
         if touches_inputs(candidates):
             say(msg("vale_inputs_changed"))
             candidates = tracked_files()

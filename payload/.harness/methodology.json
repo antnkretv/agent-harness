@@ -62,7 +62,7 @@
     {
       "id": "adr-reference",
       "module": "core",
-      "doc": ".agents/rules/documentation.md#архитектурные-решения",
+      "doc": ".agents/rules/documentation.md",
       "gate": ".harness/kit/scripts/check/check-adr-refs.py"
     },
     {
@@ -91,7 +91,7 @@
         }
       }
     },
-    {"id": "agent-files", "module": "core", "doc": ".agents/rules/documentation.md#карта-ролей", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
+    {"id": "agent-files", "module": "core", "doc": ".agents/rules/documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
     {"id": "doc-symbols", "module": "core", "doc": ".agents/rules/documentation.md", "gate": ".harness/kit/scripts/check/check-doc-symbols.py"},
     {
       "id": "test-usefulness",

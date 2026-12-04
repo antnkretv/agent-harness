@@ -316,6 +316,9 @@ class GitHubForge(forge.Forge):
     def owner_steps(self, base: str, release: str) -> str:
         return msg("github_owner_steps", base, release)
 
+    def secrets_where(self) -> str:
+        return msg("github_secrets_where")
+
     def ci_files(self) -> list[str]:
         return [".github/workflows/*.yml"]
 

@@ -11,7 +11,6 @@ from .catalog import effective, enabled, load_catalog, load_kit, stripped, valid
 from .documents import json_indent, json_text
 from .render import plan, remediation
 from .resources import (
-    GLOSSARY_RULE_TOOL,
     LOADER,
     LOCK,
     PROJECT,
@@ -19,6 +18,7 @@ from .resources import (
     SETTINGS,
     SETTINGS_DEFAULTS,
     git,
+    ignored_lines,
     index_modes,
     GITHOOKS,
     kit_path,
@@ -37,7 +37,8 @@ from .state import Installer
 from .verify import run_gate
 
 KIT_FIELDS = ("name", "version", "repository", "tree")
-CHECK_ALL = ".harness/scripts/check/check-all.py"
+CHECK_ALL = kit_path(".harness/scripts/check/check-all.py")
+GLOSSARY_RULE = kit_path(".harness/scripts/check/vale-lint.py")
 
 
 def write_lock(root: Path, kit: dict, tree: str) -> None:
@@ -88,7 +89,7 @@ def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
         base = "HEAD"
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "stage.json"
-        done = run_gate(root, [sys.executable, kit_path(CHECK_ALL), "--base", base, "--stage", str(out)])
+        done = run_gate(root, [sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
         if not out.is_file():
             return [], [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]
         result = json.loads(out.read_text(encoding="utf-8"))
@@ -148,6 +149,14 @@ def apply(args: argparse.Namespace) -> int:
     shipped = frozenset(kit["files"])
     installer = Installer(root, True, placed, shipped)
     installer.shell(planned, lock)
+    written = {path for path, _ in installer.report}
+    hidden = ignored_lines(root, [item.path for item in planned if item.place == "shell"
+                                  and (item.path in written or (root / item.path).is_file())],
+                           {item.path: item.role for item in planned})
+    if hidden:
+        for line in hidden:
+            print("  - " + line)
+        raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
         layer_checked(root, planned)
         installer = Installer(root, False, placed, shipped)
@@ -164,9 +173,9 @@ def apply(args: argparse.Namespace) -> int:
         if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
             shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
-        built = run_gate(root, [sys.executable, kit_path(GLOSSARY_RULE_TOOL), "--glossary"])
+        built = run_gate(root, [sys.executable, GLOSSARY_RULE, "--glossary"])
         if built.returncode:
-            installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE_TOOL, (built.stderr or built.stdout).strip()))
+            installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE, (built.stderr or built.stdout).strip()))
         git(root, "config", "core.hooksPath", GITHOOKS, check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])

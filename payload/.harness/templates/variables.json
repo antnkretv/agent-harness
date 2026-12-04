@@ -55,6 +55,9 @@
     "BashPrefixes": {
       "about": "префиксы команд, которые разрешает исполнителю список tools.allow"
     },
+    "ChangeAttribution": {
+      "about": "строка атрибуции, которую среда агента требует в конце описания PR: --set ChangeAttribution=<строка>; без требования пусто"
+    },
     "ChangeBody": {
       "about": "описание PR по разделам формы площадки",
       "form": "forge.changeTemplate",

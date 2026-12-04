@@ -11,7 +11,7 @@ import argparse  # noqa: E402
 import re  # noqa: E402
 from collections import Counter  # noqa: E402
 
-from ci_common import BASE_BRANCH, TEST_PATH, UNCHECKED, annotation, msg, payload, run_strict  # noqa: E402
+from ci_common import BASE_BRANCH, TEST_PATH, UNCHECKED, annotation, msg, payload, worktree_diff  # noqa: E402
 
 ARCHITECTURE_GATES = re.compile(r"(^|/)Architecture\.Tests/")
 
@@ -76,19 +76,13 @@ def scenarios(path: str, gained: list[str], lost: list[str]) -> tuple[list[str],
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("budget_cli"))
     parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
-    parser.add_argument("--range", nargs=2, metavar=("FROM", "TO"), help=msg("budget_cli_range"))
     args = parser.parse_args()
 
-    if not args.range and not has_ref(args.base):
+    if not has_ref(args.base):
         print(annotation("warning", "budget_no_base", args.base))
         return UNCHECKED
 
-    span = args.range if args.range else [f"{args.base}...HEAD"]
-    diff = run_strict(
-        "git", "diff", "--unified=0", "--no-color",
-        "--src-prefix=a/", "--dst-prefix=b/", *span,
-        unread=msg("budget_diff_unread"),
-    )
+    diff = worktree_diff(args.base, "--unified=0", "--no-color", "--src-prefix=a/", "--dst-prefix=b/")[1]
 
     counted = {
         path: pair

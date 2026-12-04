@@ -5,7 +5,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -15,7 +14,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, methodology, msg, rules_by_id, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
 from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
 from manifest_defaults import dotnet_apps  # noqa: E402
 
@@ -54,18 +53,10 @@ def prose_needed(changed: list[str]) -> bool:
                           capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip())
 
 
-GITLEAKS_SETUP = ".harness/kit/utils/provisioning/scripts/ensure-gitleaks.sh"
-
-
-def gitleaks() -> str | None:
-    local = os.path.expanduser("~/.local/bin/gitleaks")
-    return shutil.which("gitleaks") or (local if os.access(local, os.X_OK) else None)
-
-
 def secret_scan(*arguments: str, config: str = ".gitleaks.toml", docs: bool = False) -> Gate:
-    found = gitleaks()
+    found = program("gitleaks")
     if not found:
-        return Gate("secret-scan", [], docs=docs, missing=("gitleaks", GITLEAKS_SETUP))
+        return Gate("secret-scan", [], docs=docs, missing=("gitleaks", provisioning("gitleaks")))
     return Gate("secret-scan", [found, *arguments, f"--config={config}", "--redact=100", "--no-banner"], docs=docs)
 
 

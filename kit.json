@@ -73,7 +73,7 @@
     ".cursor/hooks.json": {"role": "json"},
     ".cursor/mcp.json": {"module": ["stands/mcp-stand", "stack/dotnet", "stack/node"], "also": ["agents/cursor"], "role": "json"},
     ".cursor/start.sh": {"place": "shell"},
-    ".editorconfig": {"module": "core", "role": "block", "render": true},
+    ".editorconfig": {"module": "stack/dotnet", "role": "block"},
     ".gitattributes": {"module": "core", "role": "block"},
     ".github/actions/setup-dotnet/action.yml": {"module": "stack/dotnet", "place": "shell"},
     ".github/actions/setup-node/action.yml": {"module": "stack/node", "place": "shell"},

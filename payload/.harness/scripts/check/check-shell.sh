@@ -3,6 +3,7 @@ set -euo pipefail
 
 # shellcheck source=../ci-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../ci-common.sh"
+case "${1:-}" in -h|--help) printf '%s\n' "$(msg @shell_check_help)"; exit 0 ;; esac
 REPO_ROOT="$(harness_project_root)"
 
 [ $# -gt 0 ] || { say @shell_check_nothing; exit 0; }

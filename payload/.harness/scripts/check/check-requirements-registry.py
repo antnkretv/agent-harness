@@ -11,7 +11,7 @@ import argparse  # noqa: E402
 import re  # noqa: E402
 import textwrap  # noqa: E402
 
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, msg, run_strict, tracked  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, changed_since, msg, tracked, worktree_diff  # noqa: E402
 
 REGISTRY = "docs/platform/requirements/registry.md"
 
@@ -115,15 +115,14 @@ def evidence_map(
 def changed_files(base: str, explicit: list[str] | None) -> list[str]:
     if explicit:
         return explicit
-    diff = run_strict("git", "diff", "--name-only", f"{base}...HEAD", unread=msg("gate_tree_unread"))
-    return [path for path in diff.splitlines() if path]
+    return changed_since(base)
 
 
 def gone(base: str, explicit: list[str] | None) -> list[str]:
     if explicit:
         return []
     old = []
-    diff = run_strict("git", "diff", "--name-status", "-M", f"{base}...HEAD", unread=msg("gate_tree_unread"))
+    diff = worktree_diff(base, "--name-status", "-M")[1]
     for line in diff.splitlines():
         parts = line.split("\t")
         if len(parts) >= 2 and parts[0].startswith("D"):
