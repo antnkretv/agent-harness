@@ -22,5 +22,4 @@
 ## Закрытие трека
 
 Порядок и ссылки на закрытый трек - [правило нумерации](../.agents/rules/specs.md#правило-нумерации). Ссылки на
-снятый каталог ловит гейт `docs-structure` (`check-docs.py --retired-specs`), если включено расширение
-`check-text/docs`.
+снятый каталог ловит гейт `docs-structure` (`check-docs.py --retired-specs`).
