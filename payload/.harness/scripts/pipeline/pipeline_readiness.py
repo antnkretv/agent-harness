@@ -21,7 +21,6 @@ import pipeline_facts
 from pipeline_state import Blocked, Pending, digest, base_definitions, base_manifest
 
 
-
 def foreign_runner(audits: dict, processes: dict, runners: dict | None = None) -> str:
     return next((name for name, audit in audits.items() if name not in processes
                  or audit.get('runner') != process_config.runner_of(processes[name], 'auditRunner', runners)), '')
