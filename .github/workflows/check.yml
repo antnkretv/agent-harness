@@ -31,6 +31,8 @@ jobs:
         run: bash tools/smoke-tools.sh --github
       - name: Prompt probes self-test
         run: python3 tests/prompt-probes/run.py --self-test
+      - name: Repo hooks self-test
+        run: python3 tests/repo/human-files.py
       - name: Kit check
         run: python3 tools/kit.py check --adapters
       - name: Kit archive

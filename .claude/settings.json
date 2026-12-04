@@ -12,6 +12,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/payload/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/human-files.py\"",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }

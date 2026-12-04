@@ -35,6 +35,30 @@
 Smoke не подтверждает настройку секретов, доступ к внешним сервисам и живой pipeline проекта. Заявление
 поддержки новой платформы требует ее запуска; границы интеграций - [PARAMETERS.md](PARAMETERS.md#границы-внедрения).
 
+## Файлы человека
+
+`README.md` и `AGENTS.md` в любом каталоге репозитория правит только человек; агент предлагает текст в
+ответе. Запрет держит хук PreToolUse Claude Code [`.claude/hooks/human-files.py`](.claude/hooks/human-files.py)
+из [`.claude/settings.json`](.claude/settings.json), а не инструкция. Хук принадлежит репозиторию комплекта:
+в `payload/` и `kit.json` его нет. Регистр имени - как в git: при `core.ignorecase` `readme.md` тоже
+отклоняется. Пробы - `python3 tests/repo/human-files.py`, в CI - шаг `Repo hooks self-test`.
+
+- **Отклоняется детерминированно:** Edit, Write, MultiEdit и NotebookEdit по пути, в том числе через
+  символьную ссылку; в Bash - перенаправление `>`, `>>`, `>|`, `&>`, в том числе с heredoc, `tee`,
+  `sed -i`, `perl -i`, `gawk -i inplace`, `mv`, `cp`, `rm`, `ln`, `install`, `truncate`, `touch`, `dd of=`,
+  `rsync`, `unlink`, `shred`, `find` с `-delete` или `-exec`, `git checkout`, `restore`, `mv`, `rm` и
+  `stash` с таким путем, `git apply`, `git am` и `patch`, если патч из файла или heredoc затрагивает такой
+  файл. Команды внутри `bash -c`, `sh -c`, `eval`, `$(...)`, после `sudo`, `env` и присваиваний разбираются так же.
+- **Отклоняется по признаку:** код `python -c`, `node -e`, `perl -e` и heredoc интерпретатора, если в нем
+  есть защищенное имя и признак записи (`write`, `remove`, `rename`, режим `"w"` и подобные). Такой код
+  отклоняется, даже если пишет в другой файл: правь его инструментом правки или скриптом в файле.
+- **Не ловится:** имя из переменной, glob или вычисленное (`f=README.md; rm "$f"`, `rm R*.md`), путь
+  из конвейера (`echo README.md | xargs rm`), удаление каталога целиком (`rm -r docs`), операции над
+  всем деревом (`git checkout .`, `git reset --hard`, `git merge`, `git stash` без пути), запись скриптом
+  из файла (`python3 tool.py --out README.md`), патч из конвейера (`git diff | git apply`).
+- Без интерпретатора Python хук не запускается, и Claude Code пропускает вызов: запрет держится, пока
+  работает лаунчер `payload/.harness/hooks/python.cmd`.
+
 ## Следы проектов
 
 Код и тексты комплекта не несут фактов проекта, в котором комплект работает: имен, номеров задач и
@@ -93,7 +117,7 @@ Smoke не подтверждает настройку секретов, дос�
 | --- | --- |
 | [`ah.py`](ah.py), [`installer/`](installer/cli.py) | установщик: каталог и валидация, факты проекта, вопросы настройки, рендер, установка и слияние, упаковка, приемка. В проект не ставится: команды обслуживания идут из архива, в сборку слоя попадает только каталог `.harness/kit/state/modules.json`. От `tools/` и `tests/` не зависит |
 | [`tools/`](tools/kit.py) | сборка, сверка и smoke комплекта; импортирует предметные модули установщика, а не CLI. Фикстуры приложений и нарушений - `tools/fixtures/` |
-| [`tests/`](tests/platform/hooks.py) | самопроверки слоя платформы и пробы промптов `tests/prompt-probes/` |
+| [`tests/`](tests/platform/hooks.py) | самопроверки слоя платформы, пробы промптов `tests/prompt-probes/` и пробы хуков репозитория `tests/repo/` |
 
 ## Манифест комплекта `kit.json`
 
