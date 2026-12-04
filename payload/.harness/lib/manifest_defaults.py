@@ -169,7 +169,7 @@ ENV_NAME = "[A-Z][A-Z0-9_]*"
 SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
 CHOICE_SHAPES = ("choice", "choices")
 KINDS = {"text": str, "texts": list, "number": (int, float), "records": list, "choice": str, "choices": list,
-         "flag": bool, "object": dict, "any": object}
+         "flag": bool, "object": dict}
 OFF = {"shape": "object", "required": True, "properties": {
     "reason": {"shape": "text", "required": True}, "replacement": {"shape": "text"}}}
 

@@ -44,7 +44,7 @@ from installer.resources import (
 )
 
 from .methodology_form import METHODOLOGY as METHODOLOGY_FORM
-from .catalog_checks import catalog_paths, catalog_problems, setting_holders, unknown_fields
+from .catalog_checks import catalog_paths, catalog_problems, rule_setting_problems, setting_holders, unknown_fields
 from .context import KIT, KIT_DOCUMENTS, REFERENCE, SHIPPED, catalog, msg
 from .source import tree_files
 
@@ -111,8 +111,7 @@ def composition(kit: dict) -> list[str]:
         problems.append(msg("kit_loader_archive", ", ".join(sorted(kept)), ", ".join(sorted(flagged))))
     methodology = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
     problems += [f"{METHODOLOGY}: {line}" for line in shape_problems(methodology, METHODOLOGY_FORM)]
-    problems += [f"{METHODOLOGY}: {line}" for rule in methodology["rules"] for key, setting in (rule.get("settings") or {}).items()
-                 for line in shape_problems(setting.get("default"), setting, f"rules.{rule['id']}.settings.{key}")]
+    problems += [f"{METHODOLOGY}: {line}" for line in rule_setting_problems(methodology)]
     paths = catalog_paths(modules)
     for path, meta in kit["files"].items():
         for module in file_modules(meta) + meta.get("also", []):
@@ -167,6 +166,7 @@ def composition(kit: dict) -> list[str]:
     problems += adapter_problems(kit, modules)
     problems += wiring_problems(kit, files, paths)
     problems += reference_problems(kit, modules)
+    problems += rule_reference_problems(methodology)
     problems += listing_problems(kit)
     problems += settings_problems()
     service = sorted(json.loads((KIT / "payload" / AREA_MAP).read_text(encoding="utf-8"))["areas"])
@@ -381,6 +381,29 @@ def reference_problems(kit: dict, modules: dict) -> list[str]:
             problems.append(msg("kit_reference_kind", item, " ".join(cells), " ".join(expected[item])))
     problems += [msg("kit_reference_missing", item, item_module(item)) for item in sorted(set(expected) - set(documented))]
     return problems
+
+
+RULE_HEADING = re.compile(r"^#### `([a-z][a-z0-9-]*)`$")
+RULE_ROW = re.compile(r"^\| `([a-z][A-Za-z]*)` \| `([a-z]+)` \|")
+
+
+def rule_reference_problems(methodology: dict) -> list[str]:
+    """Раздел "Настройки правил" справочника называет каждую настройку правила методологии под заголовком правила
+    с формой методологии, и ничего сверх них."""
+    expected = {f"{rule['id']}.{key}": setting["shape"] for rule in methodology["rules"]
+                for key, setting in (rule.get("settings") or {}).items()}
+    text = (KIT / REFERENCE).read_text(encoding="utf-8")
+    section = text.split(msg("kit_rule_settings_section"), 1)[-1].split("\n## ", 1)[0]
+    documented, rule = {}, None
+    for line in section.splitlines():
+        if heading := RULE_HEADING.match(line):
+            rule = heading.group(1)
+        elif rule and (row := RULE_ROW.match(line)):
+            documented[f"{rule}.{row.group(1)}"] = row.group(2)
+    problems = [msg("kit_rule_reference_stale", item) for item in sorted(set(documented) - set(expected))]
+    problems += [msg("kit_rule_reference_missing", item) for item in sorted(set(expected) - set(documented))]
+    return problems + [msg("kit_rule_reference_shape", item, documented[item], shape) for item, shape in sorted(expected.items())
+                       if item in documented and documented[item] != shape]
 
 
 SETTING_LINE = re.compile(r"^(?:\{\{#if module:([\w/-]+)\}\})?([A-Z][A-Z0-9_]*)=", re.M)

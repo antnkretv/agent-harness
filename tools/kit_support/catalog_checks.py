@@ -9,6 +9,7 @@ from installer.resources import SOURCES
 
 from .context import KIT, msg
 
+CATALOG_FILE = "modules.json"
 # Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next.
 TEXT, ARGV = {"shape": "text", "required": True}, {"shape": "texts", "required": True}
 PROVIDER = {"shape": "object", "properties": {
@@ -80,7 +81,7 @@ def catalog_problems(modules: dict) -> list[str]:
             if "origin" in meta and (not isinstance(meta["origin"], str) or not re.fullmatch(r"[a-z0-9.-]+", meta["origin"])):
                 problems.append(msg("kit_catalog_origin_host", f"{name}/{extension}"))
             if name == "agents" or "provider" in meta:
-                problems += [f"modules.json: {line}" for line in shape_problems(meta.get("provider"), PROVIDER,
+                problems += [line for line in shape_problems(meta.get("provider"), PROVIDER,
                                                                                  f"{name}/{extension}.provider")]
         if spec.get("required") and "off" in spec:
             problems.append(msg("kit_catalog_required_off", name))
@@ -96,35 +97,56 @@ def catalog_problems(modules: dict) -> list[str]:
     for where, settings in setting_holders(modules):
         for key, setting in settings.items():
             place = f"{where}.{key}"
-            problems += unknown_fields(place, setting, schema_fields("setting"))
-            problems += text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
-            if setting.get("shape") not in manifest_defaults().SETTING_SHAPES or setting.get("kind") not in ("decision", "fact"):
-                problems.append(msg("kit_catalog_setting", place))
-            values = setting.get("values")
-            if (setting.get("shape") in manifest_defaults().CHOICE_SHAPES) != isinstance(values, list) or values == [] \
-                    or isinstance(values, list) and not all(isinstance(value, str) for value in values):
-                problems.append(msg("kit_catalog_values", place))
-            if not set(setting.get("sources", ["literal"])) <= set(SOURCES):
+            problems += setting_problems(place, setting)
+            if setting.get("kind") not in ("decision", "fact"):
                 problems.append(msg("kit_catalog_setting", place))
             if "origin" in setting and (setting["origin"] not in ("path", "server") or setting.get("kind") != "fact"
                                         or setting.get("shape") != "text"):
                 problems.append(msg("kit_catalog_origin", place))
-            if "question" in setting:
-                problems += question_breaks(f"{place}.question", setting["question"])
-            if not set(setting.get("labels", {})) <= set(values or []):
-                problems.append(msg("kit_catalog_values", place))
-            if "default" in setting and shape_problems(setting["default"], setting):
-                problems.append(msg("kit_catalog_default", place))
             order = modules["order"]
             for required in setting.get("requires", []):
                 owner, module = required.partition("/")[0], where.partition("/")[0]
                 if required not in paths or owner not in order or order.index(owner) >= order.index(module):
                     problems.append(msg("kit_catalog_setting_requires", place, required))
-            chosen = setting.get("secrets")
-            if chosen is not None and (setting.get("shape") != "choice" or not isinstance(chosen, dict)
-                                       or not set(chosen) <= set(values or [])):
+    return [f"{CATALOG_FILE}: {line}" for line in problems] + standard_problems() + schema_problems()
+
+
+def setting_problems(place: str, setting: dict) -> list[str]:
+    """Схема настройки по таблице PARAMETERS.md: общая для настроек каталога и настроек правил методологии."""
+    problems = unknown_fields(place, setting, schema_fields("setting"))
+    problems += text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
+    if setting.get("shape") not in manifest_defaults().SETTING_SHAPES:
+        problems.append(msg("kit_catalog_setting", place))
+    values = setting.get("values")
+    if (setting.get("shape") in manifest_defaults().CHOICE_SHAPES) != isinstance(values, list) or values == [] \
+            or isinstance(values, list) and not all(isinstance(value, str) for value in values):
+        problems.append(msg("kit_catalog_values", place))
+    if not set(setting.get("sources", ["literal"])) <= set(SOURCES):
+        problems.append(msg("kit_catalog_setting", place))
+    if "question" in setting:
+        problems += question_breaks(f"{place}.question", setting["question"])
+    if not set(setting.get("labels", {})) <= set(values or []):
+        problems.append(msg("kit_catalog_values", place))
+    if "default" in setting and shape_problems(setting["default"], setting):
+        problems.append(msg("kit_catalog_default", place))
+    chosen = setting.get("secrets")
+    if chosen is not None and (setting.get("shape") != "choice" or not isinstance(chosen, dict)
+                               or not set(chosen) <= set(values or [])):
+        problems.append(msg("kit_catalog_setting", place))
+    return problems
+
+
+def rule_setting_problems(methodology: dict) -> list[str]:
+    """Настройка правила методологии - та же схема настройки, но без вида и вопроса: ее задает только правка
+    манифеста, а читатель rule_setting берет значение по умолчанию, поэтому оно обязательно."""
+    problems = []
+    for rule in methodology["rules"]:
+        for key, setting in (rule.get("settings") or {}).items():
+            place = f"rules.{rule['id']}.settings.{key}"
+            problems += setting_problems(place, setting)
+            if "default" not in setting or {"kind", "question", "requires", "origin"} & set(setting):
                 problems.append(msg("kit_catalog_setting", place))
-    return problems + standard_problems() + schema_problems()
+    return problems
 
 
 def text_breaks(place: str, text, limit: int, marks: tuple[str, ...] | None = None) -> list[str]:
