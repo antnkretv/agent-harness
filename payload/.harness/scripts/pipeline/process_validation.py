@@ -833,6 +833,10 @@ def check_kinds(problems: list[str]) -> None:
                 problems.append(msg("pipeline_runner_adapter_missing", kind, part))
         for kind in sorted(set(table) - set(RUNNER_KINDS)):
             problems.append(msg("pipeline_runner_adapter_extra", kind, part))
+    from pipeline_readiness import Readiness
+    coded = sorted(Readiness(None).ready_readers())
+    if coded != sorted(engine.readers()):
+        problems.append(msg("pipeline_readers_diverged", ", ".join(coded), ", ".join(sorted(engine.readers()))))
 
 
 def check_trusted(relative: str, text: str, jobs: dict[str, str], gitlab: bool, problems: list[str]) -> None:

@@ -6,9 +6,12 @@ from ci_common import msg, processes
 from manifest import methodology, rules_by_id, skills
 import pipeline_facts
 from pipeline_state import Blocked
+import shape
 import text_templates
 
-READERS = ("reviews", "threads", "checks")
+
+def readers() -> list[str]:
+    return shape.schema("methodology")["$defs"]["readiness"]["properties"]["reader"]["enum"]
 
 
 def entries() -> dict[str, dict]:
@@ -165,7 +168,7 @@ def judged(found: list[dict]) -> list[tuple[dict, dict]]:
 
 
 def require_readers(ready: dict, reviewed: bool) -> None:
-    required = set(READERS) if reviewed else {"checks"}
+    required = set(readers()) if reviewed else {"checks"}
     mismatch = {item["reader"] for item in ready.get("readiness", [])} ^ required
     if mismatch:
         raise Blocked(msg("runtime_unsupported_audit_composition") + ": " + ", ".join(sorted(map(str, mismatch))))
