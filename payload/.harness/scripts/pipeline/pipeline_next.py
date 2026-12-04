@@ -52,7 +52,9 @@ class Step:
 
 
 def agent_kind(agent: str) -> str:
-    return {"claude": "claude-code"}.get(agent, agent)
+    from agent_provider import hook_kind
+
+    return hook_kind(agent)
 
 
 def now() -> str:
@@ -827,7 +829,9 @@ def inherited(state: dict) -> str:
     skill = engine.skill_of(pipeline_of(entry))
     flags = [f"--{flag} {str(entry[flag]).removeprefix('origin/') if flag == 'base' else entry[flag]}"
              for flag in engine.skills()[skill]["flags"] if flag in entry]
-    return " ".join([("$" if agent_kind(state.get("agent", "")) == "codex" else "/") + skill, *flags])
+    from agent_provider import KINDS
+
+    return " ".join([KINDS[agent_kind(state.get("agent", ""))]["skillPrefix"] + skill, *flags])
 
 
 UNATTENDED = ("auto", "bypassPermissions", "dontAsk")

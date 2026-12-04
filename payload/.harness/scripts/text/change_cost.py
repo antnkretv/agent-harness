@@ -13,7 +13,6 @@ TOKENS = ("in", "cache_read", "cache_write", "out")
 FIELDS = dict(zip(TOKENS, ("input", "cache_read", "cache_write", "output")))
 COUNTS = (*TOKENS, "seconds")
 ZERO = {**dict.fromkeys(COUNTS, 0), "model": ""}
-JOURNALED = ("claude", "codex")
 DESCRIPTIONS = ("change/description",)
 RESULTS = ("comment/round-result",)
 
@@ -97,11 +96,15 @@ def transcript(state: dict) -> str:
 
 
 def journaled(state: dict) -> bool:
-    return state.get("agent") in JOURNALED or bool(transcript(state))
+    from agent_provider import journaled_agents
+
+    return state.get("agent") in journaled_agents() or bool(transcript(state))
 
 
 def pending(state: dict) -> bool:
-    return not transcript(state) and state.get("agent") in JOURNALED
+    from agent_provider import journaled_agents
+
+    return not transcript(state) and state.get("agent") in journaled_agents()
 
 
 def entry(text: str, template: str) -> tuple[str, dict] | None:

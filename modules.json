@@ -408,7 +408,25 @@
               "high": "high",
               "max": "max"
             },
-            "commonPrompt": ".harness/kit/prompts/agent/unattended.md"
+            "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
+            "hook": "claude",
+            "skillPrefix": "/",
+            "journaled": true,
+            "secretOptional": false,
+            "denies": [],
+            "delegate": {
+              "start": [
+                "-p",
+                "--session-id",
+                "{id}"
+              ],
+              "resume": [
+                "-p",
+                "--resume",
+                "{id}"
+              ],
+              "mode": "--permission-mode"
+            }
           },
           "policies": {
             "authorship": {
@@ -441,7 +459,38 @@
               "high": "high",
               "max": "xhigh"
             },
-            "commonPrompt": ".harness/kit/prompts/agent/unattended-codex.md"
+            "commonPrompt": ".harness/kit/prompts/agent/unattended-codex.md",
+            "hook": "codex",
+            "skillPrefix": "$",
+            "journaled": true,
+            "secretOptional": true,
+            "denies": [
+              "Bash(gh pr merge:*)",
+              "Bash(gh issue close:*)",
+              "Bash(glab mr merge:*)",
+              "Bash(glab issue close:*)"
+            ],
+            "delegate": {
+              "start": [
+                "exec",
+                "--json",
+                "--sandbox",
+                "danger-full-access",
+                "--config",
+                "approval_policy=\"never\""
+              ],
+              "resume": [
+                "exec",
+                "--json",
+                "--sandbox",
+                "danger-full-access",
+                "--config",
+                "approval_policy=\"never\"",
+                "resume",
+                "{id}"
+              ],
+              "learn": "thread_id"
+            }
           },
           "policies": {
             "authorship": {
@@ -464,7 +513,31 @@
             "binary": "cursor-agent",
             "model": "grok-4.7",
             "efforts": {},
-            "commonPrompt": ".harness/kit/prompts/agent/unattended.md"
+            "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
+            "hook": "cursor",
+            "skillPrefix": "/",
+            "journaled": false,
+            "secretOptional": false,
+            "denies": [],
+            "delegate": {
+              "create": [
+                "create-chat"
+              ],
+              "start": [
+                "-p",
+                "--force",
+                "--trust",
+                "--resume",
+                "{id}"
+              ],
+              "resume": [
+                "-p",
+                "--force",
+                "--trust",
+                "--resume",
+                "{id}"
+              ]
+            }
           },
           "policies": {
             "authorship": {

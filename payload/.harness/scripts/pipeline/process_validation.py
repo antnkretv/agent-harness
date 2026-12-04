@@ -64,7 +64,8 @@ OPEN_TOOLS = re.compile(r"Bash\(|mcp__")
 
 KEEP_ON_COMMIT = re.compile(r"^[ \t]+on_new_commit:[ \t]*none\b", re.M)
 
-PROVIDER_FIELDS = ("binary", "model", "efforts", "commonPrompt")
+PROVIDER_FIELDS = ("binary", "model", "efforts", "commonPrompt", "hook", "skillPrefix", "journaled", "secretOptional", "denies",
+                   "delegate")
 EFFORTS = {level for spec in KINDS.values() for level in spec.get("efforts", {})}
 
 FIELD_REFERENCE = re.compile(r"\b(?:processes|pipelines|policies|review|tokens|runners|rules)(?:\.[A-Za-z0-9_*~-]+|\[[A-Za-z0-9_*~-]*\])+")
@@ -825,11 +826,13 @@ def calling(calls: dict[str, list[tuple[str, str]]], command: str) -> str:
 def check_kinds(problems: list[str]) -> None:
     from agent_runtime import COMMANDS, OUTCOMES
     from session_log import READERS
-    for kind in RUNNER_KINDS:
-        for part, table in (("agent_runtime.COMMANDS", COMMANDS), ("agent_runtime.OUTCOMES", OUTCOMES),
-                            ("session_log.READERS", READERS)):
+    for part, table in (("agent_runtime.COMMANDS", COMMANDS), ("agent_runtime.OUTCOMES", OUTCOMES),
+                        ("session_log.READERS", READERS)):
+        for kind in RUNNER_KINDS:
             if kind not in table:
                 problems.append(msg("pipeline_runner_adapter_missing", kind, part))
+        for kind in sorted(set(table) - set(RUNNER_KINDS)):
+            problems.append(msg("pipeline_runner_adapter_extra", kind, part))
 
 
 def check_trusted(relative: str, text: str, jobs: dict[str, str], gitlab: bool, problems: list[str]) -> None:

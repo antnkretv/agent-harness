@@ -18,20 +18,6 @@ from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_
 HERE = Path(__file__).resolve().parent
 SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
-CODEX_UNATTENDED = ("exec", "--json", "--sandbox", "danger-full-access", "--config", 'approval_policy="never"')
-
-CLI = {
-    "claude-code": {"denies": (),
-                    "delegate": {"start": ("-p", "--session-id", "{id}"), "resume": ("-p", "--resume", "{id}"),
-                                 "mode": "--permission-mode"}},
-    "codex": {"denies": ("Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"),
-              "delegate": {"start": CODEX_UNATTENDED, "resume": (*CODEX_UNATTENDED, "resume", "{id}"), "learn": "thread_id"}},
-    "cursor": {"denies": (),
-               "delegate": {"create": ("create-chat",), "start": ("-p", "--force", "--trust", "--resume", "{id}"),
-                            "resume": ("-p", "--force", "--trust", "--resume", "{id}")}},
-}
-
-
 def extension(module: str, kind: str) -> dict:
     return (catalog_module(module).get("extensions") or {}).get(kind) or {}
 
@@ -43,11 +29,19 @@ def credentials(kind: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys([*spec.get("secrets", []), *chosen, *spec.get("credentials", [])]))
 
 
-KINDS = {kind: {**extension("agents", kind).get("provider", {}), **spec} for kind, spec in CLI.items()}
+KINDS = {kind: spec["provider"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}
 
-BINARIES = {kind: spec.get("binary", "") for kind, spec in KINDS.items()}
+BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}
 
 CREDENTIALS = {kind: credentials(kind) for kind in KINDS}
+
+
+def hook_kind(agent: str) -> str:
+    return next((kind for kind, spec in KINDS.items() if spec["hook"] == agent), agent)
+
+
+def journaled_agents() -> set[str]:
+    return {spec["hook"] for spec in KINDS.values() if spec["journaled"]}
 
 
 def session_link() -> str:
@@ -73,7 +67,7 @@ def authorized(provider: str) -> bool:
     given = (os.environ.get("AGENT_SECRET") or "").strip().lower()
     if given:
         return given == "true"
-    names = () if provider == "codex" else CREDENTIALS.get(provider, ())
+    names = () if KINDS[provider]["secretOptional"] else CREDENTIALS[provider]
     return not names or any(os.environ.get(name) for name in names)
 
 
