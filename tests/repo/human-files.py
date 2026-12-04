@@ -140,6 +140,7 @@ DENIED_COMMANDS = (
     "sudo --user root rm AGENTS.md",
     "flock --wait 5 /tmp/l rm README.md",
     "stdbuf --output L rm README.md",
+    "sed -i '' 's/a/b/' README.md",
 )
 
 ALLOWED_COMMANDS = (
@@ -188,6 +189,9 @@ ALLOWED_COMMANDS = (
     "y=$(cat README.md - <<'EOF'\nfooter\nEOF\n)",
     "git apply --exclude=README.md fix.patch",
     "git checkout -- . ':!README.md'",
+    "sed -i '' 's/old/README.md/' MAINTAINING.md",
+    "sed -i .bak -E 's/old/AGENTS.md/' MAINTAINING.md",
+    "git commit -m \"hook: catch >(tee README.md) too\"",
     "cat <<'EOF' > /tmp/a\nx\nEOF\ngit commit -m \"README.md: explain <<EOF\"\ngit push",
     "git commit -m \"README.md: use <<EOF\" && cat > /tmp/b <<'EOF'\nbody\nEOF",
     "git stash save README.md",

@@ -63,7 +63,8 @@ CODE_WRITE = re.compile(r"(?<!stdout\.)(?<!stderr\.)write|unlink|remove|rmtree|r
 FIND_OUTPUTS = {"-fprint", "-fprint0", "-fprintf", "-fls"}
 FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
-SUBSTITUTION = re.compile(r"(?<!\\)\$\(([^()]*)\)|(?<!\\)`((?:[^`\\]|\\.)*)`|(?<!\\)[<>]\(([^()]*)\)")
+SUBSTITUTION = re.compile(r"(?<!\\)\$\(([^()]*)\)|(?<!\\)`((?:[^`\\]|\\.)*)`")
+PROCESS = re.compile(r"(?<!\\)[<>]\(([^()]*)\)")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|\\?([A-Za-z_][^\s;&|<>()'\"]*))")
 HEREDOC_MARK = "__human_files_heredoc_{}__"
 PLACEHOLDER = re.compile(HEREDOC_MARK.format(r"(\d+)"))
@@ -149,10 +150,14 @@ class Guard:
             return "вложенность команды глубже разбора" if self.mentions(whole) else None
         known = len(self.bodies)
         text = prepare(command, self.bodies)
-        found = list(SUBSTITUTION.finditer(single_quotes_blanked(text)))
-        nested = [text[f.start(g):f.end(g)].replace("\\`", "`") if g == 2 else text[f.start(g):f.end(g)]
-                  for f in found for g in (1, 2, 3) if f.group(g) is not None]
-        nested += [f.group(1) or f.group(2) or f.group(3) or "" for body, expands in self.bodies[known:] if expands
+        # $(...) и `...` раскрываются и в двойных кавычках, <(...) и >(...) - только вне кавычек.
+        found = sorted([*SUBSTITUTION.finditer(quotes_blanked(text, "'")),
+                        *PROCESS.finditer(quotes_blanked(text, "'\""))], key=lambda f: f.start())
+        found = [f for i, f in enumerate(found) if i == 0 or f.start() >= found[i - 1].end()]
+        nested = [text[f.start(g):f.end(g)].replace("\\`", "`") if f.re is SUBSTITUTION and g == 2
+                  else text[f.start(g):f.end(g)] for f in found for g in range(1, f.re.groups + 1)
+                  if f.group(g) is not None]
+        nested += [f.group(1) or f.group(2) or "" for body, expands in self.bodies[known:] if expands
                    for f in SUBSTITUTION.finditer(body)]
         for code in nested:
             problem = self.shell(code, depth + 1)
@@ -320,12 +325,16 @@ def option_values(args: list[str], short: str, long: str) -> list[str]:
 
 def edited_files(name: str, args: list[str]) -> list[str]:
     """Файлы sed и perl без текста программы: замена s/x/README.md/ - не путь записи. Программа - значение
-    -e или -f, у perl и связки вроде -pe; без них у sed программа - первый аргумент не-опция."""
+    -e или -f, у perl и связки вроде -pe; без них у sed программа - первый аргумент не-опция. Пустой или
+    начатый с точки аргумент сразу за -i у sed - суффикс копии BSD: sed -i '' ..."""
     files: list[str] = []
     script = name != "perl"
     skip = False
+    previous = ""
     for word in args:
-        if skip:
+        bsd_suffix = name != "perl" and previous == "-i" and (not word or word.startswith("."))
+        previous = word
+        if skip or bsd_suffix:
             skip = False
         elif word in {"-e", "--expression", "-f", "--file"} or (name == "perl" and re.match(r"^-[^-MmIx]*[eE]$", word)):
             skip, script = True, False
@@ -412,8 +421,8 @@ def prepare(command: str, bodies: list[tuple[str, bool]]) -> str:
     return "".join(out)
 
 
-def single_quotes_blanked(text: str) -> str:
-    """Текст той же длины, где содержимое одинарных кавычек заменено пробелами: shell в них не подставляет."""
+def quotes_blanked(text: str, kinds: str) -> str:
+    """Текст той же длины, где содержимое кавычек из kinds заменено пробелами: подстановки там не ищутся."""
     out = list(text)
     quote = ""
     index = 0
@@ -422,7 +431,7 @@ def single_quotes_blanked(text: str) -> str:
         if char == "\\" and quote != "'":
             index += 2
             continue
-        if quote == "'" and char != "'":
+        if quote in kinds and quote and char != quote:
             out[index] = " "
         elif char in "'\"" and quote in ("", char):
             quote = "" if quote else char
