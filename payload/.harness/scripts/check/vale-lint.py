@@ -8,10 +8,8 @@ import script_paths  # noqa: E402,F401
 import code_text  # noqa: E402
 
 import argparse  # noqa: E402
-import fnmatch  # noqa: E402
 import functools  # noqa: E402
 import json  # noqa: E402
-import posixpath  # noqa: E402
 import re  # noqa: E402
 import subprocess  # noqa: E402
 
@@ -53,13 +51,8 @@ COORDINATE = re.compile(
 )
 
 
-GLOSSARY_RULES = {
-    "Glossary": (True, rule_setting("prose", "glossaryLevel"), "~registry"),
-    "RegistryGlossary": (True, "warning", "registry"),
-    "UserGlossary": (False, "warning", "registry"),
-}
+GLOSSARY_RULE = ".vale/styles/HumanizedText/Glossary.yml"
 REGISTRY_FILES = ("messages.env", *rule_setting("prose", "localeDictionaries"))
-REGISTRY_CLASSES = ("*LogMessages.cs", "*ErrorMessages.cs", "*UserMessages.cs", "*MetricMessages.cs")
 VALUES_FORMAT = ".messages.txt"
 
 
@@ -89,14 +82,8 @@ def glossary_rules() -> dict[str, str | None]:
     if os.path.exists(path):
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
-    swaps = {
-        everywhere: {pattern: term for _, pattern, term in glossary_patterns(text, everywhere=everywhere)}
-        for everywhere in (True, False)
-    }
-    return {
-        ".vale/styles/HumanizedText/" + name + ".yml": glossary_rule(swaps[everywhere], level, scope)
-        for name, (everywhere, level, scope) in GLOSSARY_RULES.items()
-    }
+    swaps = {pattern: term for _, pattern, term in glossary_patterns(text)}
+    return {GLOSSARY_RULE: glossary_rule(swaps, rule_setting("prose", "glossaryLevel"), "text")}
 
 
 def glossary_rule_current() -> bool:
@@ -142,7 +129,7 @@ def live_doc(path: str) -> bool:
 
 
 def checked(path: str) -> bool:
-    return registry_path(path) or view_path(path) or live_doc(path)
+    return registry_path(path) or live_doc(path)
 
 
 def gate_needed(paths: list[str]) -> bool:
@@ -184,14 +171,6 @@ def lint_coordinates(paths: list[str]) -> list[dict]:
 
 def registry_path(path: str) -> bool:
     return os.path.basename(path) in REGISTRY_FILES
-
-
-def registry_class(path: str) -> bool:
-    return any(fnmatch.fnmatchcase(posixpath.basename(path), pattern) for pattern in REGISTRY_CLASSES)
-
-
-def view_path(path: str) -> bool:
-    return registry_class(path) and any(viewed_by(path, glob) for glob in view_globs())
 
 
 def selectable(paths: list[str]) -> list[str]:
@@ -245,27 +224,10 @@ def alerts_from(output: str) -> list[dict]:
 
 LEVEL_ORDER = {"suggestion": 0, "warning": 1, "error": 2}
 SCAN_LEVEL = "--minAlertLevel=suggestion"
-VALE_COMMAND_LIMIT = 24_000 if os.name == "nt" else 100_000
 
 
 def blocking(alert: dict) -> bool:
     return LEVEL_ORDER.get(alert["Severity"], 2) >= LEVEL_ORDER[BLOCKING_LEVEL]
-
-
-def vale_batches(vale: str, options: list[str], paths: list[str]) -> list[list[str]]:
-    batches: list[list[str]] = []
-    batch: list[str] = []
-    for path in paths:
-        candidate = [*batch, path]
-        command = subprocess.list2cmdline([vale, *options, *candidate])
-        if batch and len(command) > VALE_COMMAND_LIMIT:
-            batches.append(batch)
-            batch = [path]
-        else:
-            batch = candidate
-    if batch:
-        batches.append(batch)
-    return batches
 
 
 def lint_registries(vale: str, paths: list[str]) -> list[dict]:
@@ -358,28 +320,9 @@ def config_sections() -> tuple[tuple[str, tuple[str, ...]], ...]:
     return tuple((section, tuple(lines)) for section, lines in found)
 
 
-@functools.cache
-def view_globs() -> tuple[str, ...]:
-    return tuple(glob for section, lines in config_sections() if any(re.match(r"View\s*=", line) for line in lines)
-                 for glob in expand(section))
-
-
-def registry_glob(glob: str) -> bool:
-    name = glob.rsplit("/", 1)[-1]
-    if name == "*" + VALUES_FORMAT or name in REGISTRY_CLASSES:
-        return True
-    return not any(char in name for char in "*?[") and registry_class(name)
-
-
 def broad_sections() -> list[str]:
     return [section for section, _ in config_sections()
-            if section != "formats" and not all(registry_glob(glob) for glob in expand(section))]
-
-
-def viewed_by(path: str, glob: str) -> bool:
-    if glob.startswith("**/"):
-        return fnmatch.fnmatch(path, glob[3:]) or fnmatch.fnmatch(path, "*/" + glob[3:])
-    return fnmatch.fnmatch(path, glob)
+            if section != "formats" and any(glob.rsplit("/", 1)[-1] != "*" + VALUES_FORMAT for glob in expand(section))]
 
 
 def expand(glob: str) -> list[str]:
@@ -414,13 +357,13 @@ def main() -> int:
         return 0
 
     if not glossary_rule_current():
-        print(msg("vale_glossary_stale", ", ".join(GLOSSARY_RULES), GLOSSARY), file=sys.stderr)
+        print(msg("vale_glossary_stale", "Glossary", GLOSSARY), file=sys.stderr)
         return 1
 
     broad = [] if args.docs else broad_sections()
     if broad:
-        print(msg("vale_section_broad", ", ".join(f"[{section}]" for section in broad),
-                  "**/*" + VALUES_FORMAT, ", ".join(REGISTRY_CLASSES)), file=sys.stderr)
+        print(msg("vale_section_broad", ", ".join(f"[{section}]" for section in broad), "*" + VALUES_FORMAT),
+              file=sys.stderr)
         return 1
 
     if args.all or args.docs:
@@ -442,20 +385,16 @@ def main() -> int:
         return 0
 
     values = [p for p in files if registry_path(p)]
-    viewed = [p for p in files if view_path(p)]
 
     alerts: list[dict] = lint_coordinates(files)
-    vale = program("vale") if values or viewed else None
+    vale = program("vale") if values else None
     if not vale:
         found = report(alerts, files)
-        if values or viewed:
+        if values:
             say(msg("all_tool_missing", "vale", provisioning("vale")))
             return found or UNCHECKED
         return found
 
-    options = [SCAN_LEVEL, "--output=JSON"]
-    for chunk in vale_batches(vale, options, viewed):
-        alerts.extend(alerts_from(run_vale(vale, [*options, *chunk])))
     alerts.extend(lint_registries(vale, values))
 
     return report(alerts, files)

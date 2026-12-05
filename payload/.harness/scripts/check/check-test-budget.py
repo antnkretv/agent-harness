@@ -11,17 +11,9 @@ import argparse  # noqa: E402
 import re  # noqa: E402
 from collections import Counter  # noqa: E402
 
-from ci_common import BASE_BRANCH, TEST_PATH, UNCHECKED, annotation, msg, payload, worktree_diff  # noqa: E402
+from ci_common import BASE_BRANCH, DOTNET_SCENARIO, TEST_PATH, UNCHECKED, annotation, msg, payload, worktree_diff  # noqa: E402
 
-ARCHITECTURE_GATES = re.compile(r"(^|/)Architecture\.Tests/")
-
-DOTNET = re.compile(
-    r"^\s*\[\s*(?:(?:Fact|InlineData|MemberData)\b|"
-    r"(?:(?:global::)?NUnit\.Framework\.)?(?:Test|TestCase|TestCaseSource)"
-    r"(?:Attribute)?(?=\s*(?:\(|\])))"
-)
 NODE = re.compile(r"^\s*(?:it|test)\s*(?:\.\s*each\s*(?:\(|`)|\()")
-PROMTOOL = re.compile(r"^\s*-\s*interval\s*:")
 
 HUNK = "\x01"
 
@@ -49,12 +41,7 @@ def changes(diff: str) -> dict[str, tuple[list[str], list[str]]]:
 
 
 def scenarios(path: str, gained: list[str], lost: list[str]) -> tuple[list[str], list[str]]:
-    if path.endswith(".cs"):
-        pattern = DOTNET
-    elif path.endswith((".yml", ".yaml")):
-        pattern = PROMTOOL
-    else:
-        pattern = NODE
+    pattern = DOTNET_SCENARIO if path.endswith(".cs") else NODE
 
     def declared(lines: list[str]) -> list[str]:
         starts = [i for i, line in enumerate(lines) if pattern.match(line)]
@@ -88,7 +75,6 @@ def main() -> int:
         path: pair
         for path, (gained, lost) in changes(diff).items()
         if (path.endswith(".cs") or TEST_PATH.search(path))
-        and not ARCHITECTURE_GATES.search(path)
         and not payload(path)
         and any(pair := scenarios(path, gained, lost))
     }

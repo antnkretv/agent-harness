@@ -5,7 +5,7 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, TEST_PATH, UNCHECKED, base_ref, changed_since, generated, git, kit_layer, listed, machine_text, msg, payload, rule_setting, rules_by_id, skill_path, tracked
+from ci_common import ROOT, UNCHECKED, base_ref, changed_since, generated, git, kit_layer, listed, machine_text, msg, payload, rule_setting, rules_by_id, skill_path, test_file, tracked
 
 STANDARD = rules_by_id()["comment-layer"]["doc"]
 
@@ -298,7 +298,7 @@ def project_constants(folder: str | None) -> dict[str, float]:
 
 
 def constants(path: str, text: str, found: list[tuple[int, str, str]], marked: set[int]) -> list[tuple[int, str, str]]:
-    if not path.endswith(CONSTANT_SUFFIXES) or TEST_PATH.search(relative(path)):
+    if not path.endswith(CONSTANT_SUFFIXES) or test_file(relative(path), text):
         return []
     mentioned = [
         (line, match.group(1), number(match.group(1)))
