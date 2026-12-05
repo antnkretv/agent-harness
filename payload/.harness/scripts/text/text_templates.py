@@ -130,6 +130,7 @@ def render(template: str, values: Mapping[str, object]) -> str:
     return "\n".join(lines)
 
 
+@functools.lru_cache(maxsize=None)
 def choices() -> dict[str, dict[str, str]]:
     return {"NoteType": {"reply": msg("note_type_reply"), "progress": msg("note_type_progress"),
                          "review": msg("note_type_review"), "alert": msg("note_type_alert"),

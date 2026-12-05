@@ -127,17 +127,21 @@ def tokens(item: dict, name: str = "") -> str:
                                      {field: item[key] for key, field in FIELDS.items() if key in item}, name)
 
 
-def values(item: dict, name: str | None = None) -> dict[str, str]:
-    found = {"SessionModel": str(item.get("model", "")),
-             "DevTime": session_cost.duration(item["seconds"]) if item.get("seconds") else "",
-             "DevTokens": tokens(item, str(item.get("model", "")) if name is None else name)}
-    return {**found, "DevCost": msg("cost_unknown") if empty(item) and item.get("journal")
-            else text_templates.render("parts/dev-cost", found)}
+def values(item: dict) -> dict[str, str]:
+    return {"SessionModel": str(item.get("model", "")),
+            "DevTime": session_cost.duration(item["seconds"]) if item.get("seconds") else "",
+            "DevTokens": tokens(item, str(item.get("model", "")))}
+
+
+def dev_cost(item: dict, found: dict[str, str]) -> str:
+    return msg("cost_unknown") if empty(item) and item.get("journal") else text_templates.render("parts/dev-cost", found)
 
 
 def stats(item: dict) -> str:
+    found = values(item)
     return text_templates.render("parts/change-stats", {"SessionLink": item.get("link", ""),
-                                                        "EntryTerms": item.get("terms", ""), **values(item)})
+                                                        "EntryTerms": item.get("terms", ""), **found,
+                                                        "DevCost": dev_cost(item, found)})
 
 
 def round_of(number: int, head: str) -> str:
@@ -222,8 +226,9 @@ def round_result(number: int, state: dict, head: str, verdict: str) -> None:
         delta["usage"] = {name: {field: max(0, value - (was.get(name) or {}).get(field, 0))
                                  for field, value in found.items()}
                           for name, found in (session_cost.table(current.get("usage")) or {}).items()}
+    block = text_templates.render("parts/round-stats", values(delta))
     text = text_templates.render("comment/round-result", {
-        "RoundStats": text_templates.render("parts/round-stats", values(delta)), "ReviewRound": str(spent["rounds"]), "ReviewIcon": review_policy.icon(verdict),
+        "RoundStats": block, "ReviewRound": str(spent["rounds"]), "ReviewIcon": review_policy.icon(verdict),
         "RoundResult": text_templates.choice("RoundResult", verdict)})
     record = mark("comment/round-result", {"Session": state["session"], "SHA": head, "Result": verdict,
                                             "Dev": json.dumps(current, sort_keys=True)})
@@ -244,8 +249,9 @@ def publish(number: int, state: dict) -> None:
                                                 for item in sessions.values()])),
              "review": session_cost.rounded(spent["usage"])}
     dev = {**total, "model": lead.get("model", ""), "usage": usage["dev"]}
+    found = {**values(dev), "DevTokens": tokens(dev, dev["model"] if len(sessions) == 1 else "")}
     text = text_templates.render("comment/cost", {
-        **values(dev, dev["model"] if len(sessions) == 1 else ""),
+        **found, "DevCost": dev_cost(dev, found),
         "ReviewRounds": str(spent["rounds"]), "ReviewTime": session_cost.duration(spent["seconds"]),
         "ReviewTokens": tokens(spent)})
     record = mark("comment/cost", {"Usage": json.dumps(usage, sort_keys=True)})
