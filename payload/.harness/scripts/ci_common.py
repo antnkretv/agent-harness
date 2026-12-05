@@ -366,14 +366,20 @@ TEST_PATH = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 DOTNET_SCENARIO = re.compile(
     r"^\s*\[\s*(?:(?:Fact|InlineData|MemberData)\b|"
     r"(?:(?:global::)?NUnit\.Framework\.)?(?:Test|TestCase|TestCaseSource)"
-    r"(?:Attribute)?(?=\s*(?:\(|\])))"
+    r"(?:Attribute)?(?=\s*(?:\(|\])))", re.M
 )
+NODE_SCENARIO = re.compile(r"^\s*(?:it|test)\s*(?:\.\s*each\s*(?:\(|`)|\()", re.M)
+
+
+def scenario_pattern(path: str) -> re.Pattern | None:
+    if path.endswith(".cs"):
+        return DOTNET_SCENARIO
+    return NODE_SCENARIO if TEST_PATH.search(path) else None
 
 
 def test_file(path: str, text: str) -> bool:
-    if path.endswith(".cs"):
-        return any(DOTNET_SCENARIO.match(line) for line in text.splitlines())
-    return bool(TEST_PATH.search(path))
+    pattern = scenario_pattern(path)
+    return bool(pattern and (pattern is NODE_SCENARIO or pattern.search(text)))
 
 PAYLOAD_PREFIXES = tuple(get_list("docs.payloadPrefixes", ())) + (LOCK,)
 SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")

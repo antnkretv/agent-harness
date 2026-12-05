@@ -8,12 +8,9 @@ import script_paths  # noqa: E402,F401
 from ci_common import has_ref  # noqa: E402
 
 import argparse  # noqa: E402
-import re  # noqa: E402
 from collections import Counter  # noqa: E402
 
-from ci_common import BASE_BRANCH, DOTNET_SCENARIO, TEST_PATH, UNCHECKED, annotation, msg, payload, worktree_diff  # noqa: E402
-
-NODE = re.compile(r"^\s*(?:it|test)\s*(?:\.\s*each\s*(?:\(|`)|\()")
+from ci_common import BASE_BRANCH, UNCHECKED, annotation, msg, payload, scenario_pattern, worktree_diff  # noqa: E402
 
 HUNK = "\x01"
 
@@ -41,7 +38,7 @@ def changes(diff: str) -> dict[str, tuple[list[str], list[str]]]:
 
 
 def scenarios(path: str, gained: list[str], lost: list[str]) -> tuple[list[str], list[str]]:
-    pattern = DOTNET_SCENARIO if path.endswith(".cs") else NODE
+    pattern = scenario_pattern(path)
 
     def declared(lines: list[str]) -> list[str]:
         starts = [i for i, line in enumerate(lines) if pattern.match(line)]
@@ -74,8 +71,7 @@ def main() -> int:
     counted = {
         path: pair
         for path, (gained, lost) in changes(diff).items()
-        if (path.endswith(".cs") or TEST_PATH.search(path))
-        and not payload(path)
+        if scenario_pattern(path) and not payload(path)
         and any(pair := scenarios(path, gained, lost))
     }
     entered = Counter(name for gained, _ in counted.values() for name in gained)

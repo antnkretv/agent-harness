@@ -8,7 +8,6 @@ import script_paths  # noqa: E402,F401
 import code_text  # noqa: E402
 
 import argparse  # noqa: E402
-import functools  # noqa: E402
 import json  # noqa: E402
 import re  # noqa: E402
 import subprocess  # noqa: E402
@@ -60,14 +59,20 @@ def quoted(text: str) -> str:
     return "'" + text.replace("'", "''") + "'"
 
 
-def glossary_rule(swaps: dict[str, str], level: str, scope: str) -> str | None:
+def glossary_rule() -> str | None:
+    path = os.path.join(ROOT, GLOSSARY)
+    text = ""
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+    swaps = {pattern: term for _, pattern, term in glossary_patterns(text)}
     if not swaps:
         return None
     lines = [
         "extends: substitution",
         "message: " + quoted(msg("vale_glossary_rule", "%s", "%s")),
-        "level: " + level,
-        "scope: " + scope,
+        "level: " + rule_setting("prose", "glossaryLevel"),
+        "scope: text",
         "ignorecase: true",
         "nonword: true",
         "swap:",
@@ -76,39 +81,23 @@ def glossary_rule(swaps: dict[str, str], level: str, scope: str) -> str | None:
     return "\n".join(lines) + "\n"
 
 
-def glossary_rules() -> dict[str, str | None]:
-    path = os.path.join(ROOT, GLOSSARY)
-    text = ""
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as handle:
-            text = handle.read()
-    swaps = {pattern: term for _, pattern, term in glossary_patterns(text)}
-    return {GLOSSARY_RULE: glossary_rule(swaps, rule_setting("prose", "glossaryLevel"), "text")}
-
-
 def glossary_rule_current() -> bool:
-    for relative, expected in glossary_rules().items():
-        path = os.path.join(ROOT, relative)
-        if not os.path.exists(path):
-            if expected is not None:
-                return False
-        else:
-            with open(path, encoding="utf-8") as handle:
-                if handle.read() != expected:
-                    return False
-    return True
+    path = os.path.join(ROOT, GLOSSARY_RULE)
+    if not os.path.exists(path):
+        return glossary_rule() is None
+    with open(path, encoding="utf-8") as handle:
+        return handle.read() == glossary_rule()
 
 
 def write_glossary_rule() -> None:
-    for relative, expected in glossary_rules().items():
-        path = os.path.join(ROOT, relative)
-        if expected is None:
-            if os.path.exists(path):
-                os.remove(path)
-        else:
-            with open(path, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(expected)
-        say(msg("vale_glossary_written", relative, expected.count("\n  ") if expected else 0))
+    expected, path = glossary_rule(), os.path.join(ROOT, GLOSSARY_RULE)
+    if expected is None:
+        if os.path.exists(path):
+            os.remove(path)
+    else:
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(expected)
+    say(msg("vale_glossary_written", GLOSSARY_RULE, expected.count("\n  ") if expected else 0))
 
 
 def say(message: str) -> None:
@@ -303,25 +292,14 @@ def report(alerts: list[dict], files: list[str]) -> int:
     return 1
 
 
-@functools.cache
-def config_sections() -> tuple[tuple[str, tuple[str, ...]], ...]:
+def broad_sections() -> list[str]:
     try:
         with open(os.path.join(ROOT, ".vale.ini"), encoding="utf-8") as handle:
             text = handle.read()
     except OSError:
-        return ()
-    found: list[tuple[str, list[str]]] = []
-    for line in text.splitlines():
-        header = re.fullmatch(r"\[(.+)\]", line.strip())
-        if header:
-            found.append((header.group(1), []))
-        elif found and line.strip() and not line.lstrip().startswith(("#", ";")):
-            found[-1][1].append(line.strip())
-    return tuple((section, tuple(lines)) for section, lines in found)
-
-
-def broad_sections() -> list[str]:
-    return [section for section, _ in config_sections()
+        return []
+    sections = [header.group(1) for line in text.splitlines() if (header := re.fullmatch(r"\[(.+)\]", line.strip()))]
+    return [section for section in sections
             if section != "formats" and any(glob.rsplit("/", 1)[-1] != "*" + VALUES_FORMAT for glob in expand(section))]
 
 
@@ -357,7 +335,7 @@ def main() -> int:
         return 0
 
     if not glossary_rule_current():
-        print(msg("vale_glossary_stale", "Glossary", GLOSSARY), file=sys.stderr)
+        print(msg("vale_glossary_stale", GLOSSARY_RULE, GLOSSARY), file=sys.stderr)
         return 1
 
     broad = [] if args.docs else broad_sections()

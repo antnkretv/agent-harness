@@ -172,19 +172,6 @@ def covered(events: list[tuple[str, str, str]]) -> dict[str, str]:
     return {name: sha if name in fresh else since for name, sha in latest.items()} if since else {}
 
 
-def mark_events(marks: list[Mark]) -> list[tuple[str, str, str]]:
-    found = []
-    for mark in marks:
-        name = next((entry["id"] for entry in passes() if mine(mark, marker(entry))), "")
-        if not name:
-            continue
-        if held(mark.state, mark.headline):
-            found.append((name, "changes", mark.sha))
-        elif settled(mark.state, mark.headline) and not local(mark.headline) and mark.sha:
-            found.append((name, "approve", mark.sha))
-    return found
-
-
 def route(marks: list[Mark], changed: list[str], head: str, base: str = "", policy: str = "",
           task: str = "") -> list[Route]:
     stall = methodology("review.limits.stallRounds")
