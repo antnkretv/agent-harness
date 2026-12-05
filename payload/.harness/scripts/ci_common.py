@@ -355,7 +355,7 @@ def change_body() -> str:
 MACHINE_TEXT_PREFIXES = tuple(get_list("docs.machineTextPrefixes", []))
 
 LIVE_DOC_PREFIXES = (doc_path("features") + "/", *get_list("docs.liveDocPrefixes", []))
-DOCS_DIR = posixpath.dirname(doc_path("index")) + "/" if "/" in doc_path("index") else ""
+DOCS_DIR = posixpath.join(posixpath.dirname(doc_path("index")), "")
 MACHINE_TEXT_SEGMENTS = ("/.claude/", "/.codex/", "/.cursor/")
 
 GENERATED_SEGMENTS = tuple(get_list("docs.generatedSegments", []))

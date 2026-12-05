@@ -125,11 +125,8 @@ def stripped(project: dict, catalog: dict) -> dict:
                 kept = [item for item in value if not _covered(item, defaults.get(key, []))]
                 if kept:
                     own[key] = kept
-            elif isinstance(value, dict) and isinstance(defaults.get(key), dict):
-                if kept := _pruned(defaults[key], value):
-                    own[key] = kept
-            elif key not in defaults or value != defaults[key]:
-                own[key] = value
+            elif (kept := _pruned(defaults.get(key), value)) not in (None, {}):
+                own[key] = kept
         if own:
             data["docs"] = own
         else:

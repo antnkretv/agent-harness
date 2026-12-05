@@ -15,14 +15,14 @@ import script_paths  # noqa: E402,F401
 import agent_links  # noqa: E402
 from ci_common import (  # noqa: E402
     KIT_LINK,
+    CODE_SPAN,
+    DOCS_DIR,
     LIVE_DOC_PREFIXES,
     MACHINE_TEXT_PREFIXES,
     ROOT,
-    CODE_SPAN,
     app_prefix,
-    generated_path,
-    DOCS_DIR,
     doc_path,
+    generated_path,
     get_list,
     heading_anchor,
     kit_owned,

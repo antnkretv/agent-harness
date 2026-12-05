@@ -26,6 +26,7 @@ from .catalog import (
     wanted,
 )
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json
+from .links import target_of
 from .resources import (
     PROJECT_BLOCK,
     AREA_MAP,
@@ -210,9 +211,7 @@ def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
 
 def relink(text: str, path: str, absent: set[str]) -> str:
     def link(match: re.Match[str]) -> str:
-        written = match.group(2)
-        target = posixpath.normpath(written[1:] if written.startswith("/") else posixpath.join(posixpath.dirname(path), written))
-        return match.group(1) if target in absent else match.group(0)
+        return match.group(1) if target_of(path, match.group(2)) in absent else match.group(0)
     return MARKDOWN_LINK.sub(link, text)
 
 
