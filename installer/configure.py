@@ -103,7 +103,6 @@ SCRIPTS_FIRST = ("check", "test", "lint", "build")
 ROLE_SCRIPTS = {"format": ("format:check",), "lint": ("lint",), "analyze": ("typecheck",),
                 "architecture": ("lint:architecture",), "test": ("test", "test:unit")}
 DOTNET_ROLES = {"analyze": "dotnet build", "test": "dotnet test"}
-APP_CONFIG = re.compile(r"Directory\.Build\.\w+|\.editorconfig|\.vale\.ini|eslint\.config\.\w+")
 
 
 def configured(s: Session) -> dict:
@@ -323,34 +322,34 @@ def apps_of(s: Session, project: str) -> list[dict]:
         if app not in apps:
             for key in APP_FIELDS:
                 s.answers.pop(f"apps.{app['id']}.{key}", None)
-    configs = found_files(s.root, lambda path: APP_CONFIG.fullmatch(posixpath.basename(path)))
     for app in apps:
         for key in APP_FIELDS:
             if key in app:
                 s.answers[f"apps.{app['id']}.{key}"] = s.answers.get(f"apps.{app['id']}.{key}") or {"value": app[key], "by": "owner"}
-        for key, value in proposed(s.root, app, configs).items():
-            app[key] = value
-            s.answers[f"apps.{app['id']}.{key}"] = {"value": value, "by": "owner"}
+        if entries := proposed_entries(s.root, app):
+            app["entries"] = entries
+            s.answers[f"apps.{app['id']}.entries"] = {"value": entries, "by": "owner"}
     s.pick("apps", [app["id"] for app in apps])
     return apps
 
 
-def proposed(root: Path | None, app: dict, configs: list[str]) -> dict:
+def proposed_entries(root: Path | None, app: dict) -> dict:
     if app["stack"] == "node":
         scripts = package_scripts(root / app["path"] / "package.json") or {} if root else {}
-        found = {role: f"npm run {script}" for role, names in ROLE_SCRIPTS.items()
+        found = {role: {"command": f"npm run {script}"} for role, names in ROLE_SCRIPTS.items()
                  if (script := next((name for name in names if name in scripts), ""))}
-    elif app["stack"] == "dotnet":
+    elif app["stack"] == "dotnet" and app.get("solution"):
         links = [link.strip() for link in app["check"].split("&&")]
-        file = posixpath.basename(app["solution"])
-        found = {role: next((link for link in links if link.startswith(f"{program} {file}")), f"{program} {file} -c Release")
+        folder = folder_of(app["solution"])
+        own = {} if folder == app["path"] else {"cwd": folder}
+        found = {role: next(({"command": link} for link in links if link.startswith(program + " ")),
+                            {"command": f"{program} {posixpath.basename(app['solution'])} -c Release", **own})
                  for role, program in DOTNET_ROLES.items()}
     else:
         found = {}
     waivers, entries = app.get("waivers", {}), app.get("entries", {})
-    added = {role: {"command": command} for role, command in found.items() if role not in entries and role not in waivers}
-    above = [config for config in configs if folder_of(config) == "." or (app["path"] + "/").startswith(folder_of(config) + "/")]
-    return {**({"entries": {**entries, **added}} if added else {}), **({"configs": above} if above and "configs" not in app else {})}
+    added = {role: entry for role, entry in found.items() if role not in entries and role not in waivers}
+    return {**entries, **added} if added else {}
 
 
 def app_id(path: str, project: str, stack: str, taken: set[str]) -> str:

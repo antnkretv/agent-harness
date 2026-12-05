@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -10,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 from installer.archive import archive
+from installer.cli import parser
 from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (INSTALLED_ABSENT, INSTALLED_FILES, LOADER, CONFIG, LOCK, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
@@ -340,6 +342,20 @@ class Smoke:
                     reason=kit_msg("verify_manifest_default", PROJECT, "modules.agents.settings"))
         self.write(PROJECT, saved)
         return self.expect(msg("smoke_verify"), self.harness("verify"))
+
+    def helped(self) -> None:
+        """--help каждой точки входа Python комплекта печатает справку с кодом 0 и ничего не запускает; справка
+        загрузчика называет все команды установщика."""
+        scripts = sorted(path for folder in ("scripts", "lib", "utils") for path in (self.repo / ".harness/kit" / folder).rglob("*.py")
+                         if '__name__ == "__main__"' in path.read_text(encoding="utf-8"))
+        wrong = [path.relative_to(self.repo).as_posix() for path in scripts
+                 if (done := run([sys.executable, str(path), "--help"], self.repo)).returncode or "usage:" not in done.stdout]
+        self.check(msg("smoke_help_only"), bool(scripts) and not wrong and self.clean())
+        if wrong:
+            print("\n".join(wrong), flush=True)
+        commands = next(action for action in parser()._actions if action.dest == "command").choices
+        shown = run([sys.executable, LOADER, "--help"], self.repo)
+        self.check(msg("smoke_loader_help"), shown.returncode == 0 and all(name in shown.stdout for name in commands))
 
     def check_all(self) -> None:
         """Гейты проекта зеленые, и команда своего правила проекта импортирует библиотеки комплекта без пути к ним."""
@@ -1451,7 +1467,8 @@ class Smoke:
         ставит оболочку, манифест, lock и версию в кеше, а повторный init ничего не меняет."""
         self.bootstrap()
         self.untouched(msg("smoke_init_no_terminal"), self.installer() + ["init", "--archive", str(self.archive_of(self.kit)),
-                                                                          "--target", str(self.repo)], kit_msg("prompt_terminal", "init"))
+                                                                          "--target", str(self.repo)],
+                       kit_msg("prompt_unanswered", "init", *["\0"] * 5).split("\0")[0])
         self.seed(dict(pair.split("=", 1) for pair in self.answers()))
         run(["git", "remote", "rename", "origin", "upstream"], self.repo)
         self.answered(msg("smoke_init_no_origin"), self.init(), 1, kit_msg("init_no_origin", self.repo))
@@ -1465,6 +1482,23 @@ class Smoke:
         self.commit("chore: установка комплекта")
         if self.answered(msg("smoke_init_again"), self.init()):
             self.check(msg("smoke_init_idempotent"), self.clean())
+        self.scripted_change()
+
+    def scripted_change(self) -> None:
+        """change без терминала: отказ называет ключ вопроса без ответа; с ответами флагами --answer на все вопросы
+        дерева, как агент передает ответы владельца, change проходит без терминала и манифест не меняет."""
+        asked = re.compile(r"по умолчанию: (.*?)\. Ответ владельца передайте флагом --answer (\S+)=")
+        answers, before, done = dict(self.owner_answers), self.read(PROJECT), None
+        for _ in range(40):
+            done = run(self.installer() + ["change", "--target", str(self.repo),
+                                           *[f"--answer={key}={value}" for key, value in answers.items()]], self.repo)
+            found = asked.search(done.stderr)
+            if done.returncode == 0 or not found:
+                break
+            answers[found[2]] = "" if found[1] == "-" else found[1]
+        self.check(msg("smoke_change_scripted"), done.returncode == 0 and self.read(PROJECT) == before)
+        if done.returncode:
+            print((done.stderr or done.stdout)[-2000:], flush=True)
 
     def untouched(self, title: str, command: list[str], reason: str, env: dict[str, str] | None = None) -> None:
         """Команда без терминала: отказ с кодом 1 и причиной, рабочая копия не изменилась."""
@@ -1619,6 +1653,7 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         ENV["AGENT_HARNESS_CACHE"] = str(Path(folder) / "cache")
         scenario = Smoke(kit_folder, adapters, Path(folder))
         if scenario.install():
+            scenario.helped()
             scenario.isolated(kit)
             scenario.gates()
             scenario.preservation()

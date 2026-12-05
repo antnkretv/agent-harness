@@ -353,7 +353,7 @@ class Forge:
                     labels: Sequence[str] = ()) -> Change:
         self._refuse()
 
-    def edit_change(self, number: int, body: str) -> None:
+    def edit_change(self, number: int, body: str, title: str | None = None) -> None:
         self._refuse()
 
     def mark_ready(self, number: int) -> None:
@@ -533,7 +533,9 @@ def parser() -> argparse.ArgumentParser:
     numbered("ready", help=msg("forge_cli_ready"))
     numbered("close-change", help=msg("forge_cli_close_change", CLOSE_NOTE)
              ).add_argument("--body-file", required=True, type=body)
-    numbered("edit-change", help=msg("forge_cli_edit_change")).add_argument("--body-file", required=True, type=body)
+    edited = numbered("edit-change", help=msg("forge_cli_edit_change"))
+    edited.add_argument("--body-file", type=body)
+    edited.add_argument("--title")
     opened = commands.add_parser("open-change", help=msg("forge_cli_open_change"))
     for option in ("--head", "--base", "--title"):
         opened.add_argument(option, required=True)
@@ -605,10 +607,12 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
             return 1
         adapter.close_noted(args.number, body)
     elif command == "edit-change":
-        body = args.body_file.read()
-        if rejected(body, change=True):
+        if args.body_file is None and args.title is None:
+            root.error(msg("forge_edit_nothing"))
+        body = args.body_file.read() if args.body_file else adapter.change_body(args.number)
+        if rejected(body, change=True, title=args.title or ""):
             return 1
-        adapter.edit_change(args.number, body)
+        adapter.edit_change(args.number, body, args.title)
     elif command == "open-change":
         body = args.body_file.read()
         if rejected(body, change=True, title=args.title):

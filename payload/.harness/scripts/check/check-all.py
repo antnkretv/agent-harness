@@ -178,7 +178,7 @@ def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None =
         code = subprocess.run([executable(command[0]), *command[1:]], cwd=cwd, env=env, check=False).returncode
         status, note = ("passed", "") if code == 0 else ("failed", msg("exit_code", code))
     except OSError as error:
-        code, status, note = None, "error", msg("all_not_started", command[0], error.strerror)
+        code, status, note = 127, "error", msg("all_not_started", command[0], error.strerror)
     close_group()
     return Outcome(title, status, time.monotonic() - started, note, code=code)
 
@@ -208,7 +208,7 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
     if gate.tool:
         found = program(gate.tool)
         if not found:
-            return Outcome(title, "error", note=msg("all_tool_missing", gate.tool, provisioning(gate.tool)))
+            return Outcome(title, "error", note=msg("all_tool_missing", gate.tool, provisioning(gate.tool)), code=127)
         gate.command = [found, *gate.command]
     if gate.prepare:
         gate.prepare()
@@ -252,8 +252,8 @@ def staged(outcomes: list[Outcome], path: str) -> None:
     failed = sorted({o.rule for o in outcomes if o.rule in kit and o.status == "failed" and o.code == 1})
     roles = [o.role for o in outcomes if o.role and o.status == "failed" and o.code not in NOT_RUN]
     rest = [o for o in outcomes if o.status in ("failed", "error") and o.rule not in failed and o.role not in roles]
-    unchecked = [f"{o.title} - {o.note}" for o in rest if o.status == "error" or o.code in NOT_RUN]
-    left = [f"{o.title} - {o.note}" for o in rest if o.status == "failed" and o.code not in NOT_RUN]
+    unchecked = [f"{o.title} - {o.note}" for o in rest if o.code in NOT_RUN]
+    left = [f"{o.title} - {o.note}" for o in rest if o.code not in NOT_RUN]
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"failed": failed, "roles": roles, "unchecked": unchecked, "left": left}, handle, ensure_ascii=False, indent=2)
 

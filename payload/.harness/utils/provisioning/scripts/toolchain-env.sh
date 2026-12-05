@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Кладет на PATH тулчейн проекта: Node из .node-version, npm, SDK .NET решений манифеста.
+#   . toolchain-env.sh       подключить в текущую оболочку
+#   toolchain-env.sh --export  напечатать команды export
+#   toolchain-env.sh --ci      передать переменные следующим шагам задания CI
 
 # shellcheck source=../../../lib/manifest.sh
 . "$(dirname "${BASH_SOURCE[0]:-$0}")/../../../lib/manifest.sh"
@@ -94,6 +98,10 @@ if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
   fi
   case "${1:-}" in
     "") ;;
+    -h|--help)
+      . "$_toolchain_root/.harness/kit/utils/provisioning/lib/shell-common.sh"
+      print_header_help "$0"
+      ;;
     --export)
       printf 'export PATH=%q\n' "$PATH"
       [ -z "${DOTNET_ROOT:-}" ] || printf 'export DOTNET_ROOT=%q\n' "$DOTNET_ROOT"

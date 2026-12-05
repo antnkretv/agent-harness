@@ -15,7 +15,8 @@
    Описание публикуй без правок: новое - при открытии PR, правленое - коннектором поставщика кода или
    командой `./.harness/hooks/python.cmd .harness/kit/lib/forge.py edit-change <PR> --body-file <файл>`.
    Без коннектора PR открывает команда `./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head <ветка> --base <база> --title "<заголовок>" --body-file <файл> --draft`.
-   Заголовок - по [`.harness/kit/CONTRIBUTING.md` §3](../../../CONTRIBUTING.md#3-pull-requests).
+   Заголовок - по [`.harness/kit/CONTRIBUTING.md` §3](../../../CONTRIBUTING.md#3-pull-requests); после смены
+   заголовка коммита его меняет `forge.py edit-change <PR> --title "<заголовок>"`, с `--body-file` или без.
 2. **Номер PR.** Регистрировать PR не нужно: номер PR за веткой конвейер запишет сам, а PR trailer
    следующим commits поставит `commit-msg`.
 

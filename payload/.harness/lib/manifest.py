@@ -181,7 +181,8 @@ def own_entries(app: dict) -> dict[str, dict]:
     links = check_links(str(app.get("check") or ""), npm_scripts(folder))
     own: dict[str, dict] = {}
     for role, entry in app_entries(app).items():
-        if (entry["command"] not in links or entry["cwd"] != folder) and entry not in own.values():
+        if (entry["command"] not in links or entry["cwd"] != folder) \
+                and (entry["command"], entry["cwd"]) not in {(seen["command"], seen["cwd"]) for seen in own.values()}:
             own[role] = entry
     return own
 

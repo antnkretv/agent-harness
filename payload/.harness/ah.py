@@ -29,7 +29,7 @@ MSG_old_python='ah: Python %s не распаковывает архив без�
 MSG_junction='ah: ссылка %s на версию в кеше не создана: %s'
 MSG_link_busy='ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
 MSG_failed='ah: %s'
-MSG_help='Загрузить комплект версии из lock.json и передать ему команду: install, upgrade, change, apply, doctor; --archive <архив> - архив версии вместо скачивания выпуска; справка команды - python3 .harness/ah.py <команда> --help'
+MSG_help='Загрузчик: ставит комплект версии из lock.json и передает ему команду; --archive <архив> - архив версии вместо скачивания выпуска. Команды комплекта:'
 
 
 def msg(key: str, *args: object) -> str:
@@ -225,8 +225,8 @@ def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProce
 
 def main(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
-        print(msg("help"))
-        return 0
+        print(msg("help"), flush=True)
+        args = ["--help"]
     archive = None
     if "--archive" in args and args[0] not in OWN_ARCHIVE:
         at = args.index("--archive")
