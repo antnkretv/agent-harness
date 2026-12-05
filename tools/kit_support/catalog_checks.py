@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import functools
 import json
 import re
 
@@ -36,12 +35,12 @@ SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "
                             "pattern", "minimum", "title", "question", "labels", "requires", "secrets", "origin"})
 CATALOG_SCHEMA = "docs/maintainers/harness.md"
 # Таблица документа называет поля записи: поле - имя в первом столбце строки до "." или "<".
-SCHEMA_TABLES = {
-    "module": (CATALOG_SCHEMA, "Поля модуля `modules.<модуль>`:", MODULE_FIELDS),
-    "extension": (CATALOG_SCHEMA, "Поля `extensions.<расширение>`:", EXTENSION_FIELDS),
-    "setting": (CATALOG_SCHEMA, "Схема настройки:", SETTING_FIELDS),
-    "file": ("MAINTAINING.md", "Поля записи `files`:", frozenset(FILE_FIELDS)),
-}
+SCHEMA_TABLES = (
+    (CATALOG_SCHEMA, "Поля модуля `modules.<модуль>`:", MODULE_FIELDS),
+    (CATALOG_SCHEMA, "Поля `extensions.<расширение>`:", EXTENSION_FIELDS),
+    (CATALOG_SCHEMA, "Схема настройки:", SETTING_FIELDS),
+    ("MAINTAINING.md", "Поля записи `files`:", frozenset(FILE_FIELDS)),
+)
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
 NAME_START = re.compile(r"[a-z.\d]")
@@ -202,9 +201,7 @@ def standard_problems() -> list[str]:
             if msg("kit_text_limit", limit) not in rows.get(field, "")]
 
 
-@functools.cache
-def schema_fields(kind: str) -> frozenset[str]:
-    document, caption, _fields = SCHEMA_TABLES[kind]
+def table_fields(document: str, caption: str) -> frozenset[str]:
     lines = (KIT / document).read_text(encoding="utf-8").splitlines()
     if caption not in lines:
         return frozenset()
@@ -220,8 +217,8 @@ def schema_fields(kind: str) -> frozenset[str]:
 def schema_problems() -> list[str]:
     """Поля записи задает код, таблица документа сопровождающего называет те же поля."""
     problems = []
-    for kind, (document, caption, fields) in SCHEMA_TABLES.items():
-        documented = schema_fields(kind)
+    for document, caption, fields in SCHEMA_TABLES:
+        documented = table_fields(document, caption)
         if not documented:
             problems.append(msg("kit_schema_table", document, caption))
         elif documented != fields:
