@@ -229,7 +229,6 @@ def refuse(target: Target, name: str, why: str) -> bool:
 
 
 def pending(target: Target, name: str) -> bool:
-    say(TOOL, msg("verdict_pending_note", name))
     return status(target, name, "pending", msg("verdict_pending_status", planner.marker(entry(name))))
 
 

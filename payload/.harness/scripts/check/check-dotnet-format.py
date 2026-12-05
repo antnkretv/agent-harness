@@ -15,7 +15,6 @@ def main() -> int:
     if subprocess.run(["dotnet", "tool", "run", "csharpier", "check", "."], cwd=ROOT).returncode != 0:
         print(msg("dotnet_format_found"))
         return 1
-    print(msg("dotnet_format_clean"))
     return 0
 
 

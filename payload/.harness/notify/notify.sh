@@ -14,7 +14,6 @@ done
 export NOTIFY_KIND NOTIFY_TITLE NOTIFY_BODY
 
 plan=$(harness_python "$SELF/notify.py" channels "$NOTIFY_KIND")
-[ -n "$plan" ] || say @notify_no_channels "$NOTIFY_KIND"
 
 failed=0
 

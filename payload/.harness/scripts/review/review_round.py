@@ -163,7 +163,6 @@ def decided(entry: dict, marks: list, texts: dict[str, str], closed: list[str]) 
     text = "\n".join(kept) or texts["decided-empty"]
     if entry.get("threads") and closed:
         text += "\n\n" + texts["decided-resolved"] + "\n" + "\n".join(newest(closed, chars * depth, texts["decided-cut"]))
-    say(TOOL, msg("round_decided_count", entry["id"], text.count("\n") + 1))
     return text
 
 
@@ -349,7 +348,6 @@ def checkout(tree: str, plan: dict) -> str:
         raise RoundError(msg("round_no_merge_base", head[:7], plan["base"]))
     git("checkout", "--quiet", "--force", "--detach", head, cwd=tree)
     place_trusted(tree)
-    say(TOOL, msg("round_tree", tree, head[:7], base[:7]))
     return base
 
 
@@ -381,11 +379,10 @@ def collect(tree: str, data: str, base: str, plan: dict, found: dict, entry: dic
     os.makedirs(data, exist_ok=True)
     number = plan["change"]
     try:
-        written = review_inputs.write_inputs(tree, data, base, plan["head"], phrase("input-diff", number))
-        written += [name for name in [review_inputs.write_fixes(tree, data, entry.get("since", ""), plan["head"], base)] if name]
+        review_inputs.write_inputs(tree, data, base, plan["head"], phrase("input-diff", number))
+        review_inputs.write_fixes(tree, data, entry.get("since", ""), plan["head"], base)
     except RuntimeError as error:
         raise RoundError(str(error)) from None
-    say(TOOL, msg("round_maps_built", ", ".join(written)))
     if found.get("context"):
         with open(os.path.join(data, "context.md"), "w", encoding="utf-8") as handle:
             handle.write(context_text(number, int(found.get("context_chars") or 0), os.path.join(data, "task-context.md")))
@@ -718,8 +715,6 @@ def verify(args: argparse.Namespace, lines: list[str]) -> str:
             if entry.get("run") and verdict.own(reviews, target, entry.get("id", "")) is None:
                 report("error", msg("round_pass_unpublished", entry.get("id", ""), entry.get("result", "")))
                 lines.append(msg("round_report_pass", title, msg("round_why_unpublished")))
-            else:
-                say(TOOL, msg("round_result_state", entry.get("result", ""), head[:7], state))
             continue
         why = msg("round_why_foreign", result.url, entry.get("job", "")) if foreign else why_missing(entry, results, outputs)
         report("error", msg("round_pass_missing", entry.get("id", ""), entry.get("result", ""), why, entry.get("job", "")))

@@ -34,9 +34,8 @@ if [ -z "$common" ] || ! { mkdir -p "$common/harness" && : > "$log"; } 2>/dev/nu
 fi
 
 run() {
-  local title="$1" failure="$2" before out=1
-  shift 2
-  [ -z "$title" ] || say "$title" >> "$log"
+  local failure="$1" before out=1
+  shift
   before="$(wc -l < "$log")"
   "$@" >> "$log" 2>&1 </dev/null && return 0
   failed=1
@@ -51,33 +50,33 @@ run() {
 
 if [ -n "$solutions" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
   while IFS= read -r solution; do
-    run @session_dotnet hard "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
+    run hard "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
   done <<< "$solutions"
-  run @session_pwsh @session_pwsh_failed "$scripts/ensure-pwsh.sh"
+  run @session_pwsh_failed "$scripts/ensure-pwsh.sh"
 fi
 
-run @session_vale @session_vale_failed "$scripts/ensure-vale.sh"
-run @session_shellcheck @session_shellcheck_failed "$scripts/ensure-shellcheck.sh"
-run @session_gitleaks @session_gitleaks_failed "$scripts/ensure-gitleaks.sh"
+run @session_vale_failed "$scripts/ensure-vale.sh"
+run @session_shellcheck_failed "$scripts/ensure-shellcheck.sh"
+run @session_gitleaks_failed "$scripts/ensure-gitleaks.sh"
 
 if [ -f .node-version ] && [ -x "$scripts/ensure-node.sh" ]; then
-  run @session_node @session_node_failed "$scripts/ensure-node.sh"
-  run @session_npm @session_npm_failed "$scripts/ensure-npm.sh"
+  run @session_node_failed "$scripts/ensure-node.sh"
+  run @session_npm_failed "$scripts/ensure-npm.sh"
 fi
 
-run "" hard "$scripts/ensure-toolchain-profile.sh"
+run hard "$scripts/ensure-toolchain-profile.sh"
 
 write_session_env() { "$scripts/session-env.sh" --export >> "$AGENT_ENV_FILE"; }
 if [ -n "${AGENT_ENV_FILE:-}" ]; then
-  run "" @session_env_failed write_session_env
+  run @session_env_failed write_session_env
 fi
 
 if [ -x "$scripts/ensure-lsp.sh" ]; then
-  run @session_lsp @session_lsp_failed "$scripts/ensure-lsp.sh"
+  run @session_lsp_failed "$scripts/ensure-lsp.sh"
 fi
 
-run @session_deps hard "$scripts/ensure-repo-deps.sh" --repo "$REPO_ROOT"
-run "" @session_step_failed "$scripts/ensure-repo-deps.sh" --repo "$REPO_ROOT" --only-steps
+run hard "$scripts/ensure-repo-deps.sh" --repo "$REPO_ROOT"
+run @session_step_failed "$scripts/ensure-repo-deps.sh" --repo "$REPO_ROOT" --only-steps
 
 if [ "$status" -ne 0 ]; then
   say @session_log "$log" >&2

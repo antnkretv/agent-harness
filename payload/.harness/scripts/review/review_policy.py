@@ -2,7 +2,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from ci_common import MACHINE_TEXT_PREFIXES, annotation, harness_file, methodology, msg, title, warn
+from ci_common import MACHINE_TEXT_PREFIXES, harness_file, methodology, msg, title, warn
 from review_inputs import prose_suffixes
 from text_data import marked
 import text_templates
@@ -190,10 +190,8 @@ def route(marks: list[Mark], changed: list[str], head: str, base: str = "", poli
         outcome = "pending" if run else "budget-exhausted"
         if last == OK:
             run, why, outcome = False, msg("plan_already_approved"), "approved"
-            print(annotation("notice", "plan_approved_note", name))
         if run and last != BLOCK and prose_only(entry, changed):
             run, why, outcome = False, msg("plan_prose_only"), "not-applicable"
-            print(annotation("notice", "plan_prose_note", name))
 
         print(msg("plan_counts", name, spent, budget, last or msg("value_no"), streak))
         if run or (not within and last != OK):

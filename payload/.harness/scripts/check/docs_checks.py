@@ -687,12 +687,7 @@ def agents() -> int:
                msg("docs_hint_root_only")),
     ]
 
-    print()
-    if all(passed):
-        print(msg("docs_passed"))
-        return 0
-    print(msg("docs_failed"))
-    return 1
+    return 0 if all(passed) else 1
 
 
 def main() -> int:
@@ -743,9 +738,4 @@ def main() -> int:
             report(msg("docs_title_mermaid"), check_mermaid(mermaid_documents(every)),
                    msg("docs_hint_mermaid")),
         ]
-    print()
-    if all(passed):
-        print(msg("docs_passed"))
-        return 0
-    print(msg("docs_failed"))
-    return 1
+    return 0 if all(passed) else 1
