@@ -115,8 +115,3 @@ irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.
   - настройки агентов и workflow CI;
   - правила и скиллы проекта в `.agents/`.
 - **Вне git:** правила, скиллы, документы и скрипты комплекта. Их ставит хук старта сессии агента - `SessionStart` у Claude Code и Codex, `sessionStart` и `workspaceOpen` у Cursor, в CI - шаг установки.
-
-## Документация
-
-- [PARAMETERS.md](PARAMETERS.md) - модули, манифест и коды установщика.
-- [MAINTAINING.md](MAINTAINING.md) - сборка архива из `develop`, проверка и выпуск.
