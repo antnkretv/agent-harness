@@ -109,7 +109,7 @@ def project(raw: dict, remote: str, provider: str) -> dict:
                                               "extensions": {provider: {}}}}}
 
 
-def overlay(kit: Path, target: Path, config: dict) -> None:
+def overlay(kit: Path, target: Path, config: dict, layer: dict[str, bytes]) -> None:
     platform = target / ".harness"
     intended = target.absolute() / ".harness"
     if platform.resolve() != intended:
@@ -118,14 +118,17 @@ def overlay(kit: Path, target: Path, config: dict) -> None:
         shutil.rmtree(intended)
     shutil.copytree(kit / "payload/.harness", target / KIT_LINK)
     shutil.copytree(kit / "payload/.harness/project", intended / "project")
+    for path, content in layer.items():
+        (target / path).write_bytes(content)
     catalog = target / INSTALLED_CATALOG
     catalog.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(kit / "modules.json", catalog)
     (target / PROJECT).write_text(json_text(config), encoding="utf-8", newline="\n")
 
 
-def overlaid(kit: Path, config: dict) -> dict[str, str]:
+def overlaid(kit: Path, config: dict, layer: dict[str, bytes]) -> dict[str, str]:
     files = {f"{KIT_LINK}/{path}": value for path, value in inventory(kit / "payload/.harness").items()}
+    files |= {path: sha256(content) for path, content in layer.items()}
     files |= {f".harness/project/{path}": value for path, value in inventory(kit / "payload/.harness/project").items()}
     files[INSTALLED_CATALOG] = digest(kit / "modules.json")
     files[PROJECT] = sha256(json_text(config).encode())
@@ -137,7 +140,7 @@ POLICY_FILES = ("AGENTS.md", "specs/README.md", "docs/README.md", ".specify/memo
 POLICY_PREFIXES = ("docs/platform/", ".agents/skills/")
 
 
-def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str, bytes]:
+def policy_documents(kit: Path, config: dict, root: Path, base: str) -> tuple[dict[str, bytes], dict[str, bytes]]:
     sys.dont_write_bytecode = True
     name = "_harness_review_policy_" + sha256(str(kit).encode())[:16]
     package = importlib.util.spec_from_file_location(name, kit / "installer/__init__.py",
@@ -149,6 +152,18 @@ def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str
     config = kit_catalog.effective(config)
     metadata = load_kit(kit)
     extra = {**renderer.computed(metadata, config), "harness.installDate": git(root, "show", "-s", "--format=%cs", base)}
+
+    def rendered(path: str) -> bytes:
+        content = kit_catalog.shipped_bytes(kit, metadata, path, metadata["files"][path])
+        if not metadata["files"][path].get("render"):
+            return content
+        text = renderer.render(content.decode("utf-8"), config, extra, path).rstrip("\r\n")
+        return (text + "\n" if text else "").encode("utf-8")
+
+    paths = kit_catalog.enabled(config)
+    layer = {f"{KIT_LINK}/{path.removeprefix('.harness/')}": content for path, entry in metadata["files"].items()
+             if path.startswith(".harness/") and not path.startswith(".harness/project/") and kit_catalog.wanted(entry, paths)
+             and (content := rendered(path)) != (kit / "payload" / path).read_bytes()}
     existing = set(git(root, "ls-tree", "-r", "--name-only", base).splitlines())
     files = {}
     for path, entry in metadata["files"].items():
@@ -157,13 +172,11 @@ def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str
         target = kit_catalog.docs_target(path, config)
         if entry.get("role") == "seed" and target in existing:
             continue
-        content = (kit / "payload" / path).read_bytes()
-        if entry.get("render"):
-            content = renderer.render(content.decode("utf-8"), config, extra, path).encode("utf-8")
+        content = rendered(path)
         if entry.get("role") == "seed":
             content = blocks_seed.seeded(path, content.decode("utf-8")).encode("utf-8")
         files[target] = files[visible_path(target)] = content
-    return files
+    return files, layer
 
 
 def engine(admin: Path):
@@ -232,8 +245,8 @@ def run(args: argparse.Namespace) -> int:
         raw = effective(json.loads(git(root, "show", f"HEAD:{PROJECT}")))
         config = project(raw, git(root, "remote", "get-url", "origin"), args.provider)
         config["git"]["baseBranch"] = base_ref
-        documents = policy_documents(kit, config, root, initial["base_sha"])
-        expected_files = overlaid(kit, config)
+        documents, layer = policy_documents(kit, config, root, initial["base_sha"])
+        expected_files = overlaid(kit, config, layer)
         policy = work / "head/.review-base"
         anchor = {"archive": str(archive), "sha256": args.sha256, "tools": expected_files,
                   "policy": {**expected_files, **{path: sha256(content)
@@ -252,7 +265,7 @@ def run(args: argparse.Namespace) -> int:
                 raise Refusal(msg("review_bootstrap_reserved"))
             with (control / ".git/info/exclude").open("a", encoding="utf-8") as handle:
                 handle.write("\n.review-admin/\n.review-base/\n")
-            overlay(kit, admin, config)
+            overlay(kit, admin, config, layer)
             git(control, "config", f"branch.{branch}.{config['project']['gitConfigPrefix']}-pr", str(args.pr))
         tool = engine(admin)
         state = source_state(root, branch, base_ref, tool)
@@ -277,7 +290,7 @@ def run(args: argparse.Namespace) -> int:
         else:
             head = work / "head"
             tool.prepare_tree(state["base_sha"], str(head), str(policy))
-            overlay(kit, policy, config)
+            overlay(kit, policy, config, layer)
             for path, content in documents.items():
                 destination = policy / path
                 if destination.resolve() != destination.absolute():
