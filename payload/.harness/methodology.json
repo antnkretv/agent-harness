@@ -246,15 +246,15 @@
     "issue-agent": {"kind": "agent", "module": "issue-agent", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
   },
   "session": {
-    "ack": {"prompt": ".harness/kit/prompts/session/agent-step.md"},
-    "command": {"prompt": ".harness/kit/prompts/session/command-step.md"},
-    "handoff": {"prompt": ".harness/kit/prompts/session/handoff.md", "id": "handoff", "run": "handoff", "action": "handoff"},
-    "watch": {"prompt": ".harness/kit/prompts/session/watch.md"},
-    "report": {"prompt": ".harness/kit/prompts/session/report.md"},
-    "delegate": {"prompt": ".harness/kit/prompts/session/delegate.md"},
-    "wrongCopy": {"prompt": ".harness/kit/prompts/session/wrong-copy.md"},
-    "commit": {"prompt": ".harness/kit/prompts/session/commit.md"},
-    "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
+    "ack": {},
+    "command": {},
+    "handoff": {"id": "handoff", "run": "handoff", "action": "handoff"},
+    "watch": {},
+    "report": {},
+    "delegate": {},
+    "wrong-copy": {},
+    "commit": {},
+    "release-wait": {"id": "release-wait"}
   },
   "pipelines": {
     "change": ["develop", "verification", "simplification", "verification", "draft-pr", "review", "final-gates", "merge"],
@@ -457,8 +457,7 @@
           "executor": "human",
           "done": ["merged"],
           "method": "merge",
-          "merges": {"into": ["base"], "from": ["production", "back"]},
-          "prompts": {"merge": {"id": "release-merge"}}
+          "merges": {"into": ["base"], "from": ["production", "back"]}
         }
       ]
     },
@@ -500,7 +499,6 @@
     "module": "review",
     "doc": ".agents/skills/ah-review/SKILL.md",
     "workflow": "review",
-    "commonPrompt": ".harness/kit/prompts/review/common.md",
     "verdict": ".harness/kit/scripts/review/review_verdict.py",
     "labels": {"request": "run-review", "failed": "review-failed", "managed": "agent-managed", "local": "review-local"},
     "limits": {"stallRounds": 4, "decidedChars": 800, "contextChars": 6000, "bodyChars": 1500, "maps": {"entries": 200, "places": 3, "frequent": 30}},
@@ -514,7 +512,6 @@
         "context": true,
         "prose": {},
         "doc": ".harness/kit/REVIEW.md",
-        "prompt": ".harness/kit/prompts/review/code.md",
         "runner": "review-code"
       },
       {
@@ -523,7 +520,6 @@
         "job": "review-requirements",
         "context": true,
         "doc": ".harness/kit/prompts/review/requirements.md",
-        "prompt": ".harness/kit/prompts/review/requirements.md",
         "runner": "review-requirements"
       },
       {
@@ -533,7 +529,6 @@
         "context": true,
         "prose": {"except": ["{{docs.paths.adr}}/", "AGENTS.md", "CLAUDE.md"]},
         "doc": ".harness/kit/prompts/review/architecture.md",
-        "prompt": ".harness/kit/prompts/review/architecture.md",
         "runner": "review-architecture"
       }
     ],
@@ -541,7 +536,6 @@
       "doc": ".agents/skills/ah-review/SKILL.md",
       "script": ".harness/kit/scripts/review/review-local.py",
       "runner": "review-local",
-      "prompt": ".harness/kit/prompts/review/local.md",
       "waitMinutes": 45,
       "pollMinutes": 5,
       "retries": 1,

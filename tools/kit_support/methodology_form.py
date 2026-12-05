@@ -37,7 +37,7 @@ def listed(item: dict, key: str) -> dict:
 DETOUR = record({"pipeline": ID, "into": choice("base", "production"), "resume": choice("restart", "none"), "command": TEXTS},
                 {"abandon": FLAG})
 VARIANT = record({}, {"prompt": PATH, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR})
-SESSION = record({"prompt": PATH}, {"id": ID, "run": ID, "action": ID})
+SESSION = record({}, {"id": ID, "run": ID, "action": ID})
 ROLES = {"shape": "choices", "values": ["base", "production", "cut", "back"], "required": True}
 STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
     "needs": IDS, "done": IDS, "gates": IDS, "command": TEXTS, "base": FLAG, "since": FLAG,
@@ -46,7 +46,7 @@ STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
     "handoff": record({"label": TEXT, "actor": choice("agent", "human")}), "method": choice("squash", "merge", "rebase"),
     "scope": choice("round"), "transitions": record({}, {"changes": record({"target": ID, "limit": COUNT})}),
     "prompts": table(VARIANT), "interactive": FLAG, "guard": FLAG, "merges": record({"into": ROLES}, {"from": ROLES})})
-PASS = record({"id": ID, "budget": COUNT, "job": ID, "doc": PATH, "prompt": PATH, "runner": ID},
+PASS = record({"id": ID, "budget": COUNT, "job": ID, "doc": PATH, "runner": ID},
               {"threads": FLAG, "context": FLAG, "prose": record({}, {"except": PATHS})})
 POLICIES = record({
     "issues": record({"doc": PATH, "priorities": {**TEXTS, "pattern": "[A-Za-z][A-Za-z0-9-]*"},
@@ -64,18 +64,18 @@ METHODOLOGY = record({
     "entries": table(record({"kind": choice("skill", "agent"), "pipeline": ID, "workspace": choice("task", "main")}, {
         "default": FLAG, "flags": table(TEXT), "delegate": PATH, "module": RULE["module"],
         "until": {**TEXTS, "pattern": r"[a-z][a-z0-9-]*(\.[0-9]+)?(/[a-z][a-z0-9-]*)?"}})),
-    "session": record({name: SESSION for name in ("ack", "command", "handoff", "watch", "report", "delegate", "wrongCopy", "commit", "wait")}),
+    "session": record({name: SESSION for name in ("ack", "command", "handoff", "watch", "report", "delegate", "wrong-copy", "commit", "release-wait")}),
     "pipelines": table(IDS),
     "processes": table(record({"doc": PATH, "steps": listed(STEP, "id")}, {"audit": FLAG})),
     "review": record({
-        "module": ID, "doc": PATH, "workflow": choice("review"), "commonPrompt": PATH, "verdict": PATH,
+        "module": ID, "doc": PATH, "workflow": choice("review"), "verdict": PATH,
         "labels": record({name: ID for name in ("request", "failed", "managed", "local")}),
         "limits": record({"stallRounds": COUNT, "decidedChars": CHARS, "contextChars": CHARS, "bodyChars": CHARS,
                           "maps": record({"entries": COUNT, "places": COUNT, "frequent": COUNT})}),
         "prose": record({"suffixes": {**TEXTS, "pattern": r"\.[a-z0-9]+"}},
                         {"also": PATHS, "except": PATHS, "machineTextExcept": PATHS}),
         "passes": listed(PASS, "id"),
-        "fallback": record({"doc": PATH, "script": PATH, "runner": ID, "prompt": PATH, "waitMinutes": COUNT,
+        "fallback": record({"doc": PATH, "script": PATH, "runner": ID, "waitMinutes": COUNT,
                             "pollMinutes": COUNT, "retries": {"shape": "number", "minimum": 0, "required": True},
                             "timeoutMinutes": COUNT})}),
     "tokens": record({"verdicts": record({"approve": VERDICT, "changes": VERDICT}), "passMarkers": table(TEXT),

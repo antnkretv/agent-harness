@@ -55,11 +55,11 @@ def state_pipeline(state: dict) -> str:
 
 
 def session(name: str) -> dict:
-    return session_spec(methodology(f"session.{name}"))
+    return session_spec(name, methodology(f"session.{name}"))
 
 
-def session_spec(entry: dict) -> dict:
-    return {**entry, "prompts": [entry["prompt"]]}
+def session_spec(name: str, entry: dict) -> dict:
+    return {**entry, "prompts": [f"{text_templates.PROMPTS}session/{name}.md"]}
 
 
 def stage_list(names: list[str], declared: dict) -> list[dict]:
@@ -113,9 +113,10 @@ def walk(found: Iterable[tuple[dict, dict]], visit: Callable[[dict, dict], objec
 
 def variant(step: dict, name: str, shared: dict | None = None) -> dict:
     declared = step.get("prompts", {})
-    shared = methodology("session") if shared is None else shared
-    if name not in declared and name in shared:
-        return session_spec(shared[name])
+    if name not in declared:
+        shared = methodology("session") if shared is None else shared
+        if name in shared:
+            return session_spec(name, shared[name])
     entry = declared.get(name, {})
     own = step["doc"].removesuffix(".md") + f"/{name}.md"
     return {**entry, "prompts": [own, *([entry["prompt"]] if "prompt" in entry else [])]}

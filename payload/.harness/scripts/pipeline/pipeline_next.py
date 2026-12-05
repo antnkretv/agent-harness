@@ -668,7 +668,7 @@ class TaskSession(Session):
             if not (found.edits and paths and all(path.resolve().is_relative_to(folder / found.edits) for path in paths)):
                 return flow.answer(stage, step, found).text
         if paths and not all(path.resolve().is_relative_to(folder) for path in paths):
-            return engine.render(engine.session("wrongCopy"), {"WorkTree": data["path"]})
+            return engine.render(engine.session("wrong-copy"), {"WorkTree": data["path"]})
         return ""
 
     def act(self, args: argparse.Namespace) -> dict:

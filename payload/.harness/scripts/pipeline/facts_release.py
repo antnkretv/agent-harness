@@ -66,7 +66,7 @@ def failed(found: dict) -> str:
 
 
 def waiting(sha: str, state: str):
-    return wait("wait", {"ReleaseState": state}, head=sha)
+    return wait("release-wait", {"ReleaseState": state}, head=sha)
 
 
 def release_change(context):
@@ -151,7 +151,10 @@ def mark_release_ready(context, step, args, head: str = "") -> None:
 def merge_variants(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
     from facts_change import handed
 
-    return handed(step, steps) if labelled(steps) else {"merge": (), "wait": ("ReleaseState",)}
+    if labelled(steps):
+        return handed(step, steps)
+    waiting = {"release-wait": ("ReleaseState",)}
+    return waiting if "back" in step.get("merges", {}).get("from", []) else {"merge": (), **waiting}
 
 
 def merged(context, stage: dict, step: dict):
@@ -307,13 +310,13 @@ def follow_detour(context):
 
 FACTS = {
     "release-pr": Fact(cut, {"cut": ()}, observe=observe_release),
-    "release-ready": Fact(release_ready, {"fix": ("FailedChecks",), "wait": ("ReleaseState",), "ready": ()},
+    "release-ready": Fact(release_ready, {"fix": ("FailedChecks",), "release-wait": ("ReleaseState",), "ready": ()},
                           observe=observe_ready, then="mark-ready"),
     "merged": Fact(merged, merge_variants, observe=observe_merged, history=True),
-    "release-delivered": Fact(delivered, {"wait": ("ReleaseState",), "accept": ("SHA", "ReleaseJobs"),
+    "release-delivered": Fact(delivered, {"release-wait": ("ReleaseState",), "accept": ("SHA", "ReleaseJobs"),
                                           "hotfix": ("FailedChecks", "SHA")}, observe=observe_delivery),
     "fix-green": Fact(fix_green, {"fix": ("FailedChecks",)}),
-    "fix-ready-status": Fact(fix_ready, {"review": (), "wait": ("ReleaseState",)}),
+    "fix-ready-status": Fact(fix_ready, {"review": (), "release-wait": ("ReleaseState",)}),
     "release-closed": Fact(release_closed, {"close": ()}),
 }
 ACTIONS = {

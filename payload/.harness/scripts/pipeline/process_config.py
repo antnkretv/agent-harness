@@ -7,7 +7,7 @@ from text_templates import fill
 from manifest import catalog_module, methodology, rules_by_id, setting
 from agent_provider import KINDS
 from review_inputs import body_chars
-from review_policy import PHRASES
+from review_policy import PHRASES, passes, review_prompt
 
 
 RUNNER_KINDS = tuple(KINDS)
@@ -15,10 +15,6 @@ RUNNER_KINDS = tuple(KINDS)
 BASH_RULE = re.compile(r"Bash\(([^:()]+):\*\)")
 
 PHRASE = re.compile(r"^## ([a-z0-9-]+)[ \t]*$", re.M)
-
-
-def passes() -> list[dict]:
-    return methodology("review.passes")
 
 
 def marker(name: str) -> str:
@@ -92,7 +88,7 @@ def gate_paths(step: dict) -> list[tuple[str, bool]]:
 
 def prompt_text(entry: dict) -> str:
     parts = []
-    for path in (methodology("review.commonPrompt"), entry["prompt"]):
+    for path in (review_prompt("common"), entry["prompt"]):
         with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
             parts.append(handle.read().strip())
     return "\n\n".join(parts) + "\n"

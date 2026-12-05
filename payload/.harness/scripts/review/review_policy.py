@@ -41,20 +41,24 @@ class Route:
     since: str = ""
 
 
+def review_prompt(name: str) -> str:
+    return f"{text_templates.PROMPTS}review/{name}.md"
+
+
 def passes() -> list[dict]:
-    return methodology("review.passes")
+    return [{**entry, "prompt": review_prompt(entry["id"])} for entry in methodology("review.passes")]
 
 
 def marker(entry: dict) -> str:
     return methodology("tokens.passMarkers")[entry["id"]]
 
 
-PHRASES = ".harness/kit/prompts/review/phrases.md"
+PHRASES = review_prompt("phrases")
 
 
 def round_paths() -> set[str]:
     review = methodology("review")
-    found = {review["doc"], review["commonPrompt"], review["fallback"]["doc"], review["fallback"]["prompt"],
+    found = {review["doc"], review_prompt("common"), review["fallback"]["doc"], review_prompt("local"),
              review["fallback"]["script"], PHRASES}
     for entry in passes():
         found.update((entry["doc"], entry["prompt"]))
