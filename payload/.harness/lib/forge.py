@@ -353,7 +353,7 @@ class Forge:
                     labels: Sequence[str] = ()) -> Change:
         self._refuse()
 
-    def edit_change(self, number: int, body: str, title: str | None = None) -> None:
+    def edit_change(self, number: int, body: str | None, title: str | None = None) -> None:
         self._refuse()
 
     def mark_ready(self, number: int) -> None:
@@ -609,8 +609,8 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
     elif command == "edit-change":
         if args.body_file is None and args.title is None:
             root.error(msg("forge_edit_nothing"))
-        body = args.body_file.read() if args.body_file else adapter.change_body(args.number)
-        if rejected(body, change=True, title=args.title or ""):
+        body = args.body_file.read() if args.body_file else None
+        if rejected(body or "", change=True, edit=True, title=args.title or ""):
             return 1
         adapter.edit_change(args.number, body, args.title)
     elif command == "open-change":

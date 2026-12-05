@@ -107,8 +107,8 @@
 `package.json` приложения (`format` - `format:check`, `lint` - `lint`, `analyze` - `typecheck`, `architecture` -
 `lint:architecture`, `test` - `test` или `test:unit`) и по решению .NET (`analyze` - звено `dotnet build` команды
 `check`, `test` - звено `dotnet test`; без звена - команда с `-c Release` в каталоге решения). Вопросов об этом нет; записанное
-владельцем она не меняет, а `init` при `ah upgrade` дописывает пропущенное. `configs` она не пишет: `.editorconfig`,
-`Directory.Build.*`, `eslint.config.*` и другие конфиги, которые `diagnostic-integrity` узнает по имени, в списке не нужны.
+владельцем она не меняет, а `init` при `ah upgrade` дописывает пропущенное. `configs` она не пишет: файл в списке
+разрешает `NoWarn` и свои входы компиляции мимо `diagnostic-integrity`, и это решение владельца, а не вывод по имени файла.
 
 `verify` проверяет, что рабочий
 каталог есть, у `npm run` есть скрипт, а первая программа команды находится в `PATH` или в рабочем

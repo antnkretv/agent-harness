@@ -29,7 +29,7 @@ MSG_old_python='ah: Python %s не распаковывает архив без�
 MSG_junction='ah: ссылка %s на версию в кеше не создана: %s'
 MSG_link_busy='ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
 MSG_failed='ah: %s'
-MSG_help='Загрузчик: ставит комплект версии из lock.json и передает ему команду; --archive <архив> - архив версии вместо скачивания выпуска. Команды комплекта:'
+MSG_help='Загрузчик: ставит комплект версии из lock.json и передает ему команду; --archive <архив> - архив версии вместо скачивания выпуска. Команды перечисляет справка комплекта ниже, без lock.json ее нет.'
 
 
 def msg(key: str, *args: object) -> str:
@@ -226,7 +226,9 @@ def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProce
 def main(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
         print(msg("help"), flush=True)
-        args = ["--help"]
+        if not (ROOT / LOCK).is_file():
+            return 0
+        args = ["--help", *args[1:]]
     archive = None
     if "--archive" in args and args[0] not in OWN_ARCHIVE:
         at = args.index("--archive")

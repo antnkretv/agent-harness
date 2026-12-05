@@ -15,12 +15,13 @@ def hook():
     return module.evaluate
 
 
-def refusal(body: str, document: bool = False, change: bool = False, title: str = "", capped: bool = True) -> str | None:
+def refusal(body: str, document: bool = False, change: bool = False, title: str = "", capped: bool = True,
+            edit: bool = False) -> str | None:
     import forge
 
     tools = forge.tools
     if tools is None:
         return None
-    action = (tools.opens or ("open_change",))[0] if change else (tools.documents if document and tools.documents else tools.comments)[0]
+    action = tools.changes[-1] if edit and tools.changes else (tools.opens or ("open_change",))[0] if change else (tools.documents if document and tools.documents else tools.comments)[0]
     return hook()({"tool_name": tools.prefix + action, "tool_input": {"body": body, **({"title": title} if title else {})},
                    "capped": capped})
