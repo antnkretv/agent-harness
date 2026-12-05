@@ -158,7 +158,7 @@ class Smoke:
         self.installed = kit_folder
         self.repo = work / "project"
         self.problems: list[str] = []
-        self.steps = 0
+        self.steps = self.failed = 0
         self.archives: dict[Path, Path] = {}
         self.owner_answers: dict[str, str] = {}
 
@@ -227,6 +227,7 @@ class Smoke:
         passed = (done.returncode == code if code >= 0 else done.returncode != 0) and reason in done.stdout + done.stderr
         self.steps += 1
         if not passed:
+            self.failed += 1
             print("  FAIL  " + title, flush=True)
             self.problems.append(msg("kit_smoke_failed", title, done.returncode))
             print(done.stdout + done.stderr, flush=True)
@@ -235,6 +236,7 @@ class Smoke:
     def check(self, title: str, condition: bool) -> None:
         self.steps += 1
         if not condition:
+            self.failed += 1
             print("  FAIL  " + title, flush=True)
             self.problems.append(msg("kit_smoke_failed", title, "-"))
 
@@ -1644,8 +1646,7 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
         runs = (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, steps, packed, hosted, plain, *sides)
-        problems = [problem for each in runs for problem in each.problems]
-        print(msg("kit_smoke_done", sum(each.steps for each in runs), len(problems)), flush=True)
-        return problems
+        print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
+        return [problem for each in runs for problem in each.problems]
 
 
