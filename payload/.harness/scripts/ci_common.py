@@ -386,13 +386,24 @@ SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/s
 SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
 
 
+def unchecked(reason: object, unread: str) -> NoReturn:
+    print(reason, file=sys.stderr)
+    print(unread, file=sys.stderr)
+    sys.exit(UNCHECKED)
+
+
+def run_strict(*args: str, unread: str) -> str:
+    done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        unchecked(f"{' '.join(args)}: {done.stderr.strip() or msg('exit_code', done.returncode)}", unread)
+    return done.stdout
+
+
 def gate_git(*args: str, unread: str, env: Mapping[str, str] | None = None) -> str:
     try:
         return git_run(*args, env=env).stdout
     except GitError as error:
-        print(error, file=sys.stderr)
-        print(unread, file=sys.stderr)
-        sys.exit(UNCHECKED)
+        unchecked(error, unread)
 
 
 def provisioning(tool: str) -> str:
