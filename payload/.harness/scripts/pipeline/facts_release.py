@@ -148,13 +148,17 @@ def mark_release_ready(context, step, args, head: str = "") -> None:
     mark_ready(context.pull.number, step.head)
 
 
+def back_merge(step: dict) -> bool:
+    return "back" in step.get("merges", {}).get("from", [])
+
+
 def merge_variants(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
     from facts_change import handed
 
     if labelled(steps):
         return handed(step, steps)
     waiting = {"release-wait": ("ReleaseState",)}
-    return waiting if "back" in step.get("merges", {}).get("from", []) else {"merge": (), **waiting}
+    return waiting if back_merge(step) else {"merge": (), **waiting}
 
 
 def merged(context, stage: dict, step: dict):
@@ -165,7 +169,7 @@ def merged(context, stage: dict, step: dict):
     pull = context.subject
     found = checks_of(context, pull.head_sha, False)
     if not pull.draft and not checks_state(found, skipped) and green(found) \
-            and context.state.get("entry", {}).get("merge") == "agent":
+            and context.state.get("entry", {}).get("merge") == "agent" and not back_merge(step):
         return act("merge", head=pull.head_sha)
     waited = msg("gate_release_fix", forge.change_ref(pull.number)) if context.focus else msg("gate_release_merge")
     return waiting(pull.head_sha, waited)
