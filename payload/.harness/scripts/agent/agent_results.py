@@ -8,7 +8,7 @@ from ci_common import forge, msg
 from agent_models import Outcome, Session, SessionError
 import review_inputs
 from markdown_text import foreign
-from review_trust import BASE_CONFIG
+from review_inputs import BASE_CONFIG
 import session_cost
 import session_log
 

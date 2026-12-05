@@ -14,7 +14,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
 from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
 from manifest_defaults import dotnet_apps  # noqa: E402
 
@@ -58,7 +58,8 @@ def secret_scan(*arguments: str, config: str = ".gitleaks.toml", docs: bool = Fa
 
 
 def write_ignored(path: str) -> None:
-    names = [name for name in git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z").split("\0") if name]
+    names = [name for name in gate_git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z",
+                                        unread=msg("gate_tree_unread")).split("\0") if name]
     pattern = "|".join(re.escape(name).replace("/", r"[/\\]") + ("" if name.endswith("/") else "$") for name in names)
     allowed = f"\n[[allowlists]]\npaths = ['''^(?:{pattern})''']\n" if names else ""
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
@@ -166,7 +167,7 @@ def timed(title: str, command: list[str], cwd: str) -> Outcome:
     started = time.monotonic()
     try:
         code = subprocess.run([executable(command[0]), *command[1:]], cwd=cwd, check=False).returncode
-        status, note = ("passed", "") if code == 0 else ("failed", msg("gate_exit_code", code))
+        status, note = ("passed", "") if code == 0 else ("failed", msg("exit_code", code))
     except OSError as error:
         code, status, note = None, "error", msg("all_not_started", command[0], error.strerror)
     close_group()
@@ -239,8 +240,7 @@ def staged(outcomes: list[Outcome], path: str) -> None:
 
 
 def descends(rev: str) -> bool:
-    return subprocess.run(["git", "merge-base", "--is-ancestor", rev, "HEAD"], cwd=ROOT,
-                          capture_output=True).returncode == 0
+    return git_run("merge-base", "--is-ancestor", rev, "HEAD", check=False).returncode == 0
 
 
 def main() -> int:
@@ -262,8 +262,7 @@ def main() -> int:
                        help=msg("all_cli_stage"))
     args = parser.parse_args()
 
-    if subprocess.run(["git", "rev-parse", "--verify", "--quiet", args.base], cwd=ROOT,
-                      capture_output=True).returncode != 0:
+    if not git("rev-parse", "--verify", "--quiet", args.base, check=False):
         print(msg("all_no_base", args.base), file=sys.stderr)
         return UNCHECKED
     os.environ["HARNESS_BASE"] = args.base

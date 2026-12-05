@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import FILES_STATE, HARNESS_BLOCK, KIT_LINK, ROOT, git, installed_record, lock_kit, msg, shell_files  # noqa: E402
+from ci_common import FILES_STATE, HARNESS_BLOCK, KIT_LINK, ROOT, gate_git, installed_record, lock_kit, msg, shell_files  # noqa: E402
 
 
 def written(path: str, entry: dict) -> bytes | None:
@@ -38,7 +38,7 @@ def main() -> int:
         print(msg("harness_files_stale", record.get("kit", "")[:12], pinned[:12]))
     for path, digest in record.get("files", {}).items():
         files.setdefault(path, {"role": "managed", "sha256": digest, "installed": True})
-    tracked = set(git("ls-files", "-z").split("\0"))
+    tracked = set(gate_git("ls-files", "-z", unread=msg("gate_tree_unread")).split("\0"))
     for path in sorted(path for path, entry in files.items() if entry.get("installed") and path in tracked):
         failed += 1
         print(msg("harness_files_tracked", path))

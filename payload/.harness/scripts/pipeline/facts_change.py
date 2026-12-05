@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-import subprocess
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, forge, msg, tracker
+from ci_common import BASE_BRANCH, forge, git, git_run, msg, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
-from task_workspace import Workspace, git
+from task_workspace import Workspace
 
 
 def terms(context) -> str:
@@ -32,7 +31,7 @@ def evidence_claim(pipeline) -> dict:
 
 def observe_claim(pipeline) -> dict:
     change = pipeline.change() if pipeline.args.change or pipeline.state.get('change') else None
-    return pipeline.claim(pipeline.runtime.git('branch', '--show-current'), change, actor=True)
+    return pipeline.claim(git('branch', '--show-current', cwd=pipeline.runtime.path), change, actor=True)
 
 
 def clarified(context, stage: dict, step: dict):
@@ -75,8 +74,7 @@ def merged_base(context, stage: dict, step: dict):
     from facts_review import pending
 
     base = context.data["base"]
-    behind = subprocess.run(["git", "-C", str(context.path), "merge-base", "--is-ancestor", base, "HEAD"],
-                            capture_output=True, check=False).returncode == 1
+    behind = git_run("merge-base", "--is-ancestor", base, "HEAD", cwd=context.path, check=False).returncode == 1
     if not behind or context.committed and context.pull and context.pull.state == "open" and pending(context):
         return None
     return act("merge", {"BaseRef": base})
@@ -84,8 +82,7 @@ def merged_base(context, stage: dict, step: dict):
 
 def observe_base(pipeline) -> dict:
     base = pipeline.snapshot()['base']
-    result = subprocess.run(['git', '-C', pipeline.runtime.path, 'merge-base', '--is-ancestor', base, 'HEAD'], check=False)
-    if result.returncode:
+    if git_run('merge-base', '--is-ancestor', base, 'HEAD', cwd=pipeline.runtime.path, check=False).returncode:
         raise Blocked(msg('runtime_current_base_has_not_been_merged_into_head'))
     return {'base': base}
 
@@ -98,9 +95,9 @@ def commits(context, stage: dict, step: dict):
 
 def observe_commits(pipeline) -> dict:
     pipeline.require_clean()
-    if not pipeline.runtime.git('rev-list', pipeline.snapshot()['base'] + '..HEAD'):
+    if not git('rev-list', pipeline.snapshot()['base'] + '..HEAD', cwd=pipeline.runtime.path):
         raise Blocked(msg('runtime_no_implementation_commits_relative_to_base'))
-    return {'head': pipeline.runtime.git('rev-parse', 'HEAD')}
+    return {'head': git('rev-parse', 'HEAD', cwd=pipeline.runtime.path)}
 
 
 def clean(context, stage: dict, step: dict):
@@ -109,12 +106,12 @@ def clean(context, stage: dict, step: dict):
 
 def observe_clean(pipeline) -> dict:
     pipeline.require_clean()
-    return {'head': pipeline.runtime.git('rev-parse', 'HEAD')}
+    return {'head': git('rev-parse', 'HEAD', cwd=pipeline.runtime.path)}
 
 
 def pushed(context, stage: dict, step: dict):
-    remote = git(context.path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + context.data["branch"],
-                 optional=True)
+    remote = git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + context.data["branch"], check=False,
+                 cwd=context.path)
     return None if remote == context.head else act("push", {"TaskBranch": context.data["branch"]})
 
 
@@ -137,7 +134,7 @@ def opened(context, stage: dict, step: dict):
 def current_draft(pipeline, bind: bool = False) -> dict:
     pipeline.require_clean()
     change = pipeline.change()
-    if change.state != 'open' or not change.draft or change.head_sha != pipeline.runtime.git('rev-parse', 'HEAD'):
+    if change.state != 'open' or not change.draft or change.head_sha != git('rev-parse', 'HEAD', cwd=pipeline.runtime.path):
         raise Blocked(msg('runtime_the_forge_does_not_confirm_the_current_draft_pr'))
     pipeline.claim(change.head, change)
     if bind:

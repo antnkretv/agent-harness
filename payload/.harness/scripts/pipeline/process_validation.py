@@ -6,10 +6,9 @@ import glob
 import json
 import os
 import re
-import subprocess
 import sys
 import tomllib
-from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, step_docs, title_key, workflow, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, step_docs, title_key, workflow, workflow_files
 from kit_paths import visible_path
 from manifest import METHODOLOGY, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
@@ -227,9 +226,8 @@ def check_installed_manifest(problems: list[str]) -> None:
         return
     if not recorded:
         return
-    done = subprocess.run(["git", "hash-object", "--", ".harness/project/manifest.json"], cwd=ROOT, capture_output=True,
-                          text=True, encoding="utf-8")
-    if done.returncode == 0 and done.stdout.strip() != recorded:
+    found = git("hash-object", "--", ".harness/project/manifest.json", check=False)
+    if found and found != recorded:
         problems.append(msg("pipeline_manifest_moved", ".harness/project/manifest.json", LOCK))
 
 

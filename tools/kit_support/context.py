@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 import os
 from pathlib import Path
@@ -12,10 +13,7 @@ KIT_DOCUMENTS = kit_documents(KIT)
 SHIPPED = (*KIT_DOCUMENTS, *runtime_files(KIT))
 TREES = ("payload", "fragments", "skills")
 TEMPLATES = dict(LINE.findall((KIT / "tools" / "messages.env").read_text(encoding="utf-8")))
-
-
-def msg(key: str, *args: object) -> str:
-    return format_message(TEMPLATES, key, *args)
+msg = functools.partial(format_message, TEMPLATES)
 
 
 def manifest() -> dict:

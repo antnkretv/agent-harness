@@ -10,7 +10,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import annotation, forge, msg, tracker  # noqa: E402
+from ci_common import fail, forge, msg, tracker, warn  # noqa: E402
 
 RECOVERY = os.environ.get("LINK_RECOVERY") or os.path.join(tempfile.gettempdir(), "link-branch-recovery.json")
 
@@ -23,19 +23,6 @@ DENIED = (
     "http 401",
     "http 403",
 )
-
-
-def say(key: str, *args: object) -> None:
-    print(msg(key, *args))
-
-
-def warn(key: str, *args: object) -> None:
-    print(annotation("warning", key, *args))
-
-
-def fail(key: str, *args: object) -> None:
-    print(annotation("error", key, *args))
-    sys.exit(1)
 
 
 def denied(problems: list[str]) -> bool:
@@ -130,12 +117,12 @@ def restore() -> int:
 
     now, problem = head_sha(branch)
     if now:
-        say("link_branch_in_place", branch, now)
+        print(msg("link_branch_in_place", branch, now))
     else:
         back = refusal(forge.create_branch, branch, sha)
         if back:
             fail("link_branch_lost", branch, back, sha, probe, sha, branch)
-        say("link_branch_restored", branch, sha)
+        print(msg("link_branch_restored", branch, sha))
 
     if head_sha(probe)[0]:
         drop_link({"id": record.get("link") or "", "name": probe})
@@ -157,7 +144,7 @@ def main() -> int:
     branch = os.environ.get("BRANCH", "").strip()
     number = tracker.branch_issue(branch)
     if number is None:
-        say("link_branch_no_issue", branch or msg("value_empty"))
+        print(msg("link_branch_no_issue", branch or msg("value_empty")))
         return 0
     issue = tracker.issue_ref(number)
 
@@ -168,7 +155,7 @@ def main() -> int:
         warn("link_issue_missing", number, tracker.repo(), branch)
         return 0
     if branch in state["linked"]:
-        say("link_already_linked", branch, issue)
+        print(msg("link_already_linked", branch, issue))
         return 0
 
     sha, problem = head_sha(branch)
@@ -178,7 +165,7 @@ def main() -> int:
 
     outcome, problems = link(state["id"], sha, branch, number)
     if outcome["ok"]:
-        say("link_linked", branch, issue)
+        print(msg("link_linked", branch, issue))
         return 0
     if outcome["name"]:
         drop_link(outcome)
@@ -186,7 +173,7 @@ def main() -> int:
     if denied(problems):
         fail("link_no_rights", '; '.join(problems), branch)
 
-    say("link_mutation_failed", '; '.join(problems))
+    print(msg("link_mutation_failed", '; '.join(problems)))
 
     pulls = open_pulls(branch)
     if pulls is None:
@@ -206,7 +193,7 @@ def main() -> int:
         if trial["name"]:
             drop_link(trial)
         fail("link_probe_failed", probe, '; '.join(problems), branch)
-    say("link_probe_ok", probe, sha)
+    print(msg("link_probe_ok", probe, sha))
 
     fresh, problem = head_sha(branch)
     if not fresh:
@@ -214,7 +201,7 @@ def main() -> int:
         warn("link_branch_gone", branch, forge.repo(), problem)
         return 0
     if fresh != sha:
-        say("link_branch_moved", branch, fresh)
+        print(msg("link_branch_moved", branch, fresh))
         sha = fresh
 
     keep_record({"branch": branch, "sha": sha, "probe": probe, "link": trial.get("id", "")})
@@ -244,7 +231,7 @@ def main() -> int:
         warn("link_wrong_commit", branch, now, sha)
         return 0
 
-    say("link_done", branch, issue, sha)
+    print(msg("link_done", branch, issue, sha))
     return 0
 
 

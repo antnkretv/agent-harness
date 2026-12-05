@@ -5,13 +5,13 @@ import json
 import re
 import sys
 from pathlib import Path
-from ci_common import forge, msg
+from ci_common import forge, msg, say
 
 MARKUP = re.compile(r"<!--.*?-->", re.S)
 
 
-def fail(message: str, code: int = 1) -> None:
-    print(msg("threads_say", message), file=sys.stderr)
+def stop(message: str, code: int = 1) -> None:
+    say("pr-threads", message, sys.stderr)
     raise SystemExit(code)
 
 
@@ -75,15 +75,15 @@ def main() -> int:
 
     args = parser.parse_args()
     if args.command == "list" and args.resolved_context and not args.author:
-        fail(msg("threads_need_author"), 2)
+        stop(msg("threads_need_author"), 2)
     if forge.missing():
-        fail(forge.missing(), 3)
+        stop(forge.missing(), 3)
 
     try:
         if args.command == "list":
             items = forge.review_threads(args.pr)
             if items is None:
-                fail(msg("threads_pr_missing", forge.change_ref(args.pr), forge.repo()), 2)
+                stop(msg("threads_pr_missing", forge.change_ref(args.pr), forge.repo()), 2)
             if not args.all and not args.resolved_context:
                 items = [thread for thread in items if not thread.resolved]
             if args.resolved_context:
@@ -102,7 +102,7 @@ def main() -> int:
             from text_gate import refusal
             body = sign(args.body)
             if reason := refusal(body):
-                fail(reason)
+                stop(reason)
             print(forge.reply_thread(args.thread, body))
             if args.resolve:
                 print(msg("threads_resolved", forge.resolve_thread(args.thread)))
@@ -112,6 +112,6 @@ def main() -> int:
             print(msg("threads_resolved", forge.resolve_thread(thread)))
         return 0
     except forge.ForgeUnavailable as error:
-        fail(str(error), 3)
+        stop(str(error), 3)
     except forge.ForgeError as error:
-        fail(str(error))
+        stop(str(error))

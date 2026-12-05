@@ -2,7 +2,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from ci_common import MACHINE_TEXT_PREFIXES, annotation, harness_file, methodology, msg, title
+from ci_common import MACHINE_TEXT_PREFIXES, annotation, harness_file, methodology, msg, title, warn
 from review_inputs import prose_suffixes
 from text_data import marked
 import text_templates
@@ -207,6 +207,6 @@ def route(marks: list[Mark], changed: list[str], head: str, base: str = "", poli
             stalled = (text_templates.render("comment/review-stalled", values) + "\n\n"
                        + text_templates.mark("comment/review-stalled", {"ReviewTitle": values["ReviewTitle"],
                                                                         "SHA": values["SHA"]}))
-            print(annotation("warning", "plan_stalled_note", name, streak, stall))
+            warn("plan_stalled_note", name, streak, stall)
         found.append(Route(name, run, "" if run else why, stalled, outcome, since))
     return found

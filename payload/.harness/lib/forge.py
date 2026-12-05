@@ -5,7 +5,6 @@ import base64
 import functools
 import os
 import re
-import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -15,7 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from manifest import adapter, get, methodology, root as tree_root  # noqa: E402
+from git_command import git, git_run  # noqa: E402
+from manifest import adapter, get, methodology  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
@@ -474,10 +474,9 @@ def remember_change(branch: str, change: int, issue: str = "") -> None:
         return
     for name, value in (("pr", str(change)), ("issue", issue)):
         key = f"branch.{branch}.{prefix}-{name}"
-        if not value or subprocess.run(["git", "config", "--get", key], cwd=tree_root(), capture_output=True,
-                                       text=True, check=False).stdout.strip() == value:
+        if not value or git("config", "--get", key, check=False) == value:
             continue
-        if subprocess.run(["git", "config", key, value], cwd=tree_root(), capture_output=True, check=False).returncode:
+        if git_run("config", key, value, check=False).returncode:
             print(msg("forge_change_unremembered", key, value), file=sys.stderr)
 
 

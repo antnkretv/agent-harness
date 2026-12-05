@@ -11,7 +11,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
-from ci_common import annotation, msg
+from ci_common import GitError, annotation, msg, warn
 from manifest import methodology
 from agent_lifecycle import execute, on_signal
 from agent_hook import DENIALS_ENV
@@ -68,7 +68,7 @@ def run(args: argparse.Namespace) -> int:
             try:
                 data = workspace.prepare(issue=args.issue, key=args.task_key, kind=args.task_type,
                                          base=args.base, change=args.change)
-            except Blocked as error:
+            except (Blocked, GitError) as error:
                 if not args.read_only_fallback:
                     raise
                 print(annotation("warning", "agent_run_read_only", error), flush=True)
@@ -116,7 +116,7 @@ def run(args: argparse.Namespace) -> int:
                 undo()
             except OSError as error:
                 kept = True
-                print(annotation("warning", "agent_run_restore_failed", error, temp))
+                warn("agent_run_restore_failed", error, temp)
         if not kept:
             shutil.rmtree(temp, ignore_errors=True)
     if not ok:

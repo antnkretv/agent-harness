@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import contextlib
 import io
-import os
 import re
 import subprocess
 import sys
@@ -22,6 +21,7 @@ from pathlib import Path
 LIB = Path(__file__).resolve().parents[2] / ".harness" / "kit" / "lib"
 sys.path.insert(0, str(LIB))
 import forge  # noqa: E402
+import git_command  # noqa: E402
 import tracker  # noqa: E402
 from manifest import required  # noqa: E402
 
@@ -196,14 +196,10 @@ def change(number: int, head: str, sha: str, base: str = BASE, state: str = "mer
 
 def close(repo: str, sha: str, changes: dict[int, forge.Change], adapter: Tracker, before: str = "") -> str:
     forge.active = lambda: Forge(changes)
+    git_command.root = lambda: repo
     output = io.StringIO()
-    cwd = os.getcwd()
-    os.chdir(repo)
-    try:
-        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-            adapter.code = tracker.close_merged(adapter, sha, before)
-    finally:
-        os.chdir(cwd)
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+        adapter.code = tracker.close_merged(adapter, sha, before)
     return output.getvalue()
 
 

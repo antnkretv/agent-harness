@@ -11,7 +11,7 @@ import argparse  # noqa: E402
 import re  # noqa: E402
 import textwrap  # noqa: E402
 
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, doc_path, msg, tracked, worktree_diff  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, doc_path, msg, tracked, warn, worktree_diff  # noqa: E402
 
 REGISTRY = doc_path("requirements")
 
@@ -134,7 +134,7 @@ def main() -> int:
         return 0
 
     if not args.changed and not has_ref(args.base):
-        print(annotation("warning", "reqs_no_base", args.base))
+        warn("reqs_no_base", args.base)
         return UNCHECKED
 
     listed, dropped = diff_paths(args.base, args.changed)
@@ -146,7 +146,7 @@ def main() -> int:
             lines = handle.read().splitlines()
         if sum(line.startswith("|") for line in lines) <= 2 or any(ROW.match(line) for line in lines):
             return 0
-        print(annotation("warning", "reqs_unparsed", REGISTRY))
+        warn("reqs_unparsed", REGISTRY)
         return UNCHECKED
 
     changed = list(dict.fromkeys(listed + dropped))

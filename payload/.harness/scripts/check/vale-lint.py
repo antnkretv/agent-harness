@@ -28,12 +28,14 @@ from ci_common import (  # noqa: E402
     rules_by_id,
     msg,
     payload,
+    say,
     program,
     provisioning,
     rule_setting,
     skill_path,
 )
 
+TOOL = "vale-lint"
 BLOCKING_LEVEL = "warning"
 
 COORDINATE_SUFFIXES = (
@@ -97,11 +99,7 @@ def write_glossary_rule() -> None:
     else:
         with open(path, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(expected)
-    say(msg("vale_glossary_written", GLOSSARY_RULE, expected.count("\n  ") if expected else 0))
-
-
-def say(message: str) -> None:
-    print(msg("vale_say", message), file=sys.stderr)
+    say(TOOL, msg("vale_glossary_written", GLOSSARY_RULE, expected.count("\n  ") if expected else 0), sys.stderr)
 
 
 def gate_inputs() -> tuple[str, ...]:
@@ -261,7 +259,7 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
 
 def report(alerts: list[dict], files: list[str]) -> int:
     if not alerts:
-        say(msg("gate_clean", len(files)))
+        say(TOOL, msg("gate_clean", len(files)), sys.stderr)
         return 0
 
     alerts.sort(key=lambda a: (a["File"], a["Line"]))
@@ -279,7 +277,7 @@ def report(alerts: list[dict], files: list[str]) -> int:
             print()
 
     if not blocked:
-        say(msg("vale_advice_only", len(advised)))
+        say(TOOL, msg("vale_advice_only", len(advised)), sys.stderr)
         return 0
 
     show(blocked)
@@ -351,11 +349,11 @@ def main() -> int:
     else:
         base = base_ref(args.base)
         if not base:
-            say(msg("gate_no_base"))
+            say(TOOL, msg("gate_no_base"), sys.stderr)
             return UNCHECKED
         candidates = changed_since(base)
         if touches_inputs(candidates):
-            say(msg("vale_inputs_changed"))
+            say(TOOL, msg("vale_inputs_changed"), sys.stderr)
             candidates = tracked_files()
 
     files = selectable(candidates)
@@ -369,7 +367,7 @@ def main() -> int:
     if not vale:
         found = report(alerts, files)
         if values:
-            say(msg("all_tool_missing", "vale", provisioning("vale")))
+            say(TOOL, msg("all_tool_missing", "vale", provisioning("vale")), sys.stderr)
             return found or UNCHECKED
         return found
 

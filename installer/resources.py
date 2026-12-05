@@ -23,10 +23,7 @@ try:
     TEMPLATES = dict(LINE.findall((HERE / "messages.env").read_text(encoding="utf-8")))
 except OSError:
     TEMPLATES = {}
-
-
-def msg(key: str, *args: object) -> str:
-    return format_message(TEMPLATES, key, *args)
+msg = functools.partial(format_message, TEMPLATES)
 
 
 def say(key: str, *args: object) -> None:
@@ -84,23 +81,26 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def git(root: Path, *args: str, check: bool = True, input: str | None = None) -> str:
+def git_run(root: Path, *args: str, input: str | None = None) -> subprocess.CompletedProcess:
     try:
-        done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=root, input=input, capture_output=True,
+        return subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=root, input=input, capture_output=True,
                               text=True, encoding="utf-8")
     except OSError as error:
         raise Refusal(msg("git_missing", error)) from None
+
+
+def git(root: Path, *args: str, check: bool = True, input: str | None = None) -> str:
+    done = git_run(root, *args, input=input)
     if check and done.returncode != 0:
         raise Refusal(msg("git_failed", " ".join(args), done.stderr.strip()))
-    return done.stdout.strip()
+    return done.stdout.rstrip("\n")
 
 
 def check_ignore(root: Path, paths) -> list[tuple[str, str, str, str]]:
-    done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root,
-                          input="".join(path + "\0" for path in paths).encode("utf-8"), capture_output=True)
+    done = git_run(root, "check-ignore", "--verbose", "--stdin", "-z", input="".join(path + "\0" for path in paths))
     if done.returncode not in (0, 1):
-        raise Refusal(msg("verify_ignore_failed", done.stderr.decode("utf-8", "replace").strip()))
-    fields = done.stdout.decode("utf-8").split("\0")
+        raise Refusal(msg("verify_ignore_failed", done.stderr.strip()))
+    fields = done.stdout.split("\0")
     return sorted((path, pattern, source, number) for source, number, pattern, path in
                   (fields[start:start + 4] for start in range(0, len(fields) - 3, 4)))
 

@@ -5,7 +5,7 @@ import hashlib
 import sys
 
 import change_cost
-from ci_common import (READY_STATUS, agent_context, check_context, checks_state, forge, head_checks, moment, msg,
+from ci_common import (READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
                        protected_status, threads_resolved)
 from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
@@ -227,7 +227,7 @@ def judged(pipeline, request: bool = False) -> str:
     if pipeline.args.command != 'check-ready':
         pipeline.require_clean()
     change = pipeline.change()
-    if pipeline.args.command != 'check-ready' and change.head_sha != pipeline.runtime.git('rev-parse', 'HEAD'):
+    if pipeline.args.command != 'check-ready' and change.head_sha != git('rev-parse', 'HEAD', cwd=pipeline.runtime.path):
         raise Blocked(msg('runtime_the_checkout_differs_from_the_pr_head'))
     files = forge.change_files(change.number)
     if files is None:

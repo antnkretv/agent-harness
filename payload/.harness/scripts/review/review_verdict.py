@@ -17,7 +17,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, replace
-from ci_common import annotation, forge, methodology, msg
+from ci_common import annotation, file_hash, forge, methodology, msg, say
 
 STATE = {state: (result, methodology(f"tokens.verdicts.{state}"))
          for state, result in (("approve", "success"), ("changes", "failure"))}
@@ -39,8 +39,7 @@ class Target:
     task: str = ""
 
 
-def say(message: str, stream=None) -> None:
-    print(msg("verdict_say", message), file=stream or sys.stdout, flush=True)
+TOOL = "review-verdict"
 
 
 def entry(name: str) -> dict:
@@ -70,22 +69,22 @@ def attempt(what: str, call, applied=None) -> tuple[bool, object]:
         try:
             return True, call()
         except forge.ForgeUnavailable as error:
-            say(msg("verdict_refused", what, error), sys.stderr)
+            say(TOOL, msg("verdict_refused", what, error), sys.stderr)
             return False, None
         except forge.ForgeError as error:
             failure = error
         if applied is not None:
             known, mark = applied(failure)
             if mark:
-                say(msg("verdict_applied_silent", what, failure))
+                say(TOOL, msg("verdict_applied_silent", what, failure))
                 return True, None
             if not known:
-                say(msg("verdict_unknown_silent", what, failure), sys.stderr)
+                say(TOOL, msg("verdict_unknown_silent", what, failure), sys.stderr)
                 return False, None
         if number >= TRIES or not transient(failure):
-            say(msg("verdict_refused", what, failure), sys.stderr)
+            say(TOOL, msg("verdict_refused", what, failure), sys.stderr)
             return False, None
-        say(msg("verdict_retry", what, number, TRIES, failure, number * 5), sys.stderr)
+        say(TOOL, msg("verdict_retry", what, number, TRIES, failure, number * 5), sys.stderr)
         time.sleep(number * 5)
     return False, None
 
@@ -98,7 +97,7 @@ def trusted_publisher(target: Target) -> bool:
 
 def status(target: Target, name: str, state: str, description: str) -> bool:
     if not trusted_publisher(target):
-        say(msg('runtime_publishing_requires_the_protected_ci_publisher_job_local_runtime_'), sys.stderr)
+        say(TOOL, msg('runtime_publishing_requires_the_protected_ci_publisher_job_local_runtime_'), sys.stderr)
         return False
     written = attempt(f"{context(name)}@{target.head[:7]}",
                       lambda: forge.set_commit_state(target.head, context(name), state, description, target.url))[0]
@@ -131,16 +130,17 @@ def current(target: Target) -> bool:
                 and target.task and target.task == review_evidence.task_hash(target.change))
 
 
+def receipt(log: str, target: Target, name: str) -> dict:
+    return {"head": target.head, "base": target.base, "policy": target.policy, "pass": name, "log": file_hash(log),
+            "exit": 0, "run": target.url, "task": target.task}
+
+
 def execution_receipt(log: str, target: Target, name: str) -> bool:
     try:
         with open(log + ".receipt.json", encoding="utf-8") as handle:
-            found = json.load(handle)
-        with open(log, "rb") as handle:
-            digest = hashlib.sha256(handle.read()).hexdigest()
+            return json.load(handle) == receipt(log, target, name)
     except (OSError, ValueError):
         return False
-    return found == {"head": target.head, "base": target.base, "policy": target.policy,
-                     "pass": name, "log": digest, "exit": 0, "run": target.url, "task": target.task}
 
 
 def reply_mark(target: Target, name: str, item: forge.InlineComment) -> str:
@@ -174,7 +174,7 @@ def decide(target: Target, name: str, decision: str) -> bool:
 
 
 def restate(target: Target, name: str, state: str, headline: str) -> bool:
-    say(msg("verdict_already", forge.change_ref(target.change)))
+    say(TOOL, msg("verdict_already", forge.change_ref(target.change)))
     if planner.held(state, headline):
         return decide(target, name, "changes")
     if planner.settled(state, headline):
@@ -198,7 +198,7 @@ def review(target: Target, name: str, decision: str, body: str, comments: list, 
     if attempt(what, submit(decision), seen)[0]:
         return landed(target, name)[1] is not None
     if unknown:
-        say(msg("verdict_no_fallback_retry", what), sys.stderr)
+        say(TOOL, msg("verdict_no_fallback_retry", what), sys.stderr)
         return False
     return attempt(what, submit("comment"), seen)[0] and landed(target, name)[1] is not None
 
@@ -229,12 +229,12 @@ def refuse(target: Target, name: str, why: str) -> bool:
 
 
 def pending(target: Target, name: str) -> bool:
-    say(msg("verdict_pending_note", name))
+    say(TOOL, msg("verdict_pending_note", name))
     return status(target, name, "pending", msg("verdict_pending_status", planner.marker(entry(name))))
 
 
 def skip(target: Target, name: str, why: str, outcome: str, changed: list[str] | None) -> bool:
-    say(msg("verdict_skip_note", name, why))
+    say(TOOL, msg("verdict_skip_note", name, why))
     if not current(target):
         return refuse(target, name, msg('runtime_stale_or_missing_review_snapshot'))
     if outcome == "approved":
@@ -251,7 +251,7 @@ def skip(target: Target, name: str, why: str, outcome: str, changed: list[str] |
 
 def publish(target: Target, name: str, log: str) -> bool:
     if not trusted_publisher(target):
-        say(msg('runtime_refusing_review_publication_outside_the_protected_ci_publisher_jo'), sys.stderr)
+        say(TOOL, msg('runtime_refusing_review_publication_outside_the_protected_ci_publisher_jo'), sys.stderr)
         return False
     marker = planner.marker(entry(name))
     if not current(target):
@@ -260,7 +260,7 @@ def publish(target: Target, name: str, log: str) -> bool:
     if found is not None:
         return restate(target, name, found.state, planner.headline(found.body))
     if not read:
-        say(msg("verdict_marks_unread", forge.change_ref(target.change)), sys.stderr)
+        say(TOOL, msg("verdict_marks_unread", forge.change_ref(target.change)), sys.stderr)
         return False
     if not execution_receipt(log, target, name):
         return refuse(target, name, msg('runtime_missing_trusted_runner_receipt_or_changed_result'))
@@ -305,7 +305,7 @@ def publish(target: Target, name: str, log: str) -> bool:
     told = review(target, name, decision, compose(), comments, compose)
     posted = told and current(target) and decide(target, name, decision)
     if posted and told:
-        say(msg("verdict_published", name, word, context(name), target.head[:7]))
+        say(TOOL, msg("verdict_published", name, word, context(name), target.head[:7]))
         return True
     if not posted:
         print(annotation("error", "verdict_status_failed", name, word))

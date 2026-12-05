@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Mapping
 
@@ -50,6 +51,11 @@ def said(bodies: list[str], template: str, values: Mapping[str, object], anchor:
 
 def digest(text: str) -> str:
     return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
+
+
+def file_hash(path: str | os.PathLike[str]) -> str:
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
 
 
 def rendered(text: str) -> bool:

@@ -3,11 +3,10 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from pathlib import Path
 import re
-import subprocess
 import threading
 import time
 
-from ci_common import BACK_PREFIX, CUT_PREFIX, forge, opened_from, processes, release_branches
+from ci_common import BACK_PREFIX, CUT_PREFIX, forge, git, opened_from, processes, release_branches
 from platform_messages import msg
 from session_log import shell_command, shell_segments
 
@@ -48,9 +47,7 @@ def change_lookup(reference: str) -> tuple[str, str] | None:
 
 
 def current_branch(cwd: Path) -> str:
-    done = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True,
-                          encoding="utf-8", check=False)
-    return done.stdout.strip() if done.returncode == 0 else ""
+    return git("rev-parse", "--abbrev-ref", "HEAD", cwd=cwd, check=False)
 
 
 def looked_up(reference: str, lookup: Lookup, method: str, deadline: float) -> str:

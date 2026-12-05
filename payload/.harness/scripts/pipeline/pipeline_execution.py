@@ -15,12 +15,12 @@ import subprocess
 import sys
 import tempfile
 
-from ci_common import ROOT, bash, agent_run_command, change_env, forge, tracker, msg, log_tail, workflow
+from ci_common import ROOT, bash, agent_run_command, change_env, file_hash, forge, GitError, git, git_run, tracker, msg, log_tail, workflow
 from manifest import methodology
 import pipeline_engine as engine
 import facts_review
 import pipeline_facts
-from pipeline_state import Blocked, SourceTree, Journal, digest, file_hash
+from pipeline_state import Blocked, SourceTree, Journal, digest
 from pipeline_readiness import Readiness
 
 
@@ -78,7 +78,7 @@ class Pipeline:
     def change(self):
         if not self.args.change:
             known = self.state.get('change', 0)
-            candidates = [known] if known else forge.open_changes(self.runtime.git('branch', '--show-current'))
+            candidates = [known] if known else forge.open_changes(git('branch', '--show-current', cwd=self.runtime.path))
             if len(candidates) != 1:
                 raise Blocked(msg('runtime_a_unique_pr_or_change_is_required_for_pr_assertions'))
             self.args.change = candidates[0]
@@ -92,12 +92,12 @@ class Pipeline:
     def snapshot(self) -> dict:
         change = self.change() if self.args.change or self.state.get('change') else None
         base = getattr(change, 'base_sha', '') or forge.branch_head(self.args.base.removeprefix('origin/'))
-        if not base or self.runtime.git('rev-parse', '--verify', base, check=False) != base:
+        if not base or git('rev-parse', '--verify', base, cwd=self.runtime.path, check=False) != base:
             raise Blocked(msg('runtime_current_remote_base_is_unavailable_locally_fetch_it_before_contin'))
-        return {'head': self.runtime.git('rev-parse', 'HEAD'), 'base': base, 'source': self.runtime.source(), 'policy': review_evidence.policy_hash(base), 'composition': digest(self.composition), 'task': self.context}
+        return {'head': git('rev-parse', 'HEAD', cwd=self.runtime.path), 'base': base, 'source': self.runtime.source(), 'policy': review_evidence.policy_hash(base), 'composition': digest(self.composition), 'task': self.context}
 
     def require_clean(self) -> None:
-        if self.runtime.git('status', '--porcelain'):
+        if git('status', '--porcelain', cwd=self.runtime.path):
             raise Blocked(msg('runtime_a_committed_clean_source_snapshot_is_required'))
 
     def related_issue(self, branch: str, change=None) -> str:
@@ -257,7 +257,7 @@ class Pipeline:
         if historical and self.valid(record, record.get('snapshot', {})) and all((record.get('snapshot', {}).get(field) == snapshot[field] for field in ('task', 'policy', 'composition'))):
             observed = self.external(step)
             old_head = record.get('snapshot', {}).get('head', '')
-            ancestry = subprocess.run(['git', '-C', self.runtime.path, 'merge-base', '--is-ancestor', old_head, snapshot['head']], capture_output=True, check=False) if old_head else None
+            ancestry = git_run('merge-base', '--is-ancestor', old_head, snapshot['head'], cwd=self.runtime.path, check=False) if old_head else None
             stable_transform = step.get('scope') == 'round' and record.get('snapshot', {}).get('source') == snapshot['source']
             if (observed or stable_transform) and ancestry is not None and (ancestry.returncode == 0):
                 return 'success'
@@ -297,7 +297,7 @@ class Pipeline:
             if any(fact.first for fact in known):
                 try:
                     record['external'] = self.external(step)
-                except Blocked:
+                except (Blocked, GitError):
                     record['agent'] = self.agent(definition, step, key, False)
             else:
                 record['agent'] = self.agent(definition, step, key, False)

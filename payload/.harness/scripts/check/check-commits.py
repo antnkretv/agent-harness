@@ -9,7 +9,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import BASE_BRANCH, LOCK, ROOT, UNCHECKED, base_ref, bash, git, harness_file, msg, run_strict  # noqa: E402
+from ci_common import BASE_BRANCH, LOCK, ROOT, UNCHECKED, base_ref, bash, gate_git, git, harness_file, msg  # noqa: E402
 
 CHECK = harness_file("scripts/check/commit-format.sh")
 
@@ -22,13 +22,13 @@ def main() -> int:
     if base is None:
         print(msg("commits_no_base"), file=sys.stderr)
         return UNCHECKED
-    installed = git("log", "--format=%H", "--diff-filter=A", "HEAD", "--", LOCK).split()
+    unread = msg("commits_unread", base)
+    installed = gate_git("log", "--format=%H", "--diff-filter=A", "HEAD", "--", LOCK, unread=unread).split()
     older = ["--not", installed[-1] + "^@"] if installed else []
-    log = run_strict("git", "log", "--no-merges", "--reverse", "--format=%H%x00%B%x1e", f"{base}..HEAD", *older,
-                     unread=msg("commits_unread", base))
+    log = gate_git("log", "--no-merges", "--reverse", "--format=%H%x00%B%x1e", f"{base}..HEAD", *older, unread=unread)
     commits = [record.lstrip("\n").split("\0", 1) for record in log.split("\x1e") if record.strip()]
-    developed = set(git("rev-list", f"{base}..{BASE_BRANCH}", *older).split()) \
-        if base != BASE_BRANCH and git("rev-parse", "--verify", "--quiet", BASE_BRANCH) else set()
+    developed = set(gate_git("rev-list", f"{base}..{BASE_BRANCH}", *older, unread=unread).split()) \
+        if base != BASE_BRANCH and git("rev-parse", "--verify", "--quiet", BASE_BRANCH, check=False) else set()
     failed, unchecked = [], []
     shell = bash()
     with tempfile.TemporaryDirectory() as folder:

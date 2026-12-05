@@ -4,13 +4,12 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import (BASE_BRANCH, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
-                       shell_files, msg, release_change, run_strict)
+                       shell_files, msg, release_change, gate_git, git)
 from generated_sources import authored  # noqa: E402
 from manifest import methodology, policy  # noqa: E402
 from markdown_text import without_code  # noqa: E402
@@ -19,13 +18,8 @@ LARGEST = 5
 HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
-def git_text(*args: str) -> str:
-    done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=ROOT, capture_output=True, check=False)
-    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else ""
-
-
 def numstat(fork: str) -> list[tuple[str, int]]:
-    parts = run_strict("git", "diff", "--numstat", "-M", "-z", fork, "HEAD", unread=msg("size_no_diff", fork)).split("\0")
+    parts = gate_git("diff", "--numstat", "-M", "-z", fork, "HEAD", unread=msg("size_no_diff", fork)).split("\0")
     rows, index = [], 0
     while index < len(parts):
         head, index = parts[index], index + 1
@@ -48,10 +42,11 @@ def project_lines(fork: str, paths: list[str]) -> dict[str, int]:
                 current = handle.read()
         except OSError:
             current = ""
-        spans[path] = (block_lines(git_text("show", f"{fork}:{path}")), block_lines(current))
+        spans[path] = (block_lines(git("show", f"{fork}:{path}", check=False)), block_lines(current))
     counts = dict.fromkeys(paths, 0)
     path, left, right = "", 0, 0
-    for line in git_text("diff", "-U0", "--no-color", fork, "HEAD", "--", *paths).splitlines():
+    for line in gate_git("diff", "-U0", "--no-color", fork, "HEAD", "--", *paths,
+                         unread=msg("size_no_diff", fork)).splitlines():
         if line.startswith("+++ "):
             path = line[6:] if line.startswith("+++ b/") else path
         elif (found := HUNK.match(line)) is not None:
@@ -81,7 +76,7 @@ def main() -> int:
         return 0
     size = policy("size")
     files, lines, label = size["files"], size["lines"], methodology("tokens.sizeReason")
-    fork = run_strict("git", "merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
+    fork = gate_git("merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
     entries = shell_files()
     blocks = {path for path, entry in entries.items() if entry.get("role") == "block"}
     rows = [row for row in numstat(fork) if authored(row[0], kit_owned(entries), size["exclude"])]

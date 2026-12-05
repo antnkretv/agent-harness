@@ -15,7 +15,7 @@ import sys
 import time
 
 from agent_hook import harness_root, session_file, sessions_dir, skill_call
-from ci_common import change_env, forge, log_tail, moment, msg
+from ci_common import change_env, forge, git, log_tail, moment, msg
 from executables import executable
 from manifest import module_paths
 import pipeline_engine as engine
@@ -29,7 +29,7 @@ import change_cost
 import session_cost
 import text_data
 import text_templates
-from task_workspace import Workspace, dirty, git
+from task_workspace import Workspace, dirty
 
 NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next {} --session {}"
 WATCH_SECONDS = 300
@@ -198,7 +198,6 @@ def pipeline_steps(state: dict) -> list[dict]:
     return [step for _, step in engine.pairs(engine.stages(state_pipeline(state)))]
 
 
-
 def next_command(state: dict, pipeline: str = "") -> str:
     return NEXT.format(pipeline or state_pipeline(state), state["session"])
 
@@ -241,7 +240,6 @@ def session_values(state: dict) -> dict:
 def terms(state: dict) -> str:
     context = Course(state)
     return facts_change.terms(context) if pipeline_facts.produced(context.step_list, "task-branch") else ""
-
 
 
 def reported(state: dict, outcome: str) -> str:
@@ -380,7 +378,6 @@ def report(flow: "Session", pull, known: bool | None, outcome: str) -> dict:
 def final(flow: "Session", kind: str, pull, known: bool | None, outcome: str, **fields) -> Step:
     return Step(kind, reported(flow.state, outcome), terminal=True, anchor=outcome,
                 report=report(flow, pull, known, outcome), **fields)
-
 
 
 def summary(root: Path, state: dict, text: str) -> str:
@@ -604,7 +601,7 @@ class TaskSession(Session):
 
     @cached_property
     def head(self) -> str:
-        return git(self.path, "rev-parse", "HEAD") if self.path else ""
+        return git("rev-parse", "HEAD", cwd=self.path) if self.path else ""
 
     @cached_property
     def dirty(self) -> bool:
@@ -612,7 +609,7 @@ class TaskSession(Session):
 
     @cached_property
     def committed(self) -> bool:
-        return git(self.path, "rev-list", "--count", self.data["base"] + "..HEAD") != "0"
+        return git("rev-list", "--count", self.data["base"] + "..HEAD", cwd=self.path) != "0"
 
     @cached_property
     def pull(self):
@@ -677,7 +674,7 @@ class TaskSession(Session):
             unbound = TaskSession(root, state, self.workspace, None)
             raise RuntimeError(engine.walk((pair for pair in unbound.steps if pair[1].get("guard")), unbound.evaluate).text)
         offer.validate(self.pipeline, args)
-        head = git(Path(data["path"]), "rev-parse", "HEAD") if args.done or args.run else ""
+        head = git("rev-parse", "HEAD", cwd=Path(data["path"])) if args.done or args.run else ""
         actions = pipeline_facts.actions()
         changes = [found.run(self, None, args, head=head) for found in self.flagged(args)]
         if args.run in offer.runs and not offer.free(args.run):
@@ -756,7 +753,6 @@ def session_for(root: Path, state: dict, workspace: Workspace | None = None) -> 
     return session_kind(state).open(root, state, workspace)
 
 
-
 def waited(root: Path, state: dict, args: argparse.Namespace) -> Step:
     wait = fallback("waitMinutes") * 60 if args.background else WAIT_SECONDS
     deadline, poll = time.time() + wait, min(fallback("pollMinutes") * 60, wait / 4)
@@ -819,7 +815,6 @@ def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", 
     if live(root, session):
         update(root, session, heard)
     return ""
-
 
 
 def after_close(root: Path, session: str, starting: bool, paths: list[Path]) -> str:
@@ -1062,7 +1057,6 @@ def owned(step: Step, run: str) -> dict:
     return step.spec
 
 
-
 def cli(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="pipeline-run.py next", description=msg("gate_cli"))
     parser.add_argument("pipeline", choices=engine.entry_pipelines())
@@ -1079,7 +1073,7 @@ def cli(argv: list[str]) -> int:
     parser.add_argument("--delegate", default="", metavar="FILE")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
-    root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    root = Path(git("rev-parse", "--show-toplevel", cwd=Path.cwd()))
     try:
         if args.delegate:
             return delegate(root, args.session, args.delegate, args.resume)
@@ -1103,7 +1097,6 @@ def cli(argv: list[str]) -> int:
     except (RuntimeError, OSError, ValueError, KeyError, forge.ForgeError) as error:
         print(msg("gate_failed", error), file=sys.stderr)
         return 1
-
 
 
 def await_merge(root: Path, change: int, detach: bool) -> int:

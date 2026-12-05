@@ -10,7 +10,7 @@ from ci_common import has_ref  # noqa: E402
 import argparse  # noqa: E402
 from collections import Counter  # noqa: E402
 
-from ci_common import BASE_BRANCH, UNCHECKED, annotation, msg, payload, scenario_pattern, worktree_diff  # noqa: E402
+from ci_common import BASE_BRANCH, UNCHECKED, annotation, msg, payload, scenario_pattern, warn, worktree_diff  # noqa: E402
 
 HUNK = "\x01"
 
@@ -63,7 +63,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if not has_ref(args.base):
-        print(annotation("warning", "budget_no_base", args.base))
+        warn("budget_no_base", args.base)
         return UNCHECKED
 
     diff = worktree_diff(args.base, "--unified=0", "--no-color", "--src-prefix=a/", "--dst-prefix=b/")[1]

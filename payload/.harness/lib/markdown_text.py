@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import importlib
 import json
 import os
@@ -8,14 +7,15 @@ import re
 import sys
 from html.parser import HTMLParser
 
+from text_data import file_hash
+
 VENDOR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "utils", "vendor"))
 with open(os.path.join(VENDOR, "libraries.json"), encoding="utf-8") as handle:
     LIBRARIES = json.load(handle)["libraries"]
 for library in LIBRARIES:
     archive = os.path.join(VENDOR, library["filename"])
-    with open(archive, "rb") as handle:
-        if hashlib.sha256(handle.read()).hexdigest() != library["sha256"]:
-            raise ImportError(archive)
+    if file_hash(archive) != library["sha256"]:
+        raise ImportError(archive)
     sys.path.insert(0, archive)
 
 LOADED = {}

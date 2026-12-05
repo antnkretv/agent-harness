@@ -7,7 +7,6 @@ import json
 import os
 import re
 import string
-import subprocess
 import sys
 from collections.abc import Mapping
 
@@ -366,7 +365,7 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
 
         found["ChangeLink"] = forge.change_link(args.change)
     if args.commit:
-        found["SHA"] = git("rev-parse", "--verify", "--quiet", args.commit + "^{commit}")
+        found["SHA"] = git("rev-parse", "--verify", "--quiet", args.commit + "^{commit}", check=False)
         if not found["SHA"]:
             raise ValueError(msg("template_commit_unknown", args.commit))
     if used & {"SessionLink", "SessionModel"}:
@@ -441,9 +440,7 @@ def linked(text: str) -> str:
 
 
 def trailed(text: str, key: str, value: str) -> str:
-    return subprocess.run(["git", "interpret-trailers", "--if-exists", "doNothing", "--trailer", f"{key}: {value}"],
-                          input=text + "\n", capture_output=True, text=True, encoding="utf-8",
-                          check=True).stdout.rstrip("\n")
+    return git("interpret-trailers", "--if-exists", "doNothing", "--trailer", f"{key}: {value}", input=text + "\n")
 
 
 def command_render(args: argparse.Namespace) -> int:
