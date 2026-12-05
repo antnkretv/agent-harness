@@ -43,7 +43,10 @@ def root() -> str:
 
 
 def harness_file(file: str) -> str:
-    return os.path.join(_ROOT, ".harness", file) if file.startswith(PROJECT_FILES) else os.path.join(KIT, file)
+    if file.startswith(PROJECT_FILES):
+        return os.path.join(_ROOT, ".harness", file)
+    found = os.path.join(KIT, file)
+    return os.path.join(KIT, "..", "..", "modules.json") if file == CATALOG and not os.path.exists(found) else found
 
 
 def set_root(path: str) -> None:
@@ -93,6 +96,10 @@ def get(path: str, default, file: str = MANIFEST):
     if value is None or isinstance(value, (list, dict)):
         return default
     return value
+
+
+def doc_path(name: str) -> str:
+    return str(required(f"docs.paths.{name}"))
 
 
 def required(path: str):

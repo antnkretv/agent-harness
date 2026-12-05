@@ -1137,6 +1137,9 @@ class Smoke:
             self.write(own, "---\ndescription: smoke\nalwaysApply: false\n---\n\n# Правило Cursor проекта\n")
             self.commit("docs: правило Cursor проекта")
         answers = ["modules.agents=" + ",".join(agents), *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS]
+        decisions = "docs/platform/decisions"
+        if stack == "node":
+            answers.append('docs={"paths": {"adr": "%s"}}' % decisions)
         if not self.configure(msg("smoke_stack_configure", stack), *answers):
             return
         unplaced = self.read_json(INSTALLED_ABSENT)
@@ -1152,6 +1155,10 @@ class Smoke:
             self.write("apps/web/eslint.config.js", "export default [];\n")
             self.expect(msg("smoke_node_remediation"), self.apply(), reason="apps/web): eslint.config")
             self.write("apps/web/eslint.config.js", config)
+        self.check(msg("smoke_docs_paths"), stack != "node" or (
+            (self.repo / decisions / "README.md").is_file() and not (self.repo / "docs/platform/adr").exists()
+            and f"](../../{decisions}/README.md)" in self.read(".agents/rules/documentation.md")
+            and self.read_json(PROJECT)["docs"] == {"paths": {"adr": decisions}}))
         self.check(msg("smoke_cursor_unchosen"), "cursor" in agents or (
             (self.repo / own).is_file() and not (self.repo / ".agents/skills/own").exists()
             and not (self.repo / ".cursor/rules/harness-text.mdc").exists()))

@@ -38,7 +38,7 @@ from executables import bash, executable  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from forge import READY_STATUS  # noqa: E402,F401
-from manifest import get, get_list, get_record, get_records, harness_file, methodology, module_paths, policy, project_solutions, required, root, rule_setting, rules, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
+from manifest import doc_path, get, get_list, get_record, get_records, harness_file, methodology, module_paths, policy, project_solutions, required, root, rule_setting, rules, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
 
 ROOT = root()
 UNCHECKED = 3
@@ -354,9 +354,8 @@ def change_body() -> str:
 
 MACHINE_TEXT_PREFIXES = tuple(get_list("docs.machineTextPrefixes", []))
 
-LIVE_DOC_PREFIXES = tuple(get_list("docs.liveDocPrefixes", []))
-
-ADR_TREE = "docs/platform/adr"
+LIVE_DOC_PREFIXES = (doc_path("features") + "/", *get_list("docs.liveDocPrefixes", []))
+DOCS_DIR = posixpath.dirname(doc_path("index")) + "/" if "/" in doc_path("index") else ""
 MACHINE_TEXT_SEGMENTS = ("/.claude/", "/.codex/", "/.cursor/")
 
 GENERATED_SEGMENTS = tuple(get_list("docs.generatedSegments", []))

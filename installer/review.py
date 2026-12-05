@@ -145,7 +145,8 @@ def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str
     module = importlib.util.module_from_spec(package)
     sys.modules[name] = module
     package.loader.exec_module(module)
-    renderer, blocks_seed = (importlib.import_module(name + "." + child) for child in ("render", "documents"))
+    renderer, blocks_seed, kit_catalog = (importlib.import_module(name + "." + child) for child in ("render", "documents", "catalog"))
+    config = kit_catalog.effective(config)
     metadata = load_kit(kit)
     extra = {**renderer.computed(metadata, config), "harness.installDate": git(root, "show", "-s", "--format=%cs", base)}
     existing = set(git(root, "ls-tree", "-r", "--name-only", base).splitlines())
@@ -153,14 +154,15 @@ def policy_documents(kit: Path, config: dict, root: Path, base: str) -> dict[str
     for path, entry in metadata["files"].items():
         if not (path in POLICY_FILES or path.startswith(POLICY_PREFIXES)):
             continue
-        if entry.get("role") == "seed" and path in existing:
+        target = kit_catalog.docs_target(path, config)
+        if entry.get("role") == "seed" and target in existing:
             continue
         content = (kit / "payload" / path).read_bytes()
         if entry.get("render"):
             content = renderer.render(content.decode("utf-8"), config, extra, path).encode("utf-8")
         if entry.get("role") == "seed":
             content = blocks_seed.seeded(path, content.decode("utf-8")).encode("utf-8")
-        files[path] = files[visible_path(path)] = content
+        files[target] = files[visible_path(target)] = content
     return files
 
 

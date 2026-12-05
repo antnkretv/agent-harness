@@ -11,9 +11,9 @@ import argparse  # noqa: E402
 import re  # noqa: E402
 import textwrap  # noqa: E402
 
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, msg, tracked, worktree_diff  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, doc_path, msg, tracked, worktree_diff  # noqa: E402
 
-REGISTRY = "docs/platform/requirements/registry.md"
+REGISTRY = doc_path("requirements")
 
 ROW = re.compile(r"^\|\s*\*\*(N?FR-\d+)\*\*\s*\|")
 

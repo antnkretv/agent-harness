@@ -1,16 +1,26 @@
 {
   "docs": {
     "defaults": {
-      "index": "docs/README.md",
+      "paths": {
+        "index": "docs/README.md",
+        "features": "docs/features",
+        "platform": "docs/platform",
+        "adr": "docs/platform/adr",
+        "architecture": "docs/platform/architecture",
+        "delivery": "docs/platform/delivery",
+        "operations": "docs/platform/operations",
+        "requirements": "docs/platform/requirements/registry.md",
+        "product": "docs/product"
+      },
       "instructionRoots": [""],
       "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/", ".harness/hooks/", ".harness/kit/"],
-      "liveDocPrefixes": ["docs/features/"],
+      "liveDocPrefixes": [],
       "typedPrefixes": ["docs/"],
       "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
       "historicalPrefixes": [],
       "generatedPrefixes": []
     },
-    "paths": ["generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes"]
+    "unions": ["generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes"]
   },
   "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands"],
   "order": ["forge", "tracker", "agents", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications"],

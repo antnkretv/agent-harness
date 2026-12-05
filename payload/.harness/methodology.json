@@ -118,9 +118,9 @@
       "doc": ".harness/kit/README.md",
       "gate": ".harness/kit/scripts/check/check-pipeline.py",
       "copies": [
-        ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md", ".agents/skills/README.md",
+        ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md",
         "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/CONTRIBUTING.md",
-        ".harness/kit/REVIEW.md", "docs/platform/delivery/*.md", "docs/platform/operations/*.md", ".harness/kit/README.md", ".harness/kit/prompts/*/*.md",
+        ".harness/kit/REVIEW.md", "{{docs.paths.delivery}}/*.md", "{{docs.paths.operations}}/*.md", ".harness/kit/README.md", ".harness/kit/prompts/*/*.md",
         ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md", ".github/pull_request_template.md",
         ".gitlab/merge_request_templates/*.md", ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*.py",
         ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
@@ -695,7 +695,7 @@
         "budget": 1,
         "job": "review-architecture",
         "context": true,
-        "prose": {"except": ["docs/platform/adr/", "AGENTS.md", "CLAUDE.md"]},
+        "prose": {"except": ["{{docs.paths.adr}}/", "AGENTS.md", "CLAUDE.md"]},
         "doc": ".harness/kit/prompts/review/architecture.md",
         "prompt": ".harness/kit/prompts/review/architecture.md",
         "runner": "review-architecture"

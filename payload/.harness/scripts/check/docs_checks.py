@@ -21,7 +21,8 @@ from ci_common import (  # noqa: E402
     CODE_SPAN,
     app_prefix,
     generated_path,
-    get,
+    DOCS_DIR,
+    doc_path,
     get_list,
     heading_anchor,
     kit_owned,
@@ -47,8 +48,7 @@ FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 LIST_ITEM = re.compile(r"^\s*-\s+(.*)$")
 
 MAX_BYTES = 1024 * 1024
-INDEX = get("docs.index", "docs/README.md")
-DOCS_DIR = INDEX.rsplit("/", 1)[0] + "/" if "/" in INDEX else ""
+INDEX = doc_path("index")
 SIZE_EXEMPT_PREFIXES = (DOCS_DIR + "assets/", DOCS_DIR + "legal/")
 TOOLING_PREFIXES = (".github/", ".claude/", ".codex/", ".cursor/", ".agents/", ".specify/")
 
@@ -109,7 +109,7 @@ APP_ROOTS = tuple(prefix for prefix in map(app_prefix, get_list("apps[].path", [
 def in_docs_area(path: str) -> bool:
     if skill_path(path):
         return False
-    if path.startswith(("docs/", "specs/") + LIVE_DOC_PREFIXES):
+    if path.startswith((DOCS_DIR, "specs/") + LIVE_DOC_PREFIXES):
         return True
     if "/" not in path and path.endswith(".md"):
         return True
@@ -301,8 +301,8 @@ def starts_with_diagram_type(first: str) -> bool:
 def check_index(files: list[str]) -> list[str]:
     documents = {
         f for f in files
-        if f.startswith("docs/") and f.endswith((".md", ".txt"))
-        and not f.startswith(tuple("docs/" + p for p in TOOLING_PREFIXES))
+        if f.startswith(DOCS_DIR) and f.endswith((".md", ".txt"))
+        and not f.startswith(tuple(DOCS_DIR + p for p in TOOLING_PREFIXES))
     }
     reachable: set[str] = set()
     queue = [INDEX]
@@ -313,7 +313,7 @@ def check_index(files: list[str]) -> list[str]:
         reachable.add(current)
         if not current.endswith(".md"):
             continue
-        queue += [resolved for _, resolved, _ in resolved_links(current) if resolved.startswith("docs/")]
+        queue += [resolved for _, resolved, _ in resolved_links(current) if resolved.startswith(DOCS_DIR)]
     return sorted(documents - reachable)
 
 
@@ -324,8 +324,8 @@ DOC_TYPE_WORDS = frozenset((
 ))
 KEBAB_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ADR_NAME = re.compile(r"^\d{4}-")
-PLATFORM_DIR = DOCS_DIR + "platform/"
-ADR_DIR = PLATFORM_DIR + "adr/"
+PLATFORM_DIR = doc_path("platform") + "/"
+ADR_DIR = doc_path("adr") + "/"
 TYPED_PREFIXES = tuple(get_list("docs.typedPrefixes", (DOCS_DIR,)))
 UNTYPED_PREFIXES = (ADR_DIR, *MACHINE_TEXT_PREFIXES, *get_list("docs.historicalPrefixes", ()))
 DOC_TYPE = re.compile(r"Обучение|Практическое руководство|Справочник|Объяснение")

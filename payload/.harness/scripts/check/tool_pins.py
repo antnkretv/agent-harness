@@ -9,7 +9,7 @@ from pathlib import Path
 
 import ci_common
 import dotnet_sdk
-from ci_common import LIVE_DOC_PREFIXES, app_prefix, get_list, project_solutions, get_records, msg, tracked, workflow_files
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, get_list, project_solutions, get_records, msg, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
@@ -289,7 +289,7 @@ def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pat
 
 def documented_versions() -> list[str]:
     apps = (app_prefix(str(app.get("path", "."))) for app in get_records("apps", []))
-    scopes = ("docs/", *LIVE_DOC_PREFIXES, *(prefix for prefix in apps if prefix))
+    scopes = (DOCS_DIR, *LIVE_DOC_PREFIXES, *(prefix for prefix in apps if prefix))
     patterns = (DOCUMENTED_TOOL_VERSION, DOCUMENTED_IMAGE_VERSION, DOCUMENTED_TFM_VERSION)
     return [msg("pins_tool_not_manifest", location) for location in documented_version_locations(scopes, patterns)]
 

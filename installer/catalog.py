@@ -151,6 +151,15 @@ def installed_path(path: str, meta: dict, paths: frozenset[str], catalog: dict) 
     return next(target for extension, target in at_targets(meta, catalog).items() if extension in paths)
 
 
+def docs_target(path: str, project: dict) -> str:
+    defaults = load_catalog()["docs"]["defaults"]["paths"]
+    chosen = project["docs"]["paths"]
+    for key, default in sorted(defaults.items(), key=lambda pair: -len(pair[1])):
+        if path == default or path.startswith(default + "/"):
+            return chosen[key] + path[len(default):]
+    return path
+
+
 def owner(meta: dict) -> str:
     return file_modules(meta)[0]
 

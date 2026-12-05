@@ -41,7 +41,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | Часть | Где | Модуль |
 | --- | --- | --- |
 | правила агентов | `AGENTS.md`, `.agents/skills/`, `.agents/rules/`; адаптеры `CLAUDE.md`, `.claude/`, `.codex/`, `.cursor/` | ядро; адаптеры - `agents` |
-| процесс | `.harness/kit/CONTRIBUTING.md`, `.harness/kit/REVIEW.md`, `docs/platform/` | ядро |
+| процесс | `.harness/kit/CONTRIBUTING.md`, `.harness/kit/REVIEW.md`, `docs.paths.platform` | ядро |
 | SDD | [delivery/sdd](../../payload/.agents/rules/specs.md), правило агентов `.agents/rules/specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
 | манифесты | `.harness/project/manifest.json`, `methodology.json` | ядро |
 | гейты дерева | `.harness/kit/scripts/` | ядро; гейт технологии или поставщика - модуль этой технологии |
@@ -71,7 +71,7 @@ Git проекта хранит только то, чем владеет про�
 
 Общие правила git, ревью, документов, ADR и скиллов - `.harness/kit/CONTRIBUTING.md`, `.harness/kit/REVIEW.md`,
 `.agents/rules/` и скиллы комплекта; справка команды публикуется в `docs/reference/` репозитория
-комплекта по тегу версии, документы сопровождающих - только в `docs/maintainers/`. `docs/README.md`, реестр ADR и индекс скиллов проекта - заготовки, которые дальше
+комплекта по тегу версии, документы сопровождающих - только в `docs/maintainers/`. Индекс документации и реестр ADR по путям `docs.paths` - заготовки, которые дальше
 ведет проект. Корневые `CONTRIBUTING.md` и `REVIEW.md` ведет только команда: комплект их не создает и
 не меняет.
 

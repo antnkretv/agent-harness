@@ -264,7 +264,6 @@ def read_lock(root: Path) -> dict:
 
 
 CONFIG = "config.json"
-SEED_FOLDERS = ("docs/platform/delivery/", "docs/platform/operations/")
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
@@ -282,9 +281,10 @@ def load_catalog_file() -> dict:
 
 
 DOCS = load_catalog_file()["docs"]["defaults"]
+SEED_FOLDERS = tuple(DOCS["paths"][key] + "/" for key in ("delivery", "operations"))
 STACKS_WITH_ADAPTER = tuple(load_catalog_file()["stacks"])
 KNOWN_STACKS = tuple(payload_module("manifest_defaults", MANIFEST_DEFAULTS).STACKS)
-DOCS_KEYS = tuple(load_catalog_file()["docs"]["paths"])
+DOCS_KEYS = tuple(load_catalog_file()["docs"]["unions"])
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:

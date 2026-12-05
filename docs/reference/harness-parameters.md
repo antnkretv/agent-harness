@@ -107,14 +107,30 @@ C# - .NET SDK проекта.
 
 | Ключ | По умолчанию | Что задает |
 | --- | --- | --- |
-| `docs.index` | `docs/README.md` | индекс документации, от которого гейт ищет достижимость |
+| `docs.paths` | ниже | места документов проекта, которые называет комплект |
 | `docs.instructionRoots` | `[""]` | каталоги с собственными `AGENTS.md` и `CLAUDE.md` |
 | `docs.machineTextPrefixes` | агент-активы, `.specify/`, `specs/`, промпты | машинный текст: правила письма к нему не применяются |
-| `docs.liveDocPrefixes` | `docs/features/` | живые документы фич |
+| `docs.liveDocPrefixes` | нет | живые документы сверх документов фич `docs.paths.features` |
 | `docs.typedPrefixes` | `docs/` | технические документы, которые объявляют тип Diataxis строкой под заголовком H1; ADR, `README.md`, имя с датой на конце, `historicalPrefixes` и машинный текст не проверяются ([`documentation.md`](../../payload/.agents/rules/documentation.md#тип-документа)) |
 | `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../../payload/.harness/scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../../payload/.harness/scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../payload/.agents/rules/documentation.md#живой-документ-и-снимок) |
 | `docs.generatedSegments`, `docs.generatedPrefixes` | `node_modules`, `bin`, `obj`, `dist`, миграции | сгенерированное: гейты автора его не разбирают |
 | `docs.payloadPrefixes` | нет | деревья поставки для других репозиториев: их проверяют гейты того дерева, а не этого |
+
+Ключи `docs.paths` - путь от корня репозитория без `/` на концах. Проект задает только те, что меняет:
+остальные берутся из комплекта. Путь читают гейты, правила и промпты комплекта, установщик ставит заготовку по
+нему. `specs/` задает Spec Kit, в `docs.paths` его нет.
+
+| Ключ | По умолчанию | Что лежит |
+| --- | --- | --- |
+| `docs.paths.index` | `docs/README.md` | индекс документации: от него гейт ищет достижимость, его каталог - корень документации |
+| `docs.paths.features` | `docs/features` | документы фич - живые документы |
+| `docs.paths.platform` | `docs/platform` | документы платформы по папкам тем; в корне папки документов нет |
+| `docs.paths.adr` | `docs/platform/adr` | реестр и решения ADR по областям |
+| `docs.paths.architecture` | `docs/platform/architecture` | устройство системы и правила стеков `<стек>-rules.md` |
+| `docs.paths.delivery` | `docs/platform/delivery` | выкладка и путь изменения |
+| `docs.paths.operations` | `docs/platform/operations` | эксплуатация: алерты, дашборды, подъем стека |
+| `docs.paths.requirements` | `docs/platform/requirements/registry.md` | реестр требований, который сверяет `requirements-registry` |
+| `docs.paths.product` | `docs/product` | продуктовый раздел: рынок и конкуренты |
 
 Настройка спрашивает `generatedSegments`, `generatedPrefixes`, `machineTextPrefixes`,
 `liveDocPrefixes` и `historicalPrefixes` вопросами `docs.<ключ>` со значением по умолчанию из комплекта
@@ -648,7 +664,7 @@ Vale проверяет только реестры текста, который
 
 | Настройка | Форма | Что задает |
 | --- | --- | --- |
-| `checks` | `choices` | проверки документов, которые проект включает в гейте: `index` - достижимость из `docs.index`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа; по умолчанию пусто |
+| `checks` | `choices` | проверки документов, которые проект включает в гейте: `index` - достижимость из `docs.paths.index`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа; по умолчанию пусто |
 
 #### `comment-layer`
 
