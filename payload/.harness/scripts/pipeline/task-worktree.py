@@ -18,7 +18,7 @@ def main() -> int:
     rooted.add_argument("--root", default=manifest.root())
     root = Path(rooted.parse_known_args()[0].root).resolve()
     manifest.set_root(str(root))
-    from ci_common import BASE_BRANCH, msg
+    from ci_common import BASE_BRANCH, git, msg
 
     parser = argparse.ArgumentParser(description=msg("worktree_cli"), parents=[rooted])
     parser.add_argument("command", choices=("start", "check", "ci", "cleanup", "await-merge", "refs", "handoff"))
@@ -40,7 +40,7 @@ def main() -> int:
         print(json.dumps(data, ensure_ascii=False) if args.json else "\n".join(f"{key}={value}" for key, value in data.items()))
 
     from pipeline_state import Blocked
-    from task_workspace import Workspace, check_ci, check_local, git, zero
+    from task_workspace import Workspace, check_ci, check_local, zero
 
     try:
         if args.command == "start":
@@ -60,14 +60,14 @@ def main() -> int:
             data = check_local(root, args.message)
             if args.print_base and data:
                 print(data["base"])
-            current = git(root, "branch", "--show-current") if lines else ""
+            current = git("branch", "--show-current", cwd=root) if lines else ""
             if lines and (data or os.environ.get("HARNESS_TASK_DETACHED")):
-                target, sha = current, git(root, "rev-parse", "HEAD")
+                target, sha = current, git("rev-parse", "HEAD", cwd=root)
                 for local, local_sha, remote, remote_sha in lines:
                     if remote != "refs/heads/" + target or local_sha != sha:
                         raise Blocked(msg("workspace_branch_invalid", remote))
         elif args.command == "ci":
-            check_ci(root, args.base or BASE_BRANCH, os.environ.get("PR_BRANCH") or git(root, "branch", "--show-current"))
+            check_ci(root, args.base or BASE_BRANCH, os.environ.get("PR_BRANCH") or git("branch", "--show-current", cwd=root))
         elif args.command == "await-merge":
             from pipeline_next import await_merge
             return await_merge(root, args.change, args.detach)

@@ -5,8 +5,9 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, UNCHECKED, base_ref, changed_since, generated, git, kit_layer, listed, machine_text, msg, payload, rule_setting, rules_by_id, skill_path, test_file, tracked
+from ci_common import ROOT, UNCHECKED, base_ref, changed_since, generated, git, kit_layer, listed, machine_text, msg, payload, rule_setting, rules_by_id, say, skill_path, test_file, tracked
 
+TOOL = "check-comments"
 STANDARD = rules_by_id()["comment-layer"]["doc"]
 
 SETTINGS = {key: rule_setting("comment-layer", key) for key in ("plain", "doc", "density", "constantFloor")}
@@ -355,7 +356,7 @@ def main() -> int:
     else:
         base = base_ref(args.base)
         if not base:
-            say(msg("gate_no_base"))
+            say(TOOL, msg("gate_no_base"), sys.stderr)
             return UNCHECKED
         candidates = changed_since(base)
 
@@ -369,12 +370,10 @@ def main() -> int:
             print(f"{path}:{number}: {rule}: {message}")
 
     if not findings:
-        say(msg("gate_clean", len(files)))
+        say(TOOL, msg("gate_clean", len(files)), sys.stderr)
         return 0
 
-    say(msg("comments_failed", len(findings), STANDARD))
+    say(TOOL, msg("comments_failed", len(findings), STANDARD), sys.stderr)
     return 1
 
 
-def say(message: str) -> None:
-    print(msg("comments_say", message), file=sys.stderr)

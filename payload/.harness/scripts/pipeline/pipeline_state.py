@@ -6,9 +6,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
 
-from ci_common import KIT_LINK, base_read, linked, msg, placed_digest, step_docs
+from ci_common import KIT_LINK, base_read, file_hash, git, git_run, linked, msg, placed_digest, step_docs
 from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, project_values
 from file_lock import Busy, locked as file_locked
 
@@ -29,10 +28,6 @@ def write_json(path: Path, data: object) -> None:
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary.replace(path)
-
-
-def file_hash(path: str | Path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def base_manifest(base: str, name: str) -> dict:
@@ -62,15 +57,9 @@ class SourceTree:
     def __init__(self, path: str):
         self.path = path
 
-    def git(self, *args: str, check: bool = True) -> str:
-        result = subprocess.run(["git", "-C", self.path, *args], capture_output=True, text=True, check=False)
-        if check and result.returncode:
-            raise Blocked(result.stderr.strip() or "git " + " ".join(args))
-        return result.stdout.strip()
-
     def source(self) -> str:
-        files = subprocess.run(["git", "-C", self.path, "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-                               capture_output=True, check=True).stdout.split(b"\0")
+        files = git_run("ls-files", "--cached", "--others", "--exclude-standard", "-z", cwd=self.path,
+                        binary=True).stdout.split(b"\0")
         hashes = []
         for raw in sorted(set(files)):
             if not raw:
@@ -88,7 +77,7 @@ def journals(common: Path) -> Path:
 
 class Journal:
     def __init__(self, source: SourceTree, context: str):
-        directory = Path(source.git("rev-parse", "--git-common-dir"))
+        directory = Path(git("rev-parse", "--git-common-dir", cwd=source.path))
         if not directory.is_absolute():
             directory = Path(source.path, directory)
         self.directory = journals(directory) / context

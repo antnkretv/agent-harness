@@ -22,10 +22,11 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, methodology, msg, setting
+from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, git, methodology, msg, say, setting
 from process_config import RUNNER_KINDS, phrases
 from authorship import sign
-from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, FETCH_TIMEOUT, fetch, git, install_kit, pushed, say, say_err, snapshot
+from review_inputs import BASE_CONFIG, snapshot
+from review_trust import RUNNER, SCRIPTS, FETCH_TIMEOUT, TOOL, fetch, install_kit, pushed
 
 GATE = "check-pipeline.py"
 
@@ -73,7 +74,7 @@ def local_config(reader, base: str) -> dict:
     except KeyError:
         if on_base(base):
             raise RuntimeError(msg("local_base_without_block")) from None
-        say_err(msg("local_block_from_pr"))
+        say(TOOL, msg("local_block_from_pr"), sys.stderr)
         read = methodology
     markers = read("tokens.passMarkers")
     fallback = read("review.fallback")
@@ -100,8 +101,8 @@ def bound(pr: str) -> str:
 
 
 def prepare_tree(base_ref: str, head: str, base: str) -> None:
-    git("worktree", "add", "--detach", head, "HEAD")
-    git("worktree", "add", "--detach", base, base_ref)
+    git("worktree", "add", "--detach", head, "HEAD", hooks=False)
+    git("worktree", "add", "--detach", base, base_ref, hooks=False)
     install_kit(base)
     rules = snapshot(base)
     install_kit(head)
@@ -112,7 +113,7 @@ def prepare_tree(base_ref: str, head: str, base: str) -> None:
 def drop_tree(head: str, base: str) -> None:
     for path in (base, head):
         if os.path.isdir(path):
-            git("worktree", "remove", "--force", path, repo=path, check=False)
+            git("worktree", "remove", "--force", path, cwd=path, check=False, hooks=False)
 
 
 def emit_pass(base: str, name: str, pr: str, kind: str, data: str) -> dict:
@@ -140,7 +141,7 @@ def local_block(base: str, path: str, base_ref: str, reason: str, context: str, 
         if on_base(base):
             raise RuntimeError(msg("local_base_without_prompt", path))
         full = os.path.join(ROOT, path)
-        say_err(msg("local_prompt_from_pr", path))
+        say(TOOL, msg("local_prompt_from_pr", path), sys.stderr)
     try:
         with open(full, encoding="utf-8") as handle:
             text = handle.read()
@@ -257,7 +258,7 @@ def format_result(entry: dict, text: str, mark: str, reason: str, work: str, cov
         json.dump(covered, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
     for line in agent_results.coverage_report(covered):
-        say(f"{name}: {line}")
+        say(TOOL, f"{name}: {line}")
     found = list(VERDICT.finditer(text))
     if not found or comments is None and (len(found) != 1 or text[found[-1].end():].strip()):
         return {"id": name, "state": "", "problem": msg("local_no_state", name)}
@@ -276,7 +277,7 @@ def format_result(entry: dict, text: str, mark: str, reason: str, work: str, cov
     body = "\n".join(part for part in (forge.inline_fallback(body, inline).strip(), "\n".join(loose)) if part)
     normalized_body = text_data.inert(plain(body))
     if normalized_body != body:
-        say(msg("local_chars_replaced", name))
+        say(TOOL, msg("local_chars_replaced", name))
     path = os.path.join(work, f"{name}.md")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(verdict_body(entry, mark, reason, state, normalized_body, stamp, cost, work))
@@ -291,8 +292,8 @@ def collect_native(args: argparse.Namespace) -> int:
     base = os.path.join(head, BASE_CONFIG)
     if (str(plan["pr"]) != str(args.pr)
             or plan["head_sha"] != git("rev-parse", "HEAD")
-            or git("rev-parse", "HEAD", repo=head) != plan["head_sha"]
-            or git("rev-parse", "HEAD", repo=base) != plan["base_sha"]
+            or git("rev-parse", "HEAD", cwd=head) != plan["head_sha"]
+            or git("rev-parse", "HEAD", cwd=base) != plan["base_sha"]
             or snapshot(head) != plan.get("snapshot")
             or snapshot(base) != plan.get("base_snapshot")):
 
@@ -318,7 +319,7 @@ def collect_native(args: argparse.Namespace) -> int:
     if args.publish:
         publish(int(args.pr), results, values["label"])
     if failed or args.keep or not args.publish:
-        say(msg("local_trees_kept", head))
+        say(TOOL, msg("local_trees_kept", head))
     else:
         drop_tree(head, base)
     return failed
@@ -336,11 +337,11 @@ def foreign_work(args: argparse.Namespace) -> str:
 def run(args: argparse.Namespace) -> int:
     problem = foreign_work(args) or bound(args.pr) or pushed()
     if problem:
-        say_err(problem)
+        say(TOOL, problem, sys.stderr)
         return 1
 
     if git("status", "--porcelain"):
-        say_err(msg("runtime_a_committed_clean_source_snapshot_is_required"))
+        say(TOOL, msg("runtime_a_committed_clean_source_snapshot_is_required"), sys.stderr)
         return 1
     change = forge.change(int(args.pr))
     if not args.collect:
@@ -348,7 +349,7 @@ def run(args: argparse.Namespace) -> int:
         known = re.fullmatch(r"[a-f0-9]{40}", base_ref) and git(
             "rev-parse", "--verify", "--quiet", base_ref + "^{commit}", check=False)
         if not known and not fetch(base_ref.split("/", 1)[-1]):
-            say_err(msg("local_base_stale", FETCH_TIMEOUT, base_ref))
+            say(TOOL, msg("local_base_stale", FETCH_TIMEOUT, base_ref), sys.stderr)
             return 1
         base_sha = git("rev-parse", base_ref)
         if args.work:
@@ -366,25 +367,25 @@ def run(args: argparse.Namespace) -> int:
             os.makedirs(sessions, exist_ok=True)
             work = tempfile.mkdtemp(prefix=git("rev-parse", "--short=12", "HEAD") + "-", dir=sessions)
         os.makedirs(work, exist_ok=True)
-        say(msg("local_workdir", work))
+        say(TOOL, msg("local_workdir", work))
     if change is None or change.head_sha != git("rev-parse", "HEAD") or not getattr(change, "base_sha", ""):
-        say_err(msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"))
+        say(TOOL, msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"), sys.stderr)
         return 1
     if args.collect:
         with open(os.path.join(args.work, "round.json"), encoding="utf-8") as handle:
             plan = json.load(handle)
         if (change.base_sha != plan.get("base_sha")
                 or review_evidence.task_hash(int(args.pr)) != plan.get("task_hash")):
-            say_err(msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"))
+            say(TOOL, msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"), sys.stderr)
             return 1
         return collect_native(args)
 
     if base_sha != change.base_sha:
-        say_err(msg("runtime_fetched_base_no_longer_matches_the_planned_snapshot"))
+        say(TOOL, msg("runtime_fetched_base_no_longer_matches_the_planned_snapshot"), sys.stderr)
         return 1
 
     if args.execute and not os.path.exists(AGENT_RUN):
-        say_err(msg("local_no_agent_run", AGENT_RUN))
+        say(TOOL, msg("local_no_agent_run", AGENT_RUN), sys.stderr)
         return 1
 
     head = os.path.join(work, "head")
@@ -396,7 +397,7 @@ def run(args: argparse.Namespace) -> int:
     finally:
         stop(jobs)
         if args.keep or args.dry_run:
-            say(msg("local_trees_kept", head))
+            say(TOOL, msg("local_trees_kept", head))
         else:
             drop_tree(head, base)
 
@@ -406,13 +407,13 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
     values = local_config(base_reader(base), base)
     entries = values["passes"]
     if not entries:
-        say_err(msg("local_no_passes"))
+        say(TOOL, msg("local_no_passes"), sys.stderr)
         return 1
 
     wanted = args.passes or [entry.get("id") for entry in entries]
     unknown = [name for name in wanted if name not in [entry.get("id") for entry in entries]]
     if unknown:
-        say_err(msg("local_unknown_passes", ', '.join(unknown)))
+        say(TOOL, msg("local_unknown_passes", ', '.join(unknown)), sys.stderr)
         return 1
     entries = [entry for entry in entries if entry.get("id") in wanted]
 
@@ -432,21 +433,21 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
             sink.write(source.read())
 
     warn_drift(base)
-    head_sha = git("rev-parse", "HEAD", repo=head)
-    fork = git("merge-base", git("rev-parse", "HEAD", repo=base), head_sha, repo=head)
+    head_sha = git("rev-parse", "HEAD", cwd=head)
+    fork = git("merge-base", git("rev-parse", "HEAD", cwd=base), head_sha, cwd=head)
     review_inputs.write_inputs(head, data, fork, head_sha)
-    say(msg("local_maps_built", data))
+    say(TOOL, msg("local_maps_built", data))
 
     original = (snapshot(head), snapshot(base), review_evidence.task_hash(int(args.pr)))
     kind = raise_passes(args, reason, entries, base, base_ref, work, head,
                         context, prompt_path, allowed, disallowed, jobs, missing, minutes, data)
 
     if args.context and not any(entry.get("context") for entry in entries):
-        say_err(msg("local_context_unused"))
+        say(TOOL, msg("local_context_unused"), sys.stderr)
 
     if args.dry_run:
-        plan = {"pr": str(args.pr), "head_sha": git("rev-parse", "HEAD", repo=head),
-                "base_sha": git("rev-parse", "HEAD", repo=base), "head": head, "base": base,
+        plan = {"pr": str(args.pr), "head_sha": git("rev-parse", "HEAD", cwd=head),
+                "base_sha": git("rev-parse", "HEAD", cwd=base), "head": head, "base": base,
                 "snapshot": snapshot(head), "base_snapshot": snapshot(base),
                 "task_hash": original[2],
                 "reason": reason, "reason_key": args.reason, "label": values["label"], "mark": mark,
@@ -467,7 +468,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
              "Round": change_cost.round_of(int(args.pr), head_sha), "Reason": args.reason}
     results = [collect(job, mark, reason, work, limit, stamp) for job in jobs]
     if original != (snapshot(head), snapshot(base), review_evidence.task_hash(int(args.pr))):
-        say_err(msg("runtime_review_source_base_or_policy_changed_during_analysis"))
+        say(TOOL, msg("runtime_review_source_base_or_policy_changed_during_analysis"), sys.stderr)
         return 1
     failed = report(results, work)
     if args.publish:
@@ -491,7 +492,7 @@ def publish(number: int, results: list[dict], label: str) -> None:
             posted += 1
     if posted and label:
         forge.add_label(number, label)
-    say(msg("local_published", posted, number))
+    say(TOOL, msg("local_published", posted, number))
 
 
 def pass_prompt(text: str, base: str, prompt_path: str, base_ref: str, reason: str, context: str,
@@ -514,15 +515,15 @@ def raise_passes(args, reason, entries, base, base_ref, work, head,
             path = os.path.join(work, f"{name}.prompt.md")
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(prompt)
-            say(msg("local_prompt_built", name, len(prompt), path))
+            say(TOOL, msg("local_prompt_built", name, len(prompt), path))
             continue
-        say(msg("local_pass_start", name, entry['model'], entry['effort']))
+        say(TOOL, msg("local_pass_start", name, entry['model'], entry['effort']))
         jobs.append(start(entry, prompt, head, allowed, disallowed, work, given, minutes, data))
     return kind
 
 
 def report(results: list[dict], work: str) -> int:
-    say(msg("local_summary"))
+    say(TOOL, msg("local_summary"))
     failed = 0
     for item in results:
         if item.get("state"):
@@ -538,13 +539,13 @@ def report(results: list[dict], work: str) -> int:
 
 def warn_drift(base: str) -> None:
     if not on_base(base):
-        say_err(msg("local_script_not_on_base"))
+        say(TOOL, msg("local_script_not_on_base"), sys.stderr)
         return
     paths = {RUNNER, os.path.relpath(os.path.abspath(__file__), ROOT)}
     for relative in sorted(paths):
         twin = Path(base, relative)
         if not twin.is_file() or twin.read_bytes() != Path(ROOT, relative).read_bytes():
-            say_err(msg("local_script_drift"))
+            say(TOOL, msg("local_script_drift"), sys.stderr)
             return
 
 
@@ -582,5 +583,5 @@ def main() -> int:
     try:
         return run(args)
     except (RuntimeError, OSError, ValueError, KeyError) as error:
-        say_err(str(error))
+        say(TOOL, str(error), sys.stderr)
         return 1

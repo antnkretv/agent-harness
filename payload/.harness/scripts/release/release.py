@@ -10,23 +10,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import text_templates  # noqa: E402
 from areas import deploy_areas, load_map, resolve  # noqa: E402
-from ci_common import (BACK_PREFIX, BASE_BRANCH, CUT_PREFIX, annotation, forge, msg, opened_from,  # noqa: E402
-                       opened_into, release_branches, release_flow, run_strict, secrets, setting, tracker)
+from ci_common import (BACK_PREFIX, BASE_BRANCH, CUT_PREFIX, UNCHECKED, GitError, annotation, fail, forge, git,  # noqa: E402
+                       msg, opened_from, opened_into, release_branches, release_flow, secrets, setting, tracker)
 
 PREFIX = "v"
 FEAT = re.compile(r"^feat(\([^)]*\))?!?:\s")
 LISTED_ISSUES = 20
 DEPLOY_JOB, TAG_JOB = "harness-release-deploy", "harness-release-tag"
 EXTENSION = "release/tag-flow"
-
-
-def git(*args: str) -> str:
-    return run_strict("git", *args, unread=msg("release_git_failed", " ".join(args))).strip()
-
-
-def fail(key: str, *args: object) -> None:
-    print(annotation("error", key, *args), file=sys.stderr)
-    sys.exit(1)
 
 
 def versions(prefix: str, *extra: str) -> list[tuple[tuple[int, int, int], str]]:
@@ -358,7 +349,12 @@ def main() -> int:
                              help=msg("release_cli_token"))
 
     args = parser.parse_args()
-    args.handler(args)
+    try:
+        args.handler(args)
+    except GitError as error:
+        print(error, file=sys.stderr)
+        print(msg("release_git_failed"), file=sys.stderr)
+        return UNCHECKED
     return 0
 
 

@@ -7,7 +7,6 @@ import json
 import os
 import re
 import string
-import subprocess
 import sys
 from collections.abc import Mapping
 
@@ -441,9 +440,7 @@ def linked(text: str) -> str:
 
 
 def trailed(text: str, key: str, value: str) -> str:
-    return subprocess.run(["git", "interpret-trailers", "--if-exists", "doNothing", "--trailer", f"{key}: {value}"],
-                          input=text + "\n", capture_output=True, text=True, encoding="utf-8",
-                          check=True).stdout.rstrip("\n")
+    return git("interpret-trailers", "--if-exists", "doNothing", "--trailer", f"{key}: {value}", input=text + "\n")
 
 
 def command_render(args: argparse.Namespace) -> int:

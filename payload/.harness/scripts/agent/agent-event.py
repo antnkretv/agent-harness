@@ -42,6 +42,8 @@ from ci_common import (  # noqa: E402
     agent_context,
     check_context,
     forge,
+    git,
+    git_run,
     msg,
     tracker,
     workflow,
@@ -52,10 +54,6 @@ from pipeline_state import digest  # noqa: E402
 MANAGED = forge.review_label("managed")
 
 pipeline = process_config
-
-
-class GitError(RuntimeError):
-    pass
 
 
 def reference(event: forge.Event | None) -> str:
@@ -312,14 +310,6 @@ def wake(event: forge.Event, ref: str) -> int:
     return launch(pipeline_engine.agent_entry()[1]["module"], {"HARNESS_AGENT": f"{event.target}-{event.number}"}, ref, event)
 
 
-def git(*args: str, cwd: str | None = None, env: dict[str, str] | None = None) -> str:
-    done = subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8")
-    if done.returncode != 0:
-        why = done.stderr.strip().splitlines()
-        raise GitError(why[0] if why else msg("gate_exit_code", done.returncode))
-    return done.stdout.strip()
-
-
 def command_workdir(args: argparse.Namespace) -> int:
     path = os.path.abspath(args.path)
     try:
@@ -330,8 +320,7 @@ def command_workdir(args: argparse.Namespace) -> int:
         git("clone", "--quiet", "--no-tags", "--filter=blob:none", forge.clone_url(), path, env=env)
         if event is None or replying(event, change):
             if change and change.state == "open":
-                if subprocess.run(["git", "cat-file", "-e", change.head_sha + "^{commit}"], cwd=path,
-                                  capture_output=True, check=False).returncode:
+                if git_run("cat-file", "-e", change.head_sha + "^{commit}", cwd=path, check=False).returncode:
                     git("fetch", "--quiet", "origin", change.fetch_ref, cwd=path, env=env)
                 git("checkout", "--quiet", "--detach", change.head_sha, cwd=path, env=env)
             place_trusted(path)

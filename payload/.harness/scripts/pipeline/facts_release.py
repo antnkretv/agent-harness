@@ -6,7 +6,7 @@ import re
 import subprocess
 
 from ci_common import (CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, failing,
-                       forge, head_checks, moment, msg, opened_into, protected_status, release_branches, runs_finished)
+                       forge, git, git_run, head_checks, moment, msg, opened_into, protected_status, release_branches, runs_finished)
 import ci_common
 from executables import executable
 from facts_change import awaited, current_draft, labelled, mark_ready
@@ -16,7 +16,7 @@ from pipeline_facts import Action, Fact, act, end, wait
 from pipeline_state import Blocked
 from process_config import fallback
 import text_templates
-from task_workspace import git
+from task_workspace import authorized
 
 RELEASE_START_MINUTES = 180
 
@@ -24,11 +24,8 @@ RELEASE_START_MINUTES = 180
 def cut_of(head: str, source: str) -> bool:
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
         return False
-    subprocess.run(["git", "-C", ci_common.ROOT, "fetch", "--quiet", "origin", source], capture_output=True, check=False,
-                   timeout=60)
-    found = subprocess.run(["git", "-C", ci_common.ROOT, "merge-base", "--is-ancestor", head, f"origin/{source}"],
-                           capture_output=True, check=False, timeout=30)
-    return found.returncode == 0
+    git_run("fetch", "--quiet", "origin", source, check=False, timeout=60)
+    return git_run("merge-base", "--is-ancestor", head, f"origin/{source}", check=False, timeout=30).returncode == 0
 
 
 def branches(context) -> tuple[str, str]:
@@ -113,8 +110,8 @@ def cut(context, stage: dict, step: dict):
 def cuttable(context) -> bool:
     from release import plan
     base = branches(context)[1]
-    git(context.root, "fetch", "--quiet", "--tags", "origin", base, optional=True)
-    return plan(git(context.root, "rev-parse", f"origin/{base}^{{commit}}"), major=False)["mode"] == "release"
+    git("fetch", "--quiet", "--tags", "origin", base, check=False, cwd=context.root, env=authorized())
+    return plan(git("rev-parse", f"origin/{base}^{{commit}}", cwd=context.root), major=False)["mode"] == "release"
 
 
 def observe_release(pipeline) -> dict:
@@ -256,7 +253,7 @@ def request_fix_review(context, step, args, head: str = "") -> None:
 
 
 def release_closed(context, stage: dict, step: dict):
-    if context.pull.state == "open" or git(context.root, "ls-remote", "--heads", "origin", "refs/heads/" + context.pull.head):
+    if context.pull.state == "open" or git("ls-remote", "--heads", "origin", "refs/heads/" + context.pull.head, cwd=context.root, env=authorized()):
         return act("close", head=fix(context).merge_sha)
     return None
 
@@ -284,7 +281,7 @@ def start_detour(context, step, args, head: str = "") -> None:
     into = target(context, spec["into"])
     if found is None or found.state != "open" or found.base != into:
         raise RuntimeError(msg("gate_release_fix_target", args.fix, into))
-    current = git(context.root, "rev-parse", "HEAD")
+    current = git("rev-parse", "HEAD", cwd=context.root)
     if current != found.head_sha:
         raise RuntimeError(msg("gate_release_fix_head", args.fix, current, found.head_sha))
     env = {**os.environ, **change_env(found)}

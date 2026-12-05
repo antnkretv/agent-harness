@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import GIT_LOW_SPEED, READY_STATUS, ROOT, UNCHECKED, bash, agent_run_command, forge, harness_file, methodology, title, linked, msg, place_trusted, placed_digest, tracker
+from ci_common import GIT_LOW_SPEED, READY_STATUS, ROOT, UNCHECKED, bash, agent_run_command, forge, harness_file, methodology, title, msg, place_trusted, say, tracker, GitError, git, git_run
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,8 +56,7 @@ class OwnerUnread(RoundError):
     pass
 
 
-def say(message: str) -> None:
-    print(msg("round_say", message), flush=True)
+TOOL = "review-round"
 
 
 def report(level: str, text: str) -> None:
@@ -164,7 +163,7 @@ def decided(entry: dict, marks: list, texts: dict[str, str], closed: list[str]) 
     text = "\n".join(kept) or texts["decided-empty"]
     if entry.get("threads") and closed:
         text += "\n\n" + texts["decided-resolved"] + "\n" + "\n".join(newest(closed, chars * depth, texts["decided-cut"]))
-    say(msg("round_decided_count", entry["id"], text.count("\n") + 1))
+    say(TOOL, msg("round_decided_count", entry["id"], text.count("\n") + 1))
     return text
 
 
@@ -187,7 +186,7 @@ def compose(number: int, label: str, failed: str) -> dict:
         raise RoundError(msg("round_no_change", forge.change_ref(number), forge.repo()))
     why = yielded(forge.run_url(), number, change.head_sha)
     if why:
-        say(why)
+        say(TOOL, why)
         return {"v": PLAN_VERSION, "change": number, "head": change.head_sha, "base": change.base,
                 "fetch": change.fetch_ref, "reviewer": "", "url": forge.run_url(), "yielded": why,
                 "passes": [{"id": entry["id"], "title": title("pass", entry["id"]), "job": entry["job"],
@@ -277,7 +276,7 @@ def compose(number: int, label: str, failed: str) -> dict:
         raise RoundError(msg("round_plan_too_big", size, PLAN_LIMIT))
     raised = [item["id"] for item in plan["passes"] if item["run"]]
     rest = [item["id"] for item in plan["passes"] if not item["run"]]
-    say(msg("round_planned", change.head_sha[:7], ", ".join(raised) or "-", ", ".join(rest) or "-"))
+    say(TOOL, msg("round_planned", change.head_sha[:7], ", ".join(raised) or "-", ", ".join(rest) or "-"))
     return plan
 
 
@@ -313,17 +312,9 @@ def mark(number: int, failed: str) -> bool:
         return False
 
 
-def git(cwd: str, *args: str, env: dict | None = None, check: bool = True) -> subprocess.CompletedProcess:
-    try:
-        return review_inputs.git(cwd, *args, env=env, check=check)
-    except RuntimeError as error:
-        raise RoundError(str(error)) from None
-
-
 def ready(tree: str, head: str) -> tuple[bool, str]:
-    present = git(tree, "cat-file", "-e", f"{head}^{{commit}}", check=False).returncode == 0
-    found = git(tree, "merge-base", head, BASE_REF, check=False) if present else None
-    return present, found.stdout.decode().strip() if found is not None and found.returncode == 0 else ""
+    present = git_run("cat-file", "-e", f"{head}^{{commit}}", cwd=tree, check=False).returncode == 0
+    return present, git("merge-base", head, BASE_REF, cwd=tree, check=False) if present else ""
 
 
 def checkout(tree: str, plan: dict) -> str:
@@ -333,32 +324,32 @@ def checkout(tree: str, plan: dict) -> str:
     def fetch() -> None:
         shutil.rmtree(tree, ignore_errors=True)
         os.makedirs(tree)
-        git(tree, "init", "--quiet")
-        git(tree, "remote", "add", "origin", forge.clone_url())
+        git("init", "--quiet", cwd=tree)
+        git("remote", "add", "origin", forge.clone_url(), cwd=tree)
         for key, value in GIT_LOW_SPEED:
-            git(tree, "config", key, value)
-        git(tree, "fetch", "--quiet", "--no-tags", f"--depth={FETCH_DEPTH}", "origin", *refs, env=env)
+            git("config", key, value, cwd=tree)
+        git("fetch", "--quiet", "--no-tags", f"--depth={FETCH_DEPTH}", "origin", *refs, cwd=tree, env=env)
 
     try:
         retried(f"git fetch {plan['fetch']}", fetch, pause=15)
-    except RoundError:
+    except (RoundError, GitError):
         raise RoundError(msg("round_tree_failed", TRIES, plan["fetch"])) from None
 
     head = plan["head"]
     present, base = ready(tree, head)
-    if not (present and base) and git(tree, "rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
-        git(tree, "fetch", "--quiet", "--no-tags", "--unshallow", "origin", *refs, env=env)
+    if not (present and base) and git("rev-parse", "--is-shallow-repository", cwd=tree) == "true":
+        git("fetch", "--quiet", "--no-tags", "--unshallow", "origin", *refs, cwd=tree, env=env)
         present, base = ready(tree, head)
     if not present:
-        tip = git(tree, "rev-parse", HEAD_REF, check=False).stdout.decode().strip()
+        tip = git("rev-parse", HEAD_REF, cwd=tree, check=False)
         raise RoundError(msg("round_head_mismatch", forge.change_ref(plan["change"]), head[:7], tip[:7] or "-"))
-    if git(tree, "rev-parse", BASE_REF).stdout.decode().strip() != plan.get("base_sha"):
+    if git("rev-parse", BASE_REF, cwd=tree) != plan.get("base_sha"):
         raise RoundError(msg('runtime_fetched_base_no_longer_matches_the_planned_snapshot'))
     if not base:
         raise RoundError(msg("round_no_merge_base", head[:7], plan["base"]))
-    git(tree, "checkout", "--quiet", "--force", "--detach", head)
+    git("checkout", "--quiet", "--force", "--detach", head, cwd=tree)
     place_trusted(tree)
-    say(msg("round_tree", tree, head[:7], base[:7]))
+    say(TOOL, msg("round_tree", tree, head[:7], base[:7]))
     return base
 
 
@@ -368,7 +359,7 @@ def retried(what: str, call, pause: int = 5):
             return call()
         except (forge.ForgeUnavailable, tracker.TrackerUnavailable):
             raise
-        except (forge.ForgeError, tracker.TrackerError, RoundError) as error:
+        except (forge.ForgeError, tracker.TrackerError, RoundError, GitError) as error:
             report("warning", msg("round_input_retry", what, number, TRIES, error, number * pause))
             time.sleep(number * pause)
     return call()
@@ -394,7 +385,7 @@ def collect(tree: str, data: str, base: str, plan: dict, found: dict, entry: dic
         written += [name for name in [review_inputs.write_fixes(tree, data, entry.get("since", ""), plan["head"], base)] if name]
     except RuntimeError as error:
         raise RoundError(str(error)) from None
-    say(msg("round_maps_built", ", ".join(written)))
+    say(TOOL, msg("round_maps_built", ", ".join(written)))
     if found.get("context"):
         with open(os.path.join(data, "context.md"), "w", encoding="utf-8") as handle:
             handle.write(context_text(number, int(found.get("context_chars") or 0), os.path.join(data, "task-context.md")))
@@ -409,7 +400,7 @@ def converse(name: str, found: dict, tree: str, data: str, work: str, log: str) 
                                 allowed=",".join(found["tools"]["allow"]),
                                 disallowed=",".join(found["tools"]["deny"]),
                                 minutes=SESSION_MINUTES, inputs=data)
-    say(msg("round_session_start", name, found["kind"], found["model"], found.get("effort") or "-"))
+    say(TOOL, msg("round_session_start", name, found["kind"], found["model"], found.get("effort") or "-"))
     return subprocess.run(command, check=False).returncode
 
 
@@ -451,7 +442,7 @@ def run_pass(args: argparse.Namespace) -> int:
         report("error", str(error))
         return 1
     if not entry.get("run"):
-        say(msg("round_pass_not_raised", name, entry.get("why", "")))
+        say(TOOL, msg("round_pass_not_raised", name, entry.get("why", "")))
         return 0
     number = plan["change"]
     target = round_target(plan)
@@ -464,7 +455,7 @@ def run_pass(args: argparse.Namespace) -> int:
         report("error", str(error))
         return 1
     if owner and args.defer_publish:
-        say(msg("round_superseded_idle", entry.get("result", ""), owner))
+        say(TOOL, msg("round_superseded_idle", entry.get("result", ""), owner))
         return 0
     if owner:
         report("error", msg("round_superseded", name, owner))
@@ -484,21 +475,21 @@ def run_pass(args: argparse.Namespace) -> int:
     try:
         try:
             base = checkout(tree, plan)
-        except (RoundError, OSError, forge.ForgeError):
+        except (RoundError, GitError, OSError, forge.ForgeError):
             stage = "checkout"
             raise
         found = pipeline.session(name, forge.change_link(number), data, entry.get("decided", ""))
         collect(tree, data, base, plan, found, entry)
         kind = found["kind"]
-        before = tree_snapshot(tree)
+        before = review_inputs.snapshot(tree)
         if converse(name, found, tree, data, work, log) != 0:
             stage, failed = "action", True
-        elif before != tree_snapshot(tree) or not verdict.current(target):
+        elif before != review_inputs.snapshot(tree) or not verdict.current(target):
             stage, failed = "snapshot", True
             raise RoundError(msg('runtime_review_source_base_or_policy_changed_during_analysis'))
         else:
             write_receipt(log, target, name)
-    except (RoundError, OSError, ValueError, forge.ForgeError, tracker.TrackerError) as error:
+    except (RoundError, GitError, OSError, ValueError, forge.ForgeError, tracker.TrackerError) as error:
         report("error", str(error))
         failed = True
     finally:
@@ -567,24 +558,6 @@ def failure_stages(plan_path: str, plan: dict) -> dict[str, str]:
         except OSError:
             continue
     return found
-
-
-def tree_snapshot(tree: str) -> str:
-    digest = hashlib.sha256()
-    digest.update(git(tree, "rev-parse", "HEAD").stdout)
-    digest.update(git(tree, "diff", "--binary", "HEAD").stdout)
-    for raw in git(tree, "ls-files", "--others", "--exclude-standard", "-z").stdout.split(b"\0"):
-        if not raw:
-            continue
-        path = os.path.join(tree, os.fsdecode(raw))
-        digest.update(raw + b"\0")
-        if linked(path):
-            digest.update(os.readlink(path).encode())
-        elif os.path.isfile(path):
-            with open(path, "rb") as handle:
-                digest.update(handle.read())
-    digest.update(placed_digest(tree))
-    return digest.hexdigest()
 
 
 def write_receipt(log: str, target: verdict.Target, name: str) -> None:
@@ -749,12 +722,12 @@ def verify(args: argparse.Namespace, lines: list[str]) -> str:
                 report("error", msg("round_pass_unpublished", entry.get("id", ""), entry.get("result", "")))
                 lines.append(msg("round_report_pass", title, msg("round_why_unpublished")))
             else:
-                say(msg("round_result_state", entry.get("result", ""), head[:7], state))
+                say(TOOL, msg("round_result_state", entry.get("result", ""), head[:7], state))
             continue
         why = msg("round_why_foreign", result.url, entry.get("job", "")) if foreign else why_missing(entry, results, outputs)
         report("error", msg("round_pass_missing", entry.get("id", ""), entry.get("result", ""), why, entry.get("job", "")))
         lines.append(msg("round_report_pass", title, why))
-    say(msg("round_results_title", head[:7]))
+    say(TOOL, msg("round_results_title", head[:7]))
     for context, result in sorted(found.items()):
         print(f"{context}\t{result.state}")
     return head
@@ -803,7 +776,7 @@ def guard(args: argparse.Namespace) -> int:
         check = superseded if plan else yielded
         why = plan.get("yielded") or (check(plan.get("url") or forge.run_url(), args.change, head) if head else "")
         if why:
-            say(why)
+            say(TOOL, why)
             return 0
         if args.publish_deferred and plan:
             publish_deferred(plan, args.plan)

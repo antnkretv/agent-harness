@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Iterable, Mapping, Sequence
+from typing import NoReturn
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -32,9 +33,10 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 
 import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
-from platform_messages import title, title_key  # noqa: E402,F401
+from platform_messages import say, title, title_key  # noqa: E402,F401
 from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
+from git_command import GitError, git, git_run  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from forge import READY_STATUS  # noqa: E402,F401
@@ -42,6 +44,10 @@ from manifest import doc_path, get, get_list, get_record, get_records, harness_f
 
 ROOT = root()
 UNCHECKED = 3
+
+
+def file_hash(path: str | Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
@@ -220,7 +226,7 @@ def place_trusted(tree: str) -> None:
     cleared(target)
     shutil.copytree(os.path.realpath(kit), target)
     links = record.get("links", {}) if isinstance(record.get("links"), dict) else {}
-    tracked = set(git("-C", tree, "ls-files", "-z", "--", *links).split("\0")) if links else set()
+    tracked = set(git("ls-files", "-z", "--", *links, cwd=tree).split("\0")) if links else set()
     for link, place in links.items():
         path = os.path.join(tree, link)
         if link in tracked or any(name.startswith(link + "/") for name in tracked) or not within(tree, path):
@@ -228,7 +234,7 @@ def place_trusted(tree: str) -> None:
         cleared(path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         ensure_link(Path(path), Path(tree, place))
-    kept = git("-C", tree, "rev-parse", "--path-format=absolute", "--git-path", INSTALLED)
+    kept = git("rev-parse", "--path-format=absolute", "--git-path", INSTALLED, cwd=tree)
     os.makedirs(os.path.dirname(kept), exist_ok=True)
     with open(kept, "w", encoding="utf-8") as handle:
         json.dump(record, handle, ensure_ascii=False, indent=2)
@@ -247,7 +253,7 @@ def cleared(path: str) -> None:
 
 @functools.lru_cache(maxsize=None)
 def base_tree(base: str) -> str | None:
-    if not git("cat-file", "-t", f"{base}:{LOADER}"):
+    if not git("cat-file", "-t", f"{base}:{LOADER}", check=False):
         return None
     prefix = "harness-base-" + hashlib.sha256(ROOT.encode("utf-8")).hexdigest()[:12] + "-"
     for stale in glob.glob(os.path.join(tempfile.gettempdir(), prefix + "*")):
@@ -257,12 +263,12 @@ def base_tree(base: str) -> str | None:
             continue
         if old:
             shutil.rmtree(stale, ignore_errors=True)
-    git("worktree", "prune")
+    git("worktree", "prune", check=False)
     folder = tempfile.mkdtemp(prefix=prefix)
     tree = os.path.join(folder, "base")
-    run_strict("git", "worktree", "add", "--quiet", "--detach", tree, base, unread=msg("gate_tree_unread"))
-    atexit.register(lambda: (git("worktree", "remove", "--force", tree), shutil.rmtree(folder, ignore_errors=True),
-                             git("worktree", "prune")))
+    gate_git("worktree", "add", "--quiet", "--detach", tree, base, unread=msg("gate_tree_unread"))
+    atexit.register(lambda: (git("worktree", "remove", "--force", tree, check=False),
+                             shutil.rmtree(folder, ignore_errors=True), git("worktree", "prune", check=False)))
     done = install_kit(tree)
     if done is not None and done.returncode:
         print((done.stderr or done.stdout).strip(), file=sys.stderr)
@@ -282,14 +288,14 @@ def base_paths(base: str) -> list[str]:
     tree = live_base_tree(base)
     if tree is None:
         return git("ls-tree", "-r", "--name-only", base).splitlines()
-    listed = (git("-C", tree, "ls-files", "-z") + "\0"
-              + git("-C", tree, "ls-files", "-z", "--others", "--ignored", "--exclude-standard"))
+    listed = (git("ls-files", "-z", cwd=tree) + "\0"
+              + git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", cwd=tree))
     return sorted({path for path in listed.split("\0")
                    if path and os.path.isfile(os.path.join(tree, path)) and not linked(os.path.join(tree, path))})
 
 
 def base_read(base: str, path: str) -> bytes | None:
-    found = subprocess.run(["git", "-C", ROOT, "show", f"{base}:{path}"], capture_output=True, check=False)
+    found = git_run("show", f"{base}:{path}", check=False, binary=True)
     if found.returncode == 0:
         return found.stdout
     tree = live_base_tree(base)
@@ -386,27 +392,13 @@ SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/s
 SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
 
 
-def git(*args: str) -> str:
-    return subprocess.run(
-        ["git", "-c", "core.quotepath=false", *args],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    ).stdout.strip()
-
-
-def run_strict(*args: str, unread: str, env: Mapping[str, str] | None = None) -> str:
-    if args[:1] == ("git",):
-        args = ("git", "-c", "core.quotepath=false", *args[1:])
-    done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", env=env)
-    if done.returncode != 0:
-        why = done.stderr.strip().splitlines()
-        print(f"x {' '.join(args)}: {why[0] if why else msg('gate_exit_code', done.returncode)}", file=sys.stderr)
+def gate_git(*args: str, unread: str, env: Mapping[str, str] | None = None) -> str:
+    try:
+        return git_run(*args, env=env).stdout
+    except GitError as error:
+        print(error, file=sys.stderr)
         print(unread, file=sys.stderr)
         sys.exit(UNCHECKED)
-    return done.stdout
 
 
 def provisioning(tool: str) -> str:
@@ -440,7 +432,7 @@ def app_prefix(path: str) -> str:
 
 
 def listed() -> list[str]:
-    found = run_strict("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+    found = gate_git("ls-files", "-z", "--cached", "--others", "--exclude-standard",
                        unread=msg("gate_tree_unread")).split("\0")
     placed = (path for path in shell_files() if os.path.isfile(os.path.join(ROOT, path)))
     return sorted({path for path in (*found, *installed_files(), *placed) if path})
@@ -463,24 +455,24 @@ def shell_scripts() -> list[str]:
 def base_ref(explicit: str | None) -> str | None:
     if explicit:
         return explicit
-    upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}", check=False)
     if upstream:
         return upstream
     base = "origin/" + required("git.baseBranch")
-    return base if git("rev-parse", "--verify", "--quiet", base) else None
+    return base if git("rev-parse", "--verify", "--quiet", base, check=False) else None
 
 
 def worktree_diff(base: str, *options: str) -> tuple[str, str]:
     unread = msg("all_no_diff", base)
-    fork = run_strict("git", "merge-base", base, "HEAD", unread=unread).strip()
-    index = run_strict("git", "rev-parse", "--path-format=absolute", "--git-path", "index", unread=unread).strip()
+    fork = gate_git("merge-base", base, "HEAD", unread=unread).strip()
+    index = gate_git("rev-parse", "--path-format=absolute", "--git-path", "index", unread=unread).strip()
     with tempfile.TemporaryDirectory() as folder:
         staged = os.path.join(folder, "index")
         if os.path.isfile(index):
             shutil.copyfile(index, staged)
         env = {**os.environ, "GIT_INDEX_FILE": staged}
-        run_strict("git", "add", "--intent-to-add", "--", ".", unread=unread, env=env)
-        return fork, run_strict("git", "diff", *options, fork, unread=unread, env=env)
+        gate_git("add", "--intent-to-add", "--", ".", unread=unread, env=env)
+        return fork, gate_git("diff", *options, fork, unread=unread, env=env)
 
 
 def changed_since(base: str) -> list[str]:
@@ -500,8 +492,7 @@ def with_kit(paths: list[str], base: str) -> list[str]:
 
 
 def record_files(tree: str) -> dict:
-    record = subprocess.run(["git", "-C", tree, "rev-parse", "--path-format=absolute", "--git-path", INSTALLED],
-                            capture_output=True, text=True, check=False).stdout.strip()
+    record = git("rev-parse", "--path-format=absolute", "--git-path", INSTALLED, cwd=tree, check=False)
     try:
         with open(record, encoding="utf-8") as handle:
             found = json.load(handle).get("files", {})
@@ -563,10 +554,7 @@ def workflow_files() -> list[str]:
 
 MESSAGES = os.path.join(SCRIPTS, "messages.env")
 TEMPLATES = {**platform_messages.TEMPLATES, **load(MESSAGES), **platform_messages.PROJECT_TEMPLATES}
-
-
-def msg(key: str, *args: object) -> str:
-    return format_message(TEMPLATES, key, *args)
+msg = functools.partial(format_message, TEMPLATES)
 
 
 GLOSSARY = ".agents/rules/product-terms.md"
@@ -604,6 +592,15 @@ def json_strings(node, prefix=""):
 
 def annotation(level: str, key: str, *args: object) -> str:
     return importlib.import_module("forge").annotation(level, msg(key, *args))
+
+
+def warn(key: str, *args: object) -> None:
+    print(annotation("warning", key, *args))
+
+
+def fail(key: str, *args: object) -> NoReturn:
+    print(annotation("error", key, *args))
+    sys.exit(1)
 
 
 AGENT_RUN = os.path.join(SCRIPTS, "agent", "agent-run.py")

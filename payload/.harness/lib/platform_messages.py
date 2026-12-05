@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import os
 import re
 import sys
@@ -12,10 +13,11 @@ REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "messa
 PROJECT_REGISTRY = harness_file("project/messages.env")
 PROJECT_TEMPLATES = load(PROJECT_REGISTRY)
 TEMPLATES = {**load(REGISTRY), **PROJECT_TEMPLATES}
+msg = functools.partial(format_message, TEMPLATES)
 
 
-def msg(key: str, *args: object) -> str:
-    return format_message(TEMPLATES, key, *args)
+def say(tool: str, text: str, stream=None) -> None:
+    print(msg("tool_say", tool, text), file=stream or sys.stdout, flush=True)
 
 
 def title_key(kind: str, ident: str) -> str:

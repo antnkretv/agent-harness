@@ -9,21 +9,15 @@ import tempfile
 from pathlib import Path
 
 from .context import KIT, msg
+from .source import git
 
 SOURCES = KIT / "tools" / "vendor.json"
 SKILLS = ".agents/skills"
 
 
-def git(cwd: Path, *args: str) -> str:
-    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
-    if done.returncode:
-        raise SystemExit(msg("kit_git_failed", " ".join(args), done.stderr.strip()))
-    return done.stdout
-
-
 def fetch(source: dict, folder: Path) -> None:
     """Источник с render - CLI первоисточника: поставку пишет его команда в пустом репозитории, а не checkout."""
-    git(folder, "init", "-q")
+    git("init", "-q", cwd=folder)
     for link, target in source.get("links", {}).items():
         (folder / link).parent.mkdir(parents=True, exist_ok=True)
         (folder / link).resolve().parent.joinpath(target).mkdir(parents=True, exist_ok=True)
@@ -34,8 +28,8 @@ def fetch(source: dict, folder: Path) -> None:
         if done.returncode:
             raise SystemExit(msg("kit_vendor_render_failed", " ".join(command), done.stderr.strip()[-2000:]))
         return
-    git(folder, "fetch", "-q", "--depth", "1", source["repository"], source["commit"])
-    git(folder, "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD")
+    git("fetch", "-q", "--depth", "1", source["repository"], source["commit"], cwd=folder)
+    git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD", cwd=folder)
 
 
 def owned(path: str, keep: list[str]) -> bool:
@@ -70,7 +64,7 @@ def vendor(args: argparse.Namespace) -> int:
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
     for source in sources["sources"]:
         if args.update:
-            source["commit"] = git(KIT, "ls-remote", source["repository"], "HEAD").split()[0]
+            source["commit"] = git("ls-remote", source["repository"], "HEAD").split()[0]
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
             fetch(source, folder)

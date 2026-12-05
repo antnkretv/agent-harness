@@ -1,12 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import re
-import subprocess
 from dataclasses import dataclass, field
 
-from ci_common import kit_owned, msg, record_files
+from ci_common import git, git_run, kit_owned, linked, msg, placed_digest, record_files
 from generated_sources import authored, installed
 from manifest import methodology, policy
 
@@ -18,6 +18,7 @@ def body_chars() -> int:
 def prose_suffixes() -> tuple[str, ...]:
     return tuple(methodology("review.prose.suffixes"))
 
+BASE_CONFIG = ".review-base"
 DIFF = "pr.diff"
 REMOVED = "removed.md"
 IMPACT = "impact.md"
@@ -79,17 +80,9 @@ def limits() -> tuple[int, int, int]:
     return found["entries"], found["places"], found["frequent"]
 
 
-def git(cwd: str, *args: str, env: dict | None = None, check: bool = True) -> subprocess.CompletedProcess:
-    done = subprocess.run(["git", "-c", "core.quotepath=false", "-C", cwd, *args], capture_output=True, env=env, check=False)
-    if check and done.returncode:
-        why = done.stderr.decode("utf-8", "replace").strip().splitlines()
-        raise RuntimeError(msg("round_git_failed", " ".join(args[:2]), why[-1] if why else done.returncode))
-    return done
-
-
 def diff(tree: str, base: str, head: str) -> str:
-    return git(tree, "diff", "-M", "--no-ext-diff", "--no-textconv", "--no-color", base, head).stdout.decode(
-        "utf-8", "replace")
+    return git_run("diff", "-M", "--no-ext-diff", "--no-textconv", "--no-color", base, head, cwd=tree,
+                   binary=True).stdout.decode("utf-8", "replace")
 
 
 def token(text: str, prose: bool = False) -> str:
@@ -165,7 +158,7 @@ def search(tree: str, tokens: list[str], changed: set[str]) -> dict[str, Hits]:
     if not tokens:
         return found
     pattern = re.compile(r"(?<!\w)(" + "|".join(map(re.escape, sorted(tokens, key=len, reverse=True))) + r")(?!\w)")
-    staged = (entry.partition("\t") for entry in git(tree, "ls-files", "--stage", "-z").stdout.decode("utf-8").split("\0") if entry)
+    staged = (entry.partition("\t") for entry in git("ls-files", "--stage", "-z", cwd=tree).split("\0") if entry)
     paths = [path for metadata, _, path in staged if metadata.split(" ", 1)[0] in {"100644", "100755"}]
     for path in [*paths, *sorted(record_files(tree))]:
         full = os.path.join(tree, path)
@@ -286,14 +279,14 @@ def write_maps(tree: str, data: str, text: str) -> list[str]:
 
 
 def start_tree(tree: str, since: str, base: str) -> str:
-    merged = git(tree, "merge-tree", "--write-tree", since, base, check=False) if base else None
-    return merged.stdout.decode("utf-8").split()[0] if merged and merged.returncode == 0 else since
+    merged = git("merge-tree", "--write-tree", since, base, cwd=tree, check=False) if base else ""
+    return merged.split()[0] if merged else since
 
 
 def write_fixes(tree: str, data: str, since: str, head: str, base: str) -> str:
     if not since or since == head:
         return ""
-    present = git(tree, "cat-file", "-e", f"{since}^{{commit}}", check=False).returncode == 0
+    present = git_run("cat-file", "-e", f"{since}^{{commit}}", cwd=tree, check=False).returncode == 0
     body = diff(tree, start_tree(tree, since, base), head) if present else msg("maps_fixes_missing", since[:12]) + "\n"
     with open(os.path.join(data, FIXES), "w", encoding="utf-8") as handle:
         handle.write(msg("maps_fixes_title", since[:12], head[:12]) + "\n" + body)
@@ -315,3 +308,21 @@ def expected(data: str) -> list[str]:
 def unread(read: list[str], wanted: list[str]) -> list[str]:
     seen = set(read) | {installed(path) for path in read}
     return [path for path in wanted if path not in seen and installed(path) not in seen]
+
+
+def snapshot(tree: str) -> str:
+    digest = hashlib.sha256()
+    digest.update(git_run("rev-parse", "HEAD", cwd=tree, binary=True).stdout)
+    digest.update(git_run("diff", "--binary", "HEAD", cwd=tree, binary=True).stdout)
+    for raw in git_run("ls-files", "--others", "--exclude-standard", "-z", cwd=tree, binary=True).stdout.split(b"\0"):
+        if not raw or raw.startswith(os.fsencode(BASE_CONFIG + "/")):
+            continue
+        path = os.path.join(tree, os.fsdecode(raw))
+        digest.update(raw + b"\0")
+        if linked(path):
+            digest.update(os.readlink(path).encode())
+        elif os.path.isfile(path):
+            with open(path, "rb") as handle:
+                digest.update(handle.read())
+    digest.update(placed_digest(tree))
+    return digest.hexdigest()

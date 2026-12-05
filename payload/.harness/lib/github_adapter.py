@@ -15,7 +15,8 @@ from collections.abc import Sequence
 import forge
 import rest
 import tracker
-from manifest import root, workflow
+from git_command import git_run
+from manifest import workflow
 from platform_messages import msg
 
 MAX_DESCRIPTION = 140
@@ -502,8 +503,7 @@ class GitHubForge(forge.Forge):
                 stamp = os.environ.get("GITHUB_WORKFLOW_SHA", "")
                 default = self.default_branch()
                 review = workflow("review")
-                checkout = subprocess.run(["git", "-C", root(),
-                                           "rev-parse", "HEAD"], capture_output=True, text=True, check=False, timeout=10)
+                checkout = git_run("rev-parse", "HEAD", check=False, timeout=10)
                 if not (event.get("action") in ("labeled", "edited")
                         and bool(head and base)
                         and pull.get("number") == number and (pull.get("head") or {}).get("sha") == head

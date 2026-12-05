@@ -12,7 +12,7 @@ import shlex
 import subprocess
 import sys
 from urllib.parse import unquote, urlsplit
-from ci_common import annotation, executable, forge, moment, msg
+from ci_common import annotation, executable, forge, moment, msg, warn
 from session_cost import number, seconds, usage
 from manifest import catalog_module
 
@@ -130,10 +130,6 @@ PATH_KEYS = ("file_path", "path", "filePath", "notebook_path")
 
 RECORD_MARK = "agent-session-record"
 RECORD_VERSION = 1
-
-
-def warn(key: str, *args: object) -> None:
-    print(annotation("warning", key, *args))
 
 
 def line(value: object) -> str:

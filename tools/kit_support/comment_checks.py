@@ -78,7 +78,7 @@ def comment_problems(kit: dict) -> list[str]:
         found = comments(path, text)
         if found:
             problems.append(msg("kit_commented", path, min(found)))
-    for path in git("ls-files", "-z", "--", "*.py", ":!payload").decode("utf-8").split("\0")[:-1]:
+    for path in git("ls-files", "-z", "--", "*.py", ":!payload").split("\0")[:-1]:
         text = (KIT / path).read_text(encoding="utf-8")
         problems += [msg("kit_help_literal", v.path, v.line, v.rule, v.snippet)
                      for v in help_gate().help_literals(path, text, ast.parse(text))]

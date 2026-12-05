@@ -5,7 +5,6 @@ import functools
 import os
 import posixpath
 import re
-import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import unquote
@@ -15,6 +14,8 @@ import script_paths  # noqa: E402,F401
 import agent_links  # noqa: E402
 from ci_common import (  # noqa: E402
     KIT_LINK,
+    git,
+    git_run,
     CODE_SPAN,
     DOCS_DIR,
     LIVE_DOC_PREFIXES,
@@ -160,8 +161,7 @@ def ignored(paths: set[str]) -> set[str]:
     inside = [path for path in inside if path not in kit]
     if not inside:
         return kit
-    done = subprocess.run(["git", "check-ignore", "--stdin", "-z"], cwd=ROOT, input="\0".join(inside) + "\0",
-                          capture_output=True, text=True, encoding="utf-8")
+    done = git_run("check-ignore", "--stdin", "-z", input="\0".join(inside) + "\0", check=False)
     return kit | (set(filter(None, done.stdout.split("\0"))) if done.returncode in (0, 1) else set())
 
 
@@ -596,9 +596,8 @@ def rule_paths() -> list[str]:
 
 @functools.cache
 def repository_files() -> tuple[str, ...]:
-    done = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
-                          capture_output=True, text=True, encoding="utf-8")
-    return tuple(sorted({path for path in done.stdout.split("\0") if path} | set(tracked())))
+    found = git("ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    return tuple(sorted({path for path in found.split("\0") if path} | set(tracked())))
 
 
 def code_paths(path: str) -> list[str]:

@@ -23,14 +23,14 @@ try:
     TEMPLATES = dict(LINE.findall((HERE / "messages.env").read_text(encoding="utf-8")))
 except OSError:
     TEMPLATES = {}
-
-
-def msg(key: str, *args: object) -> str:
-    return format_message(TEMPLATES, key, *args)
+msg = functools.partial(format_message, TEMPLATES)
 
 
 def say(key: str, *args: object) -> None:
     print(msg(key, *args), flush=True)
+
+
+NO_HOOKS = ("-c", "core.hooksPath=/dev/null")
 
 
 class Refusal(Exception):
@@ -84,10 +84,10 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def git(root: Path, *args: str, check: bool = True, input: str | None = None) -> str:
+def git(root: Path, *args: str, check: bool = True, input: str | None = None, hooks: bool = True) -> str:
     try:
-        done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=root, input=input, capture_output=True,
-                              text=True, encoding="utf-8")
+        done = subprocess.run(["git", "-c", "core.quotepath=false", *(() if hooks else NO_HOOKS), *args], cwd=root,
+                              input=input, capture_output=True, text=True, encoding="utf-8")
     except OSError as error:
         raise Refusal(msg("git_missing", error)) from None
     if check and done.returncode != 0:

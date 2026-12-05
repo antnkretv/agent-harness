@@ -6,7 +6,7 @@ from pathlib import Path
 import review_policy
 import session_cost
 import text_templates
-from ci_common import forge, moment, msg
+from ci_common import forge, git, moment, msg
 from text_data import mark, marked, marks, opening, unmarked
 
 TOKENS = ("in", "cache_read", "cache_write", "out")
@@ -174,9 +174,7 @@ def kept(body: str) -> tuple[str, dict] | None:
 
 
 def work_tree() -> Path:
-    import pipeline_next
-
-    return Path(pipeline_next.git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    return Path(git("rev-parse", "--show-toplevel", cwd=Path.cwd()))
 
 
 def state(session: str, work: Path | None = None) -> dict:
