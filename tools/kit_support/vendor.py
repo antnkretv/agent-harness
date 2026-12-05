@@ -24,7 +24,7 @@ def fetch(source: dict, folder: Path) -> None:
         (folder / link).symlink_to(target)
     if "render" in source:
         command = ["uvx", "--from", f"git+{source['repository']}@{source['commit']}", *source["render"]]
-        done = subprocess.run(command, cwd=folder, capture_output=True, text=True)
+        done = subprocess.run(command, cwd=folder, capture_output=True, text=True, check=False)
         if done.returncode:
             raise SystemExit(msg("kit_vendor_render_failed", " ".join(command), done.stderr.strip()[-2000:]))
         return
@@ -72,7 +72,7 @@ def vendor(args: argparse.Namespace) -> int:
             places += [(tree, tree) for tree in source.get("trees", [])]
             for target, path in places:
                 ship(source, target, folder / path)
-                print(msg("kit_vendor_shipped", target, source["repository"], source["commit"][:12]))
+        print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
     if args.update:
         SOURCES.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0

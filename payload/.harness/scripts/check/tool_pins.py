@@ -324,5 +324,4 @@ def main() -> int:
         for failure in failures:
             print(f"  {failure}")
         return 1
-    print(msg("pins_consistent"))
     return 0

@@ -242,15 +242,15 @@ def impact_map(subjects: dict[str, str], hits: dict[str, Hits], entries: int, sh
     return "\n".join(lines) + "\n"
 
 
-def write_inputs(tree: str, data: str, base: str, head: str, header: str = "") -> list[str]:
+def write_inputs(tree: str, data: str, base: str, head: str, header: str = "") -> None:
     os.makedirs(data, exist_ok=True)
     text = diff(tree, base, head)
     with open(os.path.join(data, DIFF), "w", encoding="utf-8") as handle:
         handle.write(header + "\n" + text if header else text)
-    return write_maps(tree, data, text)
+    write_maps(tree, data, text)
 
 
-def write_maps(tree: str, data: str, text: str) -> list[str]:
+def write_maps(tree: str, data: str, text: str) -> None:
     entries, shown, frequent = limits()
     change = parse(text)
     changed = {path for row in change.rows for path in row[1:]}
@@ -275,7 +275,6 @@ def write_maps(tree: str, data: str, text: str) -> list[str]:
     for name, body in texts.items():
         with open(os.path.join(data, name), "w", encoding="utf-8") as handle:
             handle.write(body)
-    return list(texts)
 
 
 def start_tree(tree: str, since: str, base: str) -> str:
@@ -283,14 +282,13 @@ def start_tree(tree: str, since: str, base: str) -> str:
     return merged.split()[0] if merged else since
 
 
-def write_fixes(tree: str, data: str, since: str, head: str, base: str) -> str:
+def write_fixes(tree: str, data: str, since: str, head: str, base: str) -> None:
     if not since or since == head:
-        return ""
+        return
     present = git_run("cat-file", "-e", f"{since}^{{commit}}", cwd=tree, check=False).returncode == 0
     body = diff(tree, start_tree(tree, since, base), head) if present else msg("maps_fixes_missing", since[:12]) + "\n"
     with open(os.path.join(data, FIXES), "w", encoding="utf-8") as handle:
         handle.write(msg("maps_fixes_title", since[:12], head[:12]) + "\n" + body)
-    return FIXES
 
 
 def expected(data: str) -> list[str]:

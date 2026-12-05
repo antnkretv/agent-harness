@@ -50,7 +50,6 @@ def main() -> int:
         return 1
     if unchecked:
         return UNCHECKED
-    print(msg("commits_clean", len(commits), base))
     return 0
 
 

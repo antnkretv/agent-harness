@@ -67,11 +67,8 @@ status=0
 
 if [ -n "$solutions" ]; then
   while IFS= read -r solution; do
-    say @repo_deps_root_command "dotnet restore $solution"
-    dotnet restore "$solution" || { warn @check_failed "dotnet restore"; status=1; }
+    dotnet restore "$solution" || { warn @check_failed "dotnet restore $solution"; status=1; }
   done <<< "$solutions"
-else
-  say @repo_deps_no_solution
 fi
 
 # shellcheck disable=SC2086
@@ -80,17 +77,15 @@ for app in $apps; do
 done
 
 npm_gate="$REPO/.harness/kit/utils/provisioning/scripts/ensure-npm.sh"
-if [ ! -f package.json ]; then
-  say @repo_deps_no_npm
-elif [ -f "$npm_gate" ] && ! bash "$npm_gate" --check; then
-  warn @repo_deps_npm_mismatch
-  status=1
-elif [ "$CLEAN" = "1" ] && [ -f "package-lock.json" ]; then
-  say @repo_deps_root_command "npm ci"
-  npm ci --no-audit --no-fund || { warn @check_failed "npm ci"; status=1; }
-else
-  say @repo_deps_root_command "npm install"
-  npm install --no-audit --no-fund || { warn @check_failed "npm install"; status=1; }
+if [ -f package.json ]; then
+  if [ -f "$npm_gate" ] && ! bash "$npm_gate" --check; then
+    warn @repo_deps_npm_mismatch
+    status=1
+  elif [ "$CLEAN" = "1" ] && [ -f "package-lock.json" ]; then
+    npm ci --no-audit --no-fund || { warn @check_failed "npm ci"; status=1; }
+  else
+    npm install --no-audit --no-fund || { warn @check_failed "npm install"; status=1; }
+  fi
 fi
 
 run_steps || true

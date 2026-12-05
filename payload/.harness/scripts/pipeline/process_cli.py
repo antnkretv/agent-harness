@@ -94,7 +94,4 @@ def main() -> int:
 
     if problems:
         return diverged(problems)
-
-    steps = sum(len(p.get("steps", [])) for p in process_entries())
-    print(msg("pipeline_clean", steps, len(passes())))
     return 0

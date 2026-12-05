@@ -8,10 +8,10 @@ from text_primitives import CYRILLIC, KEY, Violation, is_shell, line_of, words
 MSG_LINE = re.compile(rf"^(?:ARG[ \t]+)?MSG_({KEY})='([^']*)'(?:[ \t]+{MACHINE_MARK})?", re.MULTILINE)
 
 LIB_HELPERS = {"say", "die", "error", "log", "info", "debug", "warn", "changed", "unchanged", "reject_arg",
-               "section", "row", "annotate", "usage_die", "check_fail", "check_verdict"}
+               "section", "row", "annotate", "usage_die"}
 
 KEY_FIRST = {"say", "die", "error", "log", "info", "debug", "warn", "changed", "unchanged", "section",
-             "usage_die", "check_fail", "check_verdict"}
+             "usage_die"}
 
 FUNCTION_DEF = re.compile(r"^[ \t]*(?:function[ \t]+)?([A-Za-z_][\w-]*)[ \t]*\(\)", re.MULTILINE)
 

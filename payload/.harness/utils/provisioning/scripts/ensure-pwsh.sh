@@ -26,7 +26,7 @@ link_powershell() {
   have powershell || ln -sfn "$1" "$BIN_DIR/powershell"
 }
 
-if [ "$FORCE" -eq 0 ] && exe="$(HARNESS_SAY_FD=2 pinned_binary_present pwsh PowerShell "$BIN")"; then
+if [ "$FORCE" -eq 0 ] && exe="$(pinned_binary_present pwsh "$BIN")"; then
   mkdir -p "$BIN_DIR"
   link_powershell "$exe"
   printf '%s\n' "$exe"

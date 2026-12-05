@@ -22,7 +22,7 @@ msg() {
   printf -- "${!ref}" "$@"
 }
 
-say() { [ "${QUIET:-0}" = 1 ] || printf '%s%s\n' "${HARNESS_SAY_PREFIX:-}" "$(msg "$@")" >&"${HARNESS_SAY_FD:-1}"; }
+say() { [ "${QUIET:-0}" = 1 ] || printf '%s%s\n' "${HARNESS_SAY_PREFIX:-}" "$(msg "$@")"; }
 warn() { printf '%s%s\n' "${HARNESS_SAY_PREFIX:-}" "$(msg "$@")" >&2; }
 die() { warn "$@"; exit 1; }
 usage_die() { warn "$@"; exit 2; }

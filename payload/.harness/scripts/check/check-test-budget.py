@@ -79,7 +79,6 @@ def main() -> int:
     total = sum((entered - (entered & removed)).values())
 
     if not total:
-        print(msg("budget_none"))
         return 0
 
     print(annotation("notice", "budget_count", total))

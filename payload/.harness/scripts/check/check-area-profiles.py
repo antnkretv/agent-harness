@@ -121,10 +121,7 @@ def main() -> int:
         print("\n" + msg("profiles_diverged"))
         for line in sorted(set(failures)):
             print(f"  {line}")
-        print("\n" + msg("profiles_hint"))
         return 1
-
-    print(msg("profiles_clean"))
     return 0
 
 

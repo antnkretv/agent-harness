@@ -31,23 +31,6 @@ host_arch() {
   esac
 }
 
-check_fail() { warn @check_failed "$(msg "$@")"; FAIL=$((FAIL + 1)); }
-check_verdict() { [ "$FAIL" -eq 0 ] || die @check_mismatches "$FAIL"; say "$@"; }
-
-wait_every() {
-  local deadline=$(( $(date +%s) + $1 )) pause=$2 left
-  shift 2
-  until "$@" >/dev/null 2>&1; do
-    left=$(( deadline - $(date +%s) ))
-    [ "$left" -gt 0 ] || return 1
-    sleep "$(( left < pause ? left : pause ))"
-  done
-  return 0
-}
-
-wait_until() { local timeout=$1; shift; wait_every "$timeout" 2 "$@"; }
-
-
 print_header_help() {
   awk 'NR==1 { next }
        /^#/  { sub(/^# ?/, ""); print; next }

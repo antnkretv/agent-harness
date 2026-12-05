@@ -370,7 +370,6 @@ def main() -> int:
             print(f"{path}:{number}: {rule}: {message}")
 
     if not findings:
-        say(TOOL, msg("gate_clean", len(files)), sys.stderr)
         return 0
 
     say(TOOL, msg("comments_failed", len(findings), STANDARD), sys.stderr)

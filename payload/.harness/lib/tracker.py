@@ -335,7 +335,6 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
         return close_merged(adapter, args.sha, args.before)
     elif args.command == "assign":
         adapter.assign(args.key)
-        print(msg("tracker_assigned", adapter.issue_ref(args.key), adapter.login()))
     else:
         from authorship import sign, unsigned
         from text_data import unmarked

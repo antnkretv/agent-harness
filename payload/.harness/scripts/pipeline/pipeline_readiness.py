@@ -142,7 +142,6 @@ class Readiness:
             raise Blocked(msg('runtime_review_source_base_or_policy_changed_during_analysis'))
         report = {'v': 1, 'kind': 'pipeline-audit', 'pipeline': self.pipeline.args.pipeline, 'change': change.number, 'snapshot': snapshot, 'run': forge.run_url(), 'external': actual, 'processes': audits, 'requiredChecks': sorted(set(self.pipeline.args.required_check)), 'taskContext': digest(task_context)}
         Path(self.pipeline.args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-        print(msg('runtime_pipeline_run_independently_audited_current_process_outcomes_histo'))
         return 0
 
     def readiness_fingerprint(self, change, task_context: str) -> str:

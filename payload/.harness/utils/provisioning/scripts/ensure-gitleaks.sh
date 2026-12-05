@@ -19,7 +19,7 @@ pinned_binary_args "$@"
 BIN="${GITLEAKS_BIN_DIR:-$HOME/.local/bin}/gitleaks"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) BIN="$BIN.exe" ;; esac
 
-if [ "$FORCE" -eq 0 ] && pinned_binary_present gitleaks gitleaks "$BIN"; then
+if [ "$FORCE" -eq 0 ] && pinned_binary_present gitleaks "$BIN"; then
   exit 0
 fi
 

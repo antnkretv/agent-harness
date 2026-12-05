@@ -108,8 +108,6 @@ def main() -> int:
         print(msg("symbols_missing", len(missing)))
         print(msg("symbols_hint"))
         return 1
-
-    print(msg("symbols_clean", len(docs)))
     return 0
 
 

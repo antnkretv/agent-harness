@@ -25,7 +25,6 @@ def main() -> int:
 
     references = tracker.references(without_code(body))
     if any(reference.number == number for reference in references):
-        print(msg("pr_issue_linked", branch, issue))
         return 0
 
     found = sorted({reference.number for reference in references if reference.closing})

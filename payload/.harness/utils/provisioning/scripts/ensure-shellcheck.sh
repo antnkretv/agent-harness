@@ -19,7 +19,7 @@ pinned_binary_args "$@"
 BIN="${SHELLCHECK_BIN_DIR:-$HOME/.local/bin}/shellcheck"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) BIN="$BIN.exe" ;; esac
 
-if [ "$FORCE" -eq 0 ] && pinned_binary_present shellcheck shellcheck "$BIN"; then
+if [ "$FORCE" -eq 0 ] && pinned_binary_present shellcheck "$BIN"; then
   exit 0
 fi
 

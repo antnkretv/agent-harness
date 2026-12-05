@@ -30,7 +30,7 @@ def main() -> int:
     if not files:
         print(msg("harness_files_no_lock", f"{KIT_LINK}/{FILES_STATE}"))
         return 1
-    checked = failed = 0
+    failed = 0
     pinned = lock_kit().get("tree", "")
     record = installed_record()
     if record and pinned and record.get("kit") != pinned:
@@ -45,7 +45,6 @@ def main() -> int:
     for path, entry in sorted(files.items()):
         if not entry.get("sha256"):
             continue
-        checked += 1
         current = written(path, entry)
         if current is not None and hashlib.sha256(current).hexdigest() == entry["sha256"]:
             continue
@@ -54,8 +53,10 @@ def main() -> int:
             print(msg("harness_files_block", path))
         else:
             print(msg("harness_files_managed", path, entry.get("extend") or msg("harness_files_extend")))
-    print(msg("harness_files_failed", failed) if failed else msg("harness_files_clean", checked))
-    return 1 if failed else 0
+    if failed:
+        print(msg("harness_files_failed", failed))
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

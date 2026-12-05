@@ -12,5 +12,3 @@ export HARNESS_SAY_PREFIX="start: "
 
 bash "$REPO/.harness/kit/utils/provisioning/scripts/ensure-repo-deps.sh" --repo "$REPO" "$@" \
   || say @cursor_deps_failed >&2
-
-say @cursor_ready

@@ -148,15 +148,10 @@ def evaluate(payload: dict) -> str | None:
     if not style and not defer and not unsigned:
         return None
 
-    notes = []
+    reason = msg("textlint_failed", project_name()) + "\n" + "\n".join(defer + unsigned + style)
     if defer:
-        notes.append(msg("textlint_defer_note", f" ({methodology('policies.findings.doc')})", waiver()))
-
-    return (
-        msg("textlint_failed", project_name()) + "\n"
-        + "\n".join(defer + unsigned + style)
-        + "\n\n" + "\n".join(notes + [msg("textlint_retry")])
-    )
+        reason += "\n\n" + msg("textlint_defer_note", f" ({methodology('policies.findings.doc')})", waiver())
+    return reason
 
 
 def main() -> int:

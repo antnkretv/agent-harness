@@ -436,7 +436,6 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
     head_sha, base_sha = git("rev-parse", "HEAD", cwd=head), git("rev-parse", "HEAD", cwd=base)
     fork = git("merge-base", base_sha, head_sha, cwd=head)
     review_inputs.write_inputs(head, data, fork, head_sha)
-    say(TOOL, msg("local_maps_built", data))
 
     original = (snapshot(head), snapshot(base), review_evidence.task_hash(int(args.pr)))
     kind = raise_passes(args, reason, entries, base, base_ref, work, head,
@@ -513,7 +512,6 @@ def raise_passes(args, reason, entries, base, base_ref, work, head,
             path = os.path.join(work, f"{name}.prompt.md")
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(prompt)
-            say(TOOL, msg("local_prompt_built", name, len(prompt), path))
             continue
         say(TOOL, msg("local_pass_start", name, entry['model'], entry['effort']))
         jobs.append(start(entry, prompt, head, allowed, disallowed, work, given, minutes, data))

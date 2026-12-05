@@ -654,7 +654,6 @@ def prose_links(text: str) -> str:
 
 def report(title: str, problems: list[str], hint: str) -> bool:
     if not problems:
-        print(f"  OK   {title}")
         return True
     print(f"  FAIL {title}")
     for item in problems:
@@ -668,7 +667,7 @@ def agents() -> int:
     every = tracked()
     passed = []
     files = [f for f in every if in_agents_area(f) and not skill_path(f)]
-    print(msg("docs_area_agents", len(files)) + "\n")
+    print(msg("docs_area_agents", len(files)))
     passed += [
         report(msg("docs_title_adapters"), check_hook_adapters(),
                msg("docs_hint_adapters")),
@@ -687,12 +686,7 @@ def agents() -> int:
                msg("docs_hint_root_only")),
     ]
 
-    print()
-    if all(passed):
-        print(msg("docs_passed"))
-        return 0
-    print(msg("docs_failed"))
-    return 1
+    return 0 if all(passed) else 1
 
 
 def main() -> int:
@@ -719,7 +713,7 @@ def main() -> int:
         passed.append(report(msg("docs_title_anchors"), check_anchors(documents), msg("docs_hint_anchors")))
     if args.area == "docs":
         files = [f for f in every if in_docs_area(f)]
-        print(msg("docs_area_docs", len(files)) + "\n")
+        print(msg("docs_area_docs", len(files)))
         conventions = {
             "index": lambda: report(msg("docs_title_index"), check_index(files), msg("docs_hint_index", INDEX)),
             "names": lambda: report(msg("docs_title_names"), check_names(files), msg("docs_hint_names")),
@@ -743,9 +737,4 @@ def main() -> int:
             report(msg("docs_title_mermaid"), check_mermaid(mermaid_documents(every)),
                    msg("docs_hint_mermaid")),
         ]
-    print()
-    if all(passed):
-        print(msg("docs_passed"))
-        return 0
-    print(msg("docs_failed"))
-    return 1
+    return 0 if all(passed) else 1

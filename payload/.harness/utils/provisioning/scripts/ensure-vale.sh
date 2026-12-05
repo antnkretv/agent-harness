@@ -21,7 +21,7 @@ pinned_binary_args "$@"
 BIN="${VALE_BIN_DIR:-$HOME/.local/bin}/vale"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) BIN="$BIN.exe" ;; esac
 
-if [ "$FORCE" -eq 0 ] && pinned_binary_present vale Vale "$BIN"; then
+if [ "$FORCE" -eq 0 ] && pinned_binary_present vale "$BIN"; then
   exit 0
 fi
 

@@ -160,10 +160,6 @@ def main() -> int:
         print(msg("reqs_aggregate", path, len(aggregate[path])))
 
     if not hits:
-        if touched:
-            print(msg("reqs_only_aggregates"))
-        else:
-            print(msg("reqs_untouched"))
         return 0
 
     outside = sum(len(names) for names in absent.values())
