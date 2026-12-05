@@ -338,7 +338,6 @@ class Pipeline:
                 if fact.after:
                     actions[fact.after].apply(self, step)
             if self.args.until in (key, step['id']):
-                print(msg('pipeline_run_verified', key))
                 return 'success', True
         return 'success', False
 

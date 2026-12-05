@@ -701,7 +701,6 @@ TOKEN_TITLES = (
 def report(record: dict) -> None:
     print(msg("digest_title"))
     print(msg("digest_outcome", record['outcome'] or msg("digest_outcome_unknown")))
-    print(msg("digest_failed", msg("digest_yes") if record['failed'] else msg("value_no")))
 
     if record["turns"] is not None:
         print(msg("digest_turns", format(record['turns'], ".0f")))

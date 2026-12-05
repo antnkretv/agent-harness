@@ -35,18 +35,18 @@ def required_secrets() -> dict[str, str]:
 def ensure_labels() -> int:
     present = forge.labels()
     wanted = wanted_labels()
-    failed = found = 0
+    failed = found = created = 0
     for label, about in sorted(wanted.items()):
         if label in present:
             found += 1
             continue
         try:
             forge.create_label(label, about)
-            print(msg("setup_label_created", label))
+            created += 1
         except forge.ForgeError as error:
             failed += 1
             print(msg("setup_label_failed", label, error), file=sys.stderr)
-    print(msg("setup_labels_checked", found, len(wanted)))
+    print(msg("setup_labels_checked", found, len(wanted), created))
     return failed
 
 

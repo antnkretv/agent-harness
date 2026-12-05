@@ -115,10 +115,7 @@ def restore() -> int:
     sha = str(record.get("sha") or "")
     probe = str(record.get("probe") or "")
 
-    now, problem = head_sha(branch)
-    if now:
-        print(msg("link_branch_in_place", branch, now))
-    else:
+    if not head_sha(branch)[0]:
         back = refusal(forge.create_branch, branch, sha)
         if back:
             fail("link_branch_lost", branch, back, sha, probe, sha, branch)
@@ -155,7 +152,6 @@ def main() -> int:
         warn("link_issue_missing", number, tracker.repo(), branch)
         return 0
     if branch in state["linked"]:
-        print(msg("link_already_linked", branch, issue))
         return 0
 
     sha, problem = head_sha(branch)
@@ -193,16 +189,13 @@ def main() -> int:
         if trial["name"]:
             drop_link(trial)
         fail("link_probe_failed", probe, '; '.join(problems), branch)
-    print(msg("link_probe_ok", probe, sha))
 
     fresh, problem = head_sha(branch)
     if not fresh:
         drop_link(trial)
         warn("link_branch_gone", branch, forge.repo(), problem)
         return 0
-    if fresh != sha:
-        print(msg("link_branch_moved", branch, fresh))
-        sha = fresh
+    sha = fresh
 
     keep_record({"branch": branch, "sha": sha, "probe": probe, "link": trial.get("id", "")})
 

@@ -1083,7 +1083,6 @@ def cli(argv: list[str]) -> int:
             return 0
         if args.leave:
             forget(root, state["session"])
-            print(msg("gate_left", state["session"]))
             return 0
         state = enter(root, state)
         if args.pipeline != state_pipeline(state) and args.pipeline != pipeline_of({}):
