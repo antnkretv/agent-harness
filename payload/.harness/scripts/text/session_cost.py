@@ -142,14 +142,17 @@ def values(tokens: dict[str, float], spent: float | None, model: str = "", effor
     def count(field: str) -> str:
         return format(tokens[field], ".0f") if field in tokens else ""
 
+    import text_templates
+
     found = {model: tokens} if found is None and model and tokens else found or {}
-    return {"SessionInputTokens": count("input"), "SessionOutputTokens": count("output"),
+    cost = {"SessionInputTokens": count("input"), "SessionOutputTokens": count("output"),
             "SessionCacheReadTokens": count("cache_read"), "SessionCacheWriteTokens": count("cache_write"),
             "SessionTokens": tokens_table(found, tokens, model),
             "SessionUsage": breakdown(found),
             "SessionTime": "" if spent is None else duration(spent),
             "SessionSeconds": "" if spent is None else format(spent, ".0f"),
             "SessionModel": label(model, effort, fast(found, model))}
+    return {**cost, "SessionCost": text_templates.render("parts/cost", cost)}
 
 
 def outcome(result: dict) -> dict[str, str]:

@@ -145,7 +145,7 @@ export default defineConfig(
 | --- | --- | --- |
 | оператор скрипта sh, py, ps1 | `messages.env` подсистемы | `MSG_<key>='...%s...'`, хелпер принимает `@key` |
 | разработчик JS-инструмента | `messages.mjs` рядом с инструментом | именованные функции |
-| агент CI | `.harness/kit/prompts` и `methodology.json` | шаблоны `${Name}`, реестр `variables.json` |
+| агент CI | `.harness/kit/prompts` и `methodology.json` | шаблоны `${Name}` |
 | читатель текста, который конвейер публикует целиком | `.harness/kit/templates/` | шаблоны `${Name}`, реестр `variables.json` (шаблоны: [templates.md](templates.md)) |
 | модель в коде приложения | `Prompts/<scenario>.v<N>.txt` | части `@@ <ключ>`, подстановки по имени |
 | человек в интерфейсе стека node | словарь в каталоге `locales/` приложения, формат - выбор проекта; гейт читает код интерфейса, в том числе экранированную кириллицу `\uXXXX`, а файлы каталога `locales/` и JSON-данные, в том числе `manifest.json`, - не читает; манифест PWA с текстом интерфейса - `.webmanifest`, его гейт читает | ключи словаря |

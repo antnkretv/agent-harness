@@ -458,8 +458,8 @@ origin и при ушедшей вперед базе отказывает.
 ./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --provider <агент> --execute --publish --context TestResults/review-context.md
 ```
 
-`--reason` - ключ причины из записи `LocalReason` реестра
-[`variables.json`](../../payload/.harness/templates/variables.json). Скрипт ставит его название в строку `Способ запуска`
+`--reason` - ключ причины `LocalReason` из `text_templates.choices()`
+([`text_templates.py`](../../payload/.harness/scripts/text/text_templates.py)). Скрипт ставит его название в строку `Способ запуска`
 вердикта после метки локального круга, а неизвестный ключ отклоняет. Свободного текста причины нет:
 технические подробности отказа удаленного круга шлюз дает агенту в сообщении шага, а не в вердикте.
 
