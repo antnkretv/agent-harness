@@ -607,7 +607,7 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
             return 1
         adapter.close_noted(args.number, body)
     elif command == "edit-change":
-        if args.body_file is None and args.title is None:
+        if args.body_file is None and not args.title:
             root.error(msg("forge_edit_nothing"))
         body = args.body_file.read() if args.body_file else None
         if rejected(body or "", change=True, edit=True, title=args.title or ""):
