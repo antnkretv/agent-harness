@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Ставит инструменты стеков приложений манифеста: SDK .NET по global.json решения каждого
+# приложения, Node и npm стека node при .node-version. Один список для всех потребителей: снапшот
+# cloud-setup.sh, хук старта удаленной сессии, CI GitLab и первая установка до гейтов на
+# коде проекта. Неудачный инструмент называется в stderr вместе со скриптом повтора.
+#
+#   ensure-stack.sh
+#
+# Код возврата: 0 - инструменты на месте; 1 - хотя бы один не поставлен.
+set -euo pipefail
+
+export HARNESS_SAY_PREFIX="stack: "
+# shellcheck source=../lib/shell-common.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
+
+case "${1:-}" in
+  "") ;;
+  -h|--help) print_header_help "$0"; exit 0 ;;
+  *) reject_arg "$1" ;;
+esac
+
+scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$(harness_project_root)"
+status=0
+
+while IFS= read -r solution; do
+  [ -n "$solution" ] || continue
+  bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")" \
+    || { warn @stack_failed "$(msg stack_dotnet "$solution")" ensure-dotnet-sdk.sh; status=1; }
+done <<<"$(manifest_list '.apps[].solution' '')"
+
+if [ -f .node-version ] && [ -f "$scripts/ensure-npm.sh" ]; then
+  bash "$scripts/ensure-node.sh" || { warn @stack_failed "$(msg stack_node)" ensure-node.sh; status=1; }
+  bash "$scripts/ensure-npm.sh" || { warn @stack_failed "$(msg stack_npm)" ensure-npm.sh; status=1; }
+fi
+
+exit "$status"

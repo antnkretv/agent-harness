@@ -258,7 +258,7 @@ DOC_KEYS = ("instructionRoots", "machineTextPrefixes", "liveDocPrefixes", "typed
 APP = {
     "id": {"shape": "text", "pattern": "[a-z0-9][a-z0-9-]*", "required": True}, "path": {**TEXT, "required": True},
     "stack": {"shape": "choice", "values": STACKS, "required": True}, "check": COMMAND,
-    "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "properties": {"command": COMMAND, "cwd": TEXT}}},
+    "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "properties": {"command": COMMAND, "cwd": TEXT, "off": {**OFF, "required": False}}}},
     "waivers": {"shape": "object", "names": ROLES, "each": {**TEXT, "required": True}},
     "configs": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,
 }

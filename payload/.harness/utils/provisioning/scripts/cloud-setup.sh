@@ -27,17 +27,10 @@ say @web_setup_shellcheck
 say @web_setup_gitleaks
 "$scripts/ensure-gitleaks.sh" >/dev/null || { warn @check_failed ensure-gitleaks.sh; failed=1; }
 
-if [ -n "$solutions" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
-  while IFS= read -r solution; do
-    "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")" || { warn @check_failed ensure-dotnet-sdk.sh; failed=1; }
-  done <<< "$solutions"
+"$scripts/ensure-stack.sh" || { warn @check_failed ensure-stack.sh; failed=1; }
+if [ -n "$solutions" ]; then
   say @web_setup_pwsh
   "$scripts/ensure-pwsh.sh" >/dev/null || warn @web_setup_optional_failed ensure-pwsh.sh
-fi
-
-if [ -f .node-version ] && [ -x "$scripts/ensure-node.sh" ]; then
-  "$scripts/ensure-node.sh" || { warn @check_failed ensure-node.sh; failed=1; }
-  "$scripts/ensure-npm.sh" || { warn @check_failed ensure-npm.sh; failed=1; }
 fi
 
 if [ -x "$scripts/ensure-lsp.sh" ]; then

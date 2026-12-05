@@ -39,6 +39,7 @@ from .verify import run_gate
 KIT_FIELDS = ("name", "version", "repository", "tree")
 CHECK_ALL = kit_path(".harness/scripts/check/check-all.py")
 GLOSSARY_RULE = kit_path(".harness/scripts/check/vale-lint.py")
+PROVISIONING = kit_path(".harness/utils/provisioning/scripts/")
 
 
 def write_lock(root: Path, kit: dict, tree: str) -> None:
@@ -83,29 +84,34 @@ def kit_squatters(root: Path, planned: list) -> list[str]:
             if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own]
 
 
-def stage_gates(root: Path, project: dict) -> tuple[list[str], list[str]]:
+def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
     base = "origin/" + str(project.get("git", {}).get("baseBranch") or "develop")
     if not git(root, "rev-parse", "--verify", "--quiet", base, check=False):
         base = "HEAD"
+    stack = run_gate(root, ["bash", PROVISIONING + "ensure-stack.sh"])
+    missing = [line for line in stack.stderr.splitlines() if line.startswith("stack: ")]
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "stage.json"
-        done = run_gate(root, [sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
+        done = run_gate(root, ["bash", "-c", '. "$1" && shift && exec "$@"', "-", PROVISIONING + "toolchain-env.sh",
+                               sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
         if not out.is_file():
-            return [], [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]
+            return {"failed": [], "roles": [], "left": [],
+                    "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]}
         result = json.loads(out.read_text(encoding="utf-8"))
-    failed, left = result["failed"], result["left"]
+    result["unchecked"] = missing + result["unchecked"]
+    off = {"reason": msg("stage_reason"), "replacement": msg("stage_replacement")}
 
     def edit(data: dict) -> dict | None:
-        rules = data.setdefault("rules", {})
-        added = [name for name in failed if "off" not in rules.get(name, {})]
-        if not added:
-            return None
-        for name in added:
-            rules.setdefault(name, {})["off"] = {"reason": msg("stage_reason"), "replacement": msg("stage_replacement")}
-        return {"rules": rules}
+        holders = [data.setdefault("rules", {}).setdefault(name, {}) for name in result["failed"]]
+        apps = {app.get("id"): app for app in data.get("apps", []) if isinstance(app, dict)}
+        holders += [apps[app]["entries"][role] for app, role in (item.split("/") for item in result["roles"])]
+        added = [holder for holder in holders if "off" not in holder]
+        for holder in added:
+            holder["off"] = dict(off)
+        return added or None
 
     manifest_rewritten(root, edit)
-    return failed, left
+    return result
 
 
 def apply(args: argparse.Namespace) -> int:
@@ -185,7 +191,7 @@ def apply(args: argparse.Namespace) -> int:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
         if not installed or args.stage_gates:
             say("stage_running", CHECK_ALL)
-            staged, left = stage_gates(root, project)
+            staged = stage_gates(root, project)
             write_lock(root, kit, tree)
     for path, state in ([] if quiet else installer.report) + installer.notes:
         print(f"  {state:<14} {path}")
@@ -197,13 +203,14 @@ def apply(args: argparse.Namespace) -> int:
         for line in remedies:
             print("  - " + line)
     if not args.dry_run and (not installed or args.stage_gates):
-        if staged:
-            say("stage_disabled", ", ".join(staged))
-        if left:
-            say("stage_left")
-            for line in left:
-                print("  - " + line)
-        if not staged and not left:
+        if disabled := staged["failed"] + staged["roles"]:
+            say("stage_disabled", ", ".join(disabled))
+        for kind in ("unchecked", "left"):
+            if staged[kind]:
+                say(f"stage_{kind}")
+                for line in staged[kind]:
+                    print("  - " + line)
+        if not any(staged.values()):
             say("stage_clean")
     if not args.dry_run and not quiet:
         say("apply_next")

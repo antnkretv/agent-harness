@@ -33,15 +33,7 @@ variables:
     - |
       set -euo pipefail
       scripts=.harness/kit/utils/provisioning/scripts
-      solutions=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json ".apps[].solution" || true)
-      while IFS= read -r solution; do
-        [ -z "$solution" ] || bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
-      done <<< "$solutions"
-      if [ -f .node-version ]; then
-        bash "$scripts/ensure-node.sh"
-        . "$scripts/toolchain-env.sh"
-        bash "$scripts/ensure-npm.sh"
-      fi
+      bash "$scripts/ensure-stack.sh"
       for tool in vale shellcheck gitleaks; do
         bash "$scripts/ensure-$tool.sh"
       done

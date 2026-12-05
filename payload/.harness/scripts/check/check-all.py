@@ -31,6 +31,8 @@ class Gate:
     unset: list[str] | None = None
     tool: str = ""
     env: dict[str, str] | None = None
+    role: str = ""
+    off: dict | None = None
 
 
 @dataclass
@@ -42,9 +44,11 @@ class Outcome:
     off: str = ""
     rule: str = ""
     code: int | None = None
+    role: str = ""
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
+NOT_RUN = (UNCHECKED, 126, 127)
 
 
 def kit_env() -> dict[str, str]:
@@ -144,8 +148,8 @@ def plan(base: str, changed: list[str], docs: bool = False,
                                          "--solution", app["solution"]], code=True, title=app["solution"])
               for app in dotnet_apps({"apps": apps})]
     for app in apps:
-        gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"],
-                       title=msg("all_role_title", app["id"], role, entry["command"]))
+        gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"], role=f"{app['id']}/{role}",
+                       off=entry.get("off"), title=msg("all_role_title", app["id"], role, entry["command"]))
                   for role, entry in own_entries(app).items()]
         if unset := unset_roles(app):
             gates.append(Gate("", [], code=True, title=msg("all_roles_title", app["id"]), unset=unset))
@@ -179,21 +183,28 @@ def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None =
     return Outcome(title, status, time.monotonic() - started, note, code=code)
 
 
+def disabled(title: str, off: dict) -> Outcome:
+    note = msg("all_disabled", off["reason"], off["replacement"]) if off.get("replacement") else off["reason"]
+    return Outcome(title, "skipped", note=note, off=off.get("module", ""))
+
+
 def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
     if gate.unset is not None:
         return Outcome(gate.title, "unset", note=msg("all_roles_unset", ", ".join(gate.unset)))
+    if gate.off:
+        return disabled(gate.title, gate.off)
     if not gate.rule:
-        return timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd))
+        outcome = timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd))
+        outcome.role = gate.role
+        return outcome
     title = f"{gate.rule}: {gate.title or label(gate.command)}"
     record = registry.get(gate.rule)
     if record is None:
         return Outcome(title, "error", note=msg("all_module_missing", gate.rule))
     if "off" in record:
-        off = record["off"]
-        if not off["reason"]:
+        if not record["off"]["reason"]:
             return Outcome(title, "error", note=msg("all_disabled_no_reason", gate.rule))
-        note = msg("all_disabled", off["reason"], off["replacement"]) if off["replacement"] else off["reason"]
-        return Outcome(title, "skipped", note=note, off=off["module"])
+        return disabled(title, record["off"])
     if gate.tool:
         found = program(gate.tool)
         if not found:
@@ -239,9 +250,12 @@ def report(outcomes: list[Outcome]) -> int:
 def staged(outcomes: list[Outcome], path: str) -> None:
     kit = {record["id"] for record in methodology("rules")}
     failed = sorted({o.rule for o in outcomes if o.rule in kit and o.status == "failed" and o.code == 1})
-    left = [f"{o.title} - {o.note}" for o in outcomes if o.status in ("failed", "error") and o.rule not in failed]
+    roles = [o.role for o in outcomes if o.role and o.status == "failed" and o.code not in NOT_RUN]
+    rest = [o for o in outcomes if o.status in ("failed", "error") and o.rule not in failed and o.role not in roles]
+    unchecked = [f"{o.title} - {o.note}" for o in rest if o.status == "error" or o.code in NOT_RUN]
+    left = [f"{o.title} - {o.note}" for o in rest if o.status == "failed" and o.code not in NOT_RUN]
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        json.dump({"failed": failed, "left": left}, handle, ensure_ascii=False, indent=2)
+        json.dump({"failed": failed, "roles": roles, "unchecked": unchecked, "left": left}, handle, ensure_ascii=False, indent=2)
 
 
 def descends(rev: str) -> bool:

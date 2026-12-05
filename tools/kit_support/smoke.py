@@ -1410,7 +1410,8 @@ class Smoke:
 
     def staged(self) -> None:
         """Первая установка в проект с нарушением выключает красный гейт кода записью rules.<id>.off, и
-        check-all зеленый; повторная установка записей не добавляет, apply --stage-gates добавляет новые."""
+        check-all зеленый; повторная установка записей не добавляет, apply --stage-gates добавляет новые, в том
+        числе красную роль приложения записью apps[].entries.<роль>.off."""
         self.bootstrap()
         self.write("src/Legacy.csproj", '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n'
                    "    <NoWarn>$(NoWarn);CS1591</NoWarn>\n  </PropertyGroup>\n</Project>\n")
@@ -1434,6 +1435,16 @@ class Smoke:
         if self.expect(msg("smoke_stage_explicit"), self.apply() + ["--stage-gates"], reason="tool-pins"):
             ids = list(self.read_json(PROJECT)["rules"])
             self.check(msg("smoke_stage_explicit"), ids == ["diagnostic-integrity", "prose", "text-registry", "tool-pins"])
+        project = self.read_json(PROJECT)
+        project["apps"] = [{"id": "tool", "path": "scripts", "stack": "other", "check": "bash -c 'exit 0'",
+                            "entries": {"architecture": {"command": "bash -c 'exit 0'"}, "lint": {"command": "bash -c 'exit 2'"}},
+                            "waivers": dict.fromkeys(("format", "analyze", "test"), msg("smoke_off_reason"))}]
+        self.write_json(PROJECT, project)
+        self.commit("chore: приложение с красной ролью")
+        if self.expect(msg("smoke_stage_role"), self.apply() + ["--stage-gates"], reason="tool/lint"):
+            entries = self.read_json(PROJECT)["apps"][0]["entries"]
+            self.check(msg("smoke_stage_role"), entries["lint"].get("off", {}).get("reason") == kit_msg("stage_reason")
+                       and "off" not in entries["architecture"])
 
     def initialized(self) -> None:
         """init без терминала отказывает и ничего не пишет; init в терминале с ответами флагами --answer
