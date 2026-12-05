@@ -7,7 +7,7 @@ import shutil
 import tarfile
 from pathlib import Path
 
-from .catalog import SOURCE_KEYS, enabled, load_kit, shipped_bytes, shipped_entry, wanted
+from .catalog import SOURCE_KEYS, enabled, load_kit, shipped_bytes, wanted
 from .configure import answers_from, configured, known_id
 from .documents import json_text
 from .questions import Pending, Session
@@ -15,8 +15,8 @@ from .render import absent_entries, fragment_folder, registry_pruner
 from .resources import (
     CATALOG,
     CONFIG,
-    KIT_DOCUMENTS,
     Refusal,
+    kit_documents,
     kit_root,
     load_json,
     msg,
@@ -102,9 +102,9 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     for path, meta in sorted(kit["files"].items()):
         if not wanted(meta, paths):
             continue
-        files[path] = shipped_entry(meta)
+        files[path] = meta
         put(folder / "payload" / path, prune(path, shipped_bytes(kit_dir, kit, path, meta)), bool(meta.get("executable")))
-    extras = [*KIT_DOCUMENTS, *runtime_files(kit_dir)]
+    extras = [*kit_documents(kit_dir), *runtime_files(kit_dir)]
     extras += sorted(path.relative_to(kit_dir).as_posix() for path in (kit_dir / "skills").rglob("*") if path.is_file())
     for module_path in sorted(paths):
         fragments = kit_dir / "fragments" / fragment_folder(module_path)

@@ -184,7 +184,7 @@
     "AGENTS.md": {"module": "core", "role": "seed"},
     "CLAUDE.md": {"module": "agents/claude-code", "role": "seed"},
     "docs/README.md": {"render": true},
-    "docs/platform/operations/alerting.md": {"module": "alert-triage", "listed": "PARAMETERS.md"},
+    "docs/platform/operations/alerting.md": {"module": "alert-triage"},
     "specs/README.md": {"module": "sdd/speckit", "role": "seed"}
   }
 }

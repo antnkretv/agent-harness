@@ -47,7 +47,6 @@ INSTALLED_FILES = ".harness/kit/state/files.json"
 INSTALLER = '"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py"'
 CATALOG = "modules.json"
 MANIFEST_DEFAULTS = ".harness/lib/manifest_defaults.py"
-KIT_DOCUMENTS = ("PARAMETERS.md", "INSTALL.md")
 PROJECT = ".harness/project/manifest.json"
 METHODOLOGY = ".harness/methodology.json"
 AREA_MAP = ".harness/project/area-map.json"
@@ -285,6 +284,11 @@ SEED_FOLDERS = tuple(DOCS["paths"][key] + "/" for key in ("delivery", "operation
 STACKS_WITH_ADAPTER = tuple(load_catalog_file()["stacks"])
 KNOWN_STACKS = tuple(payload_module("manifest_defaults", MANIFEST_DEFAULTS).STACKS)
 DOCS_KEYS = tuple(load_catalog_file()["docs"]["unions"])
+
+
+def kit_documents(root: Path) -> tuple[str, ...]:
+    reference = sorted(path.relative_to(root).as_posix() for path in (root / "docs" / "reference").rglob("*.md"))
+    return ("INSTALL.md", *reference)
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:

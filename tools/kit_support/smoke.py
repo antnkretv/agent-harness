@@ -14,7 +14,7 @@ from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (INSTALLED_ABSENT, INSTALLED_FILES, LOADER, CONFIG, LOCK, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
-from installer.resources import GITHOOKS, kit_path, payload_module, source_of, unpack
+from installer.resources import GITHOOKS, kit_documents, kit_path, payload_module, source_of, unpack
 from installer.lock_install import archive_build, git_file, loader
 from installer.verify import run_gate
 
@@ -1575,7 +1575,7 @@ class Smoke:
         self.check(msg("smoke_pack_trimmed"), not any((kit / "payload" / source_of(path)).exists() for path in NODE_FILES)
                    and all((kit / "payload" / source_of(path)).is_file() for path in DOTNET_FILES)
                    and all((kit / path).is_file() for path in (CONFIG, "skills/harness-init/SKILL.md"))
-                   and (kit / "INSTALL.md").read_bytes() == (self.kit / "INSTALL.md").read_bytes())
+                   and all((kit / path).read_bytes() == (self.kit / path).read_bytes() for path in kit_documents(self.kit)))
         self.adapters = ["dotnet"]
         self.archives[kit] = archives[0]
         self.bootstrap()
