@@ -29,8 +29,9 @@ INLINE_SPLIT = re.compile(f"({INLINE.pattern})")
 PROMPT_CALL = re.compile(r"""\btext_templates\.prompt\(\s*["']([^"']+)["']""")
 TEMPLATES = text_forms.TEMPLATES
 NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
-FIELDS = {"about", "form", "part", "prompt", "required", "values"}
+FIELDS = {"about", "form", "prompt", "required"}
 PARTS = "parts/"
+KEY = re.compile(r"""["']([A-Z][A-Za-z0-9]*)["']""")
 FORMS = text_forms.FORMS
 CALL = re.compile(r"""\btext_templates\.render\(\s*["']([^"']+)["']""")
 COMMAND = re.compile(r"\btext_templates\.py render ([a-z0-9-]+/[a-z0-9-]+)")
@@ -60,7 +61,7 @@ def fill(text: str, values: Mapping[str, object], env: Mapping[str, str] | None 
         name = found.group("braced")
         if name in values:
             return str(values[name])
-        if env is not None and name not in variables() and name in env:
+        if env is not None and name.isupper() and name in env:
             return env[name]
         raise ValueError(msg("prompt_value_missing", name))
 
@@ -111,10 +112,9 @@ def render(template: str, values: Mapping[str, object]) -> str:
         used = names(line)
         current = {}
         for name in used:
-            part = variables().get(name, {}).get("part")
-            if name not in values and not part:
+            if name not in values:
                 raise ValueError(msg("template_value_missing", template, name))
-            current[name] = str(values[name]) if name in values else render(part, values)
+            current[name] = str(values[name])
         if used and not any(current.values()):
             dropped = lost = True
             continue
@@ -130,8 +130,18 @@ def render(template: str, values: Mapping[str, object]) -> str:
     return "\n".join(lines)
 
 
+@functools.lru_cache(maxsize=None)
+def choices() -> dict[str, dict[str, str]]:
+    return {"NoteType": {"reply": msg("note_type_reply"), "progress": msg("note_type_progress"),
+                         "review": msg("note_type_review"), "alert": msg("note_type_alert"),
+                         "release": msg("note_type_release")},
+            "RoundResult": {"approve": msg("round_result_approve"), "changes": msg("round_result_changes")},
+            "LocalReason": {"direct": msg("local_reason_direct"), "unavailable": msg("local_reason_unavailable"),
+                            "timeout": msg("local_reason_timeout")}}
+
+
 def choice(name: str, key: str) -> str:
-    found = variables().get(name, {}).get("values", {})
+    found = choices()[name]
     if key not in found:
         raise ValueError(msg("template_value_choice", name, key, ", ".join(found)))
     return found[key]
@@ -189,14 +199,14 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
         if template not in shipped:
             found += [Violation(path, line, msg("template_call_missing"), template) for path, line in places]
     used = set()
-    parts = {entry.get("part") for entry in declared.values() if isinstance(entry, dict)}
+    keys = {key for path, body in files.items() if path.endswith(".py") for key in KEY.findall(body)}
     for template, (path, body) in shipped.items():
-        if template not in (parts if template.startswith(PARTS) else called):
+        if template not in called:
             found.append(Violation(path, 1, msg("template_uncalled"), template))
         for number, line in enumerate(body.split("\n"), 1):
             for name in names(line):
                 used.add(name)
-                if name not in declared:
+                if name not in declared and name not in keys:
                     found.append(Violation(path, number, msg("template_variable_undeclared"), name))
             for token in FORBIDDEN:
                 if token in line:
@@ -209,7 +219,7 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
         used.update(names(body))
         for number, (line, inside) in enumerate(text_forms.fenced(body.split("\n")), 1):
             found.extend(Violation(path, number, msg("template_variable_undeclared"), name)
-                         for name in names(line) if not name.isupper() and name not in declared)
+                         for name in names(line) if not name.isupper() and name not in declared and name not in keys)
             prose = "" if inside else INLINE.sub("", line)
             found.extend(Violation(path, number, msg("prompt_placeholder_old"), token.group(0))
                          for token in [*OLD.finditer(line), *PRINTF.finditer(prose)])
@@ -217,16 +227,11 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
         number = line_of(text, text.find(f'"{name}"'))
         if not NAME.fullmatch(name):
             found.append(Violation(REGISTRY, number, msg("template_variable_name"), name))
-        if not isinstance(entry, dict) or not entry.get("about") or set(entry) - FIELDS or "values" in entry and not (
-                isinstance(entry["values"], dict) and entry["values"]
-                and all(isinstance(text, str) and text for text in entry["values"].values())) or "required" in entry and not (
-                entry["required"] is True and entry.get("prompt")):
+        if not isinstance(entry, dict) or not entry.get("about") or not entry.get("prompt") or set(entry) - FIELDS or (
+                entry.get("required", True) is not True):
             found.append(Violation(REGISTRY, number, msg("template_variable_entry"), name))
         if name not in used:
             found.append(Violation(REGISTRY, number, msg("template_variable_unused"), name))
-        part = entry.get("part") if isinstance(entry, dict) else None
-        if part is not None and not (str(part).startswith(PARTS) and part in shipped):
-            found.append(Violation(REGISTRY, number, msg("template_part_missing"), str(part)))
         prompt = entry.get("prompt") if isinstance(entry, dict) else None
         if prompt is not None and not requirement(files, str(prompt)):
             found.append(Violation(REGISTRY, number, msg("template_prompt_missing"), str(prompt)))
@@ -242,13 +247,7 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
 
 
 def prompts(files: Mapping[str, str]) -> dict[str, str]:
-    found = {path: text for path, text in files.items() if path.endswith(".md") and path.startswith(PROMPTS)}
-    declared = files.get(KIT_PREFIX + "methodology.json")
-    if declared:
-        found[KIT_PREFIX + "methodology.json"] = "\n".join(
-            variant["text"] for process in json.loads(declared)["processes"].values() for step in process["steps"]
-            for variant in step.get("prompts", {}).values() if "text" in variant)
-    return found
+    return {path: text for path, text in files.items() if path.endswith(".md") and path.startswith(PROMPTS)}
 
 
 def headings(lines: list[str]):
@@ -269,7 +268,7 @@ def requirement(files: Mapping[str, str], link: str) -> bool:
 def section(link: str) -> str:
     path, _, target = link.partition("#")
     try:
-        with open(os.path.join(os.path.dirname(os.path.dirname(TEMPLATES)), path), encoding="utf-8") as handle:
+        with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
             lines = handle.read().split("\n")
     except OSError:
         return ""
@@ -304,27 +303,22 @@ def command_show(args: argparse.Namespace) -> int:
     print()
     shown: set[str] = set()
     for name in dict.fromkeys(names(text)):
-        entry = declared.get(name, {})
-        about = entry.get("about", msg("value_absent"))
-        if entry.get("values"):
-            print(msg("template_show_values", name, about,
-                      ", ".join(f"{key} - {text}" for key, text in entry["values"].items())))
-        else:
-            print(requirement_text(name, entry.get("prompt") not in shown))
-            shown.add(entry.get("prompt"))
-    if any(declared.get(name, {}).get("prompt") for name in names(text)):
+        if name in choices():
+            print(msg("template_show_values", name,
+                      ", ".join(f"{key} - {text}" for key, text in choices()[name].items())))
+        elif name in declared:
+            print(requirement_text(name, declared[name]["prompt"] not in shown))
+            shown.add(declared[name]["prompt"])
+    if any(name in declared for name in names(text)):
         print("\n" + manner())
     return 0
 
 
 def requirement_text(name: str, full: bool = True) -> str:
-    entry = variables().get(name, {})
-    about = entry.get("about", msg("value_absent"))
-    if not entry.get("prompt"):
-        return msg("template_show_variable", name, about)
+    entry = variables()[name]
     if not full:
-        return msg("template_show_agent_seen", name, about, entry["prompt"])
-    return msg("template_show_agent", name, about, entry["prompt"]) + "\n" + section(entry["prompt"]) + "\n"
+        return msg("template_show_agent_seen", name, entry["about"], entry["prompt"])
+    return msg("template_show_agent", name, entry["about"], entry["prompt"]) + "\n" + section(entry["prompt"]) + "\n"
 
 
 def manner() -> str:
@@ -458,11 +452,11 @@ def command_render(args: argparse.Namespace) -> int:
     given = {**pairs(args.set, False), **pairs(args.set_file, True)}
     for name in given:
         entry = declared.get(name, {})
-        if name not in used or not (entry.get("prompt") or entry.get("values")):
+        if name not in used or not (entry or name in choices()):
             raise ValueError(msg("template_value_agent", args.template, name))
         if entry.get("required") and not given[name]:
             raise ValueError(msg("template_value_empty", args.template, name))
-        if entry.get("values"):
+        if name in choices():
             given[name] = choice(name, given[name])
         elif entry.get("form"):
             given[name] = text_forms.conform(name, entry["form"], given[name])

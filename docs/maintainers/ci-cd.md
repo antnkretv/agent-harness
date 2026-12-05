@@ -331,13 +331,13 @@ GitLab считает прерываемым, и без правила новы�
 
 ### Проходы ревью
 
-Планки и инструкции каждого прохода задают поля `review.passes[].doc` и `prompt`.
+Планку прохода задает поле `review.passes[].doc`, промпт - файл `.harness/kit/prompts/review/<проход>.md`.
 Состав и параметры проходов печатает план выбранной композиции.
 
 Конвейер круга (`review.workflow` методологии) зовет только подкоманды
 [`review-round.py`](../../payload/.harness/scripts/review/review-round.py): `prepare`, `pass <id>`, `guard` и у
 GitLab `yielded`, который отвечает, уступил ли круг и нужен ли аудит.
-Бюджет кругов и путь промпта каждого прохода объявлены разделом `review` в
+Бюджет кругов каждого прохода объявлен разделом `review` в
 [`.harness/kit/methodology.json`](../../payload/.harness/methodology.json), маркер вердикта - `tokens.passMarkers`,
 а усилие и наборы инструментов - ссылкой `runner` на `runners` методологии; копий
 в файлах CI нет, сверку держит [`check-pipeline.py`](../../payload/.harness/scripts/check/check-pipeline.py).
@@ -458,8 +458,8 @@ origin и при ушедшей вперед базе отказывает.
 ./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr <номер> --reason <ключ> --provider <агент> --execute --publish --context TestResults/review-context.md
 ```
 
-`--reason` - ключ причины из записи `LocalReason` реестра
-[`variables.json`](../../payload/.harness/templates/variables.json). Скрипт ставит его название в строку `Способ запуска`
+`--reason` - ключ причины `LocalReason` из `text_templates.choices()`
+([`text_templates.py`](../../payload/.harness/scripts/text/text_templates.py)). Скрипт ставит его название в строку `Способ запуска`
 вердикта после метки локального круга, а неизвестный ключ отклоняет. Свободного текста причины нет:
 технические подробности отказа удаленного круга шлюз дает агенту в сообщении шага, а не в вердикте.
 
