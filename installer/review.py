@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 from .catalog import effective, load_kit
 from .documents import json_text
-from .resources import (BRANCH_CONVENTIONS, INSTALLED_CATALOG, KIT_LINK, LOCK, PROJECT, Refusal, agent_links, git as runtime_git,
+from .resources import (BRANCH_CONVENTIONS, KIT_LINK, LOCK, PROJECT, Refusal, agent_links, git as runtime_git,
                         msg, sha256, visible_path)
 
 RUNNER = ".harness/scripts/review/review-local.py"
@@ -109,28 +109,26 @@ def project(raw: dict, remote: str, provider: str) -> dict:
                                               "extensions": {provider: {}}}}}
 
 
-def overlay(kit: Path, target: Path, config: dict, layer: dict[str, bytes]) -> None:
+def overlay(kit: Path, target: Path, config: dict, layer: dict) -> None:
     platform = target / ".harness"
     intended = target.absolute() / ".harness"
     if platform.resolve() != intended:
         raise Refusal(msg("review_bootstrap_symlink"))
     if platform.exists():
         shutil.rmtree(intended)
-    shutil.copytree(kit / "payload/.harness", target / KIT_LINK)
     shutil.copytree(kit / "payload/.harness/project", intended / "project")
-    for path, content in layer.items():
-        (target / path).write_bytes(content)
-    catalog = target / INSTALLED_CATALOG
-    catalog.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(kit / "modules.json", catalog)
+    for path, item in layer.items():
+        destination = target / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(item.content)
+        if item.executable:
+            destination.chmod(0o755)
     (target / PROJECT).write_text(json_text(config), encoding="utf-8", newline="\n")
 
 
-def overlaid(kit: Path, config: dict, layer: dict[str, bytes]) -> dict[str, str]:
-    files = {f"{KIT_LINK}/{path}": value for path, value in inventory(kit / "payload/.harness").items()}
-    files |= {path: sha256(content) for path, content in layer.items()}
+def overlaid(kit: Path, config: dict, layer: dict) -> dict[str, str]:
+    files = {path: sha256(item.content) for path, item in layer.items()}
     files |= {f".harness/project/{path}": value for path, value in inventory(kit / "payload/.harness/project").items()}
-    files[INSTALLED_CATALOG] = digest(kit / "modules.json")
     files[PROJECT] = sha256(json_text(config).encode())
     return files
 
@@ -160,10 +158,9 @@ def policy_documents(kit: Path, config: dict, root: Path, base: str) -> tuple[di
         text = renderer.render(content.decode("utf-8"), config, extra, path).rstrip("\r\n")
         return (text + "\n" if text else "").encode("utf-8")
 
-    paths = kit_catalog.enabled(config)
-    layer = {f"{KIT_LINK}/{path.removeprefix('.harness/')}": content for path, entry in metadata["files"].items()
-             if path.startswith(".harness/") and not path.startswith(".harness/project/") and kit_catalog.wanted(entry, paths)
-             and (content := rendered(path)) != (kit / "payload" / path).read_bytes()}
+    layer = {f"{KIT_LINK}/{item.path.removeprefix('.harness/')}": item
+             for item in renderer.plan(kit, metadata, kit_catalog.load_catalog(), config, root, {"files": {}})
+             if item.path.startswith(".harness/") and not item.path.startswith(".harness/project/")}
     existing = set(git(root, "ls-tree", "-r", "--name-only", base).splitlines())
     files = {}
     for path, entry in metadata["files"].items():
