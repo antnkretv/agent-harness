@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import script_paths  # noqa: E402,F401
+import script_paths  # noqa: E402
 from areas import load_map, resolve  # noqa: E402
 from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
 from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
@@ -45,6 +45,8 @@ class Outcome:
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
+
+
 def kit_env() -> dict[str, str]:
     return {**os.environ, "PYTHONPATH": os.pathsep.join([*script_paths.FOLDERS, *filter(None, [os.environ.get("PYTHONPATH")])])}
 
