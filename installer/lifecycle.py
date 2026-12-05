@@ -14,7 +14,7 @@ from .configure import origin_url
 from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
-from .resources import LOADER, LOCK, PROJECT, Refusal, kit_root, msg, read_lock, repository, say, sha256
+from .resources import LOADER, LOCK, PROJECT, Refusal, git, kit_root, msg, read_lock, repository, say, sha256
 
 
 def init(args: argparse.Namespace) -> int:
@@ -94,7 +94,7 @@ def touched(root: Path, shipped: dict) -> list[str]:
     written = {LOCK, PROJECT} | {path for path, meta in read_lock(root)["files"].items() if meta.get("role") != "seed"}
     written |= {path for path, meta in shipped.get("files", {}).items()
                 if meta.get("role") in ("json", "block") or meta.get("place") == "shell"}
-    listed = run("git status", ["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], root).stdout
+    listed = git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
     return sorted({line[3:] for line in listed.split("\0") if line[3:]} & written)
 
 

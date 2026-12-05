@@ -93,7 +93,7 @@ def git(root: Path, *args: str, check: bool = True, input: str | None = None) ->
     done = git_run(root, *args, input=input)
     if check and done.returncode != 0:
         raise Refusal(msg("git_failed", " ".join(args), done.stderr.strip()))
-    return done.stdout.strip()
+    return done.stdout.rstrip("\n")
 
 
 def check_ignore(root: Path, paths) -> list[tuple[str, str, str, str]]:

@@ -5,7 +5,7 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, UNCHECKED, base_ref, changed_since, generated, git, kit_layer, listed, machine_text, msg, payload, rule_setting, rules_by_id, say, skill_path, test_file, tracked
+from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, generated, kit_layer, listed, machine_text, msg, payload, rule_setting, rules_by_id, say, skill_path, test_file, tracked
 
 TOOL = "check-comments"
 STANDARD = rules_by_id()["comment-layer"]["doc"]
@@ -290,7 +290,7 @@ def project_constants(folder: str | None) -> dict[str, float]:
         return {}
     values: dict[str, float] = {}
     ambiguous: set[str] = set()
-    for source in git("ls-files", "--", posixpath.join(folder, "*.cs")).splitlines():
+    for source in gate_git("ls-files", "--", posixpath.join(folder, "*.cs"), unread=msg("gate_tree_unread")).splitlines():
         with open(os.path.join(ROOT, source), encoding="utf-8", errors="replace") as handle:
             for name, value in declared(handle.read(), CS_CONSTANT).items():
                 if values.setdefault(name, value) != value:

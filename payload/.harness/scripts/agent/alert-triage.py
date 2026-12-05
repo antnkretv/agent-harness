@@ -336,11 +336,9 @@ def release(args: argparse.Namespace) -> None:
     age = (at - date).total_seconds()
     print(msg("triage_release_live", iso(at), live, iso(date), session_cost.duration(age)))
     branch = "origin/" + release_branches()[0]
-    untagged = git("log", "--first-parent", "--format=%h", "--until=" + iso(at), f"{live}..{branch}",
-                   check=False).splitlines()
     if not git("rev-parse", "--verify", "--quiet", branch, check=False):
         print(msg("triage_release_no_branch", branch))
-    elif untagged:
+    elif untagged := git("log", "--first-parent", "--format=%h", "--until=" + iso(at), f"{live}..{branch}").splitlines():
         print(msg("triage_release_untagged", branch, live, len(untagged)))
         changes(live + ".." + untagged[0])
     later = [name for _, name in known[len(earlier):]]
@@ -838,8 +836,11 @@ def main() -> int:
     except Refused as error:
         print(error, file=sys.stderr)
         return 1
-    except (tracker.TrackerError, forge.ForgeError, GitError) as error:
+    except (tracker.TrackerError, forge.ForgeError) as error:
         print(msg("triage_refused", error), file=sys.stderr)
+        return 1
+    except GitError as error:
+        print(error, file=sys.stderr)
         return 1
 
 

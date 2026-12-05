@@ -14,7 +14,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
 from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
 from manifest_defaults import dotnet_apps  # noqa: E402
 
@@ -58,7 +58,8 @@ def secret_scan(*arguments: str, config: str = ".gitleaks.toml", docs: bool = Fa
 
 
 def write_ignored(path: str) -> None:
-    names = [name for name in git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z").split("\0") if name]
+    names = [name for name in gate_git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z",
+                                        unread=msg("gate_tree_unread")).split("\0") if name]
     pattern = "|".join(re.escape(name).replace("/", r"[/\\]") + ("" if name.endswith("/") else "$") for name in names)
     allowed = f"\n[[allowlists]]\npaths = ['''^(?:{pattern})''']\n" if names else ""
     with open(path, "w", encoding="utf-8", newline="\n") as handle:

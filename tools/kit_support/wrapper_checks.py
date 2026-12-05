@@ -17,11 +17,9 @@ PROCESS = {"run", "Popen", "call", "check_call", "check_output"}
 
 
 def shared(tree: ast.Module) -> dict[str, ast.stmt]:
-    found = {}
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            found.setdefault(node.name, node)
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node in tree.body:
+    found = {node.name: node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    for node in tree.body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             found.update((target.id, node) for target in targets if isinstance(target, ast.Name))
     return {name: node for name, node in found.items() if name in OWNERS}
