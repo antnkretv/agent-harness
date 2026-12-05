@@ -2,7 +2,7 @@
 
 Если голова, база и правила аудита не изменились, используй подтверждение прошлого прогона.
 
-Пройди по собственному дифу теми же планками, что и круг: [`.harness/kit/REVIEW.md`](../../../REVIEW.md),
+Пройди по собственному дифу теми же планками, что и круг: общая планка [`.harness/kit/prompts/review/common.md`](../../../prompts/review/common.md#стандарт),
 разделы планки файлов проходов [`.harness/kit/prompts/review/requirements.md`](../../../prompts/review/requirements.md#что-проверять)
 и [`.harness/kit/prompts/review/architecture.md`](../../../prompts/review/architecture.md#границы); вводный
 промпт прохода над разделами - для круга CI. Планки бери с базовой ветки - оттуда же, откуда их берет круг.

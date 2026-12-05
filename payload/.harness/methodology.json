@@ -120,7 +120,7 @@
       "copies": [
         ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md",
         "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/CONTRIBUTING.md",
-        ".harness/kit/REVIEW.md", "{{docs.paths.delivery}}/*.md", "{{docs.paths.operations}}/*.md", ".harness/kit/README.md", ".harness/kit/prompts/*/*.md",
+        "{{docs.paths.delivery}}/*.md", "{{docs.paths.operations}}/*.md", ".harness/kit/README.md", ".harness/kit/prompts/*/*.md",
         ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md", ".github/pull_request_template.md",
         ".gitlab/merge_request_templates/*.md", ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*.py",
         ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
@@ -511,7 +511,7 @@
         "threads": true,
         "context": true,
         "prose": {},
-        "doc": ".harness/kit/REVIEW.md",
+        "doc": ".harness/kit/prompts/review/code.md",
         "runner": "review-code"
       },
       {

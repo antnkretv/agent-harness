@@ -299,17 +299,17 @@ GitHub, где живет комплект, и их сверяет сверка 
 
 ## Свой скрипт проекта
 
-Свой скрипт проекта лежит вне папок комплекта: в коде проекта или в `.harness/project/`. Библиотеки
-комплекта он подключает через одну точку, а не по путям внутри комплекта: места файлов комплекта меняются
-от версии к версии, а точка подключения остается.
+Свой скрипт проекта лежит вне папок комплекта: в коде проекта или в `.harness/project/`, а запускает его
+`check-all.py` по полю `command` записи правила в разделе `rules` манифеста. Библиотеки комплекта он
+импортирует без пути к ним: `check-all.py` передает команде правила `PYTHONPATH` каталогов комплекта, места
+файлов в которых меняются от версии к версии.
 
 ```python
-sys.path.insert(0, str(ROOT / ".harness"))
-import harness_kit  # noqa: E402,F401 - модули комплекта: ci_common, manifest и другие
-from ci_common import msg  # noqa: E402
+from ci_common import msg
+from manifest import harness_file, root
 ```
 
-- `harness_kit.kit_file("<путь>")` - путь файла комплекта, например `utils/provisioning/messages.env`.
+- `harness_file("<путь>")` - путь файла комплекта, например `utils/provisioning/messages.env`.
 - Python скрипт проекта запускает `./.harness/hooks/python.cmd`.
 
 `apply` называет в предупреждениях файлы git проекта, которые лежат в папках комплекта `.harness/` вне

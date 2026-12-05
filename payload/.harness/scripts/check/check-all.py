@@ -30,6 +30,7 @@ class Gate:
     title: str = ""
     unset: list[str] | None = None
     tool: str = ""
+    env: dict[str, str] | None = None
 
 
 @dataclass
@@ -44,6 +45,7 @@ class Outcome:
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
+KIT_LIBRARIES = {**os.environ, "PYTHONPATH": os.pathsep.join([*script_paths.FOLDERS, *filter(None, [os.environ.get("PYTHONPATH")])])}
 
 
 def prose_needed(changed: list[str]) -> bool:
@@ -126,7 +128,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
         gates.append(Gate(CHANGE_GATES[0], [python, ".harness/kit/scripts/pipeline/task-worktree.py", "ci", "--base", base]))
         gates.append(Gate(CHANGE_GATES[1], [python, scripts + "check-pr-issue-link.py"]))
         gates.append(Gate(CHANGE_GATES[2], [python, scripts + "check-pr-size.py", "--base", base]))
-    gates += [Gate(rule, record["command"]) for rule, record in rules_by_id().items() if record.get("command")]
+    gates += [Gate(rule, record["command"], env=KIT_LIBRARIES) for rule, record in rules_by_id().items() if record.get("command")]
 
     apps = [app for app in get_records("apps", [])
             if (every or app.get("id") in code_raised) and app.get("check")]
@@ -162,11 +164,11 @@ def close_group() -> None:
         print(end, flush=True)
 
 
-def timed(title: str, command: list[str], cwd: str) -> Outcome:
+def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None = None) -> Outcome:
     open_group(title)
     started = time.monotonic()
     try:
-        code = subprocess.run([executable(command[0]), *command[1:]], cwd=cwd, check=False).returncode
+        code = subprocess.run([executable(command[0]), *command[1:]], cwd=cwd, env=env, check=False).returncode
         status, note = ("passed", "") if code == 0 else ("failed", msg("exit_code", code))
     except OSError as error:
         code, status, note = None, "error", msg("all_not_started", command[0], error.strerror)
@@ -196,7 +198,7 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
         gate.command = [found, *gate.command]
     if gate.prepare:
         gate.prepare()
-    outcome = timed(title, gate.command, ROOT)
+    outcome = timed(title, gate.command, ROOT, gate.env)
     outcome.rule = gate.rule
     return outcome
 

@@ -287,8 +287,7 @@ DOCS_KEYS = tuple(load_catalog_file()["docs"]["unions"])
 
 
 def kit_documents(root: Path) -> tuple[str, ...]:
-    reference = sorted(path.relative_to(root).as_posix() for path in (root / "docs" / "reference").rglob("*.md"))
-    return ("INSTALL.md", *reference)
+    return tuple(sorted(path.relative_to(root).as_posix() for path in (root / "docs" / "reference").rglob("*.md")))
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:

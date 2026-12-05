@@ -134,7 +134,7 @@ def overlaid(kit: Path, config: dict, layer: dict) -> dict[str, str]:
 
 
 POLICY_FILES = ("AGENTS.md", "specs/README.md", "docs/README.md", ".specify/memory/constitution.md",
-                ".harness/AGENTS.md", ".harness/REVIEW.md", ".harness/CONTRIBUTING.md", ".harness/README.md")
+                ".harness/AGENTS.md", ".harness/CONTRIBUTING.md", ".harness/README.md")
 POLICY_PREFIXES = ("docs/platform/", ".agents/skills/")
 
 

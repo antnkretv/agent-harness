@@ -107,7 +107,6 @@
     ".harness/CONTRIBUTING.md": {"render": true},
     ".harness/ah.py": {"place": "shell"},
     ".harness/dotnet/Harness.Build.targets": {"module": "stack/dotnet", "place": "shell"},
-    ".harness/harness_kit.py": {"place": "shell"},
     ".harness/hooks/code-cleanup.ps1": {"module": "stack/dotnet"},
     ".harness/hooks/cursor-relay.py": {"module": "agents/cursor"},
     ".harness/hooks/dispatch.py": {"place": "shell"},

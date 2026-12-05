@@ -24,7 +24,7 @@
   вставки `agent/read-only.md` и `review/local-inputs.md`. Инструкции шлюза сессии код не называет: их
   выбирает вариант шага в `methodology.json`, вставку описания PR `steps/draft-pr/draft-pr/description.md`
   варианты `draft` и `stats` дописывают полем `prompt`.
-- **Критерии ревью:** планка в файле прохода `.harness/kit/prompts/review/<проход>.md`, `.harness/kit/REVIEW.md` и корневой
+- **Критерии ревью:** общая планка `.harness/kit/prompts/review/common.md`, планка в файле прохода `.harness/kit/prompts/review/<проход>.md` и корневой
   `REVIEW.md`, если он есть. Все они берутся из базы запроса, поэтому запрос не меняет правила своего ревью.
 - **Фразы:** разделы `## <id>` файла `.harness/kit/prompts/review/phrases.md` - короткие фразы, которые конвейер подставляет
   в промпт и файлы данных, например на месте отсутствующего каталога входов.
