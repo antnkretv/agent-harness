@@ -30,13 +30,6 @@ MSG_junction='ah: ссылка %s на версию в кеше не созда�
 MSG_link_busy='ah: файл блокировки %s не создан за 30 с: ссылку на версию меняет другой процесс или каталог кеша закрыт для записи'
 MSG_failed='ah: %s'
 MSG_help='Загрузить комплект версии из lock.json и передать ему команду: install, upgrade, change, apply, doctor; --archive <архив> - архив версии вместо скачивания выпуска; справка команды - python3 .harness/ah.py <команда> --help'
-MSG_hook_usage='ah: после dispatch.py нужно имя хука из .harness/hooks'
-MSG_hook_unknown='в .harness/hooks нет хука %s'
-MSG_hook_refused='выполните python3 .harness/ah.py install: %s'
-MSG_hook_runner='ah: хук %s не запущен: %s'
-MSG_start_unplaced='ah: слой комплекта не поставлен, сессия идет без него: %s'
-MSG_settings_read='Чтение .harness/settings.env закрыто агентам: файл держит токены и личные настройки человека. Нужную настройку назовите человеку, значение он задает сам.'
-MSG_no_git_dir='ah: в %s нет каталога .git'
 
 
 def msg(key: str, *args: object) -> str:

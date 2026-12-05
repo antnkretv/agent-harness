@@ -375,5 +375,3 @@ def main() -> int:
 
     say(TOOL, msg("comments_failed", len(findings), STANDARD), sys.stderr)
     return 1
-
-

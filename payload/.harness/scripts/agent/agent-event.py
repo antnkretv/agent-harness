@@ -39,6 +39,7 @@ from ci_common import (  # noqa: E402
     log_tail,
     agent_run_command,
     annotation,
+    warn,
     agent_context,
     check_context,
     forge,
@@ -122,9 +123,9 @@ def command_gate(args: argparse.Namespace) -> int:
         print(verdict(event, enabled))
     except forge.ForgeError as error:
         if event is None or event.kind != "round":
-            print(annotation("warning", "event_unread", error))
+            warn("event_unread", error)
         else:
-            print(annotation("warning", "event_round_unread", event.run, reference(event), error))
+            warn("event_round_unread", event.run, reference(event), error)
         enabled = False
     forge.set_output("enabled", "true" if enabled else "false")
     forge.set_output("number", "" if event is None or event.number is None else str(event.number))

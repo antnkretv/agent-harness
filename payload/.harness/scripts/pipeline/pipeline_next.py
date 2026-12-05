@@ -198,7 +198,6 @@ def pipeline_steps(state: dict) -> list[dict]:
     return [step for _, step in engine.pairs(engine.stages(state_pipeline(state)))]
 
 
-
 def next_command(state: dict, pipeline: str = "") -> str:
     return NEXT.format(pipeline or state_pipeline(state), state["session"])
 
@@ -241,7 +240,6 @@ def session_values(state: dict) -> dict:
 def terms(state: dict) -> str:
     context = Course(state)
     return facts_change.terms(context) if pipeline_facts.produced(context.step_list, "task-branch") else ""
-
 
 
 def reported(state: dict, outcome: str) -> str:
@@ -380,7 +378,6 @@ def report(flow: "Session", pull, known: bool | None, outcome: str) -> dict:
 def final(flow: "Session", kind: str, pull, known: bool | None, outcome: str, **fields) -> Step:
     return Step(kind, reported(flow.state, outcome), terminal=True, anchor=outcome,
                 report=report(flow, pull, known, outcome), **fields)
-
 
 
 def summary(root: Path, state: dict, text: str) -> str:
@@ -756,7 +753,6 @@ def session_for(root: Path, state: dict, workspace: Workspace | None = None) -> 
     return session_kind(state).open(root, state, workspace)
 
 
-
 def waited(root: Path, state: dict, args: argparse.Namespace) -> Step:
     wait = fallback("waitMinutes") * 60 if args.background else WAIT_SECONDS
     deadline, poll = time.time() + wait, min(fallback("pollMinutes") * 60, wait / 4)
@@ -819,7 +815,6 @@ def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "", 
     if live(root, session):
         update(root, session, heard)
     return ""
-
 
 
 def after_close(root: Path, session: str, starting: bool, paths: list[Path]) -> str:
@@ -1062,7 +1057,6 @@ def owned(step: Step, run: str) -> dict:
     return step.spec
 
 
-
 def cli(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="pipeline-run.py next", description=msg("gate_cli"))
     parser.add_argument("pipeline", choices=engine.entry_pipelines())
@@ -1103,7 +1097,6 @@ def cli(argv: list[str]) -> int:
     except (RuntimeError, OSError, ValueError, KeyError, forge.ForgeError) as error:
         print(msg("gate_failed", error), file=sys.stderr)
         return 1
-
 
 
 def await_merge(root: Path, change: int, detach: bool) -> int:

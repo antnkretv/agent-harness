@@ -561,11 +561,8 @@ def failure_stages(plan_path: str, plan: dict) -> dict[str, str]:
 
 
 def write_receipt(log: str, target: verdict.Target, name: str) -> None:
-    with open(log, "rb") as handle:
-        digest = hashlib.sha256(handle.read()).hexdigest()
     with open(log + ".receipt.json", "w", encoding="utf-8") as handle:
-        json.dump({"head": target.head, "base": target.base, "policy": target.policy,
-                   "pass": name, "log": digest, "exit": 0, "run": target.url, "task": target.task}, handle, sort_keys=True)
+        json.dump(verdict.receipt(log, target, name), handle, sort_keys=True)
 
 
 def keep_result(log: str, path: str, target: verdict.Target, name: str, valid: bool) -> None:

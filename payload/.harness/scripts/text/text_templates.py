@@ -365,7 +365,7 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
 
         found["ChangeLink"] = forge.change_link(args.change)
     if args.commit:
-        found["SHA"] = git("rev-parse", "--verify", "--quiet", args.commit + "^{commit}")
+        found["SHA"] = git("rev-parse", "--verify", "--quiet", args.commit + "^{commit}", check=False)
         if not found["SHA"]:
             raise ValueError(msg("template_commit_unknown", args.commit))
     if used & {"SessionLink", "SessionModel"}:

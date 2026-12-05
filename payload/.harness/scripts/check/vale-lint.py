@@ -102,8 +102,6 @@ def write_glossary_rule() -> None:
     say(TOOL, msg("vale_glossary_written", GLOSSARY_RULE, expected.count("\n  ") if expected else 0), sys.stderr)
 
 
-
-
 def gate_inputs() -> tuple[str, ...]:
     record = rules_by_id()["prose"]
     return (record["gate"], GLOSSARY, *record.get("inputs", []))

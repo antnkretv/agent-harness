@@ -89,11 +89,6 @@ CUT_PREFIX, BACK_PREFIX = "release/", "back-merge/"
 GIT_LOW_SPEED = (("http.lowSpeedLimit", "1024"), ("http.lowSpeedTime", "60"))
 
 
-def git_auth() -> dict | None:
-    forge = importlib.import_module("forge")
-    return forge.git_env() if any(os.environ.get(name) for name in forge.token_names) else None
-
-
 def head_checks(head: str) -> dict:
     forge = importlib.import_module("forge")
     found = forge.commit_results(head)
@@ -101,7 +96,6 @@ def head_checks(head: str) -> dict:
         if check.name not in found or getattr(check, "kind", "") in ("job", "check"):
             found[check.name] = check
     return found
-
 
 
 def protected_status(name: str) -> bool:
@@ -433,7 +427,7 @@ def app_prefix(path: str) -> str:
 
 def listed() -> list[str]:
     found = gate_git("ls-files", "-z", "--cached", "--others", "--exclude-standard",
-                       unread=msg("gate_tree_unread")).split("\0")
+                     unread=msg("gate_tree_unread")).split("\0")
     placed = (path for path in shell_files() if os.path.isfile(os.path.join(ROOT, path)))
     return sorted({path for path in (*found, *installed_files(), *placed) if path})
 
@@ -632,8 +626,4 @@ def agent_run_command(provider: str, mode: str, model: str, effort: str, prompt_
 
 
 def has_ref(ref: str) -> bool:
-    done = subprocess.run(
-        ("git", "rev-parse", "--verify", "--quiet", ref),
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-    )
-    return done.returncode == 0
+    return git_run("rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0

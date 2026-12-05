@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import functools
+import os
 import subprocess
 from collections.abc import Mapping
 
@@ -13,19 +15,26 @@ class GitError(RuntimeError):
     pass
 
 
+@functools.cache
+def token_env() -> dict[str, str] | None:
+    import forge
+
+    return forge.git_env() if any(os.environ.get(name) for name in forge.token_names) else None
+
+
 def git_run(*args: str, cwd: str | None = None, env: Mapping[str, str] | None = None, input: str | bytes | None = None,
-            check: bool = True, hooks: bool = True, binary: bool = False,
+            check: bool = True, hooks: bool = True, auth: bool = False, binary: bool = False,
             timeout: float | None = None) -> subprocess.CompletedProcess:
     text = {} if binary else {"text": True, "encoding": "utf-8", "errors": "replace"}
     done = subprocess.run(["git", "-c", "core.quotepath=false", *(() if hooks else NO_HOOKS), *args], cwd=cwd or root(),
-                          env=env, input=input, capture_output=True, timeout=timeout, **text)
+                          env=(token_env() or env) if auth else env, input=input, capture_output=True, timeout=timeout,
+                          **text)
     if check and done.returncode:
         said = done.stderr.decode("utf-8", "replace") if binary else done.stderr
         raise GitError(msg("git_failed", " ".join(args), said.strip() or msg("exit_code", done.returncode)))
     return done
 
 
-def git(*args: str, cwd: str | None = None, env: Mapping[str, str] | None = None, input: str | None = None,
-        check: bool = True, hooks: bool = True) -> str:
-    done = git_run(*args, cwd=cwd, env=env, input=input, check=check, hooks=hooks)
+def git(*args: str, **options) -> str:
+    done = git_run(*args, **options)
     return "" if done.returncode else done.stdout.rstrip("\n")

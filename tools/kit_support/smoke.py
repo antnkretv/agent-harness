@@ -518,7 +518,7 @@ class Smoke:
         payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "cat " + SETTINGS}})
         done = run(["bash", "-c", f"printf '%s' '{payload}' | .harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate claude tool"],
                    self.repo)
-        self.check(msg("smoke_settings_denied"), done.returncode == 2 and dispatcher().loader().MSG_settings_read in done.stderr
+        self.check(msg("smoke_settings_denied"), done.returncode == 2 and dispatcher().MSG_settings_read in done.stderr
                    and "Read(./" + SETTINGS + ")" in self.read(".claude/settings.json"))
         project = self.read_json(PROJECT)
         self.write_json(PROJECT, {**project, "setup": {"session": ["touch smoke-session-first", "test -f smoke-session-first && touch smoke-session-step"]}})

@@ -16,7 +16,6 @@ from pipeline_facts import Action, Fact, act, end, wait
 from pipeline_state import Blocked
 from process_config import fallback
 import text_templates
-from task_workspace import authorized
 
 RELEASE_START_MINUTES = 180
 
@@ -24,7 +23,7 @@ RELEASE_START_MINUTES = 180
 def cut_of(head: str, source: str) -> bool:
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
         return False
-    git_run("fetch", "--quiet", "origin", source, check=False, timeout=60)
+    git_run("fetch", "--quiet", "origin", source, check=False, auth=True, timeout=60)
     return git_run("merge-base", "--is-ancestor", head, f"origin/{source}", check=False, timeout=30).returncode == 0
 
 
@@ -110,7 +109,7 @@ def cut(context, stage: dict, step: dict):
 def cuttable(context) -> bool:
     from release import plan
     base = branches(context)[1]
-    git("fetch", "--quiet", "--tags", "origin", base, check=False, cwd=context.root, env=authorized())
+    git("fetch", "--quiet", "--tags", "origin", base, cwd=context.root, check=False, auth=True)
     return plan(git("rev-parse", f"origin/{base}^{{commit}}", cwd=context.root), major=False)["mode"] == "release"
 
 
@@ -253,7 +252,7 @@ def request_fix_review(context, step, args, head: str = "") -> None:
 
 
 def release_closed(context, stage: dict, step: dict):
-    if context.pull.state == "open" or git("ls-remote", "--heads", "origin", "refs/heads/" + context.pull.head, cwd=context.root, env=authorized()):
+    if context.pull.state == "open" or git("ls-remote", "--heads", "origin", "refs/heads/" + context.pull.head, cwd=context.root, auth=True):
         return act("close", head=fix(context).merge_sha)
     return None
 

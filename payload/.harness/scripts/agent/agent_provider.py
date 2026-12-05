@@ -9,7 +9,7 @@ import sys
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from ci_common import REVIEW_SCHEMA, ROOT, annotation, forge, git, linked, msg
+from ci_common import REVIEW_SCHEMA, ROOT, forge, git, linked, msg, warn
 from manifest import catalog_module
 from executables import command as executable_command
 from agent_models import Session, SessionError
@@ -121,13 +121,13 @@ def environment(args: argparse.Namespace) -> dict[str, str]:
     try:
         return forge.git_env(env)
     except forge.ForgeError as error:
-        print(annotation("warning", "agent_run_no_git_env", error))
+        warn("agent_run_no_git_env", error)
         return env
 
 
 def configured(env: dict[str, str], workdir: Path, key: str) -> bool:
     try:
-        return bool(git("config", key, cwd=workdir, env=env, check=False).strip())
+        return bool(git("config", key, cwd=workdir, env=env, check=False))
     except OSError:
         return False
 

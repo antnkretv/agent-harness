@@ -30,9 +30,6 @@ def say(key: str, *args: object) -> None:
     print(msg(key, *args), flush=True)
 
 
-NO_HOOKS = ("-c", "core.hooksPath=/dev/null")
-
-
 class Refusal(Exception):
     pass
 
@@ -84,10 +81,10 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def git(root: Path, *args: str, check: bool = True, input: str | None = None, hooks: bool = True) -> str:
+def git(root: Path, *args: str, check: bool = True, input: str | None = None) -> str:
     try:
-        done = subprocess.run(["git", "-c", "core.quotepath=false", *(() if hooks else NO_HOOKS), *args], cwd=root,
-                              input=input, capture_output=True, text=True, encoding="utf-8")
+        done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=root, input=input, capture_output=True,
+                              text=True, encoding="utf-8")
     except OSError as error:
         raise Refusal(msg("git_missing", error)) from None
     if check and done.returncode != 0:

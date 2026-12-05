@@ -113,7 +113,7 @@ def prepare_tree(base_ref: str, head: str, base: str) -> None:
 def drop_tree(head: str, base: str) -> None:
     for path in (base, head):
         if os.path.isdir(path):
-            git("worktree", "remove", "--force", path, cwd=path, check=False, hooks=False)
+            git("worktree", "remove", "--force", path, check=False)
 
 
 def emit_pass(base: str, name: str, pr: str, kind: str, data: str) -> dict:
@@ -433,8 +433,8 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
             sink.write(source.read())
 
     warn_drift(base)
-    head_sha = git("rev-parse", "HEAD", cwd=head)
-    fork = git("merge-base", git("rev-parse", "HEAD", cwd=base), head_sha, cwd=head)
+    head_sha, base_sha = git("rev-parse", "HEAD", cwd=head), git("rev-parse", "HEAD", cwd=base)
+    fork = git("merge-base", base_sha, head_sha, cwd=head)
     review_inputs.write_inputs(head, data, fork, head_sha)
     say(TOOL, msg("local_maps_built", data))
 
@@ -446,10 +446,8 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
         say(TOOL, msg("local_context_unused"), sys.stderr)
 
     if args.dry_run:
-        plan = {"pr": str(args.pr), "head_sha": git("rev-parse", "HEAD", cwd=head),
-                "base_sha": git("rev-parse", "HEAD", cwd=base), "head": head, "base": base,
-                "snapshot": snapshot(head), "base_snapshot": snapshot(base),
-                "task_hash": original[2],
+        plan = {"pr": str(args.pr), "head_sha": head_sha, "base_sha": base_sha, "head": head, "base": base,
+                "snapshot": original[0], "base_snapshot": original[1], "task_hash": original[2],
                 "reason": reason, "reason_key": args.reason, "label": values["label"], "mark": mark,
                 "timeout_minutes": minutes, "provider": kind,
                 "passes": [{"id": entry["id"],

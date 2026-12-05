@@ -17,7 +17,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, replace
-from ci_common import annotation, forge, methodology, msg, say
+from ci_common import annotation, file_hash, forge, methodology, msg, say
 
 STATE = {state: (result, methodology(f"tokens.verdicts.{state}"))
          for state, result in (("approve", "success"), ("changes", "failure"))}
@@ -130,16 +130,17 @@ def current(target: Target) -> bool:
                 and target.task and target.task == review_evidence.task_hash(target.change))
 
 
+def receipt(log: str, target: Target, name: str) -> dict:
+    return {"head": target.head, "base": target.base, "policy": target.policy, "pass": name, "log": file_hash(log),
+            "exit": 0, "run": target.url, "task": target.task}
+
+
 def execution_receipt(log: str, target: Target, name: str) -> bool:
     try:
         with open(log + ".receipt.json", encoding="utf-8") as handle:
-            found = json.load(handle)
-        with open(log, "rb") as handle:
-            digest = hashlib.sha256(handle.read()).hexdigest()
+            return json.load(handle) == receipt(log, target, name)
     except (OSError, ValueError):
         return False
-    return found == {"head": target.head, "base": target.base, "policy": target.policy,
-                     "pass": name, "log": digest, "exit": 0, "run": target.url, "task": target.task}
 
 
 def reply_mark(target: Target, name: str, item: forge.InlineComment) -> str:

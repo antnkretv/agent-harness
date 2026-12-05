@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import functools
 import io
 import importlib
 import importlib.util
@@ -27,11 +26,12 @@ AUTHORITY_ENV = ("GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_API_URL", "GI
                  "CI_SERVER_URL", "CI_API_V4_URL")
 
 
-git = functools.partial(runtime_git, hooks=False)
-
-
 def providers(catalog: dict) -> tuple[str, ...]:
     return tuple(catalog["modules"]["agents"]["extensions"])
+
+
+def git(root: Path, *args: str) -> str:
+    return runtime_git(root, "-c", "core.hooksPath=/dev/null", *args)
 
 
 def digest(path: Path) -> str:

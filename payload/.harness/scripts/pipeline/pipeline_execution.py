@@ -92,7 +92,7 @@ class Pipeline:
     def snapshot(self) -> dict:
         change = self.change() if self.args.change or self.state.get('change') else None
         base = getattr(change, 'base_sha', '') or forge.branch_head(self.args.base.removeprefix('origin/'))
-        if not base or git('rev-parse', '--verify', base, check=False, cwd=self.runtime.path) != base:
+        if not base or git('rev-parse', '--verify', base, cwd=self.runtime.path, check=False) != base:
             raise Blocked(msg('runtime_current_remote_base_is_unavailable_locally_fetch_it_before_contin'))
         return {'head': git('rev-parse', 'HEAD', cwd=self.runtime.path), 'base': base, 'source': self.runtime.source(), 'policy': review_evidence.policy_hash(base), 'composition': digest(self.composition), 'task': self.context}
 
