@@ -4,7 +4,6 @@ import json
 import os
 import sys
 from ci_common import forge, msg
-from text_templates import variables
 from manifest import METHODOLOGY, harness_file
 from process_config import agent_prompts, agent_session, fallback, passes, process_entries, selected_runner, session
 from process_validation import check_tool_copies, check_contract, check_docs_free_of_markers, check_fact_copies, check_fallback, check_gitlab_root, check_installed_manifest, check_kinds, check_paths, check_prompts, check_review, check_workflow, diverged
@@ -20,12 +19,8 @@ def emit_fallback() -> int:
     return 0
 
 
-def given() -> dict[str, str]:
-    return {key: value for key, value in os.environ.items() if key in variables()}
-
-
 def emit_agent(name: str) -> int:
-    fields, prompt = agent_session(name, given())
+    fields, prompt = agent_session(name, dict(os.environ))
     for key, value in fields.items():
         print(f"{key}={value}")
     print("prompt<<PIPELINE_PROMPT_EOF")
@@ -66,9 +61,9 @@ def main() -> int:
 
     try:
         if args.emit_pass:
-            values = given()
             print(json.dumps(session(args.emit_pass, forge.change_link(args.change) if args.change else "",
-                                     values.get("ReviewInput", ""), values.get("ReviewDecided", ""), args.provider),
+                                     os.environ.get("ReviewInput", ""), os.environ.get("ReviewDecided", ""),
+                                     args.provider),
                              ensure_ascii=False))
             return 0
         if args.emit_fallback:
