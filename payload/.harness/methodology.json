@@ -407,7 +407,7 @@
           "since": true,
           "prompts": {
             "fix": {
-              "text": "Check ${CheckName} в CI упал на голове ${Head}: прочитай журнал задания командой ./.harness/hooks/python.cmd .harness/kit/lib/forge.py job-log ${CheckUrl}, исправь причину, закоммить и запушь. Без нового круга конвейер принимает только правку меньше ${FixLines} строк в пределах policies.postApprovalFix; полные условия - ${FixDoc}; иначе конвейер запросит новый круг. Пересобери описание PR ${ChangeNumber} с --change ${ChangeNumber}: конвейер перечислит в нем принятые правки."
+              "text": "Check ${CheckName} в CI упал на голове ${Head}: прочитай журнал задания командой ./.harness/hooks/python.cmd .harness/kit/lib/forge.py job-log ${CheckUrl}, исправь причину, закоммить и запушь. Апрув проходов постоянен: новый круг не запускается, а мерж головы после апрувов передается человеку."
             },
             "wait": {
               "text": "Все проходы одобрены, шаг ${StepKey} ждет Check ${CheckName} в CI на голове ${Head}; check-all локально не запускай. Жди командой ${GateCommand} --wait: она ждет пару минут и возвращает следующий шаг. Если среда умеет фоновые задачи, запусти вместо нее ${GateCommand} --wait --background фоновой задачей с таймаутом не меньше часа и закончи ход: команда вернется, когда Check завершится, и о ее завершении придет уведомление. Ждать через sleep, Monitor и опрос не нужно.",
@@ -742,7 +742,6 @@
       ]
     },
     "size": {"doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests", "files": 50, "lines": 1500, "exclude": ["*.lock", ".harness/project/lock.json"]},
-    "postApprovalFix": {"doc": ".harness/kit/README.md#правка-после-апрува", "lines": 50, "build": []},
     "authorship": {"doc": "{{harness.docs}}/templates.md#тексты-агента", "signatures": ["<!-- agent -->"]},
     "permissions": {
       "deny": [

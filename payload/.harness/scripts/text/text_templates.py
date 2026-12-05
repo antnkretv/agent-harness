@@ -34,7 +34,7 @@ PARTS = "parts/"
 FORMS = text_forms.FORMS
 CALL = re.compile(r"""\btext_templates\.render\(\s*["']([^"']+)["']""")
 COMMAND = re.compile(r"\btext_templates\.py render ([a-z0-9-]+/[a-z0-9-]+)")
-RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeFixes", "ChangeStats", "ChangeAttribution", "SessionLink", "SessionModel"}
+RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "ChangeAttribution", "SessionLink", "SessionModel"}
 PUBLISHED = ("comment/", "issue/")
 DESCRIPTION = "change/description"
 COMMIT = "commit/message"
@@ -409,16 +409,6 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
         if links:
             found["ChangeIssues"] = "\n".join(tracker.link_phrase(key, closing)
                                               for closing in (True, False) for key in links if links[key] is closing)
-    if "ChangeFixes" in used and args.change is not None:
-        import post_approval
-
-        try:
-            fixes = post_approval.accepted(args.change)
-        except RuntimeError as error:
-            raise ValueError(str(error)) from None
-        if fixes:
-            found["ChangeFixes"] = render("parts/change-fixes", {
-                "FixCommits": "\n".join(f"- {sha[:9]} {subject}" for sha, subject in fixes)})
     if "ChangeStats" in used and (args.session or published):
         try:
             kept = change_cost.kept(published) if published else None

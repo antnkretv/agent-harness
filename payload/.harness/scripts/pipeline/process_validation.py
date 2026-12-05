@@ -159,7 +159,7 @@ def check_paths(problems: list[str]) -> None:
             continue
         for path in (rule["doc"], *([rule["gate"]] if rule.get("gate") else [])):
             check_target(path, msg("pipeline_where_rule", rule["id"]), problems)
-    for name in ("findings", "size", "postApprovalFix", "authorship", "issues"):
+    for name in ("findings", "size", "authorship", "issues"):
         check_target(methodology(f"policies.{name}")["doc"], msg("pipeline_where_policy", name), problems)
 
 

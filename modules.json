@@ -27,13 +27,11 @@
   "stacks": {
     "dotnet": {
       "policies": {
-        "postApprovalFix": {"build": ["*.csproj", "*.props", "*.targets", "*.sln", "*.slnx", "*/global.json", "global.json"]},
         "size": {"exclude": ["*.lock.json"]}
       }
     },
     "node": {
       "policies": {
-        "postApprovalFix": {"build": ["*package.json", "*package-lock.json", "*tsconfig*.json"]},
         "size": {"exclude": ["*-lock.json", "*-lock.yaml"]}
       }
     }

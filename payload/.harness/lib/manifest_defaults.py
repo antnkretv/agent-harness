@@ -275,7 +275,6 @@ MANIFEST = {
         "issues": {"shape": "object", "properties": {"priorities": TEXTS, "types": {"shape": "object", "names": ID, "each": {
             "shape": "object", "properties": {"commit": {"shape": "choice", "values": COMMITS, "required": True}}}}}},
         "size": {"shape": "object", "properties": {"exclude": TEXTS}},
-        "postApprovalFix": {"shape": "object", "properties": {"build": TEXTS}},
         "findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
     "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},
                                                 "session": {"shape": "texts", "pattern": COMMAND["pattern"]}}},

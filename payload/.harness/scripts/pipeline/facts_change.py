@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 
 import change_cost
 from ci_common import BASE_BRANCH, forge, msg, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
+import review_policy
 from task_workspace import Workspace, git
 
 
@@ -181,7 +183,11 @@ def awaited(context, step: dict):
     handoff = context.state["acks"].get("handoff", {}).get("head")
     if (label and context.state.get("entry", {}).get("merge") == "agent" and not context.pull.draft
             and not handoff == context.pull.head_sha == context.head):
-        return act("handoff", {"MergeLabel": label, "ChangeNumber": context.pull.number})
+        from facts_review import history, unreviewed
+
+        if unreviewed(context) or set(review_policy.covered(history(context)[2]).values()) == {context.pull.head_sha}:
+            return act("handoff", {"MergeLabel": label, "ChangeNumber": context.pull.number})
+        print(msg("gate_handoff_unapproved_head", context.pull.head_sha[:9]), file=sys.stderr)
     if labels(context) & set(context.pull.labels):
         found = step.get("handoff", {})
         return act("merge", {

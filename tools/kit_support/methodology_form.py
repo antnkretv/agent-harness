@@ -52,7 +52,6 @@ POLICIES = record({
                       "types": table(record({"commit": choice(*manifest_defaults().COMMITS)}))}),
     "findings": record({"doc": PATH, "defer": {**TEXTS, "pattern": r"[^A-ZА-ЯЁ]*\S"}}),
     "size": record({"doc": PATH, "files": COUNT, "lines": COUNT, "exclude": TEXTS}),
-    "postApprovalFix": record({"doc": PATH, "lines": COUNT, "build": {"shape": "texts", "minimum": 0}}),
     "authorship": record({"doc": PATH, "signatures": TEXTS}),
     "permissions": record({"deny": listed(record({"id": ID, "bash": TEXT, "prefix": {"shape": "flag", "required": True}}), "id")}),
 })

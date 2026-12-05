@@ -65,16 +65,12 @@ def verdicts(pull) -> tuple[dict[str, dict], set[str], list[tuple[str, str, str]
 
 
 def pending_passes(pull, current: dict, events: list[tuple[str, str, str]]) -> list[dict]:
-    import post_approval
-
     entries = review_policy.passes()
     approved = review_policy.covered(events)
     missing = {entry["id"] for entry in entries if entry["id"] not in current}
     files = (forge.change_files(pull.number) or []) if missing else []
     return [entry for entry in entries
-            if entry["id"] in approved and post_approval.stale(approved[entry["id"]], pull.head_sha, pull.fetch_ref,
-                                                                     pull.base)
-            or entry["id"] not in approved and current.get(entry["id"], {}).get("state") != "approve"
+            if entry["id"] not in approved and current.get(entry["id"], {}).get("state") != "approve"
             and not (entry["id"] in missing and review_policy.prose_only(entry, files))]
 
 
@@ -247,8 +243,7 @@ def judged(pipeline, request: bool = False) -> str:
         if mark:
             marks.append(mark)
     marks.reverse()
-    routes = review_policy.route(marks, list(files), change.head_sha, change.base_sha, policy, task,
-                                 change.fetch_ref, change.base)
+    routes = review_policy.route(marks, list(files), change.head_sha, change.base_sha, policy, task)
     if not routes:
         raise Blocked(msg('runtime_no_mandatory_review_passes_configured'))
     states = forge.commit_results(change.head_sha)
@@ -304,11 +299,7 @@ def verified(context, stage: dict, step: dict):
     state = getattr(check, "state", "")
     if state == "success" and getattr(check, "kind", "") == "job":
         return EXECUTOR
-    import post_approval
-
-    policy = post_approval.policy()
-    values = {"ChangeNumber": context.pull.number, "CheckName": check_context(), "CheckUrl": getattr(check, "url", ""),
-              "FixLines": policy["lines"], "FixDoc": policy["doc"]}
+    values = {"ChangeNumber": context.pull.number, "CheckName": check_context(), "CheckUrl": getattr(check, "url", "")}
     if state == "pending":
         return wait("wait", values)
     if state in ("", "skipped", "success"):
@@ -408,7 +399,7 @@ FACTS = {
         "local": ("ReviewPasses", "WaitMinutes", "RoundReason", "WorkTree", "ChangeNumber", "LocalReasonKey", "LocalContext",
                   "PassFlags", "SessionAgent", "ReviewModel")}, report=review_report),
     "ci-green": Fact(verified, dict.fromkeys(("fix", "wait", "missing"), (
-        "ChangeNumber", "CheckName", "CheckUrl", "FixLines", "FixDoc")), delegates=True),
+        "ChangeNumber", "CheckName", "CheckUrl")), delegates=True),
     "ready": Fact(ready, dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)), observe=observe_ready,
                   then="mark-ready"),
     "merge-authorized": Fact(authorized, handed, observe=observe_authorized, history=True),
