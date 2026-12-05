@@ -142,8 +142,6 @@ def main() -> int:
     if found:
         print(annotation("error", "diag_found", len(found)))
         return 1
-
-    print(msg("diag_clean", len(paths)))
     return 0
 
 

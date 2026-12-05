@@ -253,8 +253,8 @@ def main() -> int:
         forge.step_summary("\n".join(report) + "\n")
     for path, line, reason in failures + unread:
         print(f"{path}:{line}: {reason}")
-    print(msg("integrity_failed", len(failures)) if failures else msg("integrity_unread", len(unread)) if unread
-          else msg("integrity_clean", len(paths)))
+    if failures or unread:
+        print(msg("integrity_failed", len(failures)) if failures else msg("integrity_unread", len(unread)))
     return 1 if failures else UNCHECKED if unread else 0
 
 

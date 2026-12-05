@@ -24,7 +24,7 @@ cd "$root" || exit 1
 failed=0
 checked=0
 
-ok()   { checked=$((checked + 1)); printf '  ok    %s\n' "$1"; }
+ok()   { checked=$((checked + 1)); }
 fail() { checked=$((checked + 1)); failed=$((failed + 1)); printf '  FAIL  %s\n' "$1" >&2
          printf '        ждали: %s\n        было:  %s\n' "$2" "$3" >&2; }
 

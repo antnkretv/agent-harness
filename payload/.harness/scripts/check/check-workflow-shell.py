@@ -107,10 +107,8 @@ def problems(path: str) -> list[tuple[int, str]]:
 
 def main() -> int:
     argparse.ArgumentParser(description=msg("wfshell_cli")).parse_args()
-    total = 0
     failed = 0
     for path in workflow_files():
-        total += 1
         name = os.path.relpath(path, ROOT)
         for line, message in problems(path):
             failed += 1
@@ -121,8 +119,6 @@ def main() -> int:
         print(msg("wfshell_failed", failed))
         print(msg("wfshell_hint"))
         return 1
-
-    print(msg("wfshell_clean", total))
     return 0
 
 

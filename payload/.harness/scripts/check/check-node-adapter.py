@@ -125,7 +125,6 @@ def main() -> int:
     if problems or unread:
         print(msg("node_adapter_failed", len(problems) + len(unread)))
         return 1 if problems else UNCHECKED
-    print(msg("node_adapter_clean", len(apps)))
     return 0
 
 

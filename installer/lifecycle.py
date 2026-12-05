@@ -14,7 +14,7 @@ from .configure import origin_url
 from .prompt import answered, terminal
 from .install import apply
 from .lock_install import archive_build, loader
-from .resources import LOADER, LOCK, PROJECT, Refusal, git, kit_root, msg, read_lock, repository, sha256
+from .resources import LOADER, LOCK, PROJECT, Refusal, git, kit_root, msg, read_lock, repository, say, sha256
 
 
 def init(args: argparse.Namespace) -> int:
@@ -43,6 +43,8 @@ def configured(args: argparse.Namespace, change: bool) -> int:
         for line in problems:
             print("  - " + line)
         raise Refusal(msg("params_invalid", PROJECT))
+    if not quiet:
+        say("configure_done", PROJECT)
     given = getattr(args, "archive", None)
     if change and not given:
         return apply(argparse.Namespace(target=args.target, dry_run=False, archive=None, stage_gates=False))

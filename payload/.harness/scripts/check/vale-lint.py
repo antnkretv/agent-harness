@@ -257,9 +257,8 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
     return alerts
 
 
-def report(alerts: list[dict], files: list[str]) -> int:
+def report(alerts: list[dict]) -> int:
     if not alerts:
-        say(TOOL, msg("gate_clean", len(files)), sys.stderr)
         return 0
 
     alerts.sort(key=lambda a: (a["File"], a["Line"]))
@@ -365,7 +364,7 @@ def main() -> int:
     alerts: list[dict] = lint_coordinates(files)
     vale = program("vale") if values else None
     if not vale:
-        found = report(alerts, files)
+        found = report(alerts)
         if values:
             say(TOOL, msg("all_tool_missing", "vale", provisioning("vale")), sys.stderr)
             return found or UNCHECKED
@@ -373,7 +372,7 @@ def main() -> int:
 
     alerts.extend(lint_registries(vale, values))
 
-    return report(alerts, files)
+    return report(alerts)
 
 
 if __name__ == "__main__":

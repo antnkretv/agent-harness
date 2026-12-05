@@ -654,7 +654,6 @@ def prose_links(text: str) -> str:
 
 def report(title: str, problems: list[str], hint: str) -> bool:
     if not problems:
-        print(f"  OK   {title}")
         return True
     print(f"  FAIL {title}")
     for item in problems:

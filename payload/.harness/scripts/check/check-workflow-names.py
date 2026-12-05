@@ -28,9 +28,7 @@ def steps(path: str):
 def main() -> int:
     argparse.ArgumentParser(description=msg("wfnames_cli")).parse_args()
     spellings: dict[str, dict[str, list[str]]] = {}
-    total = 0
     for path in workflow_files():
-        total += 1
         name = os.path.relpath(path, ROOT)
         for number, step in steps(path):
             spellings.setdefault(key(step), {}).setdefault(step, []).append(f"{name}:{number}")
@@ -46,8 +44,6 @@ def main() -> int:
         print(msg("wfnames_count", len(split)))
         print(msg("wfnames_doc"))
         return 1
-
-    print(msg("wfnames_clean", total))
     return 0
 
 

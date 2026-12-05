@@ -100,7 +100,6 @@ def main() -> int:
     paths = args.files or [path for path in listed() if not args.docs or path.endswith((".md", ".mdc"))]
     problems = inspect(paths)
     if not problems:
-        print(msg("adr_clean", len(paths)))
         return 0
 
     for item in problems:

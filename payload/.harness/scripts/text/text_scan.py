@@ -267,7 +267,6 @@ def check(files: dict[str, str], surfaces) -> int:
     if failed:
         print("\n" + msg("textreg_failed", len(failed)))
         return 1
-    print(msg("gate_clean", len(files)))
     return 0
 
 

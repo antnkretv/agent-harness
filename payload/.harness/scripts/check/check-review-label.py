@@ -70,7 +70,6 @@ def main() -> int:
         problems.append(msg("review_label_not_covered", REQUEST))
 
     if not problems:
-        print(msg("review_label_clean", REQUEST, FAILED, seen))
         return 0
 
     print(msg("review_label_failed"))

@@ -29,7 +29,6 @@ def report(name: str, want, got) -> None:
     global failed, checked
     checked += 1
     if want == got:
-        print(f"  ok    {name}")
         return
     failed += 1
     print(f"  FAIL  {name}\n        ждали: {want}\n        было:  {got}", file=sys.stderr)

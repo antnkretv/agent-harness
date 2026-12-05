@@ -151,13 +151,14 @@ def dispatcher():
 
 
 class Smoke:
-    """Установка в пустой репозиторий без файлов источника и сценарии против нее: каждый печатает итог."""
+    """Установка в пустой репозиторий без файлов источника и сценарии против нее: печатаются только отказы."""
 
     def __init__(self, kit_folder: Path, adapters: list[str], work: Path):
         self.kit, self.adapters, self.work = kit_folder, adapters, work
         self.installed = kit_folder
         self.repo = work / "project"
         self.problems: list[str] = []
+        self.steps = 0
         self.archives: dict[Path, Path] = {}
         self.owner_answers: dict[str, str] = {}
 
@@ -224,15 +225,17 @@ class Smoke:
         """Отказ засчитывается, только если вывод называет ожидаемую причину: иначе отказал бы не тот гейт."""
         done = run(command, cwd or self.repo, env)
         passed = (done.returncode == code if code >= 0 else done.returncode != 0) and reason in done.stdout + done.stderr
-        print(("  ok    " if passed else "  FAIL  ") + title, flush=True)
+        self.steps += 1
         if not passed:
+            print("  FAIL  " + title, flush=True)
             self.problems.append(msg("kit_smoke_failed", title, done.returncode))
             print(done.stdout + done.stderr, flush=True)
         return passed
 
     def check(self, title: str, condition: bool) -> None:
-        print(("  ok    " if condition else "  FAIL  ") + title, flush=True)
+        self.steps += 1
         if not condition:
+            print("  FAIL  " + title, flush=True)
             self.problems.append(msg("kit_smoke_failed", title, "-"))
 
     def commit(self, message: str) -> None:
@@ -1640,6 +1643,9 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        return [problem for each in (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, steps, packed, hosted, plain, *sides) for problem in each.problems]
+        runs = (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, steps, packed, hosted, plain, *sides)
+        problems = [problem for each in runs for problem in each.problems]
+        print(msg("kit_smoke_done", sum(each.steps for each in runs), len(problems)), flush=True)
+        return problems
 
 

@@ -29,14 +29,15 @@ from text_forms import FILL, WHEN  # noqa: E402
 
 REPORTS = ("AuditReport", "ReviewReport", "SimplifyReport", "DelegatedReport")
 failed = 0
+checked = 0
 
 
 def report(name: str, passed: bool, detail: str = "") -> None:
-    global failed
-    print(("  ok    " if passed else "  FAIL  ") + name)
+    global failed, checked
+    checked += 1
     if not passed:
         failed += 1
-        print("        " + detail.strip(), file=sys.stderr)
+        print(f"  FAIL  {name}\n        {detail.strip()}", file=sys.stderr)
 
 
 def text(*args: str) -> subprocess.CompletedProcess:
@@ -126,7 +127,11 @@ def main() -> int:
         form_cases(Path(folder))
         checklist_cases(Path(folder))
         attribution_case(Path(folder))
-    return 1 if failed else 0
+    if failed:
+        print(f"text-forms: провалено {failed} из {checked}", file=sys.stderr)
+        return 1
+    print(f"text-forms: {checked} проверок пройдено")
+    return 0
 
 
 if __name__ == "__main__":
