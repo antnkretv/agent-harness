@@ -69,8 +69,6 @@ if [ -n "$solutions" ]; then
   while IFS= read -r solution; do
     dotnet restore "$solution" || { warn @check_failed "dotnet restore $solution"; status=1; }
   done <<< "$solutions"
-else
-  say @repo_deps_no_solution
 fi
 
 # shellcheck disable=SC2086
