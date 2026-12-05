@@ -59,6 +59,7 @@
     ".agents/rules/scope-findings.md": {"role": "managed", "place": "shell", "render": true},
     ".agents/rules/specs.md": {"module": "sdd/speckit", "role": "managed", "place": "shell", "render": true},
     ".agents/skills/README.md": {"role": "seed"},
+    ".agents/skills/ah-architecture-review/SKILL.md": {"render": true},
     ".agents/skills/ah-issue-dev/SKILL.md": {"render": true},
     ".agents/skills/ah-release/SKILL.md": {"module": "release/tag-flow"},
     ".agents/skills/speckit-market/SKILL.md": {"render": true},

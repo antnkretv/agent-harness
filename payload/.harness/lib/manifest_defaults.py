@@ -245,7 +245,8 @@ TEXT = {"shape": "text"}
 TEXTS = {"shape": "texts"}
 COMMAND = {"shape": "text", "pattern": r"[^\n]*\S[^\n]*", "required": True}
 BRANCH = {"shape": "text", "pattern": r"[\w./-]+", "required": True}
-DOC_PATH = {"shape": "text", "pattern": r"[^/\s](?:\S*[^/\s])?"}
+DOC_PATH = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}(?:/|$))[\w.-]+(?:/[\w.-]+)*"}
+DOC_INDEX = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}/)[\w.-]+(?:/[\w.-]+)*/[\w.-]+\.md"}
 ROLES = "format|lint|analyze|architecture|test"
 RULE = {"doc": {"shape": "text", "pattern": r"[^\s#]+(#\S+)?", "required": True}, "gate": TEXT, "command": TEXTS,
         "inputs": TEXTS, "copies": TEXTS, "base": {"shape": "flag"},
@@ -288,7 +289,8 @@ def manifest_shape(catalog: dict, methodology: dict) -> dict:
     known = {rule["id"]: {"shape": "object", "off": "settings", "properties": {
         "settings": {"shape": "object", "properties": rule.get("settings") or {}}}} for rule in methodology.get("rules", [])}
     rules = {**MANIFEST["rules"], "properties": known}
-    paths = {"shape": "object", "properties": {key: DOC_PATH for key in (catalog.get("docs") or {}).get("defaults", {}).get("paths", {})}}
+    paths = {"shape": "object", "properties": {key: DOC_INDEX if key == "index" else DOC_PATH
+                                               for key in (catalog.get("docs") or {}).get("defaults", {}).get("paths", {})}}
     docs = {**MANIFEST["docs"], "properties": {**MANIFEST["docs"]["properties"], "paths": paths}}
     return {"shape": "object", "properties": {**MANIFEST, "docs": docs, "rules": rules,
                                               "modules": {"shape": "object", "required": True, "properties": modules}}}

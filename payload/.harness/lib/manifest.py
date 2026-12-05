@@ -46,7 +46,8 @@ def harness_file(file: str) -> str:
     if file.startswith(PROJECT_FILES):
         return os.path.join(_ROOT, ".harness", file)
     found = os.path.join(KIT, file)
-    return os.path.join(KIT, "..", "..", "modules.json") if file == CATALOG and not os.path.exists(found) else found
+    source = file == CATALOG and os.path.basename(os.path.dirname(KIT)) == "payload" and not os.path.exists(found)
+    return os.path.join(KIT, "..", "..", "modules.json") if source else found
 
 
 def set_root(path: str) -> None:
