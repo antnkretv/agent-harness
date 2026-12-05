@@ -45,7 +45,8 @@ class Outcome:
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
-KIT_LIBRARIES = {**os.environ, "PYTHONPATH": os.pathsep.join([*script_paths.FOLDERS, *filter(None, [os.environ.get("PYTHONPATH")])])}
+def kit_env() -> dict[str, str]:
+    return {**os.environ, "PYTHONPATH": os.pathsep.join([*script_paths.FOLDERS, *filter(None, [os.environ.get("PYTHONPATH")])])}
 
 
 def prose_needed(changed: list[str]) -> bool:
@@ -128,7 +129,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
         gates.append(Gate(CHANGE_GATES[0], [python, ".harness/kit/scripts/pipeline/task-worktree.py", "ci", "--base", base]))
         gates.append(Gate(CHANGE_GATES[1], [python, scripts + "check-pr-issue-link.py"]))
         gates.append(Gate(CHANGE_GATES[2], [python, scripts + "check-pr-size.py", "--base", base]))
-    gates += [Gate(rule, record["command"], env=KIT_LIBRARIES) for rule, record in rules_by_id().items() if record.get("command")]
+    gates += [Gate(rule, record["command"], env=kit_env()) for rule, record in rules_by_id().items() if record.get("command")]
 
     apps = [app for app in get_records("apps", [])
             if (every or app.get("id") in code_raised) and app.get("check")]

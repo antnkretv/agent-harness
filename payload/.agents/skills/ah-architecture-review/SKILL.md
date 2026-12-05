@@ -21,7 +21,7 @@ description: Независимое архитектурное ревью PR, AD
 
 ## Источники
 
-Всегда прочитай общую планку [`.harness/kit/prompts/review/common.md`](../../../.harness/prompts/review/common.md#стандарт) и специализированную -
+Всегда прочитай общую планку [`.harness/kit/prompts/review/common.md`](../../../.harness/prompts/review/common.md#вес) и специализированную -
 разделы файла прохода [`.harness/kit/prompts/review/architecture.md`](../../../.harness/prompts/review/architecture.md#границы)
 после его вводного промпта для круга CI. Затем используй:
 

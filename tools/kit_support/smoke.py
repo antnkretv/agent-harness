@@ -339,12 +339,11 @@ class Smoke:
     def check_all(self) -> None:
         """Гейты проекта зеленые, и команда своего правила проекта импортирует библиотеки комплекта без пути к ним."""
         head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
-        self.write("tools/own.py", "import os\nimport sys\nfrom ci_common import msg\nfrom manifest import harness_file, root\n"
-                   "sys.exit(0 if os.path.isfile(harness_file('methodology.json')) and os.path.samefile(root(), os.getcwd()) else 1)\n")
+        self.write("tools/own.py", "import os\nimport ci_common\nimport manifest\nos.environ['HARNESS_BASE']\n")
         manifest = self.read_json(PROJECT)
-        manifest["rules"] = {**manifest.get("rules", {}), "own-entry": {"doc": "README.md", "gate": "tools/own.py",
-                                                                        "command": [sys.executable, "tools/own.py"]}}
+        manifest["rules"] = {**manifest.get("rules", {}), "own-entry": {"doc": "README.md", "command": [sys.executable, "tools/own.py"]}}
         self.write_json(PROJECT, manifest)
+        run(self.apply(), self.repo)
         self.commit("chore: свое правило проекта")
         self.expect(msg("smoke_check_all"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base],
                     reason="own-entry")

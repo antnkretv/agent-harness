@@ -146,7 +146,6 @@ def check_paths(problems: list[str]) -> None:
     check_target(PHRASES, msg("pipeline_where_phrases"), problems)
     for entry in passes():
         where = msg("pipeline_where_pass", entry["id"])
-        check_target(entry["doc"], where, problems)
         check_target(entry["prompt"], msg("pipeline_where_pass_prompt", where), problems)
         check_prompt(entry, where, problems)
 
@@ -173,10 +172,6 @@ def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
         problems.append(msg("pipeline_prompt_marker_copy", where))
     if "${ReviewType}" not in text:
         problems.append(msg("pipeline_prompt_marker_missing", where))
-
-    bar = entry["doc"]
-    if bar != entry["prompt"] and "${ReviewBase}/" + bar not in text:
-        problems.append(msg("pipeline_prompt_bar_not_base", where, bar))
 
     if RELATIVE_LINK.search(text):
         problems.append(msg("pipeline_prompt_relative_link", where))
@@ -283,7 +278,7 @@ def include_items(text: str) -> list[str]:
 def check_docs_free_of_markers(problems: list[str]) -> None:
     markers = [(marker(entry["id"]), entry["id"]) for entry in passes()]
     targets = {methodology("review")["doc"]}
-    targets.update(entry["doc"] for entry in passes())
+    targets.update(entry["prompt"] for entry in passes())
     targets.update(process["doc"] for process in processes().values())
 
     for target in sorted(targets):

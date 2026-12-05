@@ -122,7 +122,7 @@
         "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/CONTRIBUTING.md",
         "{{docs.paths.delivery}}/*.md", "{{docs.paths.operations}}/*.md", ".harness/kit/README.md", ".harness/kit/prompts/*/*.md",
         ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md", ".github/pull_request_template.md",
-        ".gitlab/merge_request_templates/*.md", ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*.py",
+        ".gitlab/merge_request_templates/*.md", ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*/messages.env", ".harness/kit/scripts/*.py",
         ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
       ]
     },
@@ -511,7 +511,6 @@
         "threads": true,
         "context": true,
         "prose": {},
-        "doc": ".harness/kit/prompts/review/code.md",
         "runner": "review-code"
       },
       {
@@ -519,7 +518,6 @@
         "budget": 2,
         "job": "review-requirements",
         "context": true,
-        "doc": ".harness/kit/prompts/review/requirements.md",
         "runner": "review-requirements"
       },
       {
@@ -528,7 +526,6 @@
         "job": "review-architecture",
         "context": true,
         "prose": {"except": ["{{docs.paths.adr}}/", "AGENTS.md", "CLAUDE.md"]},
-        "doc": ".harness/kit/prompts/review/architecture.md",
         "runner": "review-architecture"
       }
     ],

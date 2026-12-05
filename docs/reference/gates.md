@@ -306,10 +306,12 @@ GitHub, где живет комплект, и их сверяет сверка 
 
 ```python
 from ci_common import msg
-from manifest import harness_file, root
+from manifest import harness_file
 ```
 
 - `harness_file("<путь>")` - путь файла комплекта, например `utils/provisioning/messages.env`.
+- Путь библиотек получает только команда правила под `check-all.py`: скрипт, запущенный иначе, их не найдет.
+  Модули комплекта (`manifest`, `forge` и другие) в этом пути перекрывают одноименные модули проекта.
 - Python скрипт проекта запускает `./.harness/hooks/python.cmd`.
 
 `apply` называет в предупреждениях файлы git проекта, которые лежат в папках комплекта `.harness/` вне
