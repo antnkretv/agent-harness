@@ -190,12 +190,11 @@ def main() -> int:
             drop_link(trial)
         fail("link_probe_failed", probe, '; '.join(problems), branch)
 
-    fresh, problem = head_sha(branch)
-    if not fresh:
+    sha, problem = head_sha(branch)
+    if not sha:
         drop_link(trial)
         warn("link_branch_gone", branch, forge.repo(), problem)
         return 0
-    sha = fresh
 
     keep_record({"branch": branch, "sha": sha, "probe": probe, "link": trial.get("id", "")})
 

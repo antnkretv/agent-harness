@@ -41,7 +41,7 @@ ensure_node() {
 }
 
 if [ -n "$PACKAGE" ]; then
-  if [ "$FORCE" -eq 0 ] && pinned_binary_present "$COMMAND" ""; then
+  if [ "$FORCE" -eq 0 ] && pinned_binary_present "$COMMAND"; then
     exit 0
   fi
   ensure_node

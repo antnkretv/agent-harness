@@ -712,7 +712,7 @@ def verify(args: argparse.Namespace, lines: list[str]) -> str:
                 note(msg("round_note_skip_unverified", title))
             continue
         if state in ("success", "failure") and not foreign:
-            if entry.get("run") and verdict.own(reviews, target, entry.get("id", "")) is None:
+            if verdict.own(reviews, target, entry.get("id", "")) is None:
                 report("error", msg("round_pass_unpublished", entry.get("id", ""), entry.get("result", "")))
                 lines.append(msg("round_report_pass", title, msg("round_why_unpublished")))
             continue
