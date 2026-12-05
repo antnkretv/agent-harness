@@ -11,7 +11,7 @@
 | Конвейер | [`.harness/kit/README.md`](README.md) |
 | Git, ветки, коммиты и PR | [`.harness/kit/CONTRIBUTING.md`](CONTRIBUTING.md) и корневой `CONTRIBUTING.md`, если есть |
 | Ревью | [`.harness/kit/REVIEW.md`](REVIEW.md) и корневой `REVIEW.md`, если есть |
-| Skills | `.agents/skills/ah-*` и [индекс проекта](../.agents/skills/README.md); `SKILL.md` задачи читай целиком |
+| Skills | `.agents/skills/ah-*` и скиллы проекта в `.agents/skills/`; `SKILL.md` задачи читай целиком |
 {{#if module:sdd/speckit}}| SDD | [`specs.md`](../.agents/rules/specs.md), треки - [`specs/README.md`](../specs/README.md) |
 {{/if}}
 Ревью PR, упрощение и Ready - только шагами [`ah-issue-dev`](../.agents/skills/ah-issue-dev/SKILL.md).
