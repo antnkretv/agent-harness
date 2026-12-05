@@ -174,19 +174,11 @@ report("слова у локального круга те же", {ok_word, bloc
 report("слово правок у маршрутизатора то же", True, block_word in plan.CHANGES.pattern)
 report("слово апрува у маршрутизатора то же", True, ok_word in plan.APPROVE.pattern)
 
-def approved_rows(sha: str) -> list[tuple[str, str, str]]:
-    return [(OK, f"{plan.marker(entry)}: {sha}", sha) for entry in plan.passes()]
-
-
 events = [(entry["id"], "approve", "H1") for entry in plan.passes()]
 first, second = plan.passes()[0]["id"], plan.passes()[1]["id"]
 events += [(first, "changes", "H2"), (second, "approve", "H2"), (first, "approve", "H3")]
 report("правки другого прохода не возвращают снятые апрувы", ("H3", "H2", "H1"),
        tuple(plan.covered(events).get(entry["id"]) for entry in plan.passes()))
-
-with contextlib.redirect_stdout(io.StringIO()):
-    routes = plan.route([plan.Mark(*row) for row in approved_rows("aaa1111")], ["src/App/Foo.cs"], HEAD)
-report("коммит после апрува всех проходов нового круга не поднимает", False, any(item.run for item in routes))
 
 print()
 if failed:

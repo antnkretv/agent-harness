@@ -15,7 +15,7 @@ CYRILLIC_WORD = re.compile(r"[А-Яа-яЁё]{2}")
 
 JS_SUFFIXES = (".mjs", ".cjs", ".js", ".ts", ".mts", ".cts")
 
-JS_OUTSIDE = re.compile(r"(^|/)(src|public|eslint-rules|node_modules|dist)/|^e2e/|\.d\.[mc]?ts$"
+JS_OUTSIDE = re.compile(r"(^|/)(src|public|eslint-rules|node_modules|dist)/|\.(test|spec)\.[cm]?[jt]sx?$|\.d\.[mc]?ts$"
                         r"|(^|/)[^/]*\.config\.[mc]?[jt]s$|(^|/)messages\.mjs$")
 
 JS_PRINTERS = {"log", "error", "warn", "info", "debug", "write", "Error", "TypeError", "RangeError",

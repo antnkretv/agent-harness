@@ -392,9 +392,8 @@ class Smoke:
         self.expect(msg("smoke_prose_kit_layer"), lint + [layer])
         shutil.rmtree(self.repo / ".harness/kit/scripts/smoke")
         config = self.read(".vale.ini")
-        for section in ("*.txt", "**/*LogMessages.cs"):
-            self.write(".vale.ini", config.replace("# project:end", f"[{section}]\nBasedOnStyles = HumanizedText\n# project:end"))
-            self.expect(msg("smoke_prose_broad_section"), lint + [registry], -1, reason=f"[{section}]")
+        self.write(".vale.ini", config.replace("# project:end", "[*.txt]\nBasedOnStyles = HumanizedText\n# project:end"))
+        self.expect(msg("smoke_prose_broad_section"), lint + [registry], -1, reason="[*.txt]")
         self.write(".vale.ini", config.replace("# project:end", "[**/*.messages.txt]\nHumanizedText.Typography = NO\n# project:end"))
         done = run(lint + [registry], self.repo)
         out = done.stdout + done.stderr

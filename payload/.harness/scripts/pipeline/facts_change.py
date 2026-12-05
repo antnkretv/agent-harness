@@ -8,7 +8,6 @@ from ci_common import BASE_BRANCH, forge, msg, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
-import review_policy
 from task_workspace import Workspace, git
 
 
@@ -179,20 +178,22 @@ def handed(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
 
 
 def awaited(context, step: dict):
+    from facts_review import history, pending, unreviewed
+
     label = merge_label(context)
     handoff = context.state["acks"].get("handoff", {}).get("head")
-    if (label and context.state.get("entry", {}).get("merge") == "agent" and not context.pull.draft
-            and not handoff == context.pull.head_sha == context.head):
-        from facts_review import history, unreviewed
-
-        if unreviewed(context) or set(review_policy.covered(history(context)[2]).values()) == {context.pull.head_sha}:
-            return act("handoff", {"MergeLabel": label, "ChangeNumber": context.pull.number})
-        print(msg("gate_handoff_unapproved_head", context.pull.head_sha[:9]), file=sys.stderr)
-    if labels(context) & set(context.pull.labels):
+    head = context.pull.head_sha
+    last = next((sha for _, state, sha in reversed(history(context)[2]) if state == "approve"), "")
+    agent = label and context.state.get("entry", {}).get("merge") == "agent" and not context.pull.draft
+    if agent and not (unreviewed(context) or not pending(context) and last == head):
+        print(msg("gate_handoff_unapproved_head", head[:9]), file=sys.stderr)
+    elif agent and not handoff == head == context.head:
+        return act("handoff", {"MergeLabel": label, "ChangeNumber": context.pull.number})
+    elif labels(context) & set(context.pull.labels):
         found = step.get("handoff", {})
         return act("merge", {
             "MergeLabel": found["label"], "MergeMethod": step.get("method", ""),
-            "ChangeNumber": context.pull.number, "MergeHead": context.pull.head_sha}) if found.get("label") else None
+            "ChangeNumber": context.pull.number, "MergeHead": head}) if found.get("label") else None
     if context.watching(context.pull.number):
         return end(step["id"], msg("gate_outcome_waiting"))
     return act("watch", {"ChangeNumber": context.pull.number})
