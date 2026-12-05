@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 
-from ci_common import ROOT, bash, agent_run_command, change_env, file_hash, forge, git, git_run, tracker, msg, log_tail, workflow
+from ci_common import ROOT, bash, agent_run_command, change_env, file_hash, forge, GitError, git, git_run, tracker, msg, log_tail, workflow
 from manifest import methodology
 import pipeline_engine as engine
 import facts_review
@@ -297,7 +297,7 @@ class Pipeline:
             if any(fact.first for fact in known):
                 try:
                     record['external'] = self.external(step)
-                except Blocked:
+                except (Blocked, GitError):
                     record['agent'] = self.agent(definition, step, key, False)
             else:
                 record['agent'] = self.agent(definition, step, key, False)

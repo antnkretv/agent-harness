@@ -25,7 +25,7 @@ from process_config import ci_kind  # noqa: E402
 import rest  # noqa: E402
 import session_cost  # noqa: E402
 import text_templates  # noqa: E402
-from ci_common import ROOT, forge, git, module_paths, msg, release_branches, setting, tracker  # noqa: E402
+from ci_common import ROOT, GitError, forge, git, module_paths, msg, release_branches, setting, tracker  # noqa: E402
 from kit_paths import kit_path  # noqa: E402
 
 MODULE = "alert-triage"
@@ -838,7 +838,7 @@ def main() -> int:
     except Refused as error:
         print(error, file=sys.stderr)
         return 1
-    except (tracker.TrackerError, forge.ForgeError) as error:
+    except (tracker.TrackerError, forge.ForgeError, GitError) as error:
         print(msg("triage_refused", error), file=sys.stderr)
         return 1
 
