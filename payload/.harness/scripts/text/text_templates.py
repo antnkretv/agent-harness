@@ -310,7 +310,8 @@ def command_show(args: argparse.Namespace) -> int:
     shown: set[str] = set()
     for name in dict.fromkeys(names(text)):
         if name in choices():
-            print(msg("template_show_values", name, ", ".join(f"{key} - {text}" for key, text in choices()[name].items())))
+            print(msg("template_show_values", name,
+                      ", ".join(f"{key} - {text}" for key, text in choices()[name].items())))
         elif name in declared:
             print(requirement_text(name, declared[name]["prompt"] not in shown))
             shown.add(declared[name]["prompt"])
