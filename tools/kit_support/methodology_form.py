@@ -36,7 +36,8 @@ def listed(item: dict, key: str) -> dict:
 
 DETOUR = record({"pipeline": ID, "into": choice("base", "production"), "resume": choice("restart", "none"), "command": TEXTS},
                 {"abandon": FLAG})
-VARIANT = record({}, {"prompt": PATH, "prompts": PATHS, "text": TEXT, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR})
+VARIANT = record({}, {"prompt": PATH, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR})
+SESSION = record({"prompt": PATH}, {"id": ID, "run": ID, "action": ID})
 ROLES = {"shape": "choices", "values": ["base", "production", "cut", "back"], "required": True}
 STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
     "needs": IDS, "done": IDS, "gates": IDS, "command": TEXTS, "base": FLAG, "since": FLAG,
@@ -63,7 +64,7 @@ METHODOLOGY = record({
     "entries": table(record({"kind": choice("skill", "agent"), "pipeline": ID, "workspace": choice("task", "main")}, {
         "default": FLAG, "flags": table(TEXT), "delegate": PATH, "module": RULE["module"],
         "until": {**TEXTS, "pattern": r"[a-z][a-z0-9-]*(\.[0-9]+)?(/[a-z][a-z0-9-]*)?"}})),
-    "session": record({name: VARIANT for name in ("ack", "command", "handoff", "watch", "report", "delegate", "wrongCopy")}),
+    "session": record({name: SESSION for name in ("ack", "command", "handoff", "watch", "report", "delegate", "wrongCopy", "commit", "wait")}),
     "pipelines": table(IDS),
     "processes": table(record({"doc": PATH, "steps": listed(STEP, "id")}, {"audit": FLAG})),
     "review": record({

@@ -55,7 +55,11 @@ def state_pipeline(state: dict) -> str:
 
 
 def session(name: str) -> dict:
-    return variant_spec(methodology(f"session.{name}"))
+    return session_spec(methodology(f"session.{name}"))
+
+
+def session_spec(entry: dict) -> dict:
+    return {**entry, "prompts": [entry["prompt"]]}
 
 
 def stage_list(names: list[str], declared: dict) -> list[dict]:
@@ -107,22 +111,17 @@ def walk(found: Iterable[tuple[dict, dict]], visit: Callable[[dict, dict], objec
     return None
 
 
-def variant_spec(value: dict) -> dict:
-    spec = dict(value)
-    spec["prompts"] = [spec.pop("prompt")] if "prompt" in spec else spec.get("prompts", [])
-    return spec
-
-
-def variant(step: dict, name: str) -> dict:
+def variant(step: dict, name: str, shared: dict | None = None) -> dict:
     declared = step.get("prompts", {})
-    if name in declared:
-        return variant_spec(declared[name])
-    return session(name)
+    shared = methodology("session") if shared is None else shared
+    if name not in declared and name in shared:
+        return session_spec(shared[name])
+    entry = declared.get(name, {})
+    own = step["doc"].removesuffix(".md") + f"/{name}.md"
+    return {**entry, "prompts": [own, *([entry["prompt"]] if "prompt" in entry else [])]}
 
 
 def render(spec: dict, values: dict) -> str:
-    if "text" in spec:
-        return text_templates.fill(spec["text"], values)
     return "\n".join(text_templates.prompt_file(path, values) for path in spec["prompts"])
 
 

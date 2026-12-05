@@ -728,7 +728,7 @@ class MainSession(Session):
         if args.done:
             wanted = self.offer.marks[args.done]
             declaring = [(stage, item) for stage, item in self.steps
-                         if any(engine.variant_spec(value).get("ack") == args.done for value in item.get("prompts", {}).values())]
+                         if any(value.get("ack") == args.done for value in item.get("prompts", {}).values())]
             at = step.key if any(engine.key(*pair) == step.key for pair in self.steps) else self.origin
             position = next((index for index, pair in enumerate(self.steps) if engine.key(*pair) == at), None)
             if position is not None and declaring and all(self.steps.index(pair) < position for pair in declaring):

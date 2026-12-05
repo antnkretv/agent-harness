@@ -252,7 +252,9 @@
     "watch": {"prompt": ".harness/kit/prompts/session/watch.md"},
     "report": {"prompt": ".harness/kit/prompts/session/report.md"},
     "delegate": {"prompt": ".harness/kit/prompts/session/delegate.md"},
-    "wrongCopy": {"prompt": ".harness/kit/prompts/session/wrong-copy.md"}
+    "wrongCopy": {"prompt": ".harness/kit/prompts/session/wrong-copy.md"},
+    "commit": {"prompt": ".harness/kit/prompts/session/commit.md"},
+    "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
   },
   "pipelines": {
     "change": ["develop", "verification", "simplification", "verification", "draft-pr", "review", "final-gates", "merge"],
@@ -265,17 +267,7 @@
       "doc": ".agents/skills/ah-issue-dev/SKILL.md",
       "audit": true,
       "steps": [
-        {
-          "id": "claim",
-          "executor": "agent",
-          "done": ["task-branch"],
-          "guard": true,
-          "prompts": {
-            "claim": {
-              "text": "Конвейер разработки: выдели ветку задачи командой\n./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type <тип заголовка PR> --key <слаг по смыслу задачи> --session ${SessionId} --json\nТип - тип Conventional Commits будущего заголовка PR. Постановке с задачей трекера, в том числе со ссылкой на ее карточку, добавь --issue <ключ задачи>; продолжению PR - --change <номер> без --type и --key. Дальше работай только в каталоге path из вывода команды. Порядок - ${StepDoc}."
-            }
-          }
-        },
+        {"id": "claim", "executor": "agent", "done": ["task-branch"], "guard": true},
         {
           "id": "clarify",
           "executor": "agent",
@@ -283,35 +275,10 @@
           "done": ["clarified"],
           "interactive": true,
           "guard": true,
-          "prompts": {
-            "ask": {"prompt": ".harness/kit/prompts/steps/develop/clarify/ask.md"},
-            "wait": {"text": "Конвейер ждет ответов человека на вопросы шага ${StepKey}:\n${ClarifyQuestions}", "id": "clarify-wait"},
-            "answered": {
-              "text": "Человек ответил на вопросы шага ${StepKey}: запиши принятые решения через ${GateCommand} --assume \"<решение>\" и закрой шаг флагом --clarified.",
-              "id": "clarify-answered"
-            }
-          }
+          "prompts": {"wait": {"id": "clarify-wait"}, "answered": {"id": "clarify-answered"}}
         },
-        {
-          "id": "sync-base",
-          "executor": "agent",
-          "needs": ["clarified"],
-          "done": ["base-merged"],
-          "prompts": {
-            "merge": {"text": "Шаг ${StepKey}: база ${BaseRef} ушла вперед. Закоммить правки и подлей ее в рабочей копии ${WorkTree}: git merge ${BaseRef}."}
-          }
-        },
-        {
-          "id": "implement",
-          "executor": "agent",
-          "needs": ["base-merged"],
-          "done": ["committed"],
-          "gates": ["commit-format"],
-          "prompts": {
-            "commit": {"prompt": ".harness/kit/prompts/session/commit.md"},
-            "implement": {"text": "Шаг ${StepKey} (${StepDoc}): реализуй задачу в ${WorkTree} и закоммить явными путями."}
-          }
-        }
+        {"id": "sync-base", "executor": "agent", "needs": ["clarified"], "done": ["base-merged"]},
+        {"id": "implement", "executor": "agent", "needs": ["base-merged"], "done": ["committed"], "gates": ["commit-format"]}
       ]
     },
     "verification": {
@@ -328,14 +295,7 @@
       "audit": true,
       "steps": [
         {"id": "simplify", "executor": "agent", "needs": ["committed"], "scope": "round"},
-        {
-          "id": "checkpoint",
-          "executor": "agent",
-          "needs": ["committed"],
-          "done": ["clean"],
-          "gates": ["commit-format"],
-          "prompts": {"commit": {"prompt": ".harness/kit/prompts/session/commit.md"}}
-        }
+        {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]}
       ]
     },
     "draft-pr": {
@@ -348,9 +308,8 @@
           "done": ["pushed", "draft-open"],
           "gates": ["project-gate", "pr-issue-link"],
           "prompts": {
-            "push": {"text": "Запушь ветку: git push -u origin HEAD:${TaskBranch}."},
-            "draft": {"prompts": [".harness/kit/prompts/steps/draft-pr/draft-pr/draft.md", ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"]},
-            "stats": {"prompts": [".harness/kit/prompts/steps/draft-pr/draft-pr/stats.md", ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"]}
+            "draft": {"prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"},
+            "stats": {"prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"}
           }
         }
       ]
@@ -366,30 +325,12 @@
           "done": ["reviewed"],
           "transitions": {"changes": {"target": "develop", "limit": 5}},
           "prompts": {
-            "request": {
-              "text": "Шаг ${StepKey}: проходы ${ReviewPasses} на голове ${Head}. Запроси круг командой ${GateCommand} --run review: круг в CI или локальный по условиям задачи она выберет по условиям входа.",
-              "run": "review",
-              "action": "review-round"
-            },
-            "retry": {
-              "text": "Удаленный круг: ${RoundReason}. Запроси его повторно по проходам ${ReviewPasses} командой ${GateCommand} --run review.",
-              "run": "review",
-              "action": "review-round"
-            },
-            "carry": {
-              "text": "Шаг ${StepKey}: апрув есть у всех проходов, но на голове ${Head} нет статусов ревью. Запроси круг переноса командой ${GateCommand} --run review: он поставит статусы, проходы не исполняя.",
-              "run": "review",
-              "action": "review-round"
-            },
-            "wait": {
-              "text": "Удаленный круг запрошен; вердикты ждем до ${WaitMinutes} мин. Жди командой ${GateCommand} --wait: она ждет пару минут и возвращает следующий шаг. Если среда умеет фоновые задачи, запусти вместо нее ${GateCommand} --wait --background фоновой задачей с таймаутом больше ${WaitMinutes} мин и закончи ход: команда вернется, когда придут вердикты или истечет срок, и о ее завершении придет уведомление. Ждать через sleep, Monitor и опрос не нужно.",
-              "id": "review-wait"
-            },
-            "local": {"prompt": ".harness/kit/prompts/steps/review/review/local.md", "id": "local-review"},
-            "fix": {
-              "text": "Проходы ${ReviewPasses} запросили правки на голове ${Head}: исправь находки по вердиктам в ${ChangeLink}, закоммить и запушь. Затем конвейер запросит новый круг.",
-              "id": "fix"
-            }
+            "request": {"run": "review", "action": "review-round"},
+            "retry": {"run": "review", "action": "review-round"},
+            "carry": {"run": "review", "action": "review-round"},
+            "wait": {"id": "review-wait"},
+            "local": {"id": "local-review"},
+            "fix": {"id": "fix"}
           }
         }
       ]
@@ -405,19 +346,7 @@
           "command": ["python3", ".harness/kit/scripts/check/check-all.py", "--change"],
           "base": true,
           "since": true,
-          "prompts": {
-            "fix": {
-              "text": "Check ${CheckName} в CI упал на голове ${Head}: прочитай журнал задания командой ./.harness/hooks/python.cmd .harness/kit/lib/forge.py job-log ${CheckUrl}, исправь причину, закоммить и запушь. Апрув проходов постоянен: новый круг не запускается, а мерж головы после апрувов передается человеку."
-            },
-            "wait": {
-              "text": "Все проходы одобрены, шаг ${StepKey} ждет Check ${CheckName} в CI на голове ${Head}; check-all локально не запускай. Жди командой ${GateCommand} --wait: она ждет пару минут и возвращает следующий шаг. Если среда умеет фоновые задачи, запусти вместо нее ${GateCommand} --wait --background фоновой задачей с таймаутом не меньше часа и закончи ход: команда вернется, когда Check завершится, и о ее завершении придет уведомление. Ждать через sleep, Monitor и опрос не нужно.",
-              "id": "gates-wait"
-            },
-            "missing": {
-              "text": "Все проходы одобрены, а Check ${CheckName} на голове ${Head} в CI не идет: задания нет, оно пропущено или под этим именем пришел статус, а не задание CI. Подожди командой ${GateCommand} --wait: задание может появиться не сразу после пуша. Если Check так и не появится, конвейер после нескольких одинаковых ответов остановит шаг ${StepKey} и сообщит человеку. Сам check-all локально не запускай: локальный прогон ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py допустим только по явному решению разработчика, промпт шага ${StepDoc}.",
-              "id": "gates-missing"
-            }
-          }
+          "prompts": {"wait": {"id": "gates-wait"}, "missing": {"id": "gates-missing"}}
         }
       ]
     },
@@ -436,21 +365,8 @@
             {"id": "accepted-advice", "reader": "threads", "doc": ".agents/rules/scope-findings.md"}
           ],
           "prompts": {
-            "ready": {
-              "text": "Все проходы одобрил удаленный круг: переведи PR в Ready по промпту шага ${StepDoc} командой\n./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py ready change --change ${ChangeNumber}\nАргументы команды - в .harness/kit/README.md, раздел Исполнение и подтверждения стадий. Отказ назови в итоговом отчете."
-            },
-            "unreviewed": {
-              "text": "Ревью снято флагом --rounds 0 человека: переведи PR ${ChangeNumber} в Ready командой ${GateCommand} --run ready.",
-              "id": "ready-local",
-              "run": "ready",
-              "action": "mark-ready"
-            },
-            "local": {
-              "text": "Все проходы одобрили основные локальные круги задачи: переведи PR ${ChangeNumber} в Ready командой ${GateCommand} --run ready.",
-              "id": "ready-local",
-              "run": "ready",
-              "action": "mark-ready"
-            }
+            "unreviewed": {"id": "ready-local", "run": "ready", "action": "mark-ready"},
+            "local": {"id": "ready-local", "run": "ready", "action": "mark-ready"}
           }
         },
         {"id": "before-merge", "executor": "human", "needs": ["ready"], "done": ["merge-authorized"]},
@@ -461,42 +377,14 @@
           "done": ["merged"],
           "handoff": {"label": "merge-by-agent", "actor": "agent"},
           "method": "squash",
-          "merges": {"into": ["base", "production"]},
-          "prompts": {
-            "merge": {
-              "text": "На PR стоит метка ${MergeLabel}: влей его способом ${MergeMethod} (PR ${ChangeNumber}) с ожидаемой головой ${MergeHead}, чтобы другой коммит площадка не влила, и дождись перехода в merged."
-            }
-          }
+          "merges": {"into": ["base", "production"]}
         },
-        {
-          "id": "after-merge",
-          "executor": "agent",
-          "needs": ["merged"],
-          "done": ["issue-closed", "workspace-retired"],
-          "prompts": {
-            "cleanup": {
-              "text": "PR ${ChangeNumber} влит: убери рабочую копию командой ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py cleanup --change ${ChangeNumber} из основного клона ${MainClone}."
-            }
-          }
-        }
+        {"id": "after-merge", "executor": "agent", "needs": ["merged"], "done": ["issue-closed", "workspace-retired"]}
       ]
     },
     "release-cut": {
       "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
-      "steps": [
-        {
-          "id": "cut",
-          "executor": "script",
-          "done": ["release-pr"],
-          "prompts": {
-            "cut": {
-              "text": "Сессия релиза: открытого release PR в ${ProductionBranch} нет. Срежь релиз командой ./.harness/hooks/python.cmd .harness/kit/scripts/release/release.py cut --push: она создаст ветку релиза от ${BaseBranch} и черновой release PR или назовет, почему срез не нужен. Затем выполни ${GateCommand} --done release-cut: без созданного PR она закончит сессию, с ним назовет следующий шаг.",
-              "id": "release-cut",
-              "ack": "release-cut"
-            }
-          }
-        }
-      ]
+      "steps": [{"id": "cut", "executor": "script", "done": ["release-pr"], "prompts": {"cut": {"id": "release-cut", "ack": "release-cut"}}}]
     },
     "release-merge": {
       "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
@@ -510,7 +398,6 @@
           "readiness": [{"id": "checks", "reader": "checks"}],
           "prompts": {
             "fix": {
-              "prompt": ".harness/kit/prompts/steps/release-merge/ready/fix.md",
               "id": "release-fix",
               "action": "detour",
               "detour": {
@@ -521,13 +408,7 @@
                 "command": ["python3", ".harness/kit/scripts/check/check-all.py", "--tree"]
               }
             },
-            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"},
-            "ready": {
-              "text": "Check release PR ${ChangeLink} прошел: переведи PR в Ready командой ${GateCommand} --run ready. Мерж называет следующий шаг: release PR вливает человек, а при вызове с --merge agent - ты.",
-              "id": "release-ready",
-              "run": "ready",
-              "action": "release-ready"
-            }
+            "ready": {"id": "release-ready", "run": "ready", "action": "release-ready"}
           }
         },
         {
@@ -537,13 +418,7 @@
           "done": ["merged"],
           "method": "merge",
           "merges": {"into": ["production"], "from": ["base", "cut"]},
-          "prompts": {
-            "merge": {
-              "text": "Check release PR ${ChangeLink} прошел, PR в Ready, и человек поручил мерж агенту: влей release PR в ${ProductionBranch} способом шага `merge` процесса `release-merge` из ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan release, если защита ветки мерж пропускает; в обход защиты не вливай, а назови человеку ее отказ. Сообщение собери командой ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --change ${ChangeNumber}. Мерж запускает выкатку. Затем выполни ${GateCommand}.",
-              "id": "release-merge"
-            },
-            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
-          }
+          "prompts": {"merge": {"id": "release-merge"}}
         }
       ]
     },
@@ -557,10 +432,8 @@
           "done": ["release-delivered"],
           "workflow": "release",
           "prompts": {
-            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"},
-            "accept": {"prompt": ".harness/kit/prompts/steps/release-deliver/deliver/accept.md", "id": "release-accept", "ack": "release-accept"},
+            "accept": {"id": "release-accept", "ack": "release-accept"},
             "hotfix": {
-              "prompt": ".harness/kit/prompts/steps/release-deliver/deliver/hotfix.md",
               "id": "release-hotfix",
               "ack": "release-accept",
               "action": "detour",
@@ -585,44 +458,20 @@
           "done": ["merged"],
           "method": "merge",
           "merges": {"into": ["base"], "from": ["production", "back"]},
-          "prompts": {
-            "merge": {
-              "text": "Check release PR ${ChangeLink} прошел, PR в Ready, и человек поручил мерж агенту: влей release PR в ${ProductionBranch} способом шага `merge` процесса `release-merge` из ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan release, если защита ветки мерж пропускает; в обход защиты не вливай, а назови человеку ее отказ. Сообщение собери командой ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --change ${ChangeNumber}. Мерж запускает выкатку. Затем выполни ${GateCommand}.",
-              "id": "release-merge"
-            },
-            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
-          }
+          "prompts": {"merge": {"id": "release-merge"}}
         }
       ]
     },
     "release-fix": {
       "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
       "steps": [
-        {
-          "id": "checks",
-          "executor": "agent",
-          "done": ["fix-green"],
-          "prompts": {
-            "fix": {
-              "text": "Check PR правки ${FixRef} упал: ${FailedChecks}. Прочитай журналы упавших заданий командой ./.harness/hooks/python.cmd .harness/kit/lib/forge.py job-log <задание>, исправь причину в копии задачи правки, закоммить и запушь в ее ветку. Затем выполни ${GateCommand}.",
-              "id": "release-fix-checks"
-            }
-          }
-        },
+        {"id": "checks", "executor": "agent", "done": ["fix-green"], "prompts": {"fix": {"id": "release-fix-checks"}}},
         {
           "id": "review",
           "executor": "agent",
           "needs": ["fix-green"],
           "done": ["fix-ready-status"],
-          "prompts": {
-            "review": {
-              "prompt": ".harness/kit/prompts/steps/release-fix/review/review.md",
-              "id": "release-fix-review",
-              "run": "review",
-              "action": "fix-review"
-            },
-            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
-          }
+          "prompts": {"review": {"id": "release-fix-review", "run": "review", "action": "fix-review"}}
         },
         {
           "id": "merge",
@@ -630,13 +479,7 @@
           "needs": ["fix-ready-status"],
           "done": ["merged"],
           "method": "squash",
-          "prompts": {
-            "merge": {
-              "text": "Check PR правки ${FixRef} прошел, защита его ветки мерж пропускает, и человек поручил мерж агенту: влей PR способом шага `merge` плана задачи ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan change - и в ${BaseBranch}, и хотфиксом в ${ProductionBranch}; сообщение собери командой ./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --change <номер>. Затем выполни ${GateCommand}.",
-              "id": "release-merge-fix"
-            },
-            "wait": {"prompt": ".harness/kit/prompts/session/release-wait.md", "id": "release-wait"}
-          }
+          "prompts": {"merge": {"id": "release-merge-fix"}}
         }
       ]
     },
@@ -648,14 +491,7 @@
           "executor": "agent",
           "needs": ["merged"],
           "done": ["release-closed"],
-          "prompts": {
-            "close": {
-              "text": "Правка ${FixRef} влита в ${BaseBranch}. Выполни ${GateCommand} --run close: команда закроет release PR ${ChangeLink} как неактуальный и удалит ветку релиза, затем сессия срежет релиз заново.",
-              "id": "release-close",
-              "run": "close",
-              "action": "release-close"
-            }
-          }
+          "prompts": {"close": {"id": "release-close", "run": "close", "action": "release-close"}}
         }
       ]
     }
