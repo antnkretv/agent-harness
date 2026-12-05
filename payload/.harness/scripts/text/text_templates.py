@@ -247,13 +247,7 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
 
 
 def prompts(files: Mapping[str, str]) -> dict[str, str]:
-    found = {path: text for path, text in files.items() if path.endswith(".md") and path.startswith(PROMPTS)}
-    declared = files.get(KIT_PREFIX + "methodology.json")
-    if declared:
-        found[KIT_PREFIX + "methodology.json"] = "\n".join(
-            variant["text"] for process in json.loads(declared)["processes"].values() for step in process["steps"]
-            for variant in step.get("prompts", {}).values() if "text" in variant)
-    return found
+    return {path: text for path, text in files.items() if path.endswith(".md") and path.startswith(PROMPTS)}
 
 
 def headings(lines: list[str]):

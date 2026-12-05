@@ -12,7 +12,7 @@ from ci_common import LOCK, REVIEW_SCHEMA as SCHEMA, ROOT, base_paths, base_read
 from authorship import signed
 import change_cost
 from markdown_text import without_code
-from review_policy import PHRASES, Mark, OK, counts, headline, marker, mine, passes, prose_only, round_paths
+from review_policy import PHRASES, Mark, OK, counts, headline, marker, mine, passes, prose_only, review_prompt, round_paths
 
 KIT = ".harness/kit/scripts/agent/agent_provider.py"
 PINNED = (SCHEMA, KIT)
@@ -107,7 +107,8 @@ def policy_hash(base: str = "") -> str:
             raise RuntimeError(msg('runtime_trusted_base_methodology_is_unavailable'))
         review = json.loads(raw).get("review", {})
         paths.update(path.partition("#")[0] for entry in [review, *review.get("passes", []), review.get("fallback", {})]
-                     for key in ("doc", "prompt", "commonPrompt") if (path := entry.get(key)))
+                     if (path := entry.get("doc")))
+        paths.update(review_prompt(name) for name in ("common", "local", *(entry["id"] for entry in review.get("passes", []))))
         paths.add(PHRASES)
     else:
         paths |= {*PINNED, *round_paths()}

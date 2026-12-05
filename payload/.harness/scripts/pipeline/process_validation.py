@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, title_key, workflow, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, step_docs, title_key, workflow, workflow_files
 from kit_paths import visible_path
 from manifest import METHODOLOGY, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
@@ -19,7 +19,7 @@ import pipeline_facts
 from pipeline_state import Blocked
 import text_templates
 from agent_provider import KINDS
-from process_config import PHRASES, RUNNER_KINDS, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
+from process_config import PHRASES, RUNNER_KINDS, review_prompt, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
 from text_templates import fill
 
 ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate", "resume")
@@ -142,7 +142,7 @@ def check_paths(problems: list[str]) -> None:
     review = methodology("review")
     check_target(review["doc"], msg("pipeline_where_review"), problems)
     check_target(workflow(review["workflow"]), msg("pipeline_where_review_workflow"), problems)
-    check_target(review["commonPrompt"], msg("pipeline_where_review_common"), problems)
+    check_target(review_prompt("common"), msg("pipeline_where_review_common"), problems)
     check_target(review["verdict"], msg("pipeline_where_review_verdict"), problems)
     check_target(PHRASES, msg("pipeline_where_phrases"), problems)
     for entry in passes():
@@ -153,7 +153,7 @@ def check_paths(problems: list[str]) -> None:
 
     check_target(fallback("doc"), msg("pipeline_where_fallback"), problems)
     check_target(fallback("script"), msg("pipeline_where_fallback_runner"), problems)
-    check_target(fallback("prompt"), msg("pipeline_where_fallback_prompt"), problems)
+    check_target(review_prompt("local"), msg("pipeline_where_fallback_prompt"), problems)
     for rule in rules_by_id().values():
         if "off" in rule:
             continue
@@ -204,12 +204,12 @@ def check_fallback(problems: list[str]) -> None:
         problems.append(msg("pipeline_fallback_label_clash"))
 
     try:
-        with open(os.path.join(ROOT, fallback("prompt")), encoding="utf-8") as handle:
+        with open(os.path.join(ROOT, review_prompt("local")), encoding="utf-8") as handle:
             text = handle.read()
     except OSError:
         return
     if RELATIVE_LINK.search(text):
-        problems.append(msg("pipeline_prompt_relative_link", fallback("prompt")))
+        problems.append(msg("pipeline_prompt_relative_link", review_prompt("local")))
     for token in ("${LocalBaseRef}", "${LocalReason}", "${LocalContext}"):
         if token not in text:
             problems.append(msg("pipeline_fallback_token_missing", token))
@@ -580,7 +580,7 @@ def reachable(methodology: dict) -> tuple[dict[str, str], list[str], dict[str, s
         for process in pipelines[pipeline]:
             for step in processes_found.get(process, {}).get("steps", []):
                 for label, value in step.get("prompts", {}).items():
-                    detour = engine.variant_spec(value).get("detour")
+                    detour = value.get("detour")
                     if detour:
                         pending.append((detour["pipeline"], place, f"processes.{process}.{step['id']}.prompts.{label}",
                                         root))
@@ -590,7 +590,7 @@ def reachable(methodology: dict) -> tuple[dict[str, str], list[str], dict[str, s
 def check_processes(methodology: dict, problems: list[str]) -> None:
     import pipeline_next
 
-    declared = methodology["processes"]
+    declared = step_docs(methodology["processes"])
     places, broken, roots = reachable(methodology)
     problems += broken
     problems += [msg("pipeline_unreachable", "pipelines." + name) for name in methodology["pipelines"] if name not in places]
@@ -599,7 +599,7 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
     facts = pipeline_facts.registry()
     actions = pipeline_facts.actions()
     produced: set[str] = set()
-    session = {name: engine.variant_spec(value) for name, value in methodology["session"].items()}
+    session = {name: engine.session_spec(name, value) for name, value in methodology["session"].items()}
     referenced = {path for spec in session.values() for path in spec["prompts"]}
     for pipeline, place in places.items():
         try:
@@ -634,17 +634,14 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
                 for label in sorted(set(prompts) - set(offered)):
                     problems.append(msg("pipeline_variant_unused", where, label))
                 for label, values in offered.items():
-                    if label not in prompts and label not in session:
-                        problems.append(msg("pipeline_variant_prompt", where, label))
-                        continue
-                    spec = engine.variant_spec(prompts[label]) if label in prompts else session[label]
+                    spec = engine.variant(step, label, methodology["session"])
                     referenced.update(spec["prompts"])
                     check_variant(spec, set(kind.VALUES) | supplied | set(values), f"{where}.prompts.{label}", actions,
                                   problems)
     problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced)]
     check_actions(facts, actions, problems)
     for name, values in (("report", ("SessionId", "GateCommand", "PipelineState")),
-                         ("delegate", ("SessionId", "GateCommand", "DelegateDoc")), ("wrongCopy", ("WorkTree",))):
+                         ("delegate", ("SessionId", "GateCommand", "DelegateDoc")), ("wrong-copy", ("WorkTree",))):
         check_variant(session[name], set(values), f"session.{name}", actions, problems)
     check_entries(methodology, problems)
     check_prompt_files(referenced, problems)
@@ -666,7 +663,6 @@ def check_actions(facts: dict, actions: dict, problems: list[str]) -> None:
 
 
 def check_variant(spec: dict, values: set[str], where: str, actions: dict, problems: list[str]) -> None:
-    problems += [msg("pipeline_variant_value", where, "text", name) for name in sorted(set(text_templates.names(spec.get("text", ""))) - values)]
     for path in spec["prompts"]:
         try:
             with open(os.path.join(ROOT, path), encoding="utf-8") as handle:

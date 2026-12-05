@@ -465,6 +465,14 @@ class Smoke:
         self.expect(msg("smoke_seed_dangling"), [sys.executable, ".harness/kit/scripts/check/check-pipeline.py"], -1, reason=seed)
         self.write(seed, deploy)
         self.commit("chore: заготовка восстановлена из комплекта")
+        gate, variant = [sys.executable, ".harness/kit/scripts/check/check-pipeline.py"], ".harness/kit/prompts/steps/develop/claim/claim.md"
+        claim, stray = self.read(variant), variant.replace("claim.md", "stray.md")
+        (self.repo / variant).unlink()
+        self.expect(msg("smoke_variant_missing"), gate, -1, reason=variant)
+        self.write(variant, claim)
+        self.write(stray, claim)
+        self.expect(msg("smoke_variant_stray"), gate, -1, reason=stray)
+        (self.repo / stray).unlink()
         path = ".gitattributes"
         config = self.read(path)
         begin, end = markers(path, "core")
