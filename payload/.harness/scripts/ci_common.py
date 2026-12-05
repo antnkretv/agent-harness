@@ -571,7 +571,7 @@ def msg(key: str, *args: object) -> str:
 
 GLOSSARY = ".agents/rules/product-terms.md"
 GLOSSARY_CELL = re.compile(r"(?<!\\)\|")
-GLOSSARY_PATTERN = re.compile(r"`([^`]+)`(?:\s+([^\s,`]+))?")
+GLOSSARY_PATTERN = re.compile(r"`([^`]+)`")
 
 
 def glossary_patterns(text: str) -> list[tuple[int, str, str]]:
@@ -587,9 +587,7 @@ def glossary_patterns(text: str) -> list[tuple[int, str, str]]:
             columns = tuple(cells.index(name) for name in names) if all(name in cells for name in names) else ()
         elif columns and max(columns) < len(cells):
             term, check = columns
-            for pattern, scope in GLOSSARY_PATTERN.findall(cells[check]):
-                if scope == msg("glossary_everywhere"):
-                    found.append((number, pattern, cells[term]))
+            found += [(number, pattern, cells[term]) for pattern in GLOSSARY_PATTERN.findall(cells[check])]
     return found
 
 

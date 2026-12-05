@@ -21,7 +21,7 @@ require_command() {
 require_root() { [ "$(id -u)" -eq 0 ] || die @need_root; }
 ci_env() { local pair; for pair; do forge_export_env "$pair" || die @not_in_ci; done; }
 ci_path() { forge_add_path "$@"; }
-fetch_file() { curl -fsSL --retry 8 --retry-all-errors --retry-max-time 300 --connect-timeout 30 "$1" -o "$2"; }
+fetch_file() { curl -fsSL --retry 3 --retry-all-errors --retry-max-time 30 --connect-timeout 10 --speed-limit 1 --speed-time 30 "$1" -o "$2"; }
 
 host_arch() {
   case "$(uname -m)" in
