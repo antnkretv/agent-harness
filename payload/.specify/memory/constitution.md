@@ -41,7 +41,7 @@
 ### Язык, источники истины, базовая ветка
 
 Язык спек и docs - **русский**. Источник архитектурных решений -
-[`docs/platform/adr/`](../../docs/platform/adr/README.md); правила ADR -
+[`{{docs.paths.adr}}/`](../../{{docs.paths.adr}}/README.md); правила ADR -
 [documentation](../../.agents/rules/documentation.md#архитектурные-решения).
 Карта SDD-артефактов - `.agents/rules/specs.md`. Базовая ветка -
 `{{git.baseBranch}}` (ключ `git.baseBranch` манифеста).

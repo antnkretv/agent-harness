@@ -18,16 +18,17 @@ if "--root" in sys.argv[:-1]:
     manifest.set_root(sys.argv[sys.argv.index("--root") + 1])
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg  # noqa: E402
 
-ADAPTER_RULES = (".claude/rules", ".cursor/rules")
-ADAPTER_SKILLS = (".claude/skills", ".cursor/skills", ".codex/skills")
+CHOSEN = agent_links.agent_folders(Path(ROOT))
+ADAPTER_RULES = tuple(f"{folder}/rules" for folder, _, _ in agent_links.ADAPTERS if folder in CHOSEN)
+ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(CHOSEN))
 RULE_SUFFIXES = (".md", ".mdc")
+CURSOR_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
 MANIFEST = ".harness/project/manifest.json"
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 LINK = re.compile(r"(\[[^\]]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 FENCE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.S | re.M)
 EXTERNAL = re.compile(r"^(https?:|mailto:|#|[a-z][a-z0-9+.-]*:)", re.I)
 H1 = re.compile(r"^# (.+)$", re.M)
-UNMATCHED: list[str] = []
 
 
 def linked(path: str) -> bool:
@@ -110,18 +111,39 @@ def split_globs(value: str) -> list[str]:
     return [unquoted(part) for part in parts if part.strip()]
 
 
+def always(keys: dict[str, object]) -> bool:
+    return str(keys.get("alwaysApply", "false")).lower() == "true"
+
+
+def matchers_of(keys: dict[str, object]) -> list[str]:
+    return list(dict.fromkeys(patterns(keys.get("globs")) + patterns(keys.get("paths"))))
+
+
+def requested(path: str) -> bool:
+    keys = front_matter((textual(path) or "").removeprefix("\ufeff").replace("\r\n", "\n"))[0]
+    return (path.endswith(".mdc") or path.startswith(".cursor/")) and not matchers_of(keys) and not always(keys)
+
+
 def rule_text(keys: dict[str, object], raw: dict[str, list[str]], body: str, fallback: str) -> str:
-    matchers = list(dict.fromkeys(patterns(keys.get("globs")) + patterns(keys.get("paths")))) or ["**/*"]
-    always = str(keys.get("alwaysApply", "false")).lower() == "true"
+    matchers = matchers_of(keys) or ["**/*"]
     described = keys.get("description") or ""
     description = raw.get("description") if "description" in raw and str(described).strip() else \
         [f"description: {scalar(str(described).strip() or fallback)}"]
     notes = [line for key in ("globs", "alwaysApply", "paths") for line in raw.get(key, []) if line.lstrip().startswith("#")]
     lines = ["---", *raw.get("", []), *description, *notes, f"globs: \"{','.join(matchers)}\"",
-             f"alwaysApply: {'true' if always else 'false'}", "paths:"]
+             f"alwaysApply: {'true' if always(keys) else 'false'}", "paths:"]
     lines += [f"  - \"{pattern}\"" for pattern in matchers]
     for key, kept in raw.items():
         if key not in ("", "description", "globs", "alwaysApply", "paths"):
+            lines += kept
+    return "\n".join(lines) + "\n---\n\n" + body.lstrip("\n")
+
+
+def skill_text(keys: dict[str, object], raw: dict[str, list[str]], body: str, name: str) -> str:
+    description = str(keys.get("description") or "").strip() or heading(body, name)
+    lines = ["---", f"name: {name}", f"description: {scalar(description)}"]
+    for key, kept in raw.items():
+        if key not in ("", "name", "description", "globs", "alwaysApply", "paths"):
             lines += kept
     return "\n".join(lines) + "\n---\n\n" + body.lstrip("\n")
 
@@ -139,6 +161,7 @@ class Plan:
         self.moves: dict[str, str] = {}
         self.folders: dict[str, str] = {}
         self.removed: list[str] = []
+        self.requested: set[str] = set()
         self.problems: list[str] = []
         self.taken = {path for path in own_tree(agent_links.RULES) + sorted(layer)
                       if path.startswith(agent_links.RULES + "/") and path.endswith(".md")}
@@ -155,14 +178,33 @@ class Plan:
                 return
         self.problems.append(msg("agent_rules_name_taken", path, place, stem))
 
+    def skill_taken(self, folder: str) -> bool:
+        named = folder.casefold() + "/"
+        return (os.path.exists(os.path.join(ROOT, folder))
+                or any(f"{target}/".casefold().startswith(named) for target in [*self.folders.values(), *self.moves.values(), *self.layer]))
+
+    def place_skill(self, path: str) -> None:
+        folder = f"{agent_links.SKILLS}/{posixpath.splitext(posixpath.basename(path))[0]}"
+        if self.skill_taken(folder):
+            self.problems.append(msg("agent_rules_skill_taken", path, folder))
+            return
+        self.moves[path] = folder + "/SKILL.md"
+        self.requested.add(path)
+
+    def place(self, path: str, root: str) -> None:
+        if requested(path):
+            self.place_skill(path)
+        else:
+            self.place_rule(path, root)
+
     def rules(self) -> None:
         for directory in ADAPTER_RULES:
             for path in own_tree(directory):
                 if path.endswith(RULE_SUFFIXES) and not agent_links.placed(Path(ROOT, path), Path(ROOT, directory)):
-                    self.place_rule(path, directory)
+                    self.place(path, directory)
         for path in own_tree(agent_links.RULES):
             if path.endswith(".mdc") and path not in self.owned:
-                self.place_rule(path, agent_links.RULES)
+                self.place(path, agent_links.RULES)
 
     def skills(self) -> None:
         for directory in ADAPTER_SKILLS:
@@ -177,8 +219,7 @@ class Plan:
                     self.removed.append(source)
                     continue
                 target = f"{agent_links.SKILLS}/{name}"
-                if (os.path.exists(os.path.join(ROOT, target)) or target in self.folders.values()
-                        or any(path.startswith(target + "/") for path in self.layer)):
+                if self.skill_taken(target):
                     self.problems.append(msg("agent_rules_skill_taken", source, target))
                     continue
                 self.folders[source] = target
@@ -358,16 +399,23 @@ def compose(plan: Plan) -> dict[str, str]:
         text = rewrite_links(original, path, final, plan) if markdown else original
         rule = markdown and final.startswith(agent_links.RULES + "/")
         crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
-        if rule:
+        if path in plan.requested:
+            text = text.removeprefix("\ufeff").replace("\r\n", "\n")
+            keys, _, body = front_matter(text)
+            text = skill_text(keys, chunks(text), CURSOR_FORMAT.sub(".md", mentions(body)),
+                              posixpath.basename(posixpath.dirname(final)))
+        elif rule:
             text = text.removeprefix("\ufeff").replace("\r\n", "\n")
             keys, _, body = front_matter(text)
             fallback = posixpath.splitext(posixpath.basename(final))[0]
             body = mentions(body)
-            before = list(dict.fromkeys(patterns(keys.get("globs")) + patterns(keys.get("paths"))))
+            if path != final:
+                body = CURSOR_FORMAT.sub(".md", body)
+            before = matchers_of(keys)
             matchers = mentions.matchers(before)
             if path != final or matchers != before:
-                if not before and path != final and str(keys.get("alwaysApply", "false")).lower() != "true":
-                    UNMATCHED.append(final)
+                if not before and path.startswith(".claude/"):
+                    keys["alwaysApply"] = "true"
                 keys["globs"], keys["paths"] = matchers, matchers
                 keys.setdefault("description", heading(body, fallback))
                 text = rule_text(keys, chunks(text), body, fallback)
@@ -424,8 +472,6 @@ def main() -> int:
     if not (plan.moves or plan.removed):
         return 0
     written = compose(plan)
-    for path in UNMATCHED:
-        print(msg("agent_rules_all_paths", path))
     for old, new in sorted(plan.moves.items()):
         print(msg("agent_rules_moved", old, new))
     for path in plan.removed:

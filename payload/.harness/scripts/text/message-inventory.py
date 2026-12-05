@@ -23,8 +23,6 @@ COLUMNS = ("tier", "surface", "level", "expected", "uses", "signals", "key", "wh
 
 LEVELS = ("verbose", "info", "warning", "error")
 
-CODE_REGISTRIES = ("LogMessages.cs", "ErrorMessages.cs")
-
 PART_HELPERS = ("msg_label", "msg_template", "msg", "row", "wait_for", "wait_labeled")
 SHELL_FUNCTION = re.compile(r"^([ \t]*)(?:function[ \t]+)?([A-Za-z_][\w-]*)[ \t]*\(\)[ \t]*\{(.*)$")
 PY_LEVELS = {"die": "error", "fail": "error", "SystemExit": "error", "error": "error",
@@ -33,8 +31,6 @@ PY_LEVELS = {"die": "error", "fail": "error", "SystemExit": "error", "error": "e
 PS_LEVELS = (("error", re.compile(r"\bthrow\b|Write-Error|-Failure\b|\bexit\s+[1-9]")),
              ("warning", re.compile(r"Write-Warning")),
              ("verbose", re.compile(r"Write-Verbose|Write-Debug")))
-CS_LEVELS = {"Trace": "verbose", "Debug": "verbose", "Information": "info",
-             "Warning": "warning", "Error": "error", "Critical": "error"}
 
 FAILURE = re.compile(r"(?i)не удал|ошибк|отказ|сбой|упал|недоступ|не найден|не задан|не совпада|"
                      r"расход|нарушен|невер|запрещ|прерв|не прош|не ответ|не подтвержд|"
@@ -43,14 +39,8 @@ SUCCESS = re.compile(r"(?i)^(?!.*\bне\b).*(?:готово|успешно|со�
                      r"заверш|обновлен|применен|поднят|включен|\bok\b|\bdone\b|started|finished)")
 PLACEHOLDER = re.compile(r"%s|\{[^{}]*\}|\{\{[^{}]*\}\}")
 
-LOGGER = re.compile(r"\[LoggerMessage\((?P<args>.*?)\)\]\s*(?:(?:internal|public|private|static|partial)\s+)*"
-                    r"void\s+(?P<name>\w+)\s*\((?P<params>[^)]*)\)", re.S)
-CS_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
-ERROR_ENTRY = re.compile(r'\[(?P<codes>\w+)\.(?P<name>\w+)\]\s*=\s*(?P<text>"(?:[^"\\]|\\.)*"(?:\s*\+\s*"(?:[^"\\]|\\.)*")*)')
-CS_IDENTIFIER = re.compile(r"\b(\w+(?:\.\w+)?)\b(?!\s*\]\s*=)")
 LOOP_OPEN = re.compile(r"^\s*(?:for|while|until)\b.*\bdo\b|^\s*do\s*$")
 LOOP_CLOSE = re.compile(r"(?:^|[;\s])done\b")
-CS_BLOCK = re.compile(r"\b(catch|foreach|for|while)\b")
 UI_LITERAL = re.compile(r"""['"`]([A-Za-z0-9_.:-]+)['"`]""")
 UI_PREFIX = re.compile(r"""[`'"]([A-Za-z0-9_.-]+)\.(?:\$\{|['"`]\s*\+)""")
 UI_SOURCES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".astro", ".vue", ".html")
@@ -65,7 +55,6 @@ class Message:
     key: str
     template: str
     level: str = ""
-    params: str = ""
     sites: list[tuple[str, int, str, set[str]]] = field(default_factory=list)
     hits: int = 0
     around: set[str] = field(default_factory=set)
@@ -214,73 +203,6 @@ def script_inventory(files: dict[str, str], registries: list[str]) -> list[Messa
     return list(messages.values())
 
 
-def cs_concat(text: str) -> str:
-    return "".join(bytes(part, "utf-8").decode("unicode_escape") if "\\" in part else part
-                   for part in CS_STRING.findall(text))
-
-
-def statement_head(lines: list[str], number: int) -> list[str]:
-    head = [lines[number]]
-    for back in range(number - 1, max(-1, number - 10), -1):
-        if lines[back].rstrip().endswith((";", "{", "}")):
-            break
-        head.append(lines[back])
-    return head
-
-
-def cs_context(lines: list[str], index: int) -> set[str]:
-    depth, context = 0, set()
-    for number in range(index, max(-1, index - 200), -1):
-        line = lines[number]
-        depth += line.count("}") - line.count("{") if number != index else 0
-        if depth < 0:
-            block = CS_BLOCK.search(" ".join(statement_head(lines, number)))
-            if block:
-                context.add("handler" if block.group(1) == "catch" else "loop")
-            depth = 0
-    return context
-
-
-def backend_inventory(files: dict[str, str], registries: list[str]) -> list[Message]:
-    found, by_name = [], defaultdict(list)
-    for path in registries:
-        text = files[path]
-        if posixpath.basename(path) == "LogMessages.cs":
-            for m in LOGGER.finditer(text):
-                args = m.group("args")
-                level = re.search(r"Level\s*=\s*LogLevel\.(\w+)", args)
-                event = re.search(r"EventId\s*=\s*(\d+)", args)
-                template = cs_concat(args[args.find("Message"):]) if "Message" in args else ""
-                key = (event.group(1) + " " if event else "") + m.group("name")
-                message = Message("log", path, line_of(text, m.start()), key, template,
-                                  CS_LEVELS.get(level.group(1), "info") if level else "info", m.group("params"))
-                by_name[m.group("name")].append(message)
-                found.append(message)
-        else:
-            for m in ERROR_ENTRY.finditer(text):
-                message = Message("error", path, line_of(text, m.start()),
-                                  m.group("codes") + "." + m.group("name"), cs_concat(m.group("text")), "user")
-                by_name[message.key].append(message)
-                found.append(message)
-    for path, text in files.items():
-        if not path.endswith(".cs") or posixpath.basename(path) in CODE_REGISTRIES:
-            continue
-        lines = None
-        for m in CS_IDENTIFIER.finditer(text):
-            token = m.group(1)
-            name = token if token in by_name else token.rsplit(".", 1)[-1]
-            if name not in by_name:
-                continue
-            lines = lines or text.split("\n")
-            number = text.count("\n", 0, m.start())
-            if lines[number].lstrip().startswith("//"):
-                continue
-            for message in by_name[name]:
-                message.sites.append((path, number + 1, message.level,
-                                      cs_context(lines, number) if message.surface == "log" else set()))
-    return found
-
-
 def ui_inventory(files: dict[str, str], registries: list[str]) -> list[Message]:
     roots = re.compile(rf"^(?:{FRONTEND_ROOTS})")
 
@@ -341,9 +263,6 @@ def predict(message: Message) -> None:
         message.signals.add("level-low")
     if message.level == "warning" and success and not failure and "handler" not in around:
         message.signals.add("level-high")
-    if message.surface == "log" and message.level == "error" and "Exception" not in message.params \
-            and "handler" not in around:
-        message.signals.add("no-exception")
     if message.level == "info" and not PLACEHOLDER.search(template):
         message.signals.add("no-data")
 
@@ -386,7 +305,6 @@ def inventory(prefixes: list[str]) -> list[Message]:
     messages = [
         *script_inventory(files, registries(lambda p: p.endswith("messages.env") or (
             is_shell(p, files[p]) and MSG_LINE.search(files[p])))),
-        *backend_inventory(files, registries(lambda p: posixpath.basename(p) in CODE_REGISTRIES)),
         *ui_inventory(files, registries(lambda p: posixpath.basename(p) in dictionaries)),
     ]
     mark_duplicates(messages)

@@ -11,9 +11,9 @@ import argparse  # noqa: E402
 import re  # noqa: E402
 import textwrap  # noqa: E402
 
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, msg, run_strict, tracked  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, doc_path, msg, tracked, worktree_diff  # noqa: E402
 
-REGISTRY = "docs/platform/requirements/registry.md"
+REGISTRY = doc_path("requirements")
 
 ROW = re.compile(r"^\|\s*\*\*(N?FR-\d+)\*\*\s*\|")
 
@@ -112,25 +112,16 @@ def evidence_map(
     return found, absent, unclear, aggregate
 
 
-def changed_files(base: str, explicit: list[str] | None) -> list[str]:
+def diff_paths(base: str, explicit: list[str] | None) -> tuple[list[str], list[str]]:
     if explicit:
-        return explicit
-    diff = run_strict("git", "diff", "--name-only", f"{base}...HEAD", unread=msg("gate_tree_unread"))
-    return [path for path in diff.splitlines() if path]
-
-
-def gone(base: str, explicit: list[str] | None) -> list[str]:
-    if explicit:
-        return []
-    old = []
-    diff = run_strict("git", "diff", "--name-status", "-M", f"{base}...HEAD", unread=msg("gate_tree_unread"))
-    for line in diff.splitlines():
-        parts = line.split("\t")
-        if len(parts) >= 2 and parts[0].startswith("D"):
-            old.append(parts[1])
-        elif len(parts) >= 3 and parts[0].startswith("R"):
-            old.append(parts[1])
-    return old
+        return explicit, []
+    changed, old = [], []
+    for line in worktree_diff(base, "--name-status", "-M")[1].splitlines():
+        status, *paths = line.split("\t")
+        changed.append(paths[-1])
+        if status[:1] in ("D", "R"):
+            old.append(paths[0])
+    return changed, old
 
 
 def main() -> int:
@@ -146,7 +137,7 @@ def main() -> int:
         print(annotation("warning", "reqs_no_base", args.base))
         return UNCHECKED
 
-    dropped = gone(args.base, args.changed)
+    listed, dropped = diff_paths(args.base, args.changed)
     evidence, absent, unclear, aggregate = evidence_map(
         suffix_index(tracked()), suffix_index(dropped)
     )
@@ -158,7 +149,7 @@ def main() -> int:
         print(annotation("warning", "reqs_unparsed", REGISTRY))
         return UNCHECKED
 
-    changed = list(dict.fromkeys(changed_files(args.base, args.changed) + dropped))
+    changed = list(dict.fromkeys(listed + dropped))
     hits: dict[str, list[str]] = {}
     for path in changed:
         for requirement in evidence.get(path, ()):

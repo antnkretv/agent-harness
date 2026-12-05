@@ -301,9 +301,6 @@ class Forge:
     def checks(self, sha: str) -> list[Check]:
         self._refuse()
 
-    def jobs(self, sha: str) -> list[Check]:
-        self._refuse()
-
     def job_log(self, job: str) -> str:
         self._refuse()
 
@@ -341,6 +338,9 @@ class Forge:
         return ""
 
     def owner_steps(self, base: str, release: str) -> str:
+        return ""
+
+    def secrets_where(self) -> str:
         return ""
 
     def change(self, number: int) -> Change | None:

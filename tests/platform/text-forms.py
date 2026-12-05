@@ -112,10 +112,20 @@ def checklist_cases(work: Path) -> None:
            done.stderr)
 
 
+def attribution_case(work: Path) -> None:
+    source = work / "attributed.md"
+    source.write_text(filled(skeleton("ChangeBody")[0]), encoding="utf-8")
+    line = "Generated with smoke-agent"
+    done = text("render", "change/description", "--set-file", f"ChangeBody={source}", "--attribution", line)
+    report("строка атрибуции встает в описание PR после разделов формы", done.returncode == 0
+           and done.stdout.find(line) > done.stdout.find("## Чеклист") >= 0, done.stderr)
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         form_cases(Path(folder))
         checklist_cases(Path(folder))
+        attribution_case(Path(folder))
     return 1 if failed else 0
 
 

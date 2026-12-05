@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 from .catalog import (
+    docs_target,
     at_targets,
     enabled,
     holds,
@@ -25,6 +26,7 @@ from .catalog import (
     wanted,
 )
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json
+from .links import target_of
 from .resources import (
     PROJECT_BLOCK,
     AREA_MAP,
@@ -209,8 +211,7 @@ def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
 
 def relink(text: str, path: str, absent: set[str]) -> str:
     def link(match: re.Match[str]) -> str:
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(path), match.group(2)))
-        return match.group(1) if target in absent else match.group(0)
+        return match.group(1) if target_of(path, match.group(2)) in absent else match.group(0)
     return MARKDOWN_LINK.sub(link, text)
 
 
@@ -229,9 +230,9 @@ def absent_paths(kit: dict, paths: frozenset[str], catalog: dict) -> set[str]:
     return set(absent_entries(kit, paths, catalog)) | set(kit.get("absent", []))
 
 
-def removed_seeds(kit: dict, lock: dict, root: Path) -> set[str]:
+def removed_seeds(lock: dict, root: Path) -> set[str]:
     return {path for path, entry in lock["files"].items()
-            if entry.get("role") == "seed" and path.endswith(".md") and path in kit["files"] and not (root / path).exists()}
+            if entry.get("role") == "seed" and path.endswith(".md") and not (root / path).exists()}
 
 
 @functools.cache
@@ -293,7 +294,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     absent = absent_paths(kit, paths, catalog)
     unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
-    absent |= removed_seeds(kit, lock, root)
+    absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root)
     servers = agent_servers(kit, project, paths)
     items = []
     for path, meta in sorted(kit["files"].items()):
@@ -320,7 +321,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
             if path == CLAUDE_SETTINGS and servers:
                 merged = merge_json(merged, claude_servers(servers))
             data = json_text(merged, json_indent(data)).encode("utf-8")
-        destination = installed_path(path, meta, paths, catalog)
+        destination = docs_target(installed_path(path, meta, paths, catalog), project)
         items.append(Item(destination, meta.get("role", "managed"), owner(meta), data, executable,
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))

@@ -1,5 +1,3 @@
 ${CommitSubject}
 
 ${CommitBody}
-
-${ChangeFixes}

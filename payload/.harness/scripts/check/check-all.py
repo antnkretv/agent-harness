@@ -5,7 +5,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -15,7 +14,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, methodology, msg, rules_by_id, shell_scripts  # noqa: E402
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, get_records, git, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
 from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
 from manifest_defaults import dotnet_apps  # noqa: E402
 
@@ -30,7 +29,7 @@ class Gate:
     cwd: str = "."
     title: str = ""
     unset: list[str] | None = None
-    missing: tuple[str, str] | None = None
+    tool: str = ""
 
 
 @dataclass
@@ -54,19 +53,8 @@ def prose_needed(changed: list[str]) -> bool:
                           capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip())
 
 
-GITLEAKS_SETUP = ".harness/kit/utils/provisioning/scripts/ensure-gitleaks.sh"
-
-
-def gitleaks() -> str | None:
-    local = os.path.expanduser("~/.local/bin/gitleaks")
-    return shutil.which("gitleaks") or (local if os.access(local, os.X_OK) else None)
-
-
 def secret_scan(*arguments: str, config: str = ".gitleaks.toml", docs: bool = False) -> Gate:
-    found = gitleaks()
-    if not found:
-        return Gate("secret-scan", [], docs=docs, missing=("gitleaks", GITLEAKS_SETUP))
-    return Gate("secret-scan", [found, *arguments, f"--config={config}", "--redact=100", "--no-banner"], docs=docs)
+    return Gate("secret-scan", [*arguments, f"--config={config}", "--redact=100", "--no-banner"], docs=docs, tool="gitleaks")
 
 
 def write_ignored(path: str) -> None:
@@ -200,8 +188,11 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
             return Outcome(title, "error", note=msg("all_disabled_no_reason", gate.rule))
         note = msg("all_disabled", off["reason"], off["replacement"]) if off["replacement"] else off["reason"]
         return Outcome(title, "skipped", note=note, off=off["module"])
-    if gate.missing:
-        return Outcome(title, "error", note=msg("all_tool_missing", *gate.missing))
+    if gate.tool:
+        found = program(gate.tool)
+        if not found:
+            return Outcome(title, "error", note=msg("all_tool_missing", gate.tool, provisioning(gate.tool)))
+        gate.command = [found, *gate.command]
     if gate.prepare:
         gate.prepare()
     outcome = timed(title, gate.command, ROOT)

@@ -8,20 +8,9 @@ import script_paths  # noqa: E402,F401
 from ci_common import has_ref  # noqa: E402
 
 import argparse  # noqa: E402
-import re  # noqa: E402
 from collections import Counter  # noqa: E402
 
-from ci_common import BASE_BRANCH, TEST_PATH, UNCHECKED, annotation, msg, payload, run_strict  # noqa: E402
-
-ARCHITECTURE_GATES = re.compile(r"(^|/)Architecture\.Tests/")
-
-DOTNET = re.compile(
-    r"^\s*\[\s*(?:(?:Fact|InlineData|MemberData)\b|"
-    r"(?:(?:global::)?NUnit\.Framework\.)?(?:Test|TestCase|TestCaseSource)"
-    r"(?:Attribute)?(?=\s*(?:\(|\])))"
-)
-NODE = re.compile(r"^\s*(?:it|test)\s*(?:\.\s*each\s*(?:\(|`)|\()")
-PROMTOOL = re.compile(r"^\s*-\s*interval\s*:")
+from ci_common import BASE_BRANCH, UNCHECKED, annotation, msg, payload, scenario_pattern, worktree_diff  # noqa: E402
 
 HUNK = "\x01"
 
@@ -49,12 +38,7 @@ def changes(diff: str) -> dict[str, tuple[list[str], list[str]]]:
 
 
 def scenarios(path: str, gained: list[str], lost: list[str]) -> tuple[list[str], list[str]]:
-    if path.endswith(".cs"):
-        pattern = DOTNET
-    elif path.endswith((".yml", ".yaml")):
-        pattern = PROMTOOL
-    else:
-        pattern = NODE
+    pattern = scenario_pattern(path)
 
     def declared(lines: list[str]) -> list[str]:
         starts = [i for i, line in enumerate(lines) if pattern.match(line)]
@@ -76,26 +60,18 @@ def scenarios(path: str, gained: list[str], lost: list[str]) -> tuple[list[str],
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("budget_cli"))
     parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
-    parser.add_argument("--range", nargs=2, metavar=("FROM", "TO"), help=msg("budget_cli_range"))
     args = parser.parse_args()
 
-    if not args.range and not has_ref(args.base):
+    if not has_ref(args.base):
         print(annotation("warning", "budget_no_base", args.base))
         return UNCHECKED
 
-    span = args.range if args.range else [f"{args.base}...HEAD"]
-    diff = run_strict(
-        "git", "diff", "--unified=0", "--no-color",
-        "--src-prefix=a/", "--dst-prefix=b/", *span,
-        unread=msg("budget_diff_unread"),
-    )
+    diff = worktree_diff(args.base, "--unified=0", "--no-color", "--src-prefix=a/", "--dst-prefix=b/")[1]
 
     counted = {
         path: pair
         for path, (gained, lost) in changes(diff).items()
-        if (path.endswith(".cs") or TEST_PATH.search(path))
-        and not ARCHITECTURE_GATES.search(path)
-        and not payload(path)
+        if scenario_pattern(path) and not payload(path)
         and any(pair := scenarios(path, gained, lost))
     }
     entered = Counter(name for gained, _ in counted.values() for name in gained)

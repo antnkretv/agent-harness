@@ -316,6 +316,9 @@ class GitHubForge(forge.Forge):
     def owner_steps(self, base: str, release: str) -> str:
         return msg("github_owner_steps", base, release)
 
+    def secrets_where(self) -> str:
+        return msg("github_secrets_where")
+
     def ci_files(self) -> list[str]:
         return [".github/workflows/*.yml"]
 
@@ -409,10 +412,6 @@ class GitHubForge(forge.Forge):
         found.extend(dataclasses.replace(status, state="failure" if status.state == "error" else status.state or "pending")
                      for status in self.commit_results(sha).values())
         return found
-
-    def jobs(self, sha: str) -> list[forge.Check]:
-        latest = {check.name: check for check in self.checks(sha) if check.kind == "job"}
-        return list(latest.values())
 
     def job_log(self, job: str) -> str:
         found = JOB.search(job.strip())

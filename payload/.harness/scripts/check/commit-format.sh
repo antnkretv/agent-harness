@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-msg_file="$1"
-
 # shellcheck source=../ci-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../ci-common.sh"
+case "${1:-}" in -h|--help) printf '%s\n' "$(msg @commit_format_help)"; exit 0 ;; esac
+msg_file="$1"
 root="$(harness_project_root)"
 
 project="$(manifest_get '.project.name' '')"

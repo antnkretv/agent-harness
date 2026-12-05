@@ -13,7 +13,7 @@ Issue алерта: #${ISSUE}.
 - `./.harness/hooks/python.cmd .harness/kit/scripts/agent/alert-triage.py loki '<LogQL>' [--since 2h] [--limit 100]`;
 - `./.harness/hooks/python.cmd .harness/kit/scripts/agent/alert-triage.py traces '<TraceQL>' [--since 3h]` и `trace <trace_id>` -
   трассы Tempo: где запрос тратит время и какой вызов упал. В production трассы пишутся выборкой;
-  долю выборки и операции, которые сохраняются всегда, называет `docs/platform/operations/alerting.md`.
+  долю выборки и операции, которые сохраняются всегда, называет `{{docs.paths.operations}}/alerting.md`.
   Трассы нет - запрос собирают записи Loki того же `trace_id`;
 - `./.harness/hooks/python.cmd .harness/kit/scripts/agent/alert-triage.py metrics <выражение>` - поиск имен метрик, `labels [метка]` - метки потоков Loki и их значения;
 - `./.harness/hooks/python.cmd .harness/kit/scripts/agent/alert-triage.py alerts` - горящие алерты вместе с заглушенными.
@@ -28,7 +28,7 @@ Issue алерта: #${ISSUE}.
 отказа, причиной вероятен меньше, чем свежий.
 
 Порядок:
-1. Найди правило, его смысл и маршрут по `docs/platform/operations/alerting.md`. Выражение правила
+1. Найди правило, его смысл и маршрут по `{{docs.paths.operations}}/alerting.md`. Выражение правила
    проверь запросом: горит ли оно и с какого момента. Правило ждет `for` и окно своего выражения,
    поэтому отказ мог начаться раньше срабатывания: найди начало по сырому сигналу правила в окне в
    несколько раз шире.
@@ -85,7 +85,7 @@ Issue алерта: #${ISSUE}.
    на PR назови в тексте итога, маркеры результата допишет команда.
    На этом закончи: вердикты круга разберет и PR до
    Ready доведет агент реакции `issue-agent.yml`. Ограничения раннера разбора называет
-   `docs/platform/operations/alerting.md`: проверку, которую раннер не прогонит, прогонит Check черновика.
+   `{{docs.paths.operations}}/alerting.md`: проверку, которую раннер не прогонит, прогонит Check черновика.
 5. Подтверждена причина вне репозитория - инфраструктура, внешний сервис, нагрузка: опиши
    доказательства и шаги человеку итогом - командой разбора с `--external`.
    Неизвестная причина или отсутствие исправления не доказывают внешнюю причину. Такой разбор

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import sys
@@ -25,6 +26,7 @@ def steps(path: str):
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("wfnames_cli")).parse_args()
     spellings: dict[str, dict[str, list[str]]] = {}
     total = 0
     for path in workflow_files():

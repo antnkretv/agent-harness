@@ -30,6 +30,7 @@ from .resources import (
     SERVICE_AREAS,
     git,
     hidden,
+    ignored_lines,
     index_modes,
     kit_tree,
     layer_manifest,
@@ -59,23 +60,14 @@ class Finding:
 
 
 def integrity(root: Path, lock: dict) -> list[Finding]:
-    found = []
     files = lock["files"]
-    managed = "".join(path + "\0" for path, entry in files.items()
-                      if entry.get("role") != "seed" or (root / path).is_file())
-    done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root, input=managed.encode("utf-8"),
-                          capture_output=True)
-    if done.returncode not in (0, 1):
-        found.append(Finding("error", msg("verify_ignore_failed", done.stderr.decode("utf-8", "replace").strip())))
-    fields = done.stdout.decode("utf-8").split("\0")
-    records = [fields[start:start + 4] for start in range(0, len(fields) - 3, 4)]
-    for source, number, pattern, path in sorted(records, key=lambda record: record[3]):
-        if not pattern.startswith("!") and Path(source).name == ".gitignore" and not Path(source).is_absolute():
-            seed = files.get(path, {}).get("role") == "seed"
-            found.append(Finding("error", msg("verify_seed_ignored" if seed else "verify_ignored", path, pattern, source, number)))
-    found += [Finding("error", msg("verify_hidden", path, pattern, source, number))
-              for path, pattern, source, number in hidden(root, files)]
-    return found
+    managed = [path for path, entry in files.items() if entry.get("role") != "seed" or (root / path).is_file()]
+    try:
+        lines = ignored_lines(root, managed, {path: entry.get("role") for path, entry in files.items()})
+        lines += [msg("verify_hidden", path, pattern, source, number) for path, pattern, source, number in hidden(root, files)]
+    except Refusal as refusal:
+        lines = [str(refusal)]
+    return [Finding("error", line) for line in lines]
 
 
 def outside_blocks(root: Path, lock: dict) -> list[Finding]:

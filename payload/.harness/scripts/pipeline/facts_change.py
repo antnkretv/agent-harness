@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 
 import change_cost
 from ci_common import BASE_BRANCH, forge, msg, tracker
@@ -177,16 +178,23 @@ def handed(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
 
 
 def awaited(context, step: dict):
+    from facts_review import current, pending, unreviewed
+
     label = merge_label(context)
     handoff = context.state["acks"].get("handoff", {}).get("head")
-    if (label and context.state.get("entry", {}).get("merge") == "agent" and not context.pull.draft
-            and not handoff == context.pull.head_sha == context.head):
+    head = context.pull.head_sha
+    found = current(context).values()
+    agent = label and context.state.get("entry", {}).get("merge") == "agent" and not context.pull.draft
+    approved = found and all(item["state"] == "approve" and item["sha"] == head for item in found)
+    if agent and not (unreviewed(context) or not pending(context) and approved):
+        print(msg("gate_handoff_unapproved_head", head[:9]), file=sys.stderr)
+    elif agent and not handoff == head == context.head:
         return act("handoff", {"MergeLabel": label, "ChangeNumber": context.pull.number})
-    if labels(context) & set(context.pull.labels):
+    elif labels(context) & set(context.pull.labels):
         found = step.get("handoff", {})
         return act("merge", {
             "MergeLabel": found["label"], "MergeMethod": step.get("method", ""),
-            "ChangeNumber": context.pull.number, "MergeHead": context.pull.head_sha}) if found.get("label") else None
+            "ChangeNumber": context.pull.number, "MergeHead": head}) if found.get("label") else None
     if context.watching(context.pull.number):
         return end(step["id"], msg("gate_outcome_waiting"))
     return act("watch", {"ChangeNumber": context.pull.number})

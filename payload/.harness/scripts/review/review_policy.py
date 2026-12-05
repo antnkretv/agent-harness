@@ -172,37 +172,10 @@ def covered(events: list[tuple[str, str, str]]) -> dict[str, str]:
     return {name: sha if name in fresh else since for name, sha in latest.items()} if since else {}
 
 
-def mark_events(marks: list[Mark]) -> list[tuple[str, str, str]]:
-    found = []
-    for mark in marks:
-        name = next((entry["id"] for entry in passes() if mine(mark, marker(entry))), "")
-        if not name:
-            continue
-        if held(mark.state, mark.headline):
-            found.append((name, "changes", mark.sha))
-        elif settled(mark.state, mark.headline) and not local(mark.headline) and mark.sha:
-            found.append((name, "approve", mark.sha))
-    return found
-
-
-def reopened(approved: str, head: str, fetch: str = "", branch: str = "") -> str:
-    import post_approval
-
-    if not approved or approved == head:
-        return ""
-    fix = post_approval.judge(approved, head, fetch, branch)
-    if fix.accepted:
-        print(annotation("notice", "plan_fix_accepted", approved[:9], fix.why))
-        return ""
-    print(annotation("notice", "plan_fix_reopened", approved[:9], fix.why))
-    return approved
-
-
-def route(marks: list[Mark], changed: list[str], head: str, base: str = "", policy: str = "", task: str = "",
-          fetch: str = "", branch: str = "") -> list[Route]:
+def route(marks: list[Mark], changed: list[str], head: str, base: str = "", policy: str = "",
+          task: str = "") -> list[Route]:
     stall = methodology("review.limits.stallRounds")
     found = []
-    approved = covered(mark_events(marks))
     for entry in passes():
         name = entry["id"]
         spent, last, streak, since = counts(marks, marker(entry), head, base, policy, task)
@@ -211,10 +184,7 @@ def route(marks: list[Mark], changed: list[str], head: str, base: str = "", poli
         within = spent < budget
         run, why = within, msg("plan_budget_spent")
         outcome = "pending" if run else "budget-exhausted"
-        since_fix = reopened(approved.get(name, ""), head, fetch, branch) if last == OK else ""
-        if since_fix:
-            last, since = "", since_fix
-        elif last == OK:
+        if last == OK:
             run, why, outcome = False, msg("plan_already_approved"), "approved"
             print(annotation("notice", "plan_approved_note", name))
         if run and last != BLOCK and prose_only(entry, changed):

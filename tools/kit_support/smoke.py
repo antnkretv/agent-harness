@@ -371,7 +371,6 @@ class Smoke:
         self.expect(msg("smoke_self_text_forms"), [sys.executable, ".harness/tests/text-forms.py"])
         self.restore()
         self.change_gates()
-        self.kit_weakening()
         self.integrity_rename()
 
     def prose_registries(self) -> None:
@@ -388,11 +387,14 @@ class Smoke:
         if done.returncode != 1:
             print(out, flush=True)
         self.expect(msg("smoke_prose_markdown"), lint + [document])
+        layer = ".harness/kit/scripts/smoke/messages.env"
+        self.write(layer, self.read(registry))
+        self.expect(msg("smoke_prose_kit_layer"), lint + [layer])
+        shutil.rmtree(self.repo / ".harness/kit/scripts/smoke")
         config = self.read(".vale.ini")
         self.write(".vale.ini", config.replace("# project:end", "[*.txt]\nBasedOnStyles = HumanizedText\n# project:end"))
         self.expect(msg("smoke_prose_broad_section"), lint + [registry], -1, reason="[*.txt]")
-        self.write(".vale.ini", config.replace("# project:end", "[**/*LogMessages.cs]\nBasedOnStyles = HumanizedText\n\n"
-                                                "[**/*.messages.txt]\nHumanizedText.Typography = NO\n# project:end"))
+        self.write(".vale.ini", config.replace("# project:end", "[**/*.messages.txt]\nHumanizedText.Typography = NO\n# project:end"))
         done = run(lint + [registry], self.repo)
         out = done.stdout + done.stderr
         self.check(msg("smoke_prose_registry_sections"), done.returncode == 1 and "smoke_yo" in out and "smoke_dash" not in out)
@@ -428,8 +430,8 @@ class Smoke:
         gate = [sys.executable, ".harness/kit/scripts/check/check-diagnostic-integrity.py", "--base", "HEAD"]
         eslint = ('export default [\n  { plugins: { "bee-ui": ui }, rules: { "bee-ui/no-raw": "error" } },\n'
                   '  { files: ["src/legacy/**/*.ts"], rules: { "bee-ui/no-raw": "off" } },\n];\n')
-        editorconfig = self.read(".editorconfig")
-        analyzer = editorconfig.replace("# project:end", "[*.cs]\ndotnet_diagnostic.BEE0001.severity = none\n# project:end")
+        editorconfig = self.read(".editorconfig") if (self.repo / ".editorconfig").is_file() else ""
+        analyzer = editorconfig + "[*.cs]\ndotnet_diagnostic.BEE0001.severity = none\n"
         self.write("eslint.config.js", eslint)
         self.write(".editorconfig", analyzer)
         self.commit("chore: исключения правил проекта")
@@ -454,15 +456,16 @@ class Smoke:
         self.commit("docs: правила проекта поверх заготовки")
         self.expect(msg("smoke_apply_keeps"), self.apply())
         self.check(msg("smoke_seed_project_kept"), self.read("AGENTS.md") == agents)
-        self.check(msg("smoke_section_kept"), "\n[*]\nindent_style = tab\n" in compose(
-            ".editorconfig", "root = true\n\n[*]\nindent_style = tab\n", self.read(".editorconfig"), "core"))
+        self.check(msg("smoke_section_kept"), compose(
+            ".editorconfig", "root = true\n\n[*]\nindent_style = tab\n", (self.kit / "payload" / ".editorconfig").read_text(
+                encoding="utf-8"), "core").startswith("# project:begin\nroot = true\n\n[*]\nindent_style = tab\n"))
         self.check(msg("smoke_seed_kept"), self.read("specs/README.md").endswith("smoke-project-row\n"))
         self.check(msg("smoke_seed_removed"), not (self.repo / seed).exists() and self.clean())
         self.expect(msg("smoke_seed_removed_verify"), self.harness("verify", "--no-gates"))
         self.expect(msg("smoke_seed_dangling"), [sys.executable, ".harness/kit/scripts/check/check-pipeline.py"], -1, reason=seed)
         self.write(seed, deploy)
         self.commit("chore: заготовка восстановлена из комплекта")
-        path = ".editorconfig"
+        path = ".gitattributes"
         config = self.read(path)
         begin, end = markers(path, "core")
         self.check(msg("smoke_no_duplicates"), config.count(begin) == 1)
@@ -565,7 +568,7 @@ class Smoke:
         self.write("docs/кириллица.md", "# Кириллица\n")
         self.commit("docs: путь с кириллицей")
         probe = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import script_paths, ci_common; "
-                 f"print(*ci_common.changed_files('{self.base}', False), sep='\\n')")
+                 f"print(*ci_common.changed_since('{self.base}'), sep='\\n')")
         quoted = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.quotepath", "GIT_CONFIG_VALUE_0": "true"}
         done = run([sys.executable, "-c", probe], self.repo, quoted)
         self.check(msg("smoke_paths_unquoted"), "docs/кириллица.md" in done.stdout.splitlines())
@@ -744,6 +747,7 @@ class Smoke:
         run(["git", "rm", "-q", "-r", "--cached", "--", "docs"], self.repo)
         self.write(".gitignore", self.read(".gitignore") + "/docs\n")
         self.expect(msg("smoke_seed_ignored"), self.harness("verify", "--no-gates"), -1, reason="docs/README.md: заготовка")
+        self.expect(msg("smoke_apply_ignored"), self.apply(), -1, reason="docs/README.md: заготовка")
         shutil.rmtree(self.repo / "docs")
         done = run(self.harness("verify", "--no-gates"), self.repo)
         self.check(msg("smoke_seed_removed_ignored"), "заготовка" not in done.stdout + done.stderr)
@@ -816,12 +820,13 @@ class Smoke:
         self.write(".cursor/rules/team/legacy.mdc", "---\ndescription: \"smoke: правило\"\nglobs: README.md,**/legacy*.mdc,"
                    ".cursor/skills/team-skill/**\nalwaysApply: false\nowner:\n  team: smoke  # владелец\n---\n\n"
                    "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6
-                   + "Тесты - по [правилу команды](../../../docs/team-rule.md).\n")
+                   + "Тесты - по [правилу команды](../../../docs/team-rule.md). Найди все `.mdc` в `.cursor/rules/`.\n")
         (self.repo / ".cursor/rules/team").mkdir(parents=True, exist_ok=True)
         (self.repo / ".cursor/rules/team/windows.mdc").write_bytes(
             "---\r\ndescription: smoke\r\nglobs: README.md\r\nalwaysApply: false\r\n---\r\n\r\n# Windows\r\n".encode())
         self.write(".claude/rules/team/flow.md", "---\npaths: [\"README.md\", \"docs/**\"]\n---\n\n# Поток\n")
         self.write(".cursor/rules/team/plain.mdc", "---\ndescription: smoke\nalwaysApply: false\n---\n\n# Без матчеров\n")
+        self.write(".cursor/rules/правило.mdc", "---\ndescription: smoke\nalwaysApply: false\n---\n\n# Правило\n")
         self.write(".cursor/skills/team-skill/SKILL.md", "---\nname: team-skill\ndescription: smoke\n---\n\n"
                    "# smoke\n\nПравило - [legacy.mdc](../../rules/team/legacy.mdc), путь `.cursor/rules/team/legacy.mdc`,"
                    " имя legacy.mdc, скиллы в `.cursor/skills`.\n")
@@ -834,7 +839,15 @@ class Smoke:
                     ".harness/kit/scripts/agent/agent-rules.py", "--dry-run"], reason=".agents/rules/team/legacy.md")
         shutil.rmtree(junction)
         self.check(msg("smoke_rules_dry_run_kept"), (self.repo / ".cursor/rules/team/legacy.mdc").is_file())
-        self.expect(msg("smoke_rules_moved"), self.harness("install"), reason=".agents/rules/team/plain.md: ")
+        self.write(".codex/skills/plain/SKILL.md", "---\nname: plain\ndescription: smoke\n---\n\n# Скилл\n")
+        self.expect(msg("smoke_rules_skill_clash"), [sys.executable, ".harness/kit/scripts/agent/agent-rules.py", "--dry-run"],
+                    1, reason=".agents/skills/plain")
+        shutil.rmtree(self.repo / ".codex/skills")
+        self.expect(msg("smoke_rules_moved"), self.harness("install"), reason="-> .agents/skills/plain/SKILL.md")
+        plain = self.read(".agents/skills/plain/SKILL.md")
+        self.check(msg("smoke_rules_requested"), plain.startswith('---\nname: plain\ndescription: "smoke"\n---\n\n# Без матчеров')
+                   and not (self.repo / ".agents/rules/team/plain.md").exists()
+                   and self.read(".agents/skills/правило/SKILL.md").startswith("---\nname: правило\n"))
         windows = (self.repo / ".agents/rules/team/windows.md").read_bytes()
         self.check(msg("smoke_rules_front_kept"), windows.count(b"---\r\n") == 2 and b'  - "README.md"\r\n' in windows
                    and '  - "docs/**"\n' in self.read(".agents/rules/team/flow.md"))
@@ -849,6 +862,7 @@ class Smoke:
         self.check(msg("smoke_rules_full_text"), "](../../docs/team-rule.md)" in pointer
                    and (self.repo / "docs/team-rule.md").exists() and "paths:\n  - \"README.md\"" in moved
                    and "](../../../docs/team-rule.md)" in moved and not (self.repo / ".cursor/rules/team/legacy.mdc").exists()
+                   and "Найди все `.md` в `.agents/rules/`." in moved
                    and "# Старое правило\n\n" + "README проекта пишется по-русски коротко и по делу. " * 6 in moved
                    and 'description: "smoke: правило"\n' in moved and "owner:\n  team: smoke  # владелец\n" in moved
                    and moved.count("---\n") == 2)
@@ -993,6 +1007,7 @@ class Smoke:
         self.expect(msg("smoke_apply_again"), self.apply(self.installed))
         self.check(msg("smoke_dotnet_wiring"), block_of(self.read(targets), *markers(targets, "dotnet")) is not None)
         self.restore()
+        self.kit_weakening()
         self.integrity_packaging()
 
     def integrity_packaging(self) -> None:
@@ -1116,7 +1131,14 @@ class Smoke:
         """Проект одного стека: стек из приложения в ответах владельца, адаптер и гейты другого стека не ставятся."""
         self.bootstrap()
         agents = ("cursor",) if stack == "node" else ("claude-code", "codex")
+        own = ".cursor/rules/own.mdc"
+        if "cursor" not in agents:
+            self.write(own, "---\ndescription: smoke\nalwaysApply: false\n---\n\n# Правило Cursor проекта\n")
+            self.commit("docs: правило Cursor проекта")
         answers = ["modules.agents=" + ",".join(agents), *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS]
+        design = "docs/platform/design"
+        if stack == "node":
+            answers.append('docs={"paths": {"architecture": "%s"}}' % design)
         if not self.configure(msg("smoke_stack_configure", stack), *answers):
             return
         unplaced = self.read_json(INSTALLED_ABSENT)
@@ -1132,6 +1154,19 @@ class Smoke:
             self.write("apps/web/eslint.config.js", "export default [];\n")
             self.expect(msg("smoke_node_remediation"), self.apply(), reason="apps/web): eslint.config")
             self.write("apps/web/eslint.config.js", config)
+        if stack == "node":
+            project = self.read_json(PROJECT)
+            self.check(msg("smoke_docs_paths"), f"`{design}/<стек>-rules.md`" in self.read(".agents/rules/documentation.md")
+                       and project["docs"] == {"paths": {"architecture": design}}
+                       and not any("off" in entry for entry in project.get("rules", {}).values()))
+            saved = self.read(PROJECT)
+            project["docs"]["paths"]["adr"] = "docs/platform/decisions"
+            self.write_json(PROJECT, project)
+            self.expect(msg("smoke_docs_paths_seed"), self.apply() + ["--dry-run"], reason="docs/platform/decisions/README.md")
+            self.write(PROJECT, saved)
+        self.check(msg("smoke_cursor_unchosen"), "cursor" in agents or (
+            (self.repo / own).is_file() and not (self.repo / ".agents/skills/own").exists()
+            and not (self.repo / ".cursor/rules/harness-text.mdc").exists()))
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stack_verify", stack), self.harness("verify"))
 
@@ -1361,10 +1396,11 @@ class Smoke:
                    "    <NoWarn>$(NoWarn);CS1591</NoWarn>\n  </PropertyGroup>\n</Project>\n")
         self.commit("chore: код проекта до установки")
         run(["git", "update-ref", "refs/remotes/origin/develop", "HEAD"], self.repo)
+        self.write("scripts/legacy/messages.env", "MSG_legacy_dash='Строка \u2014 с тире'\n")
         if not self.answered(msg("smoke_stage_init"), self.init()):
             return
         disabled = self.read_json(PROJECT).get("rules", {})
-        self.check(msg("smoke_stage_disabled"), list(disabled) == ["diagnostic-integrity"]
+        self.check(msg("smoke_stage_disabled"), list(disabled) == ["diagnostic-integrity", "prose", "text-registry"]
                    and all(entry["off"]["reason"] == kit_msg("stage_reason") and entry["off"]["replacement"]
                            for entry in disabled.values()))
         self.commit("chore: установка комплекта")
@@ -1377,7 +1413,7 @@ class Smoke:
         self.check(msg("smoke_stage_repeat"), self.read_json(PROJECT)["rules"] == disabled and self.clean())
         if self.expect(msg("smoke_stage_explicit"), self.apply() + ["--stage-gates"], reason="tool-pins"):
             ids = list(self.read_json(PROJECT)["rules"])
-            self.check(msg("smoke_stage_explicit"), ids == ["diagnostic-integrity", "tool-pins"])
+            self.check(msg("smoke_stage_explicit"), ids == ["diagnostic-integrity", "prose", "text-registry", "tool-pins"])
 
     def initialized(self) -> None:
         """init без терминала отказывает и ничего не пишет; init в терминале с ответами флагами --answer

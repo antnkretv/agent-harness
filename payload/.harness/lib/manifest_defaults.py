@@ -95,8 +95,8 @@ def effective(project: dict, catalog: dict) -> dict:
     data = copy.deepcopy(project) if isinstance(project, dict) else {}
     docs = catalog.get("docs") or {}
     own = data.get("docs") if isinstance(data.get("docs"), dict) else {}
-    found = merged(docs.get("defaults") or {}, {key: value for key, value in own.items() if key not in docs.get("paths", [])})
-    for key in docs.get("paths", []):
+    found = merged(docs.get("defaults") or {}, {key: value for key, value in own.items() if key not in docs.get("unions", [])})
+    for key in docs.get("unions", []):
         value = own.get(key)
         found[key] = _union(list((docs.get("defaults") or {}).get(key, [])), value if isinstance(value, list) else [])
     if found:
@@ -121,12 +121,12 @@ def stripped(project: dict, catalog: dict) -> dict:
         defaults = docs.get("defaults") or {}
         own = {}
         for key, value in data["docs"].items():
-            if key in docs.get("paths", []) and isinstance(value, list):
+            if key in docs.get("unions", []) and isinstance(value, list):
                 kept = [item for item in value if not _covered(item, defaults.get(key, []))]
                 if kept:
                     own[key] = kept
-            elif key not in defaults or value != defaults[key]:
-                own[key] = value
+            elif (kept := _pruned(defaults.get(key), value)) not in (None, {}):
+                own[key] = kept
         if own:
             data["docs"] = own
         else:
@@ -245,6 +245,8 @@ TEXT = {"shape": "text"}
 TEXTS = {"shape": "texts"}
 COMMAND = {"shape": "text", "pattern": r"[^\n]*\S[^\n]*", "required": True}
 BRANCH = {"shape": "text", "pattern": r"[\w./-]+", "required": True}
+DOC_PATH = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}(?:/|$))[\w.-]+(?:/[\w.-]+)*"}
+DOC_INDEX = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}/)[\w.-]+(?:/[\w.-]+)*/[\w.-]+\.md"}
 ROLES = "format|lint|analyze|architecture|test"
 RULE = {"doc": {"shape": "text", "pattern": r"[^\s#]+(#\S+)?", "required": True}, "gate": TEXT, "command": TEXTS,
         "inputs": TEXTS, "copies": TEXTS, "base": {"shape": "flag"},
@@ -267,14 +269,13 @@ MANIFEST = {
     "git": {"shape": "object", "required": True, "properties": {
         "baseBranch": BRANCH, "releaseBranch": BRANCH,
         "branchConvention": {"shape": "choice", "values": ["conventional", "gitflow"], "required": True}}},
-    "docs": {"shape": "object", "properties": {"index": TEXT, **{key: TEXTS for key in DOC_KEYS}}},
+    "docs": {"shape": "object", "properties": {key: TEXTS for key in DOC_KEYS}},
     "apps": {"shape": "records", "key": "id", "properties": APP},
     "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "off": True, "properties": RULE}},
     "policies": {"shape": "object", "properties": {
         "issues": {"shape": "object", "properties": {"priorities": TEXTS, "types": {"shape": "object", "names": ID, "each": {
             "shape": "object", "properties": {"commit": {"shape": "choice", "values": COMMITS, "required": True}}}}}},
         "size": {"shape": "object", "properties": {"exclude": TEXTS}},
-        "postApprovalFix": {"shape": "object", "properties": {"build": TEXTS}},
         "findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
     "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},
                                                 "session": {"shape": "texts", "pattern": COMMAND["pattern"]}}},
@@ -288,5 +289,8 @@ def manifest_shape(catalog: dict, methodology: dict) -> dict:
     known = {rule["id"]: {"shape": "object", "off": "settings", "properties": {
         "settings": {"shape": "object", "properties": rule.get("settings") or {}}}} for rule in methodology.get("rules", [])}
     rules = {**MANIFEST["rules"], "properties": known}
-    return {"shape": "object", "properties": {**MANIFEST, "rules": rules,
+    paths = {"shape": "object", "properties": {key: DOC_INDEX if key == "index" else DOC_PATH
+                                               for key in (catalog.get("docs") or {}).get("defaults", {}).get("paths", {})}}
+    docs = {**MANIFEST["docs"], "properties": {**MANIFEST["docs"]["properties"], "paths": paths}}
+    return {"shape": "object", "properties": {**MANIFEST, "docs": docs, "rules": rules,
                                               "modules": {"shape": "object", "required": True, "properties": modules}}}

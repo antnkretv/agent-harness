@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import argparse
 import os
 import re
 import sys
@@ -77,6 +78,7 @@ def heading(title: str) -> str:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("notify_slack_cli")).parse_args()
     token = setting(EXTENSION, "token", "")
     if not token:
         return SKIPPED
