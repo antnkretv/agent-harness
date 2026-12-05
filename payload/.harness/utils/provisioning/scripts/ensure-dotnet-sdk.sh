@@ -64,7 +64,6 @@ fi
 
 if [ -z "$VERSION" ] && [ -z "$CHANNEL" ]; then
   VERSION="$PINNED"
-  [ -n "$VERSION" ] && say @version_from "$GLOBAL_JSON" "$VERSION"
   if [ -z "$VERSION" ]; then
     CHANNEL="preview"
     warn @dotnet_sdk_no_global_json
@@ -95,7 +94,6 @@ verify_installer() {
       $signature = Get-AuthenticodeSignature -LiteralPath $env:HARNESS_DOTNET_INSTALLER
       if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.GetNameInfo("SimpleName", $false) -ne "Microsoft Corporation") { exit 1 }
     ' || die @dotnet_sdk_bad_signature "$INSTALL_URL"
-    say @dotnet_sdk_signature_ok
     [ -n "${DOTNET_INSTALL_SIG_URL:-}${DOTNET_INSTALL_KEY_URL:-}" ] || return 0
     required=1
   fi
@@ -122,7 +120,6 @@ verify_installer() {
   gpg --homedir "$home" --batch --quiet --verify "$home/installer.sig" "$script" 2>/dev/null && ok=1
   rm -rf "$home"
   [ "$ok" = "1" ] || die @dotnet_sdk_bad_signature "$INSTALL_URL"
-  say @dotnet_sdk_signature_ok
 }
 
 fetch_installer() {
@@ -211,10 +208,7 @@ if [ "$WITH_RUNTIMES" = "1" ]; then
   fi
 
   for channel in $RUNTIMES; do
-    if runtime_present "$channel"; then
-      say @dotnet_runtime_present "$channel"
-      continue
-    fi
+    runtime_present "$channel" && continue
     say @dotnet_runtime_installing "$channel"
     fetch_installer
     run_installer --channel "$channel" --runtime aspnetcore \

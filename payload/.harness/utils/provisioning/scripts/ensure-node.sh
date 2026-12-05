@@ -40,7 +40,7 @@ pinned_binary_platform linux darwin x64 arm64 win
 MEMBER=bin/node
 [ "$OS" != win ] || MEMBER=node.exe
 CI_OUT=0
-pinned_binary_present node Node "$DIR/$MEMBER" && exit 0
+pinned_binary_present node "$DIR/$MEMBER" && exit 0
 
 NAME="node-v$VERSION-$OS-$ARCH"
 BASE="https://nodejs.org/dist/v$VERSION"

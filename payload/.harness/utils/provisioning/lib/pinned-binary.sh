@@ -37,10 +37,9 @@ pinned_binary_ci_path() { [ "$CI_OUT" -eq 0 ] || ci_path "$1"; }
 
 pinned_binary_present() {
   local candidate
-  for candidate in "$3" "$(command -v "$1" 2>/dev/null || true)"; do
+  for candidate in "$2" "$(command -v "$1" 2>/dev/null || true)"; do
     [ -n "$candidate" ] || continue
     if [ "$(installed_version "$candidate" || true)" = "$VERSION" ]; then
-      say @tool_present "$2" "$candidate" "$VERSION"
       pinned_binary_ci_path "$(dirname "$candidate")"
       printf '%s\n' "$candidate"
       return 0

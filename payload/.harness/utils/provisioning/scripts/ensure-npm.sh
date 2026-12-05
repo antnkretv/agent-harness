@@ -56,10 +56,7 @@ if [ -z "$RANGE" ]; then
 fi
 MAJOR="$(major_of "${RANGE#^}")"
 
-if [ "$(major_of "$installed")" = "$MAJOR" ]; then
-  [ "$CHECK" = "1" ] || say @npm_ok "$installed"
-  exit 0
-fi
+[ "$(major_of "$installed")" != "$MAJOR" ] || exit 0
 
 if [ "$CHECK" = "1" ]; then
   exit 1

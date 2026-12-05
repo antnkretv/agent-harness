@@ -40,4 +40,3 @@ for path in (home / ".bashrc", login):
         content = content.rstrip("\n") + ("\n\n" if content else "") + block
     path.write_text(content)
 PYTHON
-say @toolchain_profile_written
