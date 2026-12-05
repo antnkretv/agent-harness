@@ -93,10 +93,10 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | `shape`, `fields`, `values`, `properties`, `each` | форма ([вид и форма](../reference/harness-parameters.md#вид-и-форма)): `fields.required` и `fields.optional` у `records`, `values` у `choice` и `choices`, у `object` - `properties` (поля объекта со своей формой `shape`) или `each` (одна форма всех полей), без них - любой объект; значение по форме проверяет `shape_problems` в `.harness/lib/manifest_defaults.py` |
 | `kind` | `decision` или `fact` ([вид и форма](../reference/harness-parameters.md#вид-и-форма)) |
 | `sources` | `literal`, `env`, `secret` ([значение настройки](../reference/harness-parameters.md#значение-настройки)); без поля - только литерал |
-| `required`, `default`, `pattern`, `minimum` | обязательность, значение по умолчанию, шаблон строки, нижняя граница числа (`0` у списка - пустой список допустим); настройка без `question` берет ответ владельца в манифесте или `default` без вопроса |
+| `required`, `default`, `pattern`, `minimum` | обязательность, значение по умолчанию, шаблон строки, нижняя граница числа (`0` у списка - пустой список допустим) |
 | `title` | имя настройки: его называет отказ приемки о незаданном факте; что задает настройка и как ответить - [справочник](../reference/harness-parameters.md#модули) |
 | `question`, `labels` | вопрос дерева, когда модуль или расширение настройки выбраны; у `choice` - короткие варианты `значение => метка`, без `labels` вариант - само значение |
-| `requires` | пути, без которых настройка не нужна: установщик ее не спрашивает, значение остается по умолчанию; модуль пути стоит в `order` раньше модуля настройки |
+| `requires` | пути, без которых настройка не нужна ([вид и форма](../reference/harness-parameters.md#вид-и-форма)); модуль пути стоит в `order` раньше модуля настройки |
 | `secrets` | у `choice`: секреты площадки, нужные при значении: `{"api-key": ["CODEX_API_KEY"]}` |
 | `origin` | у факта `text`: значение по умолчанию из `git remote get-url origin` - `path` (owner/name или group/name) или `server` (схема и хост); `ah init` без origin отказывает |
 
