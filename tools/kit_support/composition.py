@@ -52,11 +52,11 @@ from .source import tree_files
 INTERNAL_DOCS = ("docs/maintainers/",)
 DOCS_LINK = re.compile(r"(?:" + re.escape(DOCS_TOKEN) + r"|\]\(docs/reference)/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
 GIT_READ = (".gitignore", ".gitattributes")
-LOCAL_LINK = re.compile(r"\]\((?!https?:|#|docs/reference/)([^)#\s]+)(?:#([\w-]+))?\)")
+LOCAL_LINK = re.compile(r"\]\((?!https?:|#)([^)#\s]+)(?:#([\w-]+))?\)")
 
 
 def internal_docs(shipped: list[str]) -> list[str]:
-    problems = [msg("kit_internal_shipped", path) for path in shipped if path.startswith("docs/")]
+    problems = [msg("kit_internal_shipped", path) for path in shipped if path.startswith("docs/") and path not in KIT_DOCUMENTS]
     for path in shipped:
         try:
             text = (KIT / path).read_text(encoding="utf-8")
@@ -72,7 +72,7 @@ def internal_docs(shipped: list[str]) -> list[str]:
     delivered = set(shipped)
     for path in KIT_DOCUMENTS:
         for found in LOCAL_LINK.finditer((KIT / path).read_text(encoding="utf-8")):
-            name, anchor = posixpath.normpath(found.group(1)), found.group(2)
+            name, anchor = posixpath.normpath(posixpath.join(posixpath.dirname(path), found.group(1))), found.group(2)
             target = KIT / name
             inside = name in delivered or any(item.startswith(name + "/") for item in delivered)
             if not inside or anchor and target.is_file() and anchor not in heading_slugs(target):
@@ -429,26 +429,23 @@ def settings_problems() -> list[str]:
     return [msg("kit_settings_table", SETTINGS_DEFAULTS, ", ".join(f"{name} ({module})" for name, module in shipped.items()))]
 
 
-SEED_ROW = re.compile(r"^\| \[[^\]]+\]\(payload/([^)]+)\) \| `([^`]+)` \|$")
+SEED_ROW = re.compile(r"^\| \[[^\]]+\]\(\.\./\.\./payload/([^)]+)\) \| `([^`]+)` \|$")
 NOTE = re.compile(r"^### `([^`]+)`", re.M)
 
 
 def listing_problems(kit: dict) -> list[str]:
-    """Таблица заготовок PARAMETERS.md - вывод из kit.json: правка состава без нее разошлась бы с копией молча,
-    поэтому сверка называет строку, которую ждет. Заметка MAINTAINING.md называет существующий файл одним
-    разделом: переименование файла оставило бы ее без адресата. Строки таблицы - ровно заготовки папок
-    SEED_FOLDERS."""
-    files = kit["files"]
-    listed = {path: ", ".join(file_modules(meta)) for path, meta in files.items() if meta.get("listed") == "PARAMETERS.md"}
+    """Таблица заготовок справочника - вывод из kit.json: строки - ровно заготовки папок SEED_FOLDERS с их модулем,
+    правка состава без нее разошлась бы с таблицей молча, поэтому сверка называет строку, которую ждет. Заметка
+    MAINTAINING.md называет существующий файл одним разделом: переименование файла оставило бы ее без адресата."""
+    expected = {path: ", ".join(file_modules(meta)) for path, meta in kit["files"].items()
+                if meta.get("role") == "seed" and path.startswith(SEED_FOLDERS)}
     problems, seeds = [], {}
-    for line in (KIT / "PARAMETERS.md").read_text(encoding="utf-8").splitlines():
+    for line in (KIT / REFERENCE).read_text(encoding="utf-8").splitlines():
         if row := SEED_ROW.match(line):
             seeds.setdefault(row.group(1), []).append(row.group(2))
-    for path in sorted(set(listed) | set(seeds)):
-        if seeds.get(path, []) != ([listed[path]] if path in listed else []):
-            problems.append(msg("kit_readme_seed", path, listed.get(path, "-")))
-    folders = {path for path, meta in files.items() if meta.get("role") == "seed" and path.startswith(SEED_FOLDERS)}
-    problems += [msg("kit_seed_listed", path) for path in sorted(folders ^ set(listed))]
+    for path in sorted(set(expected) | set(seeds)):
+        if seeds.get(path, []) != ([expected[path]] if path in expected else []):
+            problems.append(msg("kit_readme_seed", path, expected.get(path, "-")))
     notes = Counter(NOTE.findall((KIT / "MAINTAINING.md").read_text(encoding="utf-8")))
     problems += [msg("kit_note_missing", path) for path in notes if not (KIT / path).exists()]
     problems += [msg("kit_note_twice", path) for path, count in sorted(notes.items()) if count > 1]

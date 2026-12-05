@@ -5,9 +5,10 @@ import os
 from pathlib import Path
 
 from installer.catalog import load_catalog, load_kit
-from installer.resources import KIT_DOCUMENTS, LINE, format_message, runtime_files
+from installer.resources import LINE, format_message, kit_documents, runtime_files
 
 KIT = Path(__file__).resolve().parents[2]
+KIT_DOCUMENTS = kit_documents(KIT)
 SHIPPED = (*KIT_DOCUMENTS, *runtime_files(KIT))
 TREES = ("payload", "fragments", "skills")
 TEMPLATES = dict(LINE.findall((KIT / "tools" / "messages.env").read_text(encoding="utf-8")))

@@ -173,12 +173,8 @@ def file_modules(meta: dict) -> list[str]:
     return [module] if isinstance(module, str) else list(module)
 
 
-FILE_FIELDS = ("module", "also", "at", "role", "place", "render", "extend", "listed", "executable")
+FILE_FIELDS = ("module", "also", "at", "role", "place", "render", "extend", "executable")
 SOURCE_KEYS = ("leaks",)
-
-
-def shipped_entry(meta: dict) -> dict:
-    return {key: value for key, value in meta.items() if key != "listed"}
 
 
 @functools.cache

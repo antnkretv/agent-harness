@@ -28,12 +28,19 @@ STANDARD_ROWS = {
     "`modules.<м>.title`": NAME_WORDS, "`modules.<м>.question`": QUESTION_WORDS, "`off.reason`": REASON_WORDS,
     "`off.replacement`": REPLACEMENT_WORDS, "`extensions.<р>.title`": NAME_WORDS, "`settings.<н>.title`": SETTING_NAME_WORDS,
 }
-# Схему полей задают таблицы документов: поле - имя в первом столбце строки до "." или "<".
+MODULE_FIELDS = frozenset({"title", "question", "item", "requires", "events", "forgeSecrets", "agent", "secretsUse",
+                           "select", "default", "required", "off", "settings", "extensions"})
+EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
+                              "changeTemplate", "issueTemplate", "origin", "workflows", "policies"})
+SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "kind", "sources", "required", "default",
+                            "pattern", "minimum", "title", "question", "labels", "requires", "secrets", "origin"})
+CATALOG_SCHEMA = "docs/maintainers/harness.md"
+# Таблица документа называет поля записи: поле - имя в первом столбце строки до "." или "<".
 SCHEMA_TABLES = {
-    "module": ("PARAMETERS.md", "Поля модуля `modules.<модуль>`:"),
-    "extension": ("PARAMETERS.md", "Поля `extensions.<расширение>`:"),
-    "setting": ("PARAMETERS.md", "Схема настройки:"),
-    "file": ("MAINTAINING.md", "Поля записи `files`:"),
+    "module": (CATALOG_SCHEMA, "Поля модуля `modules.<модуль>`:", MODULE_FIELDS),
+    "extension": (CATALOG_SCHEMA, "Поля `extensions.<расширение>`:", EXTENSION_FIELDS),
+    "setting": (CATALOG_SCHEMA, "Схема настройки:", SETTING_FIELDS),
+    "file": ("MAINTAINING.md", "Поля записи `files`:", frozenset(FILE_FIELDS)),
 }
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
@@ -76,9 +83,9 @@ def catalog_problems(modules: dict) -> list[str]:
         for required in spec.get("requires", []) + [r for ext in extensions.values() for r in ext.get("requires", [])]:
             if required not in paths:
                 problems.append(msg("kit_catalog_requires", name, required))
-        problems += unknown_fields(name, spec, schema_fields("module"))
+        problems += unknown_fields(name, spec, MODULE_FIELDS)
         for extension, meta in extensions.items():
-            problems += unknown_fields(f"{name}/{extension}", meta, schema_fields("extension"))
+            problems += unknown_fields(f"{name}/{extension}", meta, EXTENSION_FIELDS)
             problems += text_breaks(f"{name}/{extension}.title", meta.get("title"), NAME_WORDS, NAME_MARKS)
             if "origin" in meta and (not isinstance(meta["origin"], str) or not re.fullmatch(r"[a-z0-9.-]+", meta["origin"])):
                 problems.append(msg("kit_catalog_origin_host", f"{name}/{extension}"))
@@ -114,8 +121,8 @@ def catalog_problems(modules: dict) -> list[str]:
 
 
 def setting_problems(place: str, setting: dict) -> list[str]:
-    """Схема настройки по таблице PARAMETERS.md: общая для настроек каталога и настроек правил методологии."""
-    problems = unknown_fields(place, setting, schema_fields("setting"))
+    """Схема настройки SETTING_FIELDS: общая для настроек каталога и настроек правил методологии."""
+    problems = unknown_fields(place, setting, SETTING_FIELDS)
     problems += text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
     if setting.get("shape") not in manifest_defaults().SETTING_SHAPES:
         problems.append(msg("kit_catalog_setting", place))
@@ -197,7 +204,7 @@ def standard_problems() -> list[str]:
 
 @functools.cache
 def schema_fields(kind: str) -> frozenset[str]:
-    document, caption = SCHEMA_TABLES[kind]
+    document, caption, _fields = SCHEMA_TABLES[kind]
     lines = (KIT / document).read_text(encoding="utf-8").splitlines()
     if caption not in lines:
         return frozenset()
@@ -211,12 +218,14 @@ def schema_fields(kind: str) -> frozenset[str]:
 
 
 def schema_problems() -> list[str]:
-    """Таблица полей - единственная схема: проверка каталога берет поля из нее, а порядок полей записи files в
-    установщике обязан назвать те же поля."""
-    problems = [msg("kit_schema_table", *SCHEMA_TABLES[kind]) for kind in SCHEMA_TABLES if not schema_fields(kind)]
-    if schema_fields("file") and set(FILE_FIELDS) != schema_fields("file"):
-        problems.append(msg("kit_schema_files", *SCHEMA_TABLES["file"], ", ".join(sorted(schema_fields("file"))),
-                            ", ".join(FILE_FIELDS)))
+    """Поля записи задает код, таблица документа сопровождающего называет те же поля."""
+    problems = []
+    for kind, (document, caption, fields) in SCHEMA_TABLES.items():
+        documented = schema_fields(kind)
+        if not documented:
+            problems.append(msg("kit_schema_table", document, caption))
+        elif documented != fields:
+            problems.append(msg("kit_schema_fields", document, caption, ", ".join(sorted(documented)), ", ".join(sorted(fields))))
     return problems
 
 

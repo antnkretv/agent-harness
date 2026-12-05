@@ -7,12 +7,12 @@ import tempfile
 from pathlib import Path
 
 from installer.archive import archive, pack_kit
-from installer.catalog import SOURCE_KEYS, shipped_entry
+from installer.catalog import SOURCE_KEYS
 from installer.documents import json_text
 from installer.resources import DOCS_TOKEN, Refusal, docs_url, sha256, tracked_meta
 
 from .composition import composition
-from .context import KIT, SHIPPED, manifest, msg
+from .context import KIT, KIT_DOCUMENTS, SHIPPED, manifest, msg
 from .source import tree_files
 
 
@@ -21,7 +21,7 @@ def shipped_manifest(kit: dict, folder: Path) -> dict:
     tree = {path.relative_to(folder).as_posix(): sha256(path.read_bytes())
             for path in sorted(folder.rglob("*")) if path.is_file() and path.name != "kit.json"}
     shipped = {key: value for key, value in kit.items() if key not in ("files", *SOURCE_KEYS)}
-    shipped["files"] = {path: shipped_entry(meta) for path, meta in sorted(kit["files"].items())}
+    shipped["files"] = dict(sorted(kit["files"].items()))
     shipped["digest"] = sha256(json_text({"manifest": shipped, "tree": tree}).encode("utf-8"))
     return shipped
 
@@ -71,7 +71,9 @@ def ship(path: str, folder: Path, docs: str) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(KIT / path, target)
     data = target.read_bytes()
-    linked = data.replace(DOCS_TOKEN.encode(), docs.encode()).replace(b"](docs/reference/", f"]({docs}/".encode())
+    linked = data.replace(DOCS_TOKEN.encode(), docs.encode())
+    if path not in KIT_DOCUMENTS:
+        linked = linked.replace(b"](docs/reference/", f"]({docs}/".encode())
     if linked != data:
         target.write_bytes(linked)
 
