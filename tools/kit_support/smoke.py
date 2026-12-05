@@ -336,6 +336,20 @@ class Smoke:
         self.write(PROJECT, saved)
         return self.expect(msg("smoke_verify"), self.harness("verify"))
 
+    def check_all(self) -> None:
+        """Гейты проекта зеленые, и команда своего правила проекта импортирует библиотеки комплекта без пути к ним."""
+        head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
+        self.write("tools/own.py", "import os\nimport ci_common\nimport manifest\nos.environ['HARNESS_BASE']\n")
+        manifest = self.read_json(PROJECT)
+        manifest["rules"] = {**manifest.get("rules", {}), "own-entry": {"doc": "README.md", "command": [sys.executable, "tools/own.py"]}}
+        self.write_json(PROJECT, manifest)
+        run(self.apply(), self.repo)
+        self.commit("chore: свое правило проекта")
+        self.expect(msg("smoke_check_all"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base],
+                    reason="own-entry")
+        run(["git", "reset", "-q", "--hard", head], self.repo)
+        self.restore()
+
     def isolated(self, kit: dict) -> None:
         """Установленное дерево не знает каталога комплекта на машине сборки и следов проектов."""
         found = leaks(leak_rules(kit, installed=True), self.repo, run(["git", "ls-files"], self.repo).stdout.splitlines())
@@ -345,7 +359,7 @@ class Smoke:
     def gates(self) -> None:
         self.expect(msg("smoke_apply_again"), self.apply())
         self.check(msg("smoke_idempotent"), self.clean())
-        self.expect(msg("smoke_check_all"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base])
+        self.check_all()
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
         self.write(".agents/skills/demo/SKILL.md", "token = ghp_" + "Zx8Kq2Lm4Np6Rs8Tv0Wy2Ab4Cd6Ef8Gh0Ij2\n")
         self.expect(msg("smoke_skill_secret"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base, "--tree"],
@@ -598,23 +612,16 @@ class Smoke:
                                   kit_msg("verify_tool_source", "nope", "global.json решения")])
 
     def kit_entry(self) -> None:
-        """Скрипт проекта вне папок комплекта подключает библиотеки комплекта через .harness/harness_kit.py, а свой
-        файл проекта в папке комплекта apply называет. .gitignore Spec Kit лежит файлом, не ссылкой."""
+        """Свой файл проекта в папке комплекта apply называет. .gitignore Spec Kit лежит файлом, не ссылкой."""
         ignore = self.repo / ".specify" / ".gitignore"
         self.check(msg("smoke_gitignore_file"), not (self.repo / ".specify").is_dir() or (ignore.is_file() and not ignore.is_symlink()))
         head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
         self.write(".harness/scripts/own/check.py", "print('own')\n")
-        self.write("tools/own.py", "import sys\nfrom pathlib import Path\n"
-                   "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.harness'))\n"
-                   "import harness_kit\nfrom ci_common import msg\nfrom manifest import root\n"
-                   "print(Path(root()).resolve() == Path(harness_kit.ROOT).resolve(), "
-                   "Path(harness_kit.kit_file('methodology.json')).is_file())\n")
+        self.write("tools/own.py", "print('own')\n")
         self.commit("chore: свои скрипты проекта")
         done = run(self.apply(), self.repo)
         self.check(msg("smoke_own_in_kit"), done.returncode == 0 and ".harness/scripts/own/check.py" in done.stdout
                    and "tools/own.py" not in done.stdout)
-        own = run([sys.executable, "tools/own.py"], self.repo)
-        self.check(msg("smoke_kit_entry"), own.returncode == 0 and own.stdout.split() == ["True", "True"])
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
 
@@ -1497,7 +1504,7 @@ class Smoke:
         checksum = published.with_name(published.name + ".sha256")
         env = {"AGENT_HARNESS_NAME": shipped["name"], "AGENT_HARNESS_VERSION": shipped["version"],
                "AGENT_HARNESS_REPOSITORY": releases}
-        script = ["bash", str(KIT / "install.sh")]
+        script = ["bash", str(KIT / "installer" / "install.sh")]
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
         self.untouched(msg("smoke_script_no_terminal"), script, "только в терминале", env)
         checksum.write_text(f"{'0' * 64}  {published.name}\n")

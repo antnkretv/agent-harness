@@ -61,7 +61,7 @@ def round_paths() -> set[str]:
     found = {review["doc"], review_prompt("common"), review["fallback"]["doc"], review_prompt("local"),
              review["fallback"]["script"], PHRASES}
     for entry in passes():
-        found.update((entry["doc"], entry["prompt"]))
+        found.add(entry["prompt"])
     return {path.partition("#")[0] for path in found}
 
 

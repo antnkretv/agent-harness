@@ -554,8 +554,9 @@ def workflow_files() -> list[str]:
     return sorted({path for pattern in patterns for path in glob.glob(os.path.join(ROOT, pattern))})
 
 
-MESSAGES = os.path.join(SCRIPTS, "messages.env")
-TEMPLATES = {**platform_messages.TEMPLATES, **load(MESSAGES), **platform_messages.PROJECT_TEMPLATES}
+REGISTRIES = [os.path.join(SCRIPTS, "messages.env"), *sorted(glob.glob(os.path.join(SCRIPTS, "*", "messages.env")))]
+TEMPLATES = {**platform_messages.TEMPLATES, **{key: value for path in REGISTRIES for key, value in load(path).items()},
+             **platform_messages.PROJECT_TEMPLATES}
 msg = functools.partial(format_message, TEMPLATES)
 
 

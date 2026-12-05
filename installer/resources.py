@@ -20,7 +20,7 @@ LINE, format_message = _FORMATTER.LINE, _FORMATTER.format_message
 ENTRY = re.compile(rf"^MSG_([a-z][a-z0-9_]*)='[^']*'(?:[ \t]+{_FORMATTER.MACHINE_MARK})?\n?", re.MULTILINE)
 
 try:
-    TEMPLATES = dict(LINE.findall((HERE / "messages.env").read_text(encoding="utf-8")))
+    TEMPLATES = dict(LINE.findall((HERE / "installer" / "messages.env").read_text(encoding="utf-8")))
 except OSError:
     TEMPLATES = {}
 msg = functools.partial(format_message, TEMPLATES)
@@ -287,13 +287,12 @@ DOCS_KEYS = tuple(load_catalog_file()["docs"]["unions"])
 
 
 def kit_documents(root: Path) -> tuple[str, ...]:
-    reference = sorted(path.relative_to(root).as_posix() for path in (root / "docs" / "reference").rglob("*.md"))
-    return ("INSTALL.md", *reference)
+    return tuple(sorted(path.relative_to(root).as_posix() for path in (root / "docs" / "reference").rglob("*.md")))
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:
     package = root / "installer"
-    return ("ah.py", "messages.env", CATALOG, "installer/requirements.txt", *(
+    return ("ah.py", "installer/messages.env", CATALOG, "installer/requirements.txt", *(
         path.relative_to(root).as_posix() for path in sorted(package.rglob("*.py"))
         if "__pycache__" not in path.parts))
 

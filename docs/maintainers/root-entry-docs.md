@@ -14,7 +14,7 @@ rules, skills или subagents.
 | `AGENTS.md` | то, что нужно в каждой задаче: стек, команды проверки, запреты, карта ссылок на docs | без формального лимита |
 | `CLAUDE.md` | только особенности Claude Code | 30 строк, 350 слов |
 | `CONTRIBUTING.md` | правила git и PR проекта сверх `.harness/kit/CONTRIBUTING.md`, если команда их ведет | без формального лимита |
-| `REVIEW.md` | правила ревью проекта сверх `.harness/kit/REVIEW.md`, если команда их ведет | 120 строк, 1300 слов |
+| `REVIEW.md` | правила ревью проекта сверх общей планки `.harness/kit/prompts/review/common.md`, если команда их ведет | 120 строк, 1300 слов |
 
 Строка файла-инструкции не длиннее 300 символов. Проверяют
 `.harness/kit/scripts/check/check-agent-files.py` и `check-docs.py --area docs`.
@@ -61,7 +61,7 @@ Entry-файл содержит только решение, которое аг
 В entry-файле не хранят составные процедуры, версии, списки активных работ, историю ошибок и
 объяснение происхождения правила.
 
-Общая методология - в установленных `.harness/kit/AGENTS.md`, `.harness/kit/CLAUDE.md`, `.harness/kit/CONTRIBUTING.md` и
-`.harness/kit/REVIEW.md`. Корневые `AGENTS.md` и `CLAUDE.md` - заготовки: вводная называет файл комплекта, дальше идут
+Общая методология - в установленных `.harness/kit/AGENTS.md`, `.harness/kit/CLAUDE.md`, `.harness/kit/CONTRIBUTING.md`,
+общая планка ревью - в `.harness/kit/prompts/review/common.md`. Корневые `AGENTS.md` и `CLAUDE.md` - заготовки: вводная называет файл комплекта, дальше идут
 особенности проекта. Корневые `CONTRIBUTING.md` и `REVIEW.md` комплект не создает и не меняет: их ведет
 команда. Общее правило не копируй в корневой файл: его держит файл комплекта.

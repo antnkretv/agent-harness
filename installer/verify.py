@@ -359,8 +359,10 @@ PROBE_WORDS = 1000
 def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str]) -> list[Finding]:
     found = []
     python = sys.executable
-    templates = {key: value for path in (".harness/kit/scripts/messages.env", ".harness/kit/messages.env", ".harness/project/messages.env") if (root / path).is_file()
-                 for key, value in LINE.findall((root / path).read_text(encoding="utf-8"))}
+    scripts = root / ".harness/kit/scripts"
+    registries = [scripts / "messages.env", *sorted(scripts.glob("*/messages.env")), root / ".harness/kit/messages.env",
+                  root / ".harness/project/messages.env"]
+    templates = {key: value for path in registries if path.is_file() for key, value in LINE.findall(path.read_text(encoding="utf-8"))}
     with tempfile.TemporaryDirectory(dir=root) as folder:
         work = Path(folder)
         bad_commit = work / "COMMIT_EDITMSG"

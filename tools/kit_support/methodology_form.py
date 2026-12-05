@@ -46,7 +46,7 @@ STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
     "handoff": record({"label": TEXT, "actor": choice("agent", "human")}), "method": choice("squash", "merge", "rebase"),
     "scope": choice("round"), "transitions": record({}, {"changes": record({"target": ID, "limit": COUNT})}),
     "prompts": table(VARIANT), "interactive": FLAG, "guard": FLAG, "merges": record({"into": ROLES}, {"from": ROLES})})
-PASS = record({"id": ID, "budget": COUNT, "job": ID, "doc": PATH, "runner": ID},
+PASS = record({"id": ID, "budget": COUNT, "job": ID, "runner": ID},
               {"threads": FLAG, "context": FLAG, "prose": record({}, {"except": PATHS})})
 POLICIES = record({
     "issues": record({"doc": PATH, "priorities": {**TEXTS, "pattern": "[A-Za-z][A-Za-z0-9-]*"},

@@ -106,7 +106,7 @@ def policy_hash(base: str = "") -> str:
         if not raw:
             raise RuntimeError(msg('runtime_trusted_base_methodology_is_unavailable'))
         review = json.loads(raw).get("review", {})
-        paths.update(path.partition("#")[0] for entry in [review, *review.get("passes", []), review.get("fallback", {})]
+        paths.update(path.partition("#")[0] for entry in [review, review.get("fallback", {})]
                      if (path := entry.get("doc")))
         paths.update(review_prompt(name) for name in ("common", "local", *(entry["id"] for entry in review.get("passes", []))))
         paths.add(PHRASES)

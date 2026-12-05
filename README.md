@@ -103,8 +103,6 @@ irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.
 
 На Windows вместо `python3` - `py -3`.
 
-Обновление из локального архива - скилл `harness-sync`, см. [INSTALL.md](INSTALL.md).
-
 ## Как это устроено
 
 - **В git:**
