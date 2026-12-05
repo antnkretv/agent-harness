@@ -20,7 +20,7 @@ def emit_fallback() -> int:
 
 
 def emit_agent(name: str) -> int:
-    fields, prompt = agent_session(name, {})
+    fields, prompt = agent_session(name, dict(os.environ))
     for key, value in fields.items():
         print(f"{key}={value}")
     print("prompt<<PIPELINE_PROMPT_EOF")
