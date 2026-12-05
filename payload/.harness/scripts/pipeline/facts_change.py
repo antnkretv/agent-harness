@@ -178,14 +178,15 @@ def handed(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
 
 
 def awaited(context, step: dict):
-    from facts_review import history, pending, unreviewed
+    from facts_review import current, pending, unreviewed
 
     label = merge_label(context)
     handoff = context.state["acks"].get("handoff", {}).get("head")
     head = context.pull.head_sha
-    last = next((sha for _, state, sha in reversed(history(context)[2]) if state == "approve"), "")
+    found = current(context).values()
     agent = label and context.state.get("entry", {}).get("merge") == "agent" and not context.pull.draft
-    if agent and not (unreviewed(context) or not pending(context) and last == head):
+    approved = found and all(item["state"] == "approve" and item["sha"] == head for item in found)
+    if agent and not (unreviewed(context) or not pending(context) and approved):
         print(msg("gate_handoff_unapproved_head", head[:9]), file=sys.stderr)
     elif agent and not handoff == head == context.head:
         return act("handoff", {"MergeLabel": label, "ChangeNumber": context.pull.number})
