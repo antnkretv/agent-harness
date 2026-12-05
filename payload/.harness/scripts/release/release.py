@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import text_templates  # noqa: E402
 from areas import deploy_areas, load_map, resolve  # noqa: E402
-from ci_common import (BACK_PREFIX, BASE_BRANCH, CUT_PREFIX, UNCHECKED, GitError, annotation, fail, forge, git,  # noqa: E402
-                       msg, opened_from, opened_into, release_branches, release_flow, secrets, setting, tracker)
+from ci_common import (BACK_PREFIX, BASE_BRANCH, CUT_PREFIX, GitError, annotation, fail, forge, git,  # noqa: E402
+                       msg, opened_from, opened_into, release_branches, release_flow, secrets, setting, tracker, unchecked)
 
 PREFIX = "v"
 FEAT = re.compile(r"^feat(\([^)]*\))?!?:\s")
@@ -352,9 +352,7 @@ def main() -> int:
     try:
         args.handler(args)
     except GitError as error:
-        print(error, file=sys.stderr)
-        print(msg("release_git_failed"), file=sys.stderr)
-        return UNCHECKED
+        unchecked(error, msg("release_git_failed"))
     return 0
 
 

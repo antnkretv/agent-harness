@@ -15,11 +15,19 @@ class GitError(RuntimeError):
     pass
 
 
-@functools.cache
-def token_env() -> dict[str, str] | None:
+def token_env(env: Mapping[str, str] | None) -> Mapping[str, str] | None:
     import forge
 
-    return forge.git_env() if any(os.environ.get(name) for name in forge.token_names) else None
+    if not any(os.environ.get(name) for name in forge.token_names):
+        return env
+    return own_token_env() if env is None else forge.git_env(env)
+
+
+@functools.cache
+def own_token_env() -> dict[str, str]:
+    import forge
+
+    return forge.git_env()
 
 
 def git_run(*args: str, cwd: str | None = None, env: Mapping[str, str] | None = None, input: str | bytes | None = None,
@@ -27,8 +35,7 @@ def git_run(*args: str, cwd: str | None = None, env: Mapping[str, str] | None = 
             timeout: float | None = None) -> subprocess.CompletedProcess:
     text = {} if binary else {"text": True, "encoding": "utf-8", "errors": "replace"}
     done = subprocess.run(["git", "-c", "core.quotepath=false", *(() if hooks else NO_HOOKS), *args], cwd=cwd or root(),
-                          env=(token_env() or env) if auth else env, input=input, capture_output=True, timeout=timeout,
-                          **text)
+                          env=token_env(env) if auth else env, input=input, capture_output=True, timeout=timeout, **text)
     if check and done.returncode:
         said = done.stderr.decode("utf-8", "replace") if binary else done.stderr
         raise GitError(msg("git_failed", " ".join(args), said.strip() or msg("exit_code", done.returncode)))

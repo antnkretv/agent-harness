@@ -5,7 +5,6 @@ import json
 import os
 import re
 import stat
-import subprocess
 import tomllib
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from .resources import (
     POSIX_MODES,
     Refusal,
     git,
+    git_run,
     index_modes,
     msg,
     prune,
@@ -99,7 +99,7 @@ class Installer:
         mode = self.index.get(path)
         if (mode == "100755") == executable:
             return
-        if mode is None and subprocess.run(["git", "check-ignore", "-q", "--", path], cwd=self.root).returncode == 0:
+        if mode is None and git_run(self.root, "check-ignore", "-q", "--", path).returncode == 0:
             if executable:
                 self.warnings.append(msg("apply_mode_ignored", path))
             return

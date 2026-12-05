@@ -45,7 +45,8 @@ def project_lines(fork: str, paths: list[str]) -> dict[str, int]:
         spans[path] = (block_lines(git("show", f"{fork}:{path}", check=False)), block_lines(current))
     counts = dict.fromkeys(paths, 0)
     path, left, right = "", 0, 0
-    for line in git("diff", "-U0", "--no-color", fork, "HEAD", "--", *paths, check=False).splitlines():
+    for line in gate_git("diff", "-U0", "--no-color", fork, "HEAD", "--", *paths,
+                         unread=msg("size_no_diff", fork)).splitlines():
         if line.startswith("+++ "):
             path = line[6:] if line.startswith("+++ b/") else path
         elif (found := HUNK.match(line)) is not None:

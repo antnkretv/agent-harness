@@ -9,7 +9,7 @@ LIB = "payload/.harness/lib/"
 COMMON = "payload/.harness/scripts/ci_common.py"
 OWNERS = {"git": (LIB + "git_command.py",), "git_run": (LIB + "git_command.py",),
           "msg": (LIB + "platform_messages.py", COMMON), "say": (LIB + "platform_messages.py",),
-          "warn": (COMMON,), "fail": (COMMON,), "file_hash": (COMMON,)}
+          "warn": (COMMON,), "fail": (COMMON,), "file_hash": (LIB + "text_data.py",)}
 LOADER = "payload/.harness/ah.py"
 COPIES = {"payload/.harness/hooks/dispatch.py": LOADER}
 APART = (LOADER, *COPIES, "payload/.harness/utils/mcp-stand/")
@@ -18,20 +18,39 @@ PROCESS = {"run", "Popen", "call", "check_call", "check_output"}
 
 def shared(tree: ast.Module) -> dict[str, ast.stmt]:
     found = {}
-    for node in tree.body:
+    for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            found[node.name] = node
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            found.setdefault(node.name, node)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node in tree.body:
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             found.update((target.id, node) for target in targets if isinstance(target, ast.Name))
     return {name: node for name, node in found.items() if name in OWNERS}
 
 
+def head(node: ast.expr) -> ast.expr | None:
+    if isinstance(node, ast.BinOp):
+        return head(node.left)
+    if isinstance(node, (ast.List, ast.Tuple)) and node.elts:
+        first = node.elts[0]
+        return first.value if isinstance(first, ast.Starred) else first
+    return None
+
+
 def git_calls(tree: ast.Module) -> list[int]:
-    return [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute) and node.func.attr in PROCESS and node.args
-            and isinstance(node.args[0], (ast.List, ast.Tuple)) and node.args[0].elts
-            and isinstance(node.args[0].elts[0], ast.Constant) and node.args[0].elts[0].value == "git"]
+    names = {node.targets[0].id: node.value for node in tree.body
+             if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)}
+    found = []
+    for node in ast.walk(tree):
+        callee = node.func.attr if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) else \
+            node.func.id if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) else ""
+        if callee not in PROCESS or not node.args:
+            continue
+        first = head(node.args[0])
+        if isinstance(first, ast.Name):
+            first = head(names.get(first.id)) if first.id in names else first
+        if isinstance(first, ast.Constant) and first.value == "git":
+            found.append(node.lineno)
+    return found
 
 
 def wrapper_problems() -> list[str]:

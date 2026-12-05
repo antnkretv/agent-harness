@@ -37,6 +37,7 @@ from platform_messages import say, title, title_key  # noqa: E402,F401
 from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
 from git_command import GitError, git, git_run  # noqa: E402,F401
+from text_data import file_hash  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from forge import READY_STATUS  # noqa: E402,F401
@@ -44,10 +45,6 @@ from manifest import doc_path, get, get_list, get_record, get_records, harness_f
 
 ROOT = root()
 UNCHECKED = 3
-
-
-def file_hash(path: str | Path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
