@@ -9,12 +9,11 @@ from pathlib import Path
 
 import ci_common
 import dotnet_sdk
+import node_stack
 from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, get_list, project_solutions, get_records, msg, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
-NODE_VERSION_FILE = ROOT / ".node-version"
-PACKAGE_JSON = ROOT / "package.json"
 SETUP_NODE_ACTION = ROOT / ".github" / "actions" / "setup-node" / "action.yml"
 
 AGENT_SECRETS = ("claude_code_oauth_token:", "claude-oauth-token:")
@@ -69,29 +68,37 @@ def agent_workflow_pins() -> tuple[list[str], int]:
 
 def node_contracts() -> tuple[list[str], str]:
     findings: list[str] = []
-    if not NODE_VERSION_FILE.is_file():
-        return [msg("pins_node_version_missing")], msg("value_absent")
-    version = read(NODE_VERSION_FILE).strip()
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        findings.append(msg("pins_node_version_form"))
-    if not PACKAGE_JSON.is_file():
-        findings.append(msg("pins_node_root_package"))
-    else:
+    versions: dict[str, str] = {}
+    for app in node_stack.apps():
+        place = node_stack.nearest(app["path"], node_stack.VERSION)
+        if place is None:
+            findings.append(msg("pins_node_version_missing", app["id"], app["path"]))
+            continue
+        file = node_stack.VERSION if place == "." else f"{place}/{node_stack.VERSION}"
+        version = versions.setdefault(file, read(ROOT / file).strip())
+        if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+            findings.append(msg("pins_node_version_form", file))
+        package = ROOT / (node_stack.nearest(app["path"], node_stack.LOCK) or app["path"]) / node_stack.PACKAGE
+        if not package.is_file():
+            findings.append(msg("pins_node_package", app["id"], relative(package)))
+            continue
         major = int(version.split(".", 1)[0]) if version[:1].isdigit() else 0
-        engine = json.loads(read(PACKAGE_JSON)).get("engines", {}).get("node")
+        engine = json.loads(read(package)).get("engines", {}).get("node")
         expected = f">={major}.0.0 <{major + 1}"
         if engine != expected:
-            findings.append(msg("pins_node_engine", engine or msg("value_absent"), expected))
+            findings.append(msg("pins_node_engine", relative(package), engine or msg("value_absent"), expected))
+    if len(set(versions.values())) > 1:
+        findings.append(msg("pins_node_versions_differ", ", ".join(f"{file} = {version}" for file, version in versions.items())))
     if SETUP_NODE_ACTION.is_file():
         action = read(SETUP_NODE_ACTION)
-        if "node-version-file: .node-version" not in action:
+        if "node_stack.py version" not in action:
             findings.append(msg("pins_setup_node"))
         if ".harness/kit/utils/provisioning/scripts/ensure-npm.sh" not in action:
             findings.append(msg("pins_setup_npm"))
         for workflow in map(Path, workflow_files()):
             if "actions/setup-node@" in read(workflow):
                 findings.append(msg("pins_setup_node_raw", relative(workflow)))
-    return findings, version
+    return findings, ", ".join(f"{file} = {version}" for file, version in versions.items()) or msg("value_absent")
 
 
 def solution_projects(solution: Path) -> list[Path]:
@@ -305,7 +312,7 @@ def main() -> int:
     if "node" in active:
         findings, version = node_contracts()
         failures.extend(findings)
-        print(f"  Node.js: .node-version = {version}")
+        print(f"  Node.js: {version}")
     solutions = project_solutions()
     if "dotnet" in active and not solutions:
         failures.append(msg("pins_solution_missing", msg("value_absent")))

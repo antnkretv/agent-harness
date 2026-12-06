@@ -198,7 +198,7 @@ export default defineConfig(
 Порядок прогона:
 
 1. **Области:** [`areas.py`](../../payload/.harness/scripts/areas.py) раскладывает по [областям](#области) изменения ветки (рабочее дерево и неотслеживаемые файлы против точки ветвления с базой).
-2. При корневом `package.json` без `node_modules` первым идет `npm ci`.
+2. В каталоге установки каждого приложения стека node без `node_modules` первым идет `npm ci` ([стек node](harness-parameters.md#стеки-приложений)).
 3. **Реестр:** гейты [`.harness/kit/methodology.json`](../../payload/.harness/methodology.json) идут всегда или по своей области, перечень печатает `check-all.py --list`. `docs` и `agents` идут по своей области, правила письма - по измененной прозе. Гейты, которым нужны данные запроса на слияние с площадки, входят в план только при заданном `PR_NUMBER`: связь PR с задачей (`pr-issue-link`), размер PR с причиной из описания (`pr-size`) и сверка коммитов с веткой задачи (`task-worktree.py ci` гейта `pipeline`). `PR_NUMBER` передают агент в CI и прогоны гейтов конвейера: стадия `final-gates` в сессии агента и у исполнителя `pipeline-run.py run` - флагом `--change`, который оставляет в плане только эти гейты, а у исполнителя еще полный гейт шага `draft-pr`. Check в CI не читает описание, ветку, метки и номер запроса и не требует токена площадки. Гейт невключенного модуля не ставится, его запись в реестре выключена с причиной. Правило проекта с полем `command` в реестре идет в каждом прогоне своей командой ([как завести](harness-parameters.md#как-снять-правило)).
 4. **Приложения:** приложения поднятых областей проходят свой `check` из `.harness/project/manifest.json` командой `bash -c` в каталоге приложения, на Windows - Bash из Git for Windows. Затем - гейты адаптеров: у стека [`node`](#node) - подключение адаптера ESLint, у стека [`dotnet`](#net) - [журнал диагностик](#ноль-предупреждений-и-сообщений-сборки) и формат C#. Анализаторы и архитектурные тесты проекта идут его точками входа `analyze` и `architecture`.
 5. **Точки входа:** `apps[].entries` приложения идут гейтами кода после гейтов адаптеров, каждая командой `bash -c` в своем рабочем каталоге. Роль из звена `check` и роль без точки входа - [точки входа приложения](harness-parameters.md#точки-входа-приложения).
@@ -254,7 +254,7 @@ export default defineConfig(
 ([как снять правило](harness-parameters.md#как-снять-правило),
 [точки входа приложения](harness-parameters.md#точки-входа-приложения)). Вывод первого `apply` называет их:
 это план PR. До гейтов `apply` ставит инструменты стеков приложений скриптом `ensure-stack.sh`: SDK .NET
-по `global.json` решений, Node и npm по `.node-version`. Гейт без инструмента не выключается
+по `global.json` решений, Node и npm приложений стека node. Гейт без инструмента не выключается
 ([флаг `--stage`](#гейт-проекта)): вывод называет инструмент, а красное после его установки дописывает
 `python3 .harness/ah.py apply --stage-gates`.
 
@@ -273,7 +273,7 @@ export default defineConfig(
 | --- | --- |
 | `secret-scan` | Секрет удаляется из кода и отзывается у владельца. Ложная находка - исключение в `.gitleaks.toml` с файлом и строкой |
 | `dotnet-format` | `dotnet tool restore && dotnet tool run csharpier format .` в корне; в PR только раскладка |
-| `tool-pins` | Node.js - полная версия в `.node-version` корня и `engines.node` корневого `package.json` в значении из вывода гейта; пакеты NuGet - версии из `.csproj` в `Directory.Packages.props` (`ManagePackageVersionsCentrally`), неиспользуемые `PackageVersion` удаляются; SDK .NET - полная `sdk.version` в `global.json` каталога решения. Список расхождений печатает гейт |
+| `tool-pins` | Node.js - у каждого приложения стека node полная версия в ближайшем `.node-version`, одна на все приложения, и `engines.node` `package.json` его каталога установки в значении из вывода гейта; пакеты NuGet - версии из `.csproj` в `Directory.Packages.props` (`ManagePackageVersionsCentrally`), неиспользуемые `PackageVersion` удаляются; SDK .NET - полная `sdk.version` в `global.json` каталога решения. Список расхождений печатает гейт |
 | `shell-scripts` | Замечания `shellcheck` из вывода гейта чинятся в скриптах |
 | `build-diagnostics` | `dotnet build <решение> -c Release` пишет журнал анализаторов. Предупреждение чинится по месту, однотипные - `dotnet format analyzers <решение> --diagnostics <код>` по одному правилу |
 | `diagnostic-integrity` | Подавления снимаются: `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `NoWarn` и выключенные анализаторы в `.csproj` и `.props`; код чинится под правило. Правило, которое проекту не подходит, выключает конфиг проверок приложения из `apps[].configs`, а не исходник |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ставит инструменты стеков приложений манифеста: SDK .NET по global.json решения каждого
-# приложения, Node и npm стека node при .node-version. Один список для всех потребителей: снапшот
+# приложения, Node и npm приложений стека node. Один список для всех потребителей: снапшот
 # cloud-setup.sh, хук старта удаленной сессии, CI GitLab и первая установка до гейтов на
 # коде проекта. Неудачный инструмент называется в stderr вместе со скриптом повтора.
 #
@@ -29,7 +29,7 @@ while IFS= read -r solution; do
     || { warn @stack_failed "$(msg stack_dotnet "$solution")" ensure-dotnet-sdk.sh; status=1; }
 done <<<"$(manifest_list '.apps[].solution' '')"
 
-if [ -f .node-version ] && [ -f "$scripts/ensure-npm.sh" ]; then
+if [ -n "$(node_stack roots)" ] && [ -f "$scripts/ensure-npm.sh" ]; then
   bash "$scripts/ensure-node.sh" || { warn @stack_failed "$(msg stack_node)" ensure-node.sh; status=1; }
   bash "$scripts/ensure-npm.sh" || { warn @stack_failed "$(msg stack_npm)" ensure-npm.sh; status=1; }
 fi
