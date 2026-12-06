@@ -1431,7 +1431,7 @@ class Smoke:
         self.write("README.md", readme + "".join(f"Строка описания проекта {index}.\n" for index in range(40)))
         self.expect(msg("smoke_readme_not_core"), [sys.executable, ".harness/kit/scripts/check/check-agent-files.py"])
         self.write("README.md", readme)
-        self.write("AGENTS.md", agents + "".join(f"- правило {index}\n" for index in range(40)))
+        self.write("AGENTS.md", agents + "- " + "правило " * 50 + "\n")
         self.commit("docs: правила агента")
         self.expect(msg("smoke_instructions_gate"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", "HEAD~1"],
                     1, reason="AGENTS.md")
