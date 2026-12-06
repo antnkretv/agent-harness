@@ -2,7 +2,7 @@
 
 | Файл | Что это |
 | --- | --- |
-| [project/](project/manifest.json) | Расширения проекта: манифест `manifest.json` ([справочник]({{harness.docs}}/harness-parameters.md#манифест-проекта)), карта областей `area-map.json` ([area-map]({{harness.docs}}/area-map.md)), `messages.env`, гейты своих правил `checks/` |
+| [project/](project/manifest.json) | Расширения проекта: манифест `manifest.json` ([справочник]({{harness.docs}}/harness-parameters.md#манифест-проекта)), `messages.env`, гейты своих правил `checks/`; области гейтов - [области]({{harness.docs}}/gates.md#области) |
 | [project/lock.json](project/lock.json) | Версия и дерево комплекта, объект git манифеста |
 | [settings.defaults.env](settings.defaults.env) | Настройки машины; свои значения и секреты - в `.harness/settings.env` вне git |
 | [methodology.json](methodology.json) | Правила, исполнители, входы скиллов, конвейеры, процессы, ревью и политики |
@@ -126,24 +126,7 @@ pipeline-run.py verify change ...
 
 ## Как снять правило
 
-Правила комплекта - в `.harness/kit/methodology.json`, решения проекта - в разделе `rules` манифеста.
-
-- Снять правило: `rules.<id>.off` с `reason` и `replacement`. Вернуть: удалить запись.
-- Свое правило: `rules.<id>` с `doc`, `gate`, `command`, по желанию `copies` и `base: true`. Без `gate` правило
-  живет документом или скиллом.
-- Заменить правило комплекта: `off` у него и свое правило.
-
-```json
-"rules": {
-  "prose": {"off": {"reason": "<почему не применимо>", "replacement": "<что делает работу>"}},
-  "<правило>": {"doc": "<документ>", "gate": ".harness/project/checks/check.py",
-                "command": ["python3", ".harness/project/checks/check.py"]}
-}
-```
-
-Правку применяет `python3 .harness/ah.py apply`. Правила невключенного модуля сняты без записи. Первая установка
-ставит инструменты стеков приложений и снимает правила комплекта и роли приложений, красные на проекте, с причиной
-"включается отдельным PR" (у роли - `apps[].entries.<роль>.off`); новые красные дописывает `apply --stage-gates`. Гейты запускает `check-all.py` ([гейт проекта]({{harness.docs}}/gates.md#гейт-проекта)).
+Снять правило, вернуть его и завести свое - [как снять правило]({{harness.docs}}/harness-parameters.md#как-снять-правило).
 
 ## Установка и обновление
 
