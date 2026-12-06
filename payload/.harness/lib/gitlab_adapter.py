@@ -46,7 +46,7 @@ COMMIT_STATES = {"success": "success", "failed": "failure", "canceled": "error",
 SET_STATES = {"pending": "running", "success": "success", "failure": "failed", "error": "canceled"}
 JOB_STATES = {"success": "success", "failed": "failure", "canceled": "cancelled", "canceling": "cancelled",
               "skipped": "skipped", "manual": "skipped"}
-QUEUED = ("created", "pending", "waiting_for_resource", "preparing")
+QUEUED = ("pending", "waiting_for_resource")
 FENCE = re.compile(r"^\s*(```|~~~)")
 BLOCK = re.compile(r"^ {0,3}([#|<]|(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")
 OPENS = re.compile(r"^ {0,3}([#>|<]|[-*+] |\d+[.)] |(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")

@@ -296,17 +296,20 @@ def request_round(context, step, args, head: str = ""):
 
 
 def verified(context, stage: dict, step: dict):
+    checks = context.state.get("entry", {}).get("checks") or "ci"
+    if checks != "ci":
+        return EXECUTOR if checks == "local" else None
     check = head_checks(context.head).get(check_context())
     state = getattr(check, "state", "")
     if state == "success" and getattr(check, "kind", "") == "job":
         return EXECUTOR
     values = {"ChangeNumber": context.pull.number, "CheckName": check_context(), "CheckUrl": getattr(check, "url", "")}
     if state == "pending" and getattr(check, "queued", False):
-        queued = context.remembered("checkQueued", {})
-        if queued.get("head") != context.head:
-            context.keep(checkQueued={"head": context.head, "since": context.now()})
-        elif (minutes := int((context.clock() - moment(queued["since"])) / 60)) >= fallback("waitMinutes"):
-            return end("blocked", msg("gate_check_queued", check_context(), minutes))
+        queued, run = context.remembered("check_queued", {}), {"head": context.head, "url": check.url}
+        if {key: queued.get(key) for key in run} != run:
+            context.keep(check_queued={**run, "since": context.now()})
+        elif (seconds := context.clock() - moment(queued["since"])) >= fallback("waitMinutes") * 60:
+            return end("blocked", msg("gate_check_queued", check_context(), round(seconds / 60)))
         return wait("wait", values)
     if state == "pending":
         return wait("wait", values)

@@ -108,7 +108,7 @@ def check_configs() -> None:
         for event in ("UserPromptSubmit", "PreToolUse", "Stop"):
             expect_hook(flatten(claude_hooks.get(event, [])), CLAUDE_HOOK + "agent-gate claude", "Claude " + event)
         # Хук ESLint подключает адаптер node вместе с его конфигами: без них проверять файлу нечем.
-        adapted = (ROOT / ".config" / "eslint-boundaries.js").is_file()
+        adapted = (ROOT / ".harness" / "kit" / "lib" / "eslint-boundaries.js").is_file()
         for hook in FILE_GATE_HOOKS:
             if adapted or "eslint" not in hook:
                 expect_hook(flatten(claude_hooks.get("PostToolUse", [])), CLAUDE_HOOK + Path(hook).stem, "Claude PostToolUse")
@@ -277,7 +277,8 @@ def check_base_red() -> None:
             facts_review.head_checks = lambda sha, gates=gates: {context: SimpleNamespace(
                 name=context, state="failure" if gates[sha] else "success", kind="job", url=sha)}
             forge.job_log = lambda url, gates=gates: summary(gates[url])
-            found = facts_review.verified(SimpleNamespace(head="head", pull=SimpleNamespace(number=7, base_sha="base")), {}, {})
+            found = facts_review.verified(SimpleNamespace(head="head", state={}, pull=SimpleNamespace(number=7, base_sha="base")),
+                                          {}, {})
             if found.kind != expected:
                 fail(f"Check failed in {sorted(head)} with base failed in {sorted(base)} must lead to {expected}, got {found.kind}")
     finally:
@@ -286,29 +287,39 @@ def check_base_red() -> None:
 
 
 def check_queued_check() -> None:
-    """Check в очереди без старта ведет шаг gates к отчету человеку после срока ожидания, а не к новым ожиданиям;
-    запущенный Check и очередь младше срока - к ожиданию."""
+    """Check в очереди без старта ведет шаг gates к отчету человеку после срока ожидания, а не к новым ожиданиям.
+    Первый взгляд на очередь и перезапуск Check (новое задание) начинают срок заново, запущенный Check ждут."""
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
     import script_paths  # noqa: F401
     import facts_review
     from process_config import fallback
     from types import SimpleNamespace
 
-    context_name = facts_review.check_context()
+    name = facts_review.check_context()
     saved = facts_review.head_checks
     limit = fallback("waitMinutes") * 60
+    since = "2026-01-01T00:00:00Z"
+    old = {"head": "head", "url": "run/1", "since": since}
     try:
-        for queued, age, expected in ((True, limit + 60, "end"), (True, 60, "wait"), (False, limit + 60, "wait")):
-            facts_review.head_checks = lambda sha, queued=queued: {context_name: SimpleNamespace(
-                name=context_name, state="pending", kind="job", url="", queued=queued)}
-            facts = {"checkQueued": {"head": "head", "since": "2026-01-01T00:00:00Z"}}
-            start = facts_review.moment(facts["checkQueued"]["since"])
-            context = SimpleNamespace(head="head", pull=SimpleNamespace(number=7, base_sha=""), keep=facts.update,
-                                      remembered=lambda name, default=None: facts.get(name, default),
-                                      now=lambda: "2026-01-01T00:00:00Z", clock=lambda age=age: start + age)
+        for memory, url, queued, expected, kept in (
+                ({}, "run/1", True, "wait", True), (old, "run/2", True, "wait", True),
+                (old, "run/1", True, "end", False), (old, "run/1", False, "wait", False)):
+            facts_review.head_checks = lambda sha, url=url, queued=queued: {name: SimpleNamespace(
+                name=name, state="pending", kind="job", url=url, queued=queued)}
+            facts = {"check_queued": dict(memory)} if memory else {}
+            context = SimpleNamespace(head="head", state={}, pull=SimpleNamespace(number=7, base_sha=""), keep=facts.update,
+                                      remembered=lambda key, default=None, facts=facts: facts.get(key, default),
+                                      now=lambda: "2026-01-02T00:00:00Z",
+                                      clock=lambda: facts_review.moment(since) + limit + 60)
             found = facts_review.verified(context, {}, {})
-            if found.kind != expected:
-                fail(f"Check queued={queued} for {age} s must lead to {expected}, got {found.kind}")
+            recorded = facts.get("check_queued", {}).get("url") == url and facts["check_queued"]["since"] != since
+            if found.kind != expected or recorded != kept:
+                fail(f"Check {url} queued={queued} after {memory or 'nothing'} must lead to {expected} "
+                     f"and {'record' if kept else 'keep'} the queue start, got {found.kind}")
+        for checks, expected in (("none", None), ("local", "executor")):
+            found = facts_review.verified(SimpleNamespace(state={"entry": {"checks": checks}}), {}, {})
+            if (found and found.kind) != expected:
+                fail(f"--checks {checks} must lead the gates step to {expected}, got {found and found.kind}")
     finally:
         facts_review.head_checks = saved
 

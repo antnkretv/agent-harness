@@ -42,13 +42,14 @@
 
 ## node
 
-Границы слоев задает модуль [`.config/eslint-boundaries.js`](../../payload/.config/eslint-boundaries.js), который
-`eslint.config` приложения подключает сам. Обязательные правила задает проект: настройка
+Границы слоев задает модуль комплекта [`.harness/kit/lib/eslint-boundaries.js`](../../payload/.harness/lib/eslint-boundaries.js),
+который `eslint.config` приложения подключает сам путем от своего каталога; в git проекта модуля нет, его ставит
+`ah install`. Обязательные правила задает проект: настройка
 `<сторона>/node.rules` называет модули, каждый экспортирует `required`, и `eslint.config` каждого
 приложения стороны их импортирует. Свой экспорт `required` может нести и сам конфиг:
 
 ```js
-import { layerBoundaries } from "../../.config/eslint-boundaries.js";
+import { layerBoundaries } from "../../.harness/kit/lib/eslint-boundaries.js";
 
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";

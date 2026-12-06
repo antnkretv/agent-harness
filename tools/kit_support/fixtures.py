@@ -56,7 +56,7 @@ GITLAB_ANSWERS = ("modules.agents.settings.developer=cursor", "modules.agents.se
 LSP_CONFIG = ".lsp-mcp.json"
 STACK_LSP = {"dotnet": ["csharp"], "node": ["typescript"]}
 GITLAB_PIPELINES = ("harness", "events", "review", "agent", "tracker", "release")
-NODE_FILES = (".config/eslint-boundaries.js", ".harness/kit/scripts/check/check-node-adapter.py")
+NODE_FILES = (".harness/kit/lib/eslint-boundaries.js", ".harness/kit/scripts/check/check-node-adapter.py")
 DOTNET_FILES = (".harness/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
 DECISIONS = {"stacks": ["dotnet"], "modules.agents": ["cursor"],
                      "modules.forge": "github", "modules.tracker": "github-issues"}

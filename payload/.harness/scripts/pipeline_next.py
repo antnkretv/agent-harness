@@ -689,7 +689,8 @@ class TaskSession(Session):
             name = engine.key(stage, step)
             green = state["acks"].get(name, {}).get("green", "")
             clean = not dirty(Path(data["path"]))
-            outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green)
+            outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green,
+                                  state.get("entry", {}).get("checks") == "local")
             changes.append(lambda fresh: fresh["acks"].update(
                 {name: {"head": head, **outcome, "green": head if outcome["ok"] and clean else green}}))
 
@@ -754,13 +755,13 @@ def session_for(root: Path, state: dict, workspace: Workspace | None = None) -> 
 
 
 def waited(root: Path, state: dict, args: argparse.Namespace) -> Step:
-    wait = fallback("waitMinutes") * 60 if args.background else WAIT_SECONDS
+    wait = (fallback("waitMinutes") + fallback("pollMinutes")) * 60 if args.background else WAIT_SECONDS
     deadline, poll = time.time() + wait, min(fallback("pollMinutes") * 60, wait / 4)
     step = evaluate(root, state)
     while args.wait and step.poll and time.time() < deadline:
         time.sleep(max(1.0, min(poll, deadline - time.time())))
         step = evaluate(root, state)
-    if args.wait and step.poll:
+    if args.background and step.poll:
         step = replace(step, text=step.text + "\n\n" + msg("gate_wait_timeout", round(wait / 60)))
     return step
 
@@ -976,8 +977,8 @@ def resolve(root: Path, session: str) -> dict:
     return max(found, key=lambda state: state["since"])
 
 
-def run_command(step: dict, data: dict, log: Path, green: str = "") -> dict:
-    command = [executable(part) if part == "python3" else part for part in step["command"]]
+def run_command(step: dict, data: dict, log: Path, green: str = "", full: bool = False) -> dict:
+    command = [executable(part) if part == "python3" else part for part in step["command"] if not full or part != "--change"]
     if step.get("base"):
         command += ["--base", data["base"]]
     if step.get("since") and green:

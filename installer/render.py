@@ -366,7 +366,7 @@ IMPORT_SUFFIXES = ("", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", "/index.js"
 
 
 def wiring_text(root: Path, config: Path) -> str:
-    adapter, seen, pending, texts = (root / ".config").resolve(), set(), [config.resolve()], []
+    seen, pending, texts = set(), [config.resolve()], []
     while pending:
         current = pending.pop()
         if current in seen or not current.is_file():
@@ -377,8 +377,7 @@ def wiring_text(root: Path, config: Path) -> str:
         for specifier in LOCAL_IMPORT.findall(text):
             base = os.path.normpath(current.parent / specifier)
             found = next((Path(base + suffix) for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
-            if found and found.is_relative_to(root.resolve()) and not found.is_relative_to(adapter) \
-                    and "node_modules" not in found.parts:
+            if found and found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
                 pending.append(found)
     return "\n".join(texts)
 

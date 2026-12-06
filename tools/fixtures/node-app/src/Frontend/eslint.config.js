@@ -1,4 +1,4 @@
-import { layerBoundaries } from "../../.config/eslint-boundaries.js";
+import { layerBoundaries } from "../../.harness/kit/lib/eslint-boundaries.js";
 
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
