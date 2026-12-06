@@ -374,8 +374,8 @@ LOCAL_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.{1,2}
 IMPORT_SUFFIXES = ("", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", "/index.js", "/index.mjs", "/index.ts")
 
 
-def wiring_text(root: Path, config: Path) -> str:
-    seen, pending, texts = set(), [config.resolve()], []
+def wiring_text(root: Path, config: Path) -> tuple[str, list[str]]:
+    seen, pending, texts, lost = set(), [config.resolve()], [], []
     while pending:
         current = pending.pop()
         if current in seen or not current.is_file():
@@ -385,10 +385,12 @@ def wiring_text(root: Path, config: Path) -> str:
         texts.append(text)
         for specifier in LOCAL_IMPORT.findall(text):
             base = os.path.normpath(current.parent / specifier)
-            found = next((Path(base + suffix) for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
-            if found and found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
+            found = next((Path(base + suffix).resolve() for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
+            if found is None:
+                lost.append(f"{current.relative_to(root.resolve()).as_posix()} => {specifier}")
+            elif found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
                 pending.append(found)
-    return "\n".join(texts)
+    return "\n".join(texts), lost
 
 
 def remediation(root: Path, project: dict) -> list[str]:
@@ -406,7 +408,8 @@ def remediation(root: Path, project: dict) -> list[str]:
     for app in project.get("apps", []) if "stack/node" in enabled(project) else []:
         if app.get("stack") != "node":
             continue
-        text = "".join(wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*")))
-        if NODE_ADAPTER not in text and not waived(app, "architecture"):
+        found = [wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*"))]
+        lines += [msg("remediation_node_import", app["id"], item) for _, lost in found for item in lost]
+        if NODE_ADAPTER not in "".join(text for text, _ in found) and not waived(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
     return lines

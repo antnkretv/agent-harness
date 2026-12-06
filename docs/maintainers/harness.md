@@ -21,7 +21,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 модуль `forge` с расширением `github`, модуль `tracker` с расширениями `github-issues` и `jira`.
 Модуль без расширения может включаться своими настройками, как `alert-triage`.
 
-Приложение `apps[]` включает путь `stack/<стек>` своего стека - адаптер `.harness/dotnet/` или `.config/`;
+Приложение `apps[]` включает путь `stack/<стек>` своего стека - адаптер `.harness/dotnet/` или `.harness/lib/eslint-boundaries.js`;
 модуля стека нет, решение .NET лежит в `apps[].solution`, настройки гейтов стека - в `rules.<id>.settings`. Модуль, чьи пути `requires` в каталоге не
 включены, выключается без вопроса.
 
@@ -113,7 +113,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | поставщик кода и трекер | `.harness/kit/lib/forge.py`, `tracker.py`; `.github/`, `.gitlab/` | интерфейсы - ядро, реализации - `forge`, `tracker` |
 | CI | `.github/workflows/`, `.github/actions/`; `.gitlab-ci.yml`, `.gitlab/ci/` | `forge`, `review`, `issue-agent`, `alert-triage`, `release`, `tracker` |
 | стенды | `.harness/kit/utils/mcp-stand/`; серверы MCP агентов в `.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml` | `stands` |
-| адаптеры стеков | `.harness/dotnet/`, `.config/` | пути `stack/<стек>` приложений |
+| адаптеры стеков | `.harness/dotnet/`, `.harness/lib/eslint-boundaries.js` | пути `stack/<стек>` приложений |
 | окружение | `.harness/kit/utils/provisioning/` | ядро; установщик инструмента - модуль или стек, которому он нужен ([agents/environment](environment.md)) |
 | `lock.json` | `.harness/project/` | ядро: версия комплекта и объект git манифеста |
 

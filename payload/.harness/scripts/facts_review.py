@@ -358,18 +358,19 @@ def observe_ready(pipeline) -> dict:
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 
 
-def confirmed(pull, head: str, local: bool) -> None:
+def confirmed(pull, head: str, local: bool, ci: bool) -> None:
     if pull.head_sha != head:
         raise RuntimeError(msg("gate_owned_stale"))
     if not threads_resolved(pull.number):
         raise RuntimeError(msg("runtime_review_threads_are_unreadable_or_unresolved"))
     checks = head_checks(head)
     check = checks.get(check_context())
-    if getattr(check, "state", "") != "success":
+    if ci and getattr(check, "state", "") != "success":
         raise RuntimeError(msg("runtime_missing_or_unsuccessful_required_check") + check_context())
-    if getattr(check, "kind", "") != "job":
+    if ci and getattr(check, "kind", "") != "job":
         raise RuntimeError(msg("runtime_required_ci_job_is_missing_a_same_name_status_is_insufficient") + check_context())
-    if checks_state(checks, lambda name: name == agent_context() or local and protected_status(name)):
+    jobs = set() if ci else {name for name, found in checks.items() if getattr(found, "kind", "") == "job"}
+    if checks_state(checks, lambda name: name == agent_context() or name in jobs or local and protected_status(name)):
         raise RuntimeError(msg("runtime_a_pr_check_is_pending_or_failed"))
     ready = checks.get(READY_STATUS)
     if not local and (getattr(ready, "state", "") != "success" or getattr(ready, "kind", "") != "status"):
@@ -377,7 +378,8 @@ def confirmed(pull, head: str, local: bool) -> None:
 
 
 def owned_ready(context, head: str) -> None:
-    confirmed(context.pull, head, context.state.get("entry", {}).get("review") == "local" or unreviewed(context))
+    entry = context.state.get("entry", {})
+    confirmed(context.pull, head, entry.get("review") == "local" or unreviewed(context), (entry.get("checks") or "ci") == "ci")
 
 
 def mark_ready(context, step, args, head: str = ""):

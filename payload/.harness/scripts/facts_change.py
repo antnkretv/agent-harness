@@ -119,8 +119,10 @@ def pushed(context, stage: dict, step: dict):
 
 
 def draft_values(context) -> dict:
+    off = context.state.get("entry", {}).get("checks") == "none"
     return {"BaseBranch": context.data["base"].removeprefix("origin/"),
-            "DescriptionFlags": "--session " + context.state["session"]}
+            "DescriptionFlags": "--session " + context.state["session"],
+            "DescriptionChecks": msg("gate_checks_off_description") if off else ""}
 
 
 def opened(context, stage: dict, step: dict):
@@ -232,7 +234,7 @@ FACTS = {
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
     "pushed": Fact(pushed, {"push": ("TaskBranch",)}),
-    "draft-open": Fact(opened, {"draft": ("BaseBranch", "DescriptionFlags"), "stats": ("ChangeNumber", "DescriptionFlags")},
+    "draft-open": Fact(opened, {"draft": ("BaseBranch", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "MainClone")}, after="retire-workspace"),
