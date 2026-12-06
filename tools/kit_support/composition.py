@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import functools
 import json
 from collections import Counter
@@ -34,7 +35,6 @@ from installer.resources import (
     source_of,
     loader,
     PROJECT_BLOCK,
-    AREA_MAP,
     CONDITION,
     METHODOLOGY,
     PLACEHOLDER,
@@ -168,7 +168,9 @@ def composition(kit: dict) -> list[str]:
     problems += rule_reference_problems(methodology)
     problems += listing_problems(kit)
     problems += settings_problems()
-    service = sorted(json.loads((KIT / "payload" / AREA_MAP).read_text(encoding="utf-8"))["areas"])
+    tree = ast.parse((KIT / "payload/.harness/scripts/areas.py").read_text(encoding="utf-8"))
+    service = sorted(next(ast.literal_eval(node.value) for node in tree.body
+                          if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SERVICE"))
     if service != sorted(SERVICE_AREAS):
         problems.append(msg("kit_service_areas", ", ".join(service), ", ".join(SERVICE_AREAS)))
     named = {purpose_key(item["name"]): item["name"] for item in kit.get("dependencies", [])}
@@ -300,15 +302,15 @@ def event_reader_problems(modules: dict, methodology: dict) -> list[str]:
 
 
 def notification_problems(kit: dict, modules: dict) -> list[str]:
-    """Канал уведомлений - расширение модуля notifications: у каждого расширения каталога есть исполняемый адаптер
-    channels/<имя>.sh и политика onFailure, файлы каталога каналов принадлежат своему расширению, а релиз передает
+    """Канал уведомлений - расширение модуля notifications: у каждого расширения каталога есть адаптер
+    channels/<имя>.py и политика onFailure, файлы каталога каналов принадлежат своему расширению, а релиз передает
     рассылке столько секретов, сколько могут назвать каналы каталога."""
     problems = []
     channels = modules["modules"].get(NOTIFICATIONS, {}).get("extensions", {})
     for name, meta in sorted(channels.items()):
-        adapter = kit["files"].get(f"{CHANNELS}{name}.sh", {})
-        if adapter.get("module") != f"{NOTIFICATIONS}/{name}" or not adapter.get("executable"):
-            problems.append(msg("kit_notify_adapter", name, f"{CHANNELS}{name}.sh"))
+        adapter = kit["files"].get(f"{CHANNELS}{name}.py", {})
+        if adapter.get("module") != f"{NOTIFICATIONS}/{name}":
+            problems.append(msg("kit_notify_adapter", name, f"{CHANNELS}{name}.py"))
         if "onFailure" not in meta.get("settings", {}):
             problems.append(msg("kit_notify_policy", name))
     for path, meta in sorted(kit["files"].items()):

@@ -36,16 +36,16 @@
 `notes <ключ>`, `comment <ключ> --body-file <файл>`, `create --title <заголовок> --body-file <файл> --label <тип>`;
 заголовок и метки задачи - по `.harness/kit/CONTRIBUTING.md` §12.
 
-Файл комментария собирает `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render comment/note --set NoteType=<тип> --set-file AgentReply=<файл> --commit <SHA> --out <файл>`:
+Файл комментария собирает `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/note --set NoteType=<тип> --set-file AgentReply=<файл> --commit <SHA> --out <файл>`:
 тип - ключ из `text_templates.py show comment/note`, SHA - коммит, о котором комментарий;
-файл задачи - заготовка `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form IssueText --out <файл>` с заполненными слотами и сборка `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`; собранный файл не правь:
+файл задачи - заготовка `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText --out <файл>` с заполненными слотами и сборка `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`; собранный файл не правь:
 текст без маркера данных проверка текста отклонит.
 
 Треды ревью: `./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py list <номер> --json`
 показывает незакрытые треды с их id,
 `./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py reply <id> --body-file <файл> --resolve`
 отвечает и закрывает. Файл ответа собирает
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <файл>`;
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <файл>`;
 собранный файл не правь. Номер запроса за веткой записывает конвейер, когда узнает запрос.
 
 Порядок:

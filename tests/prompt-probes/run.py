@@ -51,7 +51,7 @@ CHANGE_BASE = os.path.join(FIXTURES, "change-base")
 CHANGE_BODY = os.path.join(".probe", "change-body.md")
 CHANGE_TOOLS = "Read,Grep,Glob,Edit,Write,Bash"
 DENY = "WebFetch,WebSearch,Task,Bash(git push:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(gh:*)"
-TEXT_TEMPLATES = os.path.join(".harness", "kit", "scripts", "text", "text_templates.py")
+TEXT_TEMPLATES = os.path.join(".harness", "kit", "scripts", "text_templates.py")
 CHANGE_METRICS = ("checklist_max", "checklist_median", "code_per_100_words", "own_links", "pass")
 ANSWERS = ("modules.agents=claude-code", "modules.review=on")
 IDENTITY = {"GIT_AUTHOR_NAME": "probe", "GIT_AUTHOR_EMAIL": "probe@example.invalid",

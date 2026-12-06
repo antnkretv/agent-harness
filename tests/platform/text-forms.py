@@ -21,9 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".harness" / "kit" / "scripts"
-TEXT = SCRIPTS / "text" / "text_templates.py"
+TEXT = SCRIPTS / "text_templates.py"
 TEMPLATES = ROOT / ".harness" / "kit" / "templates"
-sys.path[:0] = [str(SCRIPTS), str(SCRIPTS / "text")]
+sys.path[:0] = [str(SCRIPTS)]
 import script_paths  # noqa: E402,F401
 from text_forms import FILL, WHEN  # noqa: E402
 

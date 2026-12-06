@@ -378,7 +378,6 @@ def test_file(path: str, text: str) -> bool:
     pattern = scenario_pattern(path)
     return bool(pattern and (pattern is NODE_SCENARIO or pattern.search(text)))
 
-PAYLOAD_PREFIXES = tuple(get_list("docs.payloadPrefixes", ())) + (LOCK,)
 SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")
 SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
 
@@ -420,8 +419,8 @@ def program(tool: str) -> str | None:
     return found
 
 
-def payload(path: str) -> bool:
-    return path.startswith(PAYLOAD_PREFIXES)
+def kit_record(path: str) -> bool:
+    return path == LOCK
 
 
 def kit_layer(path: str) -> bool:
@@ -441,7 +440,7 @@ def listed() -> list[str]:
 
 
 def tracked() -> list[str]:
-    return [path for path in listed() if not payload(path)]
+    return [path for path in listed() if not kit_record(path)]
 
 
 def shell_scripts() -> list[str]:
@@ -484,12 +483,11 @@ def changed_since(base: str) -> list[str]:
 
 def with_kit(paths: list[str], base: str) -> list[str]:
     placed = installed_files()
-    moved = {path[len(prefix):] for path in paths for prefix in PAYLOAD_PREFIXES if path.startswith(prefix)}
-    extra = [path for path in placed if path in moved]
+    extra = []
     if LOCK in paths:
         before = record_files(base_tree(base)) if base_tree(base) else {}
         now = installed_record().get("files", {})
-        extra += [path for path in placed if before and now.get(path) != before.get(path)]
+        extra = [path for path in placed if before and now.get(path) != before.get(path)]
     return paths + [path for path in dict.fromkeys(extra) if path not in paths]
 
 

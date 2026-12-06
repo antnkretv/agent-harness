@@ -29,7 +29,6 @@ from .documents import block_of, json_indent, json_text, kit_lists, markers, mer
 from .links import target_of
 from .resources import (
     PROJECT_BLOCK,
-    AREA_MAP,
     CONDITION,
     ENTRY,
     HASH_MARKERS,
@@ -114,17 +113,6 @@ def render(text: str, project: dict, extra: dict[str, str], where: str) -> str:
         return str(found)
 
     return PLACEHOLDER.sub(value, text)
-
-
-def app_prefix(path: str) -> str:
-    return "" if path in ("", ".") else path.rstrip("/") + "/"
-
-
-def app_areas(text: str, project: dict) -> str:
-    data = json.loads(text)
-    for app in project.get("apps", []):
-        data["areas"].setdefault(app["id"], {"deploy": True, "prefixes": [app_prefix(app["path"])]})
-    return json_text(data)
 
 
 AGENT_SERVERS = {".mcp.json": "claude-code", ".cursor/mcp.json": "cursor", ".codex/config.toml": "codex"}
@@ -308,8 +296,6 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         if path.endswith(".md") and absent:
             data = relink(data.decode("utf-8"), path, absent).encode("utf-8")
         data = prune(path, data)
-        if path == AREA_MAP:
-            data = app_areas(data.decode("utf-8"), project).encode("utf-8")
         if path in AGENT_SERVERS:
             data = agent_config(path, data.decode("utf-8"), servers).encode("utf-8")
         if meta.get("role") == "json":

@@ -3,12 +3,14 @@ from __future__ import annotations
 import json
 import re
 
-from installer.catalog import FILE_FIELDS, enabled, manifest_defaults, shape_problems
+from installer.catalog import FILE_FIELDS, enabled, shape_problems
 from installer.resources import CATALOG, SOURCES
 
 from .context import KIT, msg
 
 CATALOG_FILE = CATALOG
+SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
+CHOICE_SHAPES = ("choice", "choices")
 # Поля настройки, которых читатель правила rule_setting не читает: значение - литерал манифеста или default.
 RULE_UNREAD = frozenset({"kind", "question", "labels", "requires", "origin", "sources", "secrets", "required"})
 # Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next.
@@ -123,10 +125,10 @@ def setting_problems(place: str, setting: dict) -> list[str]:
     """Схема настройки SETTING_FIELDS: общая для настроек каталога и настроек правил методологии."""
     problems = unknown_fields(place, setting, SETTING_FIELDS)
     problems += text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
-    if setting.get("shape") not in manifest_defaults().SETTING_SHAPES:
+    if setting.get("shape") not in SETTING_SHAPES:
         problems.append(msg("kit_catalog_setting", place))
     values = setting.get("values")
-    if (setting.get("shape") in manifest_defaults().CHOICE_SHAPES) != isinstance(values, list) or values == [] \
+    if (setting.get("shape") in CHOICE_SHAPES) != isinstance(values, list) or values == [] \
             or isinstance(values, list) and not all(isinstance(value, str) for value in values):
         problems.append(msg("kit_catalog_values", place))
     if not set(setting.get("sources", ["literal"])) <= set(SOURCES):

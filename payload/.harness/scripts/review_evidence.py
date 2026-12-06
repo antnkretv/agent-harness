@@ -14,7 +14,7 @@ import change_cost
 from markdown_text import without_code
 from review_policy import PHRASES, Mark, OK, counts, headline, marker, mine, passes, prose_only, review_prompt, round_paths
 
-KIT = ".harness/kit/scripts/agent/agent_provider.py"
+KIT = ".harness/kit/scripts/agent_provider.py"
 PINNED = (SCHEMA, KIT)
 TRUSTED = "trusted"
 APPROVED_STEP = "approved"

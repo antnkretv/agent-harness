@@ -59,5 +59,5 @@ description: Упрощение диффа ветки - четыре агент�
 ([`.agents/rules/scope-findings.md`](../../rules/scope-findings.md)).
 
 В конце коротко назови, что исправлено и что пропущено, в слотах заготовки
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form SimplifyReport --out <файл>` и собери итог командой
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render report/simplify --set-file SimplifyReport=<файл>`.
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form SimplifyReport --out <файл>` и собери итог командой
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render report/simplify --set-file SimplifyReport=<файл>`.

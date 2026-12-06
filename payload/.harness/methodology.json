@@ -26,7 +26,7 @@
         "localeDictionaries": {"shape": "texts", "default": ["ru.json"], "title": "Словари локалей"}
       },
       "inputs": [
-        ".vale.ini", ".vale/", ".harness/kit/scripts/text/code_text.py", ".harness/kit/scripts/text/text_primitives.py", ".harness/kit/scripts/ci_common.py",
+        ".vale.ini", ".vale/", ".harness/kit/scripts/code_text.py", ".harness/kit/scripts/text_primitives.py", ".harness/kit/scripts/ci_common.py",
         ".harness/kit/lib/manifest.py", ".harness/project/manifest.json"
       ]
     },
@@ -499,7 +499,7 @@
     "module": "review",
     "doc": ".agents/skills/ah-review/SKILL.md",
     "workflow": "review",
-    "verdict": ".harness/kit/scripts/review/review_verdict.py",
+    "verdict": ".harness/kit/scripts/review_verdict.py",
     "labels": {"request": "run-review", "failed": "review-failed", "managed": "agent-managed", "local": "review-local"},
     "limits": {"stallRounds": 4, "decidedChars": 800, "contextChars": 6000, "bodyChars": 1500, "maps": {"entries": 200, "places": 3, "frequent": 30}},
     "prose": {"suffixes": [".md", ".mdx", ".txt"], "also": [".specify/feature.json"], "except": [".harness/kit/templates/"], "machineTextExcept": ["specs/"]},

@@ -11,7 +11,7 @@
 
 Релиз - push в `git.releaseBranch`. Разработка, Check и ревью идут на `git.baseBranch`; в релиз уходит
 только то, что влилось в `git.releaseBranch`. Шаги релиза держит
-[`release.py`](../../payload/.harness/scripts/release/release.py) над интерфейсом поставщика кода. GitHub
+[`release.py`](../../payload/.harness/scripts/release.py) над интерфейсом поставщика кода. GitHub
 вызывает его из `release.yml`, GitLab - из задач `harness-release-*` дочернего конвейера
 `.gitlab/ci/release-pipeline.yml`; этот конвейер запускает задача `harness-release` файла
 `.gitlab/ci/release.yml`. Релизы идут по одному: у GitHub - группа `concurrency` `release`, у GitLab - группа
@@ -123,8 +123,8 @@ PAT с правами записи Contents, Pull requests и Workflows. Workflo
 
 Уведомление собирается один раз и уходит во все каналы, которые ему назначил манифест: вид уведомления -
 в каналы из `notifications.events`, вид без записи - во все включенные каналы. Каналы - расширения модуля
-`notifications`; рассылает [`notify.sh`](../../payload/.harness/notify/notify.sh). Доставка идет только через
-адаптер канала: прямой вызов API канала мимо `notify.sh` манифест не выключит.
+`notifications`; рассылает `notify.py send` ([`notify.py`](../../payload/.harness/notify/notify.py)). Доставка идет
+только через адаптер канала: прямой вызов API канала мимо `notify.py send` манифест не выключит.
 
 Текст уведомления пиши обычным Markdown по [шаблону](templates.md) `notify/<вид>`, заголовок - без значков.
 Разметку своего канала делает адаптер: переводит жирный текст и ссылки в разметку канала и ставит значок по

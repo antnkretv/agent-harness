@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 
 from ci_common import git, git_run, kit_owned, linked, msg, placed_digest, record_files
-from generated_sources import authored, installed
+from generated_sources import authored
 from manifest import methodology, policy
 
 
@@ -304,8 +304,8 @@ def expected(data: str) -> list[str]:
 
 
 def unread(read: list[str], wanted: list[str]) -> list[str]:
-    seen = set(read) | {installed(path) for path in read}
-    return [path for path in wanted if path not in seen and installed(path) not in seen]
+    seen = set(read)
+    return [path for path in wanted if path not in seen]
 
 
 def snapshot(tree: str) -> str:

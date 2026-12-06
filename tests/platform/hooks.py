@@ -162,9 +162,15 @@ def load_file(name: str, path: Path):
     return module
 
 
+def text_rules():
+    """Правила текста площадки - lib/text_gate, который хук forge-text-lint загружает со своим sys.path."""
+    load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    return sys.modules["text_gate"]
+
+
 def check_text_lint() -> None:
     long_title = "проверка порога заголовка " * 6
-    lint = load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    lint = text_rules()
     tools = lint.forge.tools
     long_body = "проверка " * 101
     long_message = "fix: заголовок\n\n" + long_body
@@ -198,7 +204,7 @@ def check_text_lint() -> None:
 
 def check_close_gate() -> None:
     """Закрытие запроса в обход forge.py close-change: отказ инструменту площадки, CLI и API у каждого агента."""
-    tools = load_file("shared_forge_text_lint", ROOT / SHARED_LINT).forge.tools
+    tools = text_rules().forge.tools
     refused = [{"tool_name": "Bash", "tool_input": {"command": command}} for command in (
         "gh pr close 5", "cd repo && glab mr close 5 --yes",
         "gh api -X PATCH repos/o/r/pulls/5 -f state=closed",
@@ -317,7 +323,7 @@ def check_findings_gate() -> None:
         print("SKIP findings gate: словаря отсрочки в манифесте нет")
         return
 
-    lint = load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    lint = text_rules()
     import text_data
 
     tools = lint.forge.tools
@@ -348,7 +354,7 @@ def check_findings_gate() -> None:
 
 def check_marker_gate() -> None:
     """Текст агента без маркера данных и текст, правленый после render, получают отказ."""
-    lint = load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    lint = text_rules()
     import text_data
 
     tools = lint.forge.tools
@@ -637,7 +643,7 @@ def check_session_gate() -> None:
             fail("session gate must lead to the step once the background gates have finished")
 
         fault = registry(".harness/kit/messages.env", "gate_fault")
-        engine = repo / ".harness" / "kit" / "scripts" / "pipeline" / "pipeline_next.py"
+        engine = repo / ".harness" / "kit" / "scripts" / "pipeline_next.py"
         working = engine.read_text(encoding="utf-8")
 
         # Падает только оценка шага на остановке: успешная правка не возвращает уже показанную ошибку.
@@ -672,7 +678,7 @@ def check_hook_faults() -> None:
     """Сбой внутри проверки - объясненный отказ, а не трассировка с пропуском инструмента."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         repo = platform_copy(work)
-        (repo / ".harness" / "kit" / "scripts" / "agent" / "permission_policy.py").write_text(
+        (repo / ".harness" / "kit" / "scripts" / "permission_policy.py").write_text(
             "raise KeyError('probe-fault')\n", encoding="utf-8")
         shell = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}})
         code, stdout, stderr = run_python(".harness/kit/hooks/agent-deny.py", shell, "claude", root=repo)
@@ -681,7 +687,7 @@ def check_hook_faults() -> None:
                 or "probe-fault" not in refusal.get("permissionDecisionReason", ""):
             fail(f"deny hook must refuse when its policy cannot be read: exit={code}, {stdout!r} {stderr!r}")
 
-        tools = load_file("shared_forge_text_lint", ROOT / SHARED_LINT).forge.tools
+        tools = text_rules().forge.tools
         (repo / ".harness" / "kit" / "lib" / "authorship.py").write_text(
             "def signatures():\n    raise RuntimeError('probe-fault')\n\n\ndef signed(*_):\n    return True\n",
             encoding="utf-8")

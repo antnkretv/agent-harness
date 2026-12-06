@@ -169,8 +169,6 @@ def defaulted(project: dict, catalog: dict) -> list[str]:
 
 
 ENV_NAME = "[A-Z][A-Z0-9_]*"
-SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
-CHOICE_SHAPES = ("choice", "choices")
 KINDS = {"text": str, "texts": list, "number": (int, float), "records": list, "choice": str, "choices": list,
          "flag": bool, "object": dict}
 OFF = {"shape": "object", "required": True, "properties": {
@@ -254,13 +252,13 @@ RULE = {"doc": {"shape": "text", "pattern": r"[^\s#]+(#\S+)?", "required": True}
 COMMITS = ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert"]
 STACKS = ["node", "dotnet", "python", "go", "jvm", "other"]
 DOC_KEYS = ("instructionRoots", "machineTextPrefixes", "liveDocPrefixes", "typedPrefixes", "generatedSegments",
-            "historicalPrefixes", "generatedPrefixes", "payloadPrefixes")
+            "historicalPrefixes", "generatedPrefixes")
 APP = {
     "id": {"shape": "text", "pattern": "[a-z0-9][a-z0-9-]*", "required": True}, "path": {**TEXT, "required": True},
     "stack": {"shape": "choice", "values": STACKS, "required": True}, "check": COMMAND,
     "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "properties": {"command": COMMAND, "cwd": TEXT, "off": {**OFF, "required": False}}}},
     "waivers": {"shape": "object", "names": ROLES, "each": {**TEXT, "required": True}},
-    "configs": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,
+    "configs": TEXTS, "uses": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,
 }
 MANIFEST = {
     "project": {"shape": "object", "required": True, "properties": {

@@ -48,7 +48,6 @@ CATALOG = "installer/modules.json"
 MANIFEST_DEFAULTS = ".harness/lib/manifest_defaults.py"
 PROJECT = ".harness/project/manifest.json"
 METHODOLOGY = ".harness/methodology.json"
-AREA_MAP = ".harness/project/area-map.json"
 SETTINGS = ".harness/settings.env"
 SETTINGS_DEFAULTS = ".harness/settings.defaults.env"
 SETUP = "setup"
@@ -268,7 +267,7 @@ CONFIG = "config.json"
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
-APP_FIELDS = ("path", "stack", "check", "solution", "entries", "configs", "waivers", "doc", "skill")
+APP_FIELDS = ("path", "stack", "check", "solution", "entries", "configs", "uses", "waivers", "doc", "skill")
 
 
 @functools.cache

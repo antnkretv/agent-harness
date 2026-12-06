@@ -45,4 +45,4 @@ jobs:
             annotate error @release_cut_ref "{{git.baseBranch}}" "$REF"
             exit 1
           fi
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release/release.py cut --push --release-token
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py cut --push --release-token

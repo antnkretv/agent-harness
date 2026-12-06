@@ -416,7 +416,7 @@ def install_cli(provider: str) -> None:
 
 
 def digest(name: str, kind: str, log: str, tree: str) -> None:
-    script = os.path.join(os.path.dirname(HERE), "agent", "session-log-digest.py")
+    script = os.path.join(HERE, "agent", "session-log-digest.py")
     if not os.path.exists(script):
         report("warning", msg("round_no_digest", script))
         return

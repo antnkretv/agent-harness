@@ -35,7 +35,7 @@
   `${AuditReport}`, `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`,
   `forms/delegated` у `${DelegatedReport}`. Форма не публикуется сама: ее называет поле `form`
   переменной. Форму, не названную полем `form`, гейт шаблонов отклоняет.
-- `.harness/kit/scripts/text/text_templates.py` - рендер, справка и гейт.
+- `.harness/kit/scripts/text_templates.py` - рендер, справка и гейт.
 
 Формы размечены слотами, остальной текст формы неизменен:
 
@@ -143,7 +143,7 @@
 --report`, а итог агент передает этой команде на вход.
 
 ```bash
-./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>
+./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>
 ```
 
 - **Переменные:** `--set` и `--set-file` принимают только переменные реестра и переменные с

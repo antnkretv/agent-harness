@@ -44,7 +44,7 @@ STACK_LSP = {"dotnet": ["csharp"], "node": ["typescript"]}
 GITLAB_PIPELINES = ("harness", "events", "review", "agent", "tracker", "release")
 NODE_FILES = (".config/eslint-boundaries.js", ".harness/kit/scripts/check/check-node-adapter.py")
 DOTNET_FILES = (".harness/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
-DECISIONS = {"stacks": ["dotnet"], "modules.agents": ["claude-code"],
+DECISIONS = {"stacks": ["dotnet"], "modules.agents": ["cursor"],
                      "modules.forge": "github", "modules.tracker": "github-issues"}
 IDENTITY = {"GIT_AUTHOR_NAME": "smoke", "GIT_AUTHOR_EMAIL": "smoke@example.invalid",
             "GIT_COMMITTER_NAME": "smoke", "GIT_COMMITTER_EMAIL": "smoke@example.invalid"}

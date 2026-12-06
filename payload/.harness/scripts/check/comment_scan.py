@@ -5,7 +5,7 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, generated, kit_layer, listed, machine_text, msg, payload, rule_setting, rules_by_id, say, skill_path, test_file, tracked
+from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, generated, kit_layer, listed, machine_text, msg, kit_record, rule_setting, rules_by_id, say, skill_path, test_file, tracked
 
 TOOL = "check-comments"
 STANDARD = rules_by_id()["comment-layer"]["doc"]
@@ -69,7 +69,7 @@ def family(path: str, text: str) -> str | None:
 def selectable(paths: list[str]) -> list[str]:
     picked = []
     for path in paths:
-        if machine_text(path) or payload(path) or kit_layer(path) or skill_path(path):
+        if machine_text(path) or kit_record(path) or kit_layer(path) or skill_path(path):
             continue
         if not path.endswith(LINTED_SUFFIXES) and "." in os.path.basename(path):
             continue

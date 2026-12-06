@@ -17,7 +17,7 @@ CHECKED = "- [x] "
 UNMET = msg("template_form_unmet")
 FOLDER = ".harness/kit/templates/"
 FORMS = "forms/"
-TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "templates")
+TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates")
 
 
 def kit_form(spec: str) -> bool:

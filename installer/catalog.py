@@ -347,6 +347,8 @@ def app_problems(app: dict, root: Path) -> list[str]:
     problems += [msg("param_app_entry_waiver", where, role) for role in app.get("waivers", {}) if role in entries]
     problems += [msg("param_app_config_missing", where, config) for config in app.get("configs", [])
                  if not inside(root, config, Path.is_file)]
+    problems += [msg("param_app_uses_missing", where, folder) for folder in app.get("uses", [])
+                 if not inside(root, folder, Path.is_dir)]
     if stack not in STACKS_WITH_ADAPTER and "architecture" not in entries and not waived(app, "architecture"):
         problems.append(msg("param_architecture", where, stack))
     return problems

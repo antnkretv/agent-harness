@@ -17,7 +17,7 @@ from installer.resources import (INSTALLED_ABSENT, INSTALLED_FILES, LOADER, CONF
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
 from installer.resources import KIT_ENTRY, GITHOOKS, KIT_MANIFEST, kit_path, payload_module, source_of, unpack
-from installer.lock_install import archive_build, git_file, loader
+from installer.lock_install import archive_build, git_file, loader, record_path
 from installer.verify import run_gate
 
 from .context import KIT, catalog, msg
@@ -1432,20 +1432,20 @@ class Smoke:
             return
         modules = self.read_json(PROJECT)["modules"]
         self.check(msg("smoke_bare_core"), set(modules) == {"agents", "forge"}
-                   and "apps" not in self.read_json(PROJECT) and list(modules["agents"]["extensions"]) == ["claude-code"]
+                   and "apps" not in self.read_json(PROJECT) and list(modules["agents"]["extensions"]) == ["cursor"]
                    and modules["forge"]["extensions"].get("github", {}).get("settings", {}).get("repo") == "example/smoke")
         self.commit("chore: установка комплекта")
         self.check(msg("smoke_bare_checks"), all((self.repo / path).exists() for path in ALWAYS_SHIPPED)
                    and run(["git", "config", "--local", "--get", "core.hooksPath"], self.repo).stdout.strip() == ".harness/kit/githooks")
         self.expect(msg("smoke_bare_agent_files"), [sys.executable, ".harness/kit/scripts/check/check-agent-files.py"])
-        readme, claude = self.read("README.md"), self.read("CLAUDE.md")
+        readme, agents = self.read("README.md"), self.read("AGENTS.md")
         self.write("README.md", readme + "".join(f"Строка описания проекта {index}.\n" for index in range(40)))
         self.expect(msg("smoke_readme_not_core"), [sys.executable, ".harness/kit/scripts/check/check-agent-files.py"])
         self.write("README.md", readme)
-        self.write("CLAUDE.md", claude + "".join(f"- правило {index}\n" for index in range(40)))
+        self.write("AGENTS.md", agents + "- " + "правило " * 50 + "\n")
         self.commit("docs: правила агента")
         self.expect(msg("smoke_instructions_gate"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", "HEAD~1"],
-                    1, reason="CLAUDE.md")
+                    1, reason="AGENTS.md")
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
         self.expect(msg("smoke_bare_links"), [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors"])
         self.expect(msg("smoke_bare_gates"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", "origin/develop"],
@@ -1618,7 +1618,11 @@ class Smoke:
                    and "pushback" not in stored.get("agents", {}).get("settings", {}))
 
     def forget(self) -> None:
+        """Установка с нуля: без манифеста, записи прошлой установки в .git и ссылки на ее слой - ссылку git
+        clean не снимает, а состояние слоя назвало бы заготовки поставленными."""
         (self.repo / PROJECT).unlink(missing_ok=True)
+        record_path(self.repo).unlink(missing_ok=True)
+        (self.repo / ".harness/kit").unlink(missing_ok=True)
         self.owner_answers.clear()
 
     def seed(self, scripted: dict) -> None:

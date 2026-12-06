@@ -29,7 +29,7 @@ from ci_common import ROOT, GitError, forge, git, module_paths, msg, release_bra
 from kit_paths import kit_path  # noqa: E402
 
 MODULE = "alert-triage"
-NOTIFY = kit_path(".harness/notify/notify.sh")
+NOTIFY = kit_path(".harness/notify/notify.py")
 PATHS = "GRAFANA_OPS_PATHS"
 
 MIN_STEP = 60
@@ -684,7 +684,8 @@ def link(_: argparse.Namespace) -> int:
                    NOTIFY_THREAD_KEY=entry["alertname"],
                    NOTIFY_THREAD_SINCE=str(entry["since"]))
         try:
-            failed |= subprocess.run([os.path.join(ROOT, NOTIFY)], env=env, timeout=NOTIFY_TIMEOUT, check=False).returncode != 0
+            failed |= subprocess.run([sys.executable, os.path.join(ROOT, NOTIFY), "send"], env=env, timeout=NOTIFY_TIMEOUT,
+                                     check=False).returncode != 0
         except subprocess.TimeoutExpired:
             print(msg("triage_link_timeout", entry["issue"], NOTIFY_TIMEOUT), file=sys.stderr)
             failed = True

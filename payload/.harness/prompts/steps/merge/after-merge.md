@@ -6,7 +6,7 @@ PR в базу входа `--base` задачу не закрывает:
 После промежуточного PR с `Refs` issue остается открытой: оставь в ней комментарий со ссылкой на PR,
 коммитом слияния и пунктами приемки, которые PR оставил незакрытыми. После выката их находят по
 отчету релиза. Комментарий собери командой
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render comment/merge-note --set-file MergeNote=<файл> --change <PR> --commit <SHA слияния> --out <файл>`:
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/merge-note --set-file MergeNote=<файл> --change <PR> --commit <SHA слияния> --out <файл>`:
 ссылку на PR и коммит подставит она. Удаляй remote branch, только если это принято в
 repository и ветка больше не нужна. Удаление основной remote-ветки остается политикой поставщика
 кода. Сразу после наблюдаемого merge выполни `task-worktree.py cleanup --change <номер>` из

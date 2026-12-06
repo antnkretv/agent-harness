@@ -20,7 +20,7 @@
 - Описание - по-русски, по существу; заголовок целиком - до 72 символов.
 - Тело - по [стандарту текста](../.agents/rules/text.md).
 - Агент собирает сообщение командой
-  `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text
@@ -205,7 +205,7 @@ Git-хуки комплект ставит всегда. Вне конвейер
 | весь проект | `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py` | - |
 
 Состав гейтов CI - [`check-all.py`](scripts/check/check-all.py), маршрутизация областей -
-[`.harness/project/area-map.json`](project/area-map.json).
+[области]({{harness.docs}}/gates.md#области).
 
 ## 7. Правка текста
 
@@ -291,7 +291,7 @@ Git-хуки комплект ставит всегда. Вне конвейер
 списка, ключа конфигурации, сообщения, спеки, документа, раздела, правила и формулировки. До создания или
 правки сущности автор находит ее источник; если его нет, источником становится новая сущность.
 
-- Граница областей - по пути в дереве ([area-map]({{harness.docs}}/area-map.md)).
+- Граница областей - по пути в дереве ([области]({{harness.docs}}/gates.md#области)).
 - Факт документа живет у владельца по [карте ролей](../.agents/rules/documentation.md#карта-ролей).
 - ADR правится на месте по [жизненному циклу](../.agents/rules/documentation.md#жизненный-цикл).
 

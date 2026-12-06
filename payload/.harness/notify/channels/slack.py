@@ -1,18 +1,14 @@
-#!/usr/bin/env python3
 from __future__ import annotations
 
 import json
-import argparse
 import os
 import re
 import sys
 import urllib.parse
 import urllib.request
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib"))
-
-from manifest import setting  # noqa: E402
-from platform_messages import msg  # noqa: E402
+from manifest import setting
+from platform_messages import msg
 
 CHANNEL = "slack"
 ICONS = {"release": ":white_check_mark:", "release-failure": ":x:", "rollback": ":leftwards_arrow_with_hook:",
@@ -77,8 +73,7 @@ def heading(title: str) -> str:
     return f"*{icon} {title}*" if icon else f"*{title}*"
 
 
-def main() -> int:
-    argparse.ArgumentParser(description=msg("notify_slack_cli")).parse_args()
+def deliver() -> int:
     token = setting(EXTENSION, "token", "")
     if not token:
         return SKIPPED
@@ -101,7 +96,3 @@ def main() -> int:
         print(msg("notify_rejected", CHANNEL, error), file=sys.stderr)
         return 1
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

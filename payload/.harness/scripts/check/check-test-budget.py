@@ -10,7 +10,7 @@ from ci_common import has_ref  # noqa: E402
 import argparse  # noqa: E402
 from collections import Counter  # noqa: E402
 
-from ci_common import BASE_BRANCH, UNCHECKED, annotation, msg, payload, scenario_pattern, warn, worktree_diff  # noqa: E402
+from ci_common import BASE_BRANCH, UNCHECKED, annotation, msg, kit_record, scenario_pattern, warn, worktree_diff  # noqa: E402
 
 HUNK = "\x01"
 
@@ -71,7 +71,7 @@ def main() -> int:
     counted = {
         path: pair
         for path, (gained, lost) in changes(diff).items()
-        if scenario_pattern(path) and not payload(path)
+        if scenario_pattern(path) and not kit_record(path)
         and any(pair := scenarios(path, gained, lost))
     }
     entered = Counter(name for gained, _ in counted.values() for name in gained)

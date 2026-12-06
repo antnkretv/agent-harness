@@ -189,7 +189,7 @@ payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без sm
 python3 .harness/ah.py upgrade --new-archive <архив>                 # в проекте: сборка ветки или предвыпуск
 ```
 
-- **PowerShell и Windows:** команды вызывай через `payload/.harness/hooks/python.ps1`. Smoke ведет вопросы
+- **PowerShell и Windows:** команды вызывай через `tools/python.ps1`. Smoke ведет вопросы
   установщика через псевдотерминал `pty`, которого на Windows нет: там проверка - `check --no-smoke`, smoke - в CI.
 - **Инструменты smoke:** Vale, ShellCheck, gitleaks и SDK .NET ставит `eval "$(bash tools/smoke-tools.sh)"`;
   в CI - шаг `Smoke tools`, в удаленной сессии Claude Code - `.claude/hooks/session-start.sh`. Хосты
@@ -361,7 +361,7 @@ prose
   ставит `git update-index --add --chmod`: `git add` записал бы 100644. `update-index --add` не смотрит
   `.gitignore`, поэтому игнорируемый файл пропускается с предупреждением, и бит ему ставит повторный `apply`.
 - **Файл комплекта под `.gitignore`:** правило Visual Studio `[Rr]elease/` скрывало
-  `.harness/kit/scripts/release/`, и CI не получал `forge-setup.py` и `release.py`.
+  `.harness/kit/scripts/release/`, и CI не получал `forge-setup.py`.
 - **Теги раннеров:** форма `texts` допускает строку, а GitLab Runner - только список, поэтому
   строковый пул становится списком из одного элемента.
 - **`Directory.Build.targets`:** блок подключения пишется в тот файл, который MSBuild найдет для решения:
@@ -842,8 +842,8 @@ prose
   аннотаций), иначе на старом Python хук упал бы до печати решения.
 - Трейлер PR в коммите слияния хук ждет только у запроса своего репозитория: адрес трейлера строит
   адаптер по репозиторию проекта, и мерж в другой репозиторий иначе требовал бы чужой адрес.
-- Текст CLI публикации проверяет `lib/text_gate.py`, загружая этот хук: правила публикации коннектором и
-  командой совпадают.
+- Хук - тонкая обертка: правила лежат в `lib/text_gate.py` (`evaluate`), и ими же проверяет текст CLI
+  публикации (`refusal`). Правила публикации коннектором и командой совпадают, а библиотека не грузит хук.
 
 ### `payload/.harness/hooks/session-start.sh`
 
@@ -1149,9 +1149,6 @@ prose
   между чтением и записью терялась бы.
 - **Код 3:** доставка здесь невозможна (поставщик кода недоступен или запрос не назван), это не
   отказ.
-- **`sys.path`:** каталог библиотек ставится первым, потому что этот файл тоже называется
-  `forge.py`, и импорт по имени взял бы его самого. Перестановка `sys.path.insert` или переименование
-  ломают канал без видимой ошибки.
 
 ### `payload/.harness/notify/channels/slack.py`
 
@@ -1159,21 +1156,17 @@ prose
   `NOTIFY_THREAD_KEY` на месте `{}`, не старше `NOTIFY_THREAD_SINCE`. Историю читают права `channels:read` и `channels:history`, без них
   сообщение уходит в канал отдельно.
 - Slack отвечает 200 и на отказ, поэтому исход читается из поля `ok`.
-- Код выхода 3: токена нет и доставлять нечем.
+- Код 3: токена нет и доставлять нечем.
 - **Заголовок:** уходит жирным в mrkdwn (`*заголовок*`), потому что markdown Slack не разворачивает.
 - **Тело:** приходит обычным Markdown, адаптер переводит в mrkdwn только жирный текст и ссылки.
   Шаблоны уведомлений другой разметки не используют, а значок статуса по `NOTIFY_STATUS` - знание
   канала, а не текста.
 
-### `payload/.harness/notify/notify.sh`
+### `payload/.harness/notify/notify.py`
 
-- Канал без адаптера роняет шаг, иначе манифест обещал бы несуществующую доставку.
-- stdin адаптера закрыт, потому что из него читается план рассылки.
-
-### `payload/.harness/project/area-map.json`
-
-- `.harness/kit/templates/` стоит в записи `.harness/kit/prompts/`: без нее он попал бы под общий
-  префикс `.harness/` и поднимал выкат всех приложений.
+- `send` зовет адаптеры каналов в своем процессе: модуль канала грузится по пути файла под именем
+  `notify_channel_<имя>`, поэтому `channels/forge.py` не перекрывает `lib/forge.py` при `import forge`.
+- Отказ канала с политикой `fatal` дает код 1, с `warn` - предупреждение; код 3 канала - пропуск.
 
 ### `payload/.harness/scripts/agent/agent-event.py`
 
@@ -1186,7 +1179,7 @@ prose
   `pipeline-run.py`, а не вызовы стадий. Задание CI начинается с чистого клона, поэтому чужих состояний в
   каталоге нет.
 
-### `payload/.harness/scripts/agent/permission_policy.py`
+### `payload/.harness/scripts/permission_policy.py`
 
 - `policies.permissions` - запреты сессии конвейера: их читают хук `agent-deny.py` и сессия агента CI. В
   настройки агентов они не попадают: вне конвейера комплект закрывает только чтение
@@ -1195,7 +1188,7 @@ prose
   декларация обещала бы отсутствующую защиту.
 - Запреты shell-команд не заменяют права учетной записи площадки и доверенную публикацию статусов.
 
-### `payload/.harness/scripts/agent/agent_provider.py`
+### `payload/.harness/scripts/agent_provider.py`
 
 - Переменные `strayCredentials` спеки поставщика (у codex - `OPENAI_API_KEY`) снимаются со всех сессий:
   codex входит через `CODEX_HOME` или `CODEX_API_KEY`, а вход ChatGPT раннера главнее `CODEX_API_KEY`, чтобы
@@ -1263,7 +1256,7 @@ prose
   идентификатора потомков не имеет, а `None` - ключ корней.
 - Порядок `alert-triage.severities` - приоритет: первое значение занимает лимит прогона первым.
 
-### `payload/.harness/scripts/agent/session_log.py`
+### `payload/.harness/scripts/session_log.py`
 
 - Ход разбора в журнал прогона не пишется, иначе туда попало бы содержимое прочитанных файлов.
 - **Граница печати** - белый список по роли аргумента: путь, шаблон и адрес печатаются как есть, от
@@ -1289,6 +1282,14 @@ prose
 - **Поток cursor:** рядом с ключом `<имя>ToolCall` cursor кладет и другие поля, например `description`,
   поэтому вызов определяет единственный ключ с окончанием `ToolCall`, а не число ключей. События
   started и completed одного `call_id` - один вызов.
+
+### `payload/.harness/scripts/areas.py`
+
+- Карта областей - код, а не файл проекта: области `docs` и `agents` и общий слой `SHARED` задает комплект,
+  области приложений - `apps[].path` и `apps[].uses` манифеста. Отдельный файл карты расходился бы с
+  манифестом, а проект правил бы в нем то, что принадлежит комплекту.
+- `.harness/kit/templates/` стоит в записи `.harness/kit/prompts/`: без нее он попал бы под общий
+  префикс `.harness/` и поднимал выкат всех приложений.
 
 ### `payload/.harness/scripts/check/check-adr-refs.py`
 
@@ -1634,7 +1635,7 @@ prose
 - `TEST_PATH` - соглашение раннера Node `*.test.*` и `*.spec.*`; тест C# опознает `DOTNET_SCENARIO` по
   содержимому (`scenario_pattern`).
 
-### `payload/.harness/scripts/pipeline/gitlab_workflow.py`
+### `payload/.harness/scripts/gitlab_workflow.py`
 
 - GitLab оставляет одно определение `workflow:rules`: свой `workflow:` проекта в файле `include` целиком
   перекрывает правила комплекта из `.gitlab/ci/harness.yml`. Модуль читает YAML текстом, без API и без
@@ -1655,13 +1656,13 @@ prose
   попытки.
 - У удаления ветки нет предусловия по SHA, поэтому голову ветки перечитывают перед удалением.
 
-### `payload/.harness/scripts/pipeline/pipeline_facts.py`
+### `payload/.harness/scripts/pipeline_facts.py`
 
 - Модули фактов `facts_*.py` не импортируют `pipeline_next` и `pipeline_engine`: время, состояние и обход
   другого конвейера дает контекст. Ответ проверки (`Outcome`) называет вариант шага, а промпт, `--run`,
   `--done` и объезд задает `methodology.json`.
 
-### `payload/.harness/scripts/pipeline/pipeline_next.py`
+### `payload/.harness/scripts/pipeline_next.py`
 
 - **Инструкция шага** - промпт варианта `.harness/kit/prompts/steps/<процесс>/<шаг>/<вариант>.md` (путь по соглашению)
   или общий промпт раздела `session`, если шаг не объявил вариант с этим именем: это задание агенту, и подстановки читаются в файле без кода. В `messages.env`
@@ -1680,7 +1681,7 @@ prose
 - **Журнал шага-команды:** его хвост код дописывает после промпта `session/command.md` (`tail` ответа):
   это вывод проверки, а не текст инструкции.
 
-### `payload/.harness/scripts/pipeline/pipeline_readiness.py`
+### `payload/.harness/scripts/pipeline_readiness.py`
 
 - Что подтверждает `pipeline/ready` - [подтверждение стадий в CI](docs/maintainers/ci-cd.md#подтверждение-стадий-в-ci).
   Контекст аудита берется из живой постановки CI, даже когда локальный исполнитель получил отдельный
@@ -1702,7 +1703,7 @@ prose
   Сверка с текущей головой - обязательная инструкция `finding-audit`, ее подтверждает независимый аудит
   процесса на снимке.
 
-### `payload/.harness/scripts/pipeline/process_validation.py`
+### `payload/.harness/scripts/process_validation.py`
 
 - Ссылки на голову запроса в обвязке запрещены: выложенная ими голова исполняла бы свой код с
   токеном круга.
@@ -1764,7 +1765,7 @@ prose
   считает ключ используемым только по литералу вызова `msg`. Пересказы естественным языком гейт не ловит.
 - **Способ мержа:** человеческий шаг с id `merge` требует способа слияния.
 
-### `payload/.harness/scripts/pipeline/task_workspace.py`
+### `payload/.harness/scripts/task_workspace.py`
 
 - **Ссылка:** рабочая копия получает ссылку на `.harness/settings.env` основного клона, только когда ее
   ветка игнорирует этот путь: в ветке без правила игнора ссылка стала бы неотслеживаемым файлом, копия -
@@ -1796,7 +1797,7 @@ prose
   каталога (`review`, `issue-agent`). События читают только их задания, а без них ответ 403 на вебхук
   был бы ложным блокером установки.
 
-### `payload/.harness/scripts/release/release.py`
+### `payload/.harness/scripts/release.py`
 
 - Задачи релиза берутся из ссылок закрытия запросов: squash-коммит свою задачу не называет.
 - **Общий API комплекта:** в нем остаются для проекта со своим порядком выпуска параметры `plan`,
@@ -1811,7 +1812,7 @@ prose
   отделены от прав агента, только если настройка называет отдельный секрет.
 - Ветка обратного слияния стоит на SHA выпуска: удаление head после мержа не трогает ветку релиза.
 
-### `payload/.harness/scripts/review/review_inputs.py`
+### `payload/.harness/scripts/review_inputs.py`
 
 - Имя, которое есть и в удаленной, и в добавленной строке одного файла, - правка на месте, а не
   удаление, и в карты `removed.md` и `impact.md` не идет.
@@ -1846,7 +1847,7 @@ prose
   `review/local.md` с базы. Разбор ответа и его контракт живут в одном файле, и PR, который вводит
   поле, проходит свой круг.
 
-### `payload/.harness/scripts/review/review_policy.py`
+### `payload/.harness/scripts/review_policy.py`
 
 Бюджет и постоянство апрува - [бюджет кругов](docs/maintainers/ci-cd.md#бюджет-кругов).
 
@@ -1860,7 +1861,7 @@ prose
 - По `review-budget-record` (`BUDGET_MARK`) внешний опрос телеметрии агентов находит круги у предела
   бюджета: смена метки требует его правки.
 
-### `payload/.harness/scripts/review/review_round.py`
+### `payload/.harness/scripts/review_round.py`
 
 - **Токен:** для git fetch идет окружением (`forge.git_env`), а не argv. Командную строку на раннере
   читает любой процесс, окружение - только его владелец, и в `.git/config` клона он не попадает.
@@ -1879,7 +1880,7 @@ prose
 - **Дифф правок:** `fixes.diff` идет от первого запроса правок текущей серии (`counts` политики).
   Исправление проверяется по всему, что изменилось после находки, а не по последнему коммиту.
 
-### `payload/.harness/scripts/review/review_threads.py`
+### `payload/.harness/scripts/review_threads.py`
 
 - **Отбор по автору:** обязателен: закрытые находки идут в промпт следующего круга как
   прежнее решение. Закрытый тред может завести кто угодно, в том числе автор запроса.
@@ -1891,7 +1892,7 @@ prose
 
 - `FETCH_TIMEOUT` - 120 с: локальный круг поднимают как раз тогда, когда сеть уже подвела.
 
-### `payload/.harness/scripts/review/review_verdict.py`
+### `payload/.harness/scripts/review_verdict.py`
 
 - **Отклоненное:** находки, которые площадка не приняла построчно, входят в `ReviewResult` до
   рендера. Адаптер получает `rejected` - сборку тела по отклоненным находкам - и не дописывает их
@@ -1923,7 +1924,7 @@ prose
 - `ci_common.named_scripts` находит файл под `.harness/kit/scripts/` по имени, а не по пути: ветка PR
   сверяет файлы базы, а база и ветка могут раскладывать скрипты по папкам по-разному.
 
-### `payload/.harness/scripts/text/change_cost.py`
+### `payload/.harness/scripts/change_cost.py`
 
 - **Записи затрат PR** сессии добавляют по ходу работы и никто их не переписывает: маркер описания
   `change/description`, результат круга `comment/round-result` и итог `comment/cost` после финальных
@@ -1957,7 +1958,7 @@ prose
   запроса из `rounds` сессии, которое покрывает очередь CI и подготовку круга. Пересекающиеся окна
   сливаются, чтобы параллельные проходы не вычитались дважды.
 
-### `payload/.harness/scripts/text/session_cost.py`
+### `payload/.harness/scripts/session_cost.py`
 
 - Токены и время сессии приводит только этот модуль. Длительность - замер запускающего скрипта, а время
   провайдера - запасное значение: у Codex своего времени нет, и одно поле значило бы разное у разных
@@ -1969,7 +1970,7 @@ prose
   круг ревью и simplify. Длительность берется по основному журналу: субагенты идут внутри сессии.
 - Накопительный `token_count` Codex до `since` дает разность с последним итогом до этого момента.
 
-### `payload/.harness/scripts/text/text_forms.py`
+### `payload/.harness/scripts/text_forms.py`
 
 - **Разделы:** их знает только форма. Рендер сверяет заполнение по разметке слотов, а не по списку
   разделов в коде или аргументах, поэтому смена формы не меняет ни рендер, ни его вызов.
@@ -1987,7 +1988,7 @@ prose
   комплекта любое значение с `/`, а не только с префиксом `forms/`: опечатка (`form/review`) отказывает
   гейтом, а не уходит в чтение пути расширения.
 
-### `payload/.harness/scripts/text/text_scan.py`
+### `payload/.harness/scripts/text_scan.py`
 
 - `main` принимает поверхности проекта сверх `SURFACES`, поэтому проектная точка входа
   `check-text-registry.py` не повторяет обход и разбор аргументов.
@@ -2003,7 +2004,7 @@ prose
   считает: иначе ключ, который зовет только скрипт `e2e/`, выглядел бы неиспользуемым. Граф импортов для этого не годится: точки входа по соглашению фреймворка,
   алиасы пакетов и сгенерированные маршруты он не видит, и модуль приложения уходил бы из-под правила.
 
-### `payload/.harness/scripts/text/text_templates.py`
+### `payload/.harness/scripts/text_templates.py`
 
 - **Новый шаблон:** форму текста, у которого есть шаблон ([шаблоны](docs/reference/templates.md)), правь в
   шаблоне, а не в коде публикатора. Для нового текста, который конвейер публикует целиком, заведи шаблон:
