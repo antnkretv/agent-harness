@@ -28,6 +28,8 @@ from .catalog import (
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
 from .links import target_of
 from .resources import (
+    KIT_LINK,
+    document_seed,
     project_ignored,
     PROJECT_BLOCK,
     CONDITION,
@@ -221,10 +223,10 @@ def absent_paths(kit: dict, paths: frozenset[str], catalog: dict) -> set[str]:
     return set(absent_entries(kit, paths, catalog)) | set(kit.get("absent", []))
 
 
-def ignored_seeds(kit: dict, project: dict, paths: frozenset[str], catalog: dict, root: Path) -> set[str]:
-    seeds = {docs_target(installed_path(path, meta, paths, catalog), project) for path, meta in kit["files"].items()
-             if meta.get("role") == "seed" and wanted(meta, paths)}
-    return {path for path, *_ in project_ignored(root, sorted(seeds))} if seeds else set()
+def ignored_seeds(kit: dict, project: dict, paths: frozenset[str], catalog: dict, root: Path) -> dict[str, str]:
+    seeds = {docs_target(installed_path(path, meta, paths, catalog), project): path for path, meta in kit["files"].items()
+             if wanted(meta, paths) and document_seed(docs_target(path, project), meta)}
+    return {path: seeds[path] for path, *_ in project_ignored(root, sorted(seeds))} if seeds else {}
 
 
 def removed_seeds(lock: dict, root: Path) -> set[str]:
@@ -292,8 +294,8 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
     hidden = ignored_seeds(kit, project, paths, catalog, root)
-    unplaced = sorted({*unplaced, *hidden})
-    absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root) | hidden
+    unplaced = sorted({*unplaced, *hidden.values()})
+    absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root) | set(hidden)
     servers = agent_servers(kit, project, paths)
     items = []
     for path, meta in sorted(kit["files"].items()):
@@ -371,7 +373,8 @@ def dotnet_wiring(root: Path, folder: str) -> Item:
 
 NODE_ADAPTER = "layerBoundaries"
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.{1,2}/[^"']+)["']""")
-IMPORT_SUFFIXES = ("", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", "/index.js", "/index.mjs", "/index.ts")
+IMPORT_SUFFIXES = ("", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", "/index.js", "/index.mjs", "/index.cjs", "/index.ts",
+                   "/index.mts")
 
 
 def wiring_text(root: Path, config: Path) -> tuple[str, list[str]]:
@@ -386,7 +389,7 @@ def wiring_text(root: Path, config: Path) -> tuple[str, list[str]]:
         for specifier in LOCAL_IMPORT.findall(text):
             base = os.path.normpath(current.parent / specifier)
             found = next((Path(base + suffix).resolve() for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
-            if found is None:
+            if found is None and not Path(base).is_relative_to(root / KIT_LINK):
                 lost.append(f"{current.relative_to(root.resolve()).as_posix()} => {specifier}")
             elif found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
                 pending.append(found)

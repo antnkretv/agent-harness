@@ -19,6 +19,7 @@ from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, plan
 from .resources import (
+    document_seed,
     HERE,
     INSTALLER,
     LOCK,
@@ -59,7 +60,8 @@ class Finding:
 
 def integrity(root: Path, lock: dict) -> list[Finding]:
     files = lock["files"]
-    managed = [path for path, entry in files.items() if entry.get("role") != "seed"]
+    managed = [path for path, entry in files.items()
+               if entry.get("role") != "seed" or (root / path).is_file() and not document_seed(path, entry)]
     try:
         lines = ignored_lines(root, managed)
         lines += [msg("verify_hidden", path, pattern, source, number) for path, pattern, source, number in hidden(root, files)]

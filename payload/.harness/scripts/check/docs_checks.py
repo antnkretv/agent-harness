@@ -184,17 +184,19 @@ SPEC_NUMBERS = {"timestamp": r"\d{8}-\d{6}", "sequential": r"\d{3,}"}
 @functools.cache
 def retired_spec() -> re.Pattern:
     try:
-        with open(os.path.join(ROOT, ".specify", "init-options.json"), encoding="utf-8") as handle:
+        with open(os.path.join(ROOT, ".specify", "init-options.json"), encoding="utf-8-sig") as handle:
             numbering = json.load(handle).get("feature_numbering", "sequential")
     except (OSError, ValueError):
         numbering = "sequential"
     number = SPEC_NUMBERS.get(numbering) or "|".join(SPEC_NUMBERS.values())
-    return re.compile(rf"specs/((?:{number})-[a-z0-9-]+)")
+    return re.compile(rf"(?:(?<![\w./-])|(?<=\.\./))specs/((?:{number})-[a-z0-9-]+)")
 SCANNED_SUFFIXES = (".md", ".py", ".sh", ".json", ".yml", ".yaml", ".cs", ".ts", ".tsx", ".js", ".mjs", ".txt")
 
 
 def check_retired_specs(files: list[str]) -> list[str]:
     problems = []
+    if not os.path.isdir(os.path.join(ROOT, "specs")):
+        return problems
     for path in files:
         if skill_path(path) or not path.endswith(SCANNED_SUFFIXES):
             continue

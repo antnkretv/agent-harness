@@ -111,6 +111,10 @@ def project_ignored(root: Path, paths) -> list[tuple[str, str, str, str]]:
             if not record[1].startswith("!") and Path(record[2]).name == ".gitignore" and not Path(record[2]).is_absolute()]
 
 
+def document_seed(path: str, entry: dict) -> bool:
+    return entry.get("role") == "seed" and path.endswith(".md") and "/" in path
+
+
 def ignored_lines(root: Path, paths) -> list[str]:
     return [msg("verify_ignored", path, pattern, source, number) for path, pattern, source, number in project_ignored(root, paths)]
 
