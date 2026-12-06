@@ -73,17 +73,20 @@ def assumptions(context, live) -> dict:
     return {"Assumptions": "\n".join("- " + item for item in context.state.get("assumptions", [])) or msg("value_no")}
 
 
+def ancestor(context, commit: str, of: str) -> bool:
+    return git_run("merge-base", "--is-ancestor", commit, of, cwd=context.path, check=False).returncode == 0
+
+
 def merged_base(context, stage: dict, step: dict):
     from facts_review import pending
 
-    base = context.data["base"]
-    behind = git_run("merge-base", "--is-ancestor", base, "HEAD", cwd=context.path, check=False).returncode == 1
-    if not behind or context.committed and context.pull and context.pull.state == "open" and pending(context):
+    base, started = context.data["base"], context.data.get("baseSha", "")
+    old = git("merge-base", "--fork-point", base, "HEAD", check=False, cwd=context.path) or (
+        started if started and ancestor(context, started, "HEAD") else "")
+    rewritten = bool(old) and not ancestor(context, old, base)
+    if not rewritten and ancestor(context, base, "HEAD") or context.committed and context.pull and context.pull.state == "open" and pending(context):
         return None
-    old = git("merge-base", "--fork-point", base, "HEAD", check=False, cwd=context.path)
-    if old and git_run("merge-base", "--is-ancestor", old, base, cwd=context.path, check=False).returncode == 1:
-        return act("rebase", {"BaseRef": base, "OldBase": old[:12]})
-    return act("merge", {"BaseRef": base})
+    return act("rebase", {"BaseRef": base, "OldBase": old[:12]}) if rewritten else act("merge", {"BaseRef": base})
 
 
 def observe_base(pipeline) -> dict:
@@ -120,8 +123,7 @@ def pushed(context, stage: dict, step: dict):
                  cwd=context.path)
     if remote == context.head:
         return None
-    rewritten = remote and git_run("merge-base", "--is-ancestor", remote, "HEAD", cwd=context.path, check=False).returncode == 1
-    return act("rewritten" if rewritten else "push", {"TaskBranch": context.data["branch"]})
+    return act("rewritten" if remote and not ancestor(context, remote, "HEAD") else "push", {"TaskBranch": context.data["branch"]})
 
 
 def draft_values(context) -> dict:

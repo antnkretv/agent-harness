@@ -215,12 +215,14 @@ def pinned_kit(tree: str) -> str:
 
 
 def kit_stale(tree: str) -> bool:
+    record = git("rev-parse", "--git-path", INSTALLED, cwd=tree, check=False)
     try:
-        placed = Path(os.path.realpath(os.path.join(tree, KIT_LINK))).parent.joinpath("kit.tree").read_text(encoding="utf-8")
-    except OSError:
+        with open(os.path.join(tree, record), encoding="utf-8") as handle:
+            placed = json.load(handle).get("kit", "")
+    except (OSError, ValueError, AttributeError):
         placed = ""
     pinned = pinned_kit(tree)
-    return bool(pinned) and placed.strip() != pinned
+    return bool(pinned) and placed != pinned
 
 
 def install_kit(tree: str) -> subprocess.CompletedProcess | None:

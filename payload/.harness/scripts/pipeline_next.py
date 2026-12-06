@@ -23,7 +23,7 @@ import facts_change
 import facts_release
 import facts_review
 import pipeline_facts
-from pipeline_state import digest, locked, write_json
+from pipeline_state import Blocked, digest, locked, write_json
 from process_config import fallback
 import change_cost
 import session_cost
@@ -622,9 +622,12 @@ class TaskSession(Session):
         if self.path and kit_stale(str(self.path)):
             self.workspace.placed(self.path)
 
-    def prepare(self) -> None:
-        self.placed_kit()
-        super().prepare()
+    def next(self) -> Step:
+        try:
+            self.placed_kit()
+        except Blocked as error:
+            return self.final("blocked", str(error))
+        return super().next()
 
     def cost(self, flag: str, key: object, write) -> None:
         if change_cost.pending(self.state):

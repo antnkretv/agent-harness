@@ -325,8 +325,9 @@ def check_queued_check() -> None:
 
 
 def check_rewritten_base() -> None:
-    """Подлив базы: движение вперед - merge, переписанная база - rebase --onto от прежней базы, а push ветки после
-    переноса - с --force-with-lease. Рабочая копия с комплектом другой версии, чем в ее lock.json, ставит его заново."""
+    """Подлив базы: движение вперед - merge, переписанная база - rebase --onto от прежней базы (по reflog или baseSha
+    копии), а push ветки после переноса - с --force-with-lease, который агенты CI не запрещают. Рабочая копия с
+    комплектом другой версии, чем в ее lock.json, ставит его заново."""
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
     import script_paths  # noqa: F401
     import ci_common
@@ -372,21 +373,39 @@ def check_rewritten_base() -> None:
         git("update-ref", "-m", "fetch", "refs/remotes/origin/base", commit("rewritten"))
         git("switch", "-q", "task")
         offered(facts_change.merged_base, "rebase", OldBase=old[:12])
+        (repo / git("rev-parse", "--git-path", "logs/refs/remotes/origin/base")).unlink()
+        context.data["baseSha"] = old
+        offered(facts_change.merged_base, "rebase", OldBase=old[:12])
         git("rebase", "-q", "--onto", "origin/base", old)
         offered(facts_change.merged_base, None)
         offered(facts_change.pushed, "rewritten")
         git("update-ref", "-m", "push", "refs/remotes/origin/task", "HEAD~1")
         offered(facts_change.pushed, "push")
+        rewritten = git("rev-parse", "origin/base")
+        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", root)
+        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", rewritten)
+        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", root)
+        offered(facts_change.merged_base, "rebase", OldBase=rewritten[:12])
 
-        kit = repo / "cache" / "kit"
-        kit.mkdir(parents=True)
-        (kit.parent / "kit.tree").write_text("tree-a", encoding="utf-8")
+        record = repo / git("rev-parse", "--git-path", "harness/installed.json")
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps({"kit": "tree-a", "files": {}}), encoding="utf-8")
         (repo / ".harness" / "project").mkdir(parents=True)
-        (repo / ".harness" / "kit").symlink_to(kit, target_is_directory=True)
         for pinned, stale in (("tree-a", False), ("tree-b", True)):
             (repo / ci_common.LOCK).write_text(json.dumps({"kit": {"tree": pinned}}), encoding="utf-8")
             if ci_common.kit_stale(str(repo)) != stale:
                 fail(f"lock.json kit {pinned} against placed tree-a must {'' if stale else 'not '}be stale")
+
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
+    import agent_hook
+
+    runners = read_json(ROOT / ".harness" / "kit" / "methodology.json")["runners"]
+    for name in ("issue-agent", "alert-triage"):
+        deny = runners[name]["tools"]["deny"]
+        for command, refused in (("git push --force-with-lease --force-if-includes origin HEAD:task", False),
+                                 ("git push --force", True), ("git push --force origin task", True), ("git push -f", True)):
+            if bool(agent_hook.refused(deny, "bash", {"command": command})) != refused:
+                fail(f"{name} must {'' if refused else 'not '}refuse {command!r}")
 
 
 def check_pipeline_deny() -> None:
