@@ -147,7 +147,7 @@
       "title": "Агенты разработки",
       "question": "Какие агенты?",
       "select": {"min": 1},
-      "default": ["claude-code"],
+      "default": ["cursor"],
       "required": true,
       "settings": {
         "findings": {
@@ -163,7 +163,7 @@
           "values": ["claude-code", "codex", "cursor"],
           "kind": "decision",
           "title": "Агент разработки, задач и алертов",
-          "default": "claude-code",
+          "default": "cursor",
           "question": "Агент разработки?"
         },
         "reviewer": {
@@ -171,7 +171,7 @@
           "values": ["claude-code", "codex", "cursor"],
           "kind": "decision",
           "title": "Агент ревью, локального и в CI",
-          "default": "claude-code",
+          "default": "cursor",
           "question": "Агент ревью?"
         },
         "pushback": {
