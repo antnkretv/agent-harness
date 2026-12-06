@@ -11,9 +11,10 @@ MATRIX_REFUSALS = ((("modules.tracker=off", "modules.issue-agent=on"), "modules.
                    (("modules.forge=off",), "modules.forge"),
                    (("modules.agents=claude-code", "modules.agents.settings.developer=codex"), "modules.agents.settings.developer"),
                    (("extras=notifications", "modules.notifications=forge"), "modules.notifications"))
-MATRIX_MODULES = ("modules.sdd=speckit", "modules.release=tag-flow", "modules.alert-triage=on",
-                  "modules.alert-triage.settings.grafana=https://telemetry.example.com",
-                  "modules.alert-triage.settings.pathsFile=deploy/edge.py")
+# Значения настроек каталога в переборе матрицы по имени настройки: обязательных и тех, без которых change спрашивает.
+MATRIX_VALUES = {"repo": "example/smoke", "project": "acme/smoke", "url": "https://example.com",
+                 "projects": "PROJ", "grafana": "https://telemetry.example.com", "pathsFile": "deploy/edge.py",
+                 "list": '[{"name": "production", "url": "https://mcp.example.com/mcp"}]'}
 STACK_ANSWERS = {
     "dotnet": ("apps.dotnet.solution=src/Sample.slnx", "apps.dotnet.path=src", "apps.dotnet.stack=dotnet",
                "apps.dotnet.check=dotnet build Sample.slnx -c Release && dotnet test Sample.slnx -c Release --no-build",

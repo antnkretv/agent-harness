@@ -38,7 +38,7 @@ from .fixtures import (
     GITLAB_PIPELINES,
     IDENTITY,
     LSP_CONFIG,
-    MATRIX_MODULES,
+    MATRIX_VALUES,
     NODE_APP_ANSWERS,
     MATRIX_REFUSALS,
     NODE_FILES,
@@ -85,6 +85,37 @@ STAND_QUESTIONS = {"name": "q_stand_name", "url": "q_stand_url", "more": "q_stan
 def pairs(answers) -> dict[str, str]:
     """Ответы сценария вида ключ=значение - таблицей, как их передают флаги --answer."""
     return dict(pair.split("=", 1) for pair in answers)
+
+
+def matrix_cases(base: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
+    """Варианты матрицы по каталогу поверх базы: каждое расширение модуля, включение модуля без расширений и
+    выключение модуля базы. Ответ варианта несет обязательные настройки и модули из requires, которых нет в базе."""
+    modules = catalog()["modules"]
+
+    def chosen(name: str, value: str) -> bool:
+        return base.get(f"modules.{name}", "off") not in ("off", "") and (not value or value in base[f"modules.{name}"].split(","))
+
+    def answered(name: str, value: str) -> dict[str, str]:
+        module, found = modules[name], {f"modules.{name}": value}
+        if value == "off":
+            return found
+        for prefix, settings in ((f"modules.{name}.settings", module.get("settings", {})),
+                                 (f"modules.{name}.extensions.{value}.settings",
+                                  module.get("extensions", {}).get(value, {}).get("settings", {}))):
+            found |= {f"{prefix}.{key}": MATRIX_VALUES[key] for key, setting in settings.items()
+                      if setting.get("required") or key in MATRIX_VALUES}
+        for requirement in module.get("requires", []):
+            if not any(chosen(*option.partition("/")[::2]) for option in requirement.split("|")):
+                needed, _, extension = requirement.split("|")[0].partition("/")
+                found = answered(needed, extension or next(iter(modules[needed].get("extensions", {})), "on")) | found
+        return found
+
+    cases = []
+    for name, module in modules.items():
+        values = [*module.get("extensions", {})] or ["on"]
+        values += ["off"] if chosen(name, "") and "off" in module else []
+        cases += [(f"{name}={value}", answered(name, value)) for value in values if not chosen(name, value)]
+    return cases
 
 
 def question_text(key: str) -> str:
@@ -250,6 +281,15 @@ class Smoke:
             print("  FAIL  " + title, flush=True)
             self.problems.append(msg("kit_smoke_failed", title, "-"))
 
+    def settled(self, shape: str) -> None:
+        """Повторный apply установленного дерева не меняет ни файлов, ни их прав и индекса."""
+        def state() -> tuple[dict[str, str], str]:
+            return self.snapshot(), run(["git", "status", "--porcelain"], self.repo).stdout
+
+        tree = state()
+        self.expect(msg("smoke_apply_again"), self.apply(self.installed))
+        self.check(msg("smoke_idempotent", shape), state() == tree)
+
     def commit(self, message: str) -> None:
         listed = run(["git", "ls-files", "-z", "--others", "--modified", "--deleted", "--exclude-standard"], self.repo)
         paths = sorted({path for path in listed.stdout.split("\0") if path})
@@ -386,8 +426,7 @@ class Smoke:
         self.problems += found[:20]
 
     def gates(self) -> None:
-        self.expect(msg("smoke_apply_again"), self.apply())
-        self.check(msg("smoke_idempotent"), self.clean())
+        self.settled("gates")
         self.check_all()
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
         self.write(".agents/skills/demo/SKILL.md", "token = ghp_" + "Zx8Kq2Lm4Np6Rs8Tv0Wy2Ab4Cd6Ef8Gh0Ij2\n")
@@ -453,6 +492,7 @@ class Smoke:
         self.check(msg("smoke_prose_project_section"), passed)
         if not passed:
             print(out, flush=True)
+        self.settled(".vale.ini")
         self.write(".vale.ini", config.replace("# project:end", "[**/*.messages.txt]\nHumanizedText.Typography = NO\n# project:end"))
         done = run(lint + [registry], self.repo)
         out = done.stdout + done.stderr
@@ -999,8 +1039,7 @@ class Smoke:
         changed = run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
         self.check(msg("smoke_update_lock_only"), [line[3:] for line in changed] == [LOCK])
         self.commit(f"chore: установка комплекта {version}")
-        self.expect(msg("smoke_apply_again"), self.apply(newer))
-        self.check(msg("smoke_idempotent"), self.clean())
+        self.settled("update")
         rebuilt = variant(newer, self.work / "rebuilt", version, lambda text: text)
         shipped = json.loads((rebuilt / KIT_MANIFEST).read_text(encoding="utf-8"))
         shipped["digest"] = sha256(b"smoke-rebuilt")
@@ -1137,6 +1176,7 @@ class Smoke:
                    and not (self.repo / LSP_CONFIG).exists())
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
+        self.settled("gitlab+jira")
         self.gitlab_workflow()
         link = [sys.executable, ".harness/kit/scripts/check/check-pr-issue-link.py"]
         branch = {"PR_BRANCH": "feat/PROJ-12-login", "PR_NUMBER": ""}
@@ -1244,6 +1284,7 @@ class Smoke:
             and not (self.repo / ".cursor/rules/harness-text.mdc").exists()))
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stack_verify", stack), self.harness("verify"))
+        self.settled(stack)
 
     def node_app(self) -> None:
         """Приложение node в подкаталоге со своим lock-файлом и .node-version, без корневого package.json: npm ci
@@ -1257,6 +1298,7 @@ class Smoke:
                    and not (self.repo / "node_modules").exists())
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_node_app_verify"), self.harness("verify"))
+        self.settled("node-app")
         self.plant("leak.ts", "src/Frontend/src/domain/leak.ts")
         self.expect(msg("smoke_node_boundary"), ["npm", "run", "check"], -1, self.repo / "src/Frontend", "no-restricted-imports")
         self.restore()
@@ -1294,6 +1336,10 @@ class Smoke:
                     f"sys.stdout.write(ci_common.base_read('develop', {EDITED!r}).decode())"], self.repo)
         self.check(msg("smoke_base_reader"), read.returncode == 0 and bool(read.stdout)
                    and "smoke-kit-line" not in read.stdout)
+        based = run([sys.executable, "-c", "import json, sys; sys.path.insert(0, '.harness/kit/scripts'); import ci_common, task_workspace; "
+                     "task_workspace.Workspace('.').paths('newer')[0].write_text(json.dumps({'base': 'release/next'})); "
+                     "sys.stdout.write(ci_common.TASK_BASE)"], self.repo, {"HARNESS_BASE": ""})
+        self.check(msg("smoke_task_base"), based.stdout == "origin/release/next")
         self.expect(msg("smoke_lock_branch"), ["git", "switch", "-q", "develop"])
         self.released(newer)
 
@@ -1669,10 +1715,11 @@ class Smoke:
         listed = run(["git", "ls-files", "-coz", "--exclude-standard"], self.repo).stdout.split("\0")
         return {path: sha256((self.repo / path).read_bytes()) for path in listed if path and (self.repo / path).is_file()}
 
-    def matrix(self) -> None:
-        """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста; change включения
-        и выключения модулей дает то же дерево, что установка с нуля с теми же модулями. Свой AGENTS.md проекта
-        установка дополняет вводной, и гейт harness-files на нем зеленый: заготовку ведет проект."""
+    def matrix(self, full: bool) -> None:
+        """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста. Вариант каталога
+        ставится с нуля, проходит verify и повторный apply без изменений, а change его выключения и включения дает то
+        же дерево, что установка с нуля. Без full все модули вне базы идут одним вариантом с первым расширением. Свой
+        AGENTS.md проекта установка дополняет вводной, и гейт harness-files на нем зеленый: заготовку ведет проект."""
         self.bootstrap()
         self.write("AGENTS.md", "# Правила команды\n\nКод ревьюит второй разработчик.\n")
         self.commit("docs: правила команды")
@@ -1683,21 +1730,30 @@ class Smoke:
             self.seed({**base, **pairs(answers)})
             self.answered(msg("smoke_matrix_refused", reason), self.init(), 1, reason)
             self.check(msg("smoke_matrix_unwritten", reason), not (self.repo / PROJECT).exists())
-        modules = pairs(MATRIX_MODULES)
-        trees = {}
-        for name, answers in (("on", {**base, **modules}), ("off", base)):
-            if self.walk(answers) is None:
-                return
-            trees[name] = self.snapshot()
-        for name, answers in (("on", modules), ("off", {key.partition(".settings")[0]: "off" for key in modules})):
-            self.owner_answers = answers
-            self.answered(msg("smoke_matrix_change", name), self.change())
-            tree = self.snapshot()
-            self.check(msg("smoke_matrix_tree", name), tree == trees[name])
-            if tree != trees[name]:
-                print(sorted(set(tree.items()) ^ set(trees[name].items())), flush=True)
+        if self.walk(base) is None:
+            return
         self.check(msg("smoke_seed_kept_on"), "off" not in self.read_json(PROJECT).get("rules", {}).get("harness-files", {}))
         self.expect(msg("smoke_seed_gate"), [sys.executable, ".harness/kit/scripts/check/check-harness-files.py"])
+        trees = {"off": self.snapshot()}
+        cases = matrix_cases(base)
+        if not full:
+            cases = [("all", {key: value for _, on in reversed(cases) if not on.keys() & base.keys() for key, value in on.items()})]
+        for name, on in cases:
+            off = {key: base.get(key, "off") for key in on if key.count(".") == 1}
+            installed = self.walk({**base, **on}) is not None
+            self.check(msg("smoke_matrix_install", name), installed)
+            if not installed:
+                continue
+            trees["on"] = self.snapshot()
+            self.expect(msg("smoke_matrix_verify", name), self.harness("verify"))
+            self.settled(name)
+            for state, answers in (("off", off), ("on", on)):
+                self.owner_answers = answers
+                self.answered(msg("smoke_matrix_change", f"{name} {state}"), self.change())
+                tree = self.snapshot()
+                self.check(msg("smoke_matrix_tree", f"{name} {state}"), tree == trees[state])
+                if tree != trees[state]:
+                    print(sorted(set(tree.items()) ^ set(trees[state].items())), flush=True)
 
     def packed(self, full: bool) -> None:
         """Архив под решения: одни решения - один архив байт в байт, файлов стека другой стороны в нем нет,
@@ -1740,7 +1796,7 @@ class Smoke:
                 self.expect(msg("smoke_pack_verify"), self.harness("verify", "--no-gates"))
 
 
-def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
+def smoke(kit_folder: Path, adapters: list[str], kit: dict, full: bool = False) -> list[str]:
     with tempfile.TemporaryDirectory() as folder:
         ENV["AGENT_HARNESS_CACHE"] = str(Path(folder) / "cache")
         scenario = Smoke(kit_folder, adapters, Path(folder))
@@ -1772,7 +1828,7 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         required = Smoke(kit_folder, [], root / "forge")
         required.forge_required()
         matrix = Smoke(kit_folder, [], root / "matrix")
-        matrix.matrix()
+        matrix.matrix(full)
         steps = Smoke(kit_folder, adapters, root / "sequence")
         steps.sequence()
         packed = Smoke(kit_folder, [], root / "pack")

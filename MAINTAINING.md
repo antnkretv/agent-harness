@@ -192,6 +192,7 @@ payload/.harness/hooks/python.cmd tools/kit.py build --config <манифест 
 payload/.harness/hooks/python.cmd tools/kit.py check                 # состав, следы, комментарии, воспроизводимость, smoke ядра
 payload/.harness/hooks/python.cmd tools/kit.py check --adapters      # то же со smoke сторон, адаптеров node и dotnet и корпусом анализаторов
 payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без smoke
+payload/.harness/hooks/python.cmd tools/kit.py check --matrix        # со всеми вариантами матрицы модулей каталога: check.yml по расписанию
 python3 .harness/ah.py upgrade --new-archive <архив>                 # в проекте: сборка ветки или предвыпуск
 ```
 
@@ -243,13 +244,19 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
 
 1. **Версия:** в `develop` подними `version` в `kit.json` по [правилу версии](#сопровождение). Версию в
    `installer/install.sh` и `installer/install.ps1` руками не меняй: выпуск подставляет ее вместо `__VERSION__`.
-2. **Мержи:** PR `develop` -> `master` вливается merge-коммитом, затем обратный мерж `master` -> `develop`
+2. **Проверка предвыпуска:** PR `develop` -> `master` вливается только после проверки `v<версия>-rc.<N>`
+   (пункт 5) на эталонных проектах beerent и cream-trial и зеленого ночного `check --matrix`. Тело PR выпуска
+   несет чек-лист по каждому проекту:
+   - [ ] установка с нуля;
+   - [ ] обновление скиллом harness-sync;
+   - [ ] прогон `/ah-issue-dev` до Ready.
+3. **Мержи:** PR `develop` -> `master` вливается merge-коммитом, затем обратный мерж `master` -> `develop`
    тоже merge-коммитом. Обратный мерж идет PR из ветки `chore/back-merge-<версия>` от `master`, никогда с
    head `master`: в репозитории включено автоудаление веток после мержа, и PR с head `master` удалил бы `master`.
-3. **Выпуск:** пуш в `master` запускает `.github/workflows/release.yml`: `kit.py check --adapters`,
+4. **Выпуск:** пуш в `master` запускает `.github/workflows/release.yml`: `kit.py check --adapters`,
    `kit.py build` и выпуск `v<версия>` с архивом и `<архив>.sha256`. Тег руками не ставится: его ставит
    выпуск на коммите пуша, чтобы версия и коммит сходились, а пуш тега из сессии агента прокси может не пропустить.
-4. **Предвыпуск:** пуш в `integration/<тема>` публикует `v<версия>-rc.<N>` той же сборкой. Предвыпуск
+5. **Предвыпуск:** пуш в `integration/<тема>` публикует `v<версия>-rc.<N>` той же сборкой. Предвыпуск
    и сборка ветки ставятся в проект только архивом: `ah upgrade --new-archive <архив>`, в клоне с
    lock этой сборки - `ah install --archive <архив>`. Архив PR - артефакт прогона check.
 

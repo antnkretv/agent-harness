@@ -36,7 +36,7 @@ def check(args: argparse.Namespace) -> int:
         listed = {path.relative_to(extracted).as_posix() for path in extracted.rglob("*") if path.is_file()}
         problems += [msg("kit_archive_missing", path) for path in sorted(set(shipped) - listed)]
         if not problems and not args.no_smoke:
-            problems += smoke(extracted, list(STACKS_WITH_ADAPTER) if args.adapters else [], kit)
+            problems += smoke(extracted, list(STACKS_WITH_ADAPTER) if args.adapters else [], kit, args.matrix)
     if problems:
         print("\n".join(problems))
         print(msg("kit_check_failed", len(problems)))
@@ -56,6 +56,7 @@ def main() -> int:
     smoked = checked.add_mutually_exclusive_group()
     smoked.add_argument("--adapters", action="store_true", help=msg("kit_cli_adapters"))
     smoked.add_argument("--no-smoke", action="store_true", help=msg("kit_cli_no_smoke"))
+    checked.add_argument("--matrix", action="store_true", help=msg("kit_cli_matrix"))
     checked.set_defaults(handler=check)
     vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
