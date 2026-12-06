@@ -14,7 +14,7 @@ from .configure import origin_url
 from .prompt import answered
 from .install import apply
 from .lock_install import archive_build, loader
-from .resources import ENTRY, LOADER, LOCK, PROJECT, Refusal, git, kit_root, msg, read_lock, repository, say, sha256
+from .resources import KIT_ENTRY, LOADER, LOCK, PROJECT, Refusal, git, kit_root, msg, read_lock, repository, say, sha256
 
 
 def init(args: argparse.Namespace) -> int:
@@ -83,7 +83,7 @@ def upgraded(root: Path, installed: dict, archive: Path, answers: list[str]) -> 
     home = ah.home_of({**shipped, "tree": tree})
     if not ah.cached(home, tree):
         ah.unpacked(archive, home, tree)
-    run("ah.py init", [sys.executable, "-B", str(home / ENTRY), "init", "--target", str(root), "--archive", str(archive),
+    run("ah.py init", [sys.executable, "-B", str(home / KIT_ENTRY), "init", "--target", str(root), "--archive", str(archive),
                        *[f"--answer={answer}" for answer in answers]], root, show=True, AGENT_HARNESS_COMMAND="upgrade")
     return 0
 

@@ -16,7 +16,7 @@ from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (INSTALLED_ABSENT, INSTALLED_FILES, LOADER, CONFIG, LOCK, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
-from installer.resources import ENTRY, GITHOOKS, KIT_MANIFEST, kit_path, payload_module, source_of, unpack
+from installer.resources import KIT_ENTRY, GITHOOKS, KIT_MANIFEST, kit_path, payload_module, source_of, unpack
 from installer.lock_install import archive_build, git_file, loader
 from installer.verify import run_gate
 
@@ -165,7 +165,7 @@ class Smoke:
         self.owner_answers: dict[str, str] = {}
 
     def installer(self, kit: Path | None = None) -> list[str]:
-        return [sys.executable, str((kit or self.kit) / ENTRY)]
+        return [sys.executable, str((kit or self.kit) / KIT_ENTRY)]
 
     def harness(self, *args: str) -> list[str]:
         """Обслуживание установки идет установщиком архива установленной версии: в проекте его нет."""
@@ -1389,7 +1389,7 @@ class Smoke:
         self.commit("chore: установка комплекта из выпуска")
         empty = {"AGENT_HARNESS_CACHE": str(self.work / "download-cache")}
         self.expect(msg("smoke_release_download"), [sys.executable, str(self.repo / LOADER), "install"], env=empty)
-        self.check(msg("smoke_release_cached"), (self.work / "download-cache" / f"{lock['kit']['name']}-{lock['kit']['version']}" / "kit" / ENTRY).is_file())
+        self.check(msg("smoke_release_cached"), (self.work / "download-cache" / f"{lock['kit']['name']}-{lock['kit']['version']}" / "kit" / KIT_ENTRY).is_file())
         branch = run(["git", "branch", "--show-current"], self.repo).stdout.strip()
         run(["git", "switch", "-q", "-c", "smoke/own-work"], self.repo)
         shell = ".harness/hooks/dispatch.py"
@@ -1645,7 +1645,7 @@ class Smoke:
         kit = self.work / "packed" / archives[0].name.removesuffix(".tar.gz")
         # Pack из checkout комплекта разворачивает правила kit.json сам: манифест его архива - тот же, без digest полной сборки.
         source = self.work / "pack-source"
-        if self.expect(msg("smoke_pack"), [sys.executable, str(KIT / ENTRY), "pack", "--config", str(config), "--out", str(source)],
+        if self.expect(msg("smoke_pack"), [sys.executable, str(KIT / KIT_ENTRY), "pack", "--config", str(config), "--out", str(source)],
                        cwd=self.work):
             built = {key: value for key, value in json.loads((kit / KIT_MANIFEST).read_text(encoding="utf-8")).items() if key != "digest"}
             self.check(msg("smoke_pack_source"), [json.loads(path.read_text(encoding="utf-8")) for path in source.glob("*/" + KIT_MANIFEST)] == [built])

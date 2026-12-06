@@ -41,9 +41,9 @@ INSTALLED_ABSENT = ".harness/kit/state/absent.json"
 INSTALLED_FILES = ".harness/kit/state/files.json"
 
 
-ENTRY = "installer/ah.py"
+KIT_ENTRY = "installer/ah.py"
 KIT_MANIFEST = "installer/kit.json"
-INSTALLER = f'"$KIT/payload/.harness/hooks/python.cmd" "$KIT/{ENTRY}"'
+INSTALLER = f'"$KIT/payload/.harness/hooks/python.cmd" "$KIT/{KIT_ENTRY}"'
 CATALOG = "installer/modules.json"
 MANIFEST_DEFAULTS = ".harness/lib/manifest_defaults.py"
 PROJECT = ".harness/project/manifest.json"
