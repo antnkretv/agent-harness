@@ -36,6 +36,7 @@ class Installer:
         self.dry_run = dry_run
         self.report: list[tuple[str, str]] = []
         self.notes: list[tuple[str, str]] = []
+        self.kept: list[str] = []
         self.warnings: list[str] = []
         self.unchanged = 0
         self.moded: set[str] = set()
@@ -124,6 +125,8 @@ class Installer:
         elif (entry.get("role") == "seed" or path not in self.shipped and entry.get("sha256")) \
                 and sha256(target.read_bytes()) != entry.get("sha256"):
             self.notes.append((path, msg("state_seed_retired_kept" if entry.get("role") == "seed" else "state_retired_kept")))
+            if entry.get("role") == "seed":
+                self.kept.append(path)
             return
         if not self.dry_run:
             if rest is None:

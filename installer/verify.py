@@ -479,8 +479,8 @@ def verify(args: argparse.Namespace) -> int:
     findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
     planned = {item.path for item in every}
-    findings += [Finding("warning", msg("verify_seed_hanging", path)) for path, entry in sorted(lock["files"].items())
-                 if entry.get("role") == "seed" and path not in planned]
+    findings += [Finding("warning", msg("verify_seed_hanging", path)) for path in lock.get("kept", [])
+                 if path not in planned and (root / path).is_file()]
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:

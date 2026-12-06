@@ -424,14 +424,10 @@ def linked(text: str, change: bool) -> str:
     import forge
 
     ref = git("rev-parse", "HEAD") if change else required("git.baseBranch")
-
-    def present(path: str) -> bool:
-        if change:
-            return git_run("cat-file", "-e", f"{ref}:{path}", check=False).returncode == 0
-        return os.path.exists(os.path.join(ROOT, path))
+    tree = ref if change else f"origin/{ref}"
 
     def absolute(found: re.Match) -> str:
-        if not present(found.group(1)):
+        if git_run("cat-file", "-e", f"{tree}:{found.group(1)}", check=False).returncode:
             return found.group(0)
         url = forge.file_url(ref, found.group(1))
         return f"]({url}" if url else found.group(0)

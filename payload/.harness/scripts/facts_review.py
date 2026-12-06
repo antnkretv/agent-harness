@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import cache
 import hashlib
+import re
 import sys
 
 import change_cost
@@ -304,14 +305,26 @@ def verified(context, stage: dict, step: dict):
         return wait("wait", values)
     if state in ("", "skipped", "success"):
         return wait("missing", values, counted=True)
-    failed = failed_jobs(context.head)
-    if failed and context.pull.base_sha and failed <= failed_jobs(context.pull.base_sha):
+    failed = failures(context.head)
+    if failed and context.pull.base_sha and failed <= failures(context.pull.base_sha):
         return end("blocked", msg("gate_check_base_red", check_context(), ", ".join(sorted(failed)), context.pull.base_sha[:12]))
     return act("fix", values)
 
 
-def failed_jobs(sha: str) -> set[str]:
-    return {name for name, check in head_checks(sha).items() if check.kind == "job" and check.state == "failure"}
+GATE_FAILED = re.compile(r"\b(?:FAIL|ERR ) (.+?) \(\d+ s\)")
+
+
+def failures(sha: str) -> set[str]:
+    found = set()
+    for name, check in head_checks(sha).items():
+        if check.kind != "job" or check.state != "failure":
+            continue
+        try:
+            log = forge.job_log(check.url)
+        except (forge.ForgeError, RuntimeError):
+            log = ""
+        found |= {f"{name}: {gate}" for gate in GATE_FAILED.findall(log)} or {name}
+    return found
 
 
 def ready(context, stage: dict, step: dict):
