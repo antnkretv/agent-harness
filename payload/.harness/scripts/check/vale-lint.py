@@ -11,6 +11,7 @@ import argparse  # noqa: E402
 import json  # noqa: E402
 import re  # noqa: E402
 import subprocess  # noqa: E402
+import tempfile  # noqa: E402
 
 from message_format import machine_keys  # noqa: E402
 from ci_common import (  # noqa: E402
@@ -174,14 +175,8 @@ def selectable(paths: list[str]) -> list[str]:
     return picked
 
 
-def run_vale(vale: str, args: list[str], stdin_text: str | None = None) -> str:
-    result = subprocess.run(
-        [vale, *args],
-        cwd=ROOT,
-        capture_output=True,
-        input=None if stdin_text is None else stdin_text.encode("utf-8"),
-        check=False,
-    )
+def run_vale(vale: str, args: list[str]) -> str:
+    result = subprocess.run([vale, *args], cwd=ROOT, capture_output=True, check=False)
     stdout, stderr = result.stdout.decode("utf-8"), result.stderr.decode("utf-8", "replace")
     if result.returncode not in (0, 1):
         print(msg("vale_runtime_failed", stdout or stderr), file=sys.stderr)
@@ -218,9 +213,7 @@ def blocking(alert: dict) -> bool:
 
 
 def lint_registries(vale: str, paths: list[str]) -> list[dict]:
-    if not paths:
-        return []
-    lines, locations = [], {}
+    entries = []
     glossary_exceptions = {
         (entry["path"], entry["key"], entry["value"])
         for entry in rule_setting("prose", "glossaryValueExceptions")
@@ -234,21 +227,21 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
             for key, value, offset in code_text.registry_entries(path, text):
                 line += text.count("\n", previous, offset)
                 previous = offset
-                if key in machine:
-                    continue
-                locations[len(lines) + 1] = (path, key, line, value)
-                lines.extend((re.sub(r"\s+", " ", value), ""))
+                if key not in machine:
+                    entries.append((path, key, line, value))
         except ValueError as error:
             return [{"File": path, "Line": 1, "Span": [1], "Severity": "error",
                      "Message": msg("vale_registry_unread", error)}]
-    if not lines:
+    if not entries:
         return []
-    output = run_vale(vale, ["--ext", VALUES_FORMAT, SCAN_LEVEL, "--output=JSON"],
-                         stdin_text="\n".join(lines))
+    with tempfile.TemporaryDirectory() as folder:
+        for index, (_, _, _, value) in enumerate(entries):
+            with open(os.path.join(folder, f"{index}{VALUES_FORMAT}"), "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(re.sub(r"\s+", " ", value) + "\n")
+        output = run_vale(vale, [SCAN_LEVEL, "--output=JSON", folder])
     alerts = []
     for alert in alerts_from(output):
-        line = alert["Line"]
-        path, key, source_line, value = locations.get(line, locations.get(line - 1, next(iter(locations.values()))))
+        path, key, source_line, value = entries[int(os.path.basename(alert["File"]).removesuffix(VALUES_FORMAT))]
         if alert.get("Check") == "HumanizedText.Glossary" and (path, key, value) in glossary_exceptions:
             continue
         alert.update(File=path, Line=source_line, Span=[1],

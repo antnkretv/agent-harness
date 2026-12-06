@@ -422,6 +422,17 @@ class Smoke:
         if done.returncode != 1:
             print(out, flush=True)
         self.expect(msg("smoke_prose_markdown"), lint + [document])
+        clean = ("scripts/smoke-a/messages.env", "scripts/smoke-b/messages.env")
+        self.write(clean[0], "MSG_smoke_long='Длинная строка, внутри которой есть фраза Строка с тире и еще текст'\n")
+        self.write(clean[1], "".join(f"MSG_smoke_plain_{index}='Обычная строка {index}'\n" for index in range(200)))
+        done = run(lint + [*clean, registry], self.repo)
+        out = done.stdout + done.stderr
+        passed = done.returncode == 1 and "smoke_dash" in out and registry in out and not any(path in out for path in clean)
+        self.check(msg("smoke_prose_last_registry"), passed)
+        if not passed:
+            print(out, flush=True)
+        for path in clean:
+            (self.repo / path).unlink()
         layer = ".harness/kit/scripts/smoke/messages.env"
         self.write(layer, self.read(registry))
         self.expect(msg("smoke_prose_kit_layer"), lint + [layer])
