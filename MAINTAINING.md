@@ -83,8 +83,8 @@ Claude Code, Codex и Cursor отказывает агенту, пока так�
   (`docs_url(kit, tracked)`): иначе каждое обновление меняло бы их в git, а не только `lock.json`. Архив
   под решения берет файлы из полной сборки.
 - **Сопровождающий:** устройство конвейеров, слоя, промптов, окружения и гейтов - только в
-  `docs/maintainers/`: в архив не входит, установкой не ставится. Путь `docs/` в составе поставки и
-  упоминание `docs/maintainers/` в файле поставки - находка `kit.py check` (`internal_docs`).
+  `docs/maintainers/`: в архив не входит, установкой не ставится. Упоминание `docs/maintainers/` в файле
+  поставки - находка `kit.py check` (`internal_docs`).
 
 ## Состав архива
 
@@ -92,7 +92,8 @@ Claude Code, Codex и Cursor отказывает агенту, пока так�
 файлы `SHIPPED` - `runtime_files` из [`installer/resources.py`](installer/resources.py) (загрузчик,
 установщик, его реестр и `requirements.txt`, каталог `modules.json`) - и деревья `TREES` из
 [`tools/kit_support/context.py`](tools/kit_support/context.py): `payload/` по `kit.json`, фрагменты
-модулей `fragments/` и скиллы установки `skills/`. Их же берет архив под решения. Остальное, в том числе
+модулей `fragments/` и скиллы установки `skills/`. Архив под решения берет их же, отбирая payload и
+фрагменты по решениям. Остальное, в том числе
 справка `docs/reference/`, в архив не входит.
 
 | Путь | Что это |

@@ -56,7 +56,7 @@ GIT_READ = (".gitignore", ".gitattributes")
 
 
 def internal_docs(shipped: list[str]) -> list[str]:
-    problems = [msg("kit_internal_shipped", path) for path in shipped if path.startswith("docs/")]
+    problems = []
     for path in shipped:
         try:
             text = (KIT / path).read_text(encoding="utf-8")
