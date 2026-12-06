@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import tomllib
 from pathlib import Path
@@ -1070,35 +1072,46 @@ class Smoke:
 
     def from_release(self, tag: str) -> None:
         """Проект, поставленный выпуском tag, обновляет установщик собранного архива командой upgrade --target, а
-        не загрузчик проекта: установщик прежней версии разметку нового архива не знает. Архив другой сборки
-        установщик передает ее установщику. После обновления verify без ошибок, а повторный apply ничего не меняет."""
+        не загрузчик проекта: установщик прежней версии разметку нового архива не знает. После обновления verify
+        без ошибок, а повторный apply ничего не меняет. Дальше загрузчик проекта передает upgrade установщику
+        архива другой сборки: его метка в выводе и дерево архива в lock."""
         source, out, before = self.work / "source", self.work / "released", self.work / "before"
-        run(["git", "worktree", "add", "-q", "--detach", str(source), tag], KIT)
-        try:
+        source.mkdir(parents=True)
+        exported = subprocess.run(["git", "archive", "--format=tar", tag], cwd=KIT, capture_output=True, check=False)
+        if exported.returncode == 0:
+            with tarfile.open(fileobj=io.BytesIO(exported.stdout)) as tar:
+                tar.extractall(source, filter="data")
+            run(["git", "init", "-q"], source)
+            run(["git", "add", "-A"], source)
+            run(["git", "commit", "-qm", tag], source)
             run([sys.executable, "tools/kit.py", "build", "--out", str(out)], source)
-            old = next(path for path in out.iterdir() if path.is_dir())
-            script = ("import sys; from pathlib import Path; sys.path.insert(0, '.'); from tools.kit_support import smoke; "
-                      "scenario = smoke.Smoke(Path(sys.argv[1]), [], Path(sys.argv[2])); "
-                      "scenario.bootstrap(); sys.exit(0 if scenario.configure('init', *scenario.answers()) else 1)")
-            installed = run([sys.executable, "-c", script, str(old), str(before)], source)
-        finally:
-            run(["git", "worktree", "remove", "--force", str(source)], KIT)
-        self.check(msg("smoke_released_installed", tag), installed.returncode == 0)
-        if installed.returncode:
-            print(installed.stdout + installed.stderr, flush=True)
+        old = next((path for path in out.iterdir() if path.is_dir()), None) if out.is_dir() else None
+        script = ("import sys; from pathlib import Path; sys.path.insert(0, '.'); from tools.kit_support import smoke; "
+                  "scenario = smoke.Smoke(Path(sys.argv[1]), [], Path(sys.argv[2])); "
+                  "scenario.bootstrap(); sys.exit(0 if scenario.configure('init', *scenario.answers()) else 1)")
+        installed = run([sys.executable, "-c", script, str(old), str(before)], source) if old else None
+        self.check(msg("smoke_released_installed", tag), bool(installed) and installed.returncode == 0)
+        if not installed or installed.returncode:
+            print(exported.stderr.decode("utf-8", "replace") + (installed.stdout + installed.stderr if installed else ""), flush=True)
             return
         self.repo = before / "project"
         self.commit(f"chore: harness {tag}")
         newer = variant(self.kit, self.work, following(self.kit), lambda text: text)
-        upgrade = [*self.installer(), "upgrade", "--target", str(self.repo), "--new-archive", str(self.archive_of(newer))]
+        upgrade = [*self.installer(newer), "upgrade", "--target", str(self.repo), "--new-archive", str(self.archive_of(newer))]
         if not self.expect(msg("smoke_released_upgrade", tag), upgrade):
             return
-        self.check(msg("smoke_released_handed", tag), self.read_json(LOCK)["kit"]["version"] == following(self.kit))
         self.installed = newer
         self.expect(msg("smoke_released_verify", tag), self.harness("verify", "--no-gates"))
         self.commit(f"chore: обновление harness с {tag}")
         self.expect(msg("smoke_apply_again"), self.apply(newer))
         self.check(msg("smoke_released_settled", tag), self.clean())
+        marked = variant(newer, self.work / "marked", following(self.kit), lambda text: text)
+        entry = marked / KIT_ENTRY
+        entry.write_text(entry.read_text(encoding="utf-8").replace("\nimport sys\n", "\nimport sys\nif sys.argv[1:2] == ['upgrade']:\n    print('smoke-handed')\n", 1),
+                         encoding="utf-8", newline="\n")
+        handed = run([sys.executable, str(self.repo / LOADER), "upgrade", "--new-archive", str(self.archive_of(marked))], self.repo)
+        self.check(msg("smoke_released_handed", tag), handed.returncode == 0 and "smoke-handed" in handed.stdout
+                   and self.read_json(LOCK)["kit"]["tree"] == archive_build(self.archive_of(marked))[2])
 
     def reconfigure(self) -> None:
         """Правка манифеста без apply - отказ verify и гейта конвейера; apply рендерит новое значение."""
