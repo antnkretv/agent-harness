@@ -8,7 +8,7 @@
 | --- | --- |
 | Документация проекта | [`docs/README.md`](../docs/README.md) |
 | Справка harness | [`README.md`]({{harness.docs}}/README.md) |
-| Конвейер | [`.harness/kit/README.md`](README.md) |
+| Конвейер | [`ah-issue-dev/pipeline.md`](../.agents/skills/ah-issue-dev/pipeline.md) |
 | Git, ветки, коммиты и PR | [`.harness/kit/CONTRIBUTING.md`](CONTRIBUTING.md) и корневой `CONTRIBUTING.md`, если есть |
 | Ревью | [общая планка проходов `.harness/kit/prompts/review/common.md`](prompts/review/common.md#вес) и корневой `REVIEW.md`, если есть |
 | Skills | `.agents/skills/ah-*` и скиллы проекта в `.agents/skills/`; `SKILL.md` задачи читай целиком |
