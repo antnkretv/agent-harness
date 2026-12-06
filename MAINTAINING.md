@@ -185,7 +185,7 @@ payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без sm
 python3 .harness/ah.py upgrade --new-archive <архив>                 # в проекте: сборка ветки или предвыпуск
 ```
 
-- **PowerShell и Windows:** команды вызывай через `payload/.harness/hooks/python.ps1`. Smoke ведет вопросы
+- **PowerShell и Windows:** команды вызывай через `tools/python.ps1`. Smoke ведет вопросы
   установщика через псевдотерминал `pty`, которого на Windows нет: там проверка - `check --no-smoke`, smoke - в CI.
 - **Инструменты smoke:** Vale, ShellCheck, gitleaks и SDK .NET ставит `eval "$(bash tools/smoke-tools.sh)"`;
   в CI - шаг `Smoke tools`, в удаленной сессии Claude Code - `.claude/hooks/session-start.sh`. Хосты
