@@ -207,7 +207,7 @@ GitHub-адаптер считает заданием CI только check-run 
 `{"type": "result", ...}`. Код возврата 0 только у успешной записи. CLI ставит
 [`ensure-agent-cli.sh`](../../payload/.harness/utils/provisioning/scripts/ensure-agent-cli.sh) версией из
 `agents.cli` модуля `agents` манифеста проекта: `claudeVersion`, `codexVersion`, `cursorVersion`. На раннере без
-npm скрипт сначала ставит Node: версию `.node-version` корня, без файла - `agents.cli.nodeVersion`.
+npm скрипт сначала ставит Node: версию `node_stack.py version`: ближайший к приложению или корневой `.node-version`, без файла - `agents.cli.nodeVersion`.
 
 Секреты исполнителей и токены записи агента - [справочник параметров](../reference/harness-parameters.md#конвейер-ah-issue-dev-и-площадка).
 Вход `codex` - ChatGPT в `CODEX_HOME/auth.json` раннера (по умолчанию `~/.codex`; вход -

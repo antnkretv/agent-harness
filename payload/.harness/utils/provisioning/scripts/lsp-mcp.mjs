@@ -126,14 +126,23 @@ function installUnlocked(force) {
   return { ready: true, dotnet };
 }
 
+function nodeApps() {
+  const manifest = path.join(process.cwd(), ".harness/project/manifest.json");
+  const apps = fs.existsSync(manifest) ? JSON.parse(fs.readFileSync(manifest, "utf8")).apps ?? [] : [];
+  return apps.filter((app) => app.stack === "node" && typeof app.path === "string").map((app) => app.path);
+}
+
 async function typescript() {
   let packagePath;
-  try {
-    packagePath = createRequire(path.join(process.cwd(), "__harness_lsp__.cjs")).resolve("typescript/package.json");
-  } catch (error) {
-    if (error.code !== "MODULE_NOT_FOUND") throw error;
-    packagePath = path.join(modules, "typescript/package.json");
+  for (const place of [".", ...nodeApps()]) {
+    try {
+      packagePath = createRequire(path.join(process.cwd(), place, "__harness_lsp__.cjs")).resolve("typescript/package.json");
+      break;
+    } catch (error) {
+      if (error.code !== "MODULE_NOT_FOUND") throw error;
+    }
   }
+  packagePath ??= path.join(modules, "typescript/package.json");
   const packageDirectory = path.dirname(packagePath);
   const version = JSON.parse(fs.readFileSync(packagePath, "utf8")).version;
   const [entry, ...args] = Number.parseInt(version, 10) >= 7

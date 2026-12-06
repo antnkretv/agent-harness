@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Выравнивает npm с тем, что требует devEngines.packageManager корневого package.json.
+# Выравнивает npm с тем, что требует package.json каталога установки приложений стека node (node_stack.py roots):
+# devEngines.packageManager.version или версия npm в packageManager, первый каталог, где требование есть.
 #
 #   ensure-npm.sh [--check]
 #
@@ -48,8 +49,12 @@ if [ -z "$installed" ]; then
   die @npm_no_node
 fi
 
-RANGE="$(node -p 'const p = require(process.argv[1]); (p.devEngines && p.devEngines.packageManager && p.devEngines.packageManager.version) || ""' \
-  "$(harness_project_root)/package.json")" || RANGE=""
+RANGE=""
+while IFS= read -r place; do
+  [ -n "$place" ] && [ -z "$RANGE" ] && [ -f "$(harness_project_root)/$place/package.json" ] || continue
+  RANGE="$(node -p 'const p = require(process.argv[1]); p.devEngines?.packageManager?.version || (/^npm@([^+]+)/.exec(p.packageManager || "") || [])[1] || ""' \
+    "$(harness_project_root)/$place/package.json")" || RANGE=""
+done <<<"$(node_stack roots)"
 if [ -z "$RANGE" ]; then
   [ "$CHECK" = "1" ] || say @npm_no_engines "$installed"
   exit 0

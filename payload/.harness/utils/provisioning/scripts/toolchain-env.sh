@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Кладет на PATH тулчейн проекта: Node из .node-version, npm, SDK .NET решений манифеста.
+# Кладет на PATH тулчейн проекта: Node версии node_stack.py version, npm, SDK .NET решений манифеста.
 #   . toolchain-env.sh       подключить в текущую оболочку
 #   toolchain-env.sh --export  напечатать команды export
 #   toolchain-env.sh --ci      передать переменные следующим шагам задания CI
@@ -50,8 +50,7 @@ harness_ensure_agent_cli() {
 _toolchain_compute() {
   local version dir solution sdk node_version npm_bin vstest
   [ -d "$HOME/.local/bin" ] && _toolchain_prepend "$HOME/.local/bin"
-  version="$( { tr -d '[:space:]' < "$_toolchain_root/.node-version"; } 2>/dev/null || true)"
-  [ -n "$version" ] || version="$(manifest_get '.modules.agents.settings.cli.nodeVersion' '')"
+  version="$(node_stack version)"
   if [ -n "$version" ]; then
     for dir in "${NVM_DIR:-$HOME/.nvm}/versions/node/v$version/bin" "$HOME/.local/node/bin" "$HOME/.local/node"; do
       if [ -x "$dir/node" ] && node_version="$("$dir/node" --version 2>/dev/null)" && [ "$node_version" = "v$version" ]; then

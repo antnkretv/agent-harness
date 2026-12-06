@@ -17,6 +17,7 @@ from areas import load_map, resolve  # noqa: E402
 from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
 from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
 from manifest_defaults import dotnet_apps  # noqa: E402
+from node_stack import install_roots  # noqa: E402
 
 
 @dataclass
@@ -220,8 +221,9 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
 def execute(gates: list[Gate], apps: list[dict]) -> list[Outcome]:
     registry = rules_by_id()
     outcomes = []
-    if os.path.isfile(os.path.join(ROOT, "package.json")) and not os.path.isdir(os.path.join(ROOT, "node_modules")):
-        outcomes.append(timed("npm ci", ["npm", "ci", "--no-audit", "--no-fund"], ROOT))
+    for place in install_roots():
+        if not os.path.isdir(os.path.join(ROOT, place, "node_modules")):
+            outcomes.append(timed(msg("all_npm_ci", place), ["npm", "ci", "--no-audit", "--no-fund"], os.path.join(ROOT, place)))
     outcomes += [gate_outcome(gate, registry) for gate in gates if not gate.code]
     for app in apps:
         outcomes.append(timed(msg("all_app_title", app["id"], app["check"]), [bash(), "-c", app["check"]],

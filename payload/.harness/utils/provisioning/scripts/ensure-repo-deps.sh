@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Ставит зависимости репозитория: restore решения .NET, npm по корневому package.json и с --steps
+# Ставит зависимости репозитория: restore решения .NET, npm в каталоге установки каждого приложения стека node
+# (node_stack.py roots) и с --steps
 # шаги проекта.
 # Единственное место этой логики для всех потребителей: SessionStart-хук, setup
 # облачных агентов, локальный запуск. Состав берется из манифеста .harness, а не из
@@ -77,15 +78,18 @@ for app in $apps; do
 done
 
 npm_gate="$REPO/.harness/kit/utils/provisioning/scripts/ensure-npm.sh"
-if [ -f package.json ]; then
-  if [ -f "$npm_gate" ] && ! bash "$npm_gate" --check; then
-    warn @repo_deps_npm_mismatch
-    status=1
-  elif [ "$CLEAN" = "1" ] && [ -f "package-lock.json" ]; then
-    npm ci --no-audit --no-fund || { warn @check_failed "npm ci"; status=1; }
-  else
-    npm install --no-audit --no-fund || { warn @check_failed "npm install"; status=1; }
-  fi
+roots="$(node_stack roots)"
+if [ -n "$roots" ] && [ -f "$npm_gate" ] && ! bash "$npm_gate" --check; then
+  warn @repo_deps_npm_mismatch
+  status=1
+elif [ -n "$roots" ]; then
+  while IFS= read -r place; do
+    if [ "$CLEAN" = "1" ] && [ -f "$place/package-lock.json" ]; then
+      (cd "$place" && npm ci --no-audit --no-fund) || { warn @check_failed "npm ci ($place)"; status=1; }
+    else
+      (cd "$place" && npm install --no-audit --no-fund) || { warn @check_failed "npm install ($place)"; status=1; }
+    fi
+  done <<<"$roots"
 fi
 
 run_steps || true

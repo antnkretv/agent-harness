@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Ставит Node.js из .node-version, без него - modules.agents.settings.cli.nodeVersion. Версию конвейер берет через
-# actions/setup-node. Под Node образа агента ensure-npm.sh не ставит npm из devEngines.
+# Ставит Node.js версии node_stack.py version: .node-version ближайший к каталогу приложения стека node, без него -
+# корневой, иначе modules.agents.settings.cli.nodeVersion. Под Node образа агента ensure-npm.sh не ставит npm из devEngines.
 #
 #   ensure-node.sh
 #
@@ -18,12 +18,7 @@ export HARNESS_SAY_PREFIX="node: "
 case "${1:-}" in -h|--help) print_header_help "$0"; exit 0 ;; esac
 [ $# -eq 0 ] || reject_arg "$1"
 
-ROOT="$(harness_project_root)"
-if [ -f "$ROOT/.node-version" ]; then
-  VERSION="$(tr -d '[:space:]' < "$ROOT/.node-version")"
-else
-  VERSION="$(manifest_get '.modules.agents.settings.cli.nodeVersion' '')"
-fi
+VERSION="$(node_stack version)"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die @node_bad_version "$VERSION"
 
 NVM_DIR="${NVM_DIR:-$HOME/.nvm}"

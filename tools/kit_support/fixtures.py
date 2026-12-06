@@ -29,6 +29,12 @@ STACK_ANSWERS = {
              "apps.web.configs=apps/web/eslint.config.js"),
 }
 APP_IDS = {"node": "web", "dotnet": "dotnet"}
+NODE_APP_ANSWERS = ("apps=frontend", "apps.frontend.path=src/Frontend", "apps.frontend.stack=node",
+                    "apps.frontend.check=npm run check",
+                    'apps.frontend.entries={"format": {"command": "npm run lint"}, "lint": {"command": "npm run lint"}, '
+                    '"analyze": {"command": "npm run typecheck"}, "architecture": {"command": "npm run lint"}, '
+                    '"test": {"command": "npm run test"}}',
+                    "apps.frontend.configs=src/Frontend/eslint.config.js")
 
 
 def stack_answers(adapters) -> list[str]:
