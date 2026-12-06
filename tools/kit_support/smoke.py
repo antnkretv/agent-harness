@@ -1671,8 +1671,11 @@ class Smoke:
 
     def matrix(self) -> None:
         """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста; change включения
-        и выключения модулей дает то же дерево, что установка с нуля с теми же модулями."""
+        и выключения модулей дает то же дерево, что установка с нуля с теми же модулями. Свой AGENTS.md проекта
+        установка дополняет вводной, и гейт harness-files на нем зеленый: заготовку ведет проект."""
         self.bootstrap()
+        self.write("AGENTS.md", "# Правила команды\n\nКод ревьюит второй разработчик.\n")
+        self.commit("docs: правила команды")
         base = pairs(("modules.agents=cursor", *FORGE_ANSWERS))
         for answers, reason in MATRIX_REFUSALS:
             self.restore()
@@ -1693,6 +1696,8 @@ class Smoke:
             self.check(msg("smoke_matrix_tree", name), tree == trees[name])
             if tree != trees[name]:
                 print(sorted(set(tree.items()) ^ set(trees[name].items())), flush=True)
+        self.check(msg("smoke_seed_kept_on"), "off" not in self.read_json(PROJECT).get("rules", {}).get("harness-files", {}))
+        self.expect(msg("smoke_seed_gate"), [sys.executable, ".harness/kit/scripts/check/check-harness-files.py"])
 
     def packed(self, full: bool) -> None:
         """Архив под решения: одни решения - один архив байт в байт, файлов стека другой стороны в нем нет,
