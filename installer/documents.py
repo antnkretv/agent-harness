@@ -166,6 +166,11 @@ def seed_parts(path: str, template: str) -> tuple[str, str, str]:
     return found.title, preamble, found.mine
 
 
+def seed_bytes(path: str, data: bytes) -> bytes:
+    template = data.decode("utf-8", "replace")
+    return seeded(path, template).encode("utf-8") if markers(path, PROJECT_BLOCK)[0] in template else data
+
+
 def seeded(path: str, template: str) -> str:
     title, preamble, mine = seed_parts(path, template)
     parts = [part for part in (title, preamble, mine) if part]

@@ -82,7 +82,7 @@ def catalog_problems(modules: dict) -> list[str]:
         if ("item" in spec) != (name in modules.get("extras", [])):
             problems.append(msg("kit_catalog_extras", name))
         for required in spec.get("requires", []) + [r for ext in extensions.values() for r in ext.get("requires", [])]:
-            if required not in paths:
+            if not set(required.split("|")) <= paths:
                 problems.append(msg("kit_catalog_requires", name, required))
         problems += unknown_fields(name, spec, MODULE_FIELDS)
         for extension, meta in extensions.items():

@@ -38,6 +38,8 @@ from .fixtures import (
     GITLAB_PIPELINES,
     IDENTITY,
     LSP_CONFIG,
+    MATRIX_MODULES,
+    MATRIX_REFUSALS,
     NODE_FILES,
     STACK_LSP,
     SMOKE_ANSWERS,
@@ -1641,6 +1643,34 @@ class Smoke:
             return None
         return done, self.read(PROJECT)
 
+    def snapshot(self) -> dict[str, str]:
+        listed = run(["git", "ls-files", "-coz", "--exclude-standard"], self.repo).stdout.split("\0")
+        return {path: sha256((self.repo / path).read_bytes()) for path in listed if path and (self.repo / path).is_file()}
+
+    def matrix(self) -> None:
+        """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста; change включения
+        и выключения модулей дает то же дерево, что установка с нуля с теми же модулями."""
+        self.bootstrap()
+        base = dict(pair.split("=", 1) for pair in ("modules.agents=cursor", *FORGE_ANSWERS))
+        for answers, reason in MATRIX_REFUSALS:
+            self.restore()
+            self.forget()
+            self.seed({**base, **dict(pair.split("=", 1) for pair in answers)})
+            self.answered(msg("smoke_matrix_refused", reason), self.init(), 1, reason)
+            self.check(msg("smoke_matrix_unwritten", reason), not (self.repo / PROJECT).exists())
+        modules = dict(pair.split("=", 1) for pair in MATRIX_MODULES)
+        trees = {}
+        for name, answers in (("on", {**base, **modules}), ("off", base)):
+            if self.walk(answers) is None:
+                return
+            trees[name] = self.snapshot()
+        for name, answers in (("on", modules), ("off", {key.partition(".settings")[0]: "off" for key in modules})):
+            self.owner_answers = answers
+            self.answered(msg("smoke_matrix_change", name), self.change())
+            self.check(msg("smoke_matrix_tree", name), self.snapshot() == trees[name])
+            if self.snapshot() != trees[name]:
+                print(sorted(set(self.snapshot().items()) ^ set(trees[name].items())), flush=True)
+
     def packed(self, full: bool) -> None:
         """Архив под решения: одни решения - один архив байт в байт, файлов стека другой стороны в нем нет,
         а настройка из него спрашивает только факты проекта."""
@@ -1714,6 +1744,8 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         terminal.prompted()
         required = Smoke(kit_folder, [], root / "forge")
         required.forge_required()
+        matrix = Smoke(kit_folder, [], root / "matrix")
+        matrix.matrix()
         steps = Smoke(kit_folder, adapters, root / "sequence")
         steps.sequence()
         packed = Smoke(kit_folder, [], root / "pack")
@@ -1726,7 +1758,7 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, steps, packed, hosted, plain, *sides)
+        runs = (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, matrix, steps, packed, hosted, plain, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
 

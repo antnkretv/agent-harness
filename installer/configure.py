@@ -13,6 +13,7 @@ from .catalog import (
     is_on,
     load_catalog,
     lookup,
+    manifest_place,
     modules_of,
     package_scripts,
     stripped,
@@ -114,7 +115,7 @@ def configured(s: Session) -> dict:
     for key in ("developer", "reviewer"):
         meta, holder = s.catalog["modules"]["agents"]["settings"][key], "modules.agents.settings"
         titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
-        s.ask(Question(f"{holder}.{key}", "single", meta["question"], titles, agents[0], setting_parser(holder, key, meta)))
+        s.ask(Question(f"{holder}.{key}", "single", meta["question"], titles, agents[0], one_of(agents)))
     review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
     mode = "ci" if review == ON else "local"
     if "modules.review" in s.incoming:
@@ -380,13 +381,25 @@ def extras_of(s: Session, review: bool) -> list[str]:
         value = answered(s, f"modules.{name}")
         if isinstance(value, str) and value != OFF:
             paths.add(f"{name}/{value}")
-    names = [name for name in s.catalog["extras"] if not unmet(catalog[name], frozenset(paths))]
+    paths = frozenset(paths)
+    names = [name for name in s.catalog["extras"] if not unmet(catalog[name], paths | frozenset(s.catalog["extras"]))]
+    for name in s.catalog["extras"]:
+        if name not in names and module_on(s, name):
+            raise Refusal(requires_text(name, unmet(catalog[name], paths)))
+    given = {name: bool(module_on(s, name)) for name in names if f"modules.{name}" in s.incoming}
+    if EXTRAS in s.reopened:
+        s.reopened[EXTRAS] = with_given(s.reopened[EXTRAS], given)
     known = [module_on(s, name) for name in names]
     inferred = [name for name, on in zip(names, known) if on] or [NONE] if any(on is not None for on in known) else None
     picked = s.ask(Question(EXTRAS, "multi", msg("q_extras"), [option(name, catalog[name]["item"]) for name in names]
-                            + [option(NONE, msg("option_nothing"))], [NONE], module_parser([*names, NONE], 1, None, True)),
+                            + [option(NONE, msg("option_nothing"))], [NONE], extras_parser(catalog, names, paths)),
                    inferred=inferred)
-    chosen = [name for name in picked if name != NONE]
+    clash = [name for name, on in given.items() if on != (name in picked)]
+    if clash and EXTRAS in s.incoming:
+        raise Refusal(msg("configure_extras_clash", ", ".join(f"modules.{name}" for name in clash), EXTRAS))
+    chosen = [name for name in names if given.get(name, name in picked)]
+    if problem := unmet_extras(catalog, chosen, paths):
+        raise Refusal(problem)
     roles = {catalog[name]["agent"] for name in chosen if "agent" in catalog[name]} | ({catalog["review"]["agent"]} if review else set())
     if CODEX in {answered(s, f"modules.agents.settings.{role}") for role in roles}:
         setting_ask(s, "agents", CODEX, "auth")
@@ -407,6 +420,32 @@ def extras_of(s: Session, review: bool) -> list[str]:
             s.pick(f"modules.{name}", kept if kept is not None else members if multi else members[0] if members else ON)
             asked_settings(s, name, members)
     return chosen
+
+
+def requires_text(name: str, missing: list[str]) -> str:
+    return msg("configure_requires", f"modules.{name}", ", ".join(map(manifest_place, missing)), f"modules.{name}")
+
+
+def unmet_extras(catalog: dict, chosen: list[str], paths: frozenset[str]) -> str | None:
+    found = [(name, missing) for name in chosen if name != NONE and (missing := unmet(catalog[name], paths | frozenset(chosen)))]
+    return requires_text(*found[0]) if found else None
+
+
+def extras_parser(catalog: dict, names: list[str], paths: frozenset[str]):
+    strict = module_parser([*names, NONE], 1, None, True)
+
+    def parse(raw) -> list[str]:
+        picked = strict(raw)
+        if problem := unmet_extras(catalog, picked, paths):
+            raise ValueError(problem)
+        return picked
+    return parse
+
+
+def with_given(raw, given: dict[str, bool]) -> list[str]:
+    kept = [name for name in listed(raw) if name != NONE and given.get(name, True)]
+    added = kept + [name for name, on in given.items() if on and name not in kept]
+    return added or [NONE]
 
 
 def stands_of(s: Session) -> None:
@@ -623,7 +662,7 @@ def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question
     catalog = load_catalog()
     if "answers" not in state:
         state["answers"] = owned(root, catalog)
-    answers, reopened = state["answers"], state.setdefault("reopened", {})
+    answers, reopened, incoming = state["answers"], state.setdefault("reopened", {}), state.setdefault("incoming", set())
     existing = (root / PROJECT).is_file()
     packed = packed_decisions()
     for key, value in packed.items():
@@ -637,7 +676,8 @@ def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question
         known_id(key, catalog)
         answers[key] = {"raw": value, "by": "owner"}
         reopened.pop(key, None)
-    session = Session(catalog, root, answers, set(given), reopened=reopened,
+        incoming.add(key)
+    session = Session(catalog, root, answers, incoming, reopened=reopened,
                       inferring=(existing or bool(packed)) and not reopened, settled=existing and not reopened)
     pending, project, problems = None, None, []
     try:
@@ -645,10 +685,10 @@ def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question
     except Pending as stop:
         pending = stop.question
     if project is not None:
-        target, text = root / PROJECT, json_text(stripped(project))
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.is_file() or target.read_text(encoding="utf-8") != text:
-            target.write_text(text, encoding="utf-8", newline="\n")
         problems = validate(stripped(project), root, catalog)
+        target, text = root / PROJECT, json_text(stripped(project))
+        if not problems and (not target.is_file() or target.read_text(encoding="utf-8") != text):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8", newline="\n")
         reopened.clear()
     return pending, problems

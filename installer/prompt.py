@@ -87,15 +87,15 @@ def answered(root: Path, change: bool = False, scripted: dict | None = None) -> 
         values = ", ".join(str(entry["value"]) for entry in pending.options) or "-"
         return Refusal(msg("prompt_unanswered", command, pending.id, pending.text, values, value_text(pending.default) or "-",
                            pending.id))
-    given, first, state = dict(scripted or {}), True, {}
+    given, first, typed, state = dict(scripted or {}), True, False, {}
     while True:
         try:
             pending, problems = settle(root, given, change and first, state)
         except Refusal as error:
-            if not given:
+            if not typed:
                 raise
             print(error, file=sys.stderr)
-            given = {}
+            given, typed = {}, False
             continue
         first = False
         if pending is None:
@@ -104,7 +104,7 @@ def answered(root: Path, change: bool = False, scripted: dict | None = None) -> 
             raise refused(pending)
         library = library or questionary()
         try:
-            given = {pending.id: asked(library, pending)}
+            given, typed = {pending.id: asked(library, pending)}, True
         except KeyboardInterrupt:
             raise Refusal(msg("prompt_aborted", PROJECT)) from None
         except Exception as error:

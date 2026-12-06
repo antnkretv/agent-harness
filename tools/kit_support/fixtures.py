@@ -7,6 +7,13 @@ SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.review=on",
 FORGE_ANSWERS = ("modules.forge=github", "modules.forge.extensions.github.settings.repo=example/smoke",
                  "modules.tracker=github-issues", "modules.tracker.extensions.github-issues.settings.repo=example/smoke")
 TOOL_ANSWERS = ("modules.sdd=speckit",)
+MATRIX_REFUSALS = ((("modules.tracker=off", "modules.issue-agent=on"), "modules.issue-agent"),
+                   (("modules.forge=off",), "modules.forge"),
+                   (("modules.agents=claude-code", "modules.agents.settings.developer=codex"), "modules.agents.settings.developer"),
+                   (("extras=notifications", "modules.notifications=forge"), "modules.notifications"))
+MATRIX_MODULES = ("modules.sdd=speckit", "modules.release=tag-flow", "modules.alert-triage=on",
+                  "modules.alert-triage.settings.grafana=https://telemetry.example.com",
+                  "modules.alert-triage.settings.pathsFile=deploy/edge.py")
 STACK_ANSWERS = {
     "dotnet": ("apps.dotnet.solution=src/Sample.slnx", "apps.dotnet.path=src", "apps.dotnet.stack=dotnet",
                "apps.dotnet.check=dotnet build Sample.slnx -c Release && dotnet test Sample.slnx -c Release --no-build",

@@ -388,6 +388,7 @@
     },
     "notifications": {
       "title": "Уведомления",
+      "requires": ["release|alert-triage"],
       "secretsUse": "рассылка уведомлений конвейера; нужен с первого уведомления",
       "question": "Канал уведомлений?",
       "item": "Уведомления",

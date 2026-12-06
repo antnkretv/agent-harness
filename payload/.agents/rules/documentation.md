@@ -11,42 +11,51 @@ paths:
 
 > **Тип (Diataxis):** Справочник
 
-Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок - в [стандарте текста](text.md), порядок вычитки - в скилле
-`ah-docs-text`, комментарии - в [`code-comments.md`](code-comments.md), git и PR - в `.harness/kit/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
+Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок - в [стандарте текста](../../.agents/rules/text.md), порядок вычитки - в скилле
+`ah-docs-text`, комментарии - в [`code-comments.md`](../../.agents/rules/code-comments.md), git и PR - в `.harness/kit/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
 
 ## Карта ролей
 
 У документа одна роль. Факт описывает документ, чья роль его покрывает, остальные ссылаются на
-него: [одно каноническое место](text.md#содержание).
+него: [одно каноническое место](../../.agents/rules/text.md#содержание).
 
 | Документ | Роль |
 | --- | --- |
 | корневые `README.md`, `AGENTS.md`, `CLAUDE.md`; `CONTRIBUTING.md` и `REVIEW.md`, если они есть | вход и правила проекта |
 | [`{{docs.paths.index}}`](../../{{docs.paths.index}}) | индекс документации |
-| документ приложения, на который ведет [индекс](../../{{docs.paths.index}}) | стек и команды приложения |
+| документ приложения из [таблицы приложений](#приложения) | стек и команды приложения |
 | документ архитектуры проекта, на который ведет [индекс](../../{{docs.paths.index}}) | архитектура и карта модулей |
 | `{{docs.paths.features}}/README.md` | индекс feature |
 | `{{docs.paths.features}}/<feature>/` | устройство feature |
 | раздел продукта проекта, если он есть | продукт и рынок |
 | `{{docs.paths.adr}}/<area>/` | принятое решение и его причины |
 | [`{{docs.paths.adr}}/README.md`](../../{{docs.paths.adr}}/README.md) | реестр ADR проекта; нумерация и жизненный цикл - [ниже](#архитектурные-решения) |
-| `specs/<track>/` | активное требование и plan |
+{{#if module:sdd/speckit}}| `specs/<track>/` | активное требование и plan |
 | [`specs/README.md`](../../specs/README.md) | статусы SDD |
 | `.specify/memory/constitution.md` | принципы проекта |
 | `.specify/templates/` | шаблоны артефактов Spec Kit |
-| `.harness/kit/README.md` | устройство скриптов и хуков платформы |
+{{/if}}| `.harness/kit/README.md` | устройство скриптов и хуков платформы |
 | `.harness/kit/AGENTS.md`, `.harness/kit/CONTRIBUTING.md` | правила комплекта harness: проект их не правит, обновление комплекта их перезаписывает; справка комплекта - `{{harness.docs}}/README.md` |
 | `.harness/project/manifest.json`, `.harness/kit/methodology.json` | исполняемые величины конвейера |
-| `.harness/kit/templates/` (форма описания PR - `changeTemplate` поставщика кода, форма задачи - `issueTemplate` трекера) | шаблоны публикуемых текстов, формы тела PR и задачи и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
-| `.harness/kit/utils/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
-| `.agents/skills/<имя>/SKILL.md`, его `references/` и соседние файлы скилла | шаги агента в своей задаче: команда и ссылка на документ механизма, без объяснения механизма |
-| `.claude/`, `.cursor/`, `.codex/`, `.harness/kit/prompts/`, `.harness/kit/hooks/` | агентские активы: настройки агентов, промпты и правила ревью исполнителей, хуки |
+| `.harness/kit/templates/` (форма описания PR - `changeTemplate` поставщика кода{{#if module:tracker}}, форма задачи - `issueTemplate` трекера{{/if}}) | шаблоны публикуемых текстов, формы тела PR{{#if module:tracker}} и задачи{{/if}} и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
+{{#if module:stands/mcp-stand}}| `.harness/kit/utils/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
+{{/if}}| `.agents/skills/<имя>/SKILL.md`, его `references/` и соседние файлы скилла | шаги агента в своей задаче: команда и ссылка на документ механизма, без объяснения механизма |
+| {{#if module:agents/claude-code}}`.claude/`, {{/if}}{{#if module:agents/cursor}}`.cursor/`, {{/if}}{{#if module:agents/codex}}`.codex/`, {{/if}}`.harness/kit/prompts/`, `.harness/kit/hooks/` | агентские активы: настройки агентов, промпты и правила ревью исполнителей, хуки |
 | `{{docs.paths.architecture}}/<стек>-rules.md` | правила кода, архитектуры и сборки стека, которые задает проект |
 | `AnalyzerReleases.*.md` проекта анализаторов | машинный реестр правил анализаторов |
 | `{{docs.paths.delivery}}/`, `{{docs.paths.operations}}/` | выкладка и эксплуатация проекта |
-| `.agents/rules/` | нормы, которые агент соблюдает при правке путей под матчером: текст, документация, комментарии, тесты, глоссарий и правила проекта |
+{{#if module:alert-triage}}| [`{{docs.paths.operations}}/alerting.md`](../../{{docs.paths.operations}}/alerting.md) | правила алертов, маршрутизация и цели надежности |
+{{/if}}| `.agents/rules/` | нормы, которые агент соблюдает при правке путей под матчером: текст, документация, комментарии, тесты, глоссарий и правила проекта |
 
-Требования к содержанию и терминологии - [стандарт текста](text.md).
+Требования к содержанию и терминологии - [стандарт текста](../../.agents/rules/text.md).
+
+## Приложения
+
+Таблицу собирает установка комплекта по разделу `apps` манифеста.
+
+| Каталог | Стек | Документ | Гейт |
+| --- | --- | --- | --- |
+{{harness.appRows}}
 
 ## Тип документа
 
@@ -141,12 +150,12 @@ commit; новые изменения его не переписывают. Не
 - Имя не повторяет свою папку: `architecture/gates.md`, а не `architecture/architecture-gates.md`.
 - Датированный снимок оканчивается датой: `load-test-2026-10-05.md`.
 - Имя ADR - `NNNN-<предмет решения>.md`: предмет, а не формулировка решения.
-- `README.md`, корневые инструкции и артефакты Spec Kit в `specs/` следуют своим соглашениям.
+- `README.md`{{#if module:sdd/speckit}}, корневые инструкции и артефакты Spec Kit в `specs/`{{else}} и корневые инструкции{{/if}} следуют своим соглашениям.
 
 ## Архитектурные решения
 
 Реестр решений проекта - [`{{docs.paths.adr}}/README.md`](../../{{docs.paths.adr}}/README.md). Решение (ADR) -
-запись о выборе с контекстом, обоснованием и последствиями; реестр спек - [specs/README.md](../../specs/README.md).
+запись о выборе с контекстом, обоснованием и последствиями{{#if module:sdd/speckit}}; реестр спек - [specs/README.md](../../specs/README.md){{/if}}.
 
 ### Правило нумерации
 

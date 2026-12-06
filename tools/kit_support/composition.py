@@ -109,6 +109,7 @@ def composition(kit: dict) -> list[str]:
     if dict(re.findall(r"^\| `(\w+)` \| (.+) \|$", table, re.M)) != {name: entry["about"] for name, entry in registry.items()}:
         problems.append(msg("kit_template_variables_table"))
     seeds = {path for path, meta in kit["files"].items() if meta.get("role") == "seed"}
+    problems += seed_problems(kit)
     problems += [msg("kit_rule_seed_anchor", rule["id"], rule["doc"]) for rule in methodology["rules"]
                  if rule["doc"].partition("#")[0] in seeds and "#" in rule["doc"]]
     paths = catalog_paths(modules)
@@ -425,6 +426,29 @@ def settings_problems() -> list[str]:
     if documented == shipped:
         return []
     return [msg("kit_settings_table", SETTINGS_DEFAULTS, ", ".join(f"{name} ({module})" for name, module in shipped.items()))]
+
+
+SEED_CONDITION = re.compile(r"\{\{#(?:if|unless) ")
+MARKDOWN_TARGET = re.compile(r"\]\(([^)#\s]+)")
+
+
+def seed_problems(kit: dict) -> list[str]:
+    """Заготовку установка пишет один раз, change ее не пересобирает. Условный по модулю участок или ссылка на файл
+    другого модуля в ней разошлись бы с деревом после включения или выключения модуля: такое место живет в блоке
+    комплекта, который пересобирает каждая установка."""
+    problems = []
+    for path, meta in sorted(kit["files"].items()):
+        if meta.get("role") != "seed" or not path.endswith(".md"):
+            continue
+        text = (KIT / "payload" / path).read_text(encoding="utf-8")
+        if SEED_CONDITION.search(text):
+            problems.append(msg("kit_seed_condition", path))
+        for target in MARKDOWN_TARGET.findall(text):
+            linked = posixpath.normpath(target[1:] if target.startswith("/") else posixpath.join(posixpath.dirname(path), target))
+            other = kit["files"].get(linked)
+            if other is not None and "core" not in file_modules(other):
+                problems.append(msg("kit_seed_module_link", path, target, ", ".join(file_modules(other))))
+    return problems
 
 
 SEED_ROW = re.compile(r"^\| \[[^\]]+\]\(\.\./\.\./payload/([^)]+)\) \| `([^`]+)` \|$")

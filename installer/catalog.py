@@ -238,8 +238,11 @@ def app_shape(field: str) -> dict:
 
 
 def manifest_place(path: str) -> str:
-    name, _, extension = path.partition("/")
-    return f"modules.{name}.extensions.{extension}" if extension else f"modules.{name}"
+    places = []
+    for each in path.split("|"):
+        name, _, extension = each.partition("/")
+        places.append(f"modules.{name}.extensions.{extension}" if extension else f"modules.{name}")
+    return "|".join(places)
 
 
 def module_problems(project: dict, catalog: dict) -> list[str]:
@@ -257,7 +260,7 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
             problems.append(msg("param_extension_count", name, len(extensions), low, "-" if high is None else high))
         holders = [(name, spec)] + [(f"{name}/{extension}", spec.get("extensions", {}).get(extension, {})) for extension in extensions]
         problems += [msg("param_module_requires", manifest_place(path), manifest_place(required))
-                     for path, meta in holders for required in meta.get("requires", []) if required not in paths]
+                     for path, meta in holders for required in unmet(meta, paths)]
     problems += [msg("param_agent_off", f"modules.agents.settings.{key}", value) for key in ("developer", "reviewer")
                  if (value := setting(project, "agents", key)) and f"agents/{value}" not in paths]
     return problems
@@ -364,4 +367,4 @@ def waived(app: dict, role: str) -> bool:
 
 
 def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
-    return [required for required in spec.get("requires", []) if required not in paths]
+    return [required for required in spec.get("requires", []) if not paths & set(required.split("|"))]
