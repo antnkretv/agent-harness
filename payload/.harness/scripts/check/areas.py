@@ -2,21 +2,38 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import msg  # noqa: E402
-from manifest import harness_file  # noqa: E402
+from ci_common import app_prefix, get_records, msg  # noqa: E402
 
-MAP_PATH = harness_file("project/area-map.json")
+SERVICE = {
+    "docs": ("docs/", "specs/", "README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md"),
+    "agents": (".agents/", ".claude/", ".codex/", ".specify/", ".cursor/"),
+}
+SHARED = (
+    ((".harness/kit/hooks/", ".harness/kit/lib/hook.sh"), ("agents",)),
+    ((".github/workflows/", ".gitlab/", ".gitlab-ci.yml", ".harness/kit/githooks/"), "deploy"),
+    ((".github/workflows/issue-agent.yml", ".github/workflows/code-review.yml", ".github/workflows/alert-triage.yml",
+      ".gitlab/ci/events.yml", ".gitlab/ci/review.yml", ".gitlab/ci/review-round.yml", ".gitlab/ci/agent.yml"), ()),
+    ((".harness/kit/utils/mcp-stand/",), ()),
+    ((".harness/kit/scripts/",), ("docs", "agents")),
+    ((".vale.ini", ".vale/"), ("docs",)),
+    ((".harness/kit/prompts/", ".harness/kit/templates/", ".harness/kit/README.md", ".harness/kit/methodology.json",
+      ".harness/project/lock.json"), ("docs", "agents")),
+    ((".github/pull_request_template.md", ".gitlab/merge_request_templates/", ".github/ISSUE_TEMPLATE.md",
+      ".harness/issue-template.md"), ("docs",)),
+    ((".harness/",), "deploy"),
+)
 
 
 def load_map() -> dict:
-    with open(os.path.normpath(MAP_PATH), encoding="utf-8") as handle:
-        return json.load(handle)
+    areas = {name: {"deploy": False, "prefixes": list(prefixes)} for name, prefixes in SERVICE.items()}
+    for app in get_records("apps", []):
+        areas[app["id"]] = {"deploy": True, "prefixes": [app_prefix(path) for path in (app["path"], *app.get("uses", []))]}
+    return {"areas": areas, "shared": [{"prefixes": list(prefixes), "consumers": consumers} for prefixes, consumers in SHARED]}
 
 
 def longest(path: str, entries: list[tuple]) -> list:

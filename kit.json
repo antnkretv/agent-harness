@@ -121,7 +121,6 @@
     ".harness/lib/jira_adapter.py": {"module": "tracker/jira"},
     ".harness/messages.env": {"extend": ".harness/project/messages.env"},
     ".harness/methodology.json": {"render": true},
-    ".harness/project/area-map.json": {"role": "seed"},
     ".harness/prompts/agent/alert-triage.md": {"module": "alert-triage", "render": true},
     ".harness/prompts/agent/issue.md": {"module": "issue-agent"},
     ".harness/prompts/agent/unattended-codex.md": {"module": ["review", "issue-agent", "alert-triage"]},

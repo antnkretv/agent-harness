@@ -17,9 +17,8 @@ from pathlib import Path
 
 from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
-from .render import absent_paths, app_prefix, plan
+from .render import absent_paths, plan
 from .resources import (
-    AREA_MAP,
     HERE,
     INSTALLER,
     LOCK,
@@ -27,7 +26,6 @@ from .resources import (
     METHODOLOGY,
     PROJECT,
     Refusal,
-    SERVICE_AREAS,
     git,
     hidden,
     ignored_lines,
@@ -242,21 +240,6 @@ def doctor(args: argparse.Namespace) -> int:
     errors = sum(row.level == "error" for row in rows)
     say("doctor_summary", errors, sum(row.level == "warning" for row in rows))
     return 1 if errors else 0
-
-
-def area_map(root: Path, project: dict) -> list[Finding]:
-    carte = load_json(root / AREA_MAP, msg("no_area_map", root))
-    areas = carte.get("areas", {})
-    found = [Finding("error", msg("verify_area_missing", name)) for name in SERVICE_AREAS if name not in areas]
-    for app in project.get("apps", []):
-        if not isinstance(app, dict) or not isinstance(app.get("path"), str):
-            continue
-        area = areas.get(app.get("id"))
-        if area is None:
-            found.append(Finding("error", msg("verify_area_missing", app.get("id"))))
-        elif not any(app_prefix(app["path"]).startswith(prefix) for prefix in area.get("prefixes", [])):
-            found.append(Finding("error", msg("verify_area_uncovered", app.get("id"), app["path"])))
-    return found
 
 
 def app_entries(root: Path, project: dict) -> list[Finding]:
@@ -483,7 +466,6 @@ def verify(args: argparse.Namespace) -> int:
     methodology = load_json(root / kit_path(METHODOLOGY), msg("no_methodology", root))
     rules = rule_registry(methodology, project, catalog)
     findings += registry(root, methodology, project, rules)
-    findings += area_map(root, project)
     findings += app_entries(root, project)
     findings += stack_files(root, project)
     findings += tools(kit, project)

@@ -6,7 +6,7 @@
 
 Каталог не привязан к конкретному агенту. Проектные правила перечислены своими записями раздела `rules` манифеста `.harness/project/manifest.json` ([как снять правило](../reference/harness-parameters.md#как-снять-правило)). Скилл проекта агент находит по `name` и `description` своего `SKILL.md`: отдельного индекса скиллов нет.
 
-Скиллы методологии приходят с комплектом harness и обновляются вместе с ним. Факты проекта они не повторяют, а читают из манифеста `.harness/project/manifest.json` и карты областей [`.harness/project/area-map.json`](../../payload/.harness/project/area-map.json). Свое правило пиши в скилл проекта или в `docs/`, а не в тело скилла методологии. Контракт слоя - [`.harness/kit/README.md`](../../payload/.harness/README.md).
+Скиллы методологии приходят с комплектом harness и обновляются вместе с ним. Факты проекта они не повторяют, а читают из манифеста `.harness/project/manifest.json`; области строит [`areas.py`](../../payload/.harness/scripts/check/areas.py). Свое правило пиши в скилл проекта или в `docs/`, а не в тело скилла методологии. Контракт слоя - [`.harness/kit/README.md`](../../payload/.harness/README.md).
 
 ## Вендорные скиллы
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import functools
 import json
 from collections import Counter
@@ -33,7 +34,6 @@ from installer.resources import (
     source_of,
     loader,
     PROJECT_BLOCK,
-    AREA_MAP,
     CONDITION,
     METHODOLOGY,
     PLACEHOLDER,
@@ -176,7 +176,9 @@ def composition(kit: dict) -> list[str]:
     problems += rule_reference_problems(methodology)
     problems += listing_problems(kit)
     problems += settings_problems()
-    service = sorted(json.loads((KIT / "payload" / AREA_MAP).read_text(encoding="utf-8"))["areas"])
+    tree = ast.parse((KIT / "payload/.harness/scripts/check/areas.py").read_text(encoding="utf-8"))
+    service = sorted(next(ast.literal_eval(node.value) for node in tree.body
+                          if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SERVICE"))
     if service != sorted(SERVICE_AREAS):
         problems.append(msg("kit_service_areas", ", ".join(service), ", ".join(SERVICE_AREAS)))
     named = {purpose_key(item["name"]): item["name"] for item in kit.get("dependencies", [])}

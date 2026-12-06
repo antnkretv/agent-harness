@@ -258,7 +258,7 @@ APP = {
     "stack": {"shape": "choice", "values": STACKS, "required": True}, "check": COMMAND,
     "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "properties": {"command": COMMAND, "cwd": TEXT, "off": {**OFF, "required": False}}}},
     "waivers": {"shape": "object", "names": ROLES, "each": {**TEXT, "required": True}},
-    "configs": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,
+    "configs": TEXTS, "uses": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,
 }
 MANIFEST = {
     "project": {"shape": "object", "required": True, "properties": {

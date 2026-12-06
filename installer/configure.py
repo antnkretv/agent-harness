@@ -530,7 +530,7 @@ def app_parser(field: str):
 
 
 APP_PARSERS = {"path": matching(r"[^\s/][^\s]*"), "stack": one_of(list(KNOWN_STACKS)), "check": present,
-               "entries": app_parser("entries"), "configs": docs_list, "waivers": app_parser("waivers")}
+               "entries": app_parser("entries"), "configs": docs_list, "uses": docs_list, "waivers": app_parser("waivers")}
 
 
 def holder_answers(prefix: str, holder: dict) -> dict:

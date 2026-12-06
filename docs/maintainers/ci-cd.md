@@ -2,7 +2,7 @@
 
 > **Тип (Diataxis):** Справочник - **Аудитория:** разработчики и ИИ-агенты, правящие файлы CI (`.github/workflows`, `.gitlab/ci`) и гейты
 
-> **SoT устройства конвейеров** - этот файл. Гейты перед мержем и локальные хуки - [`.harness/kit/CONTRIBUTING.md`](../../payload/.harness/CONTRIBUTING.md) §5-6; карта областей - [`.harness/project/area-map.json`](../../payload/.harness/project/area-map.json); факты проекта - `.harness/project/manifest.json`; установленный слой - [harness.md](harness.md).
+> **SoT устройства конвейеров** - этот файл. Гейты перед мержем и локальные хуки - [`.harness/kit/CONTRIBUTING.md`](../../payload/.harness/CONTRIBUTING.md) §5-6; карта областей - [области](../reference/gates.md#области); факты проекта - `.harness/project/manifest.json`; установленный слой - [harness.md](harness.md).
 
 ## Карта конвейеров
 
