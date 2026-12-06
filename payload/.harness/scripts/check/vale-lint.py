@@ -289,25 +289,6 @@ def report(alerts: list[dict]) -> int:
     return 1
 
 
-def broad_sections() -> list[str]:
-    try:
-        with open(os.path.join(ROOT, ".vale.ini"), encoding="utf-8") as handle:
-            text = handle.read()
-    except OSError:
-        return []
-    sections = [header.group(1) for line in text.splitlines() if (header := re.fullmatch(r"\[(.+)\]", line.strip()))]
-    return [section for section in sections
-            if section != "formats" and any(glob.rsplit("/", 1)[-1] != "*" + VALUES_FORMAT for glob in expand(section))]
-
-
-def expand(glob: str) -> list[str]:
-    match = re.search(r"\{([^{}]*)\}", glob)
-    if not match:
-        return [glob]
-    return [item for part in match.group(1).split(",")
-            for item in expand(glob[:match.start()] + part + glob[match.end():])]
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("vale_cli"))
     scope = parser.add_mutually_exclusive_group()
@@ -333,12 +314,6 @@ def main() -> int:
 
     if not glossary_rule_current():
         print(msg("vale_glossary_stale", GLOSSARY_RULE, GLOSSARY), file=sys.stderr)
-        return 1
-
-    broad = [] if args.docs else broad_sections()
-    if broad:
-        print(msg("vale_section_broad", ", ".join(f"[{section}]" for section in broad), "*" + VALUES_FORMAT),
-              file=sys.stderr)
         return 1
 
     if args.all or args.docs:
