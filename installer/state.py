@@ -13,6 +13,8 @@ from .documents import (block_of, compose, converted, entry_markers, json_indent
 from .render import AGENT_SERVERS, server_clashes
 from .resources import (
     Item,
+    document_seed,
+    project_ignored,
     POSIX_MODES,
     Refusal,
     git,
@@ -107,7 +109,7 @@ class Installer:
 
     def retire(self, path: str, entry: dict) -> None:
         target = self.root / path
-        if not target.is_file():
+        if not target.is_file() or document_seed(path, entry) and project_ignored(self.root, [path]):
             return
         rest = None
         if entry.get("role") == "block":

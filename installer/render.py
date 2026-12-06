@@ -28,6 +28,9 @@ from .catalog import (
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
 from .links import target_of
 from .resources import (
+    KIT_LINK,
+    document_seed,
+    project_ignored,
     PROJECT_BLOCK,
     CONDITION,
     ENTRY,
@@ -220,6 +223,12 @@ def absent_paths(kit: dict, paths: frozenset[str], catalog: dict) -> set[str]:
     return set(absent_entries(kit, paths, catalog)) | set(kit.get("absent", []))
 
 
+def ignored_seeds(kit: dict, project: dict, paths: frozenset[str], catalog: dict, root: Path) -> dict[str, str]:
+    seeds = {docs_target(installed_path(path, meta, paths, catalog), project): path for path, meta in kit["files"].items()
+             if wanted(meta, paths) and document_seed(docs_target(path, project), meta)}
+    return {path: seeds[path] for path, *_ in project_ignored(root, sorted(seeds))} if seeds else {}
+
+
 def removed_seeds(lock: dict, root: Path) -> set[str]:
     return {path for path, entry in lock["files"].items()
             if entry.get("role") == "seed" and path.endswith(".md") and not (root / path).exists()}
@@ -284,11 +293,13 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     absent = absent_paths(kit, paths, catalog)
     unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
-    absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root)
+    hidden = ignored_seeds(kit, project, paths, catalog, root)
+    unplaced = sorted({*unplaced, *hidden.values()})
+    absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root) | set(hidden)
     servers = agent_servers(kit, project, paths)
     items = []
     for path, meta in sorted(kit["files"].items()):
-        if not wanted(meta, paths):
+        if not wanted(meta, paths) or docs_target(installed_path(path, meta, paths, catalog), project) in hidden:
             continue
         data = shipped_bytes(kit_dir, kit, path, meta)
         executable = bool(meta.get("executable"))
@@ -362,11 +373,12 @@ def dotnet_wiring(root: Path, folder: str) -> Item:
 
 NODE_ADAPTER = "layerBoundaries"
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.{1,2}/[^"']+)["']""")
-IMPORT_SUFFIXES = ("", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", "/index.js", "/index.mjs", "/index.ts")
+IMPORT_SUFFIXES = ("", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", "/index.js", "/index.mjs", "/index.cjs", "/index.ts",
+                   "/index.mts")
 
 
-def wiring_text(root: Path, config: Path) -> str:
-    adapter, seen, pending, texts = (root / ".config").resolve(), set(), [config.resolve()], []
+def wiring_text(root: Path, config: Path) -> tuple[str, list[str]]:
+    seen, pending, texts, lost = set(), [config.resolve()], [], []
     while pending:
         current = pending.pop()
         if current in seen or not current.is_file():
@@ -376,11 +388,12 @@ def wiring_text(root: Path, config: Path) -> str:
         texts.append(text)
         for specifier in LOCAL_IMPORT.findall(text):
             base = os.path.normpath(current.parent / specifier)
-            found = next((Path(base + suffix) for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
-            if found and found.is_relative_to(root.resolve()) and not found.is_relative_to(adapter) \
-                    and "node_modules" not in found.parts:
+            found = next((Path(base + suffix).resolve() for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
+            if found is None and not Path(base).is_relative_to(root / KIT_LINK):
+                lost.append(f"{current.relative_to(root.resolve()).as_posix()} => {specifier}")
+            elif found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
                 pending.append(found)
-    return "\n".join(texts)
+    return "\n".join(texts), lost
 
 
 def remediation(root: Path, project: dict) -> list[str]:
@@ -398,7 +411,8 @@ def remediation(root: Path, project: dict) -> list[str]:
     for app in project.get("apps", []) if "stack/node" in enabled(project) else []:
         if app.get("stack") != "node":
             continue
-        text = "".join(wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*")))
-        if NODE_ADAPTER not in text and not waived(app, "architecture"):
+        found = [wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*"))]
+        lines += [msg("remediation_node_import", app["id"], item) for _, lost in found for item in lost]
+        if NODE_ADAPTER not in "".join(text for text, _ in found) and not waived(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
     return lines

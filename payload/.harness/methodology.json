@@ -145,7 +145,7 @@
     },
     {"id": "pr-issue-link", "module": "tracker", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"},
     {"id": "pr-size", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests", "gate": ".harness/kit/scripts/check/check-pr-size.py"},
-    {"id": "architecture-node", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".config/eslint-boundaries.js"},
+    {"id": "architecture-node", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".harness/kit/lib/eslint-boundaries.js"},
     {
       "id": "node-adapter",
       "module": "stack/node",
@@ -204,7 +204,7 @@
           "Read", "Grep", "Glob", "TodoWrite", "Task", "Skill", "Edit", "Write", "Bash(git:*)", "Bash(npm:*)", "Bash(dotnet:*)",
           "Bash(./.harness/hooks/python.cmd:*)", "Bash(.harness/hooks/python.cmd:*)"
         ],
-        "deny": ["Bash(git push --force:*)", "Bash(git push -f:*)"]
+        "deny": ["Bash(git push --force)", "Bash(git push --force *)", "Bash(git push -f:*)"]
       }
     },
     "alert-triage": {
@@ -216,7 +216,7 @@
           "Bash(./.harness/hooks/python.cmd:*)", "Bash(.harness/hooks/python.cmd:*)"
         ],
         "deny": [
-          "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(gh pr merge:*)", "Bash(gh issue close:*)",
+          "Bash(git push --force)", "Bash(git push --force *)", "Bash(git push -f:*)", "Bash(gh pr merge:*)", "Bash(gh issue close:*)",
           "Bash(./.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*)", "Bash(.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*)",
           "Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*)", "Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*)",
           "Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*)", "Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*)",
@@ -240,7 +240,7 @@
       "workspace": "task",
       "until": ["merge/ready"],
       "delegate": ".agents/skills/ah-issue-dev/delegated-task.md",
-      "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent"}
+      "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none"}
     },
     "ah-release": {"kind": "skill", "pipeline": "release", "workspace": "main", "module": "release/tag-flow", "flags": {"merge": "human|agent"}},
     "issue-agent": {"kind": "agent", "module": "issue-agent", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}

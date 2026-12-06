@@ -1034,7 +1034,8 @@ def check_review(problems: list[str]) -> None:
     for entry in passes():
         where = msg("pipeline_where_pass", entry["id"])
         for item in sorted(entry.get("prose", {}).get("except", [])):
-            if item not in absent() and not os.path.exists(os.path.join(ROOT, item)):
+            if not any(path == item or path.startswith(item.rstrip("/") + "/") for path in absent()) \
+                    and not os.path.exists(os.path.join(ROOT, item)):
                 problems.append(msg("pipeline_prose_except_missing", where, item))
         opened = [tool for tool in tools(entry["runner"])["allow"] if OPEN_TOOLS.match(tool)]
         if opened:

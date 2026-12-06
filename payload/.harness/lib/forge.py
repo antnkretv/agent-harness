@@ -159,6 +159,7 @@ class Check:
     author: str = ""
     kind: str = ""
     description: str = ""
+    queued: bool = False
 
 
 @dataclass(frozen=True)

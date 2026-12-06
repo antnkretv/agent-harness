@@ -15,9 +15,11 @@ def terms(context) -> str:
 
     entry = context.state.get("entry", {})
     base = entry.get("base") or BASE_BRANCH
-    return msg("gate_entry", base.removeprefix("origin/"), entry.get("review") or review_default(base),
-               entry.get("rounds") or round_limit(context, context.step_of("reviewed")) or "max",
-               entry.get("merge") or "human")
+    checks = entry.get("checks") or "ci"
+    found = msg("gate_entry", base.removeprefix("origin/"), entry.get("review") or review_default(base),
+                entry.get("rounds") or round_limit(context, context.step_of("reviewed")) or "max",
+                entry.get("merge") or "human", checks)
+    return found + (" " + msg("gate_checks_off") if checks == "none" else "")
 
 
 def branch(context, stage: dict, step: dict):
@@ -71,14 +73,22 @@ def assumptions(context, live) -> dict:
     return {"Assumptions": "\n".join("- " + item for item in context.state.get("assumptions", [])) or msg("value_no")}
 
 
+def ancestor(context, commit: str, of: str) -> bool | None:
+    code = git_run("merge-base", "--is-ancestor", commit, of, cwd=context.path, check=False).returncode
+    return None if code > 1 else code == 0
+
+
 def merged_base(context, stage: dict, step: dict):
     from facts_review import pending
 
-    base = context.data["base"]
-    behind = git_run("merge-base", "--is-ancestor", base, "HEAD", cwd=context.path, check=False).returncode == 1
-    if not behind or context.committed and context.pull and context.pull.state == "open" and pending(context):
+    base, started = context.data["base"], context.data.get("baseSha", "")
+    old = git("merge-base", "--fork-point", base, "HEAD", check=False, cwd=context.path) or (
+        started if started and ancestor(context, started, "HEAD") else "")
+    rewritten = bool(old) and ancestor(context, old, base) is False
+    behind = ancestor(context, base, "HEAD") is False
+    if not (rewritten or behind) or context.committed and context.pull and context.pull.state == "open" and pending(context):
         return None
-    return act("merge", {"BaseRef": base})
+    return act("rebase", {"BaseRef": base, "OldBase": old[:12]}) if rewritten else act("merge", {"BaseRef": base})
 
 
 def observe_base(pipeline) -> dict:
@@ -113,12 +123,18 @@ def observe_clean(pipeline) -> dict:
 def pushed(context, stage: dict, step: dict):
     remote = git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + context.data["branch"], check=False,
                  cwd=context.path)
-    return None if remote == context.head else act("push", {"TaskBranch": context.data["branch"]})
+    if remote == context.head:
+        return None
+    if remote and ancestor(context, "HEAD", remote):
+        return act("pull", {"TaskBranch": context.data["branch"]})
+    return act("rewritten" if remote and ancestor(context, remote, "HEAD") is False else "push", {"TaskBranch": context.data["branch"]})
 
 
 def draft_values(context) -> dict:
+    off = context.state.get("entry", {}).get("checks") == "none"
     return {"BaseBranch": context.data["base"].removeprefix("origin/"),
-            "DescriptionFlags": "--session " + context.state["session"]}
+            "DescriptionFlags": "--session " + context.state["session"],
+            "DescriptionChecks": msg("gate_checks_off_description") if off else ""}
 
 
 def opened(context, stage: dict, step: dict):
@@ -224,13 +240,13 @@ FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
                       report=assumptions),
-    "base-merged": Fact(merged_base, {"merge": ("BaseRef",)}, observe=observe_base, evidence=observe_base, history=True,
+    "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
     "committed": Fact(commits, {"commit": (), "implement": ()}, observe=observe_commits, evidence=observe_commits,
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
-    "pushed": Fact(pushed, {"push": ("TaskBranch",)}),
-    "draft-open": Fact(opened, {"draft": ("BaseBranch", "DescriptionFlags"), "stats": ("ChangeNumber", "DescriptionFlags")},
+    "pushed": Fact(pushed, dict.fromkeys(("push", "pull", "rewritten"), ("TaskBranch",))),
+    "draft-open": Fact(opened, {"draft": ("BaseBranch", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "MainClone")}, after="retire-workspace"),

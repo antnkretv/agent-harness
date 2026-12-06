@@ -85,6 +85,10 @@ project.
 `../../.agents/rules/<имя>.md`: агент читает правило по ссылке из `.claude/rules` и `.cursor/rules`, и
 ссылку без этого пути гейт `agent-files` называет битой.
 
+Границы слоев ESLint стека node комплект ставит в `.harness/kit/lib/eslint-boundaries.js`, а прежний
+`.config/eslint-boundaries.js` обновление снимает: импорт в `eslint.config` каждого приложения node переведи на
+новый путь от каталога приложения, например `../../.harness/kit/lib/eslint-boundaries.js`.
+
 Свой скрипт проекта, который подключал `.harness/harness_kit.py`, переведи: строки `sys.path` и `import harness_kit`
 убери, `kit_file` замени на `manifest.harness_file`, а скрипт запускай командой своего правила `check-all.py`
 ([свой скрипт проекта]({{harness.docs}}/gates.md#свой-скрипт-проекта)).

@@ -296,11 +296,21 @@ def request_round(context, step, args, head: str = ""):
 
 
 def verified(context, stage: dict, step: dict):
+    checks = context.state.get("entry", {}).get("checks") or "ci"
+    if checks != "ci":
+        return EXECUTOR if checks == "local" else None
     check = head_checks(context.head).get(check_context())
     state = getattr(check, "state", "")
     if state == "success" and getattr(check, "kind", "") == "job":
         return EXECUTOR
     values = {"ChangeNumber": context.pull.number, "CheckName": check_context(), "CheckUrl": getattr(check, "url", "")}
+    if state == "pending" and getattr(check, "queued", False):
+        queued, run = context.remembered("check_queued", {}), {"head": context.head, "url": check.url}
+        if {key: queued.get(key) for key in run} != run:
+            context.keep(check_queued={**run, "since": context.now()})
+        elif (seconds := context.clock() - moment(queued["since"])) >= fallback("waitMinutes") * 60:
+            return end("blocked", msg("gate_check_queued", check_context(), round(seconds / 60)))
+        return wait("wait", values)
     if state == "pending":
         return wait("wait", values)
     if state in ("", "skipped", "success"):
@@ -348,18 +358,19 @@ def observe_ready(pipeline) -> dict:
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 
 
-def confirmed(pull, head: str, local: bool) -> None:
+def confirmed(pull, head: str, local: bool, ci: bool) -> None:
     if pull.head_sha != head:
         raise RuntimeError(msg("gate_owned_stale"))
     if not threads_resolved(pull.number):
         raise RuntimeError(msg("runtime_review_threads_are_unreadable_or_unresolved"))
     checks = head_checks(head)
     check = checks.get(check_context())
-    if getattr(check, "state", "") != "success":
+    if ci and getattr(check, "state", "") != "success":
         raise RuntimeError(msg("runtime_missing_or_unsuccessful_required_check") + check_context())
-    if getattr(check, "kind", "") != "job":
+    if ci and getattr(check, "kind", "") != "job":
         raise RuntimeError(msg("runtime_required_ci_job_is_missing_a_same_name_status_is_insufficient") + check_context())
-    if checks_state(checks, lambda name: name == agent_context() or local and protected_status(name)):
+    jobs = set() if ci else {name for name, found in checks.items() if getattr(found, "kind", "") == "job"}
+    if checks_state(checks, lambda name: name == agent_context() or name in jobs or local and protected_status(name)):
         raise RuntimeError(msg("runtime_a_pr_check_is_pending_or_failed"))
     ready = checks.get(READY_STATUS)
     if not local and (getattr(ready, "state", "") != "success" or getattr(ready, "kind", "") != "status"):
@@ -367,7 +378,8 @@ def confirmed(pull, head: str, local: bool) -> None:
 
 
 def owned_ready(context, head: str) -> None:
-    confirmed(context.pull, head, context.state.get("entry", {}).get("review") == "local" or unreviewed(context))
+    entry = context.state.get("entry", {})
+    confirmed(context.pull, head, entry.get("review") == "local" or unreviewed(context), (entry.get("checks") or "ci") == "ci")
 
 
 def mark_ready(context, step, args, head: str = ""):

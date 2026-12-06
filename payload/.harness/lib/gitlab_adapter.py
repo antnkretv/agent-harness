@@ -46,6 +46,7 @@ COMMIT_STATES = {"success": "success", "failed": "failure", "canceled": "error",
 SET_STATES = {"pending": "running", "success": "success", "failure": "failed", "error": "canceled"}
 JOB_STATES = {"success": "success", "failed": "failure", "canceled": "cancelled", "canceling": "cancelled",
               "skipped": "skipped", "manual": "skipped"}
+QUEUED = ("pending", "waiting_for_resource")
 FENCE = re.compile(r"^\s*(```|~~~)")
 BLOCK = re.compile(r"^ {0,3}([#|<]|(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")
 OPENS = re.compile(r"^ {0,3}([#>|<]|[-*+] |\d+[.)] |(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")
@@ -394,7 +395,8 @@ class GitLabForge(forge.Forge):
             pipeline = self._status_pipeline(sha, number)
         jobs = self._pages(f"pipelines/{pipeline['id']}/jobs") if pipeline is not None else []
         found = [forge.Check(job.get("name") or "", JOB_STATES.get(job.get("status"), "pending"),
-                             job.get("web_url") or "", (job.get("user") or {}).get("username") or "", "job") for job in jobs]
+                             job.get("web_url") or "", (job.get("user") or {}).get("username") or "", "job",
+                             queued=job.get("status") in QUEUED) for job in jobs]
         known = {job.get("id") for job in jobs}
         statuses = self._external_statuses(sha, pipeline) if number is not None else self._statuses(sha)
         external = [row for row in statuses

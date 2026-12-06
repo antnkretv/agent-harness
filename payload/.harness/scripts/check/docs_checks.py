@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import json
 import os
 import posixpath
 import re
@@ -25,6 +26,7 @@ from ci_common import (  # noqa: E402
     doc_path,
     generated_path,
     get_list,
+    harness_file,
     heading_anchor,
     kit_owned,
     linked,
@@ -176,12 +178,25 @@ def check_links(files: list[str]) -> list[str]:
     return [f"{path} => {target}" for path, target, places in missing if not places & skipped]
 
 
-RETIRED_SPEC = re.compile(r"specs/(\d{8}-\d{6}-[a-z0-9-]+)")
+SPEC_NUMBERS = {"timestamp": r"\d{8}-\d{6}", "sequential": r"\d{3,}"}
+
+
+@functools.cache
+def retired_spec() -> re.Pattern:
+    try:
+        with open(os.path.join(ROOT, ".specify", "init-options.json"), encoding="utf-8-sig") as handle:
+            numbering = json.load(handle).get("feature_numbering", "sequential")
+    except (OSError, ValueError):
+        numbering = "sequential"
+    number = SPEC_NUMBERS.get(numbering) or "|".join(SPEC_NUMBERS.values())
+    return re.compile(rf"(?:(?<![\w./-])|(?<=\.\./))specs/((?:{number})-[a-z0-9-]+)")
 SCANNED_SUFFIXES = (".md", ".py", ".sh", ".json", ".yml", ".yaml", ".cs", ".ts", ".tsx", ".js", ".mjs", ".txt")
 
 
 def check_retired_specs(files: list[str]) -> list[str]:
     problems = []
+    if not os.path.isdir(os.path.join(ROOT, "specs")):
+        return problems
     for path in files:
         if skill_path(path) or not path.endswith(SCANNED_SUFFIXES):
             continue
@@ -190,7 +205,7 @@ def check_retired_specs(files: list[str]) -> list[str]:
         except (UnicodeDecodeError, OSError):
             continue
         seen: dict[str, int] = {}
-        for match in RETIRED_SPEC.finditer(text):
+        for match in retired_spec().finditer(text):
             seen.setdefault(match.group(1), text[: match.start()].count("\n") + 1)
         for slug, line in seen.items():
             if not os.path.isdir(os.path.join(ROOT, "specs", slug)):
@@ -583,7 +598,7 @@ def check_rules() -> list[str]:
             problems.append(msg("docs_rule_matchers_differ", path, "; ".join(
                 f"{key} => {', '.join(sorted(value))}" for key, value in matchers.items())))
         dead = sorted(pattern for pattern in set().union(*matchers.values()) if not any(
-            agent_links.glob_matches(pattern, candidate) for candidate in repository_files()))
+            agent_links.glob_matches(pattern, candidate) for candidate in (*repository_files(), *absent_paths())))
         if dead:
             problems.append(msg("docs_rule_dead_matcher", path, ", ".join(dead)))
         absent = [key for key in CURSOR_KEYS if key not in rule_keys(path)]
@@ -598,6 +613,15 @@ def check_rules() -> list[str]:
 
 def rule_paths() -> list[str]:
     return [path.relative_to(ROOT).as_posix() for path in agent_links.rule_files(Path(ROOT))]
+
+
+@functools.cache
+def absent_paths() -> tuple[str, ...]:
+    try:
+        with open(harness_file("state/absent.json"), encoding="utf-8") as handle:
+            return tuple(json.load(handle))
+    except (OSError, ValueError):
+        return ()
 
 
 @functools.cache

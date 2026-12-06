@@ -119,7 +119,7 @@
 
 | Стек | Адаптер | Требования к проекту |
 | --- | --- | --- |
-| `node` | путь `stack/node` | каталог приложения - свой или каталог корневого workspace, который его охватывает: `package.json` с lock-файлом рядом, `.node-version` в каталоге приложения или выше до корня, `eslint.config` приложения подключает конфиги `.config/`, ESLint и `@typescript-eslint/parser` в devDependencies `package.json` с lock-файлом |
+| `node` | путь `stack/node` | каталог приложения - свой или каталог корневого workspace, который его охватывает: `package.json` с lock-файлом рядом, `.node-version` в каталоге приложения или выше до корня, `eslint.config` приложения подключает границы слоев `.harness/kit/lib/eslint-boundaries.js`, ESLint и `@typescript-eslint/parser` в devDependencies `package.json` с lock-файлом |
 | `dotnet` | путь `stack/dotnet` | `global.json` и `Directory.Packages.props` у решения, журнал диагностик сборки в SARIF; C# в раскладке CSharpier - манифест `.config/dotnet-tools.json` и настройки `.vscode` ставит комплект, раскладку держит гейт `dotnet-format` ([форматирование C#](gates.md#форматирование-c)) |
 | `python`, `go`, `jvm`, `other` | нет | `entries.architecture` или `waivers.architecture` ([гейт стека](gates.md#стек-без-адаптера)) |
 
@@ -136,7 +136,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 | Путь | Что ставит |
 | --- | --- |
 | `stack/dotnet` | адаптер .NET `.harness/dotnet/`: журнал диагностик SARIF `Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`, гейты `build-diagnostics` и `dotnet-format`; анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture`. Гейт `build-diagnostics` идет по каждому приложению `dotnet` и читает журнал его решения в конфигурации из `-c` или `--configuration` его команды `check`, без них - `Debug` |
-| `stack/node` | границы слоев ESLint `.config/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](gates.md#node)) |
+| `stack/node` | границы слоев ESLint `.harness/kit/lib/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](gates.md#node)) |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
 [`lsp-mcp.mjs`](../../payload/.harness/utils/provisioning/scripts/lsp-mcp.mjs), установщик

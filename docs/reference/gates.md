@@ -42,13 +42,14 @@
 
 ## node
 
-Границы слоев задает модуль [`.config/eslint-boundaries.js`](../../payload/.config/eslint-boundaries.js), который
-`eslint.config` приложения подключает сам. Обязательные правила задает проект: настройка
+Границы слоев задает модуль комплекта [`.harness/kit/lib/eslint-boundaries.js`](../../payload/.harness/lib/eslint-boundaries.js),
+который `eslint.config` приложения подключает сам путем от своего каталога; в git проекта модуля нет, его ставит
+`ah install`. Обязательные правила задает проект: настройка
 `<сторона>/node.rules` называет модули, каждый экспортирует `required`, и `eslint.config` каждого
 приложения стороны их импортирует. Свой экспорт `required` может нести и сам конфиг:
 
 ```js
-import { layerBoundaries } from "../../.config/eslint-boundaries.js";
+import { layerBoundaries } from "../../.harness/kit/lib/eslint-boundaries.js";
 
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
@@ -315,7 +316,9 @@ GitHub, где живет комплект, и их сверяет сверка 
 ## Пути закрытых треков спек
 
 Проход `--retired-specs` гейта `docs-structure` ([`check-docs.py`](../../payload/.harness/scripts/check/check-docs.py))
-сверяет пути вида `specs/YYYYMMDD-HHMMSS-слаг`: каждый должен вести в существующий каталог.
+сверяет пути закрытых треков: каждый должен вести в существующий каталог. Вид пути задает `feature_numbering`
+в `.specify/init-options.json`, как его читает Spec Kit: `timestamp` - `specs/YYYYMMDD-HHMMSS-слаг`, `sequential` или
+без ключа - `specs/NNN-слаг`.
 Гейт запускается всегда, независимо от области изменений. Он читает текст, а не ссылки Markdown, поэтому
 видит путь и в обратных кавычках, и в JSON, и в комментарии кода. Проверяются отслеживаемые файлы `.md`,
 `.py`, `.sh`, `.json`, `.yml`, `.yaml`, `.cs`, `.ts`, `.tsx`, `.js`, `.mjs` и `.txt`, кроме скиллов. Отказ

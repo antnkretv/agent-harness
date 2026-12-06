@@ -206,14 +206,28 @@ LOADER = ".harness/ah.py"
 STALE_BASE_SECONDS = 6 * 3600
 
 
-def install_kit(tree: str) -> subprocess.CompletedProcess | None:
-    loader = os.path.join(tree, LOADER)
+def pinned_kit(tree: str) -> str:
     try:
         with open(os.path.join(tree, LOCK), encoding="utf-8") as handle:
-            pinned = json.load(handle).get("kit", {}).get("tree")
+            return json.load(handle).get("kit", {}).get("tree") or ""
     except (OSError, ValueError, AttributeError):
-        pinned = None
-    if not (os.path.isfile(loader) and pinned):
+        return ""
+
+
+def kit_stale(tree: str) -> bool:
+    record = git("rev-parse", "--git-path", INSTALLED, cwd=tree, check=False)
+    try:
+        with open(os.path.join(tree, record), encoding="utf-8") as handle:
+            placed = json.load(handle).get("kit", "")
+    except (OSError, ValueError, AttributeError):
+        placed = ""
+    pinned = pinned_kit(tree)
+    return bool(pinned) and placed != pinned
+
+
+def install_kit(tree: str) -> subprocess.CompletedProcess | None:
+    loader = os.path.join(tree, LOADER)
+    if not (os.path.isfile(loader) and pinned_kit(tree)):
         return None
     return subprocess.run([sys.executable, loader, "install"], cwd=tree, capture_output=True, text=True,
                           encoding="utf-8", check=False)

@@ -15,7 +15,7 @@ import sys
 import time
 
 from agent_hook import harness_root, session_file, sessions_dir, skill_call
-from ci_common import change_env, forge, git, log_tail, moment, msg
+from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
 from manifest import module_paths
 import pipeline_engine as engine
@@ -23,7 +23,7 @@ import facts_change
 import facts_release
 import facts_review
 import pipeline_facts
-from pipeline_state import digest, locked, write_json
+from pipeline_state import Blocked, digest, locked, write_json
 from process_config import fallback
 import change_cost
 import session_cost
@@ -618,6 +618,17 @@ class TaskSession(Session):
     def values(self, step: dict, **extra) -> dict:
         return super().values(step, Head=self.head[:9], WorkTree=self.path, **extra)
 
+    def placed_kit(self) -> None:
+        if self.path and kit_stale(str(self.path)):
+            self.workspace.placed(self.path)
+
+    def next(self) -> Step:
+        try:
+            self.placed_kit()
+        except Blocked as error:
+            return self.final("blocked", str(error))
+        return super().next()
+
     def cost(self, flag: str, key: object, write) -> None:
         if change_cost.pending(self.state):
             print(msg("cost_journal_missing", self.state["session"]), file=sys.stderr)
@@ -688,8 +699,10 @@ class TaskSession(Session):
             stage, step = offer.commands[args.run]
             name = engine.key(stage, step)
             green = state["acks"].get(name, {}).get("green", "")
+            self.placed_kit()
             clean = not dirty(Path(data["path"]))
-            outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green)
+            outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green,
+                                  state.get("entry", {}).get("checks") == "local")
             changes.append(lambda fresh: fresh["acks"].update(
                 {name: {"head": head, **outcome, "green": head if outcome["ok"] and clean else green}}))
 
@@ -754,12 +767,14 @@ def session_for(root: Path, state: dict, workspace: Workspace | None = None) -> 
 
 
 def waited(root: Path, state: dict, args: argparse.Namespace) -> Step:
-    wait = fallback("waitMinutes") * 60 if args.background else WAIT_SECONDS
+    wait = (fallback("waitMinutes") + fallback("pollMinutes")) * 60 if args.background else WAIT_SECONDS
     deadline, poll = time.time() + wait, min(fallback("pollMinutes") * 60, wait / 4)
     step = evaluate(root, state)
     while args.wait and step.poll and time.time() < deadline:
         time.sleep(max(1.0, min(poll, deadline - time.time())))
         step = evaluate(root, state)
+    if args.background and step.poll:
+        step = replace(step, text=step.text + "\n\n" + msg("gate_wait_timeout", round(wait / 60)))
     return step
 
 
@@ -974,8 +989,8 @@ def resolve(root: Path, session: str) -> dict:
     return max(found, key=lambda state: state["since"])
 
 
-def run_command(step: dict, data: dict, log: Path, green: str = "") -> dict:
-    command = [executable(part) if part == "python3" else part for part in step["command"]]
+def run_command(step: dict, data: dict, log: Path, green: str = "", full: bool = False) -> dict:
+    command = [executable(part) if part == "python3" else part for part in step["command"] if not full or part != "--change"]
     if step.get("base"):
         command += ["--base", data["base"]]
     if step.get("since") and green:
