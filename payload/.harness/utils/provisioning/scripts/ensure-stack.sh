@@ -29,7 +29,8 @@ while IFS= read -r solution; do
     || { warn @stack_failed "$(msg stack_dotnet "$solution")" ensure-dotnet-sdk.sh; status=1; }
 done <<<"$(manifest_list '.apps[].solution' '')"
 
-if [ -n "$(node_stack roots)" ] && [ -f "$scripts/ensure-npm.sh" ]; then
+roots="$(node_stack roots)" || { warn @stack_failed "$(msg stack_node)" node_stack.py; roots=""; status=1; }
+if [ -n "$roots" ] && [ -f "$scripts/ensure-npm.sh" ]; then
   bash "$scripts/ensure-node.sh" || { warn @stack_failed "$(msg stack_node)" ensure-node.sh; status=1; }
   bash "$scripts/ensure-npm.sh" || { warn @stack_failed "$(msg stack_npm)" ensure-npm.sh; status=1; }
 fi

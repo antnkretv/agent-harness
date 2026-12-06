@@ -25,7 +25,10 @@ manifest_get() {
 }
 
 node_stack() {
-  harness_python "$(dirname "$_MANIFEST_PY")/node_stack.py" "$1" 2>/dev/null | tr -d '\r'
+  local out
+  out="$(harness_python "$(dirname "$_MANIFEST_PY")/node_stack.py" "$1")" || return 1
+  printf '%s' "${out//$'\r'/}"
+  [ -z "$out" ] || printf '\n'
 }
 
 manifest_list() {

@@ -66,17 +66,20 @@ def agent_workflow_pins() -> tuple[list[str], int]:
     return findings, seen
 
 
+def npm_wanted(package: dict) -> str:
+    engine = ((package.get("devEngines") or {}).get("packageManager") or {})
+    found = re.match(r"npm@([^+]+)", str(package.get("packageManager") or ""))
+    return str(engine.get("version") or (found.group(1) if found else ""))
+
+
 def node_contracts() -> tuple[list[str], str]:
     findings: list[str] = []
     versions: dict[str, str] = {}
     for app in node_stack.apps():
         place = node_stack.nearest(app["path"], node_stack.VERSION)
-        if place is None:
-            findings.append(msg("pins_node_version_missing", app["id"], app["path"]))
-            continue
-        file = node_stack.VERSION if place == "." else f"{place}/{node_stack.VERSION}"
-        version = versions.setdefault(file, read(ROOT / file).strip())
-        if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        file = msg("pins_node_default") if place is None else node_stack.VERSION if place == "." else f"{place}/{node_stack.VERSION}"
+        version = versions.setdefault(file, node_stack.version() if place is None else read(ROOT / file).strip())
+        if place is not None and not re.fullmatch(r"\d+\.\d+\.\d+", version):
             findings.append(msg("pins_node_version_form", file))
         package = ROOT / (node_stack.nearest(app["path"], node_stack.LOCK) or app["path"]) / node_stack.PACKAGE
         if not package.is_file():
@@ -89,9 +92,14 @@ def node_contracts() -> tuple[list[str], str]:
             findings.append(msg("pins_node_engine", relative(package), engine or msg("value_absent"), expected))
     if len(set(versions.values())) > 1:
         findings.append(msg("pins_node_versions_differ", ", ".join(f"{file} = {version}" for file, version in versions.items())))
+    npm = {place: wanted for place in node_stack.install_roots()
+           if (ROOT / place / node_stack.PACKAGE).is_file()
+           and (wanted := npm_wanted(json.loads(read(ROOT / place / node_stack.PACKAGE))))}
+    if len(set(npm.values())) > 1:
+        findings.append(msg("pins_npm_differ", ", ".join(f"{place}/{node_stack.PACKAGE} = {wanted}" for place, wanted in npm.items())))
     if SETUP_NODE_ACTION.is_file():
         action = read(SETUP_NODE_ACTION)
-        if "node_stack.py version" not in action:
+        if "node-version: ${{ steps.version.outputs.node }}" not in action:
             findings.append(msg("pins_setup_node"))
         if ".harness/kit/utils/provisioning/scripts/ensure-npm.sh" not in action:
             findings.append(msg("pins_setup_npm"))

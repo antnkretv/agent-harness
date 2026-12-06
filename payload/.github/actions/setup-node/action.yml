@@ -5,7 +5,11 @@ runs:
   steps:
     - id: version
       shell: bash
-      run: echo "node=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" "$GITHUB_WORKSPACE/.harness/kit/lib/node_stack.py" version)" >> "$GITHUB_OUTPUT"
+      run: |
+        set -euo pipefail
+        node="$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" "$GITHUB_WORKSPACE/.harness/kit/lib/node_stack.py" version)"
+        [ -n "$node" ]
+        echo "node=$node" >> "$GITHUB_OUTPUT"
 
     - uses: actions/setup-node@v7
       with:
