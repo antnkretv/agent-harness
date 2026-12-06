@@ -15,7 +15,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import ci_common  # noqa: E402
-from ci_common import BASE_BRANCH, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, msg, gate_git, payload, tracked  # noqa: E402
+from ci_common import BASE_BRANCH, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, msg, gate_git, kit_record, tracked  # noqa: E402
 from generated_sources import generated  # noqa: E402
 import tool_pins  # noqa: E402
 
@@ -201,7 +201,7 @@ def main() -> int:
             print(error.stderr, file=sys.stderr)
 
     changed = sorted(path for path in diffed
-                     if not payload(path) and not (Path(ROOT, path).is_file() and generated(path)))
+                     if not kit_record(path) and not (Path(ROOT, path).is_file() and generated(path)))
     for path in changed:
         file = Path(ROOT, path)
         if not file.is_file() or not policy_file(path):

@@ -2,18 +2,14 @@ import fnmatch
 from pathlib import Path
 import re
 
-from ci_common import GENERATED_PREFIXES, GENERATED_SEGMENTS, PAYLOAD_PREFIXES, ROOT, generated_path
+from ci_common import GENERATED_PREFIXES, GENERATED_SEGMENTS, ROOT, generated_path
 
 VENDORED = (".specify/",)
 
 
-def installed(path: str) -> str:
-    return next((path[len(prefix):] for prefix in PAYLOAD_PREFIXES if path.startswith(prefix)), path)
-
-
 def authored(path: str, owned: set[str], patterns: list[str] = ()) -> bool:
     return not (path in owned or generated_path(path)
-                or installed(path).startswith(VENDORED)
+                or path.startswith(VENDORED)
                 or any(fnmatch.fnmatch(path, pattern) for pattern in patterns))
 
 

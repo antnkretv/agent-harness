@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, msg, payload  # noqa: E402
+from ci_common import ROOT, msg, kit_record  # noqa: E402
 from code_text import FRONTEND_ROOTS, frontend_code, registry_entries  # noqa: E402
 from manifest import rule_setting  # noqa: E402
 from shell_text import MSG_LINE  # noqa: E402
@@ -295,7 +295,7 @@ def mark_duplicates(messages: list[Message]) -> None:
 
 
 def inventory(prefixes: list[str]) -> list[Message]:
-    files = {path: read(path) for path in tracked() if not payload(path)}
+    files = {path: read(path) for path in tracked() if not kit_record(path)}
     files = {path: text for path, text in files.items() if text}
     dictionaries = set(rule_setting("prose", "localeDictionaries"))
 

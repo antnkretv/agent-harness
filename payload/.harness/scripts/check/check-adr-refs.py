@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, SKILL_DIRS, doc_path, generated_path, get_list, listed, msg, payload  # noqa: E402
+from ci_common import ROOT, SKILL_DIRS, doc_path, generated_path, get_list, listed, msg, kit_record  # noqa: E402
 
 ADR_TREE = doc_path("adr")
 
@@ -76,7 +76,7 @@ def inspect(paths: list[str]) -> list[str]:
     area_of = areas()
     problems = []
     for path in paths:
-        if path.startswith(SKIP) or payload(path) or generated_path(path):
+        if path.startswith(SKIP) or kit_record(path) or generated_path(path):
             continue
         try:
             lines = open(os.path.join(ROOT, path), encoding="utf-8").read().splitlines()

@@ -27,7 +27,7 @@ from ci_common import (  # noqa: E402
     machine_text,
     rules_by_id,
     msg,
-    payload,
+    kit_record,
     say,
     program,
     provisioning,
@@ -165,7 +165,7 @@ def selectable(paths: list[str]) -> list[str]:
     for path in paths:
         if not checked(path):
             continue
-        if (skill_path(path) or (machine_text(path) and not registry_path(path)) or generated(path) or payload(path)
+        if (skill_path(path) or (machine_text(path) and not registry_path(path)) or generated(path) or kit_record(path)
                 or kit_layer(path)):
             continue
         if not os.path.isfile(os.path.join(ROOT, path)):
