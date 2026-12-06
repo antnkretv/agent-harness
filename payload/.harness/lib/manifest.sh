@@ -24,6 +24,13 @@ manifest_get() {
   printf '%s\n' "${2-}"
 }
 
+node_stack() {
+  local out
+  out="$(harness_python "$(dirname "$_MANIFEST_PY")/node_stack.py" "$1")" || return 1
+  printf '%s' "${out//$'\r'/}"
+  [ -z "$out" ] || printf '\n'
+}
+
 manifest_list() {
   local out
   out="$(_manifest_raw "$1" "${3:-project/manifest.json}")" && { printf '%s\n' "$out"; return 0; }

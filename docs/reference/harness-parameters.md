@@ -119,11 +119,19 @@
 
 | Стек | Адаптер | Требования к проекту |
 | --- | --- | --- |
-| `node` | путь `stack/node` | корневые `package.json` с workspaces и lock-файл, `.node-version`, `eslint.config` приложения подключает конфиги `.config/`, ESLint и `@typescript-eslint/parser` в devDependencies |
+| `node` | путь `stack/node` | каталог приложения - свой или каталог корневого workspace, который его охватывает: `package.json` с lock-файлом рядом, `.node-version` в каталоге приложения или выше до корня, `eslint.config` приложения подключает конфиги `.config/`, ESLint и `@typescript-eslint/parser` в devDependencies `package.json` с lock-файлом |
 | `dotnet` | путь `stack/dotnet` | `global.json` и `Directory.Packages.props` у решения, журнал диагностик сборки в SARIF; C# в раскладке CSharpier - манифест `.config/dotnet-tools.json` и настройки `.vscode` ставит комплект, раскладку держит гейт `dotnet-format` ([форматирование C#](gates.md#форматирование-c)) |
 | `python`, `go`, `jvm`, `other` | нет | `entries.architecture` или `waivers.architecture` ([гейт стека](gates.md#стек-без-адаптера)) |
 
 Стек с адаптером включает путь `stack/<стек>` приложением `apps[]` с этим стеком; отдельного выбора стека нет.
+
+Приложение стека `node` обслуживается в своем каталоге. Каталог установки - ближайший к `apps[].path` вверх до
+корня каталог с `package-lock.json`: у приложения с собственным lock-файлом - его каталог, у приложения корневого
+workspace - корень. Там идут `npm ci` и выбор npm по `devEngines.packageManager` или `packageManager`; приложения
+одного workspace ставятся одним `npm ci`. Версия Node - ближайший `.node-version` от каталога приложения вверх,
+без него - `agents.cli.nodeVersion`; тулчейн проекта ставит одну версию, поэтому версии приложений совпадают
+(гейт `tool-pins`). Каталоги и версию печатает `.harness/kit/lib/node_stack.py roots` и `version`: по ним работают
+`ensure-stack.sh`, `ensure-npm.sh`, `ensure-repo-deps.sh`, `check-all.py` и Check в CI.
 
 | Путь | Что ставит |
 | --- | --- |
@@ -414,7 +422,7 @@ GitHub закрывает сам.
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `agents.cli` | `decision` | `object` | версии `claudeVersion`, `codexVersion`, `cursorVersion` и `nodeVersion`, по которым старт сессии и CI ставят CLI и Node; `nodeVersion` - когда в репозитории нет `.node-version` |
+| `agents.cli` | `decision` | `object` | версии `claudeVersion`, `codexVersion`, `cursorVersion` и `nodeVersion`, по которым старт сессии и CI ставят CLI и Node; `nodeVersion` - когда у приложений стека node и в корне нет `.node-version` |
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([находки по пути](../../payload/.agents/rules/scope-findings.md)) |
 | `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
 | `agents.developer` | `decision` | `choice` | агент разработки из включенных расширений `agents`: исполнитель стадий `pipeline-run.py`, агента задач и разбора алертов в CI; по умолчанию `cursor`, установщик предлагает первое выбранное расширение |
@@ -812,7 +820,7 @@ Vale проверяет только реестры текста, который
 | Vale | `core` | `VALE_VERSION` в `ensure-vale.sh` |
 | shellcheck | `core` | `SHELLCHECK_VERSION` в `ensure-shellcheck.sh` |
 | gitleaks | `core` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
-| Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version`, `devEngines` и `devDependencies` корневого `package.json` |
+| Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version` приложения, `devEngines` и `devDependencies` `package.json` каталога установки приложения |
 | .NET SDK | `stack/dotnet` | `global.json` решения |
 | CSharpier | `stack/dotnet` | `.config/dotnet-tools.json`: запись `csharpier` ставит комплект, остальные инструменты манифеста - проектные |
 | PowerShell | `stack/dotnet` | `PWSH_VERSION` в `ensure-pwsh.sh`; нужен только хуку очистки кода .NET перед коммитом |

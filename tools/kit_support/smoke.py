@@ -39,6 +39,7 @@ from .fixtures import (
     IDENTITY,
     LSP_CONFIG,
     MATRIX_MODULES,
+    NODE_APP_ANSWERS,
     MATRIX_REFUSALS,
     NODE_FILES,
     STACK_LSP,
@@ -1244,6 +1245,22 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stack_verify", stack), self.harness("verify"))
 
+    def node_app(self) -> None:
+        """Приложение node в подкаталоге со своим lock-файлом и .node-version, без корневого package.json: npm ci
+        идет в каталоге приложения, tool-pins и адаптер ESLint проходят по нему, граница слоев держится."""
+        self.bootstrap()
+        shutil.copytree(KIT / "tools" / "fixtures" / "node-app", self.repo, dirs_exist_ok=True)
+        self.commit("feat: приложение во вложенном каталоге")
+        if not self.configure(msg("smoke_node_app_configure"), "modules.agents=cursor", *FORGE_ANSWERS, *NODE_APP_ANSWERS):
+            return
+        self.check(msg("smoke_node_app_install"), (self.repo / "src/Frontend/node_modules").is_dir()
+                   and not (self.repo / "node_modules").exists())
+        self.commit("chore: установка комплекта")
+        self.expect(msg("smoke_node_app_verify"), self.harness("verify"))
+        self.plant("leak.ts", "src/Frontend/src/domain/leak.ts")
+        self.expect(msg("smoke_node_boundary"), ["npm", "run", "check"], -1, self.repo / "src/Frontend", "no-restricted-imports")
+        self.restore()
+
     def built(self, kit: Path, name: str) -> Path:
         """Архив сборки, как его собирает kit.py build: каталог комплекта и tar.gz рядом."""
         folder = self.work / "archives" / name / f"agent-harness-{name}"
@@ -1763,6 +1780,9 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
+        if "node" in adapters:
+            sides.append(Smoke(kit_folder, [], root / "node-app"))
+            sides[-1].node_app()
         runs = (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, matrix, steps, packed, hosted, plain, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

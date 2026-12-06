@@ -4,7 +4,7 @@
 
 Как облачная сессия агента и раннер CI получают тулчейн проекта. Набор шагов задает манифест
 `.harness/project/manifest.json`: решение .NET
-`apps[].solution` и `.node-version` в корне. Установщики Vale, shellcheck и gitleaks идут всегда, остальные
+`apps[].solution` и приложения стека node (`node_stack.py`). Установщики Vale, shellcheck и gitleaks идут всегда, остальные
 приходят с модулями и стеками, которым инструмент нужен. Версии инструментов хранятся в машинных источниках, установщики -
 официальные.
 
@@ -37,7 +37,7 @@ WindowsApps; Linux и macOS берут `python3`. Заглушку WindowsApps W
 
 | Фаза | Скрипт | Когда идет | Что делает |
 | --- | --- | --- | --- |
-| снапшот окружения | [`cloud-setup.sh`](../../payload/.harness/utils/provisioning/scripts/cloud-setup.sh) | один раз при сборке окружения облачного агента, после `install` комплекта по lock | Vale, shellcheck; .NET SDK и PowerShell при решении .NET; Node и npm при `.node-version`; языковые серверы стеков `dotnet` и `node`; затем шаги проекта `setup.snapshot` манифеста |
+| снапшот окружения | [`cloud-setup.sh`](../../payload/.harness/utils/provisioning/scripts/cloud-setup.sh) | один раз при сборке окружения облачного агента, после `install` комплекта по lock | Vale, shellcheck; .NET SDK и PowerShell при решении .NET; Node и npm при приложении стека node; языковые серверы стеков `dotnet` и `node`; затем шаги проекта `setup.snapshot` манифеста |
 | старт сессии | [`session-start.sh`](../../payload/.harness/hooks/session-start.sh) | каждый старт сессии: [ссылки агентов](#ссылки-агентов) и уборка задач в фоне; остальное - только удаленной | тулчейн по манифесту, окружение сессии с расширением `agents.envScript`, языковые серверы стеков, зависимости репозитория, затем шаги проекта `setup.session` манифеста |
 
 `session-start.sh` пишет вывод шагов в журнал `.git/harness/session-start.log`, а в сессию отдает
@@ -177,12 +177,12 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 | `ensure-gitleaks.sh` | `core` | gitleaks в `~/.local/bin` для скана секретов | `GITLEAKS_VERSION` скрипта |
 | `ensure-dotnet-sdk.sh` | `stack/dotnet` | .NET SDK официальным `dotnet-install.sh` с проверкой подписи | ближайший вверх от решения `global.json` |
 | `ensure-pwsh.sh` | `stack/dotnet` | PowerShell для хука очистки кода .NET | `PWSH_VERSION` скрипта |
-| `ensure-node.sh` | `stack/node`, `review`, `issue-agent`, `alert-triage` | Node.js через NVM образа или архив nodejs.org | `.node-version`, без файла - `agents.cli.nodeVersion` |
-| `ensure-npm.sh` | `stack/node` | npm из `devEngines` корневого `package.json` | `devEngines` |
+| `ensure-node.sh` | `stack/node`, `review`, `issue-agent`, `alert-triage` | Node.js через NVM образа или архив nodejs.org | `node_stack.py version`: ближайший к приложению `.node-version`, без него - корневой, иначе `agents.cli.nodeVersion` |
+| `ensure-npm.sh` | `stack/node` | npm из `devEngines.packageManager` или `packageManager` каталога установки приложения | `package.json` каталога установки |
 | `ensure-lsp.sh` | `stack/dotnet`, `stack/node` | мост MCP `lsp-mcp.mjs` и языковые серверы из `.lsp-mcp.json`: npm-пакеты и `csharp-ls` в `HARNESS_LSP_HOME`, по умолчанию `~/.local/share/harness-lsp` | `.lsp-mcp.json` |
 | `ensure-agent-cli.sh` | `review`, `issue-agent`, `alert-triage` | CLI агента CI `claude-code`, `codex` или `cursor`: npm-пакет или архив выпуска со сверкой sha256; без npm сначала Node через `ensure-node.sh`, затем установка CLI в npm prefix окружения | `agents.cli` в `.harness/project/manifest.json` |
-| `ensure-stack.sh` | `core` | инструменты стеков приложений: `ensure-dotnet-sdk.sh` по решению каждого приложения, `ensure-node.sh` и `ensure-npm.sh` при `.node-version` и стеке `node`; общий шаг снапшота, старта удаленной сессии, CI GitLab и первого `apply` до гейтов | скрипты, которые он зовет |
-| `ensure-repo-deps.sh` | `core` | `npm ci` при корневом `package.json`, `dotnet restore` при решении | lock-файлы |
+| `ensure-stack.sh` | `core` | инструменты стеков приложений: `ensure-dotnet-sdk.sh` по решению каждого приложения, `ensure-node.sh` и `ensure-npm.sh` при приложении стека `node`; общий шаг снапшота, старта удаленной сессии, CI GitLab и первого `apply` до гейтов | скрипты, которые он зовет |
+| `ensure-repo-deps.sh` | `core` | `npm ci` в каталоге установки каждого приложения стека node, `dotnet restore` при решении | lock-файлы |
 | `toolchain-env.sh` | `core` | PATH и `DOTNET_ROOT` для поставленного тулчейна; `VSTEST_ARTIFACTS_BASE_DIRECTORY` там, где нет `/run/user/<uid>` | - |
 | `ensure-toolchain-profile.sh` | `core` | подключение окружения сессии `session-env.sh` в файлах старта Bash | - |
 | `session-env.sh` | `core` | окружение сессии агента: общий тулчейн и расширение `agents.envScript`; `--export` печатает его | - |
@@ -217,9 +217,10 @@ CLI агента ставит `ensure-agent-cli.sh <исполнитель>` в 
 - **Центральный каталог:** перечисляет каждый используемый пакет, неиспользуемых не держит. Проект без
   `Directory.Packages.props` выше себя - отказ: каталог заводится тем же изменением, что и первый
   `PackageReference`.
-- Node.js - `.node-version` корня, полный semver без префикса `v`. `engines.node` корневого
-  `package.json` повторяет его мажор: `>=N.0.0 <N+1`, где N - мажор `.node-version`.
-- npm-зависимости - корневой `package.json` и единственный lock-файл корня.
+- Node.js - ближайший к приложению стека node `.node-version`, полный semver без префикса `v`, одна версия на
+  все приложения. `engines.node` `package.json` каталога установки повторяет его мажор: `>=N.0.0 <N+1`, где N -
+  мажор `.node-version`.
+- npm-зависимости - `package.json` и lock-файл каталога установки приложения: свой каталог или корень workspace.
 - Воркфлоу ставят Node только действием `.github/actions/setup-node`; прямой вызов
   `actions/setup-node` - отказ.
 - Образы и скрипты читают версию из этих файлов и копий не держат.
@@ -243,7 +244,7 @@ CLI агента ставит `ensure-agent-cli.sh <исполнитель>` в 
   зеркало сохраняет Authenticode-подпись; явно заданные адреса GPG-подписи и ключа требуют еще
   успешной GPG-проверки.
 - `ensure-npm.sh` без `devEngines` принимает npm, который пришел с Node.
-- `ensure-repo-deps.sh` без корневого `package.json` пропускает npm, без решения - `dotnet restore`.
+- `ensure-repo-deps.sh` без приложения стека node пропускает npm, без решения - `dotnet restore`.
 - Без PowerShell хук очистки кода .NET перед коммитом не запускается; подготовка сессии называет
   отказ `ensure-pwsh.sh` вслух, но сессию не останавливает.
 - **LSP:** `ensure-lsp.sh` без Node.js отказывает, а без .NET SDK отказывает после установки моста: сервер C#
