@@ -1374,6 +1374,10 @@ class Smoke:
         self.check(msg("smoke_cursor_unchosen"), "cursor" in agents or (
             (self.repo / own).is_file() and not (self.repo / ".agents/skills/own").exists()
             and not (self.repo / ".cursor/rules/harness-text.mdc").exists()))
+        if "cursor" not in agents:
+            self.expect(msg("smoke_rule_unchosen"), [sys.executable, ".harness/kit/scripts/check/check-agent-files.py"], -1,
+                        reason=own)
+            run(["git", "rm", "-q", "--", own], self.repo)
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stack_verify", stack), self.harness("verify"))
         self.settled(stack)
