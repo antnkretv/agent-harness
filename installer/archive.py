@@ -14,6 +14,8 @@ from .questions import Pending, Session
 from .render import absent_entries, fragment_folder, registry_pruner
 from .resources import (
     CATALOG,
+    ENTRY,
+    KIT_MANIFEST,
     CONFIG,
     Refusal,
     kit_root,
@@ -63,7 +65,7 @@ def put(path: Path, data: bytes, executable: bool) -> None:
 
 def archive(folder: Path) -> Path:
     kit = load_kit(folder)
-    executables = {"ah.py"} | {"payload/" + path for path, meta in kit["files"].items() if meta.get("executable")}
+    executables = {ENTRY} | {"payload/" + path for path, meta in kit["files"].items() if meta.get("executable")}
     target = folder.with_name(folder.name + ".tar.gz")
     with target.open("wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as zipped, \
             tarfile.open(fileobj=zipped, mode="w", format=tarfile.PAX_FORMAT) as tar:
@@ -109,7 +111,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
         fragments = kit_dir / "fragments" / fragment_folder(module_path)
         extras += sorted(path.relative_to(kit_dir).as_posix() for path in fragments.rglob("*") if path.is_file())
     for path in extras:
-        put(folder / path, (kit_dir / path).read_bytes(), path == "ah.py")
+        put(folder / path, (kit_dir / path).read_bytes(), path == ENTRY)
     put(folder / CONFIG, config.encode("utf-8"), False)
     shipped = {key: value for key, value in kit.items() if key not in ("files", "dependencies", *SOURCE_KEYS)}
     shipped["files"] = files
@@ -117,7 +119,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     shipped["absent"] = {path: {key: meta[key] for key in ("module", "also") if key in meta}
                          for path, meta in sorted(absent_entries(kit, paths, catalog).items())}
     shipped["packed"] = {"config": digest, "paths": sorted(paths)}
-    put(folder / "kit.json", json_text(shipped).encode("utf-8"), False)
+    put(folder / KIT_MANIFEST, json_text(shipped).encode("utf-8"), False)
     return archive(folder)
 
 

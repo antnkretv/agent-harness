@@ -12,6 +12,7 @@ from .resources import (
     payload_module,
     DOCS_TOKEN,
     CATALOG,
+    KIT_MANIFEST,
     HERE,
     METHODOLOGY,
     SERVICE_AREAS,
@@ -220,7 +221,7 @@ def payload_modes(folder: Path) -> dict[str, bool]:
 
 
 def load_kit(folder: Path) -> dict:
-    kit = load_json(folder / "kit.json", msg("no_kit", folder))
+    kit = load_json(folder / KIT_MANIFEST, msg("no_kit", folder))
     if "rules" in kit:
         kit["files"] = kit_files(kit, payload_modes(folder))
         del kit["rules"]

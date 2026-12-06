@@ -749,9 +749,9 @@ def expect_refusal(ah, entry, reason: str, where: str, *fetch: str) -> None:
 
 def kit_home(module, root: Path) -> str:
     """Версия в кеше с верным отпечатком: загрузчик берет ее без сети."""
-    (root / "kit").mkdir(exist_ok=True)
-    (root / "kit" / "ah.py").write_text("", encoding="utf-8")
-    tree = module.tree_digest([("ah.py", b"")])
+    (root / "kit" / "installer").mkdir(parents=True, exist_ok=True)
+    (root / "kit" / module.ENTRY).write_text("", encoding="utf-8")
+    tree = module.tree_digest([(module.ENTRY, b"")])
     lock = {"kit": {"name": "agent-harness", "version": "0", "tree": tree}}
     shutil.copytree(root / "kit", module.home_of(lock["kit"]), dirs_exist_ok=True)
     (root / ".harness" / "project" / "lock.json").write_text(json.dumps(lock), encoding="utf-8")
@@ -835,7 +835,7 @@ def check_loader() -> None:
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(root / "kit", arcname="kit")
         ah.subprocess, ah.os = subprocess, os
-        if not (ah.unpacked(archive, root / "unpacked", tree) / "ah.py").is_file():
+        if not (ah.unpacked(archive, root / "unpacked", tree) / ah.ENTRY).is_file():
             fail("loader must unpack an archive with the data filter")
         guard = tarfile.data_filter
         del tarfile.data_filter

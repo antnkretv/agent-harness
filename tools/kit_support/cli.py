@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from installer.archive import archive
-from installer.resources import STACKS_WITH_ADAPTER, sha256
+from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, sha256
 
 from .comment_checks import comment_problems
 from .composition import composition
@@ -25,7 +25,7 @@ def check(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
         folder = stage(kit, Path(first))
         shipped = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
-        problems += leaks(leak_rules(kit, installed=False), folder, [path for path in shipped if path != "kit.json"])
+        problems += leaks(leak_rules(kit, installed=False), folder, [path for path in shipped if path != KIT_MANIFEST])
         packed = [archive(folder), archive(stage(kit, Path(second)))]
         digests = {sha256(path.read_bytes()) for path in packed}
         if len(digests) != 1:

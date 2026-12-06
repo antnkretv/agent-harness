@@ -20,7 +20,7 @@ sha256 - аргументы вызова; чего нет - спроси вла�
 его по шагу 1 `harness-init`.
 
 Архив установленной версии обновлению не нужен. Если он есть у владельца, до обновления
-`"$INSTALLED/payload/.harness/hooks/python.cmd" "$INSTALLED/ah.py" status --target <repo>` из его
+`"$INSTALLED/payload/.harness/hooks/python.cmd" "$INSTALLED/installer/ah.py" status --target <repo>` из его
 каталога `INSTALLED` печатает файлы и блоки комплекта, которые проект правил и обновление перепишет.
 
 ## 2. Ветка

@@ -19,7 +19,7 @@ from pathlib import Path
 from .catalog import effective, load_catalog
 from .documents import json_text
 from .render import plan
-from .resources import (GITHOOKS, KIT_LINK, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
+from .resources import (GITHOOKS, KIT_LINK, KIT_MANIFEST, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
                         msg, payload_module, prefixes, repository, say, sha256, visible_path)
 from .state import Installer
 from .verify import installed_kit
@@ -36,7 +36,7 @@ INSTALL_LOCK, INSTALL_WAIT = "harness/install.lock", 600
 
 def archive_build(archive: Path) -> tuple[str, dict, str]:
     with tarfile.open(archive) as tar:
-        manifests = [member for member in tar.getmembers() if member.name.count("/") == 1 and member.name.endswith("/kit.json")]
+        manifests = [member for member in tar.getmembers() if member.name.partition("/")[2] == KIT_MANIFEST]
         if len(manifests) != 1:
             raise Refusal(msg("install_archive_shape", archive))
         kit = json.loads(tar.extractfile(manifests[0]).read().decode("utf-8"))

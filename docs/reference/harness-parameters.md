@@ -869,7 +869,7 @@ use pipeline variables" в Settings => CI/CD => Variables) - `maintainer` или
 ## Архив под решения
 
 ```bash
-"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" pack --config <манифест или config.json> --out <каталог>
+"$KIT/payload/.harness/hooks/python.cmd" "$KIT/installer/ah.py" pack --config <манифест или config.json> --out <каталог>
 ```
 
 - **Решения:** `config.json` - решения без фактов: `{"decisions": {"stacks": ["dotnet"],

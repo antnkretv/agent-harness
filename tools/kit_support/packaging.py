@@ -9,7 +9,7 @@ from pathlib import Path
 from installer.archive import archive, pack_kit
 from installer.catalog import SOURCE_KEYS
 from installer.documents import json_text
-from installer.resources import DOCS_TOKEN, Refusal, docs_url, sha256, tracked_meta
+from installer.resources import DOCS_TOKEN, KIT_MANIFEST, Refusal, docs_url, sha256, tracked_meta
 
 from .composition import composition
 from .context import KIT, SHIPPED, manifest, msg
@@ -19,7 +19,7 @@ from .source import tree_files
 def shipped_manifest(kit: dict, folder: Path) -> dict:
     """Состав собранного комплекта: digest - по файлам, какими они легли в архив."""
     tree = {path.relative_to(folder).as_posix(): sha256(path.read_bytes())
-            for path in sorted(folder.rglob("*")) if path.is_file() and path.name != "kit.json"}
+            for path in sorted(folder.rglob("*")) if path.is_file() and path.relative_to(folder).as_posix() != KIT_MANIFEST}
     shipped = {key: value for key, value in kit.items() if key not in ("files", *SOURCE_KEYS)}
     shipped["files"] = dict(sorted(kit["files"].items()))
     shipped["digest"] = sha256(json_text({"manifest": shipped, "tree": tree}).encode("utf-8"))
@@ -39,7 +39,7 @@ def stage(kit: dict, out: Path) -> Path:
     for path in tree_files():
         meta = kit["files"].get(path.removeprefix("payload/"), {}) if path.startswith("payload/") else {}
         ship(path, folder, stable if meta and tracked_meta(meta) else docs)
-    (folder / "kit.json").write_text(json_text(shipped_manifest(kit, folder)), encoding="utf-8", newline="\n")
+    (folder / KIT_MANIFEST).write_text(json_text(shipped_manifest(kit, folder)), encoding="utf-8", newline="\n")
     return folder
 
 

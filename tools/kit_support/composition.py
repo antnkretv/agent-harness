@@ -30,6 +30,7 @@ from installer.verify import purpose_key
 from installer.resources import (
     TEMPLATES as INSTALLER_MESSAGES,
     DOCS_TOKEN,
+    KIT_MANIFEST,
     source_of,
     loader,
     PROJECT_BLOCK,
@@ -85,7 +86,7 @@ def composition(kit: dict) -> list[str]:
     problems += [msg("kit_undeclared", path) for path in sorted(present - declared)]
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
     # Правила и отличия записей читаются из исходного kit.json: load_kit отдает уже развернутую таблицу.
-    source = json.loads((KIT / "kit.json").read_text(encoding="utf-8"))
+    source = json.loads((KIT / KIT_MANIFEST).read_text(encoding="utf-8"))
     problems += [msg("kit_rule_unused", rule["glob"]) for rule in source["rules"]
                  if not any(path_pattern(rule["glob"]).match(path.removeprefix("payload/")) for path in present)]
     fields = set(FILE_FIELDS) - {"executable"}

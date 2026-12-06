@@ -4,11 +4,11 @@ import json
 import re
 
 from installer.catalog import FILE_FIELDS, enabled, manifest_defaults, shape_problems
-from installer.resources import SOURCES
+from installer.resources import CATALOG, SOURCES
 
 from .context import KIT, msg
 
-CATALOG_FILE = "modules.json"
+CATALOG_FILE = CATALOG
 # Поля настройки, которых читатель правила rule_setting не читает: значение - литерал манифеста или default.
 RULE_UNREAD = frozenset({"kind", "question", "labels", "requires", "origin", "sources", "secrets", "required"})
 # Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next.
