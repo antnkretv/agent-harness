@@ -5,6 +5,8 @@ import json
 import os
 import subprocess
 import sys
+import tarfile
+import tempfile
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -14,7 +16,7 @@ from .configure import origin_url
 from .prompt import answered
 from .install import apply
 from .lock_install import archive_build, loader
-from .resources import KIT_ENTRY, LOADER, LOCK, PROJECT, Refusal, git, kit_root, msg, read_lock, repository, say, sha256
+from .resources import KIT_ENTRY, LOADER, LOCK, PROJECT, Refusal, git, kit_root, kit_tree, msg, read_lock, repository, say, sha256
 
 
 def init(args: argparse.Namespace) -> int:
@@ -64,10 +66,25 @@ def upgrade(args: argparse.Namespace) -> int:
     given = args.new_archive
     archive = Path(given).resolve() if given else released(kit, args.version or latest(kit["repository"]))
     try:
-        return upgraded(root, installed, archive, args.answer)
+        handed = delegated(root, archive, args.answer)
+        return upgraded(root, installed, archive, args.answer) if handed is None else handed
     finally:
         if not given:
             archive.unlink(missing_ok=True)
+
+
+def delegated(root: Path, archive: Path, answers: list[str]) -> int | None:
+    with tempfile.TemporaryDirectory() as folder:
+        with tarfile.open(archive) as tar:
+            tar.extractall(folder, filter="data")
+        tops = [path for path in Path(folder).iterdir() if (path / KIT_ENTRY).is_file()]
+        if len(tops) != 1:
+            raise Refusal(msg("install_archive_shape", archive))
+        if kit_tree(tops[0]) == kit_tree():
+            return None
+        return subprocess.run([sys.executable, "-B", str(tops[0] / KIT_ENTRY), "upgrade", "--target", str(root),
+                               "--new-archive", str(archive), *[f"--answer={answer}" for answer in answers]],
+                              cwd=root, check=False).returncode
 
 
 def upgraded(root: Path, installed: dict, archive: Path, answers: list[str]) -> int:

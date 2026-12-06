@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OWN_ARCHIVE = ("init", "apply", "review")
-CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache")
+CACHE = Path.home() / ".cache"
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
 LOCK = ".harness/project/lock.json"
 ENTRY = "installer/ah.py"
