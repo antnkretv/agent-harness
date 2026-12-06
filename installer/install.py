@@ -158,8 +158,7 @@ def apply(args: argparse.Namespace) -> int:
     installer.shell(planned, lock)
     written = {path for path, _ in installer.report}
     hidden = ignored_lines(root, [item.path for item in planned if item.place == "shell"
-                                  and (item.path in written or (root / item.path).is_file())],
-                           {item.path: item.role for item in planned})
+                                  and (item.path in written or (root / item.path).is_file())])
     if hidden:
         for line in hidden:
             print("  - " + line)

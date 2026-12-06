@@ -28,6 +28,7 @@ from .catalog import (
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
 from .links import target_of
 from .resources import (
+    project_ignored,
     PROJECT_BLOCK,
     CONDITION,
     ENTRY,
@@ -220,6 +221,12 @@ def absent_paths(kit: dict, paths: frozenset[str], catalog: dict) -> set[str]:
     return set(absent_entries(kit, paths, catalog)) | set(kit.get("absent", []))
 
 
+def ignored_seeds(kit: dict, project: dict, paths: frozenset[str], catalog: dict, root: Path) -> set[str]:
+    seeds = {docs_target(installed_path(path, meta, paths, catalog), project) for path, meta in kit["files"].items()
+             if meta.get("role") == "seed" and wanted(meta, paths)}
+    return {path for path, *_ in project_ignored(root, sorted(seeds))} if seeds else set()
+
+
 def removed_seeds(lock: dict, root: Path) -> set[str]:
     return {path for path, entry in lock["files"].items()
             if entry.get("role") == "seed" and path.endswith(".md") and not (root / path).exists()}
@@ -284,11 +291,12 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     absent = absent_paths(kit, paths, catalog)
     unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
-    absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root)
+    hidden = ignored_seeds(kit, project, paths, catalog, root)
+    absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root) | hidden
     servers = agent_servers(kit, project, paths)
     items = []
     for path, meta in sorted(kit["files"].items()):
-        if not wanted(meta, paths):
+        if not wanted(meta, paths) or docs_target(installed_path(path, meta, paths, catalog), project) in hidden:
             continue
         data = shipped_bytes(kit_dir, kit, path, meta)
         executable = bool(meta.get("executable"))

@@ -106,10 +106,13 @@ def check_ignore(root: Path, paths) -> list[tuple[str, str, str, str]]:
                   (fields[start:start + 4] for start in range(0, len(fields) - 3, 4)))
 
 
-def ignored_lines(root: Path, paths, roles: dict) -> list[str]:
-    return [msg("verify_seed_ignored" if roles.get(path) == "seed" else "verify_ignored", path, pattern, source, number)
-            for path, pattern, source, number in check_ignore(root, paths)
-            if not pattern.startswith("!") and Path(source).name == ".gitignore" and not Path(source).is_absolute()]
+def project_ignored(root: Path, paths) -> list[tuple[str, str, str, str]]:
+    return [record for record in check_ignore(root, paths)
+            if not record[1].startswith("!") and Path(record[2]).name == ".gitignore" and not Path(record[2]).is_absolute()]
+
+
+def ignored_lines(root: Path, paths) -> list[str]:
+    return [msg("verify_ignored", path, pattern, source, number) for path, pattern, source, number in project_ignored(root, paths)]
 
 
 def hidden(root: Path, paths) -> list[tuple[str, str, str, str]]:

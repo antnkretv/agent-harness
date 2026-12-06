@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import json
 import os
 import posixpath
 import re
@@ -176,7 +177,18 @@ def check_links(files: list[str]) -> list[str]:
     return [f"{path} => {target}" for path, target, places in missing if not places & skipped]
 
 
-RETIRED_SPEC = re.compile(r"specs/(\d{8}-\d{6}-[a-z0-9-]+)")
+SPEC_NUMBERS = {"timestamp": r"\d{8}-\d{6}", "sequential": r"\d{3,}"}
+
+
+@functools.cache
+def retired_spec() -> re.Pattern:
+    try:
+        with open(os.path.join(ROOT, ".specify", "init-options.json"), encoding="utf-8") as handle:
+            numbering = json.load(handle).get("feature_numbering", "sequential")
+    except (OSError, ValueError):
+        numbering = "sequential"
+    number = SPEC_NUMBERS.get(numbering) or "|".join(SPEC_NUMBERS.values())
+    return re.compile(rf"specs/((?:{number})-[a-z0-9-]+)")
 SCANNED_SUFFIXES = (".md", ".py", ".sh", ".json", ".yml", ".yaml", ".cs", ".ts", ".tsx", ".js", ".mjs", ".txt")
 
 
@@ -190,7 +202,7 @@ def check_retired_specs(files: list[str]) -> list[str]:
         except (UnicodeDecodeError, OSError):
             continue
         seen: dict[str, int] = {}
-        for match in RETIRED_SPEC.finditer(text):
+        for match in retired_spec().finditer(text):
             seen.setdefault(match.group(1), text[: match.start()].count("\n") + 1)
         for slug, line in seen.items():
             if not os.path.isdir(os.path.join(ROOT, "specs", slug)):

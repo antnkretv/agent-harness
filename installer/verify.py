@@ -61,7 +61,7 @@ def integrity(root: Path, lock: dict) -> list[Finding]:
     files = lock["files"]
     managed = [path for path, entry in files.items() if entry.get("role") != "seed" or (root / path).is_file()]
     try:
-        lines = ignored_lines(root, managed, {path: entry.get("role") for path, entry in files.items()})
+        lines = ignored_lines(root, managed)
         lines += [msg("verify_hidden", path, pattern, source, number) for path, pattern, source, number in hidden(root, files)]
     except Refusal as refusal:
         lines = [str(refusal)]
