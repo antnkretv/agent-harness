@@ -43,7 +43,8 @@ WindowsApps; Linux и macOS берут `python3`. Заглушку WindowsApps W
 одну строку итога. При отказе шага подготовки или шага проекта он называет шаг и последние строки
 его вывода.
 
-`cloud-setup.sh` называет неудачный шаг. Отказ обязательного шага - Vale, shellcheck, .NET SDK,
+`session-start.sh` считает отказ `ensure-stack.sh` - SDK .NET, Node или npm стека - отказом старта, как
+отказ профиля Bash: без них гейты стека не проверяют код. `cloud-setup.sh` называет неудачный шаг. Отказ обязательного шага - Vale, shellcheck, .NET SDK,
 Node, npm или профиля Bash - дает ненулевой код: окружение без инструмента гейтов не считается
 подготовленным. PowerShell и языковые серверы необязательны: их отказ называется, подготовка
 продолжается. Хук старта сессии синхронный: сборки и гейты ждут конца подготовки.
@@ -179,6 +180,7 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 | `ensure-npm.sh` | `stack/node` | npm из `devEngines` корневого `package.json` | `devEngines` |
 | `ensure-lsp.sh` | `stack/dotnet`, `stack/node` | мост MCP `lsp-mcp.mjs` и языковые серверы из `.lsp-mcp.json`: npm-пакеты и `csharp-ls` в `HARNESS_LSP_HOME`, по умолчанию `~/.local/share/harness-lsp` | `.lsp-mcp.json` |
 | `ensure-agent-cli.sh` | `review`, `issue-agent`, `alert-triage` | CLI агента CI `claude-code`, `codex` или `cursor`: npm-пакет или архив выпуска со сверкой sha256; без npm сначала Node через `ensure-node.sh`, затем установка CLI в npm prefix окружения | `agents.cli` в `.harness/project/manifest.json` |
+| `ensure-stack.sh` | `core` | инструменты стеков приложений: `ensure-dotnet-sdk.sh` по решению каждого приложения, `ensure-node.sh` и `ensure-npm.sh` при `.node-version` и стеке `node`; общий шаг снапшота, старта удаленной сессии, CI GitLab и первого `apply` до гейтов | скрипты, которые он зовет |
 | `ensure-repo-deps.sh` | `core` | `npm ci` при корневом `package.json`, `dotnet restore` при решении | lock-файлы |
 | `toolchain-env.sh` | `core` | PATH и `DOTNET_ROOT` для поставленного тулчейна; `VSTEST_ARTIFACTS_BASE_DIRECTORY` там, где нет `/run/user/<uid>` | - |
 | `ensure-toolchain-profile.sh` | `core` | подключение окружения сессии `session-env.sh` в файлах старта Bash | - |

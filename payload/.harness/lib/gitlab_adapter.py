@@ -703,8 +703,12 @@ class GitLabForge(forge.Forge):
             payload["labels"] = ",".join(labels)
         return self._as_change(self._request("POST", "merge_requests", payload, ok=(200, 201)))
 
-    def edit_change(self, number: int, body: str) -> None:
-        self._update(number, {"description": hard_breaks(body)})
+    def edit_change(self, number: int, body: str | None, title: str | None = None) -> None:
+        fields = {} if body is None else {"description": hard_breaks(body)}
+        if title:
+            title = undrafted(title)
+            fields["title"] = f"Draft: {title}" if (self._merge_request(number) or {}).get("draft") else title
+        self._update(number, fields)
 
     def mark_ready(self, number: int) -> None:
         found = self._merge_request(number)

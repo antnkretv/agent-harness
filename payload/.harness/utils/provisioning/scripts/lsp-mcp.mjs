@@ -168,7 +168,8 @@ async function bridge() {
 
 try {
   const args = process.argv.slice(2);
-  if (args.length === 0) await bridge();
+  if (args.length === 1 && args[0] === "--help") console.log(lspUsage());
+  else if (args.length === 0) await bridge();
   else if (args.length === 1 && args[0] === "--typescript") await typescript();
   else if (args[0] === "--install-locked" && args.slice(1).every(arg => arg === "--force")
     && process.env.HARNESS_FILE_LOCK

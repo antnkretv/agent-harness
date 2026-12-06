@@ -74,7 +74,7 @@ def answered(root: Path, change: bool = False, scripted: dict | None = None) -> 
     kept = manifest.read_bytes() if manifest.is_file() else None
     folders = [folder for folder in (root / PROJECT).parents if folder != root and root in folder.parents and not folder.exists()]
 
-    def refused() -> Refusal:
+    def refused(pending: Question | None = None) -> Refusal:
         if kept is None:
             manifest.unlink(missing_ok=True)
         else:
@@ -82,7 +82,11 @@ def answered(root: Path, change: bool = False, scripted: dict | None = None) -> 
         for folder in folders:
             with suppress(OSError):
                 folder.rmdir()
-        return Refusal(msg("prompt_terminal", command))
+        if pending is None:
+            return Refusal(msg("prompt_terminal", command))
+        values = ", ".join(str(entry["value"]) for entry in pending.options) or "-"
+        return Refusal(msg("prompt_unanswered", command, pending.id, pending.text, values, value_text(pending.default) or "-",
+                           pending.id))
     given, first, state = dict(scripted or {}), True, {}
     while True:
         try:
@@ -97,7 +101,7 @@ def answered(root: Path, change: bool = False, scripted: dict | None = None) -> 
         if pending is None:
             return problems
         if alone:
-            raise refused()
+            raise refused(pending)
         library = library or questionary()
         try:
             given = {pending.id: asked(library, pending)}

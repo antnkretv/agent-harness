@@ -48,21 +48,14 @@ run() {
   { say "${say[@]}"; tail -n "+$((before + 1))" "$log" | tail -n 15; } >&"$out"
 }
 
-if [ -n "$solutions" ] && [ -x "$scripts/ensure-dotnet-sdk.sh" ]; then
-  while IFS= read -r solution; do
-    run hard "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
-  done <<< "$solutions"
+run hard "$scripts/ensure-stack.sh"
+if [ -n "$solutions" ]; then
   run @session_pwsh_failed "$scripts/ensure-pwsh.sh"
 fi
 
 run @session_vale_failed "$scripts/ensure-vale.sh"
 run @session_shellcheck_failed "$scripts/ensure-shellcheck.sh"
 run @session_gitleaks_failed "$scripts/ensure-gitleaks.sh"
-
-if [ -f .node-version ] && [ -x "$scripts/ensure-node.sh" ]; then
-  run @session_node_failed "$scripts/ensure-node.sh"
-  run @session_npm_failed "$scripts/ensure-npm.sh"
-fi
 
 run hard "$scripts/ensure-toolchain-profile.sh"
 

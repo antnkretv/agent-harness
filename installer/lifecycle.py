@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .catalog import load_kit
 from .configure import origin_url
-from .prompt import answered, terminal
+from .prompt import answered
 from .install import apply
 from .lock_install import archive_build, loader
 from .resources import LOADER, LOCK, PROJECT, Refusal, git, kit_root, msg, read_lock, repository, say, sha256
@@ -26,8 +26,6 @@ def change(args: argparse.Namespace) -> int:
 
 
 def configured(args: argparse.Namespace, change: bool) -> int:
-    if change and not terminal():
-        raise Refusal(msg("prompt_terminal", "change"))
     root = repository(args.target)
     quiet = os.environ.get("AGENT_HARNESS_COMMAND") == "upgrade"
     if not change and not quiet and not origin_url(root):
@@ -66,13 +64,13 @@ def upgrade(args: argparse.Namespace) -> int:
     given = args.new_archive
     archive = Path(given).resolve() if given else released(kit, args.version or latest(kit["repository"]))
     try:
-        return upgraded(root, installed, archive)
+        return upgraded(root, installed, archive, args.answer)
     finally:
         if not given:
             archive.unlink(missing_ok=True)
 
 
-def upgraded(root: Path, installed: dict, archive: Path) -> int:
+def upgraded(root: Path, installed: dict, archive: Path, answers: list[str]) -> int:
     _, shipped, tree = archive_build(archive)
     if tree == installed.get("tree"):
         return 0
@@ -85,8 +83,8 @@ def upgraded(root: Path, installed: dict, archive: Path) -> int:
     home = ah.home_of({**shipped, "tree": tree})
     if not ah.cached(home, tree):
         ah.unpacked(archive, home, tree)
-    run("ah.py init", [sys.executable, "-B", str(home / "ah.py"), "init", "--target", str(root), "--archive", str(archive)],
-        root, show=True, AGENT_HARNESS_COMMAND="upgrade")
+    run("ah.py init", [sys.executable, "-B", str(home / "ah.py"), "init", "--target", str(root), "--archive", str(archive),
+                       *[f"--answer={answer}" for answer in answers]], root, show=True, AGENT_HARNESS_COMMAND="upgrade")
     return 0
 
 

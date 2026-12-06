@@ -560,8 +560,9 @@ class GitHubForge(forge.Forge):
         added = self._call("POST", "issues", str(change.number), "labels", payload={"labels": list(labels)})
         return dataclasses.replace(change, labels=names(added))
 
-    def edit_change(self, number: int, body: str) -> None:
-        self._call("PATCH", "pulls", str(number), payload={"body": body})
+    def edit_change(self, number: int, body: str | None, title: str | None = None) -> None:
+        payload = {key: value for key, value in (("body", body), ("title", title)) if value is not None}
+        self._call("PATCH", "pulls", str(number), payload=payload)
 
     def mark_ready(self, number: int) -> None:
         pull = self._call("GET", "pulls", str(number))

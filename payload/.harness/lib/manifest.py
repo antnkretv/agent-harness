@@ -152,7 +152,8 @@ APP_ROLES = ("format", "lint", "analyze", "architecture", "test")
 def app_entries(app: dict) -> dict[str, dict]:
     entries = app.get("entries") if isinstance(app.get("entries"), dict) else {}
     folder = str(app.get("path") or ".")
-    return {role: {"command": entry["command"].strip(), "cwd": str(entry.get("cwd") or folder)}
+    return {role: {"command": entry["command"].strip(), "cwd": str(entry.get("cwd") or folder),
+                   **({"off": entry["off"]} if isinstance(entry.get("off"), dict) else {})}
             for role in APP_ROLES if isinstance(entry := entries.get(role), dict)
             and isinstance(entry.get("command"), str) and entry["command"].strip()}
 
@@ -180,7 +181,8 @@ def own_entries(app: dict) -> dict[str, dict]:
     links = check_links(str(app.get("check") or ""), npm_scripts(folder))
     own: dict[str, dict] = {}
     for role, entry in app_entries(app).items():
-        if (entry["command"] not in links or entry["cwd"] != folder) and entry not in own.values():
+        if (entry["command"] not in links or entry["cwd"] != folder) \
+                and (entry["command"], entry["cwd"]) not in {(seen["command"], seen["cwd"]) for seen in own.values()}:
             own[role] = entry
     return own
 

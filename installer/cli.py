@@ -21,13 +21,13 @@ def parser() -> argparse.ArgumentParser:
     initialized.set_defaults(handler=init)
     changed = commands.add_parser("change", help=msg("cli_change"))
     changed.set_defaults(handler=change)
-    for command in (initialized, changed):
-        command.add_argument("--answer", action="append", default=[], metavar="KEY=VALUE",
-                             help=msg("cli_answer"))
     upgraded = commands.add_parser("upgrade", help=msg("cli_upgrade"))
     chosen = upgraded.add_mutually_exclusive_group()
     chosen.add_argument("--version", help=msg("cli_version"))
     chosen.add_argument("--new-archive", help=msg("cli_init_archive"))
+    for command in (initialized, changed, upgraded):
+        command.add_argument("--answer", action="append", default=[], metavar="KEY=VALUE",
+                             help=msg("cli_answer"))
     upgraded.set_defaults(handler=upgrade)
     packed = commands.add_parser("pack", help=msg("cli_pack"))
     packed.add_argument("--config", required=True, help=msg("cli_pack_config"))

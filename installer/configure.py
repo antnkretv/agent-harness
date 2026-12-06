@@ -100,6 +100,9 @@ YES, NO = "yes", "no"
 CODEX = "codex"
 STAND_LIST = "modules.stands.extensions.mcp-stand.settings.list"
 SCRIPTS_FIRST = ("check", "test", "lint", "build")
+ROLE_SCRIPTS = {"format": ("format:check",), "lint": ("lint",), "analyze": ("typecheck",),
+                "architecture": ("lint:architecture",), "test": ("test", "test:unit")}
+DOTNET_ROLES = {"analyze": "dotnet build", "test": "dotnet test"}
 
 
 def configured(s: Session) -> dict:
@@ -323,8 +326,30 @@ def apps_of(s: Session, project: str) -> list[dict]:
         for key in APP_FIELDS:
             if key in app:
                 s.answers[f"apps.{app['id']}.{key}"] = s.answers.get(f"apps.{app['id']}.{key}") or {"value": app[key], "by": "owner"}
+        if entries := proposed_entries(s.root, app):
+            app["entries"] = entries
+            s.answers[f"apps.{app['id']}.entries"] = {"value": entries, "by": "owner"}
     s.pick("apps", [app["id"] for app in apps])
     return apps
+
+
+def proposed_entries(root: Path | None, app: dict) -> dict:
+    if app["stack"] == "node":
+        scripts = package_scripts(root / app["path"] / "package.json") or {} if root else {}
+        found = {role: {"command": f"npm run {script}"} for role, names in ROLE_SCRIPTS.items()
+                 if (script := next((name for name in names if name in scripts), ""))}
+    elif app["stack"] == "dotnet" and app.get("solution"):
+        links = [link.strip() for link in app["check"].split("&&")]
+        folder = folder_of(app["solution"])
+        own = {} if folder == app["path"] else {"cwd": folder}
+        found = {role: next(({"command": link} for link in links if link.startswith(program + " ")),
+                            {"command": f"{program} {posixpath.basename(app['solution'])} -c Release", **own})
+                 for role, program in DOTNET_ROLES.items()}
+    else:
+        found = {}
+    waivers, entries = app.get("waivers", {}), app.get("entries", {})
+    added = {role: entry for role, entry in found.items() if role not in entries and role not in waivers}
+    return {**entries, **added} if added else {}
 
 
 def app_id(path: str, project: str, stack: str, taken: set[str]) -> str:
