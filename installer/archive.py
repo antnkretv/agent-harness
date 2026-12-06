@@ -16,7 +16,6 @@ from .resources import (
     CATALOG,
     CONFIG,
     Refusal,
-    kit_documents,
     kit_root,
     load_json,
     msg,
@@ -104,7 +103,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
             continue
         files[path] = meta
         put(folder / "payload" / path, prune(path, shipped_bytes(kit_dir, kit, path, meta)), bool(meta.get("executable")))
-    extras = [*kit_documents(kit_dir), *runtime_files(kit_dir)]
+    extras = list(runtime_files(kit_dir))
     extras += sorted(path.relative_to(kit_dir).as_posix() for path in (kit_dir / "skills").rglob("*") if path.is_file())
     for module_path in sorted(paths):
         fragments = kit_dir / "fragments" / fragment_folder(module_path)

@@ -286,10 +286,6 @@ KNOWN_STACKS = tuple(payload_module("manifest_defaults", MANIFEST_DEFAULTS).STAC
 DOCS_KEYS = tuple(load_catalog_file()["docs"]["unions"])
 
 
-def kit_documents(root: Path) -> tuple[str, ...]:
-    return tuple(sorted(path.relative_to(root).as_posix() for path in (root / "docs" / "reference").rglob("*.md")))
-
-
 def runtime_files(root: Path) -> tuple[str, ...]:
     package = root / "installer"
     return ("ah.py", "installer/messages.env", CATALOG, "installer/requirements.txt", *(

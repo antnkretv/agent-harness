@@ -12,7 +12,7 @@ from installer.documents import json_text
 from installer.resources import DOCS_TOKEN, Refusal, docs_url, sha256, tracked_meta
 
 from .composition import composition
-from .context import KIT, KIT_DOCUMENTS, SHIPPED, manifest, msg
+from .context import KIT, SHIPPED, manifest, msg
 from .source import tree_files
 
 
@@ -71,9 +71,7 @@ def ship(path: str, folder: Path, docs: str) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(KIT / path, target)
     data = target.read_bytes()
-    linked = data.replace(DOCS_TOKEN.encode(), docs.encode())
-    if path not in KIT_DOCUMENTS:
-        linked = linked.replace(b"](docs/reference/", f"]({docs}/".encode())
+    linked = data.replace(DOCS_TOKEN.encode(), docs.encode()).replace(b"](docs/reference/", f"]({docs}/".encode())
     if linked != data:
         target.write_bytes(linked)
 
