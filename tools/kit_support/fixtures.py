@@ -11,7 +11,7 @@ MATRIX_REFUSALS = ((("modules.tracker=off", "modules.issue-agent=on"), "modules.
                    (("modules.forge=off",), "modules.forge"),
                    (("modules.agents=claude-code", "modules.agents.settings.developer=codex"), "modules.agents.settings.developer"),
                    (("extras=notifications", "modules.notifications=forge"), "modules.notifications"))
-# Значения настроек каталога в переборе матрицы по имени настройки: обязательных и тех, без которых change спрашивает.
+# Значения настроек каталога в переборе матрицы по имени настройки: обязательных и необязательных, которые матрица задает.
 MATRIX_VALUES = {"repo": "example/smoke", "project": "acme/smoke", "url": "https://example.com",
                  "projects": "PROJ", "grafana": "https://telemetry.example.com", "pathsFile": "deploy/edge.py",
                  "list": '[{"name": "production", "url": "https://mcp.example.com/mcp"}]'}
