@@ -187,13 +187,12 @@ def stop(jobs: list) -> None:
             handle.close()
 
 
-def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, stamp: dict, cost: dict,
-                 work: str) -> str:
+def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, stamp: dict, cost: dict) -> str:
     head = {"ReviewType": entry.get("marker", ""), "ReviewVerdict": STATE_WORD.get(state, state),
             "ReviewMode": msg("local_review_mode", mark, reason), "SHA": stamp["SHA"],
             "ReviewRound": stamp.get("Round", "")}
     values = {**head, **cost, "ReviewIcon": review_policy.icon(state),
-              "ReviewWorkflow": forge.run_url() or os.path.abspath(work)}
+              "ReviewWorkflow": forge.run_url()}
     frame = len(text_templates.render("review/verdict", {**values, "ReviewResult": ""}))
     text = text_templates.render("review/verdict", {
         **values, "ReviewResult": review_verdict.plain(body.strip(), review_verdict.MAX_BODY - frame)})
@@ -280,7 +279,7 @@ def format_result(entry: dict, text: str, mark: str, reason: str, work: str, cov
         say(TOOL, msg("local_chars_replaced", name))
     path = os.path.join(work, f"{name}.md")
     with open(path, "w", encoding="utf-8") as handle:
-        handle.write(verdict_body(entry, mark, reason, state, normalized_body, stamp, cost, work))
+        handle.write(verdict_body(entry, mark, reason, state, normalized_body, stamp, cost))
     return {"id": name, "state": state, "path": path}
 
 

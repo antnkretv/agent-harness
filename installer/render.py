@@ -90,6 +90,8 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
+        "harness.changeTypes": "\n".join(f"- [ ] {kind}" for kind in manifest_defaults().COMMITS),
+        "harness.commitTypes": ", ".join(f"`{kind}`" for kind in manifest_defaults().COMMITS),
         "harness.installDate": datetime.date.today().isoformat(),
         **runner_pools(project),
     }

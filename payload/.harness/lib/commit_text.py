@@ -5,11 +5,12 @@ import os
 import re
 import sys
 
+from manifest_defaults import COMMITS as TYPES
+
 TRAILER = re.compile(r"^[A-Za-z][A-Za-z0-9-]*: ")
 SCISSORS = re.compile(r"^# -+ >8 -+$")
 BODY_WORDS = 100
 HEADER_CHARS = 72
-TYPES = ("feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert")
 HEADER = re.compile(rf"(?:{'|'.join(TYPES)})(?:\([a-zA-Z0-9 ._/-]+\))?!?: .+")
 HEADER_TYPE = re.compile(rf"^(?:{'|'.join(TYPES)})(?:\([^)]*\))?!?: ")
 EXEMPT = ("Merge ", "Revert ", "Reapply ", "fixup! ", "squash! ", "amend! ")

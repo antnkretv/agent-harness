@@ -146,7 +146,7 @@ def local_head(state: str) -> str:
     """
     stamp = {"SHA": HEAD, "Task": "0" * 64, "Provider": "claude-code"}
     return plan.headline(local.verdict_body({"marker": "Ревью архитектуры"}, MARK, "", state, "", stamp,
-                                                     session_cost.values({}, None), "TestResults"))
+                                                     session_cost.values({}, None)))
 
 
 head_ok = local_head("approve")

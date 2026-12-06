@@ -304,6 +304,9 @@ def verified(context, stage: dict, step: dict):
         return wait("wait", values)
     if state in ("", "skipped", "success"):
         return wait("missing", values, counted=True)
+    base = head_checks(context.pull.base_sha).get(check_context()) if context.pull.base_sha else None
+    if getattr(base, "state", "") not in ("", "pending", "skipped", "success"):
+        return end("blocked", msg("gate_check_base_red", check_context(), context.pull.base_sha[:12], base.url or "-"))
     return act("fix", values)
 
 
