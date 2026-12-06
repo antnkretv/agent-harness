@@ -357,7 +357,7 @@ prose
   ставит `git update-index --add --chmod`: `git add` записал бы 100644. `update-index --add` не смотрит
   `.gitignore`, поэтому игнорируемый файл пропускается с предупреждением, и бит ему ставит повторный `apply`.
 - **Файл комплекта под `.gitignore`:** правило Visual Studio `[Rr]elease/` скрывало
-  `.harness/kit/scripts/release/`, и CI не получал `forge-setup.py` и `release.py`.
+  `.harness/kit/scripts/release/`, и CI не получал `forge-setup.py`.
 - **Теги раннеров:** форма `texts` допускает строку, а GitLab Runner - только список, поэтому
   строковый пул становится списком из одного элемента.
 - **`Directory.Build.targets`:** блок подключения пишется в тот файл, который MSBuild найдет для решения:
