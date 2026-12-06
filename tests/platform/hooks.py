@@ -324,6 +324,71 @@ def check_queued_check() -> None:
         facts_review.head_checks = saved
 
 
+def check_rewritten_base() -> None:
+    """Подлив базы: движение вперед - merge, переписанная база - rebase --onto от прежней базы, а push ветки после
+    переноса - с --force-with-lease. Рабочая копия с комплектом другой версии, чем в ее lock.json, ставит его заново."""
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
+    import script_paths  # noqa: F401
+    import ci_common
+    import facts_change
+    from types import SimpleNamespace
+
+    with tempfile.TemporaryDirectory() as folder:
+        repo = Path(folder)
+        env = {key: value for key, value in os.environ.items() if key not in GIT_LOCATION}
+
+        def git(*args: str) -> str:
+            done = run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, env=env)
+            if done.returncode:
+                fail(f"git {' '.join(args)}: {done.stderr}")
+            return done.stdout.strip()
+
+        def commit(name: str) -> str:
+            (repo / name).write_text(name, encoding="utf-8")
+            git("add", "--", name)
+            git("commit", "-q", "-m", name)
+            return git("rev-parse", "HEAD")
+
+        git("init", "-q", "-b", "main")
+        root = commit("root")
+        old = commit("old")
+        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", old)
+        git("switch", "-q", "-c", "task")
+        task = commit("task")
+        git("update-ref", "-m", "push", "refs/remotes/origin/task", task)
+        context = SimpleNamespace(data={"base": "origin/base", "branch": "task"}, path=repo, committed=True, pull=None)
+
+        def offered(fact, expected: str, **values: str) -> None:
+            context.head = git("rev-parse", "HEAD")
+            found = fact(context, {}, {})
+            if (found and found.variant) != expected or values and {key: found.values.get(key) for key in values} != values:
+                fail(f"{fact.__name__} must offer {expected} {values}, got {found and (found.variant, found.values)}")
+
+        git("switch", "-q", "--detach", old)
+        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", commit("forward"))
+        git("switch", "-q", "task")
+        offered(facts_change.merged_base, "merge")
+        git("switch", "-q", "--detach", root)
+        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", commit("rewritten"))
+        git("switch", "-q", "task")
+        offered(facts_change.merged_base, "rebase", OldBase=old[:12])
+        git("rebase", "-q", "--onto", "origin/base", old)
+        offered(facts_change.merged_base, None)
+        offered(facts_change.pushed, "rewritten")
+        git("update-ref", "-m", "push", "refs/remotes/origin/task", "HEAD~1")
+        offered(facts_change.pushed, "push")
+
+        kit = repo / "cache" / "kit"
+        kit.mkdir(parents=True)
+        (kit.parent / "kit.tree").write_text("tree-a", encoding="utf-8")
+        (repo / ".harness" / "project").mkdir(parents=True)
+        (repo / ".harness" / "kit").symlink_to(kit, target_is_directory=True)
+        for pinned, stale in (("tree-a", False), ("tree-b", True)):
+            (repo / ci_common.LOCK).write_text(json.dumps({"kit": {"tree": pinned}}), encoding="utf-8")
+            if ci_common.kit_stale(str(repo)) != stale:
+                fail(f"lock.json kit {pinned} against placed tree-a must {'' if stale else 'not '}be stale")
+
+
 def check_pipeline_deny() -> None:
     """В сессии конвейера настоящий agent-deny за dispatch.py отказывает на запрет методологии и на способ мержа."""
     environment = probe_env(PYTHONIOENCODING="utf-8", HARNESS_AGENT_RUN="1")
@@ -1154,6 +1219,7 @@ def main() -> int:
         check_release_merge()
         check_base_red()
         check_queued_check()
+        check_rewritten_base()
         check_marker_gate()
         check_agent_branches()
         check_session_gate()
