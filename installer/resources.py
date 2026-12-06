@@ -41,8 +41,10 @@ INSTALLED_ABSENT = ".harness/kit/state/absent.json"
 INSTALLED_FILES = ".harness/kit/state/files.json"
 
 
-INSTALLER = '"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py"'
-CATALOG = "modules.json"
+KIT_ENTRY = "installer/ah.py"
+KIT_MANIFEST = "installer/kit.json"
+INSTALLER = f'"$KIT/payload/.harness/hooks/python.cmd" "$KIT/{KIT_ENTRY}"'
+CATALOG = "installer/modules.json"
 MANIFEST_DEFAULTS = ".harness/lib/manifest_defaults.py"
 PROJECT = ".harness/project/manifest.json"
 METHODOLOGY = ".harness/methodology.json"
@@ -169,7 +171,7 @@ def prefixes(path: str) -> list[str]:
 
 
 def kit_root() -> Path:
-    if (HERE / "payload").is_dir() and (HERE / "kit.json").is_file():
+    if (HERE / "payload").is_dir() and (HERE / KIT_MANIFEST).is_file():
         return HERE
     raise Refusal(msg("no_kit", HERE))
 
@@ -286,13 +288,9 @@ KNOWN_STACKS = tuple(payload_module("manifest_defaults", MANIFEST_DEFAULTS).STAC
 DOCS_KEYS = tuple(load_catalog_file()["docs"]["unions"])
 
 
-def kit_documents(root: Path) -> tuple[str, ...]:
-    return tuple(sorted(path.relative_to(root).as_posix() for path in (root / "docs" / "reference").rglob("*.md")))
-
-
 def runtime_files(root: Path) -> tuple[str, ...]:
     package = root / "installer"
-    return ("ah.py", "installer/messages.env", CATALOG, "installer/requirements.txt", *(
+    return ("installer/messages.env", CATALOG, "installer/requirements.txt", *(
         path.relative_to(root).as_posix() for path in sorted(package.rglob("*.py"))
         if "__pycache__" not in path.parts))
 

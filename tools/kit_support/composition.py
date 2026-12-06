@@ -30,6 +30,7 @@ from installer.verify import purpose_key
 from installer.resources import (
     TEMPLATES as INSTALLER_MESSAGES,
     DOCS_TOKEN,
+    KIT_MANIFEST,
     source_of,
     loader,
     PROJECT_BLOCK,
@@ -45,18 +46,17 @@ from installer.resources import (
 
 from .methodology_form import METHODOLOGY as METHODOLOGY_FORM
 from .catalog_checks import catalog_paths, catalog_problems, rule_setting_problems, setting_holders, unknown_fields
-from .context import KIT, KIT_DOCUMENTS, REFERENCE, SHIPPED, catalog, msg
+from .context import KIT, REFERENCE, SHIPPED, catalog, msg
 from .source import tree_files
 
 
 INTERNAL_DOCS = ("docs/maintainers/",)
 DOCS_LINK = re.compile(r"(?:" + re.escape(DOCS_TOKEN) + r"|\]\(docs/reference)/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
 GIT_READ = (".gitignore", ".gitattributes")
-LOCAL_LINK = re.compile(r"\]\((?!https?:|#)([^)#\s]+)(?:#([\w-]+))?\)")
 
 
 def internal_docs(shipped: list[str]) -> list[str]:
-    problems = [msg("kit_internal_shipped", path) for path in shipped if path.startswith("docs/") and path not in KIT_DOCUMENTS]
+    problems = []
     for path in shipped:
         try:
             text = (KIT / path).read_text(encoding="utf-8")
@@ -69,14 +69,6 @@ def internal_docs(shipped: list[str]) -> list[str]:
                 problems.append(msg("kit_docs_target", path, found.group(0)))
             elif anchor and target.is_file() and anchor not in heading_slugs(target):
                 problems.append(msg("kit_docs_target", path, found.group(0)))
-    delivered = set(shipped)
-    for path in KIT_DOCUMENTS:
-        for found in LOCAL_LINK.finditer((KIT / path).read_text(encoding="utf-8")):
-            name, anchor = posixpath.normpath(posixpath.join(posixpath.dirname(path), found.group(1))), found.group(2)
-            target = KIT / name
-            inside = name in delivered or any(item.startswith(name + "/") for item in delivered)
-            if not inside or anchor and target.is_file() and anchor not in heading_slugs(target):
-                problems.append(msg("kit_local_target", path, found.group(0)))
     return problems
 
 
@@ -94,7 +86,7 @@ def composition(kit: dict) -> list[str]:
     problems += [msg("kit_undeclared", path) for path in sorted(present - declared)]
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
     # Правила и отличия записей читаются из исходного kit.json: load_kit отдает уже развернутую таблицу.
-    source = json.loads((KIT / "kit.json").read_text(encoding="utf-8"))
+    source = json.loads((KIT / KIT_MANIFEST).read_text(encoding="utf-8"))
     problems += [msg("kit_rule_unused", rule["glob"]) for rule in source["rules"]
                  if not any(path_pattern(rule["glob"]).match(path.removeprefix("payload/")) for path in present)]
     fields = set(FILE_FIELDS) - {"executable"}

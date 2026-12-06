@@ -16,7 +16,7 @@ from installer.documents import block_of, compose, json_text, markers
 from installer.resources import (INSTALLED_ABSENT, INSTALLED_FILES, LOADER, CONFIG, LOCK, POSIX_MODES,
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
-from installer.resources import GITHOOKS, kit_documents, kit_path, payload_module, source_of, unpack
+from installer.resources import KIT_ENTRY, GITHOOKS, KIT_MANIFEST, kit_path, payload_module, source_of, unpack
 from installer.lock_install import archive_build, git_file, loader
 from installer.verify import run_gate
 
@@ -47,7 +47,7 @@ from .fixtures import (
 from .source import leak_rules, leaks
 from .terminal import Dialog, dialog
 
-INSTALLER_PATHS = (".harness/kit/installer", ".harness/kit/kit.json",
+INSTALLER_PATHS = (".harness/kit/installer",
                    *(f"{folder}/skills/{name}" for folder in (".agents", ".claude", ".cursor", ".codex")
                      for name in ("harness-init", "harness-sync")))
 
@@ -132,7 +132,7 @@ def retitle(text: str, mark: str) -> str:
 
 def following(kit_folder: Path) -> str:
     """Следующий патч собранной версии: сценарий обновления не зависит от номера выпуска."""
-    major, minor, patch = json.loads((kit_folder / "kit.json").read_text(encoding="utf-8"))["version"].split(".")
+    major, minor, patch = json.loads((kit_folder / KIT_MANIFEST).read_text(encoding="utf-8"))["version"].split(".")
     return f"{major}.{minor}.{int(patch) + 1}"
 
 
@@ -140,11 +140,11 @@ def variant(kit_folder: Path, out: Path, version: str, edit) -> Path:
     """Следующая версия комплекта для проверки обновления: тот же состав, правка одного файла."""
     folder = out / f"kit-{version}"
     shutil.copytree(kit_folder, folder)
-    shipped = json.loads((folder / "kit.json").read_text(encoding="utf-8"))
+    shipped = json.loads((folder / KIT_MANIFEST).read_text(encoding="utf-8"))
     target = folder / "payload" / EDITED
     target.write_text(edit(target.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
     shipped["version"] = version
-    (folder / "kit.json").write_text(json_text(shipped), encoding="utf-8", newline="\n")
+    (folder / KIT_MANIFEST).write_text(json_text(shipped), encoding="utf-8", newline="\n")
     return folder
 
 
@@ -165,7 +165,7 @@ class Smoke:
         self.owner_answers: dict[str, str] = {}
 
     def installer(self, kit: Path | None = None) -> list[str]:
-        return [sys.executable, str((kit or self.kit) / "ah.py")]
+        return [sys.executable, str((kit or self.kit) / KIT_ENTRY)]
 
     def harness(self, *args: str) -> list[str]:
         """Обслуживание установки идет установщиком архива установленной версии: в проекте его нет."""
@@ -422,6 +422,17 @@ class Smoke:
         if done.returncode != 1:
             print(out, flush=True)
         self.expect(msg("smoke_prose_markdown"), lint + [document])
+        early, last = "scripts/smoke-a/messages.env", "scripts/smoke-c/messages.env"
+        self.write(early, "MSG_smoke_subject='Файл данный'\n")
+        self.write(last, "MSG_smoke_empty='Пусто'\nMSG_smoke_given='Ключ данный файл'\n")
+        done = run(lint + [early, last], self.repo)
+        out = done.stdout + done.stderr
+        passed = done.returncode == 1 and f"{last}:2" in out and "smoke_given" in out and early not in out
+        self.check(msg("smoke_prose_last_registry"), passed)
+        if not passed:
+            print(out, flush=True)
+        for path in (early, last):
+            (self.repo / path).unlink()
         layer = ".harness/kit/scripts/smoke/messages.env"
         self.write(layer, self.read(registry))
         self.expect(msg("smoke_prose_kit_layer"), lint + [layer])
@@ -627,7 +638,7 @@ class Smoke:
         обрывается двоеточием; verify называет инструмент без версии в kit.json по источнику версии."""
         probe = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
                  "from installer import lifecycle, verify; from installer.resources import Refusal\n"
-                 "try:\n lifecycle.run('ah.py verify', [sys.executable, '-B', str(Path(sys.argv[1]) / 'ah.py'), 'verify', '--bogus'], "
+                 "try:\n lifecycle.run('ah.py verify', [sys.executable, '-B', str(Path(sys.argv[1]) / 'installer' / 'ah.py'), 'verify', '--bogus'], "
                  "Path.cwd(), show=True)\nexcept Refusal as error:\n print(error)\n"
                  "kit = {'dependencies': [{'name': 'nope', 'need': 'required', 'source': 'global.json решения', "
                  "'probe': ['harness-smoke-nope', '--version']}]}\n"
@@ -983,9 +994,9 @@ class Smoke:
         self.expect(msg("smoke_apply_again"), self.apply(newer))
         self.check(msg("smoke_idempotent"), self.clean())
         rebuilt = variant(newer, self.work / "rebuilt", version, lambda text: text)
-        shipped = json.loads((rebuilt / "kit.json").read_text(encoding="utf-8"))
+        shipped = json.loads((rebuilt / KIT_MANIFEST).read_text(encoding="utf-8"))
         shipped["digest"] = sha256(b"smoke-rebuilt")
-        (rebuilt / "kit.json").write_text(json_text(shipped), encoding="utf-8", newline="\n")
+        (rebuilt / KIT_MANIFEST).write_text(json_text(shipped), encoding="utf-8", newline="\n")
         notice = kit_msg("apply_same_version", version, "\0", "\0").split("\0")[0]
         self.upgrade(msg("smoke_same_version"), rebuilt, reason=notice)
         self.commit(f"chore: пересборка комплекта {version}")
@@ -1378,7 +1389,7 @@ class Smoke:
         lock = self.read_json(LOCK)
         lock["kit"]["repository"] = releases.as_uri()
         for kit in (self.kit, newer):
-            shipped = json.loads((kit / "kit.json").read_text(encoding="utf-8"))
+            shipped = json.loads((kit / KIT_MANIFEST).read_text(encoding="utf-8"))
             published = releases / loader().release({**lock["kit"], "version": shipped["version"]}).removeprefix(releases.as_uri() + "/")
             published.parent.mkdir(parents=True, exist_ok=True)
             data = self.archive_of(kit).read_bytes()
@@ -1389,7 +1400,7 @@ class Smoke:
         self.commit("chore: установка комплекта из выпуска")
         empty = {"AGENT_HARNESS_CACHE": str(self.work / "download-cache")}
         self.expect(msg("smoke_release_download"), [sys.executable, str(self.repo / LOADER), "install"], env=empty)
-        self.check(msg("smoke_release_cached"), (self.work / "download-cache" / f"{lock['kit']['name']}-{lock['kit']['version']}" / "kit" / "ah.py").is_file())
+        self.check(msg("smoke_release_cached"), (self.work / "download-cache" / f"{lock['kit']['name']}-{lock['kit']['version']}" / "kit" / KIT_ENTRY).is_file())
         branch = run(["git", "branch", "--show-current"], self.repo).stdout.strip()
         run(["git", "switch", "-q", "-c", "smoke/own-work"], self.repo)
         shell = ".harness/hooks/dispatch.py"
@@ -1565,7 +1576,7 @@ class Smoke:
         """install.sh выпуска: без терминала отказывает до загрузки, в терминале скачивает архив версии, сверяет
         sha256 и ставит проект через ah init."""
         self.bootstrap()
-        shipped = json.loads((self.kit / "kit.json").read_text(encoding="utf-8"))
+        shipped = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))
         releases = (self.work / "script-releases").as_uri()
         published = Path(loader().release({**shipped, "repository": releases}).removeprefix("file://"))
         published.parent.mkdir(parents=True, exist_ok=True)
@@ -1645,14 +1656,14 @@ class Smoke:
         kit = self.work / "packed" / archives[0].name.removesuffix(".tar.gz")
         # Pack из checkout комплекта разворачивает правила kit.json сам: манифест его архива - тот же, без digest полной сборки.
         source = self.work / "pack-source"
-        if self.expect(msg("smoke_pack"), [sys.executable, str(KIT / "ah.py"), "pack", "--config", str(config), "--out", str(source)],
+        if self.expect(msg("smoke_pack"), [sys.executable, str(KIT / KIT_ENTRY), "pack", "--config", str(config), "--out", str(source)],
                        cwd=self.work):
-            built = {key: value for key, value in json.loads((kit / "kit.json").read_text(encoding="utf-8")).items() if key != "digest"}
-            self.check(msg("smoke_pack_source"), [json.loads(path.read_text(encoding="utf-8")) for path in source.glob("*/kit.json")] == [built])
+            built = {key: value for key, value in json.loads((kit / KIT_MANIFEST).read_text(encoding="utf-8")).items() if key != "digest"}
+            self.check(msg("smoke_pack_source"), [json.loads(path.read_text(encoding="utf-8")) for path in source.glob("*/" + KIT_MANIFEST)] == [built])
         self.check(msg("smoke_pack_trimmed"), not any((kit / "payload" / source_of(path)).exists() for path in NODE_FILES)
                    and all((kit / "payload" / source_of(path)).is_file() for path in DOTNET_FILES)
                    and all((kit / path).is_file() for path in (CONFIG, "skills/harness-init/SKILL.md"))
-                   and all((kit / path).read_bytes() == (self.kit / path).read_bytes() for path in kit_documents(self.kit)))
+                   and not (kit / "docs").exists())
         self.adapters = ["dotnet"]
         self.archives[kit] = archives[0]
         self.bootstrap()

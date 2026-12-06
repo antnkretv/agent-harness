@@ -15,7 +15,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 Установщик в проект не ставится: `init`, `change`, `apply`, `verify`, `status`, `doctor` и остальные
 команды запускает `ah.py` из архива комплекта. В подключенном проекте их передает загрузчик
 `python3 .harness/ah.py <команда>`, а в командах ниже до подключения -
-`"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py"`, где `KIT` - каталог распакованного архива.
+`"$KIT/payload/.harness/hooks/python.cmd" "$KIT/installer/ah.py"`, где `KIT` - каталог распакованного архива.
 
 Модуль - его настройки и расширения. Расширение - конкретная технология со своими настройками:
 модуль `forge` с расширением `github`, модуль `tracker` с расширениями `github-issues` и `jira`.
@@ -430,7 +430,7 @@ GitLab, `jira_adapter.py` у Jira. Выключенный трекер оста�
 
 ## Приемка
 
-`"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" verify --target .` - приемка установки
+`"$KIT/payload/.harness/hooks/python.cmd" "$KIT/installer/ah.py" verify --target .` - приемка установки
 комплектом установленной версии: другой архив `verify` отклоняет. Проверяет:
 
 1. параметры манифеста `.harness/project/manifest.json` по каталогу модулей; объект git манифеста совпадает с

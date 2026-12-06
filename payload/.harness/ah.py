@@ -14,9 +14,10 @@ OWN_ARCHIVE = ("init", "apply", "review")
 CACHE = Path(os.environ.get("AGENT_HARNESS_CACHE") or Path.home() / ".cache")
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
 LOCK = ".harness/project/lock.json"
+ENTRY = "installer/ah.py"
 MSG_unpinned='ah: в .harness/project/lock.json нет kit.tree: комплект ставится командой apply --archive'
 MSG_no_archive='ah: после --archive нужен путь к архиву'
-MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с ah.py'
+MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с installer/ah.py'
 MSG_built='ah: файлы архива %s не сходятся с kit.tree %s из lock.json'
 MSG_uncached='ah: версии %s нет в кеше %s, а адреса выпуска в lock.json нет: передайте архив флагом --archive'
 MSG_download='ah: архив выпуска %s не скачан: %s. Передайте архив флагом --archive'
@@ -42,7 +43,7 @@ def tree_digest(files) -> str:
 
 
 def genuine(top: Path, tree: str) -> bool:
-    return (top / "ah.py").is_file() and tree_digest(
+    return (top / ENTRY).is_file() and tree_digest(
         (path.relative_to(top).as_posix(), path.read_bytes()) for path in top.rglob("*")
         if path.is_file() and "__pycache__" not in path.parts) == tree
 
@@ -57,7 +58,7 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
     try:
         with tarfile.open(archive) as tar:
             tar.extractall(work, filter="data")
-        tops = [path for path in work.iterdir() if (path / "ah.py").is_file()]
+        tops = [path for path in work.iterdir() if (path / ENTRY).is_file()]
         if len(tops) != 1:
             sys.exit(msg("shape", archive))
         if not genuine(tops[0], tree):
@@ -88,7 +89,7 @@ def marked(home: Path, tree: str) -> None:
 
 
 def cached(home: Path, tree: str) -> bool:
-    if not (home / "ah.py").is_file():
+    if not (home / ENTRY).is_file():
         return False
     try:
         if (home.parent / "kit.tree").read_text(encoding="utf-8").strip() == tree:
@@ -219,7 +220,7 @@ def relinked(link: Path, home: Path) -> None:
 
 
 def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-B", str(link / "ah.py"), *args, "--target", str(ROOT)],
+    return subprocess.run([sys.executable, "-B", str(link / ENTRY), *args, "--target", str(ROOT)],
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, **streams)
 
 
