@@ -455,9 +455,9 @@ def with_given(raw, given: dict[str, bool]) -> list[str]:
 def stands_of(s: Session) -> None:
     known = s.stored(STAND_LIST, lambda raw: raw if isinstance(raw, list) else json.loads(raw))
     known = [item for item in known if isinstance(item, dict)] if isinstance(known, list) else []
-    if s.inferring and not known and module_on(s, "stands") and not any(STAND.fullmatch(key) for key in s.answers):
+    if known and STAND_LIST in s.incoming:
         s.pick("modules.stands", "mcp-stand")
-        s.pick(STAND_LIST, [])
+        s.pick(STAND_LIST, known)
         return
     records, number = [], 1
     while True:

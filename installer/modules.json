@@ -311,7 +311,7 @@
               "shape": "records",
               "fields": {"required": ["name", "url"]},
               "kind": "decision",
-              "default": [],
+              "required": true,
               "title": "Стенды"
             }
           }

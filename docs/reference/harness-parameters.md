@@ -526,7 +526,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `stands/mcp-stand.list` | `decision` | `records` | стенды: `name` - имя сервера MCP у агентов, `url` - адрес `<public_url>/mcp` экземпляра; оба поля обязательны |
+| `stands/mcp-stand.list` | `decision` | `records` | стенды: `name` - имя сервера MCP у агентов, `url` - адрес `<public_url>/mcp` экземпляра; оба поля обязательны. Список обязателен и не пуст: модуль без стенда агентам ничего не дает. `init` и `change` спрашивают стенды по одному, ответ `--answer modules.stands.extensions.mcp-stand.settings.list=<JSON>` их заменяет |
 
 ### Серверы MCP агентов
 
