@@ -1,0 +1,1 @@
+Ветка ${TaskBranch} на удаленной не входит в историю рабочей копии: ее коммиты перенесли на новую базу. Запушь ее командой git push --force-with-lease --force-if-includes origin HEAD:${TaskBranch}. Если git отклонит push, на удаленной есть коммиты, которых в рабочей копии не было: подлей их командой git merge origin/${TaskBranch} и запушь снова.

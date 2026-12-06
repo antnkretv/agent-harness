@@ -80,6 +80,9 @@ def merged_base(context, stage: dict, step: dict):
     behind = git_run("merge-base", "--is-ancestor", base, "HEAD", cwd=context.path, check=False).returncode == 1
     if not behind or context.committed and context.pull and context.pull.state == "open" and pending(context):
         return None
+    old = git("merge-base", "--fork-point", base, "HEAD", check=False, cwd=context.path)
+    if old and git_run("merge-base", "--is-ancestor", old, base, cwd=context.path, check=False).returncode == 1:
+        return act("rebase", {"BaseRef": base, "OldBase": old[:12]})
     return act("merge", {"BaseRef": base})
 
 
@@ -115,7 +118,10 @@ def observe_clean(pipeline) -> dict:
 def pushed(context, stage: dict, step: dict):
     remote = git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + context.data["branch"], check=False,
                  cwd=context.path)
-    return None if remote == context.head else act("push", {"TaskBranch": context.data["branch"]})
+    if remote == context.head:
+        return None
+    rewritten = remote and git_run("merge-base", "--is-ancestor", remote, "HEAD", cwd=context.path, check=False).returncode == 1
+    return act("rewritten" if rewritten else "push", {"TaskBranch": context.data["branch"]})
 
 
 def draft_values(context) -> dict:
@@ -228,12 +234,12 @@ FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
                       report=assumptions),
-    "base-merged": Fact(merged_base, {"merge": ("BaseRef",)}, observe=observe_base, evidence=observe_base, history=True,
+    "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
     "committed": Fact(commits, {"commit": (), "implement": ()}, observe=observe_commits, evidence=observe_commits,
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
-    "pushed": Fact(pushed, {"push": ("TaskBranch",)}),
+    "pushed": Fact(pushed, dict.fromkeys(("push", "rewritten"), ("TaskBranch",))),
     "draft-open": Fact(opened, {"draft": ("BaseBranch", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
