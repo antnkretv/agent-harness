@@ -193,7 +193,7 @@ payload/.harness/hooks/python.cmd tools/kit.py check                 # сост�
 payload/.harness/hooks/python.cmd tools/kit.py check --adapters      # то же со smoke сторон, адаптеров node и dotnet и корпусом анализаторов
 payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без smoke
 payload/.harness/hooks/python.cmd tools/kit.py check --matrix        # со всеми вариантами матрицы модулей каталога: check.yml по расписанию
-python3 .harness/ah.py upgrade --new-archive <архив>                 # в проекте: сборка ветки или предвыпуск
+"$KIT/payload/.harness/hooks/python.cmd" "$KIT/installer/ah.py" upgrade --target <repo> --new-archive <архив>   # в проекте: сборка ветки или предвыпуск
 ```
 
 - **PowerShell и Windows:** команды вызывай через `tools/python.ps1`. Smoke ведет вопросы

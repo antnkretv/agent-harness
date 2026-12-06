@@ -50,6 +50,8 @@ from .fixtures import (
 from .source import leak_rules, leaks
 from .terminal import Dialog, dialog
 
+# Выпуски с другой разметкой архива, с которых проект обновляется установщиком нового архива.
+RELEASED = ("v1.1.0", "v1.1.1-rc.3")
 INSTALLER_PATHS = (".harness/kit/installer",
                    *(f"{folder}/skills/{name}" for folder in (".agents", ".claude", ".cursor", ".codex")
                      for name in ("harness-init", "harness-sync")))
@@ -1048,6 +1050,38 @@ class Smoke:
         self.commit(f"chore: пересборка комплекта {version}")
         self.reconfigure()
 
+    def from_release(self, tag: str) -> None:
+        """Проект, поставленный выпуском tag, обновляет установщик собранного архива командой upgrade --target, а
+        не загрузчик проекта: установщик прежней версии разметку нового архива не знает. Архив другой сборки
+        установщик передает ее установщику. После обновления verify без ошибок, а повторный apply ничего не меняет."""
+        source, out, before = self.work / "source", self.work / "released", self.work / "before"
+        run(["git", "worktree", "add", "-q", "--detach", str(source), tag], KIT)
+        try:
+            run([sys.executable, "tools/kit.py", "build", "--out", str(out)], source)
+            old = next(path for path in out.iterdir() if path.is_dir())
+            script = ("import sys; from pathlib import Path; sys.path.insert(0, '.'); from tools.kit_support import smoke; "
+                      "smoke.ENV['AGENT_HARNESS_CACHE'] = sys.argv[3]; scenario = smoke.Smoke(Path(sys.argv[1]), [], Path(sys.argv[2])); "
+                      "scenario.bootstrap(); sys.exit(0 if scenario.configure('init', *scenario.answers()) else 1)")
+            installed = run([sys.executable, "-c", script, str(old), str(before), ENV["AGENT_HARNESS_CACHE"]], source)
+        finally:
+            run(["git", "worktree", "remove", "--force", str(source)], KIT)
+        self.check(msg("smoke_released_installed", tag), installed.returncode == 0)
+        if installed.returncode:
+            print(installed.stdout + installed.stderr, flush=True)
+            return
+        self.repo = before / "project"
+        self.commit(f"chore: harness {tag}")
+        newer = variant(self.kit, self.work, following(self.kit), lambda text: text)
+        upgrade = [*self.installer(), "upgrade", "--target", str(self.repo), "--new-archive", str(self.archive_of(newer))]
+        if not self.expect(msg("smoke_released_upgrade", tag), upgrade):
+            return
+        self.check(msg("smoke_released_handed", tag), self.read_json(LOCK)["kit"]["version"] == following(self.kit))
+        self.installed = newer
+        self.expect(msg("smoke_released_verify", tag), self.harness("verify", "--no-gates"))
+        self.commit(f"chore: обновление harness с {tag}")
+        self.expect(msg("smoke_apply_again"), self.apply(newer))
+        self.check(msg("smoke_released_settled", tag), self.clean())
+
     def reconfigure(self) -> None:
         """Правка манифеста без apply - отказ verify и гейта конвейера; apply рендерит новое значение."""
         project = self.read_json(PROJECT)
@@ -1836,6 +1870,10 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict, full: bool = False) 
         hosted.gitlab_jira()
         plain = Smoke(kit_folder, [], root / "gitlab-plain")
         plain.gitlab_plain()
+        released = []
+        for tag in RELEASED:
+            released.append(Smoke(kit_folder, [], root / tag))
+            released[-1].from_release(tag)
         sides = []
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
@@ -1843,7 +1881,8 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict, full: bool = False) 
         if "node" in adapters:
             sides.append(Smoke(kit_folder, [], root / "node-app"))
             sides[-1].node_app()
-        runs = (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, matrix, steps, packed, hosted, plain, *sides)
+        runs = (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, matrix, steps, packed, hosted, plain,
+                *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
 
