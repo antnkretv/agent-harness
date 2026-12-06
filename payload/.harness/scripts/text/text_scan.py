@@ -4,7 +4,7 @@ import os
 import posixpath
 import re
 from collections.abc import Set
-from ci_common import ROOT, generated_path, shell_files, msg, skill_path, tracked as listed
+from ci_common import ROOT, TEST_PATH, generated_path, shell_files, msg, skill_path, tracked as listed
 from generated_sources import VENDORED
 from code_text import frontend_surface, js_surface, powershell_surface, python_surface
 from shell_text import MSG_LINE, WORKFLOW_ROOT, balanced, lex, shell_surface, workflow_surface
@@ -17,6 +17,8 @@ CI_ROOTS = (WORKFLOW_ROOT, ".gitlab-ci.yml", ".gitlab/ci/")
 def ci_yaml(path: str) -> bool:
     return path.startswith(CI_ROOTS) and path.endswith((".yml", ".yaml"))
 TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__)/|\.test\.|(^|/)test_[^/]*\.py$|_test\.py$")
+JS_SOURCES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
+JS_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.{1,2}/[^"']+)["']""")
 
 SHARED_REGISTRY = ".harness/kit/utils/provisioning/messages.env"
 PROJECT_REGISTRY = ".harness/project/messages.env"
@@ -36,8 +38,26 @@ SPEC = re.compile(r"%(.)", re.DOTALL)
 
 
 def tracked() -> list[str]:
-    return [p for p in listed()
-            if not p.startswith(VENDORED) and not TESTS.search(p) and not generated_path(p)]
+    paths = [p for p in listed() if not p.startswith(VENDORED) and not generated_path(p)]
+    tests = test_code(paths)
+    return [p for p in paths if p not in tests]
+
+
+def test_code(paths: list[str]) -> set[str]:
+    tests = {p for p in paths if TESTS.search(p) or TEST_PATH.search(p)}
+    known, importers = set(paths), {}
+    for path in paths:
+        if not path.endswith(JS_SOURCES):
+            continue
+        for target in JS_IMPORT.findall(read(path)):
+            base = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+            stems = (base, base.removesuffix(".js"), base + "/index")
+            found = next((stem + suffix for stem in stems for suffix in ("", *JS_SOURCES) if stem + suffix in known), None)
+            if found:
+                importers.setdefault(found, set()).add(path)
+    while added := {path for path, by in importers.items() if path not in tests and by <= tests}:
+        tests |= added
+    return tests
 
 
 def read(path: str) -> str:

@@ -427,8 +427,10 @@ class Smoke:
         self.expect(msg("smoke_prose_kit_layer"), lint + [layer])
         shutil.rmtree(self.repo / ".harness/kit/scripts/smoke")
         config = self.read(".vale.ini")
-        self.write(".vale.ini", config.replace("# project:end", "[*.txt]\nBasedOnStyles = HumanizedText\n# project:end"))
-        self.expect(msg("smoke_prose_broad_section"), lint + [registry], -1, reason="[*.txt]")
+        self.write(".vale.ini", config.replace("# project:end", "[**/*{User,Log}Messages.cs]\nBasedOnStyles = HumanizedText\n# project:end"))
+        done = run(lint + [registry], self.repo)
+        out = done.stdout + done.stderr
+        self.check(msg("smoke_prose_project_section"), done.returncode == 1 and "smoke_dash" in out and "smoke_yo" in out)
         self.write(".vale.ini", config.replace("# project:end", "[**/*.messages.txt]\nHumanizedText.Typography = NO\n# project:end"))
         done = run(lint + [registry], self.repo)
         out = done.stdout + done.stderr
@@ -744,7 +746,22 @@ class Smoke:
         finally:
             run(["git", "worktree", "remove", "--force", str(tree)], self.repo)
 
+    def test_texts(self) -> None:
+        """Тексты тестового кода вне правила реестра: тест и модуль, который импортирует только тест; модуль, который
+        импортирует и код вне тестов, правило проверяет."""
+        gate = [sys.executable, ".harness/kit/scripts/check/check-text-registry.py"]
+        self.write("e2e/fixtures/routes.ts", 'export const routes = ["Главная"];\n')
+        self.write("e2e/support/shared.ts", 'export const label = "Общий";\n')
+        self.write("e2e/home.spec.ts", 'import { routes } from "./fixtures/routes";\nimport { label } from "./support/shared.js";\n')
+        run(["git", "add", "--", "e2e"], self.repo)
+        self.expect(msg("smoke_registry_tests"), gate)
+        self.write("tools/report.ts", 'import { label } from "../e2e/support/shared";\n')
+        run(["git", "add", "--", "tools/report.ts"], self.repo)
+        self.expect(msg("smoke_registry_tests_shared"), gate, -1, reason="e2e/support/shared.ts")
+        self.restore()
+
     def violations(self) -> None:
+        self.test_texts()
         self.failure_texts()
         self.line_endings()
         self.push_line_endings()
