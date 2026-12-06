@@ -252,6 +252,11 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
 4. **Предвыпуск:** пуш в `integration/<тема>` публикует `v<версия>-rc.<N>` той же сборкой. Предвыпуск
    и сборка ветки ставятся в проект только архивом: `ah upgrade --new-archive <архив>`, в клоне с
    lock этой сборки - `ah install --archive <архив>`. Архив PR - артефакт прогона check.
+5. **Проверка предвыпуска:** PR `develop` -> `master` вливается только после проверки `v<версия>-rc.<N>` на
+   эталонных проектах beerent и cream-trial. Тело PR выпуска несет чек-лист по каждому проекту:
+   - [ ] установка с нуля;
+   - [ ] обновление скиллом harness-sync;
+   - [ ] прогон `/ah-issue-dev` до Ready.
 
 Повтор задания выпуска - [заметка к `release.yml`](#githubworkflowsreleaseyml).
 
