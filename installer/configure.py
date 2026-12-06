@@ -453,8 +453,11 @@ def with_given(raw, given: dict[str, bool]) -> list[str]:
 
 
 def stands_of(s: Session) -> None:
-    known = s.stored(STAND_LIST, lambda raw: raw if isinstance(raw, list) else json.loads(raw))
-    known = [item for item in known if isinstance(item, dict)] if isinstance(known, list) else []
+    holder = "modules.stands.extensions.mcp-stand.settings"
+    found = s.stored(STAND_LIST, setting_parser(holder, "list", s.catalog["modules"]["stands"]["extensions"]["mcp-stand"]["settings"]["list"]))
+    known = [] if found is MISSING else found
+    if STAND_LIST in s.incoming and any(STAND.fullmatch(key) for key in s.incoming):
+        raise Refusal(msg("configure_stands_clash", STAND_LIST))
     if known and STAND_LIST in s.incoming:
         s.pick("modules.stands", "mcp-stand")
         s.pick(STAND_LIST, known)
