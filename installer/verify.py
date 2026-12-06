@@ -15,9 +15,9 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import defaulted, docs_target, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, validate, wanted
+from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
-from .render import absent_entries, absent_paths, plan
+from .render import absent_paths, plan
 from .resources import (
     HERE,
     INSTALLER,
@@ -478,9 +478,9 @@ def verify(args: argparse.Namespace) -> int:
         findings += edited(root, kit, every, lock)
     findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
-    findings += [Finding("warning", msg("verify_seed_hanging", target))
-                 for path, meta in sorted(absent_entries(kit, enabled(project), catalog).items())
-                 if meta.get("role") == "seed" and (root / (target := docs_target(path, project))).is_file()]
+    planned = {item.path for item in every}
+    findings += [Finding("warning", msg("verify_seed_hanging", path)) for path, entry in sorted(lock["files"].items())
+                 if entry.get("role") == "seed" and path not in planned]
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:

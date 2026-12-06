@@ -12,7 +12,7 @@ from collections.abc import Mapping
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, git, msg  # noqa: E402
+from ci_common import ROOT, git, git_run, msg, required  # noqa: E402
 import text_data  # noqa: E402
 import text_forms  # noqa: E402
 from text_primitives import Violation, line_of  # noqa: E402
@@ -420,15 +420,22 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
     return found, data, tail if args.template == DESCRIPTION else ""
 
 
-def linked(text: str) -> str:
+def linked(text: str, change: bool) -> str:
+    """Ссылка описания PR ведет на коммит головы: файл PR есть там и в stacked-задаче, и после мержа. Ссылка задачи и
+    комментария ведет на базовую ветку: там лежит код, о котором они."""
     import forge
 
-    head = git("rev-parse", "HEAD")
+    ref = git("rev-parse", "HEAD") if change else required("git.baseBranch")
+
+    def present(path: str) -> bool:
+        if change:
+            return git_run("cat-file", "-e", f"{ref}:{path}", check=False).returncode == 0
+        return os.path.exists(os.path.join(ROOT, path))
 
     def absolute(found: re.Match) -> str:
-        if not os.path.exists(os.path.join(ROOT, found.group(1))):
+        if not present(found.group(1)):
             return found.group(0)
-        url = forge.file_url(head, found.group(1))
+        url = forge.file_url(ref, found.group(1))
         return f"]({url}" if url else found.group(0)
 
     def prose(line: str) -> str:
@@ -462,7 +469,7 @@ def command_render(args: argparse.Namespace) -> int:
     values = {**{name: "" for name in used & RUNTIME}, **known, **given}
     text = render(args.template, values)
     if args.template == DESCRIPTION or args.template.startswith(PUBLISHED):
-        text = linked(text)
+        text = linked(text, args.template == DESCRIPTION)
     if args.template == COMMIT and args.change is not None:
         import forge
 

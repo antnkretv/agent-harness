@@ -316,8 +316,17 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
     items += {item.path: item for item in (dotnet_wiring(root, posixpath.dirname(solution))
                                            for solution in manifest_defaults().dotnet_solutions(project))}.values()
-    items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
+    state = {**shell_state(items), **kept_seeds(lock, root, items)}
+    items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(state).encode("utf-8"), False))
     return items
+
+
+def kept_seeds(lock: dict, root: Path, items: list[Item]) -> dict:
+    """Заготовку, которую комплект больше не ставит, а файл отличается от поставленной, установка оставляет: запись
+    о ней остается в состоянии, и verify называет ее, пока проект файл не удалит."""
+    planned = {item.path for item in items}
+    return {path: entry for path, entry in lock["files"].items() if entry.get("role") == "seed" and path not in planned
+            and (root / path).is_file() and sha256((root / path).read_bytes()) != entry.get("sha256")}
 
 
 def shell_state(items: list[Item]) -> dict:

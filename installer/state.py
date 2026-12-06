@@ -123,7 +123,7 @@ class Installer:
                 rest = None
         elif (entry.get("role") == "seed" or path not in self.shipped and entry.get("sha256")) \
                 and sha256(target.read_bytes()) != entry.get("sha256"):
-            self.notes.append((path, msg("state_retired_kept")))
+            self.notes.append((path, msg("state_seed_retired_kept" if entry.get("role") == "seed" else "state_retired_kept")))
             return
         if not self.dry_run:
             if rest is None:

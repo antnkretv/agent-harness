@@ -304,10 +304,15 @@ def verified(context, stage: dict, step: dict):
         return wait("wait", values)
     if state in ("", "skipped", "success"):
         return wait("missing", values, counted=True)
-    base = head_checks(context.pull.base_sha).get(check_context()) if context.pull.base_sha else None
-    if getattr(base, "state", "") not in ("", "pending", "skipped", "success"):
-        return end("blocked", msg("gate_check_base_red", check_context(), context.pull.base_sha[:12], base.url or "-"))
+    failed = failed_jobs(context.head)
+    if failed and context.pull.base_sha and failed <= failed_jobs(context.pull.base_sha):
+        return end("blocked", msg("gate_check_base_red", check_context(), ", ".join(sorted(failed)), context.pull.base_sha[:12]))
     return act("fix", values)
+
+
+def failed_jobs(sha: str) -> set[str]:
+    """Упавшие задания CI коммита: задания головы, которые упали и на базе PR, - не причина этого PR."""
+    return {name for name, check in head_checks(sha).items() if check.kind == "job" and check.state == "failure"}
 
 
 def ready(context, stage: dict, step: dict):

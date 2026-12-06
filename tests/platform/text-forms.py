@@ -120,6 +120,9 @@ def attribution_case(work: Path) -> None:
     done = text("render", "change/description", "--set-file", f"ChangeBody={source}", "--attribution", line)
     report("строка атрибуции встает в описание PR после разделов формы", done.returncode == 0
            and done.stdout.find(line) > done.stdout.find("## Чеклист") >= 0, done.stderr)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    report("ссылки описания PR на файлы ведут на коммит головы", f"/{head}/.agents/rules/text.md" in done.stdout,
+           done.stdout[-2000:])
 
 
 def main() -> int:

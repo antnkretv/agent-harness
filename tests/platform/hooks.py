@@ -256,6 +256,29 @@ def check_release_merge() -> None:
         facts_release.head_checks, forge.change_link, forge.change_ref = saved
 
 
+def check_base_red() -> None:
+    """Красный Check, чьи упавшие задания падают и на базе PR, ведет шаг gates к отчету человеку; новое упавшее
+    задание или база без результатов - к правке."""
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
+    import script_paths  # noqa: F401
+    import facts_review
+    from types import SimpleNamespace
+
+    context = facts_review.check_context()
+    saved = facts_review.head_checks
+    try:
+        for head, base, expected in (({"lint"}, {"lint"}, "end"), ({"lint", "test"}, {"lint"}, "act"), ({"lint"}, set(), "act")):
+            jobs = {"head": head, "base": base}
+            facts_review.head_checks = lambda sha, jobs=jobs: {
+                context: SimpleNamespace(name=context, state="failure", kind="status", url=""),
+                **{name: SimpleNamespace(name=name, state="failure", kind="job", url="") for name in jobs[sha]}}
+            found = facts_review.verified(SimpleNamespace(head="head", pull=SimpleNamespace(number=7, base_sha="base")), {}, {})
+            if found.kind != expected:
+                fail(f"Check failed in {sorted(head)} with base failed in {sorted(base)} must lead to {expected}, got {found.kind}")
+    finally:
+        facts_review.head_checks = saved
+
+
 def check_pipeline_deny() -> None:
     """В сессии конвейера настоящий agent-deny за dispatch.py отказывает на запрет методологии и на способ мержа."""
     environment = probe_env(PYTHONIOENCODING="utf-8", HARNESS_AGENT_RUN="1")
@@ -1084,6 +1107,7 @@ def main() -> int:
         check_merge_gate()
         check_pipeline_deny()
         check_release_merge()
+        check_base_red()
         check_marker_gate()
         check_agent_branches()
         check_session_gate()

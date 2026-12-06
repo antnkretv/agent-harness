@@ -391,6 +391,8 @@ def extras_of(s: Session, review: bool) -> list[str]:
     given = {name: bool(module_on(s, name)) for name in names if f"modules.{name}" in s.incoming}
     if EXTRAS in s.reopened:
         s.reopened[EXTRAS] = with_given(s.reopened[EXTRAS], given)
+        if problem := unmet_extras(catalog, [name for name in s.reopened[EXTRAS] if name in names], paths):
+            raise Refusal(problem)
     known = [module_on(s, name) for name in names]
     inferred = [name for name, on in zip(names, known) if on] or [NONE] if any(on is not None for on in known) else None
     picked = s.ask(Question(EXTRAS, "multi", msg("q_extras"), [option(name, catalog[name]["item"]) for name in names]
