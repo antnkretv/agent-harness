@@ -59,7 +59,7 @@ class Finding:
 
 def integrity(root: Path, lock: dict) -> list[Finding]:
     files = lock["files"]
-    managed = [path for path, entry in files.items() if entry.get("role") != "seed" or (root / path).is_file()]
+    managed = [path for path, entry in files.items() if entry.get("role") != "seed"]
     try:
         lines = ignored_lines(root, managed)
         lines += [msg("verify_hidden", path, pattern, source, number) for path, pattern, source, number in hidden(root, files)]
