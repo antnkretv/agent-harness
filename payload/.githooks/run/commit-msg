@@ -47,7 +47,7 @@ fi
 if [ -n "$pr_url" ]; then
   git interpret-trailers --in-place --if-exists doNothing \
     --trailer "PR: $pr_url" "$msg_file"
-elif [ -z "$pr" ] && [ -z "$merge" ]; then
+elif [ -z "$pr" ] && [ -z "$merge" ] && git rev-parse --verify --quiet "refs/remotes/origin/$branch" >/dev/null; then
   warn @commit_no_pr "$branch" "$branch" "$cfg_prefix"
 fi
 

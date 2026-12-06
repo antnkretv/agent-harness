@@ -43,7 +43,7 @@ def main() -> int:
         failed += 1
         print(msg("harness_files_tracked", path))
     for path, entry in sorted(files.items()):
-        if not entry.get("sha256"):
+        if not entry.get("sha256") or entry.get("role") == "seed":
             continue
         current = written(path, entry)
         if current is not None and hashlib.sha256(current).hexdigest() == entry["sha256"]:
