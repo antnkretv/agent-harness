@@ -382,9 +382,11 @@ def extras_of(s: Session, review: bool) -> list[str]:
         if isinstance(value, str) and value != OFF:
             paths.add(f"{name}/{value}")
     paths = frozenset(paths)
-    names = [name for name in s.catalog["extras"] if not unmet(catalog[name], paths | frozenset(s.catalog["extras"]))]
+    reachable, names = paths | frozenset(s.catalog["extras"]), []
     for name in s.catalog["extras"]:
-        if name not in names and module_on(s, name):
+        if not unmet(catalog[name], reachable):
+            names.append(name)
+        elif module_on(s, name):
             raise Refusal(requires_text(name, unmet(catalog[name], paths)))
     given = {name: bool(module_on(s, name)) for name in names if f"modules.{name}" in s.incoming}
     if EXTRAS in s.reopened:

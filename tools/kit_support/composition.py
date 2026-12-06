@@ -429,13 +429,15 @@ def settings_problems() -> list[str]:
 
 
 SEED_CONDITION = re.compile(r"\{\{#(?:if|unless) ")
-MARKDOWN_TARGET = re.compile(r"\]\(([^)#\s]+)")
 
 
 def seed_problems(kit: dict) -> list[str]:
     """Заготовку установка пишет один раз, change ее не пересобирает. Условный по модулю участок или ссылка на файл
-    другого модуля в ней разошлись бы с деревом после включения или выключения модуля: такое место живет в блоке
-    комплекта, который пересобирает каждая установка."""
+    модуля в ней разошлись бы с деревом после включения или выключения модуля: такое место живет в управляемом
+    файле, который пересобирает каждая установка."""
+    def modular(target: str) -> bool:
+        return target in kit["files"] and "core" not in file_modules(kit["files"][target])
+
     problems = []
     for path, meta in sorted(kit["files"].items()):
         if meta.get("role") != "seed" or not path.endswith(".md"):
@@ -443,11 +445,8 @@ def seed_problems(kit: dict) -> list[str]:
         text = (KIT / "payload" / path).read_text(encoding="utf-8")
         if SEED_CONDITION.search(text):
             problems.append(msg("kit_seed_condition", path))
-        for target in MARKDOWN_TARGET.findall(text):
-            linked = posixpath.normpath(target[1:] if target.startswith("/") else posixpath.join(posixpath.dirname(path), target))
-            other = kit["files"].get(linked)
-            if other is not None and "core" not in file_modules(other):
-                problems.append(msg("kit_seed_module_link", path, target, ", ".join(file_modules(other))))
+        problems += [msg("kit_seed_module_link", path, target, ", ".join(file_modules(kit["files"][target])))
+                     for _, target in installed_links(path, text, modular)]
     return problems
 
 

@@ -121,8 +121,8 @@ class Installer:
             found = layout(path, rest, entry.get("block", "core"))
             if not found.mine and not found.title and not "".join(found.outside).strip():
                 rest = None
-        elif sha256(target.read_bytes()) != entry.get("sha256") and (
-                entry.get("role") == "seed" or path not in self.shipped and entry.get("sha256")):
+        elif (entry.get("role") == "seed" or path not in self.shipped and entry.get("sha256")) \
+                and sha256(target.read_bytes()) != entry.get("sha256"):
             self.notes.append((path, msg("state_retired_kept")))
             return
         if not self.dry_run:
