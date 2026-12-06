@@ -292,6 +292,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
     hidden = ignored_seeds(kit, project, paths, catalog, root)
+    unplaced = sorted({*unplaced, *hidden})
     absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root) | hidden
     servers = agent_servers(kit, project, paths)
     items = []

@@ -26,6 +26,7 @@ from ci_common import (  # noqa: E402
     doc_path,
     generated_path,
     get_list,
+    harness_file,
     heading_anchor,
     kit_owned,
     linked,
@@ -595,7 +596,7 @@ def check_rules() -> list[str]:
             problems.append(msg("docs_rule_matchers_differ", path, "; ".join(
                 f"{key} => {', '.join(sorted(value))}" for key, value in matchers.items())))
         dead = sorted(pattern for pattern in set().union(*matchers.values()) if not any(
-            agent_links.glob_matches(pattern, candidate) for candidate in repository_files()))
+            agent_links.glob_matches(pattern, candidate) for candidate in (*repository_files(), *absent_paths())))
         if dead:
             problems.append(msg("docs_rule_dead_matcher", path, ", ".join(dead)))
         absent = [key for key in CURSOR_KEYS if key not in rule_keys(path)]
@@ -610,6 +611,15 @@ def check_rules() -> list[str]:
 
 def rule_paths() -> list[str]:
     return [path.relative_to(ROOT).as_posix() for path in agent_links.rule_files(Path(ROOT))]
+
+
+@functools.cache
+def absent_paths() -> tuple[str, ...]:
+    try:
+        with open(harness_file("state/absent.json"), encoding="utf-8") as handle:
+            return tuple(json.load(handle))
+    except (OSError, ValueError):
+        return ()
 
 
 @functools.cache
