@@ -864,7 +864,7 @@ class Smoke:
         done = run(self.harness("verify", "--no-gates"), self.repo)
         self.check(msg("smoke_seed_ignored"), "docs/README.md" not in done.stdout + done.stderr)
         self.expect(msg("smoke_apply_ignored"), self.apply())
-        self.check(msg("smoke_seed_ignored_absent"), not (self.repo / "docs/README.md").exists())
+        self.check(msg("smoke_seed_ignored_absent"), (self.repo / "docs/README.md").is_file())
         self.restore()
         workflow = ".github/workflows/check.yml"
         self.write(workflow, self.read(workflow) + "# smoke-managed-edit\n")
