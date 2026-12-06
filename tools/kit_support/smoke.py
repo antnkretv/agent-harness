@@ -281,11 +281,14 @@ class Smoke:
             print("  FAIL  " + title, flush=True)
             self.problems.append(msg("kit_smoke_failed", title, "-"))
 
-    def settled(self, shape: str, tree: dict[str, str] | None = None) -> None:
-        """Повторный apply установленного дерева ничего не меняет."""
-        tree = tree or self.snapshot()
+    def settled(self, shape: str) -> None:
+        """Повторный apply установленного дерева не меняет ни файлов, ни их прав и индекса."""
+        def state() -> tuple[dict[str, str], str]:
+            return self.snapshot(), run(["git", "status", "--porcelain"], self.repo).stdout
+
+        tree = state()
         self.expect(msg("smoke_apply_again"), self.apply(self.installed))
-        self.check(msg("smoke_idempotent", shape), self.snapshot() == tree)
+        self.check(msg("smoke_idempotent", shape), state() == tree)
 
     def commit(self, message: str) -> None:
         listed = run(["git", "ls-files", "-z", "--others", "--modified", "--deleted", "--exclude-standard"], self.repo)
@@ -1711,7 +1714,7 @@ class Smoke:
     def matrix(self, full: bool) -> None:
         """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста. Вариант каталога
         ставится с нуля, проходит verify и повторный apply без изменений, а change его выключения и включения дает то
-        же дерево, что установка с нуля. Без full все модули вне базы идут одним вариантом."""
+        же дерево, что установка с нуля. Без full все модули вне базы идут одним вариантом с первым расширением."""
         self.bootstrap()
         base = pairs(("modules.agents=cursor", *FORGE_ANSWERS))
         for answers, reason in MATRIX_REFUSALS:
@@ -1725,7 +1728,7 @@ class Smoke:
         trees = {"off": self.snapshot()}
         cases = matrix_cases(base)
         if not full:
-            cases = [("all", {key: value for _, on in cases if not on.keys() & base.keys() for key, value in on.items()})]
+            cases = [("all", {key: value for _, on in reversed(cases) if not on.keys() & base.keys() for key, value in on.items()})]
         for name, on in cases:
             off = {key: base.get(key, "off") for key in on if key.count(".") == 1}
             installed = self.walk({**base, **on}) is not None
@@ -1734,7 +1737,7 @@ class Smoke:
                 continue
             trees["on"] = self.snapshot()
             self.expect(msg("smoke_matrix_verify", name), self.harness("verify"))
-            self.settled(name, trees["on"])
+            self.settled(name)
             for state, answers in (("off", off), ("on", on)):
                 self.owner_answers = answers
                 self.answered(msg("smoke_matrix_change", f"{name} {state}"), self.change())
