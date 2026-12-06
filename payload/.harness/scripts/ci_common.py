@@ -87,7 +87,7 @@ def task_base() -> str:
         return os.environ["HARNESS_BASE"]
     from task_workspace import Workspace
 
-    branch = git("branch", "--show-current")
+    branch = git("branch", "--show-current", check=False)
     record = Workspace(Path(ROOT)).paths(branch)[0] if branch else None
     base = json.loads(record.read_text(encoding="utf-8")).get("base", "") if record and record.is_file() else ""
     return f"origin/{base.removeprefix('origin/')}" if base else "origin/" + required("git.baseBranch")

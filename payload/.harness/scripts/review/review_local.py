@@ -344,7 +344,7 @@ def run(args: argparse.Namespace) -> int:
         return 1
     change = forge.change(int(args.pr))
     if not args.collect:
-        base_ref = args.base or getattr(change, "base_sha", "") or TASK_BASE
+        base_ref = args.base or getattr(change, "base_sha", "") or (f"origin/{change.base}" if getattr(change, "base", "") else TASK_BASE)
         known = re.fullmatch(r"[a-f0-9]{40}", base_ref) and git(
             "rev-parse", "--verify", "--quiet", base_ref + "^{commit}", check=False)
         if not known and not fetch(base_ref.split("/", 1)[-1]):

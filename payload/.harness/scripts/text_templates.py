@@ -359,7 +359,7 @@ def pairs(items: list[str], read: bool) -> dict[str, str]:
 
 
 def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], dict[str, str], str]:
-    found = {"ChangeAttribution": args.attribution} if args.attribution and "ChangeAttribution" in used else {}
+    found = {"ChangeAttribution": args.attribution} if args.attribution is not None and "ChangeAttribution" in used else {}
     if args.change is not None:
         import forge
 

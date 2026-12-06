@@ -967,13 +967,11 @@ def resolve(root: Path, session: str) -> dict:
     states = [state for state in (read_json(path, {}) for path in sessions_dir(root).glob("*.json"))
               if state.get("session") and not state.get("done")]
     branch = git("branch", "--show-current", cwd=root)
-    bound = [state for state in states if branch and state.get("branch") == branch]
-    if len(bound) == 1:
-        return bound[0]
-    fresh = [state for state in states if time.time() - moment(state.get("since", "")) < 120]
-    if not fresh:
+    found = [state for state in states if branch and state.get("branch") == branch
+             or time.time() - moment(state.get("since", "")) < 120]
+    if not found:
         raise RuntimeError(msg("gate_session_required"))
-    return max(fresh, key=lambda state: state["since"])
+    return max(found, key=lambda state: state["since"])
 
 
 def run_command(step: dict, data: dict, log: Path, green: str = "") -> dict:

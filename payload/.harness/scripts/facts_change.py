@@ -51,7 +51,7 @@ def note_clarify(context, step, args, head: str = ""):
     def change(fresh: dict) -> None:
         clarify = fresh.setdefault("clarify", {})
         if args.question:
-            clarify.update(questions=clarify.get("questions", []) + args.question, answered=False)
+            clarify.update(questions=clarify.get("questions", []) + args.question, answered=False, done=False)
         if args.sdd:
             clarify["sdd"] = args.sdd
         waiting = clarify.get("questions") and not clarify.get("answered")
