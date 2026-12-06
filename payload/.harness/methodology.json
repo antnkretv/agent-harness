@@ -50,7 +50,7 @@
     {
       "id": "harness-files",
       "module": "core",
-      "doc": ".harness/kit/README.md#установка-и-обновление",
+      "doc": "{{harness.docs}}/harness-parameters.md#расширения-проекта",
       "gate": ".harness/kit/scripts/check/check-harness-files.py"
     },
     {
@@ -115,12 +115,12 @@
     {
       "id": "pipeline",
       "module": "core",
-      "doc": ".harness/kit/README.md",
+      "doc": ".agents/skills/ah-issue-dev/pipeline.md",
       "gate": ".harness/kit/scripts/check/check-pipeline.py",
       "copies": [
         ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md",
         "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/CONTRIBUTING.md",
-        "{{docs.paths.delivery}}/*.md", "{{docs.paths.operations}}/*.md", ".harness/kit/README.md", ".harness/kit/prompts/*/*.md",
+        "{{docs.paths.delivery}}/*.md", "{{docs.paths.operations}}/*.md", ".agents/skills/ah-issue-dev/pipeline.md",".harness/kit/prompts/*/*.md",
         ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md", ".github/pull_request_template.md",
         ".gitlab/merge_request_templates/*.md", ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*/messages.env", ".harness/kit/scripts/*.py",
         ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"

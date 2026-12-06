@@ -613,9 +613,9 @@ class Smoke:
 
     def project_files(self) -> None:
         """Отслеживаемый файл не ссылается на установленный, а AGENTS.md подключает правила комплекта."""
-        self.write("docs/own.md", "# own\n\nГейты - [конвейер](../.harness/kit/README.md).\n")
+        self.write("docs/own.md", "# own\n\nГейты - [правила](../.harness/kit/CONTRIBUTING.md).\n")
         self.expect(msg("smoke_installed_link"), self.harness("verify", "--no-gates"), -1, reason="docs/own.md:3")
-        self.write("docs/own.md", "# own\n\nГейты - `.harness/kit/README.md`.\n")
+        self.write("docs/own.md", "# own\n\nГейты - `.harness/kit/CONTRIBUTING.md`.\n")
         self.write("AGENTS.md", "# Agents\n")
         self.expect(msg("smoke_entry_line"), self.harness("verify", "--no-gates"), -1, reason=".harness/kit/AGENTS.md")
         self.restore()

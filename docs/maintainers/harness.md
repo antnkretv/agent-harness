@@ -33,7 +33,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 
 Условия задачи человек задает флагами вызова `/ah-issue-dev`
 ([вход скилла](../../payload/.agents/skills/ah-issue-dev/SKILL.md#вход),
-[сессия конвейера](../../payload/.harness/README.md#сессия-конвейера)). Строка "Условия задачи" стоит в
+[сессия конвейера](../../payload/.agents/skills/ah-issue-dev/pipeline.md#сессия-конвейера)). Строка "Условия задачи" стоит в
 шаге выделения ветки, итоге сессии и блоке "Статистика сессии" описания PR.
 
 ## Каталог `modules.json`
@@ -256,7 +256,7 @@ lock, `install` не ставит. `install` ставит и `core.hooksPath` =
 Хуки Claude Code, Cursor и Codex в `.claude/settings.json`, `.cursor/hooks.json` и `.codex/hooks.json`
 зовут только отслеживаемые файлы: запускатель `.harness/hooks/python.cmd` и вход хуков командой
 `.harness/hooks/dispatch.py [--fetch] <хук> [аргументы]`. Вход хуков по данным хука решает, вошла ли сессия в
-[конвейер](../../payload/.harness/README.md#сессия-конвейера). Хватает любого признака: промпт начинается с вызова скилла
+[конвейер](../../payload/.agents/skills/ah-issue-dev/pipeline.md#сессия-конвейера). Хватает любого признака: промпт начинается с вызова скилла
 процесса разработки или выпуска (`/ah-issue-dev`, `$ah-issue-dev`, `/ah-release`), инструмент запускает
 `pipeline-run.py`, у сессии есть файл состояния в `.git/harness/sessions/` или сессию запустил
 `agent-run.py` (переменная `HARNESS_AGENT_RUN`). Ключ сессии - `session_id` Claude Code и Codex,

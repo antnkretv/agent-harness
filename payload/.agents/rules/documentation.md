@@ -34,7 +34,7 @@ paths:
 | [`specs/README.md`](../../specs/README.md) | статусы SDD |
 | `.specify/memory/constitution.md` | принципы проекта |
 | `.specify/templates/` | шаблоны артефактов Spec Kit |
-{{/if}}| `.harness/kit/README.md` | устройство скриптов и хуков платформы |
+{{/if}}| `.agents/skills/ah-issue-dev/pipeline.md` | устройство конвейера: стадии, сессия, рабочая копия задачи |
 | `.harness/kit/AGENTS.md`, `.harness/kit/CONTRIBUTING.md` | правила комплекта harness: проект их не правит, обновление комплекта их перезаписывает; справка комплекта - `{{harness.docs}}/README.md` |
 | `.harness/project/manifest.json`, `.harness/kit/methodology.json` | исполняемые величины конвейера |
 | `.harness/kit/templates/` (форма описания PR - `changeTemplate` поставщика кода{{#if module:tracker}}, форма задачи - `issueTemplate` трекера{{/if}}) | шаблоны публикуемых текстов, формы тела PR{{#if module:tracker}} и задачи{{/if}} и формы отчетов агента (`templates/forms/`): разделы и отметки автора |

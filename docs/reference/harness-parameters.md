@@ -47,7 +47,7 @@
 | `project.gitConfigPrefix` | префикс ключей `branch.<ветка>.<префикс>-pr` и `-issue` в git config | конвейер (`task-worktree.py`, `pipeline-run.py`, `forge.py open-change`), `review-local.py`, `commit-msg`, `pre-push` |
 | `git.baseBranch` | ветка разработки: база PR, сравнения гейтов и ревью | гейты, ревью, `ah-issue-dev` |
 | `git.releaseBranch` | ветка релиза, отличная от базовой | модуль `release`, `ah-issue-dev`, `forge-setup.py` |
-| `git.branchConvention` | конвенция имен веток агента и человека, вопрос настройки: `conventional` (`{тип}/{задача}-{слаг}`) или `gitflow` (`{поток}/{задача}-{слаг}`) - [`.harness/kit/CONTRIBUTING.md` §2](../../payload/.harness/CONTRIBUTING.md#2-ветки) | разбор имени в `tracker.py` и его читатели ([`.harness/kit/README.md`](../../payload/.harness/README.md#два-разных-отказа)) |
+| `git.branchConvention` | конвенция имен веток агента и человека, вопрос настройки: `conventional` (`{тип}/{задача}-{слаг}`) или `gitflow` (`{поток}/{задача}-{слаг}`) - [`.harness/kit/CONTRIBUTING.md` §2](../../payload/.harness/CONTRIBUTING.md#2-ветки) | разбор имени в `tracker.py` и его читатели ([`.harness/kit/CONTRIBUTING.md` §14](../../payload/.harness/CONTRIBUTING.md#14-два-разных-отказа)) |
 | `docs` | пути документации и классы текста ([раздел](#раздел-docs)) | гейты документов, текста и комментариев |
 | `apps[]` | приложения ([раздел](#приложение-apps)); пустой список допустим | гейты, области, хуки |
 | `modules` | модули, их расширения и настройки ([раздел](#модули)) | установщик, гейты, хуки, воркфлоу |
@@ -61,7 +61,7 @@
 `modules.json` на одном языке `shape`: неизвестный ключ, неверный тип и пропуск обязательного отклоняют `ah init`, `apply`, `verify` и гейт
 `pipeline`. Без `docs` читатель берет значение по умолчанию, которое пишет и
 настройка. У идентичности запасных значений нет
-([`.harness/kit/README.md`](../../payload/.harness/README.md#два-разных-отказа)).
+([`.harness/kit/CONTRIBUTING.md` §14](../../payload/.harness/CONTRIBUTING.md#14-два-разных-отказа)).
 
 ### Приложение `apps[]`
 
@@ -205,7 +205,7 @@ C# - .NET SDK проекта.
   настройки со значениями по умолчанию, строка `ИМЯ=значение`. `apply` пишет его версией комплекта.
 - **Файл человека:** `.harness/settings.env` вне git: строку `/.harness/settings.env` держит блок комплекта
   `.gitignore`. `apply` один раз создает его копией значений по умолчанию и дальше не трогает. Рабочая
-  копия задачи получает ссылку на файл основного клона ([`task-worktree.py`](../../payload/.harness/README.md#авторская-рабочая-копия)).
+  копия задачи получает ссылку на файл основного клона ([`task-worktree.py`](../../payload/.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия)).
 - **Порядок чтения:** переменная окружения, затем `settings.env`, затем `settings.defaults.env`. Пустое значение
   настройку не задает. Кавычки не снимаются: значение идет до конца строки.
 - **Загрузчик:** файлы читает общий [`python.sh`](../../payload/.harness/lib/python.sh), а под Windows -
