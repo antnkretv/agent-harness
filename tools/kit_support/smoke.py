@@ -189,6 +189,24 @@ def variant(kit_folder: Path, out: Path, version: str, edit) -> Path:
     return folder
 
 
+def isolated(home: Path) -> dict[str, str]:
+    """Свой HOME дочерних процессов: ссылки на все каталоги настоящего, а в .cache - на все, кроме версий
+    комплекта, поэтому кеш комплекта у прогона свой, а инструменты и их кеши общие."""
+    real = Path.home()
+    (home / ".cache").mkdir(parents=True)
+    for entry in real.iterdir():
+        if entry.name != ".cache":
+            (home / entry.name).symlink_to(entry)
+    for entry in (real / ".cache").iterdir() if (real / ".cache").is_dir() else ():
+        if not entry.name.startswith("agent-harness"):
+            (home / ".cache" / entry.name).symlink_to(entry)
+    return {"HOME": str(home), "USERPROFILE": str(home)}
+
+
+def kit_cache() -> Path:
+    return Path(ENV["HOME"]) / ".cache"
+
+
 def dispatcher():
     return payload_module("harness_dispatch", ".harness/hooks/dispatch.py")
 
@@ -1060,9 +1078,9 @@ class Smoke:
             run([sys.executable, "tools/kit.py", "build", "--out", str(out)], source)
             old = next(path for path in out.iterdir() if path.is_dir())
             script = ("import sys; from pathlib import Path; sys.path.insert(0, '.'); from tools.kit_support import smoke; "
-                      "smoke.ENV['AGENT_HARNESS_CACHE'] = sys.argv[3]; scenario = smoke.Smoke(Path(sys.argv[1]), [], Path(sys.argv[2])); "
+                      "scenario = smoke.Smoke(Path(sys.argv[1]), [], Path(sys.argv[2])); "
                       "scenario.bootstrap(); sys.exit(0 if scenario.configure('init', *scenario.answers()) else 1)")
-            installed = run([sys.executable, "-c", script, str(old), str(before), ENV["AGENT_HARNESS_CACHE"]], source)
+            installed = run([sys.executable, "-c", script, str(old), str(before)], source)
         finally:
             run(["git", "worktree", "remove", "--force", str(source)], KIT)
         self.check(msg("smoke_released_installed", tag), installed.returncode == 0)
@@ -1501,9 +1519,9 @@ class Smoke:
         version = shipped["version"]
         self.write_json(LOCK, lock)
         self.commit("chore: установка комплекта из выпуска")
-        empty = {"AGENT_HARNESS_CACHE": str(self.work / "download-cache")}
+        empty = isolated(self.work / "download-home")
         self.expect(msg("smoke_release_download"), [sys.executable, str(self.repo / LOADER), "install"], env=empty)
-        self.check(msg("smoke_release_cached"), (self.work / "download-cache" / f"{lock['kit']['name']}-{lock['kit']['version']}" / "kit" / KIT_ENTRY).is_file())
+        self.check(msg("smoke_release_cached"), (Path(empty["HOME"]) / ".cache" / f"{lock['kit']['name']}-{lock['kit']['version']}" / "kit" / KIT_ENTRY).is_file())
         branch = run(["git", "branch", "--show-current"], self.repo).stdout.strip()
         run(["git", "switch", "-q", "-c", "smoke/own-work"], self.repo)
         shell = ".harness/hooks/dispatch.py"
@@ -1701,7 +1719,7 @@ class Smoke:
     def linked(self) -> bool:
         """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""
         kit = self.read_json(LOCK)["kit"]
-        builds = Path(ENV["AGENT_HARNESS_CACHE"]) / f"{kit['name']}-{kit['version']}" / "builds"
+        builds = kit_cache() / f"{kit['name']}-{kit['version']}" / "builds"
         return (self.repo / ".harness/kit").resolve().parent == builds.resolve()
 
     def sequence(self) -> None:
@@ -1831,7 +1849,7 @@ class Smoke:
 
 def smoke(kit_folder: Path, adapters: list[str], kit: dict, full: bool = False) -> list[str]:
     with tempfile.TemporaryDirectory() as folder:
-        ENV["AGENT_HARNESS_CACHE"] = str(Path(folder) / "cache")
+        ENV.update(isolated(Path(folder) / "home"))
         scenario = Smoke(kit_folder, adapters, Path(folder))
         if scenario.install():
             scenario.helped()

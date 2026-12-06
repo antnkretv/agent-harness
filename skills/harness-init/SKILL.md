@@ -14,13 +14,13 @@ description: Первая установка комплекта agent-harness в
 ## 1. Комплект
 
 Если владелец уже поставил проект командой установки выпуска (`install.sh`, `install.ps1`), в клоне лежит
-незакоммиченный `.harness/project/lock.json`, а `KIT` - `${AGENT_HARNESS_CACHE:-$HOME/.cache}/agent-harness-<версия>/kit`:
+незакоммиченный `.harness/project/lock.json`, а `KIT` - `$HOME/.cache/agent-harness-<версия>/kit`:
 архив не нужен, вопросы `ah init` пройдены. Иначе путь к архиву `agent-harness-<версия>[-<решения>].tar.gz` и его
 sha256 - аргументы вызова; чего нет - спроси владельца одним вопросом, архив по диску не угадывай.
 
 ```bash
 sha256sum <архив>                                   # не совпало с данным sha256 - стоп
-KIT="${AGENT_HARNESS_CACHE:-$HOME/.cache}/agent-harness-<версия>/kit"
+KIT="$HOME/.cache/agent-harness-<версия>/kit"
 rm -rf "$KIT" && mkdir -p "$KIT" && tar -xzf <архив> -C "$KIT" --strip-components=1
 ```
 
