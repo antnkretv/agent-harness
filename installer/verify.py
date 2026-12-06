@@ -422,20 +422,21 @@ def edited(root: Path, kit: dict, every: list, lock: dict) -> list[Finding]:
     return found
 
 
-KIT_REFERENCE = re.compile(re.escape(KIT_LINK) + r"/([\w./-]*\w)")
+KIT_REFERENCE = re.compile(r"(?<![\w/.-])" + re.escape(KIT_LINK) + r"/([\w./-]*\w)")
+COMMENT_LINE = re.compile(r"\s*(#|//|::|rem\s)", re.I)
 
 
 def kit_references(root: Path) -> list[Finding]:
     found = []
     folder = root / Path(PROJECT).parent
-    for path in sorted(item for item in folder.rglob("*") if item.is_file()):
+    for path in sorted(item for item in folder.rglob("*") if item.is_file() and item.suffix != ".md"):
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeDecodeError):
             continue
         for number, line in enumerate(lines, 1):
             found += [Finding("error", msg("verify_kit_reference", path.relative_to(root).as_posix(), number, KIT_LINK + "/" + rest))
-                      for rest in KIT_REFERENCE.findall(line) if not (root / KIT_LINK / rest).exists()]
+                      for rest in KIT_REFERENCE.findall(line) if not COMMENT_LINE.match(line) and not (root / KIT_LINK / rest).exists()]
     return found
 
 

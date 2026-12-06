@@ -39,11 +39,15 @@
   "retired": {
     ".agents/skills/README.md": {"sha256": [
       "4fe258ab72241523ae6253c8414ad993ee708699bec966c5bf1f71897863c8f2",
+      "d8f8fd2af90cb79934c2c990a9f70f48f0c93fc9a95034e0487cb468274daa59",
+      "eb4ba1e3d5291a62681ac9c800cdcf04ddaa17dc4544da9ffc05e2401b8d1f17",
       "ef7152dfb2cb20518f8aa819a46f0e7f599ef54119c85b22a44a9898584aa39a",
       "f4b21b47efcea156a6a02c993236f52b22f705cc3fea683c60f3130724b4e733"
     ]},
     ".harness/project/area-map.json": {"message": "retired_area_map", "sha256": [
       "5472db36ebc5f7ea9883ff7c6c1db94da4a2cdaafac636b11ed514b63a2f8479",
+      "6a71b1488e88b5ab88b9071bc9d507c69ba6784200984dbd6f07dbe17d522276",
+      "a0f7418f91021cc18e9f20c6cba655fa1d7bf673c5858e1527772629e16497df",
       "e29a2c392148df60a5353c4c8eaf512f8086f5e92f6c497d081da1150fbd82b8"
     ]}
   },

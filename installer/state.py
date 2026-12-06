@@ -58,9 +58,12 @@ class Installer:
             if item.role in ("managed", "json"):
                 self.set_mode(item.path, item.executable)
         done = {item.path for item in planned}
-        for path, entry in {**dict.fromkeys(self.retired, {"role": "seed"}), **prior}.items():
+        for path, entry in prior.items():
             if path not in done and path not in kept:
                 self.retire(path, entry)
+        for path in self.retired:
+            if path not in done and path not in prior and (self.root / path).is_file() and self.shipped_copy(path, {}):
+                self.drop(path)
 
     def write(self, path: str, data: bytes, executable: bool) -> None:
         if self.dry_run:
@@ -126,16 +129,27 @@ class Installer:
             if not found.mine and not found.title and not "".join(found.outside).strip():
                 rest = None
         elif (entry.get("role") == "seed" or path not in self.shipped and entry.get("sha256")) \
-                and sha256(target.read_bytes()) not in (entry.get("sha256"), *self.retired.get(path, {}).get("sha256", ())):
-            self.notes.append((path, msg("state_seed_retired_kept" if entry.get("role") == "seed" else "state_retired_kept")))
+                and not self.shipped_copy(path, entry):
+            told = self.retired.get(path, {}).get("message")
+            self.notes.append((path, msg(told) if told else msg("state_seed_retired_kept" if entry.get("role") == "seed" else "state_retired_kept")))
             if entry.get("role") == "seed":
                 self.kept.append(path)
             return
-        if not self.dry_run:
-            if rest is None:
-                self.remove(target)
-            else:
+        if rest is not None:
+            if not self.dry_run:
                 target.write_bytes(rest.encode("utf-8"))
+            self.report.append((path, msg("state_retired")))
+            return
+        self.drop(path)
+
+    def shipped_copy(self, path: str, entry: dict) -> bool:
+        data = (self.root / path).read_bytes()
+        known = {entry.get("sha256"), *self.retired.get(path, {}).get("sha256", ())}
+        return sha256(data) in known or sha256(data.replace(b"\r\n", b"\n")) in known
+
+    def drop(self, path: str) -> None:
+        if not self.dry_run:
+            self.remove(self.root / path)
         self.report.append((path, msg("state_retired")))
 
     def remove(self, target: Path) -> None:

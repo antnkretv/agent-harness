@@ -750,18 +750,23 @@ class Smoke:
         self.retired_layer()
 
     def retired_layer(self) -> None:
-        """Заготовку слоя проекта, которую комплект снял, а версия 1.1.0 поставила без хеша, apply снимает по
-        хешу каталога retired. Правленую verify называет ошибкой с заменой, как и вызов снятого пути комплекта
-        из скрипта проекта."""
+        """Заготовку слоя проекта, которую комплект снял, а установка записала без хеша, apply снимает по хешу
+        каталога retired и с переводами строк CRLF. Свой файл проекта по снятому пути без записи установки
+        apply не трогает и не называет. Правленую заготовку verify называет ошибкой с заменой, как и вызов
+        снятого пути комплекта из скрипта проекта."""
         head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
-        retired, script = ".harness/project/area-map.json", ".harness/project/ci/check/10-areas.sh"
+        retired, script, own = ".harness/project/area-map.json", ".harness/project/ci/check/10-areas.sh", ".agents/skills/README.md"
         state = self.read_json(INSTALLED_FILES)
         state[retired] = {"role": "seed", "module": "core"}
+        state.pop(own, None)
         self.write_json(INSTALLED_FILES, state)
-        shutil.copyfile(KIT / "tools" / "fixtures" / "retired" / "area-map.json", self.repo / retired)
+        shipped = (KIT / "tools" / "fixtures" / "retired" / "area-map.json").read_bytes()
+        (self.repo / retired).write_bytes(shipped.replace(b"\n", b"\r\n"))
+        self.write(own, "# Скиллы проекта\n")
         self.commit("chore: заготовка прежней версии комплекта")
         done = run(self.apply(), self.repo)
-        self.check(msg("smoke_retired_seed"), done.returncode == 0 and not (self.repo / retired).exists())
+        self.check(msg("smoke_retired_seed"), done.returncode == 0 and not (self.repo / retired).exists()
+                   and (self.repo / own).is_file() and own not in done.stdout)
         self.write(retired, "{}\n")
         self.write(script, "#!/bin/bash\npython3 .harness/kit/scripts/check/areas.py \"$@\"\n")
         self.expect(msg("smoke_retired_layer"), self.harness("verify", "--no-gates"), 1,
