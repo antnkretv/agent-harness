@@ -430,7 +430,10 @@ class Smoke:
         self.write(".vale.ini", config.replace("# project:end", "[**/*{User,Log}Messages.cs]\nBasedOnStyles = HumanizedText\n# project:end"))
         done = run(lint + [registry], self.repo)
         out = done.stdout + done.stderr
-        self.check(msg("smoke_prose_project_section"), done.returncode == 1 and "smoke_dash" in out and "smoke_yo" in out)
+        passed = done.returncode == 1 and "smoke_dash" in out and "smoke_yo" in out
+        self.check(msg("smoke_prose_project_section"), passed)
+        if not passed:
+            print(out, flush=True)
         self.write(".vale.ini", config.replace("# project:end", "[**/*.messages.txt]\nHumanizedText.Typography = NO\n# project:end"))
         done = run(lint + [registry], self.repo)
         out = done.stdout + done.stderr
@@ -747,12 +750,13 @@ class Smoke:
             run(["git", "worktree", "remove", "--force", str(tree)], self.repo)
 
     def test_texts(self) -> None:
-        """Тексты тестового кода вне правила реестра: тест и каталог e2e с фикстурами; модуль вне каталога тестов,
-        который импортирует тест, правило проверяет."""
+        """Литералы каталога e2e вне правила реестра, ключ, который зовет только скрипт e2e, используется; литерал вне
+        каталога тестов правило проверяет."""
         gate = [sys.executable, ".harness/kit/scripts/check/check-text-registry.py"]
         self.write("e2e/fixtures/routes.ts", 'export const routes = ["Главная"];\n')
-        self.write("tools/home.spec.ts", 'import { routes } from "../e2e/fixtures/routes";\nexport const title = "Главная";\n')
-        run(["git", "add", "--", "e2e", "tools/home.spec.ts"], self.repo)
+        self.write("scripts/messages.env", "MSG_smoke_e2e_up='Стенд поднят'\n")
+        self.write("scripts/e2e/up.sh", "#!/usr/bin/env bash\n. .harness/kit/lib/messages.sh\nmsg smoke_e2e_up\n")
+        run(["git", "add", "--", "e2e", "scripts"], self.repo)
         self.expect(msg("smoke_registry_tests"), gate)
         self.write("tools/labels.ts", 'export const label = "Общий";\n')
         run(["git", "add", "--", "tools/labels.ts"], self.repo)

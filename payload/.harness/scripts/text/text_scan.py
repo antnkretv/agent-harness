@@ -36,8 +36,7 @@ SPEC = re.compile(r"%(.)", re.DOTALL)
 
 
 def tracked() -> list[str]:
-    return [p for p in listed()
-            if not p.startswith(VENDORED) and not TESTS.search(p) and not generated_path(p)]
+    return [p for p in listed() if not p.startswith(VENDORED) and not generated_path(p)]
 
 
 def read(path: str) -> str:
@@ -192,6 +191,8 @@ def registry_surface(files: dict[str, str]) -> list[Violation]:
     registries: dict[str, dict[str, int]] = {}
     declared: dict[str, str] = {}
     for path, text in files.items():
+        if TESTS.search(path):
+            continue
         ci = ci_yaml(path)
         if path.endswith("messages.env"):
             rest = MSG_LINE.sub("", text)
@@ -260,7 +261,9 @@ SURFACES = {
 
 
 def check(files: dict[str, str], surfaces) -> int:
-    violations = {v for surface in surfaces for v in surface(files) if not skill_path(v.path)}
+    code = {path: text for path, text in files.items() if not TESTS.search(path)}
+    violations = {v for surface in surfaces for v in surface(files if surface is registry_surface else code)
+                  if not skill_path(v.path)}
     failed = sorted(violations, key=lambda v: (v.path, v.line, v.rule))
     for v in failed:
         print(f"{v.path}:{v.line}: {v.rule}: {v.snippet.strip()[:120]}")
