@@ -768,7 +768,7 @@ class Smoke:
         self.check(msg("smoke_retired_seed"), done.returncode == 0 and not (self.repo / retired).exists()
                    and (self.repo / own).is_file() and own not in done.stdout)
         self.write(retired, "{}\n")
-        self.write(script, "#!/bin/bash\npython3 .harness/kit/scripts/check/areas.py \"$@\"\n")
+        self.write(script, "#!/bin/bash\npython3 \"$(git rev-parse --show-toplevel)/.harness/kit/scripts/check/areas.py\" \"$@\"\n")
         self.expect(msg("smoke_retired_layer"), self.harness("verify", "--no-gates"), 1,
                     reason=kit_msg("verify_retired", retired, kit_msg("retired_area_map")))
         self.expect(msg("smoke_kit_reference"), self.harness("verify", "--no-gates"), 1,
