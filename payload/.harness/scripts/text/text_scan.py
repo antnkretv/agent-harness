@@ -18,7 +18,9 @@ def ci_yaml(path: str) -> bool:
     return path.startswith(CI_ROOTS) and path.endswith((".yml", ".yaml"))
 TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__)/|\.test\.|(^|/)test_[^/]*\.py$|_test\.py$")
 JS_SOURCES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
-JS_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.{1,2}/[^"']+)["']""")
+IMPORTERS = (*JS_SOURCES, ".astro", ".vue", ".svelte", ".html")
+JS_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`]([^"'`\s]+)["'`]""")
+ALIAS = re.compile(r"^(?:[@~#]/|@?[\w-]+/)")
 
 SHARED_REGISTRY = ".harness/kit/utils/provisioning/messages.env"
 PROJECT_REGISTRY = ".harness/project/messages.env"
@@ -38,26 +40,34 @@ SPEC = re.compile(r"%(.)", re.DOTALL)
 
 
 def tracked() -> list[str]:
-    paths = [p for p in listed() if not p.startswith(VENDORED) and not generated_path(p)]
-    tests = test_code(paths)
-    return [p for p in paths if p not in tests]
+    return [p for p in listed() if not p.startswith(VENDORED) and not generated_path(p)
+            and not TESTS.search(p) and not TEST_PATH.search(p)]
 
 
-def test_code(paths: list[str]) -> set[str]:
-    tests = {p for p in paths if TESTS.search(p) or TEST_PATH.search(p)}
-    known, importers = set(paths), {}
-    for path in paths:
-        if not path.endswith(JS_SOURCES):
-            continue
-        for target in JS_IMPORT.findall(read(path)):
+def imports(path: str, text: str, modules: dict[str, str]) -> set[str]:
+    found = set()
+    for target in JS_IMPORT.findall(text):
+        if target.startswith("."):
             base = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
-            stems = (base, base.removesuffix(".js"), base + "/index")
-            found = next((stem + suffix for stem in stems for suffix in ("", *JS_SOURCES) if stem + suffix in known), None)
-            if found:
-                importers.setdefault(found, set()).add(path)
-    while added := {path for path, by in importers.items() if path not in tests and by <= tests}:
-        tests |= added
-    return tests
+            stems = (base, posixpath.splitext(base)[0], base + "/index")
+            found |= {stem + suffix for stem in stems for suffix in ("", *JS_SOURCES) if stem + suffix in modules}
+        elif tail := ALIAS.sub("", target, count=1):
+            found |= {module for module, stem in modules.items() if stem.endswith("/" + tail) or stem == tail}
+    return found
+
+
+def test_code(paths: list[str], files: dict[str, str]) -> set[str]:
+    modules = {path: posixpath.splitext(path)[0] for path in files if path.endswith(JS_SOURCES)}
+    tests = {path for path in paths if TESTS.search(path) or TEST_PATH.search(path)}
+    importers: dict[str, set[str]] = {}
+    for path in [*files, *tests]:
+        if path.endswith(IMPORTERS):
+            for module in imports(path, files.get(path) or read(path), modules) - {path}:
+                importers.setdefault(module, set()).add(path)
+    owned = set(tests)
+    while added := {module for module, by in importers.items() if module not in owned and by <= owned}:
+        owned |= added
+    return owned
 
 
 def read(path: str) -> str:
@@ -291,4 +301,6 @@ def check(files: dict[str, str], surfaces) -> int:
 
 
 def main(extra: tuple = ()) -> int:
-    return check({path: read(path) for path in tracked()}, (*SURFACES.values(), *extra))
+    files = {path: read(path) for path in tracked()}
+    owned = test_code([p for p in listed() if not p.startswith(VENDORED)], files)
+    return check({path: text for path, text in files.items() if path not in owned}, (*SURFACES.values(), *extra))
