@@ -747,6 +747,29 @@ class Smoke:
         self.check(msg("smoke_manifest_trimmed"), "settings" not in self.read_json(PROJECT)["modules"]["agents"])
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
+        self.retired_layer()
+
+    def retired_layer(self) -> None:
+        """Заготовку слоя проекта, которую комплект снял, а версия 1.1.0 поставила без хеша, apply снимает по
+        хешу каталога retired. Правленую verify называет ошибкой с заменой, как и вызов снятого пути комплекта
+        из скрипта проекта."""
+        head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
+        retired, script = ".harness/project/area-map.json", ".harness/project/ci/check/10-areas.sh"
+        state = self.read_json(INSTALLED_FILES)
+        state[retired] = {"role": "seed", "module": "core"}
+        self.write_json(INSTALLED_FILES, state)
+        shutil.copyfile(KIT / "tools" / "fixtures" / "retired" / "area-map.json", self.repo / retired)
+        self.commit("chore: заготовка прежней версии комплекта")
+        done = run(self.apply(), self.repo)
+        self.check(msg("smoke_retired_seed"), done.returncode == 0 and not (self.repo / retired).exists())
+        self.write(retired, "{}\n")
+        self.write(script, "#!/bin/bash\npython3 .harness/kit/scripts/check/areas.py \"$@\"\n")
+        self.expect(msg("smoke_retired_layer"), self.harness("verify", "--no-gates"), 1,
+                    reason=kit_msg("verify_retired", retired, kit_msg("retired_area_map")))
+        self.expect(msg("smoke_kit_reference"), self.harness("verify", "--no-gates"), 1,
+                    reason=kit_msg("verify_kit_reference", script, 2, ".harness/kit/scripts/check/areas.py"))
+        run(["git", "reset", "-q", "--hard", head], self.repo)
+        self.restore()
 
     def hook_modes(self) -> None:
         """Вне конвейера git-хуки комплекта ничего не проверяют и стартуют без bash в PATH; в копии задачи

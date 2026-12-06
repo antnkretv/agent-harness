@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -82,7 +83,8 @@ PROJECT_AREAS = (".harness/project/",)
 def kit_squatters(root: Path, planned: list) -> list[str]:
     own = {item.path for item in planned if item.place != "lock"}
     return [path for path in index_modes(root)
-            if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own]
+            if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own
+            and os.path.lexists(root / path)]
 
 
 def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
@@ -153,8 +155,7 @@ def apply(args: argparse.Namespace) -> int:
             print("  - " + line)
         raise Refusal(msg("apply_case_collision"))
     placed = set(recorded(record_path(root)).get("files", {}))
-    shipped = frozenset(kit["files"])
-    installer = Installer(root, True, placed, shipped)
+    installer = Installer(root, True, placed, kit)
     installer.shell(planned, lock)
     written = {path for path, _ in installer.report}
     hidden = ignored_lines(root, [item.path for item in planned if item.place == "shell"
@@ -165,7 +166,7 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
         layer_checked(root, planned)
-        installer = Installer(root, False, placed, shipped)
+        installer = Installer(root, False, placed, kit)
         installer.shell(planned, lock)
         outside = {item.path for item in planned if item.place != "shell"}
         untracked = sorted(path for path in index_modes(root) if path in outside)

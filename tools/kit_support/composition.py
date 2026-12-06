@@ -95,6 +95,7 @@ def composition(kit: dict) -> list[str]:
     for path, meta in source["files"].items():
         problems += unknown_fields(path, meta, fields, "kit_field_unknown")
     problems += [msg("kit_module_missing", path) for path, meta in sorted(kit["files"].items()) if "module" not in meta]
+    problems += retired_problems(source, kit)
     problems += internal_docs([*files, *SHIPPED])
     modules = catalog()
     problems += catalog_problems(modules)
@@ -230,6 +231,20 @@ def condition_problems(where: str, text: str, paths: frozenset[str]) -> list[str
                 problems.append(msg("kit_condition_setting", where, condition))
         elif path is not None and path not in paths:
             problems.append(msg("kit_module_unknown", where, condition))
+    return problems
+
+
+def retired_problems(source: dict, kit: dict) -> list[str]:
+    known = (KIT / "installer" / "messages.env").read_text(encoding="utf-8")
+    problems = []
+    for path, spec in sorted(source.get("retired", {}).items()):
+        problems += unknown_fields(path, spec, {"sha256", "message"}, "kit_retired_field")
+        if path in kit["files"]:
+            problems.append(msg("kit_retired_shipped", path))
+        if not spec.get("sha256") or not all(re.fullmatch(r"[0-9a-f]{64}", value) for value in spec["sha256"]):
+            problems.append(msg("kit_retired_hash", path))
+        if "message" in spec and f"\nMSG_{spec['message']}=" not in "\n" + known:
+            problems.append(msg("kit_retired_message", path, spec["message"]))
     return problems
 
 

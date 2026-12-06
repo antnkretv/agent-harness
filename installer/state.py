@@ -33,7 +33,7 @@ def version_tuple(text: str) -> tuple[int, ...]:
 
 
 class Installer:
-    def __init__(self, root: Path, dry_run: bool, placed: set[str] = frozenset(), shipped: frozenset[str] = frozenset()):
+    def __init__(self, root: Path, dry_run: bool, placed: set[str] = frozenset(), kit: dict | None = None):
         self.root = root
         self.dry_run = dry_run
         self.report: list[tuple[str, str]] = []
@@ -43,7 +43,8 @@ class Installer:
         self.unchanged = 0
         self.moded: set[str] = set()
         self.placed = placed
-        self.shipped = shipped
+        self.shipped = frozenset((kit or {}).get("files", {}))
+        self.retired = (kit or {}).get("retired", {})
 
     def shell(self, every: list[Item], lock: dict) -> None:
         self.run([item for item in every if item.place == "shell"], lock,
@@ -57,7 +58,7 @@ class Installer:
             if item.role in ("managed", "json"):
                 self.set_mode(item.path, item.executable)
         done = {item.path for item in planned}
-        for path, entry in prior.items():
+        for path, entry in {**dict.fromkeys(self.retired, {"role": "seed"}), **prior}.items():
             if path not in done and path not in kept:
                 self.retire(path, entry)
 
@@ -125,7 +126,7 @@ class Installer:
             if not found.mine and not found.title and not "".join(found.outside).strip():
                 rest = None
         elif (entry.get("role") == "seed" or path not in self.shipped and entry.get("sha256")) \
-                and sha256(target.read_bytes()) != entry.get("sha256"):
+                and sha256(target.read_bytes()) not in (entry.get("sha256"), *self.retired.get(path, {}).get("sha256", ())):
             self.notes.append((path, msg("state_seed_retired_kept" if entry.get("role") == "seed" else "state_retired_kept")))
             if entry.get("role") == "seed":
                 self.kept.append(path)

@@ -36,6 +36,17 @@
     {"pattern": "(?i)grafana\\.", "modules": ["alert-triage"]},
     {"pattern": "(?i)\\bslack\\b", "modules": ["notifications/slack"], "scope": "kit"}
   ],
+  "retired": {
+    ".agents/skills/README.md": {"sha256": [
+      "4fe258ab72241523ae6253c8414ad993ee708699bec966c5bf1f71897863c8f2",
+      "ef7152dfb2cb20518f8aa819a46f0e7f599ef54119c85b22a44a9898584aa39a",
+      "f4b21b47efcea156a6a02c993236f52b22f705cc3fea683c60f3130724b4e733"
+    ]},
+    ".harness/project/area-map.json": {"message": "retired_area_map", "sha256": [
+      "5472db36ebc5f7ea9883ff7c6c1db94da4a2cdaafac636b11ed514b63a2f8479",
+      "e29a2c392148df60a5353c4c8eaf512f8086f5e92f6c497d081da1150fbd82b8"
+    ]}
+  },
   "rules": [
     {"glob": ".agents/**", "module": "core"},
     {"glob": ".agents/rules/*", "role": "seed"},
