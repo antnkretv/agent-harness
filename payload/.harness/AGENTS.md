@@ -6,7 +6,7 @@
 
 | Тема | Где |
 | --- | --- |
-| Документация проекта | [`docs/README.md`](../docs/README.md) |
+| Документация проекта | [`{{docs.paths.index}}`](../{{docs.paths.index}}) |
 | Справка harness | [`README.md`]({{harness.docs}}/README.md) |
 | Конвейер | [`ah-issue-dev/pipeline.md`](../.agents/skills/ah-issue-dev/pipeline.md) |
 | Git, ветки, коммиты и PR | [`.harness/kit/CONTRIBUTING.md`](CONTRIBUTING.md) и корневой `CONTRIBUTING.md`, если есть |
