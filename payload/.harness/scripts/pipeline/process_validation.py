@@ -20,6 +20,11 @@ import text_templates
 from agent_provider import KINDS
 from process_config import PHRASES, RUNNER_KINDS, review_prompt, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
 from text_templates import fill
+from review_policy import round_paths
+
+KIT_CODE = ".harness/kit"
+PROMPT_NAME = re.compile(r"""["']([a-z][\w-]*/[\w-]+)["']""")
+PROMPT_LINK = re.compile(r"\]\(([^)#\s]+\.md)")
 
 ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate", "resume")
 REQUIRED_PHRASES = ("decided-missing", "decided-empty", "decided-cut", "decided-resolved", "input-missing",
@@ -637,7 +642,7 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
                          ("delegate", ("SessionId", "GateCommand", "DelegateDoc")), ("wrong-copy", ("WorkTree",))):
         check_variant(session[name], set(values), f"session.{name}", actions, problems)
     check_entries(methodology, problems)
-    check_prompt_files(referenced, problems)
+    check_prompt_files(referenced | {step["doc"] for process in declared.values() for step in process["steps"]}, problems)
 
 
 def check_actions(facts: dict, actions: dict, problems: list[str]) -> None:
@@ -698,10 +703,37 @@ def check_entries(methodology: dict, problems: list[str]) -> None:
                 problems.append(f"entries.{name}: {error}")
 
 
+def catalog_texts(node) -> list[str]:
+    if isinstance(node, dict):
+        return [text for value in node.values() for text in catalog_texts(value)]
+    if isinstance(node, list):
+        return [text for value in node for text in catalog_texts(value)]
+    return [node] if isinstance(node, str) else []
+
+
+def code_prompts(folder: str) -> set[str]:
+    found = set()
+    for path in glob.glob(os.path.join(ROOT, KIT_CODE, "**", "*.py"), recursive=True):
+        with open(path, encoding="utf-8") as handle:
+            found |= {os.path.join(folder, name + ".md") for name in PROMPT_NAME.findall(handle.read())}
+    return found
+
+
 def check_prompt_files(referenced: set[str], problems: list[str]) -> None:
-    folder = os.path.join(ROOT, text_templates.PROMPTS)
-    found = sorted(glob.glob(os.path.join(folder, "session", "*.md")) + glob.glob(os.path.join(folder, "steps", "*", "*", "*.md")))
-    named = {os.path.normpath(os.path.join(ROOT, path)) for path in referenced}
+    folder = os.path.normpath(os.path.join(ROOT, text_templates.PROMPTS))
+    found = sorted(glob.glob(os.path.join(folder, "**", "*.md"), recursive=True))
+    sources = {*referenced, *round_paths(), *(entry["prompt"] for entry in agent_prompts()),
+               *(text for text in catalog_texts(manifest_catalog()) if text.endswith(".md"))}
+    named = {os.path.normpath(os.path.join(ROOT, path.partition("#")[0])) for path in sources} | code_prompts(folder)
+    pending = [path for path in named if path.startswith(folder) and os.path.isfile(path)]
+    while pending:
+        current = pending.pop()
+        with open(current, encoding="utf-8") as handle:
+            for link in PROMPT_LINK.findall(handle.read()):
+                target = os.path.normpath(os.path.join(os.path.dirname(current), link))
+                if target.startswith(folder) and target not in named and os.path.isfile(target):
+                    named.add(target)
+                    pending.append(target)
     for path in found:
         if os.path.normpath(path) not in named:
             problems.append(msg("prompt_uncalled", os.path.relpath(path, ROOT).replace(os.sep, "/")))
