@@ -69,7 +69,11 @@ def send() -> int:
         print(msg("notify_no_channels", kind))
     failed = 0
     for name, policy in plan:
-        code = deliver(name)
+        try:
+            code = deliver(name)
+        except (Exception, SystemExit) as error:
+            print(error, file=sys.stderr)
+            code = 1
         if code == SKIPPED:
             print(msg("notify_skipped", kind, name))
         elif code:

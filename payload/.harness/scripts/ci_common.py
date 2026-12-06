@@ -487,7 +487,7 @@ def with_kit(paths: list[str], base: str) -> list[str]:
     if LOCK in paths:
         before = record_files(base_tree(base)) if base_tree(base) else {}
         now = installed_record().get("files", {})
-        extra += [path for path in placed if before and now.get(path) != before.get(path)]
+        extra = [path for path in placed if before and now.get(path) != before.get(path)]
     return paths + [path for path in dict.fromkeys(extra) if path not in paths]
 
 

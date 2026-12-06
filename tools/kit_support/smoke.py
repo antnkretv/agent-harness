@@ -17,7 +17,7 @@ from installer.resources import (INSTALLED_ABSENT, INSTALLED_FILES, LOADER, CONF
                                  PROJECT, PROJECT_BLOCK, SETTINGS, SETTINGS_DEFAULTS, index_modes, sha256)
 from installer.resources import msg as kit_msg
 from installer.resources import GITHOOKS, kit_documents, kit_path, payload_module, source_of, unpack
-from installer.lock_install import archive_build, git_file, loader
+from installer.lock_install import archive_build, git_file, loader, record_path
 from installer.verify import run_gate
 
 from .context import KIT, catalog, msg
@@ -1607,7 +1607,11 @@ class Smoke:
                    and "pushback" not in stored.get("agents", {}).get("settings", {}))
 
     def forget(self) -> None:
+        """Установка с нуля: без манифеста, записи прошлой установки в .git и ссылки на ее слой - ссылку git
+        clean не снимает, а состояние слоя назвало бы заготовки поставленными."""
         (self.repo / PROJECT).unlink(missing_ok=True)
+        record_path(self.repo).unlink(missing_ok=True)
+        (self.repo / ".harness/kit").unlink(missing_ok=True)
         self.owner_answers.clear()
 
     def seed(self, scripted: dict) -> None:

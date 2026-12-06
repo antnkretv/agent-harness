@@ -32,7 +32,8 @@ SHARED = (
 def load_map() -> dict:
     areas = {name: {"deploy": False, "prefixes": list(prefixes)} for name, prefixes in SERVICE.items()}
     for app in get_records("apps", []):
-        areas[app["id"]] = {"deploy": True, "prefixes": [app_prefix(path) for path in (app["path"], *app.get("uses", []))]}
+        areas[app["id"]] = {"deploy": True, "prefixes": [app_prefix(app["path"])],
+                            "uses": [app_prefix(path) for path in app.get("uses", [])]}
     return {"areas": areas, "shared": [{"prefixes": list(prefixes), "consumers": consumers} for prefixes, consumers in SHARED]}
 
 
@@ -43,7 +44,8 @@ def longest(path: str, entries: list[tuple]) -> list:
 
 
 def owners(path: str, areas: dict) -> set[str]:
-    return set(longest(path, [(name, spec["prefixes"]) for name, spec in areas.items()]))
+    users = {name for name, spec in areas.items() if any(path.startswith(prefix) for prefix in spec.get("uses", []))}
+    return set(longest(path, [(name, spec["prefixes"]) for name, spec in areas.items()])) | users
 
 
 def shared_hits(path: str, shared: list) -> list[dict]:

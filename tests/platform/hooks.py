@@ -164,7 +164,8 @@ def load_file(name: str, path: Path):
 
 def check_text_lint() -> None:
     long_title = "проверка порога заголовка " * 6
-    lint = load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    lint = sys.modules["text_gate"]
     tools = lint.forge.tools
     long_body = "проверка " * 101
     long_message = "fix: заголовок\n\n" + long_body
@@ -317,7 +318,8 @@ def check_findings_gate() -> None:
         print("SKIP findings gate: словаря отсрочки в манифесте нет")
         return
 
-    lint = load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    lint = sys.modules["text_gate"]
     import text_data
 
     tools = lint.forge.tools
@@ -348,7 +350,8 @@ def check_findings_gate() -> None:
 
 def check_marker_gate() -> None:
     """Текст агента без маркера данных и текст, правленый после render, получают отказ."""
-    lint = load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    load_file("shared_forge_text_lint", ROOT / SHARED_LINT)
+    lint = sys.modules["text_gate"]
     import text_data
 
     tools = lint.forge.tools
