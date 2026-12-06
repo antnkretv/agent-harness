@@ -11,7 +11,7 @@ import argparse  # noqa: E402
 import re  # noqa: E402
 import textwrap  # noqa: E402
 
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, doc_path, msg, tracked, warn, worktree_diff  # noqa: E402
+from ci_common import TASK_BASE, ROOT, UNCHECKED, annotation, doc_path, msg, tracked, warn, worktree_diff  # noqa: E402
 
 REGISTRY = doc_path("requirements")
 
@@ -126,7 +126,7 @@ def diff_paths(base: str, explicit: list[str] | None) -> tuple[list[str], list[s
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("requirements_cli"))
-    parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
+    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
     parser.add_argument("--changed", nargs="+", metavar="PATH", help=msg("help_files"))
     args = parser.parse_args()
 

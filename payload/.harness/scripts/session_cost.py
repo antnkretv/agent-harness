@@ -191,8 +191,6 @@ def journal(path: str, calls: dict[str, dict], tag: str = "", facts: dict | None
         if isinstance(message, dict):
             if isinstance(message.get("model"), str) and not message["model"].startswith("<"):
                 facts["model"] = message["model"]
-            if isinstance(item.get("effort"), str):
-                facts["effort"] = item["effort"]
         if isinstance(message, dict) and isinstance(message.get("usage"), dict):
             calls[tag + str(message.get("id") or len(calls))] = {
                 **usage(message), "tier": tier(str(message.get("model") or ""), message["usage"].get("speed"))}

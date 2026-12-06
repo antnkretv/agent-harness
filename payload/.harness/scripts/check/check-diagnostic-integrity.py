@@ -15,7 +15,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import ci_common  # noqa: E402
-from ci_common import BASE_BRANCH, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, msg, gate_git, kit_record, tracked  # noqa: E402
+from ci_common import TASK_BASE, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, msg, gate_git, kit_record, tracked  # noqa: E402
 from generated_sources import generated  # noqa: E402
 import tool_pins  # noqa: E402
 
@@ -138,7 +138,7 @@ def severities(text: str) -> dict[tuple[str, str], str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("integrity_cli"))
-    parser.add_argument("--base", default=BASE_BRANCH)
+    parser.add_argument("--base", default=TASK_BASE)
     args = parser.parse_args()
     gate_git("rev-parse", "--verify", args.base, unread=msg("gate_tree_unread"))
     failures: list[tuple[str, int, str]] = []

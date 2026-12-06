@@ -359,7 +359,7 @@ def pairs(items: list[str], read: bool) -> dict[str, str]:
 
 
 def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], dict[str, str], str]:
-    found = {"ChangeAttribution": args.attribution} if args.attribution and "ChangeAttribution" in used else {}
+    found = {"ChangeAttribution": args.attribution} if args.attribution is not None and "ChangeAttribution" in used else {}
     if args.change is not None:
         import forge
 
@@ -377,12 +377,16 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
             raise ValueError(str(error)) from None
     data = {key: value for key, value in found.items() if key not in ("SessionLink", "SessionModel")}
     published = ""
-    if args.change is not None and used & {"ChangeIssues", "ChangeStats"}:
+    if args.change is not None and used & {"ChangeIssues", "ChangeStats", "ChangeAttribution"}:
         try:
             published = forge.change_body(args.change) or ""
         except RuntimeError as error:
             raise ValueError(str(error)) from None
     import change_cost
+
+    if "ChangeAttribution" in used and "ChangeAttribution" not in found and published:
+        if previous := change_cost.marked(published, args.template).get("ChangeAttribution"):
+            found["ChangeAttribution"] = data["ChangeAttribution"] = previous
 
     head, tail = change_cost.parts(published)
     if "ChangeIssues" in used:

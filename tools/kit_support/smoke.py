@@ -1336,6 +1336,10 @@ class Smoke:
                     f"sys.stdout.write(ci_common.base_read('develop', {EDITED!r}).decode())"], self.repo)
         self.check(msg("smoke_base_reader"), read.returncode == 0 and bool(read.stdout)
                    and "smoke-kit-line" not in read.stdout)
+        based = run([sys.executable, "-c", "import json, sys; sys.path.insert(0, '.harness/kit/scripts'); import ci_common, task_workspace; "
+                     "task_workspace.Workspace('.').paths('newer')[0].write_text(json.dumps({'base': 'release/next'})); "
+                     "sys.stdout.write(ci_common.TASK_BASE)"], self.repo, {"HARNESS_BASE": ""})
+        self.check(msg("smoke_task_base"), based.stdout == "origin/release/next")
         self.expect(msg("smoke_lock_branch"), ["git", "switch", "-q", "develop"])
         self.released(newer)
 
@@ -1714,8 +1718,11 @@ class Smoke:
     def matrix(self, full: bool) -> None:
         """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста. Вариант каталога
         ставится с нуля, проходит verify и повторный apply без изменений, а change его выключения и включения дает то
-        же дерево, что установка с нуля. Без full все модули вне базы идут одним вариантом с первым расширением."""
+        же дерево, что установка с нуля. Без full все модули вне базы идут одним вариантом с первым расширением. Свой
+        AGENTS.md проекта установка дополняет вводной, и гейт harness-files на нем зеленый: заготовку ведет проект."""
         self.bootstrap()
+        self.write("AGENTS.md", "# Правила команды\n\nКод ревьюит второй разработчик.\n")
+        self.commit("docs: правила команды")
         base = pairs(("modules.agents=cursor", *FORGE_ANSWERS))
         for answers, reason in MATRIX_REFUSALS:
             self.restore()
@@ -1745,6 +1752,8 @@ class Smoke:
                 self.check(msg("smoke_matrix_tree", f"{name} {state}"), tree == trees[state])
                 if tree != trees[state]:
                     print(sorted(set(tree.items()) ^ set(trees[state].items())), flush=True)
+        self.check(msg("smoke_seed_kept_on"), "off" not in self.read_json(PROJECT).get("rules", {}).get("harness-files", {}))
+        self.expect(msg("smoke_seed_gate"), [sys.executable, ".harness/kit/scripts/check/check-harness-files.py"])
 
     def packed(self, full: bool) -> None:
         """Архив под решения: одни решения - один архив байт в байт, файлов стека другой стороны в нем нет,

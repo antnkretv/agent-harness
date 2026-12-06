@@ -10,7 +10,7 @@ from ci_common import has_ref  # noqa: E402
 import argparse  # noqa: E402
 from collections import Counter  # noqa: E402
 
-from ci_common import BASE_BRANCH, UNCHECKED, annotation, msg, kit_record, scenario_pattern, warn, worktree_diff  # noqa: E402
+from ci_common import TASK_BASE, UNCHECKED, annotation, msg, kit_record, scenario_pattern, warn, worktree_diff  # noqa: E402
 
 HUNK = "\x01"
 
@@ -59,7 +59,7 @@ def scenarios(path: str, gained: list[str], lost: list[str]) -> tuple[list[str],
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("budget_cli"))
-    parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
+    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
     args = parser.parse_args()
 
     if not has_ref(args.base):
