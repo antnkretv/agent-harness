@@ -85,7 +85,7 @@ harness-release-report:
       body="$CI_PROJECT_DIR/release-report.md"
       ./.harness/hooks/python.cmd .harness/kit/scripts/release/release.py report --mode "$RELEASE_MODE" --tag "$RELEASE_TAG" \
         --previous "$RELEASE_PREVIOUS" --ref "$RELEASE_SHA" --body-file "$body"
-{{#if module:notifications}}      NOTIFY_KIND=release NOTIFY_TITLE="$(output title)" NOTIFY_STATUS="$(output status)" NOTIFY_BODY="$(cat "$body")" .harness/kit/notify/notify.sh
+{{#if module:notifications}}      NOTIFY_KIND=release NOTIFY_TITLE="$(output title)" NOTIFY_STATUS="$(output status)" NOTIFY_BODY="$(cat "$body")" ./.harness/hooks/python.cmd .harness/kit/notify/notify.py send
 {{/if}}      [ -z "$(output failed)" ]
   artifacts:
     reports:

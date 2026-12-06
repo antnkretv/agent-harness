@@ -310,15 +310,15 @@ def event_reader_problems(modules: dict, methodology: dict) -> list[str]:
 
 
 def notification_problems(kit: dict, modules: dict) -> list[str]:
-    """Канал уведомлений - расширение модуля notifications: у каждого расширения каталога есть исполняемый адаптер
-    channels/<имя>.sh и политика onFailure, файлы каталога каналов принадлежат своему расширению, а релиз передает
+    """Канал уведомлений - расширение модуля notifications: у каждого расширения каталога есть адаптер
+    channels/<имя>.py и политика onFailure, файлы каталога каналов принадлежат своему расширению, а релиз передает
     рассылке столько секретов, сколько могут назвать каналы каталога."""
     problems = []
     channels = modules["modules"].get(NOTIFICATIONS, {}).get("extensions", {})
     for name, meta in sorted(channels.items()):
-        adapter = kit["files"].get(f"{CHANNELS}{name}.sh", {})
-        if adapter.get("module") != f"{NOTIFICATIONS}/{name}" or not adapter.get("executable"):
-            problems.append(msg("kit_notify_adapter", name, f"{CHANNELS}{name}.sh"))
+        adapter = kit["files"].get(f"{CHANNELS}{name}.py", {})
+        if adapter.get("module") != f"{NOTIFICATIONS}/{name}":
+            problems.append(msg("kit_notify_adapter", name, f"{CHANNELS}{name}.py"))
         if "onFailure" not in meta.get("settings", {}):
             problems.append(msg("kit_notify_policy", name))
     for path, meta in sorted(kit["files"].items()):

@@ -186,7 +186,7 @@ jobs:
           done
           NOTIFY_BODY=$(cat "$RUNNER_TEMP/release-report.md")
           export NOTIFY_BODY
-          .harness/kit/notify/notify.sh
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/notify/notify.py send
 {{/if}}
       - name: Release outcome
         env:
