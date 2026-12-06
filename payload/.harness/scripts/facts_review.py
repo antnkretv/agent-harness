@@ -311,7 +311,6 @@ def verified(context, stage: dict, step: dict):
 
 
 def failed_jobs(sha: str) -> set[str]:
-    """Упавшие задания CI коммита: задания головы, которые упали и на базе PR, - не причина этого PR."""
     return {name for name, check in head_checks(sha).items() if check.kind == "job" and check.state == "failure"}
 
 

@@ -421,8 +421,6 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
 
 
 def linked(text: str, change: bool) -> str:
-    """Ссылка описания PR ведет на коммит головы: файл PR есть там и в stacked-задаче, и после мержа. Ссылка задачи и
-    комментария ведет на базовую ветку: там лежит код, о котором они."""
     import forge
 
     ref = git("rev-parse", "HEAD") if change else required("git.baseBranch")
