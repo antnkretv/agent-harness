@@ -61,8 +61,13 @@ Claude Code, Codex и Cursor отказывает агенту, пока так�
 | [`README.md`](README.md) | вход человека в репозиторий комплекта: требования, установка, использование и обслуживание; в архив не входит |
 | [`skills/harness-init/SKILL.md`](skills/harness-init/SKILL.md) | первая установка из архива: порядок шагов, остановка, ветка, PR накатки, критерии готовности и отчет; команды и коды - в `--help` и выводе установщика |
 | [`skills/harness-sync/SKILL.md`](skills/harness-sync/SKILL.md) | обновление установленного проекта из архива новой версии: ветка, `ah upgrade`, перенос правок, приемка и PR |
-| [`docs/reference/`](docs/reference/README.md) | справка команды проекта на площадке по тегу версии, в архив не входит: границы внедрения, параметры манифеста, архив под решения, коды установщика, гейты, карта областей, термины, шаблоны текстов, формы документов |
-| [`docs/maintainers/`](docs/maintainers/README.md) | документы сопровождающих: конвейеры CI, устройство слоя и схема каталога `modules.json`, промпты, окружение агента, корневые инструкции, скиллы |
+| [`docs/reference/`](docs/reference/README.md) | справка команды проекта на площадке по тегу версии, в архив не входит; состав - ее индекс |
+| [`docs/maintainers/ci-cd.md`](docs/maintainers/ci-cd.md) | карта конвейеров, подтверждение стадий, релиз, уведомления, раннеры, исполнитель сессии агента, события GitLab, круг ревью, агент задач, разбор алертов |
+| [`docs/maintainers/harness.md`](docs/maintainers/harness.md) | ядро и модули, каталог `modules.json`, роли файлов, установка по lock, настройка, приемка, обновление, расширения проекта, контракт скриптов |
+| [`docs/maintainers/prompts.md`](docs/maintainers/prompts.md) | где лежат промпты, как конвейер их собирает и проверяет ответ, как писать промпт |
+| [`docs/maintainers/environment.md`](docs/maintainers/environment.md) | подготовка сессии агента и раннера |
+| [`docs/maintainers/root-entry-docs.md`](docs/maintainers/root-entry-docs.md) | `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` и `REVIEW.md` проекта |
+| [`docs/maintainers/skills.md`](docs/maintainers/skills.md) | скиллы комплекта, вендорные скиллы и скиллы методологии |
 | `MAINTAINING.md` | сопровождение комплекта: почему так устроено и что сделать при правке и выпуске |
 | [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md) | вход агента в репозиторий комплекта: проверка и правила, которые комплект ставит проектам и которые действуют здесь же |
 
