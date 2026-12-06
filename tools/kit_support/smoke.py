@@ -95,7 +95,7 @@ def matrix_cases(base: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
     def chosen(name: str, value: str) -> bool:
         return base.get(f"modules.{name}", "off") not in ("off", "") and (not value or value in base[f"modules.{name}"].split(","))
 
-    def enabled(name: str, value: str) -> dict[str, str]:
+    def answered(name: str, value: str) -> dict[str, str]:
         module, found = modules[name], {f"modules.{name}": value}
         if value == "off":
             return found
@@ -107,14 +107,14 @@ def matrix_cases(base: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
         for requirement in module.get("requires", []):
             if not any(chosen(*option.partition("/")[::2]) for option in requirement.split("|")):
                 needed, _, extension = requirement.split("|")[0].partition("/")
-                found = enabled(needed, extension or next(iter(modules[needed].get("extensions", {})), "on")) | found
+                found = answered(needed, extension or next(iter(modules[needed].get("extensions", {})), "on")) | found
         return found
 
     cases = []
     for name, module in modules.items():
         values = [*module.get("extensions", {})] or ["on"]
         values += ["off"] if chosen(name, "") and "off" in module else []
-        cases += [(f"{name}={value}", enabled(name, value)) for value in values if not chosen(name, value)]
+        cases += [(f"{name}={value}", answered(name, value)) for value in values if not chosen(name, value)]
     return cases
 
 
@@ -281,11 +281,11 @@ class Smoke:
             print("  FAIL  " + title, flush=True)
             self.problems.append(msg("kit_smoke_failed", title, "-"))
 
-    def settled(self, title: str) -> None:
+    def settled(self, shape: str, tree: dict[str, str] | None = None) -> None:
         """Повторный apply установленного дерева ничего не меняет."""
-        tree = self.snapshot()
-        self.expect(title, self.apply(self.installed))
-        self.check(title, self.snapshot() == tree)
+        tree = tree or self.snapshot()
+        self.expect(msg("smoke_apply_again"), self.apply(self.installed))
+        self.check(msg("smoke_idempotent", shape), self.snapshot() == tree)
 
     def commit(self, message: str) -> None:
         listed = run(["git", "ls-files", "-z", "--others", "--modified", "--deleted", "--exclude-standard"], self.repo)
@@ -423,8 +423,7 @@ class Smoke:
         self.problems += found[:20]
 
     def gates(self) -> None:
-        self.expect(msg("smoke_apply_again"), self.apply())
-        self.check(msg("smoke_idempotent"), self.clean())
+        self.settled("gates")
         self.check_all()
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
         self.write(".agents/skills/demo/SKILL.md", "token = ghp_" + "Zx8Kq2Lm4Np6Rs8Tv0Wy2Ab4Cd6Ef8Gh0Ij2\n")
@@ -490,7 +489,7 @@ class Smoke:
         self.check(msg("smoke_prose_project_section"), passed)
         if not passed:
             print(out, flush=True)
-        self.settled(msg("smoke_settled", ".vale.ini"))
+        self.settled(".vale.ini")
         self.write(".vale.ini", config.replace("# project:end", "[**/*.messages.txt]\nHumanizedText.Typography = NO\n# project:end"))
         done = run(lint + [registry], self.repo)
         out = done.stdout + done.stderr
@@ -1037,8 +1036,7 @@ class Smoke:
         changed = run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
         self.check(msg("smoke_update_lock_only"), [line[3:] for line in changed] == [LOCK])
         self.commit(f"chore: установка комплекта {version}")
-        self.expect(msg("smoke_apply_again"), self.apply(newer))
-        self.check(msg("smoke_idempotent"), self.clean())
+        self.settled("update")
         rebuilt = variant(newer, self.work / "rebuilt", version, lambda text: text)
         shipped = json.loads((rebuilt / KIT_MANIFEST).read_text(encoding="utf-8"))
         shipped["digest"] = sha256(b"smoke-rebuilt")
@@ -1175,7 +1173,7 @@ class Smoke:
                    and not (self.repo / LSP_CONFIG).exists())
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
-        self.settled(msg("smoke_settled", "gitlab+jira"))
+        self.settled("gitlab+jira")
         self.gitlab_workflow()
         link = [sys.executable, ".harness/kit/scripts/check/check-pr-issue-link.py"]
         branch = {"PR_BRANCH": "feat/PROJ-12-login", "PR_NUMBER": ""}
@@ -1283,7 +1281,7 @@ class Smoke:
             and not (self.repo / ".cursor/rules/harness-text.mdc").exists()))
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stack_verify", stack), self.harness("verify"))
-        self.settled(msg("smoke_settled", stack))
+        self.settled(stack)
 
     def node_app(self) -> None:
         """Приложение node в подкаталоге со своим lock-файлом и .node-version, без корневого package.json: npm ci
@@ -1297,7 +1295,7 @@ class Smoke:
                    and not (self.repo / "node_modules").exists())
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_node_app_verify"), self.harness("verify"))
-        self.settled(msg("smoke_settled", "node-app"))
+        self.settled("node-app")
         self.plant("leak.ts", "src/Frontend/src/domain/leak.ts")
         self.expect(msg("smoke_node_boundary"), ["npm", "run", "check"], -1, self.repo / "src/Frontend", "no-restricted-imports")
         self.restore()
@@ -1730,12 +1728,13 @@ class Smoke:
             cases = [("all", {key: value for _, on in cases if not on.keys() & base.keys() for key, value in on.items()})]
         for name, on in cases:
             off = {key: base.get(key, "off") for key in on if key.count(".") == 1}
-            if self.walk({**base, **on}) is None:
-                self.check(msg("smoke_matrix_change", name), False)
+            installed = self.walk({**base, **on}) is not None
+            self.check(msg("smoke_matrix_install", name), installed)
+            if not installed:
                 continue
             trees["on"] = self.snapshot()
             self.expect(msg("smoke_matrix_verify", name), self.harness("verify"))
-            self.settled(msg("smoke_settled", name))
+            self.settled(name, trees["on"])
             for state, answers in (("off", off), ("on", on)):
                 self.owner_answers = answers
                 self.answered(msg("smoke_matrix_change", f"{name} {state}"), self.change())
