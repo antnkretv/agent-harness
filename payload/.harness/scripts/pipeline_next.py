@@ -15,7 +15,7 @@ import sys
 import time
 
 from agent_hook import harness_root, session_file, sessions_dir, skill_call
-from ci_common import change_env, forge, git, log_tail, moment, msg
+from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
 from manifest import module_paths
 import pipeline_engine as engine
@@ -618,6 +618,14 @@ class TaskSession(Session):
     def values(self, step: dict, **extra) -> dict:
         return super().values(step, Head=self.head[:9], WorkTree=self.path, **extra)
 
+    def placed_kit(self) -> None:
+        if self.path and kit_stale(str(self.path)):
+            self.workspace.placed(self.path)
+
+    def prepare(self) -> None:
+        self.placed_kit()
+        super().prepare()
+
     def cost(self, flag: str, key: object, write) -> None:
         if change_cost.pending(self.state):
             print(msg("cost_journal_missing", self.state["session"]), file=sys.stderr)
@@ -688,6 +696,7 @@ class TaskSession(Session):
             stage, step = offer.commands[args.run]
             name = engine.key(stage, step)
             green = state["acks"].get(name, {}).get("green", "")
+            self.placed_kit()
             clean = not dirty(Path(data["path"]))
             outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green,
                                   state.get("entry", {}).get("checks") == "local")
