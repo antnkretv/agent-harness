@@ -760,6 +760,8 @@ def waited(root: Path, state: dict, args: argparse.Namespace) -> Step:
     while args.wait and step.poll and time.time() < deadline:
         time.sleep(max(1.0, min(poll, deadline - time.time())))
         step = evaluate(root, state)
+    if args.wait and step.poll:
+        step = replace(step, text=step.text + "\n\n" + msg("gate_wait_timeout", round(wait / 60)))
     return step
 
 

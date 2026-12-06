@@ -409,7 +409,7 @@ class GitHubForge(forge.Forge):
             native = app == "github-actions"
             found.append(forge.Check(run.get("name") or "", CONCLUSIONS.get(run.get("conclusion") or "", "pending"),
                                      run.get("html_url") or "", "github-actions[bot]" if native else app,
-                                     "job" if native else "check"))
+                                     "job" if native else "check", queued=run.get("status") == "queued"))
         found.extend(dataclasses.replace(status, state="failure" if status.state == "error" else status.state or "pending")
                      for status in self.commit_results(sha).values())
         return found

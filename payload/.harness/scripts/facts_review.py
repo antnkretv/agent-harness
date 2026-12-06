@@ -301,6 +301,13 @@ def verified(context, stage: dict, step: dict):
     if state == "success" and getattr(check, "kind", "") == "job":
         return EXECUTOR
     values = {"ChangeNumber": context.pull.number, "CheckName": check_context(), "CheckUrl": getattr(check, "url", "")}
+    if state == "pending" and getattr(check, "queued", False):
+        queued = context.remembered("checkQueued", {})
+        if queued.get("head") != context.head:
+            context.keep(checkQueued={"head": context.head, "since": context.now()})
+        elif (minutes := int((context.clock() - moment(queued["since"])) / 60)) >= fallback("waitMinutes"):
+            return end("blocked", msg("gate_check_queued", check_context(), minutes))
+        return wait("wait", values)
     if state == "pending":
         return wait("wait", values)
     if state in ("", "skipped", "success"):

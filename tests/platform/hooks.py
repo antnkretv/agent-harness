@@ -285,6 +285,34 @@ def check_base_red() -> None:
         vars(forge).pop("job_log", None)
 
 
+def check_queued_check() -> None:
+    """Check в очереди без старта ведет шаг gates к отчету человеку после срока ожидания, а не к новым ожиданиям;
+    запущенный Check и очередь младше срока - к ожиданию."""
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
+    import script_paths  # noqa: F401
+    import facts_review
+    from process_config import fallback
+    from types import SimpleNamespace
+
+    context_name = facts_review.check_context()
+    saved = facts_review.head_checks
+    limit = fallback("waitMinutes") * 60
+    try:
+        for queued, age, expected in ((True, limit + 60, "end"), (True, 60, "wait"), (False, limit + 60, "wait")):
+            facts_review.head_checks = lambda sha, queued=queued: {context_name: SimpleNamespace(
+                name=context_name, state="pending", kind="job", url="", queued=queued)}
+            facts = {"checkQueued": {"head": "head", "since": "2026-01-01T00:00:00Z"}}
+            start = facts_review.moment(facts["checkQueued"]["since"])
+            context = SimpleNamespace(head="head", pull=SimpleNamespace(number=7, base_sha=""), keep=facts.update,
+                                      remembered=lambda name, default=None: facts.get(name, default),
+                                      now=lambda: "2026-01-01T00:00:00Z", clock=lambda age=age: start + age)
+            found = facts_review.verified(context, {}, {})
+            if found.kind != expected:
+                fail(f"Check queued={queued} for {age} s must lead to {expected}, got {found.kind}")
+    finally:
+        facts_review.head_checks = saved
+
+
 def check_pipeline_deny() -> None:
     """В сессии конвейера настоящий agent-deny за dispatch.py отказывает на запрет методологии и на способ мержа."""
     environment = probe_env(PYTHONIOENCODING="utf-8", HARNESS_AGENT_RUN="1")
@@ -1114,6 +1142,7 @@ def main() -> int:
         check_pipeline_deny()
         check_release_merge()
         check_base_red()
+        check_queued_check()
         check_marker_gate()
         check_agent_branches()
         check_session_gate()
