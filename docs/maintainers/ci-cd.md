@@ -217,7 +217,7 @@ npm скрипт сначала ставит Node: версию `.node-version` 
 
 Серверы MCP стендов модуля `stands/mcp-stand` установщик пишет агентам разработки: `.mcp.json` у
 Claude Code, `.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Агент разработки входит через
-OAuth экземпляра ([mcp-stand](../../payload/.harness/utils/mcp-stand/README.md)).
+OAuth экземпляра ([mcp-stand](../reference/mcp-stand.md)).
 
 У GitHub секреты, которые называют настройки манифеста (`{"secret": ИМЯ}`, `{"env": ИМЯ}`), шаг GitHub
 Actions получает слотами: `./.harness/hooks/python.cmd .harness/kit/lib/manifest.py slots <путь>...

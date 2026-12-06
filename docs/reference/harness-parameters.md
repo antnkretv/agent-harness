@@ -501,7 +501,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 Стенды проекта: агенты читают диагностику стенда через MCP. Расширение ставит инструмент
 `.harness/kit/utils/mcp-stand/` - экземпляр на стенд со своим конфигом, учетными данными и сетью
-([README](../../payload/.harness/utils/mcp-stand/README.md)) - и сервер MCP каждого стенда у агентов разработки:
+([справка mcp-stand](mcp-stand.md)) - и сервер MCP каждого стенда у агентов разработки:
 `.mcp.json` у Claude Code, `.cursor/mcp.json` у Cursor, `.codex/config.toml` у Codex. Вход агента
 разработки - OAuth экземпляра. Выключен - агенты не читают стенды через MCP.
 
