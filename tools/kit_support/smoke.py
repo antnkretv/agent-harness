@@ -1732,6 +1732,8 @@ class Smoke:
             self.check(msg("smoke_matrix_unwritten", reason), not (self.repo / PROJECT).exists())
         if self.walk(base) is None:
             return
+        self.check(msg("smoke_seed_kept_on"), "off" not in self.read_json(PROJECT).get("rules", {}).get("harness-files", {}))
+        self.expect(msg("smoke_seed_gate"), [sys.executable, ".harness/kit/scripts/check/check-harness-files.py"])
         trees = {"off": self.snapshot()}
         cases = matrix_cases(base)
         if not full:
@@ -1752,8 +1754,6 @@ class Smoke:
                 self.check(msg("smoke_matrix_tree", f"{name} {state}"), tree == trees[state])
                 if tree != trees[state]:
                     print(sorted(set(tree.items()) ^ set(trees[state].items())), flush=True)
-        self.check(msg("smoke_seed_kept_on"), "off" not in self.read_json(PROJECT).get("rules", {}).get("harness-files", {}))
-        self.expect(msg("smoke_seed_gate"), [sys.executable, ".harness/kit/scripts/check/check-harness-files.py"])
 
     def packed(self, full: bool) -> None:
         """Архив под решения: одни решения - один архив байт в байт, файлов стека другой стороны в нем нет,
