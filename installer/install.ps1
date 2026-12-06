@@ -25,11 +25,11 @@ try {
     tar -xzf $archive -C $unpacked
     if ($LASTEXITCODE -ne 0) { throw 'agent-harness: не удалось распаковать архив: нужен tar из Windows 10 или новее' }
     $kit = Get-ChildItem -Directory -Path $unpacked | Select-Object -First 1
-    if (-not $kit -or -not (Test-Path (Join-Path $kit.FullName 'ah.py'))) { throw 'agent-harness: в архиве нет каталога комплекта с ah.py' }
+    if (-not $kit -or -not (Test-Path (Join-Path $kit.FullName 'installer/ah.py'))) { throw 'agent-harness: в архиве нет каталога комплекта с installer/ah.py' }
     $python = Join-Path $kit.FullName 'payload\.harness\hooks\python.cmd'
     & $python -c 'import sys; sys.exit(sys.version_info < (3, 11, 4))' 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'agent-harness: нужен Python 3.11.4 или новее: интерпретатор, который выбирает .harness\hooks\python.cmd, не найден или старше' }
-    & $python -B (Join-Path $kit.FullName 'ah.py') init --target $root --archive $archive
+    & $python -B (Join-Path $kit.FullName 'installer/ah.py') init --target $root --archive $archive
     if ($LASTEXITCODE -ne 0) { throw "agent-harness: ah init завершился с кодом $LASTEXITCODE" }
 }
 finally {

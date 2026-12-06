@@ -7,7 +7,7 @@ description: Первая установка комплекта agent-harness в
 
 Установка - один PR из ветки `chore/harness-install` в `<base>`, ветку разработки проекта. Агент выполняет
 скилл из каталога `skills/` распакованного комплекта `KIT`: скилл и установщик никуда не копируются, каждая
-команда установщика идет из `KIT` - `"$KIT/payload/.harness/hooks/python.cmd" "$KIT/ah.py" <команда> --target .`.
+команда установщика идет из `KIT` - `"$KIT/payload/.harness/hooks/python.cmd" "$KIT/installer/ah.py" <команда> --target .`.
 Порядок шагов задает скилл, параметры и коды команды - ее `--help` и вывод. Что нужно на Windows - строка
 "Машина" [границ внедрения]({{harness.docs}}/harness-parameters.md#границы-внедрения).
 
@@ -59,7 +59,7 @@ git switch -c chore/harness-install origin/<base>
 ## 5. Установка
 
 1. `doctor`, затем `init --archive <архив>`: владелец выполняет его в терминале (в PowerShell -
-   `py -3 "$KIT\ah.py" init --target . --archive <архив>`), либо агент запускает его с ответами владельца
+   `py -3 "$KIT\installer\ah.py" init --target . --archive <архив>`), либо агент запускает его с ответами владельца
    флагами `--answer` (шаг 2). После ответов он ставит комплект. Затем повтори `doctor`.
    После установки командой выпуска `init` уже пройден; после нее в другом клоне скопируй оттуда
    `.harness/project/manifest.json` и выполни `apply`.

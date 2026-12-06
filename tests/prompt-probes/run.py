@@ -164,7 +164,7 @@ def install(kit: str, tree: str) -> None:
     commit(tree, INPUTS["snapshot_commit"])
     git("update-ref", "refs/remotes/origin/develop", "HEAD", cwd=tree)
     flags = [f"--answer={pair}" for pair in ANSWERS]
-    done = dialog([sys.executable, os.path.join(kit, "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz", *flags],
+    done = dialog([sys.executable, os.path.join(kit, "installer", "ah.py"), "init", "--target", tree, "--archive", kit + ".tar.gz", *flags],
                   tree, dict(os.environ))
     if done.code != 0:
         raise ProbeError("harness", msg("probe_configure_failed", done.output.strip()[-1500:]))

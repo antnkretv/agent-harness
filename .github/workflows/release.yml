@@ -31,7 +31,7 @@ jobs:
       - name: Version
         id: version
         run: |
-          version="$(python3 -c 'import json; print(json.load(open("kit.json"))["version"])')"
+          version="$(python3 -c 'import json; print(json.load(open("installer/kit.json"))["version"])')"
           if [ "$GITHUB_REF_NAME" = master ]; then
             tag="v$version"
             tagged="$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)"
@@ -66,11 +66,11 @@ jobs:
       - name: Build archive
         if: steps.version.outputs.skip != 'true'
         run: |
-          python3 -c 'import os, re; text = open("kit.json", encoding="utf-8").read(); open("kit.json", "w", encoding="utf-8").write(re.sub(r"\"version\": \"[^\"]*\"", "\"version\": \"%s\"" % os.environ["TAG"][1:], text, count=1))'
-          test "$(python3 -c 'import json; print(json.load(open("kit.json"))["version"])')" = "${TAG#v}"
+          python3 -c 'import os, re; text = open("installer/kit.json", encoding="utf-8").read(); open("installer/kit.json", "w", encoding="utf-8").write(re.sub(r"\"version\": \"[^\"]*\"", "\"version\": \"%s\"" % os.environ["TAG"][1:], text, count=1))'
+          test "$(python3 -c 'import json; print(json.load(open("installer/kit.json"))["version"])')" = "${TAG#v}"
           python3 tools/kit.py build --out dist
-          name="$(python3 -c 'import json; print(json.load(open("kit.json"))["name"])')"
-          repository="$(python3 -c 'import json; print(json.load(open("kit.json"))["repository"])')"
+          name="$(python3 -c 'import json; print(json.load(open("installer/kit.json"))["name"])')"
+          repository="$(python3 -c 'import json; print(json.load(open("installer/kit.json"))["repository"])')"
           for script in install.sh install.ps1; do
             sed -e "s|__NAME__|$name|g" -e "s|__VERSION__|${TAG#v}|g" -e "s|__REPOSITORY__|$repository|g" "installer/$script" > "dist/$script"
           done

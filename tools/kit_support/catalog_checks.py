@@ -4,11 +4,11 @@ import json
 import re
 
 from installer.catalog import FILE_FIELDS, enabled, shape_problems
-from installer.resources import SOURCES
+from installer.resources import CATALOG, SOURCES
 
 from .context import KIT, msg
 
-CATALOG_FILE = "modules.json"
+CATALOG_FILE = CATALOG
 SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
 CHOICE_SHAPES = ("choice", "choices")
 # Поля настройки, которых читатель правила rule_setting не читает: значение - литерал манифеста или default.
