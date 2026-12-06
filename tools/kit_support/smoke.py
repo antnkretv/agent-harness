@@ -102,7 +102,8 @@ def matrix_cases(base: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
         for prefix, settings in ((f"modules.{name}.settings", module.get("settings", {})),
                                  (f"modules.{name}.extensions.{value}.settings",
                                   module.get("extensions", {}).get(value, {}).get("settings", {}))):
-            found |= {f"{prefix}.{key}": MATRIX_VALUES[key] for key, setting in settings.items() if setting.get("required")}
+            found |= {f"{prefix}.{key}": MATRIX_VALUES[key] for key, setting in settings.items()
+                      if setting.get("required") or key in MATRIX_VALUES}
         for requirement in module.get("requires", []):
             if not any(chosen(*option.partition("/")[::2]) for option in requirement.split("|")):
                 needed, _, extension = requirement.split("|")[0].partition("/")
@@ -1709,10 +1710,10 @@ class Smoke:
         listed = run(["git", "ls-files", "-coz", "--exclude-standard"], self.repo).stdout.split("\0")
         return {path: sha256((self.repo / path).read_bytes()) for path in listed if path and (self.repo / path).is_file()}
 
-    def matrix(self) -> None:
-        """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста. Каждый вариант
-        каталога ставится с нуля, проходит verify и повторный apply без изменений, а change его выключения и включения
-        дает то же дерево, что установка с нуля."""
+    def matrix(self, full: bool) -> None:
+        """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста. Вариант каталога
+        ставится с нуля, проходит verify и повторный apply без изменений, а change его выключения и включения дает то
+        же дерево, что установка с нуля. Без full все модули вне базы идут одним вариантом."""
         self.bootstrap()
         base = pairs(("modules.agents=cursor", *FORGE_ANSWERS))
         for answers, reason in MATRIX_REFUSALS:
@@ -1724,7 +1725,10 @@ class Smoke:
         if self.walk(base) is None:
             return
         trees = {"off": self.snapshot()}
-        for name, on in matrix_cases(base):
+        cases = matrix_cases(base)
+        if not full:
+            cases = [("all", {key: value for _, on in cases if not on.keys() & base.keys() for key, value in on.items()})]
+        for name, on in cases:
             off = {key: base.get(key, "off") for key in on if key.count(".") == 1}
             if self.walk({**base, **on}) is None:
                 self.check(msg("smoke_matrix_change", name), False)
@@ -1781,7 +1785,7 @@ class Smoke:
                 self.expect(msg("smoke_pack_verify"), self.harness("verify", "--no-gates"))
 
 
-def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
+def smoke(kit_folder: Path, adapters: list[str], kit: dict, full: bool = False) -> list[str]:
     with tempfile.TemporaryDirectory() as folder:
         ENV["AGENT_HARNESS_CACHE"] = str(Path(folder) / "cache")
         scenario = Smoke(kit_folder, adapters, Path(folder))
@@ -1813,7 +1817,7 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         required = Smoke(kit_folder, [], root / "forge")
         required.forge_required()
         matrix = Smoke(kit_folder, [], root / "matrix")
-        matrix.matrix()
+        matrix.matrix(full)
         steps = Smoke(kit_folder, adapters, root / "sequence")
         steps.sequence()
         packed = Smoke(kit_folder, [], root / "pack")

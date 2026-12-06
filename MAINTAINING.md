@@ -192,6 +192,7 @@ payload/.harness/hooks/python.cmd tools/kit.py build --config <манифест 
 payload/.harness/hooks/python.cmd tools/kit.py check                 # состав, следы, комментарии, воспроизводимость, smoke ядра
 payload/.harness/hooks/python.cmd tools/kit.py check --adapters      # то же со smoke сторон, адаптеров node и dotnet и корпусом анализаторов
 payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без smoke
+payload/.harness/hooks/python.cmd tools/kit.py check --matrix        # со всеми вариантами матрицы модулей каталога: check.yml по расписанию
 python3 .harness/ah.py upgrade --new-archive <архив>                 # в проекте: сборка ветки или предвыпуск
 ```
 
