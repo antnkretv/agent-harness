@@ -176,7 +176,7 @@ def composition(kit: dict) -> list[str]:
     problems += rule_reference_problems(methodology)
     problems += listing_problems(kit)
     problems += settings_problems()
-    tree = ast.parse((KIT / "payload/.harness/scripts/check/areas.py").read_text(encoding="utf-8"))
+    tree = ast.parse((KIT / "payload/.harness/scripts/areas.py").read_text(encoding="utf-8"))
     service = sorted(next(ast.literal_eval(node.value) for node in tree.body
                           if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SERVICE"))
     if service != sorted(SERVICE_AREAS):

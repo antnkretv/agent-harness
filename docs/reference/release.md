@@ -11,7 +11,7 @@
 
 Релиз - push в `git.releaseBranch`. Разработка, Check и ревью идут на `git.baseBranch`; в релиз уходит
 только то, что влилось в `git.releaseBranch`. Шаги релиза держит
-[`release.py`](../../payload/.harness/scripts/release/release.py) над интерфейсом поставщика кода. GitHub
+[`release.py`](../../payload/.harness/scripts/release.py) над интерфейсом поставщика кода. GitHub
 вызывает его из `release.yml`, GitLab - из задач `harness-release-*` дочернего конвейера
 `.gitlab/ci/release-pipeline.yml`; этот конвейер запускает задача `harness-release` файла
 `.gitlab/ci/release.yml`. Релизы идут по одному: у GitHub - группа `concurrency` `release`, у GitLab - группа

@@ -73,7 +73,7 @@ jobs:
           args=()
           [ -z "$VERSION" ] || args+=(--version "$VERSION")
           [ "$MAJOR" != true ] || args+=(--major)
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release/release.py next "${args[@]}"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py next "${args[@]}"
 
   deploy:
     needs: plan
@@ -136,7 +136,7 @@ jobs:
           SECRET_NAME_1: ${{ steps.token.outputs.secret-1 }}
           SECRET_VALUE_1: ${{ secrets[steps.token.outputs.secret-1] }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release/release.py back-merge --release-token --tag "$TAG" --ref "$SHA"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py back-merge --release-token --tag "$TAG" --ref "$SHA"
 
   report:
     needs: [plan, deploy, tag, back-merge]
@@ -162,7 +162,7 @@ jobs:
           R_TAG: ${{ needs.tag.result }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release/release.py report --mode "$MODE" --tag "$TAG" --previous "$PREVIOUS" \
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py report --mode "$MODE" --tag "$TAG" --previous "$PREVIOUS" \
             --ref "$SHA" --deploy "$R_DEPLOY" --tagged "$R_TAG" --body-file "$RUNNER_TEMP/release-report.md"
 {{#if module:notifications}}
       - name: Resolve notification secrets

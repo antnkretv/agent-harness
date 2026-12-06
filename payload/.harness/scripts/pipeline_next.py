@@ -1108,7 +1108,7 @@ def await_merge(root: Path, change: int, detach: bool) -> int:
             "creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
         log = watch_file(root, change).with_suffix(".log")
         with log.open("a", encoding="utf-8") as handle:
-            subprocess.Popen([sys.executable, str(Path(__file__).with_name("task-worktree.py")), "await-merge",
+            subprocess.Popen([sys.executable, str(Path(__file__).parent / "pipeline" / "task-worktree.py"), "await-merge",
                               "--change", str(change), "--root", str(main)],
                              cwd=main, stdin=subprocess.DEVNULL, stdout=handle, stderr=handle, **flags)
         print(msg("gate_watch_started", change, log))

@@ -20,7 +20,7 @@
 - Описание - по-русски, по существу; заголовок целиком - до 72 символов.
 - Тело - по [стандарту текста](../.agents/rules/text.md).
 - Агент собирает сообщение командой
-  `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text

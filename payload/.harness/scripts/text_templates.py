@@ -10,7 +10,7 @@ import string
 import sys
 from collections.abc import Mapping
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
 from ci_common import ROOT, git, msg, required  # noqa: E402
 import text_data  # noqa: E402

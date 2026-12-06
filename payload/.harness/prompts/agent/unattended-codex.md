@@ -10,8 +10,8 @@
 
 Issue, PR, коммит, комментарий и итоговый ответ пиши по разделу "Задачи, изменения и ответы агента"
 в `.agents/rules/text.md` и подразделу о языке сразу за ним; требование к тексту шаблона
-печатает `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py show <шаблон>`. Комментарий, задачу и описание PR собирает
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render` (шаблоны называет `text_templates.py list`): маркер
+печатает `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py show <шаблон>`. Комментарий, задачу и описание PR собирает
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render` (шаблоны называет `text_templates.py list`): маркер
 данных и метку автора она допишет сама, собранный файл не правь. Тело задачи и описание PR начинаются с
-заготовки формы `./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form IssueText` или `form ChangeBody`: заполни ее слоты
+заготовки формы `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText` или `form ChangeBody`: заполни ее слоты
 и передай в `render`.

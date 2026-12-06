@@ -148,7 +148,7 @@ def write_private(path: Path, data: dict) -> None:
 
 
 def deny_hook(session: Session, kind: str) -> str:
-    return shlex.join([sys.executable, str(HERE.parents[1] / "hooks" / "agent-deny.py"), kind,
+    return shlex.join([sys.executable, str(HERE.parent / "hooks" / "agent-deny.py"), kind,
                        session.args.disallowed_tools])
 
 

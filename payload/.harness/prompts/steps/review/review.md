@@ -7,7 +7,7 @@
 Перед исправлением прочитай весь thread и актуальный diff. Тело вердикта короткое: контекст находки - журнал
 прохода и его ответ - лежит в артефактах по строке `Workflow` вердикта. Исправь код, выполни релевантный gate,
 ответь фактом и ссылкой на commit. Ответ собери командой
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>`
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>`
 и опубликуй готовый файл без правок: метку автора команда уже поставила. Thread закрывает тот, кто внёс исправление. Не закрывай отклонённое
 замечание без ответа и не отвечай обещанием вместо результата. Состав ответа, в том числе при несогласии, - строка
 "Ответ на замечание PR" раздела "Задачи, изменения и ответы агента" в `.agents/rules/text.md`.

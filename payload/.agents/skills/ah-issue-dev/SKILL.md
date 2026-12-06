@@ -45,13 +45,13 @@ Git-стандарт и имена веток: [`.harness/kit/CONTRIBUTING.md`](
 Issue, PR, коммит, комментарий и ответ пиши по разделу "Задачи, изменения и ответы агента"
 [стандарта текста](../../rules/text.md#задачи-изменения-и-ответы-агента) и подразделу о
 языке сразу за ним. Требование к тексту шаблона печатает
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py show <шаблон>`. Вычитывай текст по
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py show <шаблон>`. Вычитывай текст по
 [ah-docs-text](../ah-docs-text/SKILL.md). Служебный отчет аудита в публикацию не копируй:
 оставь значимые результаты и ссылки на доказательства.
 
 Новую issue начни с заготовки формы
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form IssueText --out <файл>`, заполни ее слоты и собери
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`.
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText --out <файл>`, заполни ее слоты и собери
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`.
 Заведи ее коннектором или `tracker.py create --title <заголовок> --body-file <файл> --label <тип>`.
 Заголовок и метки - по [`.harness/kit/CONTRIBUTING.md` §12](../../../.harness/CONTRIBUTING.md#12-задачи).
 

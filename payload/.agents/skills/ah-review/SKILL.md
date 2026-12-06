@@ -58,5 +58,5 @@ description: Ревью PR проекта на шаге review ah-issue-dev. У�
 ## Ответ
 
 В ответе укажи PR, тип круга, итоги проходов и незакрытые блокировки. Заполни слоты заготовки
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py form ReviewReport --out <файл>` и собери ответ командой
-`./.harness/hooks/python.cmd .harness/kit/scripts/text/text_templates.py render report/review --set-file ReviewReport=<файл> --change <PR>`. Сам вызов ревью не переводит PR в Ready.
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ReviewReport --out <файл>` и собери ответ командой
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render report/review --set-file ReviewReport=<файл> --change <PR>`. Сам вызов ревью не переводит PR в Ready.

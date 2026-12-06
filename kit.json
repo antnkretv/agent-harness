@@ -161,7 +161,7 @@
     ".harness/scripts/check/eslint-adapter.mjs": {"module": "stack/node"},
     ".harness/scripts/pipeline/link-branch.py": {"module": "tracker/github-issues"},
     ".harness/scripts/release/forge-setup.py": {"module": "forge"},
-    ".harness/scripts/release/release.py": {"module": "release/tag-flow"},
+    ".harness/scripts/release.py": {"module": "release/tag-flow"},
     ".harness/scripts/review/pr-threads.py": {"module": "forge"},
     ".harness/scripts/review/review-round.py": {"module": "review"},
     ".harness/settings.defaults.env": {"render": true},
