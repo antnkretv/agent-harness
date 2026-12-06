@@ -14,7 +14,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402
 from areas import load_map, resolve  # noqa: E402
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
+from ci_common import TASK_BASE, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id, shell_scripts  # noqa: E402
 from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
 from manifest_defaults import dotnet_apps  # noqa: E402
 from node_stack import install_roots  # noqa: E402
@@ -266,7 +266,7 @@ def descends(rev: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("all_cli"))
-    parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
+    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
     parser.add_argument("--list", action="store_true", help=msg("all_cli_list"))
     parser.add_argument("--json", action="store_true", help=msg("help_json"))
     parser.add_argument("--since", help=msg("all_cli_since"))

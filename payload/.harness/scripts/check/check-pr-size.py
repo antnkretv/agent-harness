@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import (BASE_BRANCH, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
+from ci_common import (TASK_BASE, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
                        shell_files, msg, release_change, gate_git, git)
 from generated_sources import authored  # noqa: E402
 from manifest import methodology, policy  # noqa: E402
@@ -67,7 +67,7 @@ def reason(body: str, label: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("size_cli"))
-    parser.add_argument("--base", default=BASE_BRANCH, help=msg("help_base"))
+    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
     args = parser.parse_args()
 
     branch = os.environ.get("PR_BRANCH", "").strip()

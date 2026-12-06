@@ -77,7 +77,20 @@ def __getattr__(name: str):
         return importlib.import_module(name)
     if name == "BASE_BRANCH":
         return "origin/" + required("git.baseBranch")
+    if name == "TASK_BASE":
+        return task_base()
     raise AttributeError(name)
+
+
+def task_base() -> str:
+    if os.environ.get("HARNESS_BASE"):
+        return os.environ["HARNESS_BASE"]
+    from task_workspace import Workspace
+
+    branch = git("branch", "--show-current")
+    record = Workspace(Path(ROOT)).paths(branch)[0] if branch else None
+    base = json.loads(record.read_text(encoding="utf-8")).get("base", "") if record and record.is_file() else ""
+    return f"origin/{base.removeprefix('origin/')}" if base else "origin/" + required("git.baseBranch")
 
 
 CUT_PREFIX, BACK_PREFIX = "release/", "back-merge/"
@@ -459,7 +472,7 @@ def base_ref(explicit: str | None) -> str | None:
     upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}", check=False)
     if upstream:
         return upstream
-    base = "origin/" + required("git.baseBranch")
+    base = task_base()
     return base if git("rev-parse", "--verify", "--quiet", base, check=False) else None
 
 

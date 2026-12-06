@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREE, agent_run_command, forge, get, git, methodology, msg, say, setting
+from ci_common import AGENT_RUN, TASK_BASE, ROOT, SCRIPT_TREE, agent_run_command, forge, get, git, methodology, msg, say, setting
 from process_config import RUNNER_KINDS, phrases
 from authorship import sign
 from review_inputs import BASE_CONFIG, snapshot
@@ -344,7 +344,7 @@ def run(args: argparse.Namespace) -> int:
         return 1
     change = forge.change(int(args.pr))
     if not args.collect:
-        base_ref = args.base or getattr(change, "base_sha", "") or BASE_BRANCH
+        base_ref = args.base or getattr(change, "base_sha", "") or TASK_BASE
         known = re.fullmatch(r"[a-f0-9]{40}", base_ref) and git(
             "rev-parse", "--verify", "--quiet", base_ref + "^{commit}", check=False)
         if not known and not fetch(base_ref.split("/", 1)[-1]):

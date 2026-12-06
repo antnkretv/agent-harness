@@ -54,7 +54,8 @@ def note_clarify(context, step, args, head: str = ""):
             clarify.update(questions=clarify.get("questions", []) + args.question, answered=False)
         if args.sdd:
             clarify["sdd"] = args.sdd
-        if args.clarified:
+        waiting = clarify.get("questions") and not clarify.get("answered")
+        if args.clarified or args.assume and not waiting:
             clarify["done"] = True
         fresh["assumptions"] = fresh.get("assumptions", []) + args.assume
 

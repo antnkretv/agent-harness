@@ -18,7 +18,7 @@ def main() -> int:
     rooted.add_argument("--root", default=manifest.root())
     root = Path(rooted.parse_known_args()[0].root).resolve()
     manifest.set_root(str(root))
-    from ci_common import BASE_BRANCH, git, msg
+    from ci_common import TASK_BASE, git, msg
 
     parser = argparse.ArgumentParser(description=msg("worktree_cli"), parents=[rooted])
     parser.add_argument("command", choices=("start", "check", "ci", "cleanup", "await-merge", "refs", "handoff"))
@@ -67,7 +67,7 @@ def main() -> int:
                     if remote != "refs/heads/" + target or local_sha != sha:
                         raise Blocked(msg("workspace_branch_invalid", remote))
         elif args.command == "ci":
-            check_ci(root, args.base or BASE_BRANCH, os.environ.get("PR_BRANCH") or git("branch", "--show-current", cwd=root))
+            check_ci(root, args.base or TASK_BASE, os.environ.get("PR_BRANCH") or git("branch", "--show-current", cwd=root))
         elif args.command == "await-merge":
             from pipeline_next import await_merge
             return await_merge(root, args.change, args.detach)
