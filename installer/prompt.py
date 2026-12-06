@@ -89,14 +89,7 @@ def answered(root: Path, change: bool = False, scripted: dict | None = None) -> 
                            pending.id))
     given, first, state = dict(scripted or {}), True, {}
     while True:
-        try:
-            pending, problems = settle(root, given, change and first, state)
-        except Refusal as error:
-            if not given:
-                raise
-            print(error, file=sys.stderr)
-            given = {}
-            continue
+        pending, problems = settle(root, given, change and first, state)
         first = False
         if pending is None:
             return problems

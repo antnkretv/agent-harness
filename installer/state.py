@@ -9,10 +9,9 @@ import tomllib
 from pathlib import Path
 
 from .documents import (block_of, compose, converted, entry_markers, json_indent, json_text, layout, markers, merge_json,
-                        overlay_json, seeded, unwired)
+                        overlay_json, seed_bytes, unwired)
 from .render import AGENT_SERVERS, server_clashes
 from .resources import (
-    PROJECT_BLOCK,
     Item,
     POSIX_MODES,
     Refusal,
@@ -37,6 +36,7 @@ class Installer:
         self.dry_run = dry_run
         self.report: list[tuple[str, str]] = []
         self.notes: list[tuple[str, str]] = []
+        self.kept: list[str] = []
         self.warnings: list[str] = []
         self.unchanged = 0
         self.moded: set[str] = set()
@@ -56,7 +56,7 @@ class Installer:
                 self.set_mode(item.path, item.executable)
         done = {item.path for item in planned}
         for path, entry in prior.items():
-            if path not in done and path not in kept and entry.get("role") != "seed":
+            if path not in done and path not in kept:
                 self.retire(path, entry)
 
     def write(self, path: str, data: bytes, executable: bool) -> None:
@@ -122,9 +122,11 @@ class Installer:
             found = layout(path, rest, entry.get("block", "core"))
             if not found.mine and not found.title and not "".join(found.outside).strip():
                 rest = None
-        elif (path not in self.shipped and entry.get("sha256")
-              and sha256(target.read_bytes()) != entry["sha256"]):
-            self.notes.append((path, msg("state_retired_kept")))
+        elif (entry.get("role") == "seed" or path not in self.shipped and entry.get("sha256")) \
+                and sha256(target.read_bytes()) != entry.get("sha256"):
+            self.notes.append((path, msg("state_seed_retired_kept" if entry.get("role") == "seed" else "state_retired_kept")))
+            if entry.get("role") == "seed":
+                self.kept.append(path)
             return
         if not self.dry_run:
             if rest is None:
@@ -160,11 +162,9 @@ class Installer:
 
     def seed(self, item: Item, previous: dict) -> None:
         target = self.root / item.path
-        template = item.content.decode("utf-8", "replace")
-        content = seeded(item.path, template).encode("utf-8") if markers(item.path, PROJECT_BLOCK)[0] in template \
-            else item.content
+        content = seed_bytes(item.path, item.content)
         if target.exists() and not previous and unwired(item.path, target.read_text(encoding="utf-8", errors="replace")):
-            text = converted(item.path, target.read_text(encoding="utf-8"), template)
+            text = converted(item.path, target.read_text(encoding="utf-8"), item.content.decode("utf-8", "replace"))
             self.write(item.path, text.encode("utf-8"), item.executable)
             self.report.append((item.path, msg("state_seed_wired")))
         elif target.exists() and item.path in self.placed and not previous:

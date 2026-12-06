@@ -40,7 +40,7 @@ def configured(args: argparse.Namespace, change: bool) -> int:
     if problems:
         for line in problems:
             print("  - " + line)
-        raise Refusal(msg("params_invalid", PROJECT))
+        raise Refusal(msg("configure_invalid", PROJECT))
     if not quiet:
         say("configure_done", PROJECT)
     given = getattr(args, "archive", None)

@@ -256,6 +256,35 @@ def check_release_merge() -> None:
         facts_release.head_checks, forge.change_link, forge.change_ref = saved
 
 
+def check_base_red() -> None:
+    """Красный Check, чьи упавшие гейты падают и на базе PR, ведет шаг gates к отчету человеку; новый упавший
+    гейт или база без результатов - к правке. Гейты задания берутся из сводки check-all.py в журнале: у GitHub Check -
+    одно задание со всеми гейтами."""
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
+    import script_paths  # noqa: F401
+    import facts_review
+    from types import SimpleNamespace
+
+    context = facts_review.check_context()
+    forge = facts_review.forge
+    saved = facts_review.head_checks
+
+    def summary(gates: set[str]) -> str:
+        return "\n".join(f"2026-01-01T00:00:00Z FAIL {gate} (3 s)" for gate in sorted(gates))
+    try:
+        for head, base, expected in (({"lint"}, {"lint"}, "end"), ({"lint", "test"}, {"lint"}, "act"), ({"lint"}, set(), "act")):
+            gates = {"head": head, "base": base}
+            facts_review.head_checks = lambda sha, gates=gates: {context: SimpleNamespace(
+                name=context, state="failure" if gates[sha] else "success", kind="job", url=sha)}
+            forge.job_log = lambda url, gates=gates: summary(gates[url])
+            found = facts_review.verified(SimpleNamespace(head="head", pull=SimpleNamespace(number=7, base_sha="base")), {}, {})
+            if found.kind != expected:
+                fail(f"Check failed in {sorted(head)} with base failed in {sorted(base)} must lead to {expected}, got {found.kind}")
+    finally:
+        facts_review.head_checks = saved
+        vars(forge).pop("job_log", None)
+
+
 def check_pipeline_deny() -> None:
     """В сессии конвейера настоящий agent-deny за dispatch.py отказывает на запрет методологии и на способ мержа."""
     environment = probe_env(PYTHONIOENCODING="utf-8", HARNESS_AGENT_RUN="1")
@@ -1084,6 +1113,7 @@ def main() -> int:
         check_merge_gate()
         check_pipeline_deny()
         check_release_merge()
+        check_base_red()
         check_marker_gate()
         check_agent_branches()
         check_session_gate()

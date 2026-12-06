@@ -109,6 +109,7 @@ def composition(kit: dict) -> list[str]:
     if dict(re.findall(r"^\| `(\w+)` \| (.+) \|$", table, re.M)) != {name: entry["about"] for name, entry in registry.items()}:
         problems.append(msg("kit_template_variables_table"))
     seeds = {path for path, meta in kit["files"].items() if meta.get("role") == "seed"}
+    problems += seed_problems(kit)
     problems += [msg("kit_rule_seed_anchor", rule["id"], rule["doc"]) for rule in methodology["rules"]
                  if rule["doc"].partition("#")[0] in seeds and "#" in rule["doc"]]
     paths = catalog_paths(modules)
@@ -425,6 +426,28 @@ def settings_problems() -> list[str]:
     if documented == shipped:
         return []
     return [msg("kit_settings_table", SETTINGS_DEFAULTS, ", ".join(f"{name} ({module})" for name, module in shipped.items()))]
+
+
+SEED_CONDITION = re.compile(r"\{\{#(?:if|unless) ")
+
+
+def seed_problems(kit: dict) -> list[str]:
+    """Заготовку установка пишет один раз, change ее не пересобирает. Условный по модулю участок или ссылка на файл
+    модуля в ней разошлись бы с деревом после включения или выключения модуля: такое место живет в управляемом
+    файле, который пересобирает каждая установка."""
+    def modular(target: str) -> bool:
+        return target in kit["files"] and "core" not in file_modules(kit["files"][target])
+
+    problems = []
+    for path, meta in sorted(kit["files"].items()):
+        if meta.get("role") != "seed" or not path.endswith(".md"):
+            continue
+        text = (KIT / "payload" / path).read_text(encoding="utf-8")
+        if SEED_CONDITION.search(text):
+            problems.append(msg("kit_seed_condition", path))
+        problems += [msg("kit_seed_module_link", path, target, ", ".join(file_modules(kit["files"][target])))
+                     for _, target in installed_links(path, text, modular)]
+    return problems
 
 
 SEED_ROW = re.compile(r"^\| \[[^\]]+\]\(\.\./\.\./payload/([^)]+)\) \| `([^`]+)` \|$")

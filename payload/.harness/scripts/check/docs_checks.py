@@ -140,8 +140,8 @@ def destination(target: str) -> str:
     return target.split()[0] if target else ""
 
 
-def resolved_links(path: str) -> list[tuple[str, str, str]]:
-    base = os.path.dirname(path)
+def resolved_links(path: str, base: str | None = None) -> list[tuple[str, str, str]]:
+    base = os.path.dirname(path) if base is None else base
     links = []
     for target in LINK.findall(prose(readable(os.path.join(ROOT, path)))):
         target = unquote(destination(target))
@@ -313,7 +313,7 @@ def check_index(files: list[str]) -> list[str]:
         reachable.add(current)
         if not current.endswith(".md"):
             continue
-        queue += [resolved for _, resolved, _ in resolved_links(current) if resolved.startswith(DOCS_DIR)]
+        queue += [resolved for _, resolved, _ in resolved_links(current) if resolved.startswith((DOCS_DIR, agent_links.RULES + "/"))]
     return sorted(documents - reachable)
 
 
@@ -566,6 +566,12 @@ def check_rules() -> list[str]:
             link = agent_links.placed(Path(ROOT, path), Path(ROOT, directory))
             if path.endswith((".md", ".mdc")) and not link:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))
+    for link, target in agent_links.wanted(Path(ROOT)).items():
+        place = link.relative_to(ROOT).as_posix()
+        if target.is_file():
+            problems += [msg("docs_rule_link_broken", place, written, agent_links.RULES)
+                         for written, resolved, _ in resolved_links(target.relative_to(ROOT).as_posix(), os.path.dirname(place))
+                         if not os.path.exists(resolved)]
     for path in own_files(agent_links.RULES):
         if path.endswith(".mdc"):
             problems.append(msg("docs_rule_cursor_format", path, agent_links.RULES))

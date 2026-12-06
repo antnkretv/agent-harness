@@ -25,7 +25,7 @@ from .catalog import (
     waived,
     wanted,
 )
-from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json
+from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
 from .links import target_of
 from .resources import (
     PROJECT_BLOCK,
@@ -82,7 +82,7 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
              f"{markdown_cell(app.get('skill') or '-')} | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
     entries = [f"| `{app['path'].rstrip('/')}/` | `{markdown_cell(app.get('check', ''))}` | {entry_cell(app)} |" for app in apps]
-    links = ["[{0}](../{0})".format(app["doc"]) if app.get("doc") else "-" for app in apps]
+    links = ["[{0}](/{0})".format(app["doc"]) if app.get("doc") else "-" for app in apps]
     rows = [f"| `{app['path'].rstrip('/')}/` | {app.get('stack', '-')} | {link} | "
             f"`{markdown_cell(app.get('check', ''))}` |" for app, link in zip(apps, links)]
     return {
@@ -90,6 +90,8 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
+        "harness.changeTypes": "\n".join(f"- [ ] {kind}" for kind in manifest_defaults().COMMITS),
+        "harness.commitTypes": ", ".join(f"`{kind}`" for kind in manifest_defaults().COMMITS),
         "harness.installDate": datetime.date.today().isoformat(),
         **runner_pools(project),
     }
@@ -326,6 +328,8 @@ def shell_state(items: list[Item]) -> dict:
         entry = {"role": item.role, "module": item.module}
         if item.role == "managed":
             entry["sha256"] = sha256(item.content)
+        elif item.role == "seed":
+            entry["sha256"] = sha256(seed_bytes(item.path, item.content))
         elif item.role == "json":
             entry["lists"] = kit_lists(json.loads(item.content))
         elif item.role == "block":

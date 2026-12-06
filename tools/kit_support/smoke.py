@@ -38,6 +38,8 @@ from .fixtures import (
     GITLAB_PIPELINES,
     IDENTITY,
     LSP_CONFIG,
+    MATRIX_MODULES,
+    MATRIX_REFUSALS,
     NODE_FILES,
     STACK_LSP,
     SMOKE_ANSWERS,
@@ -77,6 +79,11 @@ UP = b"\x1b[A"
 TREE_QUESTIONS = {"project.name": "q_project_name", "git.baseBranch": "q_base_branch", "git.releaseBranch": "q_release_branch",
                   "extras": "q_extras", "solutions": "q_solutions", "packages": "q_packages"}
 STAND_QUESTIONS = {"name": "q_stand_name", "url": "q_stand_url", "more": "q_stand_more"}
+
+
+def pairs(answers) -> dict[str, str]:
+    """Ответы сценария вида ключ=значение - таблицей, как их передают флаги --answer."""
+    return dict(pair.split("=", 1) for pair in answers)
 
 
 def question_text(key: str) -> str:
@@ -178,7 +185,7 @@ class Smoke:
     def configure(self, title: str, *answers: str, kit: Path | None = None) -> bool:
         """Установка, как у владельца: ответы сценария флагами --answer, затем ah init в терминале с ответом по
         умолчанию на каждый вопрос."""
-        self.seed(dict(pair.split("=", 1) for pair in answers))
+        self.seed(pairs(answers))
         return self.answered(title, self.init(kit))
 
     def terminal(self, command: list[str], keys: dict | None = None, env: dict[str, str] | None = None) -> Dialog:
@@ -306,7 +313,7 @@ class Smoke:
         Отказ apply на испорченном манифесте ничего не пишет."""
         self.bootstrap()
         self.write(TEAM_NOTES, "# smoke-team-skill\n")
-        self.seed(dict(pair.split("=", 1) for pair in self.answers()))
+        self.seed(pairs(self.answers()))
         if not self.answered(msg("smoke_configure"), self.init()):
             return False
         self.check(msg("smoke_skill_kept"), (self.repo / TEAM_NOTES).is_file() and (self.repo / LOCK).is_file())
@@ -1500,7 +1507,7 @@ class Smoke:
         self.untouched(msg("smoke_init_no_terminal"), self.installer() + ["init", "--archive", str(self.archive_of(self.kit)),
                                                                           "--target", str(self.repo)],
                        kit_msg("prompt_unanswered", "init", *["\0"] * 5).split("\0")[0])
-        self.seed(dict(pair.split("=", 1) for pair in self.answers()))
+        self.seed(pairs(self.answers()))
         run(["git", "remote", "rename", "origin", "upstream"], self.repo)
         self.answered(msg("smoke_init_no_origin"), self.init(), 1, kit_msg("init_no_origin", self.repo))
         self.check(msg("smoke_init_no_origin"), not (self.repo / LOCK).exists())
@@ -1591,7 +1598,7 @@ class Smoke:
         checksum.write_text(f"{'0' * 64}  {published.name}\n")
         self.answered(msg("smoke_script_sha"), self.terminal(script, env=env), 1, "sha256")
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
-        self.seed(dict(pair.split("=", 1) for pair in self.answers()))
+        self.seed(pairs(self.answers()))
         if self.answered(msg("smoke_script"), self.terminal(script, env=env)):
             self.check(msg("smoke_script_state"), self.linked() and (self.repo / PROJECT).is_file())
 
@@ -1605,7 +1612,7 @@ class Smoke:
         """Вопросы настройки для одного дерева идут в одном порядке и дают один манифест; решения вне дерева
         берут значение по умолчанию каталога без вопроса."""
         self.bootstrap()
-        scripted = dict(pair.split("=", 1) for pair in self.answers())
+        scripted = pairs(self.answers())
         walks = [self.walk(scripted) for _ in range(2)]
         self.check(msg("smoke_next_stable"), all(walks) and (walks[0][0].asked, walks[0][1]) == (walks[1][0].asked, walks[1][1]))
         first = walks[0][0] if walks[0] else Dialog(1, "", [])
@@ -1641,6 +1648,35 @@ class Smoke:
             return None
         return done, self.read(PROJECT)
 
+    def snapshot(self) -> dict[str, str]:
+        listed = run(["git", "ls-files", "-coz", "--exclude-standard"], self.repo).stdout.split("\0")
+        return {path: sha256((self.repo / path).read_bytes()) for path in listed if path and (self.repo / path).is_file()}
+
+    def matrix(self) -> None:
+        """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста; change включения
+        и выключения модулей дает то же дерево, что установка с нуля с теми же модулями."""
+        self.bootstrap()
+        base = pairs(("modules.agents=cursor", *FORGE_ANSWERS))
+        for answers, reason in MATRIX_REFUSALS:
+            self.restore()
+            self.forget()
+            self.seed({**base, **pairs(answers)})
+            self.answered(msg("smoke_matrix_refused", reason), self.init(), 1, reason)
+            self.check(msg("smoke_matrix_unwritten", reason), not (self.repo / PROJECT).exists())
+        modules = pairs(MATRIX_MODULES)
+        trees = {}
+        for name, answers in (("on", {**base, **modules}), ("off", base)):
+            if self.walk(answers) is None:
+                return
+            trees[name] = self.snapshot()
+        for name, answers in (("on", modules), ("off", {key.partition(".settings")[0]: "off" for key in modules})):
+            self.owner_answers = answers
+            self.answered(msg("smoke_matrix_change", name), self.change())
+            tree = self.snapshot()
+            self.check(msg("smoke_matrix_tree", name), tree == trees[name])
+            if tree != trees[name]:
+                print(sorted(set(tree.items()) ^ set(trees[name].items())), flush=True)
+
     def packed(self, full: bool) -> None:
         """Архив под решения: одни решения - один архив байт в байт, файлов стека другой стороны в нем нет,
         а настройка из него спрашивает только факты проекта."""
@@ -1671,8 +1707,7 @@ class Smoke:
         self.adapters = ["dotnet"]
         self.archives[kit] = archives[0]
         self.bootstrap()
-        self.seed(dict(pair.split("=", 1) for pair in (*STACK_ANSWERS["dotnet"][1:], "apps=dotnet", *FORGE_ANSWERS[1:2],
-                                                        *FORGE_ANSWERS[3:])))
+        self.seed(pairs((*STACK_ANSWERS["dotnet"][1:], "apps=dotnet", *FORGE_ANSWERS[1:2], *FORGE_ANSWERS[3:])))
         first = self.init(kit)
         named = self.read_json(PROJECT).get("project", {}).get("name") if first.code == 0 else None
         self.check(msg("smoke_pack_facts"), not any(asked(first, key) for key in DECISIONS if key.startswith("modules.")) and named is not None)
@@ -1714,6 +1749,8 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         terminal.prompted()
         required = Smoke(kit_folder, [], root / "forge")
         required.forge_required()
+        matrix = Smoke(kit_folder, [], root / "matrix")
+        matrix.matrix()
         steps = Smoke(kit_folder, adapters, root / "sequence")
         steps.sequence()
         packed = Smoke(kit_folder, [], root / "pack")
@@ -1726,7 +1763,7 @@ def smoke(kit_folder: Path, adapters: list[str], kit: dict) -> list[str]:
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, steps, packed, hosted, plain, *sides)
+        runs = (scenario, locked, hooked, initialized, bare, staged, script, terminal, required, matrix, steps, packed, hosted, plain, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
 

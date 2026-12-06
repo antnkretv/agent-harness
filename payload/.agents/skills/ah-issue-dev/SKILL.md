@@ -49,15 +49,15 @@ Issue, PR, коммит, комментарий и ответ пиши по ра
 [ah-docs-text](../ah-docs-text/SKILL.md). Служебный отчет аудита в публикацию не копируй:
 оставь значимые результаты и ссылки на доказательства.
 
-Новую issue начни с заготовки формы
+{{#if module:tracker}}Новую issue начни с заготовки формы
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText --out <файл>`, заполни ее слоты и собери
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`.
 Заведи ее коннектором или `tracker.py create --title <заголовок> --body-file <файл> --label <тип>`.
 Заголовок и метки - по [`.harness/kit/CONTRIBUTING.md` §12](../../../.harness/CONTRIBUTING.md#12-задачи).
-
+{{/if}}
 {{#if module:forge/github}}Предпочитай GitHub connector; `gh` допустим как fallback.{{else}}Предпочитай
-коннектор поставщика кода; запасной путь - `./.harness/hooks/python.cmd .harness/kit/lib/forge.py` и
-`./.harness/hooks/python.cmd .harness/kit/lib/tracker.py`.{{/if}} Перед записью проверь repository, issue/PR, base и head.
+коннектор поставщика кода; запасной путь - `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`.{{/if}}{{#if module:tracker}}
+Запасной путь трекера - `./.harness/hooks/python.cmd .harness/kit/lib/tracker.py`.{{/if}} Перед записью проверь repository, issue/PR, base и head.
 Не публикуй секреты и вывод credential commands.
 PR без мержа закрывай только командой `./.harness/hooks/python.cmd .harness/kit/lib/forge.py close-change <PR> --body-file <файл>`
 с комментарием `text_templates.py render comment/close-note` ([`.harness/kit/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests)).

@@ -74,7 +74,7 @@
 Порядок шагов Spec Kit - `.specify/workflows/speckit/workflow.yml`; артефакты трека, рыночная
 сверка и трассировка - `.agents/rules/specs.md`;
 git - `.harness/kit/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` проекта, если он есть; инструкции
-агентов - [`AGENTS.md`](../../AGENTS.md) с `.harness/kit/AGENTS.md` и [`CLAUDE.md`](../../CLAUDE.md).
+агентов - [`AGENTS.md`](../../AGENTS.md) с `.harness/kit/AGENTS.md`.
 
 - **Constitution Check** в `plan.md` - по шаблону плана в `.specify/templates/`.
 - **Verify-гейт** - раздел [Гейты и эталоны конвейера](#гейты-и-эталоны-конвейера).
