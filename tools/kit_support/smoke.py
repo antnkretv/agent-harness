@@ -747,17 +747,16 @@ class Smoke:
             run(["git", "worktree", "remove", "--force", str(tree)], self.repo)
 
     def test_texts(self) -> None:
-        """Тексты тестового кода вне правила реестра: тест и модуль, который импортирует только тест; модуль, который
-        импортирует и код вне тестов, правило проверяет."""
+        """Тексты тестового кода вне правила реестра: тест и каталог e2e с фикстурами; модуль вне каталога тестов,
+        который импортирует тест, правило проверяет."""
         gate = [sys.executable, ".harness/kit/scripts/check/check-text-registry.py"]
         self.write("e2e/fixtures/routes.ts", 'export const routes = ["Главная"];\n')
-        self.write("e2e/support/shared.ts", 'export const label = "Общий";\n')
-        self.write("e2e/home.spec.ts", 'import { routes } from "./fixtures/routes";\nimport { label } from "./support/shared.js";\n')
-        run(["git", "add", "--", "e2e"], self.repo)
+        self.write("tools/home.spec.ts", 'import { routes } from "../e2e/fixtures/routes";\nexport const title = "Главная";\n')
+        run(["git", "add", "--", "e2e", "tools/home.spec.ts"], self.repo)
         self.expect(msg("smoke_registry_tests"), gate)
-        self.write("tools/report.ts", 'import { label } from "../e2e/support/shared";\n')
-        run(["git", "add", "--", "tools/report.ts"], self.repo)
-        self.expect(msg("smoke_registry_tests_shared"), gate, -1, reason="e2e/support/shared.ts")
+        self.write("tools/labels.ts", 'export const label = "Общий";\n')
+        run(["git", "add", "--", "tools/labels.ts"], self.repo)
+        self.expect(msg("smoke_registry_tests_shared"), gate, -1, reason="tools/labels.ts")
         self.restore()
 
     def violations(self) -> None:

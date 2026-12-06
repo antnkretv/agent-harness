@@ -4,7 +4,7 @@ import os
 import posixpath
 import re
 from collections.abc import Set
-from ci_common import ROOT, TEST_PATH, generated_path, shell_files, msg, skill_path, tracked as listed
+from ci_common import ROOT, generated_path, shell_files, msg, skill_path, tracked as listed
 from generated_sources import VENDORED
 from code_text import frontend_surface, js_surface, powershell_surface, python_surface
 from shell_text import MSG_LINE, WORKFLOW_ROOT, balanced, lex, shell_surface, workflow_surface
@@ -16,11 +16,7 @@ CI_ROOTS = (WORKFLOW_ROOT, ".gitlab-ci.yml", ".gitlab/ci/")
 
 def ci_yaml(path: str) -> bool:
     return path.startswith(CI_ROOTS) and path.endswith((".yml", ".yaml"))
-TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__)/|\.test\.|(^|/)test_[^/]*\.py$|_test\.py$")
-JS_SOURCES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
-IMPORTERS = (*JS_SOURCES, ".astro", ".vue", ".svelte", ".html")
-JS_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`]([^"'`\s]+)["'`]""")
-ALIAS = re.compile(r"^(?:[@~#]/|@?[\w-]+/)")
+TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__|e2e)/|\.(test|spec)\.|(^|/)test_[^/]*\.py$|_test\.py$")
 
 SHARED_REGISTRY = ".harness/kit/utils/provisioning/messages.env"
 PROJECT_REGISTRY = ".harness/project/messages.env"
@@ -40,34 +36,8 @@ SPEC = re.compile(r"%(.)", re.DOTALL)
 
 
 def tracked() -> list[str]:
-    return [p for p in listed() if not p.startswith(VENDORED) and not generated_path(p)
-            and not TESTS.search(p) and not TEST_PATH.search(p)]
-
-
-def imports(path: str, text: str, modules: dict[str, str]) -> set[str]:
-    found = set()
-    for target in JS_IMPORT.findall(text):
-        if target.startswith("."):
-            base = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
-            stems = (base, posixpath.splitext(base)[0], base + "/index")
-            found |= {stem + suffix for stem in stems for suffix in ("", *JS_SOURCES) if stem + suffix in modules}
-        elif tail := ALIAS.sub("", target, count=1):
-            found |= {module for module, stem in modules.items() if stem.endswith("/" + tail) or stem == tail}
-    return found
-
-
-def test_code(paths: list[str], files: dict[str, str]) -> set[str]:
-    modules = {path: posixpath.splitext(path)[0] for path in files if path.endswith(JS_SOURCES)}
-    tests = {path for path in paths if TESTS.search(path) or TEST_PATH.search(path)}
-    importers: dict[str, set[str]] = {}
-    for path in [*files, *tests]:
-        if path.endswith(IMPORTERS):
-            for module in imports(path, files.get(path) or read(path), modules) - {path}:
-                importers.setdefault(module, set()).add(path)
-    owned = set(tests)
-    while added := {module for module, by in importers.items() if module not in owned and by <= owned}:
-        owned |= added
-    return owned
+    return [p for p in listed()
+            if not p.startswith(VENDORED) and not TESTS.search(p) and not generated_path(p)]
 
 
 def read(path: str) -> str:
@@ -301,6 +271,4 @@ def check(files: dict[str, str], surfaces) -> int:
 
 
 def main(extra: tuple = ()) -> int:
-    files = {path: read(path) for path in tracked()}
-    owned = test_code([p for p in listed() if not p.startswith(VENDORED)], files)
-    return check({path: text for path, text in files.items() if path not in owned}, (*SURFACES.values(), *extra))
+    return check({path: read(path) for path in tracked()}, (*SURFACES.values(), *extra))
