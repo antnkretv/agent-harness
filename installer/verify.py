@@ -37,6 +37,7 @@ from .resources import (
     manifest_moved,
     msg,
     GITHOOKS,
+    KIT_LINK,
     kit_path,
     link_of,
     visible_path,
@@ -403,7 +404,7 @@ HARNESS_FILES = ".harness/kit/scripts/check/check-harness-files.py"
 
 def edited(root: Path, kit: dict, every: list, lock: dict) -> list[Finding]:
     planned = {item.path: item for item in every if item.place == "shell"}
-    installer = Installer(root, True, shipped=frozenset(kit["files"]))
+    installer = Installer(root, True, kit=kit)
     installer.shell(every, lock)
     changed = {path for path, _ in installer.report}
     index = index_modes(root)
@@ -418,6 +419,25 @@ def edited(root: Path, kit: dict, every: list, lock: dict) -> list[Finding]:
             found.append(Finding("error", msg("verify_edited_json", path)))
         elif path in changed and item.role == "managed":
             found.append(Finding("error", msg("verify_edited_managed", path, item.extend or msg("verify_extend_default"))))
+    return found
+
+
+KIT_REFERENCE = re.compile(r"(\S*?)" + re.escape(KIT_LINK) + r"/([\w./-]*\w)")
+COMMENT_LINE = re.compile(r"\s*(#|//|::|REM\s)")
+
+
+def kit_references(root: Path) -> list[Finding]:
+    found = []
+    folder = root / Path(PROJECT).parent
+    for path in sorted(item for item in folder.rglob("*") if item.is_file() and item.suffix != ".md"):
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for number, line in enumerate(lines, 1):
+            found += [Finding("error", msg("verify_kit_reference", path.relative_to(root).as_posix(), number, KIT_LINK + "/" + rest))
+                      for lead, rest in KIT_REFERENCE.findall(line)
+                      if "://" not in lead and not COMMENT_LINE.match(line) and not (root / KIT_LINK / rest).exists()]
     return found
 
 
@@ -481,8 +501,12 @@ def verify(args: argparse.Namespace) -> int:
     findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
     planned = {item.path for item in every}
+    retired = {path: spec["message"] for path, spec in kit.get("retired", {}).items() if "message" in spec}
     findings += [Finding("warning", msg("verify_seed_hanging", path)) for path in lock.get("kept", [])
-                 if path not in planned and (root / path).is_file()]
+                 if path not in planned and path not in retired and (root / path).is_file()]
+    findings += [Finding("error", msg("verify_retired", path, msg(key))) for path, key in sorted(retired.items())
+                 if (root / path).is_file()]
+    findings += kit_references(root)
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:
@@ -504,7 +528,7 @@ def status(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
-    installer = Installer(root, True, shipped=frozenset(kit["files"]))
+    installer = Installer(root, True, kit=kit)
     installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")

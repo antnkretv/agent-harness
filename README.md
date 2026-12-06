@@ -6,6 +6,7 @@
 ## Требования
 
 - `git`
+- `bash 3.2`
 - Python 3.11.4+ и `pip`
 
 ## Что поддерживается
@@ -66,7 +67,7 @@ irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.
 | Флаг             | Что задает                                      | Значения                                    | По умолчанию                                 |
 | ---------------- | ----------------------------------------------- | ------------------------------------------- | -------------------------------------------- |
 | `--base <ветка>` | ветка, от которой режется задача и куда идет PR | имя ветки                                   | `git.baseBranch` в манифесте                 |
-| `--review`       | где идет ревью                                  | `local` - в сессии, `ci` - в CI             | `modules.agents.settings.review` в манифесте |
+| `--review`       | где идет ревью                                  | `local`, `ci`                               | `modules.agents.settings.review` в манифесте |
 | `--rounds`       | максимальное кол-во кругов ревью                | `<N>`, `max` - без предела, `0` - без ревью | 5 кругов                                     |
 | `--merge`        | кто вливает PR                                  | `human`, `agent`                            | `human`                                      |
 | `--checks`       | где провести проверки перед PR Ready            | `ci`, `local`. `none`                       | `ci`                                         |
@@ -76,8 +77,6 @@ irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.
 - PR в Ready переводится автоматически после ревью и проверок.
 
 #### 2.2 Релиз
-
-Требуется включенный модуль релиза (Release):
 
 ```
 /ah-release [--merge human|agent]
@@ -89,10 +88,6 @@ irm https://github.com/antnkretv/agent-harness/releases/latest/download/install.
 
 - Сессия релиза делает срез release PR из базовой ветки, ждет мержа релизного PR, ждет CD релиза, пишет итог в release PR и открывает обратный мерж в базовую ветку.
 - PR в Ready переводится автоматически после проверок.
-
-#### 2.3 Без конвейера
-
-Без вызова `/ah-issue-dev` или `/ah-release` комплект не мешает работе: хуки ничего не проверяют и не блокируют, кроме запрета агенту читать `.harness/settings.env`.
 
 ### 3. Обслуживание
 

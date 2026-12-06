@@ -198,7 +198,7 @@ payload/.harness/hooks/python.cmd tools/kit.py check                 # сост�
 payload/.harness/hooks/python.cmd tools/kit.py check --adapters      # то же со smoke сторон, адаптеров node и dotnet и корпусом анализаторов
 payload/.harness/hooks/python.cmd tools/kit.py check --no-smoke      # без smoke
 payload/.harness/hooks/python.cmd tools/kit.py check --matrix        # со всеми вариантами матрицы модулей каталога: check.yml по расписанию
-python3 .harness/ah.py upgrade --new-archive <архив>                 # в проекте: сборка ветки или предвыпуск
+payload/.harness/hooks/python.cmd installer/ah.py upgrade --target <repo> --new-archive <архив>   # проект на сборку ветки или предвыпуск
 ```
 
 - **PowerShell и Windows:** команды вызывай через `tools/python.ps1`. Smoke ведет вопросы
@@ -392,6 +392,10 @@ prose
   называется в выводе: решение о нем за командой. Файл снятого модуля уходит и с правкой
   ([обновление](docs/maintainers/harness.md#обновление)): иначе модуль оставил бы работающие хуки, гейты
   и импорты.
+- **Снятая заготовка:** раздел `retired` в `installer/kit.json` перечисляет снятые пути с sha256 каждой
+  поставленной редакции после `seed_bytes`: `apply` снимает файл с таким хешем и без записи в
+  `state/files.json`. `message` - ключ `installer/messages.env`, с которым `verify` называет правленый файл
+  ошибкой, а не предупреждением. Заготовку, которую снимают из `kit.json`, вносят в `retired`.
 - Пустой `<Project />` перед вставкой блока раскрывается в пару тегов: импорт после самозакрытого
   корня сломал бы XML.
 - **Вступление блока:** если текст файла вне блоков начинается строками вступления блока комплекта до
@@ -1820,7 +1824,7 @@ prose
   `check_local` и `check --push` сессию агента не проверяют: по решению владельца git-хуки вне конвейера
   ничего не блокируют, так идут и скиллы `harness-init` и `harness-sync`. Стадия конвейера без копии
   (`HARNESS_TASK_DETACHED`) пушит только текущую ветку на ее HEAD.
-- **Check:** что и когда отклоняет гейт данных PR `task-worktree.py ci` - [авторская рабочая копия](payload/.harness/README.md#авторская-рабочая-копия).
+- **Check:** что и когда отклоняет гейт данных PR `task-worktree.py ci` - [авторская рабочая копия](payload/.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия).
 
 ### `payload/.harness/scripts/release/forge-setup.py`
 
