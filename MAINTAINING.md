@@ -1815,7 +1815,7 @@ prose
   `check_local` и `check --push` сессию агента не проверяют: по решению владельца git-хуки вне конвейера
   ничего не блокируют, так идут и скиллы `harness-init` и `harness-sync`. Стадия конвейера без копии
   (`HARNESS_TASK_DETACHED`) пушит только текущую ветку на ее HEAD.
-- **Check:** что и когда отклоняет гейт данных PR `task-worktree.py ci` - [авторская рабочая копия](payload/.harness/README.md#авторская-рабочая-копия).
+- **Check:** что и когда отклоняет гейт данных PR `task-worktree.py ci` - [авторская рабочая копия](payload/.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия).
 
 ### `payload/.harness/scripts/release/forge-setup.py`
 
