@@ -204,7 +204,7 @@
           "Read", "Grep", "Glob", "TodoWrite", "Task", "Skill", "Edit", "Write", "Bash(git:*)", "Bash(npm:*)", "Bash(dotnet:*)",
           "Bash(./.harness/hooks/python.cmd:*)", "Bash(.harness/hooks/python.cmd:*)"
         ],
-        "deny": ["Bash(git push --force)", "Bash(git push --force :*)", "Bash(git push -f:*)"]
+        "deny": ["Bash(git push --force)", "Bash(git push --force *)", "Bash(git push -f:*)"]
       }
     },
     "alert-triage": {
@@ -216,7 +216,7 @@
           "Bash(./.harness/hooks/python.cmd:*)", "Bash(.harness/hooks/python.cmd:*)"
         ],
         "deny": [
-          "Bash(git push --force)", "Bash(git push --force :*)", "Bash(git push -f:*)", "Bash(gh pr merge:*)", "Bash(gh issue close:*)",
+          "Bash(git push --force)", "Bash(git push --force *)", "Bash(git push -f:*)", "Bash(gh pr merge:*)", "Bash(gh issue close:*)",
           "Bash(./.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*)", "Bash(.harness/hooks/python.cmd .harness/kit/lib/tracker.py update:*)",
           "Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*)", "Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py ready:*)",
           "Bash(./.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*)", "Bash(.harness/hooks/python.cmd .harness/kit/lib/forge.py tag:*)",

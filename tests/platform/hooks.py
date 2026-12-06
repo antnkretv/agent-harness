@@ -381,11 +381,17 @@ def check_rewritten_base() -> None:
         offered(facts_change.pushed, "rewritten")
         git("update-ref", "-m", "push", "refs/remotes/origin/task", "HEAD~1")
         offered(facts_change.pushed, "push")
+        git("update-ref", "-m", "push", "refs/remotes/origin/task", "HEAD")
+        git("switch", "-q", "--detach", "HEAD~1")
+        offered(facts_change.pushed, "pull")
+        git("switch", "-q", "task")
         rewritten = git("rev-parse", "origin/base")
         git("update-ref", "-m", "fetch", "refs/remotes/origin/base", root)
         git("update-ref", "-m", "fetch", "refs/remotes/origin/base", rewritten)
         git("update-ref", "-m", "fetch", "refs/remotes/origin/base", root)
         offered(facts_change.merged_base, "rebase", OldBase=rewritten[:12])
+        git("rebase", "-q", "--onto", "origin/base", rewritten)
+        offered(facts_change.merged_base, None)
 
         record = repo / git("rev-parse", "--git-path", "harness/installed.json")
         record.parent.mkdir(parents=True, exist_ok=True)
@@ -398,14 +404,32 @@ def check_rewritten_base() -> None:
 
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
     import agent_hook
+    import fnmatch
+    from permission_policy import cursor_deny
+
+    def claude(rule: str, command: str) -> bool:
+        prefix = rule[5:-1].removesuffix(":*")
+        if prefix != rule[5:-1]:
+            return command == prefix or command.startswith(prefix + " ")
+        return fnmatch.fnmatchcase(command, prefix) if "*" in prefix else command == prefix
+
+    def cursor(rule: str, command: str) -> bool:
+        binary, _, arguments = rule[6:-1].partition(":")
+        name, _, rest = command.partition(" ")
+        return name == binary and fnmatch.fnmatchcase(rest, arguments)
 
     runners = read_json(ROOT / ".harness" / "kit" / "methodology.json")["runners"]
     for name in ("issue-agent", "alert-triage"):
         deny = runners[name]["tools"]["deny"]
+        shells = [rule for rule in deny if rule.startswith("Bash(")]
         for command, refused in (("git push --force-with-lease --force-if-includes origin HEAD:task", False),
                                  ("git push --force", True), ("git push --force origin task", True), ("git push -f", True)):
-            if bool(agent_hook.refused(deny, "bash", {"command": command})) != refused:
-                fail(f"{name} must {'' if refused else 'not '}refuse {command!r}")
+            for form, hit in (("hook", bool(agent_hook.refused(deny, "bash", {"command": command}))),
+                              ("claude", any(claude(rule, command) for rule in shells)),
+                              ("cursor", any(cursor(rule, command) for rule in cursor_deny(",".join(deny))
+                                             if rule.startswith("Shell(")))):
+                if hit != refused:
+                    fail(f"{name} {form} deny must {'' if refused else 'not '}refuse {command!r}")
 
 
 def check_pipeline_deny() -> None:

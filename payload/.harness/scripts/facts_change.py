@@ -73,8 +73,9 @@ def assumptions(context, live) -> dict:
     return {"Assumptions": "\n".join("- " + item for item in context.state.get("assumptions", [])) or msg("value_no")}
 
 
-def ancestor(context, commit: str, of: str) -> bool:
-    return git_run("merge-base", "--is-ancestor", commit, of, cwd=context.path, check=False).returncode == 0
+def ancestor(context, commit: str, of: str) -> bool | None:
+    code = git_run("merge-base", "--is-ancestor", commit, of, cwd=context.path, check=False).returncode
+    return None if code > 1 else code == 0
 
 
 def merged_base(context, stage: dict, step: dict):
@@ -83,8 +84,9 @@ def merged_base(context, stage: dict, step: dict):
     base, started = context.data["base"], context.data.get("baseSha", "")
     old = git("merge-base", "--fork-point", base, "HEAD", check=False, cwd=context.path) or (
         started if started and ancestor(context, started, "HEAD") else "")
-    rewritten = bool(old) and not ancestor(context, old, base)
-    if not rewritten and ancestor(context, base, "HEAD") or context.committed and context.pull and context.pull.state == "open" and pending(context):
+    rewritten = bool(old) and ancestor(context, old, base) is False
+    behind = ancestor(context, base, "HEAD") is False
+    if not (rewritten or behind) or context.committed and context.pull and context.pull.state == "open" and pending(context):
         return None
     return act("rebase", {"BaseRef": base, "OldBase": old[:12]}) if rewritten else act("merge", {"BaseRef": base})
 
@@ -123,7 +125,9 @@ def pushed(context, stage: dict, step: dict):
                  cwd=context.path)
     if remote == context.head:
         return None
-    return act("rewritten" if remote and not ancestor(context, remote, "HEAD") else "push", {"TaskBranch": context.data["branch"]})
+    if remote and ancestor(context, "HEAD", remote):
+        return act("pull", {"TaskBranch": context.data["branch"]})
+    return act("rewritten" if remote and ancestor(context, remote, "HEAD") is False else "push", {"TaskBranch": context.data["branch"]})
 
 
 def draft_values(context) -> dict:
@@ -241,7 +245,7 @@ FACTS = {
     "committed": Fact(commits, {"commit": (), "implement": ()}, observe=observe_commits, evidence=observe_commits,
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
-    "pushed": Fact(pushed, dict.fromkeys(("push", "rewritten"), ("TaskBranch",))),
+    "pushed": Fact(pushed, dict.fromkeys(("push", "pull", "rewritten"), ("TaskBranch",))),
     "draft-open": Fact(opened, {"draft": ("BaseBranch", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),

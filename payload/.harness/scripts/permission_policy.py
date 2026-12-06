@@ -69,7 +69,8 @@ def cursor_shell(entry: str) -> str:
     if not command or ":" in command or SHELL_META.search(command):
         return ""
     binary, _, arguments = command.partition(" ")
-    tail = "*" if PREFIX_SUFFIX.search(entry[5:-1]) else ""
+    suffix = PREFIX_SUFFIX.search(entry[5:-1])
+    tail = suffix.group().replace(":", "") if suffix else ""
     return "Shell(" + binary + (":" + arguments + tail if arguments else "") + ")"
 
 
