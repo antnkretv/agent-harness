@@ -34,9 +34,7 @@ variables:
       set -euo pipefail
       scripts=.harness/kit/utils/provisioning/scripts
       bash "$scripts/ensure-stack.sh"
-      for tool in vale shellcheck gitleaks; do
-        bash "$scripts/ensure-$tool.sh"
-      done
+      bash "$scripts/ensure-tools.sh"
       . "$scripts/toolchain-env.sh"
       if [ -n "${AGENT_PROVIDER:-}" ]; then
         harness_ensure_agent_cli "$AGENT_PROVIDER"

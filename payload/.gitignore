@@ -7,8 +7,7 @@
 /.claude/rules/**/harness-*.md
 /.cursor/rules/**/harness-*.mdc
 .claude/worktrees/
-.vale-work/
-__pycache__/
+{{harness.valeIgnore}}__pycache__/
 *.py[cod]
 .env
 .env.local

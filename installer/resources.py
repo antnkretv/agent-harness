@@ -46,6 +46,7 @@ KIT_MANIFEST = "installer/kit.json"
 INSTALLER = f'"$KIT/payload/.harness/hooks/python.cmd" "$KIT/{KIT_ENTRY}"'
 CATALOG = "installer/modules.json"
 MANIFEST_DEFAULTS = ".harness/lib/manifest_defaults.py"
+DOTNET_SDK = ".harness/lib/dotnet_sdk.py"
 PROJECT = ".harness/project/manifest.json"
 METHODOLOGY = ".harness/methodology.json"
 SETTINGS = ".harness/settings.env"
@@ -270,6 +271,7 @@ def read_lock(root: Path) -> dict:
     return lock
 
 
+RULE = "rule"
 CONFIG = "config.json"
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")

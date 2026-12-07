@@ -23,7 +23,7 @@ from installer.catalog import (
     shape_problems,
     wanted,
 )
-from installer.documents import block_of, entry_markers, markers
+from installer.documents import block_of, markers
 from installer.links import installed_links, installed_test
 from installer.cli import archive_commands
 from installer.render import fragment_folder
@@ -131,7 +131,7 @@ def composition(kit: dict) -> list[str]:
         meta = kit["files"].get(source_of(record.get("gate") or ""))
         if record["module"] not in paths:
             problems.append(msg("kit_rule_module_unknown", record["id"], record["module"]))
-        elif meta is not None and record["module"] not in file_modules(meta):
+        elif meta is not None and not {record["module"], f"rule/{record['id']}"} & set(file_modules(meta)):
             problems.append(msg("kit_rule_module_file", record["id"], record["module"], record["gate"],
                                 ", ".join(file_modules(meta))))
     folders = {fragment_folder(path) for path in paths}
@@ -156,7 +156,7 @@ def composition(kit: dict) -> list[str]:
         if meta.get("role") == "block":
             if path.endswith(".md"):
                 problems.append(msg("kit_block_markdown", path))
-            for begin, end in (entry_markers(path, meta), markers(path, PROJECT_BLOCK)):
+            for begin, end in (markers(path, meta.get("app", "core")), markers(path, PROJECT_BLOCK)):
                 if block_of(text, begin, end) is None:
                     problems.append(msg("kit_block_markers", path, begin))
     problems += project_link_problems(kit)

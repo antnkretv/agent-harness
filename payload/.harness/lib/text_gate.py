@@ -7,7 +7,7 @@ from authorship import signatures, signed
 from commit_text import BODY_WORDS, HEADER_CHARS, body_words, header_fault
 from commit_text import foreign as commit_foreign
 from markdown_text import foreign
-from manifest import get, methodology, policy, setting
+from manifest import get, methodology, policy, rules_by_id, setting
 from platform_messages import msg
 from text_data import altered, marked, rendered
 
@@ -109,11 +109,13 @@ def evaluate(payload: dict) -> str | None:
     if not chunks and not absent:
         return None
 
-    checks_defer = action not in tools.documents and setting("agents", "findings") == "same-pr"
+    rules = rules_by_id()
+    checks_defer = action not in tools.documents and setting("agents", "findings") == "same-pr" \
+        and "off" not in rules.get("findings-in-pr", {})
     style: list[str] = []
     defer: list[str] = []
     unsigned: list[str] = absent
-    marks = signatures()
+    marks = [] if "off" in rules.get("agent-signature", {}) else signatures()
     capped = payload.get("capped", True)
     for field, text in chunks:
         reviewed = field == "body" and action in tools.comments and verdict(text)

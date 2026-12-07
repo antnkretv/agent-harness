@@ -1,6 +1,11 @@
+# project:begin
+# project:end
+
+# harness:begin core
 [extend]
 useDefault = true
 
 [[allowlists]]
 description = "Generated build outputs and downloaded dependencies"
 paths = ['''(^|/)(bin|obj|node_modules|\.git)/''']
+# harness:end core

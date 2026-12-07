@@ -11,8 +11,8 @@ paths:
 
 > **Тип (Diataxis):** Справочник
 
-Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок - в [стандарте текста](../../.agents/rules/text.md), порядок вычитки - в скилле
-`ah-docs-text`, комментарии - в [`code-comments.md`](../../.agents/rules/code-comments.md), git и PR - в `.harness/kit/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
+Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок - в [стандарте текста](../../.agents/rules/text.md), {{#if module:rule/docs-text}}порядок вычитки - в скилле
+`ah-docs-text`, {{/if}}комментарии - в [`code-comments.md`](../../.agents/rules/code-comments.md), git и PR - в `.harness/kit/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
 
 ## Карта ролей
 

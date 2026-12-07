@@ -52,14 +52,8 @@ jobs:
         if: steps.toolchain.outputs.node == 'true'
         uses: ./.github/actions/setup-node
 
-      - name: Setup Vale
-        run: .harness/kit/utils/provisioning/scripts/ensure-vale.sh --ci
-
-      - name: Setup shellcheck
-        run: .harness/kit/utils/provisioning/scripts/ensure-shellcheck.sh --ci
-
-      - name: Setup gitleaks
-        run: .harness/kit/utils/provisioning/scripts/ensure-gitleaks.sh --ci
+      - name: Setup gate tools
+        run: .harness/kit/utils/provisioning/scripts/ensure-tools.sh --ci
 
       - name: Check base
         id: base

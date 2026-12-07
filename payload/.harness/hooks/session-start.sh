@@ -53,9 +53,7 @@ if [ -n "$solutions" ]; then
   run @session_pwsh_failed "$scripts/ensure-pwsh.sh"
 fi
 
-run @session_vale_failed "$scripts/ensure-vale.sh"
-run @session_shellcheck_failed "$scripts/ensure-shellcheck.sh"
-run @session_gitleaks_failed "$scripts/ensure-gitleaks.sh"
+run @session_tools_failed "$scripts/ensure-tools.sh"
 
 run hard "$scripts/ensure-toolchain-profile.sh"
 

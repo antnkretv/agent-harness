@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import copy
 import json
+import posixpath
 import re
 
 STACK = "stack"
+RULE_MODULE = "rule"
 
 
 def module_on(entry: object) -> bool:
@@ -30,6 +32,11 @@ def app_stacks(project: dict) -> list[str]:
     return list(dict.fromkeys(app["stack"] for app in _apps(project) if isinstance(app.get("stack"), str)))
 
 
+def app_prefix(path: str) -> str:
+    folder = posixpath.normpath(path).strip("/")
+    return "" if folder == "." else folder + "/"
+
+
 def dotnet_apps(project: dict) -> list[dict]:
     return [app for app in _apps(project) if app.get("stack") == "dotnet" and isinstance(app.get("solution"), str) and app["solution"]]
 
@@ -38,7 +45,7 @@ def dotnet_solutions(project: dict) -> list[str]:
     return list(dict.fromkeys(app["solution"] for app in dotnet_apps(project)))
 
 
-def enabled(project: dict) -> frozenset[str]:
+def enabled(project: dict, rules: list | tuple = ()) -> frozenset[str]:
     paths = {"core"}
     for name, entry in _modules(project).items():
         if not module_on(entry):
@@ -46,6 +53,9 @@ def enabled(project: dict) -> frozenset[str]:
         paths.add(name)
         paths.update(f"{name}/{extension}" for extension in _extensions(entry))
     paths.update(f"{STACK}/{stack}" for stack in app_stacks(project))
+    given = project.get("rules") if isinstance(project, dict) and isinstance(project.get("rules"), dict) else {}
+    paths.update(f"{RULE_MODULE}/{record['id']}" for record in rules if isinstance(record, dict) and record.get("module", "core") in paths
+                 and not (isinstance(given.get(record["id"]), dict) and "off" in given[record["id"]]))
     return frozenset(paths)
 
 

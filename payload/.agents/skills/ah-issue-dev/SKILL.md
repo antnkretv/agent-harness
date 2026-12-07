@@ -49,8 +49,8 @@ Git-стандарт и имена веток: [`.harness/kit/CONTRIBUTING.md`](
 Issue, PR, коммит, комментарий и ответ пиши по разделу "Задачи, изменения и ответы агента"
 [стандарта текста](../../rules/text.md#задачи-изменения-и-ответы-агента) и подразделу о
 языке сразу за ним. Требование к тексту шаблона печатает
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py show <шаблон>`. Вычитывай текст по
-[ah-docs-text](../ah-docs-text/SKILL.md). Служебный отчет аудита в публикацию не копируй:
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py show <шаблон>`.{{#if module:rule/docs-text}} Вычитывай текст по
+[ah-docs-text](../ah-docs-text/SKILL.md).{{/if}} Служебный отчет аудита в публикацию не копируй:
 оставь значимые результаты и ссылки на доказательства.
 
 {{#if module:tracker}}Новую issue начни с заготовки формы

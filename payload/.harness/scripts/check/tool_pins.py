@@ -10,12 +10,14 @@ from pathlib import Path
 import ci_common
 import dotnet_sdk
 import node_stack
-from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, get_list, project_solutions, get_records, msg, tracked, workflow_files
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, get_list, project_solutions, get_records, msg, rules_by_id, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
 SETUP_NODE_ACTION = ROOT / ".github" / "actions" / "setup-node" / "action.yml"
 
+CSHARPIER = "1.4.2"
+DOTNET_TOOLS = ".config/dotnet-tools.json"
 AGENT_SECRETS = ("claude_code_oauth_token:", "claude-oauth-token:")
 COMMIT_DIGEST = re.compile(r"^[0-9a-f]{40}$")
 ACTION_REF = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
@@ -110,13 +112,7 @@ def node_contracts() -> tuple[list[str], str]:
 
 
 def solution_projects(solution: Path) -> list[Path]:
-    text = read(solution)
-    if solution.suffix == ".slnx":
-        listed = [node.get("Path", "") for node in ET.fromstring(text).iter() if node.tag.rsplit("}", 1)[-1] == "Project"]
-    else:
-        listed = SOLUTION_PROJECT.findall(text)
-    found = [Path(os.path.normpath(solution.parent / item.replace("\\", "/"))) for item in listed if item.endswith(".csproj")]
-    return [path for path in found if path.is_file() and path.is_relative_to(ROOT)]
+    return [path for path in dotnet_sdk.solution_projects(solution) if path.is_file() and path.is_relative_to(ROOT)]
 
 
 def msbuild_files() -> list[Path]:
@@ -166,7 +162,6 @@ ARGUMENT = r"\s*'?([^,')]+?)'?\s*"
 ABOVE = re.compile(rf"\$\(\[MSBuild\]::GetPathOfFileAbove\({ARGUMENT}(?:,{ARGUMENT})?\)\)")
 FOLDER_ABOVE = re.compile(rf"\$\(\[MSBuild\]::GetDirectoryNameOfFileAbove\({ARGUMENT},{ARGUMENT}\)\)(.*)")
 NORMALIZE = re.compile(r"\$\(\[MSBuild\]::Normalize(?:Path|Directory)\((.*)\)\)")
-SOLUTION_PROJECT = re.compile(r'^Project\("[^"]*"\)\s*=\s*"[^"]*",\s*"([^"]+\.csproj)"', re.MULTILINE)
 
 
 def import_target(path: Path, project: str) -> Path | None:
@@ -284,6 +279,21 @@ def package_contracts(solutions: list[Path]) -> tuple[list[str], int]:
     return findings, sum(map(len, declared.values()))
 
 
+def formatter_pins() -> list[str]:
+    if "off" in rules_by_id().get("dotnet-format", {"off": {}}):
+        return []
+    findings = []
+    for folder in dict.fromkeys(app_prefix(str(app.get("path", "."))) for app in get_records("apps", []) if app.get("stack") == "dotnet"):
+        path = ROOT / folder / DOTNET_TOOLS
+        try:
+            version = json.loads(read(path)).get("tools", {}).get("csharpier", {}).get("version")
+        except (OSError, ValueError, AttributeError):
+            version = None
+        if version != CSHARPIER:
+            findings.append(msg("pins_csharpier", relative(path), version or msg("value_absent"), CSHARPIER))
+    return findings
+
+
 def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pattern, ...]) -> list[str]:
     locations = []
     owned = ci_common.kit_owned()
@@ -330,6 +340,7 @@ def main() -> int:
         findings, sdk = sdk_contract(solution)
         failures.extend(findings)
         print(f"  .NET SDK: {relative(dotnet_sdk.pin(solution, ROOT).path)} = {sdk}")
+    failures.extend(formatter_pins())
     if present:
         findings, count = package_contracts(present)
         failures.extend(findings)

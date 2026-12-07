@@ -28,6 +28,7 @@ from .catalog import (
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json
 from .links import target_of
 from .resources import (
+    RULE,
     KIT_LINK,
     document_seed,
     project_ignored,
@@ -81,6 +82,8 @@ def entry_cell(app: dict) -> str:
 
 
 def computed(kit: dict, project: dict) -> dict[str, str]:
+    paths = enabled(project)
+    vale = wanted({**kit.get("absent", {}), **kit["files"]}[VALE_CONFIG], paths)
     apps = [app for app in project.get("apps", []) if isinstance(app, dict)]
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
              f"{markdown_cell(app.get('skill') or '-')} | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
@@ -96,6 +99,10 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.changeTypes": "\n".join(f"- [ ] {kind}" for kind in manifest_defaults().COMMITS),
         "harness.commitTypes": ", ".join(f"`{kind}`" for kind in manifest_defaults().COMMITS),
         "harness.installDate": datetime.date.today().isoformat(),
+        "harness.dotnetAttributes": "".join(dict.fromkeys(f"{manifest_defaults().app_prefix(app['path'])}.config/** text=auto eol=lf\n"
+                                                          for app in apps if app.get("stack") == "dotnet")),
+        "harness.valeIgnore": ".vale-work/\n" if vale else "",
+        "harness.valeAttributes": ".vale/** text=auto eol=lf\n" if vale else "",
         **runner_pools(project),
     }
 
@@ -122,6 +129,7 @@ def render(text: str, project: dict, extra: dict[str, str], where: str) -> str:
 
 AGENT_SERVERS = {".mcp.json": "claude-code", ".cursor/mcp.json": "cursor", ".codex/config.toml": "codex"}
 CLAUDE_SETTINGS = ".claude/settings.json"
+VALE_CONFIG = ".vale.ini"
 TOML_KEY = re.compile(r"[A-Za-z0-9_-]+")
 LSP_BRIDGE = ".harness/utils/provisioning/scripts/lsp-mcp.mjs"
 LSP_SERVER = {"script": kit_path(LSP_BRIDGE), "timeout": 300}
@@ -320,15 +328,23 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
             if path == CLAUDE_SETTINGS and servers:
                 merged = merge_json(merged, claude_servers(servers))
             data = json_text(merged, json_indent(data)).encode("utf-8")
-        destination = docs_target(installed_path(path, meta, paths, catalog), project)
-        items.append(Item(destination, meta.get("role", "managed"), owner(meta), data, executable,
-                          meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
+        for destination in destinations(path, meta, paths, catalog, project):
+            items.append(Item(destination, meta.get("role", "managed"), owner(meta), data, executable,
+                              meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "")))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
-    items += {item.path: item for item in (dotnet_wiring(root, posixpath.dirname(solution))
-                                           for solution in manifest_defaults().dotnet_solutions(project))}.values()
+    if f"{RULE}/build-diagnostics" in paths:
+        items += {item.path: item for item in (dotnet_wiring(root, posixpath.dirname(solution))
+                                               for solution in manifest_defaults().dotnet_solutions(project))}.values()
     items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
     return items
+
+
+def destinations(path: str, meta: dict, paths: frozenset[str], catalog: dict, project: dict) -> list[str]:
+    if "app" in meta:
+        return list(dict.fromkeys(manifest_defaults().app_prefix(app["path"]) + path for app in project.get("apps", [])
+                                  if isinstance(app, dict) and app.get("stack") == meta["app"]))
+    return [docs_target(installed_path(path, meta, paths, catalog), project)]
 
 
 def shell_state(items: list[Item]) -> dict:
@@ -366,7 +382,7 @@ def dotnet_wiring(root: Path, folder: str) -> Item:
     imported = f"$(MSBuildThisFileDirectory){prefix}.harness/dotnet/Harness.Build.targets"
     own = "\n  ".join(markers(path, PROJECT_BLOCK))
     text = f'<Project>\n  {own}\n  {begin}\n  <Import Project="{imported}" />\n  {end}\n</Project>\n'
-    return Item(path, "block", "stack/dotnet", text.encode("utf-8"), False, "dotnet")
+    return Item(path, "block", f"{RULE}/build-diagnostics", text.encode("utf-8"), False, "dotnet")
 
 
 NODE_ADAPTER = "layerBoundaries"

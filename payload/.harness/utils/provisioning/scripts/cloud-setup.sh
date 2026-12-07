@@ -20,12 +20,7 @@ steps="$(manifest_list '.setup.snapshot' '')"
 
 failed=0
 
-say @web_setup_vale
-"$scripts/ensure-vale.sh" >/dev/null || { warn @check_failed ensure-vale.sh; failed=1; }
-say @web_setup_shellcheck
-"$scripts/ensure-shellcheck.sh" >/dev/null || { warn @check_failed ensure-shellcheck.sh; failed=1; }
-say @web_setup_gitleaks
-"$scripts/ensure-gitleaks.sh" >/dev/null || { warn @check_failed ensure-gitleaks.sh; failed=1; }
+"$scripts/ensure-tools.sh" || { warn @check_failed ensure-tools.sh; failed=1; }
 
 "$scripts/ensure-stack.sh" || { warn @check_failed ensure-stack.sh; failed=1; }
 if [ -n "$solutions" ]; then

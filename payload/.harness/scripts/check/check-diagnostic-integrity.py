@@ -55,7 +55,7 @@ def policy_file(path: str) -> bool:
     name = Path(path).name
     return path in app_configs() or name in {".editorconfig", "tsconfig.base.json"} or name.endswith(".globalconfig") or (
         name.startswith(("eslint", "tsconfig")) and name.endswith((".js", ".mjs", ".json"))) or (
-        path.startswith((".config/", ".github/workflows/", ".harness/"))) or (
+        path.startswith((".github/workflows/", ".harness/")) or "/.config/" in "/" + path) or (
         path.endswith((".props", ".targets", ".csproj", ".ruleset", ".runsettings")))
 
 

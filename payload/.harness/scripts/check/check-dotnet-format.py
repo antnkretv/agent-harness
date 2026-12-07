@@ -8,16 +8,21 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, msg, run_strict  # noqa: E402
+from ci_common import ROOT, app_prefix, get_records, msg, run_strict  # noqa: E402
 
 
 def main() -> int:
     argparse.ArgumentParser(description=msg("dotnet_format_cli")).parse_args()
-    run_strict("dotnet", "tool", "restore", unread=msg("dotnet_format_restore"))
-    if subprocess.run(["dotnet", "tool", "run", "csharpier", "check", "."], cwd=ROOT).returncode != 0:
-        print(msg("dotnet_format_found"))
-        return 1
-    return 0
+    folders = dict.fromkeys(app_prefix(app["path"]) or "." for app in get_records("apps", []) if app.get("stack") == "dotnet")
+    failed = []
+    for folder in folders:
+        cwd = os.path.join(ROOT, folder)
+        run_strict("dotnet", "tool", "restore", unread=msg("dotnet_format_restore", folder), cwd=cwd)
+        if subprocess.run(["dotnet", "tool", "run", "csharpier", "check", "."], cwd=cwd).returncode != 0:
+            failed.append(folder)
+    for folder in failed:
+        print(msg("dotnet_format_found", folder))
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

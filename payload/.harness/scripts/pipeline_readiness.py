@@ -14,8 +14,7 @@ import sys
 import time
 
 from ci_common import READY_STATUS, checks_state, forge, head_checks, msg, protected_status, threads_resolved
-from manifest import METHODOLOGY, methodology
-from manifest_defaults import enabled
+from manifest import METHODOLOGY, enabled, methodology
 import pipeline_engine as engine
 import facts_release
 import pipeline_facts

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import xml.etree.ElementTree as ET
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -40,6 +42,18 @@ def pin_folder(folder: Path, root: Path) -> Pin:
     if not FORM.fullmatch(version):
         return Pin(found, version, False, "form")
     return Pin(found, version, sdk.get("rollForward") in EXACT, "")
+
+
+SOLUTION_PROJECT = re.compile(r'^Project\("[^"]*"\)\s*=\s*"[^"]*",\s*"([^"]+\.csproj)"', re.MULTILINE)
+
+
+def solution_projects(solution: Path) -> list[Path]:
+    text = solution.read_text(encoding="utf-8-sig")
+    if solution.suffix == ".slnx":
+        listed = [node.get("Path", "") for node in ET.fromstring(text).iter() if node.tag.rsplit("}", 1)[-1] == "Project"]
+    else:
+        listed = SOLUTION_PROJECT.findall(text)
+    return [Path(os.path.normpath(solution.parent / item.replace("\\", "/"))) for item in listed if item.endswith(".csproj")]
 
 
 def main() -> int:

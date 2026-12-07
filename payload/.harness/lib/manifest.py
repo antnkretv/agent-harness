@@ -8,7 +8,8 @@ import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from manifest_defaults import STACK, dotnet_solutions, effective, enabled, manifest_shape, merged, module_on, shape_problems  # noqa: E402
+import manifest_defaults  # noqa: E402
+from manifest_defaults import STACK, dotnet_solutions, effective, manifest_shape, merged, module_on, shape_problems  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
@@ -206,6 +207,10 @@ def methodology(path: str = ""):
             raise KeyError(msg("methodology_key_missing", path, step))
         node = node[step]
     return node
+
+
+def enabled(project: dict) -> frozenset[str]:
+    return manifest_defaults.enabled(project, _data(METHODOLOGY).get("rules", []))
 
 
 def skills() -> dict[str, dict]:

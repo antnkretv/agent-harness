@@ -50,7 +50,7 @@ def unshipped(mine, shipped: dict, path: str):
     if isinstance(mine, dict) and mine:
         kept = {key: rest for key, value in mine.items() if (rest := unshipped(value, shipped, f"{path}/{key}")) is not DROPPED}
         return kept or DROPPED
-    if path in shipped and scalar_list(mine):
+    if path in shipped and isinstance(mine, list):
         return [item for item in mine if item not in shipped[path]] or DROPPED
     return mine
 
@@ -58,7 +58,7 @@ def unshipped(mine, shipped: dict, path: str):
 def kit_lists(data, path: str = "") -> dict[str, list]:
     if isinstance(data, dict):
         return {found: items for key, value in data.items() for found, items in kit_lists(value, f"{path}/{key}").items()}
-    return {path: data} if scalar_list(data) and data else {}
+    return {path: data} if isinstance(data, list) and data else {}
 
 
 def keyed(value) -> bool:

@@ -1,7 +1,7 @@
 # project:begin
 # project:end
 
-# harness:begin core
+# harness:begin dotnet
 [*.cs]
 dotnet_diagnostic.IDE0055.severity = none
-# harness:end core
+# harness:end dotnet

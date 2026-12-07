@@ -42,6 +42,7 @@ from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from forge import READY_STATUS  # noqa: E402,F401
 from manifest import doc_path, get, get_list, get_record, get_records, harness_file, methodology, module_paths, policy, project_solutions, required, root, rule_setting, rules, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
+from manifest_defaults import app_prefix  # noqa: E402,F401
 
 ROOT = root()
 UNCHECKED = 3
@@ -415,8 +416,8 @@ def unchecked(reason: object, unread: str) -> NoReturn:
     sys.exit(UNCHECKED)
 
 
-def run_strict(*args: str, unread: str) -> str:
-    done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def run_strict(*args: str, unread: str, cwd: str = ROOT) -> str:
+    done = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode != 0:
         unchecked(f"{' '.join(args)}: {done.stderr.strip() or msg('exit_code', done.returncode)}", unread)
     return done.stdout
@@ -452,11 +453,6 @@ def kit_record(path: str) -> bool:
 
 def kit_layer(path: str) -> bool:
     return path.startswith(KIT_LINK + "/")
-
-
-def app_prefix(path: str) -> str:
-    folder = posixpath.normpath(path).strip("/")
-    return "" if folder == "." else folder + "/"
 
 
 def listed() -> list[str]:

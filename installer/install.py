@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .catalog import effective, enabled, load_catalog, load_kit, stripped, validate
 from .documents import json_indent, json_text
-from .render import plan, remediation
+from .render import VALE_CONFIG, plan, remediation
 from .resources import (
     LOADER,
     LOCK,
@@ -116,6 +116,17 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
     return result
 
 
+def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, tree: str, quiet: bool) -> tuple[Installer, Installer]:
+    layer_checked(root, planned)
+    installer = Installer(root, False, placed)
+    installer.shell(planned, lock)
+    outside = {item.path for item in planned if item.place != "shell"}
+    untracked = sorted(path for path in index_modes(root) if path in outside)
+    if untracked:
+        git(root, "rm", "-q", "--cached", "--", *untracked)
+    return installer, placed_layer(root, planned, kit, tree, quiet)
+
+
 def apply(args: argparse.Namespace) -> int:
     quiet = getattr(args, "quiet", False)
     root = repository(args.target)
@@ -164,14 +175,7 @@ def apply(args: argparse.Namespace) -> int:
             print("  - " + line)
         raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
-        layer_checked(root, planned)
-        installer = Installer(root, False, placed)
-        installer.shell(planned, lock)
-        outside = {item.path for item in planned if item.place != "shell"}
-        untracked = sorted(path for path in index_modes(root) if path in outside)
-        if untracked:
-            git(root, "rm", "-q", "--cached", "--", *untracked)
-        moved = placed_layer(root, planned, kit, tree, quiet)
+        installer, moved = write_layer(root, planned, lock, placed, kit, tree, quiet)
         installer.report += moved.report + [(path, msg("state_updated")) for path in trimmed]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
@@ -179,8 +183,8 @@ def apply(args: argparse.Namespace) -> int:
         if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
             shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
-        built = run_gate(root, [sys.executable, GLOSSARY_RULE, "--glossary"])
-        if built.returncode:
+        built = run_gate(root, [sys.executable, GLOSSARY_RULE, "--glossary"]) if VALE_CONFIG in {item.path for item in planned} else None
+        if built and built.returncode:
             installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE, (built.stderr or built.stdout).strip()))
         git(root, "config", "core.hooksPath", GITHOOKS, check=False)
         if args.archive:
@@ -192,6 +196,13 @@ def apply(args: argparse.Namespace) -> int:
         if not installed or args.stage_gates:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
+            if staged["failed"]:
+                project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
+                lock = read_lock(root)
+                again = list(plan(kit_dir, kit, catalog, project, root, lock))
+                placed = set(recorded(record_path(root)).get("files", {}))
+                rewritten, moved = write_layer(root, again, lock, placed, kit, tree, True)
+                installer.report += rewritten.report + moved.report
             write_lock(root, kit, tree)
     for path, state in ([] if quiet else installer.report) + installer.notes:
         print(f"  {state:<14} {path}")

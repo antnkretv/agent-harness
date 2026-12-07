@@ -28,13 +28,6 @@
         "timeout": 60
       }
     ],
-    "postToolUse": [
-      {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py cursor-relay edit comments-file",
-        "matcher": "Write",
-        "timeout": 120
-      }
-    ],
     "beforeReadFile": [
       {
         "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate cursor read",

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .resources import (
     MANIFEST_DEFAULTS,
+    DOTNET_SDK,
     payload_module,
     DOCS_TOKEN,
     CATALOG,
@@ -74,7 +75,7 @@ def is_on(entry) -> bool:
 
 
 def enabled(project: dict) -> frozenset[str]:
-    return manifest_defaults().enabled(project)
+    return manifest_defaults().enabled(project, load_methodology().get("rules", []))
 
 
 def setting(project: dict, path: str, key: str, missing=None):
@@ -174,7 +175,7 @@ def file_modules(meta: dict) -> list[str]:
     return [module] if isinstance(module, str) else list(module)
 
 
-FILE_FIELDS = ("module", "also", "at", "role", "place", "render", "extend", "executable")
+FILE_FIELDS = ("module", "also", "at", "app", "role", "place", "render", "extend", "executable")
 SOURCE_KEYS = ("leaks",)
 
 
@@ -337,6 +338,8 @@ def app_problems(app: dict, root: Path) -> list[str]:
         problems.append(msg("param_node_package", where, path))
     if stack == "dotnet" and not inside(root, app.get("solution"), Path.is_file):
         problems.append(msg("param_solution", where, app.get("solution") or "-"))
+    elif stack == "dotnet":
+        problems += outside_projects(app, root)
     entries = app.get("entries", {})
     for role, entry in entries.items():
         cwd = entry.get("cwd", path)
@@ -355,6 +358,16 @@ def app_problems(app: dict, root: Path) -> list[str]:
     if stack not in STACKS_WITH_ADAPTER and "architecture" not in entries and not waived(app, "architecture"):
         problems.append(msg("param_architecture", where, stack))
     return problems
+
+
+def outside_projects(app: dict, root: Path) -> list[str]:
+    folder = (root / app["path"]).resolve()
+    try:
+        projects = payload_module("dotnet_sdk", DOTNET_SDK).solution_projects(root / app["solution"])
+    except (OSError, ValueError, SyntaxError):
+        return []
+    return [msg("param_solution_project_outside", app["id"], app["solution"], Path(os.path.relpath(project, root)).as_posix(), app["path"])
+            for project in projects if not project.resolve().is_relative_to(folder)]
 
 
 def inside(root: Path, value, present) -> bool:
