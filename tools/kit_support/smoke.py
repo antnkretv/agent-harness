@@ -195,7 +195,6 @@ def isolated(home: Path) -> dict[str, str]:
     """Свой HOME дочерних процессов: ссылки на все каталоги настоящего, а в .cache - на все, кроме версий
     комплекта, поэтому кеш комплекта у прогона свой, а инструменты и их кеши общие."""
     real = Path.home()
-    (real / ".nuget").mkdir(exist_ok=True)
     (home / ".cache").mkdir(parents=True)
     for entry in real.iterdir():
         if entry.name != ".cache":
@@ -203,7 +202,7 @@ def isolated(home: Path) -> dict[str, str]:
     for entry in (real / ".cache").iterdir() if (real / ".cache").is_dir() else ():
         if not entry.name.startswith("agent-harness"):
             (home / ".cache" / entry.name).symlink_to(entry)
-    return {"HOME": str(home), "USERPROFILE": str(home)}
+    return {"HOME": str(home), "USERPROFILE": str(home), "DOTNET_CLI_HOME": str(home / "dotnet-cli")}
 
 
 def kit_cache() -> Path:
