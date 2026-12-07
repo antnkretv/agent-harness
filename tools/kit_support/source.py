@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 from installer.catalog import owner
-from installer.resources import CATALOG, INSTALLED_CATALOG
+from installer.resources import CATALOG
 
 from .catalog_checks import catalog_paths
 from .context import KIT, REFERENCE, TREES, catalog, msg
@@ -27,20 +27,16 @@ def tree_files() -> tuple[str, ...]:
     return tuple(sorted(path for path in listed if path and (KIT / path).is_file()))
 
 
-def leak_rules(kit: dict, installed: bool) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:
-    """В установленном дереве пути исключений читаются от корня проекта, а шаблоны со scope kit (пути
-    приложений, номера задач) законны и не применяются. Путь каталога комплекта на машине сборки - след везде.
-    Имя технологии законно в каталоге и в файлах расширения, которое ее несет (modules правила)."""
+def leak_rules(kit: dict) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:
+    """Путь каталога комплекта на машине сборки - след везде. Имя технологии законно в каталоге и в файлах
+    расширения, которое ее несет (modules правила)."""
     rules = [(re.compile(re.escape(str(KIT))), ())]
     for rule in kit["leaks"]:
-        if installed and rule.get("scope") == "kit":
-            continue
-        allow = [p.removeprefix("payload/") if installed else p for p in rule.get("allow", [])]
+        allow = list(rule.get("allow", []))
         if rule.get("modules"):
             # Справочник параметров - человеческая копия каталога: имена расширений законны и в нем.
-            prefix = "" if installed else "payload/"
-            allow += [INSTALLED_CATALOG] if installed else [CATALOG, REFERENCE]
-            allow += [prefix + path for path, meta in kit["files"].items() if owner(meta) in rule["modules"]]
+            allow += [CATALOG, REFERENCE]
+            allow += ["payload/" + path for path, meta in kit["files"].items() if owner(meta) in rule["modules"]]
         rules.append((re.compile(rule["pattern"]), tuple(allow)))
     return rules
 

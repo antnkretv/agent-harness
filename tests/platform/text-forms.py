@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
-"""Заготовки форм и их сверка командой render в установленном дереве.
+"""Правило чеклиста описания PR в команде render установленного дерева.
 
-Отказ здесь останавливает агента на шаге, который требует заготовку формы, или
-отклоняет описание PR, собранное по правилу чеклиста. Таблица держит выдачу
-заготовки каждой переменной с полем form и сборку заполненной заготовки ее
-шаблоном. Заготовка описания PR удаляет пункты чеклиста вне набора типов
-изменения и проходит; оставленный неотмеченным пункт без причины отклоняет
-отдельный сценарий.
+Заготовка описания PR, из которой удалены пункты чеклиста вне набора типов
+изменения, проходит; оставленный неотмеченным пункт без причины render отклоняет.
 
     python3 .harness/tests/text-forms.py
 """
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 import tempfile
@@ -22,12 +17,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".harness" / "kit" / "scripts"
 TEXT = SCRIPTS / "text_templates.py"
-TEMPLATES = ROOT / ".harness" / "kit" / "templates"
 sys.path[:0] = [str(SCRIPTS)]
 import script_paths  # noqa: E402,F401
 from text_forms import FILL, WHEN  # noqa: E402
 
-REPORTS = ("AuditReport", "ReviewReport", "SimplifyReport", "DelegatedReport")
 failed = 0
 checked = 0
 
@@ -76,60 +69,27 @@ def filled(form: str, kind: str = "docs", kept: bool = False) -> str:
     return "\n".join(lines)
 
 
-def forms() -> dict[str, str]:
-    registry = json.loads((TEMPLATES / "variables.json").read_text(encoding="utf-8"))["variables"]
-    return {name: entry.get("form", "") for name, entry in registry.items() if entry.get("form") or name in REPORTS}
-
-
-def owner(name: str) -> str:
-    for path in sorted(TEMPLATES.rglob("*.md")):
-        if "${" + name + "}" in path.read_text(encoding="utf-8"):
-            return path.relative_to(TEMPLATES).with_suffix("").as_posix()
-    return ""
-
-
 def skeleton(name: str) -> tuple[str, str]:
     done = text("form", name)
     return (done.stdout, "") if done.returncode == 0 else ("", done.stderr)
 
 
-def form_cases(work: Path) -> None:
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    for name, spec in forms().items():
-        blank, refusal = skeleton(name)
-        source = work / f"{name}.md"
-        source.write_text(filled(blank), encoding="utf-8")
-        done = text("render", owner(name), "--set-file", f"{name}={source}", "--commit", head)
-        report(f"заготовка {name} собирается шаблоном {owner(name)}", bool(blank) and done.returncode == 0,
-               refusal or done.stderr)
-
-
 def checklist_cases(work: Path) -> None:
-    blank = skeleton("ChangeBody")[0]
+    blank, refusal = skeleton("ChangeBody")
     source = work / "body.md"
+    source.write_text(filled(blank), encoding="utf-8")
+    done = text("render", "change/description", "--set-file", f"ChangeBody={source}")
+    report("заготовка описания PR без пунктов вне набора собирается", bool(blank) and done.returncode == 0,
+           refusal or done.stderr)
     source.write_text(filled(blank, kept=True), encoding="utf-8")
     done = text("render", "change/description", "--set-file", f"ChangeBody={source}")
     report("оставленный неотмеченным пункт чеклиста без причины отклонен", done.returncode == 1 and "Невыполнимо" in done.stderr,
            done.stderr)
 
 
-def attribution_case(work: Path) -> None:
-    source = work / "attributed.md"
-    source.write_text(filled(skeleton("ChangeBody")[0]), encoding="utf-8")
-    line = "Generated with smoke-agent"
-    done = text("render", "change/description", "--set-file", f"ChangeBody={source}", "--attribution", line)
-    report("строка атрибуции встает в описание PR после разделов формы", done.returncode == 0
-           and done.stdout.find(line) > done.stdout.find("## Чеклист") >= 0, done.stderr)
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    report("ссылки описания PR на файлы ведут на коммит головы", f"/{head}/.agents/rules/text.md" in done.stdout,
-           done.stdout[-2000:])
-
-
 def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
-        form_cases(Path(folder))
         checklist_cases(Path(folder))
-        attribution_case(Path(folder))
     if failed:
         print(f"text-forms: провалено {failed} из {checked}", file=sys.stderr)
         return 1

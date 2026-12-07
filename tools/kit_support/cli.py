@@ -25,7 +25,7 @@ def check(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
         folder = stage(kit, Path(first))
         shipped = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
-        problems += leaks(leak_rules(kit, installed=False), folder, [path for path in shipped if path != KIT_MANIFEST])
+        problems += leaks(leak_rules(kit), folder, [path for path in shipped if path != KIT_MANIFEST])
         packed = [archive(folder), archive(stage(kit, Path(second)))]
         digests = {sha256(path.read_bytes()) for path in packed}
         if len(digests) != 1:
@@ -36,7 +36,7 @@ def check(args: argparse.Namespace) -> int:
         listed = {path.relative_to(extracted).as_posix() for path in extracted.rglob("*") if path.is_file()}
         problems += [msg("kit_archive_missing", path) for path in sorted(set(shipped) - listed)]
         if not problems and not args.no_smoke:
-            problems += smoke(extracted, list(STACKS_WITH_ADAPTER) if args.adapters else [], kit, args.matrix)
+            problems += smoke(extracted, list(STACKS_WITH_ADAPTER) if args.adapters else [], args.matrix)
     if problems:
         print("\n".join(problems))
         print(msg("kit_check_failed", len(problems)))

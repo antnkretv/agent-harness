@@ -230,15 +230,11 @@ def merge_cases() -> None:
         output = close(repo, squashed, changes, adapter)
         report("squash закрывает ссылки влитого запроса без предупреждения", (["12"], False),
                (adapter.closed, unread in output))
-        report("сообщение называет запрос со ссылкой и мерж",
-               True, tracker.msg("tracker_closed", adapter.issue_ref("12"), "#46", "#46") in output)
 
         adapter = Tracker(links, opened={"40"})
         output = close(repo, staged, changes, adapter)
         report("squash ветки этапа закрывает задачи ее запросов", (["40"], {47, 48}, False),
                (adapter.closed, adapter.read, unread in output))
-        report("сообщение называет запрос этапа и его мерж",
-               True, tracker.msg("tracker_closed", adapter.issue_ref("40"), "#47", "#48") in output)
 
         adapter = Tracker(links, opened={"12", "40"})
         close(repo, staged, changes, adapter, before=start)

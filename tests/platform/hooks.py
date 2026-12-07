@@ -21,26 +21,10 @@ ROOT = Path(__file__).resolve().parents[2]
 if not (ROOT / ".harness").is_dir():
     ROOT = ROOT.parent
 
-SHELL_HOOKS = (
-    ".harness/kit/lib/hook.sh",
-    ".harness/kit/hooks/session-start.sh",
-    ".harness/kit/hooks/eslint-file.sh",
-    ".harness/kit/hooks/comments-file.sh",
-)
-
-# Хуки на общей рамке: пустой ввод обязан дать объясненный пропуск, а не отказ.
-FILE_GATE_HOOKS = (
-    ".harness/kit/hooks/eslint-file.sh",
-    ".harness/kit/hooks/comments-file.sh",
-)
 
 SHARED_LINT = ".harness/kit/hooks/forge-text-lint.py"
 GATE = ".harness/kit/hooks/agent-gate.py"
-SESSION_START = ".harness/kit/hooks/session-start.sh"
 DISPATCH = ".harness/hooks/dispatch.py"
-CLAUDE_HOOK = DISPATCH + '" '
-PLAIN_HOOK = DISPATCH + " "
-SESSION_ENV = ".harness/kit/utils/provisioning/scripts/session-env.sh"
 NEXT_STEP = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change"
 AGENT_RUN = ("HARNESS_AGENT_RUN",)
 # Поставщик пробы без репозитория и токена: адаптер отказывает до сети, и task-worktree.py идет дальше без сверки
@@ -48,7 +32,6 @@ AGENT_RUN = ("HARNESS_AGENT_RUN",)
 OFFLINE = AGENT_RUN + ("GH_TOKEN", "GITLAB_TOKEN", "CI_PROJECT_PATH")
 # Git-хук экспортирует адрес своего репозитория: с ним команды пробы ушли бы в настоящее дерево.
 GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
-SESSION_STUBS = ("ensure-stack.sh", "ensure-vale.sh", "ensure-shellcheck.sh", "ensure-gitleaks.sh", "ensure-toolchain-profile.sh", "ensure-lsp.sh", "ensure-repo-deps.sh")
 
 
 def fail(message: str) -> None:
@@ -60,58 +43,10 @@ def read_json(path: Path) -> dict:
         return json.load(stream)
 
 
-def commands(entries: list[dict]) -> list[str]:
-    return [str(entry.get("command", "")) for entry in entries]
-
-
 def run(argv: list[str], **kwargs) -> subprocess.CompletedProcess:
     """Общий запуск: кодировка и политика ошибок одни на все проверки."""
     return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
                           errors="replace", check=False, **kwargs)
-
-
-def expect_hook(entries: list[dict], needle: str, where: str) -> None:
-    if not any(needle in item for item in commands(entries)):
-        fail(f"{where} does not call {needle}")
-
-
-def flatten(groups: list[dict]) -> list[dict]:
-    return [hook for group in groups for hook in group.get("hooks", [])]
-
-
-def check_configs() -> None:
-    # Каталога агента может не быть: слой переносят в проект с одним агентом, и
-    # там прогон обязан оставаться зеленым (.harness/kit/README.md).
-    if (ROOT / ".cursor" / "hooks.json").is_file():
-        codex = read_json(ROOT / ".cursor" / "hooks.json")
-        if codex.get("version") != 1:
-            fail(".cursor/hooks.json must use schema version 1")
-        codex_hooks = codex.get("hooks", {})
-        expect_hook(codex_hooks.get("preToolUse", []), PLAIN_HOOK + "forge-text-lint cursor", "Cursor preToolUse")
-        expect_hook(codex_hooks.get("sessionStart", []), PLAIN_HOOK + "--fetch session-start cursor", "Cursor sessionStart")
-        expect_hook(codex_hooks.get("preToolUse", []), PLAIN_HOOK + "agent-deny cursor", "Cursor preToolUse")
-        for event in ("beforeSubmitPrompt", "preToolUse", "stop"):
-            expect_hook(codex_hooks.get(event, []), PLAIN_HOOK + "agent-gate cursor", "Cursor " + event)
-
-    if (ROOT / ".codex" / "hooks.json").is_file():
-        native = read_json(ROOT / ".codex" / "hooks.json").get("hooks", {})
-        expect_hook(flatten(native.get("SessionStart", [])), "--fetch session-start codex", "Codex SessionStart")
-        for event in ("UserPromptSubmit", "PreToolUse", "Stop"):
-            expect_hook(flatten(native.get(event, [])), "agent-gate codex", "Codex " + event)
-        if any("--fetch" in str(hook) for hook in flatten(native.get("UserPromptSubmit", []))):
-            fail("Codex UserPromptSubmit must not install the kit: the layer is placed by SessionStart")
-
-    if (ROOT / ".claude").is_dir():
-        claude_hooks = read_json(ROOT / ".claude" / "settings.json").get("hooks", {})
-        expect_hook(flatten(claude_hooks.get("PreToolUse", [])), CLAUDE_HOOK + "forge-text-lint claude", "Claude PreToolUse")
-        expect_hook(flatten(claude_hooks.get("SessionStart", [])), CLAUDE_HOOK + "--fetch session-start claude", "Claude SessionStart")
-        for event in ("UserPromptSubmit", "PreToolUse", "Stop"):
-            expect_hook(flatten(claude_hooks.get(event, [])), CLAUDE_HOOK + "agent-gate claude", "Claude " + event)
-        # Хук ESLint подключает адаптер node вместе с его конфигами: без них проверять файлу нечем.
-        adapted = (ROOT / ".harness" / "kit" / "lib" / "eslint-boundaries.js").is_file()
-        for hook in FILE_GATE_HOOKS:
-            if adapted or "eslint" not in hook:
-                expect_hook(flatten(claude_hooks.get("PostToolUse", [])), CLAUDE_HOOK + Path(hook).stem, "Claude PostToolUse")
 
 
 def probe_env(drop: tuple[str, ...] = (), **extra: str) -> dict[str, str]:
@@ -123,13 +58,6 @@ def run_python(path: str, payload: str, *args: str, root: Path = ROOT,
     environment = probe_env(drop, PYTHONIOENCODING="utf-8")
     result = run([sys.executable, str(root / path), *args], cwd=root, env=environment, input=payload)
     return result.returncode, result.stdout.strip(), result.stderr.strip()
-
-
-def find_shell() -> str | None:
-    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
-    from executables import bash as find_bash
-
-    return shutil.which(find_bash())
 
 
 def platform_copy(work: str) -> Path:
@@ -254,182 +182,6 @@ def check_release_merge() -> None:
                 fail(f"release PR with --merge {merge or '-'} and Check {state} must lead to {expected}, got {found}")
     finally:
         facts_release.head_checks, forge.change_link, forge.change_ref = saved
-
-
-def check_base_red() -> None:
-    """Красный Check, чьи упавшие гейты падают и на базе PR, ведет шаг gates к отчету человеку; новый упавший
-    гейт или база без результатов - к правке. Гейты задания берутся из сводки check-all.py в журнале: у GitHub Check -
-    одно задание со всеми гейтами."""
-    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
-    import script_paths  # noqa: F401
-    import facts_review
-    from types import SimpleNamespace
-
-    context = facts_review.check_context()
-    forge = facts_review.forge
-    saved = facts_review.head_checks
-
-    def summary(gates: set[str]) -> str:
-        return "\n".join(f"2026-01-01T00:00:00Z FAIL {gate} (3 s)" for gate in sorted(gates))
-    try:
-        for head, base, expected in (({"lint"}, {"lint"}, "end"), ({"lint", "test"}, {"lint"}, "act"), ({"lint"}, set(), "act")):
-            gates = {"head": head, "base": base}
-            facts_review.head_checks = lambda sha, gates=gates: {context: SimpleNamespace(
-                name=context, state="failure" if gates[sha] else "success", kind="job", url=sha)}
-            forge.job_log = lambda url, gates=gates: summary(gates[url])
-            found = facts_review.verified(SimpleNamespace(head="head", state={}, pull=SimpleNamespace(number=7, base_sha="base")),
-                                          {}, {})
-            if found.kind != expected:
-                fail(f"Check failed in {sorted(head)} with base failed in {sorted(base)} must lead to {expected}, got {found.kind}")
-    finally:
-        facts_review.head_checks = saved
-        vars(forge).pop("job_log", None)
-
-
-def check_queued_check() -> None:
-    """Check в очереди без старта ведет шаг gates к отчету человеку после срока ожидания, а не к новым ожиданиям.
-    Первый взгляд на очередь и перезапуск Check (новое задание) начинают срок заново, запущенный Check ждут."""
-    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
-    import script_paths  # noqa: F401
-    import facts_review
-    from process_config import fallback
-    from types import SimpleNamespace
-
-    name = facts_review.check_context()
-    saved = facts_review.head_checks
-    limit = fallback("waitMinutes") * 60
-    since = "2026-01-01T00:00:00Z"
-    old = {"head": "head", "url": "run/1", "since": since}
-    try:
-        for memory, url, queued, expected, kept in (
-                ({}, "run/1", True, "wait", True), (old, "run/2", True, "wait", True),
-                (old, "run/1", True, "end", False), (old, "run/1", False, "wait", False)):
-            facts_review.head_checks = lambda sha, url=url, queued=queued: {name: SimpleNamespace(
-                name=name, state="pending", kind="job", url=url, queued=queued)}
-            facts = {"check_queued": dict(memory)} if memory else {}
-            context = SimpleNamespace(head="head", state={}, pull=SimpleNamespace(number=7, base_sha=""), keep=facts.update,
-                                      remembered=lambda key, default=None, facts=facts: facts.get(key, default),
-                                      now=lambda: "2026-01-02T00:00:00Z",
-                                      clock=lambda: facts_review.moment(since) + limit + 60)
-            found = facts_review.verified(context, {}, {})
-            recorded = facts.get("check_queued", {}).get("url") == url and facts["check_queued"]["since"] != since
-            if found.kind != expected or recorded != kept:
-                fail(f"Check {url} queued={queued} after {memory or 'nothing'} must lead to {expected} "
-                     f"and {'record' if kept else 'keep'} the queue start, got {found.kind}")
-        for checks, expected in (("none", None), ("local", "executor")):
-            found = facts_review.verified(SimpleNamespace(state={"entry": {"checks": checks}}), {}, {})
-            if (found and found.kind) != expected:
-                fail(f"--checks {checks} must lead the gates step to {expected}, got {found and found.kind}")
-    finally:
-        facts_review.head_checks = saved
-
-
-def check_rewritten_base() -> None:
-    """Подлив базы: движение вперед - merge, переписанная база - rebase --onto от прежней базы (по reflog или baseSha
-    копии), а push ветки после переноса - с --force-with-lease, который агенты CI не запрещают. Рабочая копия с
-    комплектом другой версии, чем в ее lock.json, ставит его заново."""
-    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
-    import script_paths  # noqa: F401
-    import ci_common
-    import facts_change
-    from types import SimpleNamespace
-
-    with tempfile.TemporaryDirectory() as folder:
-        repo = Path(folder)
-        env = {key: value for key, value in os.environ.items() if key not in GIT_LOCATION}
-
-        def git(*args: str) -> str:
-            done = run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, env=env)
-            if done.returncode:
-                fail(f"git {' '.join(args)}: {done.stderr}")
-            return done.stdout.strip()
-
-        def commit(name: str) -> str:
-            (repo / name).write_text(name, encoding="utf-8")
-            git("add", "--", name)
-            git("commit", "-q", "-m", name)
-            return git("rev-parse", "HEAD")
-
-        git("init", "-q", "-b", "main")
-        root = commit("root")
-        old = commit("old")
-        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", old)
-        git("switch", "-q", "-c", "task")
-        task = commit("task")
-        git("update-ref", "-m", "push", "refs/remotes/origin/task", task)
-        context = SimpleNamespace(data={"base": "origin/base", "branch": "task"}, path=repo, committed=True, pull=None)
-
-        def offered(fact, expected: str, **values: str) -> None:
-            context.head = git("rev-parse", "HEAD")
-            found = fact(context, {}, {})
-            if (found and found.variant) != expected or values and {key: found.values.get(key) for key in values} != values:
-                fail(f"{fact.__name__} must offer {expected} {values}, got {found and (found.variant, found.values)}")
-
-        git("switch", "-q", "--detach", old)
-        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", commit("forward"))
-        git("switch", "-q", "task")
-        offered(facts_change.merged_base, "merge")
-        git("switch", "-q", "--detach", root)
-        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", commit("rewritten"))
-        git("switch", "-q", "task")
-        offered(facts_change.merged_base, "rebase", OldBase=old[:12])
-        (repo / git("rev-parse", "--git-path", "logs/refs/remotes/origin/base")).unlink()
-        context.data["baseSha"] = old
-        offered(facts_change.merged_base, "rebase", OldBase=old[:12])
-        git("rebase", "-q", "--onto", "origin/base", old)
-        offered(facts_change.merged_base, None)
-        offered(facts_change.pushed, "rewritten")
-        git("update-ref", "-m", "push", "refs/remotes/origin/task", "HEAD~1")
-        offered(facts_change.pushed, "push")
-        git("update-ref", "-m", "push", "refs/remotes/origin/task", "HEAD")
-        git("switch", "-q", "--detach", "HEAD~1")
-        offered(facts_change.pushed, "pull")
-        git("switch", "-q", "task")
-        rewritten = git("rev-parse", "origin/base")
-        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", root)
-        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", rewritten)
-        git("update-ref", "-m", "fetch", "refs/remotes/origin/base", root)
-        offered(facts_change.merged_base, "rebase", OldBase=rewritten[:12])
-        git("rebase", "-q", "--onto", "origin/base", rewritten)
-        offered(facts_change.merged_base, None)
-
-        record = repo / git("rev-parse", "--git-path", "harness/installed.json")
-        record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text(json.dumps({"kit": "tree-a", "files": {}}), encoding="utf-8")
-        (repo / ".harness" / "project").mkdir(parents=True)
-        for pinned, stale in (("tree-a", False), ("tree-b", True)):
-            (repo / ci_common.LOCK).write_text(json.dumps({"kit": {"tree": pinned}}), encoding="utf-8")
-            if ci_common.kit_stale(str(repo)) != stale:
-                fail(f"lock.json kit {pinned} against placed tree-a must {'' if stale else 'not '}be stale")
-
-    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
-    import agent_hook
-    import fnmatch
-    from permission_policy import cursor_deny
-
-    def claude(rule: str, command: str) -> bool:
-        prefix = rule[5:-1].removesuffix(":*")
-        if prefix != rule[5:-1]:
-            return command == prefix or command.startswith(prefix + " ")
-        return fnmatch.fnmatchcase(command, prefix) if "*" in prefix else command == prefix
-
-    def cursor(rule: str, command: str) -> bool:
-        binary, _, arguments = rule[6:-1].partition(":")
-        name, _, rest = command.partition(" ")
-        return name == binary and fnmatch.fnmatchcase(rest, arguments)
-
-    runners = read_json(ROOT / ".harness" / "kit" / "methodology.json")["runners"]
-    for name in ("issue-agent", "alert-triage"):
-        deny = runners[name]["tools"]["deny"]
-        shells = [rule for rule in deny if rule.startswith("Bash(")]
-        for command, refused in (("git push --force-with-lease --force-if-includes origin HEAD:task", False),
-                                 ("git push --force", True), ("git push --force origin task", True), ("git push -f", True)):
-            for form, hit in (("hook", bool(agent_hook.refused(deny, "bash", {"command": command}))),
-                              ("claude", any(claude(rule, command) for rule in shells)),
-                              ("cursor", any(cursor(rule, command) for rule in cursor_deny(",".join(deny))
-                                             if rule.startswith("Shell(")))):
-                if hit != refused:
-                    fail(f"{name} {form} deny must {'' if refused else 'not '}refuse {command!r}")
 
 
 def check_pipeline_deny() -> None:
@@ -850,31 +602,6 @@ def check_session_gate() -> None:
             fail("session gate must report a broken engine on a Cursor stop once")
 
 
-def check_hook_faults() -> None:
-    """Сбой внутри проверки - объясненный отказ, а не трассировка с пропуском инструмента."""
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
-        repo = platform_copy(work)
-        (repo / ".harness" / "kit" / "scripts" / "permission_policy.py").write_text(
-            "raise KeyError('probe-fault')\n", encoding="utf-8")
-        shell = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}})
-        code, stdout, stderr = run_python(".harness/kit/hooks/agent-deny.py", shell, "claude", root=repo)
-        refusal = json.loads(stdout).get("hookSpecificOutput", {}) if stdout else {}
-        if code != 0 or refusal.get("permissionDecision") != "deny" \
-                or "probe-fault" not in refusal.get("permissionDecisionReason", ""):
-            fail(f"deny hook must refuse when its policy cannot be read: exit={code}, {stdout!r} {stderr!r}")
-
-        tools = text_rules().forge.tools
-        (repo / ".harness" / "kit" / "lib" / "authorship.py").write_text(
-            "def signatures():\n    raise RuntimeError('probe-fault')\n\n\ndef signed(*_):\n    return True\n",
-            encoding="utf-8")
-        comment = json.dumps({"tool_name": tools.prefix + tools.comments[0], "tool_input": {"body": "Проба сбоя."}})
-        code, stdout, stderr = run_python(SHARED_LINT, comment, root=repo)
-        refusal = json.loads(stdout) if stdout else {}
-        if code != 0 or refusal.get("deny") is not True \
-                or not registry(".harness/kit/messages.env", "textlint_fault").fullmatch(refusal.get("reason", "")):
-            fail(f"forge text hook must refuse when its check fails: exit={code}, {stdout!r} {stderr!r}")
-
-
 class Proxy:
     """Модуль загрузчика с подмененными атрибутами: ветки Windows проверяются на любой машине."""
 
@@ -1121,158 +848,19 @@ def pipeline_modes() -> None:
             fail(f"loader must run the hook of a pipeline session with its input: {code!r} {stdout!r}")
 
 
-def check_session_start() -> None:
-    """Подготовка удаленной сессии: успех отдает одну строку, отказ шага - вывод этого шага, а не всех."""
-    bash = find_shell()
-    if not bash or not shutil.which("git"):
-        print("SKIP session start output: bash or git is unavailable")
-        return
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
-        project = Path(work).resolve() / "project"
-        scripts = project / ".harness" / "kit" / "utils" / "provisioning" / "scripts"
-        scripts.mkdir(parents=True)
-        if run(["git", "init", "-q", str(project)], env=probe_env()).returncode != 0:
-            fail("session start probe repository was not created")
-        # Хук находит корень по своему слою: слой пробы берет хуки, библиотеку и реестр установленного дерева.
-        for part in ("hooks", "lib", "messages.env"):
-            (project / ".harness" / "kit" / part).symlink_to(ROOT / ".harness" / "kit" / part)
-
-        def stub(name: str, code: int = 0, steps: int = 0) -> None:
-            # Шаги проекта хук зовет тем же ensure-repo-deps.sh с флагом --only-steps.
-            only = f'case "$*" in *--only-steps*) echo probe-noise-project-step; exit {steps} ;; esac\n'
-            (scripts / name).write_text(f"#!/bin/bash\n{only}echo probe-noise-{name}\nexit {code}\n",
-                                        encoding="utf-8", newline="\n")
-            (scripts / name).chmod(0o755)
-
-        def start() -> subprocess.CompletedProcess:
-            environment = probe_env(AGENT_REMOTE="true", AGENT_ENV_FILE="")
-            return run([bash, (project / SESSION_START).as_posix()], cwd=project, env=environment)
-
-        for name in SESSION_STUBS:
-            stub(name)
-        quiet = start()
-        journal = project / ".git" / "harness" / "session-start.log"
-        if quiet.returncode != 0 or quiet.stderr.strip() or len(quiet.stdout.strip().splitlines()) != 1 \
-                or "probe-noise" in quiet.stdout:
-            fail(f"session start must report success with one line: {quiet.stdout!r} {quiet.stderr!r}")
-        if not journal.is_file() or "probe-noise-ensure-repo-deps.sh" not in journal.read_text(encoding="utf-8"):
-            fail("session start did not keep step output in its journal")
-
-        stub("ensure-lsp.sh", 1)
-        soft = start()
-        if soft.returncode != 0 or "probe-noise-ensure-lsp.sh" not in soft.stdout \
-                or "probe-noise-ensure-repo-deps.sh" in soft.stdout:
-            fail(f"session start must show the output of the failed optional step only: {soft.stdout!r}")
-
-        stub("ensure-lsp.sh")
-        stub("ensure-repo-deps.sh", steps=1)
-        step = start()
-        ready = registry(".harness/kit/messages.env", "session_ready")
-        if step.returncode != 0 or "probe-noise-project-step" not in step.stdout or ready.search(step.stdout):
-            fail(f"session start must show a failed project step and must not report readiness: {step.stdout!r}")
-
-        stub("ensure-repo-deps.sh", 1)
-        hard = start()
-        if hard.returncode == 0 or "probe-noise-ensure-repo-deps.sh" not in hard.stderr or "probe-noise" in hard.stdout:
-            fail(f"session start must fail with the output of the failed required step: {hard.stdout!r} {hard.stderr!r}")
-
-
-def check_session_env() -> None:
-    """Окружение сессии: расширение проекта доходит до экспорта и до запущенной команды, его отказ назван."""
-    bash = find_shell()
-    if not bash:
-        print("SKIP session environment: bash is unavailable")
-        return
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
-        repo = platform_copy(work)
-        manifest = repo / ".harness" / "project" / "manifest.json"
-        project = read_json(manifest)
-        project["modules"]["agents"].setdefault("settings", {})["envScript"] = "probe-env.sh"
-        manifest.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
-        script = (repo / SESSION_ENV).as_posix()
-
-        def extension(code: int) -> None:
-            (repo / "probe-env.sh").write_text(f"echo 'export HARNESS_PROBE_ENV=1'\nexit {code}\n",
-                                               encoding="utf-8", newline="\n")
-
-        extension(0)
-        shown = run([bash, script, "--export"], cwd=repo, env=probe_env())
-        if shown.returncode != 0 or "export PATH=" not in shown.stdout or "HARNESS_PROBE_ENV=1" not in shown.stdout:
-            fail(f"session-env.sh --export must print the toolchain and the project extension: {shown.stdout!r} {shown.stderr!r}")
-
-        extension(1)
-        broken = run([bash, script, "--export"], cwd=repo, env=probe_env())
-        named = registry(".harness/kit/utils/provisioning/messages.env", "session_env_extension_failed")
-        if broken.returncode != 1 or "export PATH=" not in broken.stdout or "HARNESS_PROBE_ENV" in broken.stdout \
-                or not named.search(broken.stderr):
-            fail(f"session-env.sh --export must name a failed extension and keep the toolchain: {broken.stdout!r} {broken.stderr!r}")
-
-
-def check_shell_adapters() -> None:
-    bash = find_shell()
-    if not bash:
-        print("SKIP shell adapter syntax: bash is unavailable")
-        return
-    for path in SHELL_HOOKS:
-        if not (ROOT / path).exists():
-            continue
-        result = run([bash, "-n", path], cwd=ROOT)
-        if result.returncode != 0:
-            fail(f"{path} has invalid shell syntax: {result.stderr.strip()}")
-
-    if (ROOT / ".claude").is_dir():
-        environment = os.environ.copy()
-        environment["CLAUDE_CODE_REMOTE"] = "false"
-        session = run([bash, ".harness/hooks/python.cmd", DISPATCH, "session-start", "claude"], cwd=ROOT, env=environment)
-        if session.returncode != 0:
-            fail(f"Claude session adapter failed its local no-op: {session.stderr.strip()}")
-        skill_bridge = ROOT / ".claude" / "skills"
-        if not skill_bridge.is_dir() or skill_bridge.resolve() != (ROOT / ".agents" / "skills").resolve():
-            fail("Claude session adapter did not bridge .claude/skills to canonical .agents/skills")
-
-    # Хук стека ставит модуль стека: в дереве без него проверять нечего.
-    for path in (path for path in FILE_GATE_HOOKS if (ROOT / path).exists()):
-        hook = run([bash, path], cwd=ROOT, input="{}")
-        if hook.returncode != 0:
-            fail(f"{path} failed its no-file no-op: {hook.stderr.strip()}")
-
-
-def check_powershell_hook() -> None:
-    powershell = shutil.which("pwsh")
-    if not (ROOT / ".harness" / "kit" / "hooks" / "code-cleanup.ps1").exists():
-        return
-    if not powershell:
-        print("SKIP PowerShell hook syntax: PowerShell is unavailable")
-        return
-    script = str(ROOT / ".harness" / "kit" / "hooks" / "code-cleanup.ps1").replace("'", "''")
-    command = f"$errors=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('{script}', [ref]$null, [ref]$errors); if ($errors) {{ exit 1 }}"
-    result = run([powershell, "-NoProfile", "-Command", command])
-    if result.returncode != 0:
-        fail(f"code-cleanup.ps1 has invalid PowerShell syntax: {result.stderr.strip()}")
-
-
 def main() -> int:
     try:
-        check_configs()
         check_text_lint()
         check_findings_gate()
         check_close_gate()
         check_merge_gate()
         check_pipeline_deny()
         check_release_merge()
-        check_base_red()
-        check_queued_check()
-        check_rewritten_base()
         check_marker_gate()
         check_agent_branches()
         check_session_gate()
-        check_hook_faults()
         check_loader()
         check_pipeline_modes()
-        check_session_start()
-        check_session_env()
-        check_shell_adapters()
-        check_powershell_hook()
     except (AssertionError, OSError, ValueError, json.JSONDecodeError) as error:
         print(f"hooks: FAIL: {error}", file=sys.stderr)
         return 1

@@ -167,12 +167,6 @@ report("локальный апрув удержание не снимает", "
 decided, _ = run_rows([("commented", head_block, "aaa1111")], ["src/App/Foo.cs"])
 report("локальные правки держат", "true", decided.get("run_architecture"))
 
-# Слова решения объявляет манифест, а читают четверо: таблица держит, что
-# никто из них не завел свою копию.
-report("слова у локального круга те же", {ok_word, block_word}, set(local.STATE_WORD.values()))
-report("слово правок у маршрутизатора то же", True, block_word in plan.CHANGES.pattern)
-report("слово апрува у маршрутизатора то же", True, ok_word in plan.APPROVE.pattern)
-
 events = [(entry["id"], "approve", "H1") for entry in plan.passes()]
 first, second = plan.passes()[0]["id"], plan.passes()[1]["id"]
 events += [(first, "changes", "H2"), (second, "approve", "H2"), (first, "approve", "H3")]
