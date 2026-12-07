@@ -6,7 +6,7 @@
 
 Каталог не привязан к конкретному агенту. Проектные правила перечислены своими записями раздела `rules` манифеста `.harness/project/manifest.json` ([как снять правило](../reference/harness-parameters.md#как-снять-правило)). Скилл проекта агент находит по `name` и `description` своего `SKILL.md`: отдельного индекса скиллов нет.
 
-Скиллы методологии приходят с комплектом harness и обновляются вместе с ним. Факты проекта они не повторяют, а читают из манифеста `.harness/project/manifest.json`; области строит [`areas.py`](../../payload/.harness/scripts/areas.py). Свое правило пиши в скилл проекта или в `docs/`, а не в тело скилла методологии. Устройство конвейера - [`ah-issue-dev/pipeline.md`](../../payload/.agents/skills/ah-issue-dev/pipeline.md).
+Скиллы методологии приходят с комплектом harness и обновляются вместе с ним. Факты проекта они не повторяют, а читают из манифеста `.harness/project/manifest.json`; области строит [`areas.py`](../../payload/.harness/scripts/areas.py). Свое правило пиши в скилл проекта или в `docs/`, а не в тело скилла методологии. Скилл правила без гейта принадлежит правилу (`rule/<id>` в `kit.json`): `ah-code-simplifier`, `ah-docs-text`, `ah-code-docs` и `ah-log-inventory` снимаются вместе с записью `rules.<id>.off`, а ссылки на них становятся текстом. `ah-issue-dev`, `ah-release`, `ah-review` и `ah-architecture-review` остаются: их зовут вход конвейера, локальный круг ревью без модуля `review` и проход ревью архитектуры. Устройство конвейера - [`ah-issue-dev/pipeline.md`](../../payload/.agents/skills/ah-issue-dev/pipeline.md).
 
 ## Вендорные скиллы
 

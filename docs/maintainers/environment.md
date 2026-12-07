@@ -172,9 +172,10 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 
 | Скрипт | Путь | Что ставит | Источник версии |
 | --- | --- | --- | --- |
-| `ensure-vale.sh` | `core` | Vale в `~/.local/bin` | `VALE_VERSION` скрипта |
-| `ensure-shellcheck.sh` | `core` | shellcheck в `~/.local/bin` | `SHELLCHECK_VERSION` скрипта |
-| `ensure-gitleaks.sh` | `core` | gitleaks в `~/.local/bin` для скана секретов | `GITLEAKS_VERSION` скрипта |
+| `ensure-tools.sh` | `core` | программы гейтов включенных правил: зовет `ensure-vale.sh`, `ensure-shellcheck.sh` и `ensure-gitleaks.sh`, которые есть в слое; его зовут старт сессии, `cloud-setup.sh`, Check GitHub и CI GitLab | - |
+| `ensure-vale.sh` | `rule/prose`, `rule/docs-text`, `rule/log-inventory` | Vale в `~/.local/bin` | `VALE_VERSION` скрипта |
+| `ensure-shellcheck.sh` | `rule/shell-scripts` | shellcheck в `~/.local/bin` | `SHELLCHECK_VERSION` скрипта |
+| `ensure-gitleaks.sh` | `rule/secret-scan` | gitleaks в `~/.local/bin` для скана секретов | `GITLEAKS_VERSION` скрипта |
 | `ensure-dotnet-sdk.sh` | `stack/dotnet` | .NET SDK официальным `dotnet-install.sh` с проверкой подписи | ближайший вверх от решения `global.json` |
 | `ensure-pwsh.sh` | `stack/dotnet` | PowerShell для хука очистки кода .NET | `PWSH_VERSION` скрипта |
 | `ensure-node.sh` | `stack/node`, `review`, `issue-agent`, `alert-triage` | Node.js через NVM образа или архив nodejs.org | `node_stack.py version`: ближайший к приложению `.node-version`, без него - корневой, иначе `agents.cli.nodeVersion` |
@@ -233,7 +234,7 @@ CLI агента ставит `ensure-agent-cli.sh <исполнитель>` в 
 ## Разбор отказа
 
 - `vale-lint.py` без Vale сам зовет `ensure-vale.sh`, а если Vale так и не найден, отказывает кодом 3 и
-  называет скрипт. В CI Vale ставит шаг `ensure-vale.sh --ci` до гейтов.
+  называет скрипт. В CI Vale ставит шаг `ensure-tools.sh --ci` до гейтов, пока Vale нужен включенному правилу.
 - `ensure-dotnet-sdk.sh` при расхождении подписи установщика останавливается; недоступность самой
   GPG-подписи на Linux/macOS называет вслух и продолжает. На Windows перед запуском обязательна
   действительная Authenticode-подпись Microsoft Corporation; без нее или при ошибке установка останавливается.

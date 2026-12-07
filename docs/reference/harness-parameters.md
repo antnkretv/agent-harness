@@ -120,7 +120,7 @@
 | Стек | Адаптер | Требования к проекту |
 | --- | --- | --- |
 | `node` | путь `stack/node` | каталог приложения - свой или каталог корневого workspace, который его охватывает: `package.json` с lock-файлом рядом, `.node-version` в каталоге приложения или выше до корня, `eslint.config` приложения подключает границы слоев `.harness/kit/lib/eslint-boundaries.js`, ESLint и `@typescript-eslint/parser` в devDependencies `package.json` с lock-файлом |
-| `dotnet` | путь `stack/dotnet` | `global.json` и `Directory.Packages.props` у решения, журнал диагностик сборки в SARIF; C# в раскладке CSharpier - манифест `.config/dotnet-tools.json` и настройки `.vscode` ставит комплект, раскладку держит гейт `dotnet-format` ([форматирование C#](gates.md#форматирование-c)) |
+| `dotnet` | путь `stack/dotnet` | `global.json` и `Directory.Packages.props` у решения, все проекты решения - в каталоге `apps[].path`, иначе установка отказывает и называет проект; журнал диагностик сборки в SARIF; C# в раскладке CSharpier - манифест `.config/dotnet-tools.json` и `.csharpierignore` в каталоге приложения и настройки `.vscode` в корне ставит комплект, раскладку держит гейт `dotnet-format` ([форматирование C#](gates.md#форматирование-c)) |
 | `python`, `go`, `jvm`, `other` | нет | `entries.architecture` или `waivers.architecture` ([гейт стека](gates.md#стек-без-адаптера)) |
 
 Стек с адаптером включает путь `stack/<стек>` приложением `apps[]` с этим стеком; отдельного выбора стека нет.
@@ -135,7 +135,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 
 | Путь | Что ставит |
 | --- | --- |
-| `stack/dotnet` | адаптер .NET `.harness/dotnet/`: журнал диагностик SARIF `Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`, гейты `build-diagnostics` и `dotnet-format`; анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture`. Гейт `build-diagnostics` идет по каждому приложению `dotnet` и читает журнал его решения в конфигурации из `-c` или `--configuration` его команды `check`, без них - `Debug` |
+| `stack/dotnet` | блок `dotnet` в `.editorconfig` каталога приложения, хук `code-cleanup`; с правилом `build-diagnostics` - журнал диагностик SARIF `.harness/dotnet/Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`; с правилом `dotnet-format` - CSharpier ([анализаторы и линтеры](#анализаторы-и-линтеры)); анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture`. Гейт `build-diagnostics` идет по каждому приложению `dotnet` и читает журнал его решения в конфигурации из `-c` или `--configuration` его команды `check`, без них - `Debug` |
 | `stack/node` | границы слоев ESLint `.harness/kit/lib/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](gates.md#node)) |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
@@ -262,8 +262,10 @@ exit 0
   выключается расширение. Причину каталога и текст неприменимости читатель выводит сам, в файл они не
   пишутся. По умолчанию выключены все модули без значения каталога `default`: кандидатов модулей
   установщик по дереву не ищет. Поставщика кода `ah init` берет из хоста `git remote get-url origin`.
-- **Включенные пути:** `core`, `<модуль>`, `<модуль>/<расширение>` и `stack/<стек>` каждого стека из `apps`.
-  Путь ставит файлы комплекта и включает записи реестра правил, чье поле `module` называет этот путь.
+- **Включенные пути:** `core`, `<модуль>`, `<модуль>/<расширение>`, `stack/<стек>` каждого стека из `apps` и
+  `rule/<id>` каждого правила реестра, чей путь `module` включен и у которого в манифесте нет `rules.<id>.off`.
+  Путь ставит файлы комплекта и включает записи реестра правил, чье поле `module` называет этот путь; путь
+  `rule/<id>` ставит файлы самого правила ([анализаторы и линтеры](#анализаторы-и-линтеры)).
   Правило невключенного пути читатель реестра снимает при чтении с причиной и заменой из записи `off` или
   текстов выключения каталога; в файлы это не пишется.
 - **Приемка:** форму раздела сверяет схема манифеста: модуль, расширение и настройка известны, форма и
@@ -675,7 +677,9 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 Правила комплекта - в `.harness/kit/methodology.json`, решения проекта - в разделе `rules` манифеста.
 
-- Снять правило: `rules.<id>.off` с `reason` и `replacement`. Вернуть: удалить запись.
+- Снять правило: `rules.<id>.off` с `reason` и `replacement`. Вернуть: удалить запись. Снятое правило снимает
+  и свои файлы, программу гейта и скилл ([анализаторы и линтеры](#анализаторы-и-линтеры)): `apply` ставит
+  проект так, как поставила бы установка с нуля.
 - Свое правило: `rules.<id>` с `doc`, `gate`, `command`, по желанию `copies` и `base: true`. Без `gate` правило
   живет документом или скиллом.
 - Заменить правило комплекта: `off` у него и свое правило.
@@ -695,16 +699,18 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 ## Анализаторы и линтеры
 
-Гейты анализаторов и линтеров комплект ставит всегда, вместе с их файлами и программами. Ненужный проекту
-гейт снимает запись `rules.<id>.off` манифеста ([как снять правило](#как-снять-правило));
-первая установка сама снимает так гейты, красные на дереве проекта. Программу гейта ставит подготовка
-окружения: старт сессии, `cloud-setup.sh` и задание Check. Без программы гейт падает отказом с ее
-установщиком, а не пропускается.
+Гейты анализаторов и линтеров комплект ставит, пока их правило включено, вместе с их файлами и программами.
+Правило - владелец своих файлов: ненужный проекту гейт снимает запись `rules.<id>.off` манифеста
+([как снять правило](#как-снять-правило)), и `apply` снимает файлы правила, строки `.gitignore` и
+`.gitattributes`, скилл и программу гейта. Первая установка сама снимает так гейты, красные на дереве проекта, и
+сразу перестраивает установку без их файлов. Программу гейта ставит `ensure-tools.sh` подготовки окружения:
+старт сессии, `cloud-setup.sh`, задание Check GitHub и CI GitLab; программу выключенного правила он не ставит.
+Без программы гейт падает отказом с ее установщиком, а не пропускается.
 
 | Гейт | Что ставит | Программа |
 | --- | --- | --- |
-| `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py` | Vale, `ensure-vale.sh` |
-| `secret-scan` | заготовку `.gitleaks.toml`: поиск секретов в дереве и истории ветки | gitleaks, `ensure-gitleaks.sh` |
+| `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py`; Vale остается, пока включено любое из `prose`, `docs-text` и `log-inventory`: скиллы двух последних зовут `vale-lint.py` | Vale, `ensure-vale.sh` |
+| `secret-scan` | `.gitleaks.toml` с блоком комплекта (правила gitleaks по умолчанию, исключение `bin`, `obj`, `node_modules`) и блоком проекта: поиск секретов в дереве и истории ветки | gitleaks, `ensure-gitleaks.sh` |
 | `shell-scripts` | `check-shell.sh`: синтаксис и shellcheck shell-скриптов | shellcheck, `ensure-shellcheck.sh` |
 | `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git, структура `docs/`, имена кода и ADR в документах | - |
 | `text-registry` | `check-text-registry.py`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](gates.md#реестры-текста)); язык текста гейт не проверяет | - |
@@ -712,6 +718,14 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 | `test-usefulness` | `check-test-budget.py`: бюджет новых тестов PR по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) | - |
 
 Гейты стеков `build-diagnostics`, `dotnet-format` и `node-adapter` идут с путем стека ([стеки приложений](#стеки-приложений)).
+`build-diagnostics` ставит `.harness/dotnet/Harness.Build.targets` и блок `dotnet` в `Directory.Build.targets`,
+`dotnet-format` - CSharpier: `.config/dotnet-tools.json` и `.csharpierignore` в каталоге каждого приложения
+`dotnet`, настройки `.vscode` в корне и шаг CSharpier хука `code-cleanup`.
+
+Правила без гейта снимают свой скилл: `simplify` - `ah-code-simplifier`, `docs-text` - `ah-docs-text`,
+`code-docs` - `ah-code-docs`, `log-inventory` - `ah-log-inventory`. Промпты и правила, которые зовут скилл,
+при снятом правиле его не называют. Скиллы входов конвейера (`ah-issue-dev`, `ah-release`), ревью `ah-review` и
+`ah-architecture-review` и скиллы Spec Kit остаются: их зовут конвейер, локальный круг и проход ревью.
 
 ### Настройки правил
 
@@ -826,12 +840,12 @@ Vale проверяет только реестры текста, который
 | Зависимость | Путь | Источник версии |
 | --- | --- | --- |
 | git, bash, Python | `core` | минимум - `dependencies` в `kit.json` архива комплекта |
-| Vale | `core` | `VALE_VERSION` в `ensure-vale.sh` |
-| shellcheck | `core` | `SHELLCHECK_VERSION` в `ensure-shellcheck.sh` |
-| gitleaks | `core` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
+| Vale | `rule/prose`, `rule/docs-text`, `rule/log-inventory` | `VALE_VERSION` в `ensure-vale.sh` |
+| shellcheck | `rule/shell-scripts` | `SHELLCHECK_VERSION` в `ensure-shellcheck.sh` |
+| gitleaks | `rule/secret-scan` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
 | Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version` приложения, `devEngines` и `devDependencies` `package.json` каталога установки приложения |
 | .NET SDK | `stack/dotnet` | `global.json` решения |
-| CSharpier | `stack/dotnet` | `.config/dotnet-tools.json`: запись `csharpier` ставит комплект, остальные инструменты манифеста - проектные |
+| CSharpier | `rule/dotnet-format` | `CSHARPIER` в `tool_pins.py`: запись `csharpier` в `.config/dotnet-tools.json` каталога приложения ставит комплект, гейт `tool-pins` сверяет с ней каждую копию; остальные инструменты манифеста - проектные |
 | PowerShell | `stack/dotnet` | `PWSH_VERSION` в `ensure-pwsh.sh`; нужен только хуку очистки кода .NET перед коммитом |
 | GitHub CLI `gh` | `forge/github` | не закреплена: адаптер GitHub берет `gh` с PATH |
 | Spec Kit CLI | `sdd/speckit` | `.specify/init-options.json`; нужен только обновлению поставки `.specify/` |
