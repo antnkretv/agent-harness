@@ -139,12 +139,7 @@ def locked() -> dict:
 
 
 def home_of(kit: dict) -> Path:
-    base = CACHE / f"{kit.get('name') or 'agent-harness'}-{kit['version']}"
-    try:
-        other = (base / "kit.tree").read_text(encoding="utf-8").strip() not in ("", kit.get("tree") or "")
-    except OSError:
-        other = False
-    return (base.with_name(f"{base.name}-{kit['tree'][:12]}") if other and kit.get("tree") else base) / "kit"
+    return CACHE / f"{kit.get('name') or 'agent-harness'}-{kit['version']}" / "kit"
 
 
 def prepared(archive: "Path | None", network: bool = True) -> Path:
@@ -207,7 +202,7 @@ def relinked(link: Path, home: Path) -> None:
             link.unlink()
         elif os.path.lexists(link):
             os.rmdir(link)
-        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(home)], capture_output=True, text=True)
+        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(home)], capture_output=True, text=True, errors="replace")
         if done.returncode:
             sys.exit(msg("junction", link, (done.stderr or done.stdout).strip() or done.returncode))
         return

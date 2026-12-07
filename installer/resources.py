@@ -85,7 +85,7 @@ def sha256(data: bytes) -> str:
 def git_run(root: Path, *args: str, input: str | None = None) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=root, input=input, capture_output=True,
-                              text=True, encoding="utf-8")
+                              text=True, encoding="utf-8", errors="replace")
     except OSError as error:
         raise Refusal(msg("git_missing", error)) from None
 

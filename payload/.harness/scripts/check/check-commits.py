@@ -37,7 +37,7 @@ def main() -> int:
             with open(message, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(text)
             stored = ["--stored", *(["--history"] if commit in developed else [])]
-            done = subprocess.run([shell, CHECK, message, *stored], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+            done = subprocess.run([shell, CHECK, message, *stored], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
             if done.returncode == UNCHECKED:
                 unchecked.append(commit)
                 print((done.stdout + done.stderr).rstrip(), file=sys.stderr)

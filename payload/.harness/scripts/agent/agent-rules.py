@@ -462,7 +462,6 @@ def main() -> int:
         print(msg("agent_rules_dry_run"))
         return 0
     apply(plan, written)
-    print(msg("agent_rules_done"))
     if MANIFEST in written:
         print(msg("agent_rules_manifest", MANIFEST))
     return 0
