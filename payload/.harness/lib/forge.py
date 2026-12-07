@@ -5,34 +5,24 @@ import base64
 import functools
 import os
 import re
-import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime
 from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from manifest import adapter, get, root as tree_root  # noqa: E402
+from git_command import git, git_run  # noqa: E402
+from manifest import adapter, get, methodology  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
+READY_STATUS = "pipeline/ready"
 LOG_LINES = 400
 CLOSE_NOTE = "comment/close-note"
 MENTION = re.compile(r"@(?:claude|codex|cursor)\b")
-
-
-def observed_head(sha: str, created: str, before: int) -> str:
-    if not isinstance(sha, str) or re.fullmatch(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?", sha) is None:
-        return ""
-    try:
-        stamp = datetime.fromisoformat(created.replace("Z", "+00:00"))
-        return sha.lower() if stamp.tzinfo is not None and stamp.timestamp() < before else ""
-    except (AttributeError, ValueError, OverflowError, OSError):
-        return ""
 
 
 class ForgeError(RuntimeError):
@@ -169,6 +159,7 @@ class Check:
     author: str = ""
     kind: str = ""
     description: str = ""
+    queued: bool = False
 
 
 @dataclass(frozen=True)
@@ -194,7 +185,7 @@ class Forge:
     token_names: tuple[str, ...] = ()
 
     def missing(self) -> str:
-        return msg("forge_off")
+        return ""
 
     def _refuse(self):
         raise ForgeUnavailable(self.missing() or msg("forge_unsupported", self.name))
@@ -311,9 +302,6 @@ class Forge:
     def checks(self, sha: str) -> list[Check]:
         self._refuse()
 
-    def jobs(self, sha: str) -> list[Check]:
-        self._refuse()
-
     def job_log(self, job: str) -> str:
         self._refuse()
 
@@ -353,11 +341,11 @@ class Forge:
     def owner_steps(self, base: str, release: str) -> str:
         return ""
 
+    def secrets_where(self) -> str:
+        return ""
+
     def change(self, number: int) -> Change | None:
         self._refuse()
-
-    def historical_heads(self, pull: Change, before: int) -> list[str]:
-        return []
 
     def change_files(self, number: int) -> list[str] | None:
         self._refuse()
@@ -366,7 +354,7 @@ class Forge:
                     labels: Sequence[str] = ()) -> Change:
         self._refuse()
 
-    def edit_change(self, number: int, body: str) -> None:
+    def edit_change(self, number: int, body: str | None, title: str | None = None) -> None:
         self._refuse()
 
     def mark_ready(self, number: int) -> None:
@@ -463,27 +451,22 @@ class Forge:
         self._refuse()
 
 
-def review_label(field: str = "label") -> str:
-    return get(f"processes.review.{field}", "", file="methodology.json")
+def review_label(kind: str = "request") -> str:
+    return methodology(f"review.labels.{kind}")
 
 
-def declared_labels(node) -> set[str]:
-    found: set[str] = set()
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if (key == "label" or key.endswith("Label")) and isinstance(value, str) and value:
-                found.add(value)
-            else:
-                found |= declared_labels(value)
-    elif isinstance(node, list):
-        for item in node:
-            found |= declared_labels(item)
-    return found
+def declared_labels() -> set[str]:
+    handoffs = {step["handoff"]["label"] for process in methodology("processes").values()
+                for step in process["steps"] if "handoff" in step}
+    return set(methodology("review.labels").values()) | handoffs
 
 
 @functools.lru_cache(maxsize=None)
 def active() -> Forge:
-    return adapter("forge") or Forge()
+    found = adapter("forge")
+    if found is None:
+        sys.exit(msg("forge_unset"))
+    return found
 
 
 def remember_change(branch: str, change: int, issue: str = "") -> None:
@@ -492,10 +475,9 @@ def remember_change(branch: str, change: int, issue: str = "") -> None:
         return
     for name, value in (("pr", str(change)), ("issue", issue)):
         key = f"branch.{branch}.{prefix}-{name}"
-        if not value or subprocess.run(["git", "config", "--get", key], cwd=tree_root(), capture_output=True,
-                                       text=True, check=False).stdout.strip() == value:
+        if not value or git("config", "--get", key, check=False) == value:
             continue
-        if subprocess.run(["git", "config", key, value], cwd=tree_root(), capture_output=True, check=False).returncode:
+        if git_run("config", key, value, check=False).returncode:
             print(msg("forge_change_unremembered", key, value), file=sys.stderr)
 
 
@@ -524,7 +506,7 @@ def pairs(parser: argparse.ArgumentParser, items: list[str]) -> list[tuple[str, 
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(description="Поставщик кода для shell, CI и агента.")
+    root = argparse.ArgumentParser(description=msg("forge_cli"))
     commands = root.add_subparsers(dest="command", required=True)
     body = argparse.FileType("r", encoding="utf-8")
 
@@ -533,36 +515,38 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("number", type=int)
         return command
 
-    commands.add_parser("comment-tool", help="инструмент агента для реплики в обсуждении; пусто - модуля нет")
-    env = commands.add_parser("export-env", help="переменные окружения следующих шагов CI")
+    commands.add_parser("comment-tool", help=msg("forge_cli_comment_tool"))
+    env = commands.add_parser("export-env", help=msg("forge_cli_export_env"))
     env.add_argument("pairs", nargs="+", metavar="NAME=VALUE")
-    path = commands.add_parser("add-path", help="каталоги PATH следующих шагов CI")
+    path = commands.add_parser("add-path", help=msg("forge_cli_add_path"))
     path.add_argument("folders", nargs="+")
-    note = commands.add_parser("annotation", help="строка журнала CI уровня error, warning или notice")
+    note = commands.add_parser("annotation", help=msg("forge_cli_annotation"))
     note.add_argument("level")
     note.add_argument("text")
-    numbered("change", help="запрос на слияние: JSON")
-    numbered("notes", help="комментарии к запросу: список JSON")
-    numbered("reviews", help="ревью запроса с телами вердиктов: список JSON")
-    numbered("comment", help="комментарий к запросу").add_argument("--body-file", required=True, type=body)
-    label = numbered("label", help="метки запроса")
+    numbered("change", help=msg("forge_cli_change"))
+    numbered("notes", help=msg("forge_cli_notes"))
+    numbered("reviews", help=msg("forge_cli_reviews"))
+    numbered("comment", help=msg("forge_cli_comment")).add_argument("--body-file", required=True, type=body)
+    label = numbered("label", help=msg("forge_cli_label"))
     label.add_argument("--add", action="append", default=[], metavar="NAME")
     label.add_argument("--remove", action="append", default=[], metavar="NAME")
-    numbered("request-review", help="круг ревью запроса: метка review.label")
-    numbered("ready", help="снять запрос с черновика")
-    numbered("close-change", help=f"закрыть запрос без мержа: сначала комментарий {CLOSE_NOTE}, без него запрос не закрывается"
+    numbered("request-review", help=msg("forge_cli_request_review"))
+    numbered("ready", help=msg("forge_cli_ready"))
+    numbered("close-change", help=msg("forge_cli_close_change", CLOSE_NOTE)
              ).add_argument("--body-file", required=True, type=body)
-    numbered("edit-change", help="новое описание запроса на слияние").add_argument("--body-file", required=True, type=body)
-    opened = commands.add_parser("open-change", help="новый запрос на слияние: JSON")
+    edited = numbered("edit-change", help=msg("forge_cli_edit_change"))
+    edited.add_argument("--body-file", type=body)
+    edited.add_argument("--title")
+    opened = commands.add_parser("open-change", help=msg("forge_cli_open_change"))
     for option in ("--head", "--base", "--title"):
         opened.add_argument(option, required=True)
     opened.add_argument("--body-file", required=True, type=body)
     opened.add_argument("--draft", action="store_true")
     opened.add_argument("--label", action="append", default=[])
-    checks = commands.add_parser("checks", help="результаты CI на коммите: состояние, имя и адрес через табуляцию")
+    checks = commands.add_parser("checks", help=msg("forge_cli_checks"))
     checks.add_argument("sha")
-    commands.add_parser("job-log", help="хвост журнала джоба CI").add_argument("job", metavar="ID_OR_URL")
-    tag = commands.add_parser("tag", help="тег на коммите")
+    commands.add_parser("job-log", help=msg("forge_cli_job_log")).add_argument("job", metavar="ID_OR_URL")
+    tag = commands.add_parser("tag", help=msg("forge_cli_tag"))
     tag.add_argument("tag")
     tag.add_argument("sha")
     return root
@@ -624,10 +608,12 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
             return 1
         adapter.close_noted(args.number, body)
     elif command == "edit-change":
-        body = args.body_file.read()
-        if rejected(body, change=True):
+        if args.body_file is None and not args.title:
+            root.error(msg("forge_edit_nothing"))
+        body = args.body_file.read() if args.body_file else None
+        if rejected(body or "", change=True, edit=True, title=args.title or ""):
             return 1
-        adapter.edit_change(args.number, body)
+        adapter.edit_change(args.number, body, args.title)
     elif command == "open-change":
         body = args.body_file.read()
         if rejected(body, change=True, title=args.title):
@@ -648,17 +634,17 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
 def main() -> int:
     root = parser()
     args = root.parse_args()
-    adapter = active()
-    if args.command in ("comment-tool", "annotation"):
-        if args.command == "comment-tool":
-            found = adapter.tools.prefix + adapter.tools.comments[0] if adapter.tools and adapter.tools.comments else ""
-        else:
-            found = adapter.annotation(args.level, args.text)
-        if not found:
-            return 1
-        print(found)
-        return 0
     try:
+        adapter = active()
+        if args.command in ("comment-tool", "annotation"):
+            if args.command == "comment-tool":
+                found = adapter.tools.prefix + adapter.tools.comments[0] if adapter.tools and adapter.tools.comments else ""
+            else:
+                found = adapter.annotation(args.level, args.text)
+            if not found:
+                return 1
+            print(found)
+            return 0
         return run(adapter, args, root)
     except ForgeError as error:
         print(error, file=sys.stderr)

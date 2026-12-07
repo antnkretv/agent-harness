@@ -1,29 +1,35 @@
 name: Setup .NET
-description: Устанавливает SDK версии sdk.version ближайшего к решению global.json и проверяет выбранную версию.
+description: Устанавливает SDK версий sdk.version ближайших к решениям приложений global.json и проверяет выбранные версии.
 runs:
   using: composite
   steps:
     - id: solution
       shell: bash
       run: |
-        solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/manifest.py project/manifest.json .modules.backend.extensions.dotnet.solution)
-        echo "dir=$(dirname "$solution")" >> "$GITHUB_OUTPUT"
-        "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/dotnet_sdk.py "$solution" >> "$GITHUB_OUTPUT"
+        python="$GITHUB_WORKSPACE/.harness/hooks/python.cmd"
+        : > "$RUNNER_TEMP/dotnet-pins"
+        while IFS= read -r solution; do
+          pin="$("$python" .harness/kit/lib/dotnet_sdk.py "$solution")"
+          printf '%s %s %s\n' "$(sed -n 's/^version=//p' <<< "$pin")" "$(sed -n 's/^exact=//p' <<< "$pin")" \
+            "$(dirname "$solution")" >> "$RUNNER_TEMP/dotnet-pins"
+        done <<< "$("$python" .harness/kit/lib/manifest.py get project/manifest.json ".apps[].solution")"
+        { echo "versions<<HARNESS_SDK_EOF"; cut -d' ' -f1 "$RUNNER_TEMP/dotnet-pins" | sort -u; echo HARNESS_SDK_EOF; } >> "$GITHUB_OUTPUT"
 
-    - uses: actions/setup-dotnet@v5
+    - uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: ${{ steps.solution.outputs.version }}
+        dotnet-version: ${{ steps.solution.outputs.versions }}
 
     - shell: bash
       run: |
-        . .harness/provisioning/lib/dotnet.sh
+        . .harness/kit/utils/provisioning/lib/dotnet.sh
         dir="$(dotnet_vstest_artifacts_base)"
         [ -z "$dir" ] || echo "VSTEST_ARTIFACTS_BASE_DIRECTORY=$dir" >> "$GITHUB_ENV"
 
     - shell: bash
-      working-directory: ${{ steps.solution.outputs.dir }}
       run: |
-        selected="$(dotnet --version)"
-        [ "${{ steps.solution.outputs.exact }}" != true ] || test "$selected" = "${{ steps.solution.outputs.version }}"
+        while read -r version exact dir; do
+          selected="$(cd "$dir" && dotnet --version)"
+          [ "$exact" != true ] || test "$selected" = "$version"
+        done < "$RUNNER_TEMP/dotnet-pins"
         dotnet --info
         dotnet --list-runtimes

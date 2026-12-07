@@ -22,12 +22,11 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import AGENT_RUN, BASE_BRANCH, ROOT, SCRIPT_TREES, agent_run_command, forge, get, get_records, msg
-from process_config import RUNNER_KINDS, dev_kind
-from authorship import session_agent, sign, signatures, signed
-from review_trust import RUNNER, SCRIPTS, BASE_CONFIG, admin_of, DELEGATION, FETCH_TIMEOUT, base_runner, current_base, delegate, fetch, git, install_kit, pushed, say, say_err, snapshot
-
-PIPELINE = "methodology.json"
+from ci_common import AGENT_RUN, TASK_BASE, ROOT, SCRIPT_TREE, agent_run_command, forge, get, git, methodology, msg, say, setting
+from process_config import RUNNER_KINDS, phrases
+from authorship import sign
+from review_inputs import BASE_CONFIG, snapshot
+from review_trust import RUNNER, SCRIPTS, FETCH_TIMEOUT, TOOL, fetch, install_kit, pushed
 
 GATE = "check-pipeline.py"
 
@@ -36,7 +35,7 @@ INPUT_DIR = "input"
 
 VERDICT = re.compile(r"^\s*[#*_>\s]*VERDICT:\s*(approve|changes)\b", re.I | re.M)
 
-STATE_WORD = {state: get(f"processes.review.verdicts.{state}", state, file=PIPELINE) for state in ("approve", "changes")}
+STATE_WORD = methodology("tokens.verdicts")
 
 PLAIN = {0x2010: "-", 0x2011: "-", 0x2012: "-", 0x2013: "-", 0x2014: "-", 0x2015: "-",
          0x2018: "'", 0x2019: "'", 0x201C: '"', 0x201D: '"', 0x00AB: '"', 0x00BB: '"',
@@ -47,8 +46,8 @@ DROP = re.compile("[\u2700-\u27BF\U0001F300-\U0001FAFF\u2600-\u26FF\uFE0F\u200B-
 
 
 def base_reader(base: str):
-    path = next((os.path.join(base, tree.split("/", 1)[0], "lib", "manifest.py") for tree in SCRIPT_TREES
-                 if os.path.isdir(os.path.join(base, tree))), os.path.join(base, SCRIPTS, "..", "lib", "manifest.py"))
+    scripts = os.path.join(base, SCRIPT_TREE) if os.path.isdir(os.path.join(base, SCRIPT_TREE)) else SCRIPTS
+    path = os.path.normpath(os.path.join(scripts, "..", "lib", "manifest.py"))
     spec = importlib.util.spec_from_file_location("manifest_base", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(msg("local_no_base_reader", path))
@@ -58,7 +57,7 @@ def base_reader(base: str):
 
 
 def base_script(base: str, name: str) -> Path | None:
-    found = sorted(path for tree in SCRIPT_TREES for path in Path(base, tree).rglob(name))
+    found = sorted(Path(base, SCRIPT_TREE).rglob(name))
     return found[0] if len(found) == 1 else None
 
 
@@ -66,30 +65,26 @@ def on_base(base: str) -> bool:
     return base_script(base, Path(RUNNER).name) is not None
 
 
-def fallback_reader(reader, base: str):
-    if reader.get("processes.review.fallback.label", "", file=PIPELINE):
-        return reader.get
-    if on_base(base):
-        raise RuntimeError(msg("local_base_without_block"))
-    say_err(msg("local_block_from_pr"))
-    return get
+def local_config(reader, base: str) -> dict:
+    read = getattr(reader, "methodology", None)
+    try:
+        if read is None:
+            raise KeyError("methodology")
+        read("review.fallback")
+    except KeyError:
+        if on_base(base):
+            raise RuntimeError(msg("local_base_without_block")) from None
+        say(TOOL, msg("local_block_from_pr"), sys.stderr)
+        read = methodology
+    markers = read("tokens.passMarkers")
+    fallback = read("review.fallback")
+    return {**fallback, "prompt": review_policy.review_prompt("local"), "tools": read(f"runners.{fallback['runner']}.tools"), "label": read("review.labels.local"),
+            "mark": read("tokens.localRound"),
+            "passes": [{**entry, "marker": markers[entry["id"]]} for entry in read("review.passes")]}
 
 
-def setting(reader, key: str, default):
-    return reader(f"processes.review.fallback.{key}", default, file=PIPELINE)
-
-
-def denies(reader) -> str:
-    return reader("processes.review.disallowedTools", "", file=PIPELINE)
-
-
-def phrase(reader, name: str) -> str:
-    for records in (reader.get_records("prompts.phrases", [], file=PIPELINE),
-                    get_records("prompts.phrases", [], file=PIPELINE)):
-        found = next((item.get("text", "") for item in records if item.get("id") == name), "")
-        if found:
-            return found
-    return ""
+def phrase(base: str, name: str) -> str:
+    return phrases(base).get(name) or phrases().get(name, "")
 
 
 def bound(pr: str) -> str:
@@ -106,8 +101,8 @@ def bound(pr: str) -> str:
 
 
 def prepare_tree(base_ref: str, head: str, base: str) -> None:
-    git("worktree", "add", "--detach", head, "HEAD")
-    git("worktree", "add", "--detach", base, base_ref)
+    git("worktree", "add", "--detach", head, "HEAD", hooks=False)
+    git("worktree", "add", "--detach", base, base_ref, hooks=False)
     install_kit(base)
     rules = snapshot(base)
     install_kit(head)
@@ -118,22 +113,15 @@ def prepare_tree(base_ref: str, head: str, base: str) -> None:
 def drop_tree(head: str, base: str) -> None:
     for path in (base, head):
         if os.path.isdir(path):
-            git("worktree", "remove", "--force", path, repo=path, check=False)
-
-
-def provider(requested: str = "") -> str:
-    chosen = os.environ.get("AGENT_PROVIDER") or ""
-    if chosen:
-        return chosen
-    return next((kind for kind in (requested, session_agent(), dev_kind()) if kind in RUNNER_KINDS), "")
+            git("worktree", "remove", "--force", path, check=False)
 
 
 def emit_pass(base: str, name: str, pr: str, kind: str, data: str) -> dict:
     gate = base_script(base, GATE)
     if gate is None:
         raise RuntimeError(msg("local_base_gate_missing", name, base, GATE))
-    env = dict(os.environ, AGENT_PROVIDER=kind, ReviewInput=data)
-    result = subprocess.run([sys.executable, gate, "--emit-pass", name, "--change", pr],
+    env = dict(os.environ, ReviewInput=data)
+    result = subprocess.run([sys.executable, gate, "--emit-pass", name, "--change", pr, "--provider", kind],
                             capture_output=True, text=True, encoding="utf-8",
                             env=env, check=False)
     if result.returncode != 0:
@@ -153,7 +141,7 @@ def local_block(base: str, path: str, base_ref: str, reason: str, context: str, 
         if on_base(base):
             raise RuntimeError(msg("local_base_without_prompt", path))
         full = os.path.join(ROOT, path)
-        say_err(msg("local_prompt_from_pr", path))
+        say(TOOL, msg("local_prompt_from_pr", path), sys.stderr)
     try:
         with open(full, encoding="utf-8") as handle:
             text = handle.read()
@@ -199,13 +187,12 @@ def stop(jobs: list) -> None:
             handle.close()
 
 
-def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, stamp: dict, cost: dict,
-                 work: str) -> str:
+def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, stamp: dict, cost: dict) -> str:
     head = {"ReviewType": entry.get("marker", ""), "ReviewVerdict": STATE_WORD.get(state, state),
             "ReviewMode": msg("local_review_mode", mark, reason), "SHA": stamp["SHA"],
             "ReviewRound": stamp.get("Round", "")}
     values = {**head, **cost, "ReviewIcon": review_policy.icon(state),
-              "ReviewWorkflow": forge.run_url() or os.path.abspath(work)}
+              "ReviewWorkflow": forge.run_url()}
     frame = len(text_templates.render("review/verdict", {**values, "ReviewResult": ""}))
     text = text_templates.render("review/verdict", {
         **values, "ReviewResult": review_verdict.plain(body.strip(), review_verdict.MAX_BODY - frame)})
@@ -270,7 +257,7 @@ def format_result(entry: dict, text: str, mark: str, reason: str, work: str, cov
         json.dump(covered, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
     for line in agent_results.coverage_report(covered):
-        say(f"{name}: {line}")
+        say(TOOL, f"{name}: {line}")
     found = list(VERDICT.finditer(text))
     if not found or comments is None and (len(found) != 1 or text[found[-1].end():].strip()):
         return {"id": name, "state": "", "problem": msg("local_no_state", name)}
@@ -289,10 +276,10 @@ def format_result(entry: dict, text: str, mark: str, reason: str, work: str, cov
     body = "\n".join(part for part in (forge.inline_fallback(body, inline).strip(), "\n".join(loose)) if part)
     normalized_body = text_data.inert(plain(body))
     if normalized_body != body:
-        say(msg("local_chars_replaced", name))
+        say(TOOL, msg("local_chars_replaced", name))
     path = os.path.join(work, f"{name}.md")
     with open(path, "w", encoding="utf-8") as handle:
-        handle.write(verdict_body(entry, mark, reason, state, normalized_body, stamp, cost, work))
+        handle.write(verdict_body(entry, mark, reason, state, normalized_body, stamp, cost))
     return {"id": name, "state": state, "path": path}
 
 
@@ -304,15 +291,14 @@ def collect_native(args: argparse.Namespace) -> int:
     base = os.path.join(head, BASE_CONFIG)
     if (str(plan["pr"]) != str(args.pr)
             or plan["head_sha"] != git("rev-parse", "HEAD")
-            or git("rev-parse", "HEAD", repo=head) != plan["head_sha"]
-            or git("rev-parse", "HEAD", repo=base) != plan["base_sha"]
+            or git("rev-parse", "HEAD", cwd=head) != plan["head_sha"]
+            or git("rev-parse", "HEAD", cwd=base) != plan["base_sha"]
             or snapshot(head) != plan.get("snapshot")
             or snapshot(base) != plan.get("base_snapshot")):
 
         raise RuntimeError(msg("local_diverged", args.pr))
-    reader = base_reader(base)
-    values = fallback_reader(reader, base)
-    entries = {entry["id"]: entry for entry in reader.get_records("processes.review.steps", [], file=PIPELINE)}
+    values = local_config(base_reader(base), base)
+    entries = {entry["id"]: entry for entry in values["passes"]}
     names = [item["id"] for item in plan["passes"]]
     if not names or len(names) != len(set(names)) or set(names) - entries.keys():
         raise RuntimeError(msg("local_unknown_passes", ", ".join(names)))
@@ -323,23 +309,23 @@ def collect_native(args: argparse.Namespace) -> int:
         response = os.path.join(work, f"{name}.response.md")
         try:
             with open(response, encoding="utf-8") as handle:
-                result = answer(entries[name], handle.read(), plan["provider"], setting(values, "mark", ""),
+                result = answer(entries[name], handle.read(), plan["provider"], values["mark"],
                                 plan["reason"], work, head, stamp)
             results.append(result)
         except OSError as error:
             results.append({"id": name, "state": "", "problem": str(error)})
     failed = report(results, work)
     if args.publish:
-        publish(int(args.pr), results, setting(values, "label", ""))
+        publish(int(args.pr), results, values["label"])
     if failed or args.keep or not args.publish:
-        say(msg("local_trees_kept", head))
+        say(TOOL, msg("local_trees_kept", head))
     else:
         drop_tree(head, base)
     return failed
 
 
 def foreign_work(args: argparse.Namespace) -> str:
-    if not args.work or Path(ROOT).resolve() == admin_of(args.work).resolve():
+    if not args.work:
         return ""
     from task_workspace import Workspace
 
@@ -350,26 +336,21 @@ def foreign_work(args: argparse.Namespace) -> str:
 def run(args: argparse.Namespace) -> int:
     problem = foreign_work(args) or bound(args.pr) or pushed()
     if problem:
-        say_err(problem)
+        say(TOOL, problem, sys.stderr)
         return 1
 
     if git("status", "--porcelain"):
-        say_err(msg("runtime_a_committed_clean_source_snapshot_is_required"))
+        say(TOOL, msg("runtime_a_committed_clean_source_snapshot_is_required"), sys.stderr)
         return 1
-    if args.collect and Path(args.work, DELEGATION).exists():
-        saved = json.loads(Path(args.work, DELEGATION).read_text())
-        base_sha = saved["source"]["base_sha"]
-        return delegated(args, args.work, delegate(args, args.work, base_sha, base_runner(base_sha), saved["base_ref"]))
     change = forge.change(int(args.pr))
     if not args.collect:
-        base_ref = args.base or getattr(change, "base_sha", "") or BASE_BRANCH
+        base_ref = args.base or getattr(change, "base_sha", "") or (f"origin/{change.base}" if getattr(change, "base", "") else TASK_BASE)
         known = re.fullmatch(r"[a-f0-9]{40}", base_ref) and git(
             "rev-parse", "--verify", "--quiet", base_ref + "^{commit}", check=False)
         if not known and not fetch(base_ref.split("/", 1)[-1]):
-            say_err(msg("local_base_stale", FETCH_TIMEOUT, base_ref))
+            say(TOOL, msg("local_base_stale", FETCH_TIMEOUT, base_ref), sys.stderr)
             return 1
         base_sha = git("rev-parse", base_ref)
-        runner = base_runner(base_sha)
         if args.work:
             work = os.path.abspath(args.work)
         else:
@@ -385,29 +366,25 @@ def run(args: argparse.Namespace) -> int:
             os.makedirs(sessions, exist_ok=True)
             work = tempfile.mkdtemp(prefix=git("rev-parse", "--short=12", "HEAD") + "-", dir=sessions)
         os.makedirs(work, exist_ok=True)
-        say(msg("local_workdir", work))
-        if (not current_base(base_sha)
-                and git("hash-object", os.path.join(ROOT, RUNNER)) != git("rev-parse", f"{base_sha}:{runner}")):
-            proof_ref = BASE_BRANCH if re.fullmatch(r"[a-f0-9]{40}", base_ref) else base_ref
-            return delegated(args, work, delegate(args, work, base_sha, runner, proof_ref))
+        say(TOOL, msg("local_workdir", work))
     if change is None or change.head_sha != git("rev-parse", "HEAD") or not getattr(change, "base_sha", ""):
-        say_err(msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"))
+        say(TOOL, msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"), sys.stderr)
         return 1
     if args.collect:
         with open(os.path.join(args.work, "round.json"), encoding="utf-8") as handle:
             plan = json.load(handle)
         if (change.base_sha != plan.get("base_sha")
                 or review_evidence.task_hash(int(args.pr)) != plan.get("task_hash")):
-            say_err(msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"))
+            say(TOOL, msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"), sys.stderr)
             return 1
         return collect_native(args)
 
     if base_sha != change.base_sha:
-        say_err(msg("runtime_fetched_base_no_longer_matches_the_planned_snapshot"))
+        say(TOOL, msg("runtime_fetched_base_no_longer_matches_the_planned_snapshot"), sys.stderr)
         return 1
 
     if args.execute and not os.path.exists(AGENT_RUN):
-        say_err(msg("local_no_agent_run", AGENT_RUN))
+        say(TOOL, msg("local_no_agent_run", AGENT_RUN), sys.stderr)
         return 1
 
     head = os.path.join(work, "head")
@@ -419,33 +396,32 @@ def run(args: argparse.Namespace) -> int:
     finally:
         stop(jobs)
         if args.keep or args.dry_run:
-            say(msg("local_trees_kept", head))
+            say(TOOL, msg("local_trees_kept", head))
         else:
             drop_tree(head, base)
 
 
 def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, jobs: list) -> int:
     reason = text_templates.choice("LocalReason", args.reason)
-    reader = base_reader(base)
-    entries = reader.get_records("processes.review.steps", [], file=PIPELINE)
+    values = local_config(base_reader(base), base)
+    entries = values["passes"]
     if not entries:
-        say_err(msg("local_no_passes"))
+        say(TOOL, msg("local_no_passes"), sys.stderr)
         return 1
 
     wanted = args.passes or [entry.get("id") for entry in entries]
     unknown = [name for name in wanted if name not in [entry.get("id") for entry in entries]]
     if unknown:
-        say_err(msg("local_unknown_passes", ', '.join(unknown)))
+        say(TOOL, msg("local_unknown_passes", ', '.join(unknown)), sys.stderr)
         return 1
     entries = [entry for entry in entries if entry.get("id") in wanted]
 
-    values = fallback_reader(reader, base)
-    mark = setting(values, "mark", "")
-    missing = phrase(reader, "local-context-missing")
-    prompt_path = setting(values, "prompt", ".harness/prompts/review/local.md")
-    allowed = setting(values, "allowedTools", "Read,Grep,Glob")
-    disallowed = denies(values)
-    minutes = setting(values, "timeoutMinutes", 30)
+    mark = values["mark"]
+    missing = phrase(base, "local-context-missing")
+    prompt_path = values["prompt"]
+    allowed = ",".join(values["tools"]["allow"])
+    disallowed = ",".join(values["tools"]["deny"])
+    minutes = values["timeoutMinutes"]
 
     data = os.path.join(work, INPUT_DIR)
     context = ""
@@ -456,25 +432,22 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
             sink.write(source.read())
 
     warn_drift(base)
-    head_sha = git("rev-parse", "HEAD", repo=head)
-    fork = git("merge-base", git("rev-parse", "HEAD", repo=base), head_sha, repo=head)
+    head_sha, base_sha = git("rev-parse", "HEAD", cwd=head), git("rev-parse", "HEAD", cwd=base)
+    fork = git("merge-base", base_sha, head_sha, cwd=head)
     review_inputs.write_inputs(head, data, fork, head_sha)
-    say(msg("local_maps_built", data))
 
     original = (snapshot(head), snapshot(base), review_evidence.task_hash(int(args.pr)))
     kind = raise_passes(args, reason, entries, base, base_ref, work, head,
                         context, prompt_path, allowed, disallowed, jobs, missing, minutes, data)
 
     if args.context and not any(entry.get("context") for entry in entries):
-        say_err(msg("local_context_unused"))
+        say(TOOL, msg("local_context_unused"), sys.stderr)
 
     if args.dry_run:
-        plan = {"pr": str(args.pr), "head_sha": git("rev-parse", "HEAD", repo=head),
-                "base_sha": git("rev-parse", "HEAD", repo=base), "head": head, "base": base,
-                "snapshot": snapshot(head), "base_snapshot": snapshot(base),
-                "task_hash": original[2],
-                "reason": reason, "reason_key": args.reason, "label": setting(values, "label", ""), "mark": mark,
-                "timeout_minutes": minutes, "provider": args.provider,
+        plan = {"pr": str(args.pr), "head_sha": head_sha, "base_sha": base_sha, "head": head, "base": base,
+                "snapshot": original[0], "base_snapshot": original[1], "task_hash": original[2],
+                "reason": reason, "reason_key": args.reason, "label": values["label"], "mark": mark,
+                "timeout_minutes": minutes, "provider": kind,
                 "passes": [{"id": entry["id"],
                             "prompt": os.path.join(work, f"{entry['id']}.prompt.md"),
                             "response": os.path.join(work, f"{entry['id']}.response.md"),
@@ -487,52 +460,16 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
         return 0
 
     limit = time.time() + (float(minutes) + 1) * 60
-    stamp = {"SHA": head_sha, "Provider": kind or args.provider, "Task": original[2],
+    stamp = {"SHA": head_sha, "Provider": kind, "Task": original[2],
              "Round": change_cost.round_of(int(args.pr), head_sha), "Reason": args.reason}
     results = [collect(job, mark, reason, work, limit, stamp) for job in jobs]
     if original != (snapshot(head), snapshot(base), review_evidence.task_hash(int(args.pr))):
-        say_err(msg("runtime_review_source_base_or_policy_changed_during_analysis"))
+        say(TOOL, msg("runtime_review_source_base_or_policy_changed_during_analysis"), sys.stderr)
         return 1
     failed = report(results, work)
     if args.publish:
-        publish(int(args.pr), results, setting(values, "label", ""))
+        publish(int(args.pr), results, values["label"])
     return failed
-
-
-def delegated(args: argparse.Namespace, work: str, code: int) -> int:
-    if not args.publish or args.dry_run:
-        return code
-    saved = Path(work, "round.json")
-    plan = json.loads(saved.read_text(encoding="utf-8")) if saved.is_file() else {}
-    names = [entry["id"] for entry in plan.get("passes", [])] or args.passes or [
-        entry["id"] for entry in review_policy.passes()]
-    head, provider = plan.get("head_sha") or git("rev-parse", "HEAD"), plan.get("provider") or args.provider
-    task = plan.get("task_hash") or review_evidence.task_hash(int(args.pr))
-    results = [{"id": name, "path": str(Path(work, name + ".md"))} for name in names]
-    for result in results:
-        path = Path(result["path"])
-        result["state"] = path.is_file() and signed(path.read_text(encoding="utf-8"))
-        if result["state"]:
-            path.write_text(with_head(path.read_text(encoding="utf-8"), head, provider, task), encoding="utf-8")
-    publish(int(args.pr), results, get("processes.review.fallback.label", "", file=PIPELINE))
-    if not code and not args.keep and all(result["state"] for result in results):
-        tree = os.path.join(work, "head")
-        drop_tree(tree, os.path.join(tree, BASE_CONFIG))
-    return code
-
-
-def with_head(text: str, head: str, provider: str, task: str) -> str:
-    if text_data.marked(text, "review/verdict"):
-        return text
-    lines = [line for line, present in ((f"SHA: {head}", review_policy.HEAD_LINE.search(text)),
-                                        (f"Task: {task}", not task or review_policy.TASK_LINE.search(text)),
-                                        (f"Provider: {provider}", re.search(r"^Provider: ", text, re.M)))
-             if not present]
-    if not lines:
-        return text
-    body, mark = text.rstrip(), next((mark for mark in signatures() if mark and text.rstrip().endswith(mark)), "")
-    stamped = body[:len(body) - len(mark)].rstrip() + "\n" + "\n".join(lines) + "\n"
-    return sign(stamped) if mark else stamped
 
 
 def publish(number: int, results: list[dict], label: str) -> None:
@@ -551,7 +488,7 @@ def publish(number: int, results: list[dict], label: str) -> None:
             posted += 1
     if posted and label:
         forge.add_label(number, label)
-    say(msg("local_published", posted, number))
+    say(TOOL, msg("local_published", posted, number))
 
 
 def pass_prompt(text: str, base: str, prompt_path: str, base_ref: str, reason: str, context: str,
@@ -563,7 +500,7 @@ def pass_prompt(text: str, base: str, prompt_path: str, base_ref: str, reason: s
 def raise_passes(args, reason, entries, base, base_ref, work, head,
                  context, prompt_path, allowed, disallowed, jobs: list, missing: str, minutes: int,
                  data: str) -> str:
-    kind = provider(args.provider)
+    kind = args.provider or setting("agents", "reviewer")
     for entry in entries:
         name = entry["id"]
         fields = emit_pass(base, name, str(args.pr), kind, data)
@@ -574,15 +511,14 @@ def raise_passes(args, reason, entries, base, base_ref, work, head,
             path = os.path.join(work, f"{name}.prompt.md")
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(prompt)
-            say(msg("local_prompt_built", name, len(prompt), path))
             continue
-        say(msg("local_pass_start", name, entry['model'], entry['effort']))
+        say(TOOL, msg("local_pass_start", name, entry['model'], entry['effort']))
         jobs.append(start(entry, prompt, head, allowed, disallowed, work, given, minutes, data))
     return kind
 
 
 def report(results: list[dict], work: str) -> int:
-    say(msg("local_summary"))
+    say(TOOL, msg("local_summary"))
     failed = 0
     for item in results:
         if item.get("state"):
@@ -598,35 +534,35 @@ def report(results: list[dict], work: str) -> int:
 
 def warn_drift(base: str) -> None:
     if not on_base(base):
-        say_err(msg("local_script_not_on_base"))
+        say(TOOL, msg("local_script_not_on_base"), sys.stderr)
         return
     paths = {RUNNER, os.path.relpath(os.path.abspath(__file__), ROOT)}
     for relative in sorted(paths):
         twin = Path(base, relative)
         if not twin.is_file() or twin.read_bytes() != Path(ROOT, relative).read_bytes():
-            say_err(msg("local_script_drift"))
+            say(TOOL, msg("local_script_drift"), sys.stderr)
             return
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Локальный круг ревью из сессии автора PR.")
-    parser.add_argument("--pr", required=True, help="номер PR: он идет в промпт прохода")
+    parser = argparse.ArgumentParser(description=msg("local_cli"))
+    parser.add_argument("--pr", required=True, help=msg("help_pr"))
     parser.add_argument("--reason", metavar="KEY",
-                        help="ключ причины локального круга из записи LocalReason реестра: название уходит в вердикт")
+                        help=msg("local_cli_reason"))
     parser.add_argument("--pass", dest="passes", action="append", metavar="ID",
-                        help="поднять только этот проход, повторяемый")
-    parser.add_argument("--context", metavar="FILE", help="файл с постановкой и телом PR")
-    parser.add_argument("--base", metavar="REF", help="база разбора: снимок базы PR у поставщика кода (base_sha), он же по умолчанию")
-    parser.add_argument("--work", metavar="DIR", help="каталог круга из вывода подготовки: только внутри .sessions/review/<PR>/ основного клона")
-    parser.add_argument("--provider", default="session", help="провайдер авторской сессии для подготовленного круга")
-    parser.add_argument("--keep", action="store_true", help="оставить деревья круга после прогона")
+                        help=msg("local_cli_pass"))
+    parser.add_argument("--context", metavar="FILE", help=msg("local_cli_context"))
+    parser.add_argument("--base", metavar="REF", help=msg("local_cli_base"))
+    parser.add_argument("--work", metavar="DIR", help=msg("local_cli_work"))
+    parser.add_argument("--provider", default="", choices=("", *RUNNER_KINDS), help=msg("local_cli_provider"))
+    parser.add_argument("--keep", action="store_true", help=msg("local_cli_keep"))
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--dry-run", action="store_true", help="подготовить круг для агентов текущей сессии (по умолчанию)")
+    mode.add_argument("--dry-run", action="store_true", help=msg("local_cli_dry_run"))
     mode.add_argument("--execute", action="store_true",
-                      help="запустить сессии проходов через agent-run.py исполнителем модуля review")
-    mode.add_argument("--collect", action="store_true", help="собрать ответы агентов подготовленного круга")
+                      help=msg("local_cli_execute"))
+    mode.add_argument("--collect", action="store_true", help=msg("local_cli_collect"))
     parser.add_argument("--publish", action="store_true",
-                        help="опубликовать вердикты комментариями, поставить метку круга и записать их для конвейера")
+                        help=msg("local_cli_publish"))
     args = parser.parse_args()
     args.dry_run = not args.execute and not args.collect
     if args.collect and (not args.work or args.passes or args.context or args.base or args.reason):
@@ -642,5 +578,5 @@ def main() -> int:
     try:
         return run(args)
     except (RuntimeError, OSError, ValueError, KeyError) as error:
-        say_err(str(error))
+        say(TOOL, str(error), sys.stderr)
         return 1

@@ -13,16 +13,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8")
-    except (AttributeError, ValueError):
-        pass
-
-_root = Path(__file__).resolve().parents[2]
-if not (_root / ".harness").is_dir():
-    _root = _root.parent
-LIB = _root / ".harness" / "lib"
+LIB = Path(__file__).resolve().parents[2] / ".harness" / "kit" / "lib"
 if not (LIB / "gitlab_adapter.py").is_file():
     print("gitlab-change: SKIP - адаптер GitLab не установлен")
     sys.exit(0)
@@ -38,7 +29,6 @@ def report(name: str, want, got) -> None:
     global failed, checked
     checked += 1
     if want == got:
-        print(f"  ok    {name}")
         return
     failed += 1
     print(f"  FAIL  {name}\n        ждали: {want}\n        было:  {got}", file=sys.stderr)

@@ -11,39 +11,44 @@ import tomllib
 from pathlib import Path
 
 from .catalog import (
+    docs_target,
     at_targets,
     enabled,
     holds,
     installed_path,
-    is_on,
-    layerless,
     load_catalog,
     lookup,
-    missing_path,
-    modules_of,
-    off_texts,
+    manifest_defaults,
     owner,
-    setting,
     setting_or_default,
     shipped_bytes,
+    waived,
     wanted,
 )
-from .documents import json_indent, json_text, markers, merge_json
+from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json
+from .links import target_of
 from .resources import (
+    KIT_LINK,
+    document_seed,
+    project_ignored,
     PROJECT_BLOCK,
-    AREA_MAP,
     CONDITION,
     ENTRY,
     HASH_MARKERS,
     CATALOG,
+    INSTALLED_ABSENT,
+    INSTALLED_FILES,
     INSTALLED_CATALOG,
     Item,
     LEFTOVER,
     MARKDOWN_LINK,
-    METHODOLOGY,
     PLACEHOLDER,
     Refusal,
+    kit_path,
     kit_root,
+    sha256,
+    source_of,
+    visible_path,
     layer_manifest,
     msg,
 )
@@ -54,15 +59,11 @@ def markdown_cell(text: str) -> str:
 
 
 def runner_pools(project: dict) -> dict[str, str]:
-    paths = enabled(project)
-    known = load_catalog()["modules"]["runners"]["extensions"]
-    chosen = next((name for name in known if f"runners/{name}" in paths), None) or next(
-        (name for name, spec in known.items() if all(path in paths for path in spec.get("requires", []))), None)
-    if chosen is None:
+    forge = next((path.partition("/")[2] for path in enabled(project) if path.startswith("forge/")), None)
+    if forge is None:
         return {}
-    path, specs = f"runners/{chosen}", known[chosen].get("settings", {})
-    pools = {kind: setting_or_default(project, path, kind) for kind in specs if kind != "variables"}
-    variables = (setting_or_default(project, path, "variables") if "variables" in specs else None) or {}
+    pools = setting_or_default(project, f"forge/{forge}", "runners") or {}
+    variables = setting_or_default(project, f"forge/{forge}", "runnerVariables") or {}
 
     def shown(kind: str, pool) -> str:
         labels = json.dumps([pool] if isinstance(pool, str) else pool, ensure_ascii=False)
@@ -83,21 +84,19 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
     apps = [app for app in project.get("apps", []) if isinstance(app, dict)]
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
              f"{markdown_cell(app.get('skill') or '-')} | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
-    profiles = [f"| `{app['path'].rstrip('/')}/` | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
     entries = [f"| `{app['path'].rstrip('/')}/` | `{markdown_cell(app.get('check', ''))}` | {entry_cell(app)} |" for app in apps]
-    links = ["[{0}](../{0})".format(app["doc"]) if app.get("doc") else "-" for app in apps]
+    links = ["[{0}](/{0})".format(app["doc"]) if app.get("doc") else "-" for app in apps]
     rows = [f"| `{app['path'].rstrip('/')}/` | {app.get('stack', '-')} | {link} | "
             f"`{markdown_cell(app.get('check', ''))}` |" for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
         "harness.areasTable": "\n".join(areas),
-        "harness.profileRows": "\n".join(profiles),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
+        "harness.changeTypes": "\n".join(f"- [ ] {kind}" for kind in manifest_defaults().COMMITS),
+        "harness.commitTypes": ", ".join(f"`{kind}`" for kind in manifest_defaults().COMMITS),
         "harness.installDate": datetime.date.today().isoformat(),
         **runner_pools(project),
-        **{f"harness.extension.{name}": next(iter(entry["extensions"])) for name, entry in modules_of(project).items()
-           if is_on(entry) and isinstance(entry.get("extensions"), dict) and len(entry["extensions"]) == 1},
     }
 
 
@@ -121,53 +120,16 @@ def render(text: str, project: dict, extra: dict[str, str], where: str) -> str:
     return PLACEHOLDER.sub(value, text)
 
 
-def rule_condition(record: dict, files: dict) -> dict:
-    return files.get(record.get("gate"), record)
-
-
-def disabled_modules(text: str, kit: dict, catalog: dict, project: dict) -> str:
-    data = json.loads(text)
-    paths = enabled(project)
-    for module in data.get("modules", []):
-        missing = missing_path(rule_condition(module, {**kit.get("absent", {}), **kit["files"]}), paths)
-        if missing is None:
-            continue
-        module["enabled"] = False
-        module["disabledReason"], module["replacement"] = off_texts(catalog, project, missing)
-        module["disabledBy"] = missing
-    absent = absent_paths(kit, paths, catalog)
-    for step in data.get("processes", {}).get("review", {}).get("steps", []):
-        prose = step.get("prose", {})
-        if "except" in prose:
-            prose["except"] = [path for path in prose["except"] if path not in absent]
-    return json_text(data)
-
-
-def app_prefix(path: str) -> str:
-    return "" if path in ("", ".") else path.rstrip("/") + "/"
-
-
-def app_areas(text: str, project: dict) -> str:
-    data = json.loads(text)
-    for app in project.get("apps", []):
-        data["areas"].setdefault(app["id"], {"deploy": True, "prefixes": [app_prefix(app["path"])]})
-    return json_text(data)
-
-
 AGENT_SERVERS = {".mcp.json": "claude-code", ".cursor/mcp.json": "cursor", ".codex/config.toml": "codex"}
 CLAUDE_SETTINGS = ".claude/settings.json"
 TOML_KEY = re.compile(r"[A-Za-z0-9_-]+")
-LSP_BRIDGE = ".harness/provisioning/scripts/lsp-mcp.mjs"
-LSP_SERVER = {"script": LSP_BRIDGE, "timeout": 300}
-COMMAND_LAUNCHER = ".harness/provisioning/scripts/mcp-launch.mjs"
-MCP_MODULE = "mcp"
+LSP_BRIDGE = ".harness/utils/provisioning/scripts/lsp-mcp.mjs"
+LSP_SERVER = {"script": kit_path(LSP_BRIDGE), "timeout": 300}
 
 
-def agent_servers(kit: dict, catalog: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:
+def agent_servers(kit: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:
     bridge = {**kit.get("absent", {}), **kit["files"]}[LSP_BRIDGE]
     servers = {"lsp": LSP_SERVER} if wanted(bridge, paths) else {}
-    servers.update({extension: meta["server"] for extension, meta in catalog["modules"][MCP_MODULE]["extensions"].items()
-                    if f"{MCP_MODULE}/{extension}" in paths})
     for record in setting_or_default(project, "stands/mcp-stand", "list") or []:
         servers[record["name"]] = {"url": record["url"]}
     return servers
@@ -182,11 +144,8 @@ def script_launcher(script: str) -> str:
 def agent_server(agent: str, server: dict) -> dict:
     if "url" in server:
         return {"type": "http", "url": server["url"]} if agent == "claude-code" else {"url": server["url"]}
-    script, words = server.get("script", COMMAND_LAUNCHER), []
-    if "command" in server:
-        words = [*server.get("ensure", []), "--", server["command"], *server["args"]]
-    args = ["${workspaceFolder}/" + script, *words] if agent == "cursor" \
-        else ["--input-type=module", "-e", script_launcher(script), *(["--", *words] if words else [])]
+    script = server["script"]
+    args = ["${workspaceFolder}/" + script] if agent == "cursor" else ["--input-type=module", "-e", script_launcher(script)]
     found = {"command": "node", "args": args}
     if "timeout" in server and agent == "claude-code":
         found["timeout"] = server["timeout"] * 1000
@@ -223,9 +182,8 @@ def server_clashes(current: str, block: str) -> list[tuple[str, str]]:
 def same_server(left: dict, right: dict) -> bool:
     if left.get("url"):
         return left.get("url") == right.get("url")
-    mine = [left.get("command"), *(left.get("args") or [])]
-    theirs = [right.get("command"), *(right.get("args") or [])]
-    return bool(left.get("command")) and (mine == theirs or theirs[-len(mine) - 1:] == ["--", *mine])
+    return bool(left.get("command")) and [left.get("command"), *(left.get("args") or [])] \
+        == [right.get("command"), *(right.get("args") or [])]
 
 
 def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
@@ -246,8 +204,7 @@ def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
 
 def relink(text: str, path: str, absent: set[str]) -> str:
     def link(match: re.Match[str]) -> str:
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(path), match.group(2)))
-        return match.group(1) if target in absent else match.group(0)
+        return match.group(1) if target_of(path, match.group(2)) in absent else match.group(0)
     return MARKDOWN_LINK.sub(link, text)
 
 
@@ -266,9 +223,15 @@ def absent_paths(kit: dict, paths: frozenset[str], catalog: dict) -> set[str]:
     return set(absent_entries(kit, paths, catalog)) | set(kit.get("absent", []))
 
 
-def removed_seeds(kit: dict, lock: dict, root: Path) -> set[str]:
-    return {path for path, entry in lock.get("files", {}).items()
-            if entry.get("role") == "seed" and path.endswith(".md") and path in kit["files"] and not (root / path).exists()}
+def ignored_seeds(kit: dict, project: dict, paths: frozenset[str], catalog: dict, root: Path) -> dict[str, str]:
+    seeds = {docs_target(installed_path(path, meta, paths, catalog), project): path for path, meta in kit["files"].items()
+             if wanted(meta, paths) and document_seed(docs_target(path, project), meta)}
+    return {path: seeds[path] for path, *_ in project_ignored(root, sorted(seeds))} if seeds else {}
+
+
+def removed_seeds(lock: dict, root: Path) -> set[str]:
+    return {path for path, entry in lock["files"].items()
+            if entry.get("role") == "seed" and path.endswith(".md") and not (root / path).exists()}
 
 
 @functools.cache
@@ -284,7 +247,7 @@ def payload_scripts(kit_dir: Path):
 def absent_only(kit_dir: Path, kit: dict, paths: frozenset[str], read) -> set[str]:
     present, absent = set(), set()
     for path, meta in kit["files"].items():
-        found = read(path, lambda: shipped_bytes(kit_dir, path, meta).decode("utf-8", errors="replace"))
+        found = read(visible_path(path), lambda: shipped_bytes(kit_dir, kit, path, meta).decode("utf-8", errors="replace"))
         (present if wanted(meta, paths) else absent).update(found)
     return absent - present
 
@@ -309,7 +272,7 @@ def registry_pruner(kit_dir: Path, kit: dict, paths: frozenset[str]):
     def prune(path: str, data: bytes) -> bytes:
         if keys and os.path.basename(path) == "messages.env":
             return drop_keys(data.decode("utf-8"), keys).encode("utf-8")
-        if variables and path == templates.REGISTRY:
+        if variables and path == source_of(templates.REGISTRY):
             return drop_variables(data.decode("utf-8"), variables).encode("utf-8")
         return data
 
@@ -328,14 +291,17 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     paths = enabled(project)
     extra = computed(kit, project)
     absent = absent_paths(kit, paths, catalog)
+    unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
-    absent |= removed_seeds(kit, lock, root)
-    servers = agent_servers(kit, catalog, project, paths)
+    hidden = ignored_seeds(kit, project, paths, catalog, root)
+    unplaced = sorted({*unplaced, *hidden.values()})
+    absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root) | set(hidden)
+    servers = agent_servers(kit, project, paths)
     items = []
     for path, meta in sorted(kit["files"].items()):
-        if not wanted(meta, paths):
+        if not wanted(meta, paths) or docs_target(installed_path(path, meta, paths, catalog), project) in hidden:
             continue
-        data = shipped_bytes(kit_dir, path, meta)
+        data = shipped_bytes(kit_dir, kit, path, meta)
         executable = bool(meta.get("executable"))
         if meta.get("render"):
             text = render(data.decode("utf-8"), project, extra, path).rstrip("\r\n")
@@ -343,10 +309,6 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         if path.endswith(".md") and absent:
             data = relink(data.decode("utf-8"), path, absent).encode("utf-8")
         data = prune(path, data)
-        if path == METHODOLOGY:
-            data = disabled_modules(data.decode("utf-8"), kit, catalog, project).encode("utf-8")
-        if path == AREA_MAP:
-            data = app_areas(data.decode("utf-8"), project).encode("utf-8")
         if path in AGENT_SERVERS:
             data = agent_config(path, data.decode("utf-8"), servers).encode("utf-8")
         if meta.get("role") == "json":
@@ -358,33 +320,35 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
             if path == CLAUDE_SETTINGS and servers:
                 merged = merge_json(merged, claude_servers(servers))
             data = json_text(merged, json_indent(data)).encode("utf-8")
-        destination = installed_path(path, meta, paths, catalog)
+        destination = docs_target(installed_path(path, meta, paths, catalog), project)
         items.append(Item(destination, meta.get("role", "managed"), owner(meta), data, executable,
                           meta.get("block", "core"), meta.get("extend", ""), meta.get("place", "")))
-    items.append(Item(INSTALLED_CATALOG, "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
-    solution = setting(project, "backend/dotnet", "solution")
-    if solution:
-        items.append(dotnet_wiring(root, posixpath.dirname(solution)))
-    compile_agent_permissions(kit_dir, project, items)
+    items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
+    items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
+    items += {item.path: item for item in (dotnet_wiring(root, posixpath.dirname(solution))
+                                           for solution in manifest_defaults().dotnet_solutions(project))}.values()
+    items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
     return items
 
 
-def compile_agent_permissions(kit_dir: Path, project: dict, items: list[Item]) -> None:
-    scripts = kit_dir / "payload" / ".harness" / "scripts"
-    runpy.run_path(str(scripts / "script_paths.py"))
-    from agent_permissions import CLIENT_PATHS, compile_configs
-
-    planned = {item.path: item for item in items}
-    policy = json.loads(planned[METHODOLOGY].content)["policies"]["permissions"]
-    clients = list(modules_of(project)["agents"]["extensions"])
-    native_paths = [*CLIENT_PATHS.values(), ".cursor/hooks.json"]
-    configs = {path: planned[path].content.decode("utf-8") for path in native_paths if path in planned}
-    try:
-        compiled = compile_configs(policy, clients, configs)
-    except (ValueError, RuntimeError) as error:
-        raise Refusal(str(error)) from error
-    for path, text in compiled.items():
-        planned[path].content = text.encode("utf-8")
+def shell_state(items: list[Item]) -> dict:
+    state = {}
+    for item in items:
+        if item.place != "shell":
+            continue
+        entry = {"role": item.role, "module": item.module}
+        if item.role == "managed":
+            entry["sha256"] = sha256(item.content)
+        elif item.role == "json":
+            entry["lists"] = kit_lists(json.loads(item.content))
+        elif item.role == "block":
+            text = item.content.decode("utf-8")
+            span = block_of(text, *markers(item.path, item.block))
+            entry.update(block=item.block, sha256=sha256(text[span[0]:span[1]].encode("utf-8")) if span else "")
+        if item.extend:
+            entry["extend"] = item.extend
+        state[item.path] = entry
+    return dict(sorted(state.items()))
 
 
 DOTNET_TARGETS = "Directory.Build.targets"
@@ -402,16 +366,17 @@ def dotnet_wiring(root: Path, folder: str) -> Item:
     imported = f"$(MSBuildThisFileDirectory){prefix}.harness/dotnet/Harness.Build.targets"
     own = "\n  ".join(markers(path, PROJECT_BLOCK))
     text = f'<Project>\n  {own}\n  {begin}\n  <Import Project="{imported}" />\n  {end}\n</Project>\n'
-    return Item(path, "block", "backend/dotnet", text.encode("utf-8"), False, "dotnet")
+    return Item(path, "block", "stack/dotnet", text.encode("utf-8"), False, "dotnet")
 
 
 NODE_ADAPTER = "layerBoundaries"
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.{1,2}/[^"']+)["']""")
-IMPORT_SUFFIXES = ("", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", "/index.js", "/index.mjs", "/index.ts")
+IMPORT_SUFFIXES = ("", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", "/index.js", "/index.mjs", "/index.cjs", "/index.ts",
+                   "/index.mts")
 
 
-def wiring_text(root: Path, config: Path) -> str:
-    adapter, seen, pending, texts = (root / ".config").resolve(), set(), [config.resolve()], []
+def wiring_text(root: Path, config: Path) -> tuple[str, list[str]]:
+    seen, pending, texts, lost = set(), [config.resolve()], [], []
     while pending:
         current = pending.pop()
         if current in seen or not current.is_file():
@@ -421,11 +386,12 @@ def wiring_text(root: Path, config: Path) -> str:
         texts.append(text)
         for specifier in LOCAL_IMPORT.findall(text):
             base = os.path.normpath(current.parent / specifier)
-            found = next((Path(base + suffix) for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
-            if found and found.is_relative_to(root.resolve()) and not found.is_relative_to(adapter) \
-                    and "node_modules" not in found.parts:
+            found = next((Path(base + suffix).resolve() for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
+            if found is None and not Path(base).is_relative_to(root / KIT_LINK):
+                lost.append(f"{current.relative_to(root.resolve()).as_posix()} => {specifier}")
+            elif found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
                 pending.append(found)
-    return "\n".join(texts)
+    return "\n".join(texts), lost
 
 
 def remediation(root: Path, project: dict) -> list[str]:
@@ -434,17 +400,17 @@ def remediation(root: Path, project: dict) -> list[str]:
         payload_scripts(kit_root())
         import gitlab_workflow
 
-        lines += [msg("remediation_gitlab_workflow", path, gitlab_workflow.KIT_FILE,
+        kit_file = load_catalog()["modules"]["forge"]["extensions"]["gitlab"]["workflows"]["check"]
+        lines += [msg("remediation_gitlab_workflow", path, kit_file,
                       "".join("\n      " + line for rule in rules for line in rule.splitlines()))
-                  for path, rules in gitlab_workflow.missing(str(root))]
-    released = json.loads((kit_root() / "kit.json").read_text(encoding="utf-8")).get("released", [])
+                  for path, rules in gitlab_workflow.missing(str(root), kit_file)]
+    lines += [msg("verify_entries_unset", app.get("id"), ", ".join(unset)) for app in project.get("apps", [])
+              if isinstance(app, dict) and (unset := layer_manifest()["unset_roles"](app))]
     for app in project.get("apps", []) if "stack/node" in enabled(project) else []:
         if app.get("stack") != "node":
             continue
-        text = "".join(wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*")))
-        if NODE_ADAPTER not in text and not layerless(app):
+        found = [wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*"))]
+        lines += [msg("remediation_node_import", app["id"], item) for _, lost in found for item in lost]
+        if NODE_ADAPTER not in "".join(text for text, _ in found) and not waived(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
-        lines += [msg("remediation_released", app["id"], path) for path in released
-                  if posixpath.basename(path) in text and (root / path).is_file()
-                  and "export const required" not in (root / path).read_text(encoding="utf-8")]
     return lines

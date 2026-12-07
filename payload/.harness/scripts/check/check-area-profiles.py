@@ -2,16 +2,17 @@
 from __future__ import annotations
 
 import json
+import argparse
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, app_prefix, get_records, msg, payload  # noqa: E402
+from ci_common import ROOT, app_prefix, get_records, msg, kit_record  # noqa: E402
 
 MANIFEST = ".harness/project/manifest.json"
-PROFILE_TABLE = ".harness/CONTRIBUTING.md"
+PROFILE_TABLE = ".harness/kit/CONTRIBUTING.md"
 PROFILE_COLUMN = r"Локальный verify-гейт"
 SKIP_DIRS = {"node_modules", "dist", "bin", "obj", ".design-sync", ".vale-work"}
 
@@ -64,7 +65,7 @@ def sources(path: str) -> list[str]:
         dirs[:] = [name for name in dirs if name not in SKIP_DIRS and not name.startswith(".git")]
         for name in files:
             relative = os.path.relpath(os.path.join(current, name), ROOT).replace(os.sep, "/")
-            if name.endswith(".md") and not payload(relative):
+            if name.endswith(".md") and not kit_record(relative):
                 found.append(relative)
     return sorted(found)
 
@@ -85,6 +86,7 @@ def app_hook_directories(configured_apps: list[dict[str, str]]) -> list[str]:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("profiles_cli")).parse_args()
     failures = []
     configured_apps = get_records("apps", [])
 
@@ -119,10 +121,7 @@ def main() -> int:
         print("\n" + msg("profiles_diverged"))
         for line in sorted(set(failures)):
             print(f"  {line}")
-        print("\n" + msg("profiles_hint"))
         return 1
-
-    print(msg("profiles_clean"))
     return 0
 
 

@@ -4,4 +4,4 @@ scope: text
 level: error
 ignorecase: true
 tokens:
-  - '(?<!\bпо\s+)(?:по-)?умолчан\p{L}*'
+  - '(?<!\bпо\s+)(?:по-?)?умолчан\p{L}*'
