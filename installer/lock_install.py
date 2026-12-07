@@ -216,9 +216,13 @@ def complete(target: Path, items: list) -> bool:
     return (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items)
 
 
-def built(items: list, kit: dict) -> Path:
+def copy_key(root: Path) -> str:
+    return sha256(git(root, "rev-parse", "--absolute-git-dir").encode("utf-8"))[:12]
+
+
+def built(items: list, kit: dict, copy: str) -> Path:
     builds = loader().home_of(kit).parent / "builds"
-    target = builds / build_key(items)
+    target = builds / f"{copy}-{build_key(items)}"
     if complete(target, items):
         return target
     builds.mkdir(parents=True, exist_ok=True)
@@ -266,7 +270,8 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
     record = record_path(root)
     previous = recorded(record)
     installer = Installer(root, False)
-    build = built(items, kit)
+    copy = copy_key(root)
+    build = built(items, kit, copy)
     tracked = {item.path for item in every if item.place != "lock"}
     keep = {link_of(item.path) for item in items} | {item.path for item in items if link_of(item.path)} | tracked
     filed = {item.path for item in items if link_of(item.path) == item.path} | tracked
@@ -301,6 +306,9 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
         fresh = record.with_name(f".{record.name}.{os.getpid()}.harness-new")
         fresh.write_text(text, encoding="utf-8", newline="\n")
         os.replace(fresh, record)
+    for old in build.parent.glob(f"{copy}-*"):
+        if old != build and old.is_dir():
+            shutil.rmtree(old, ignore_errors=True)
     return installer
 
 
