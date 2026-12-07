@@ -1338,10 +1338,11 @@ class Smoke:
         """Проект одного стека: стек из приложения в ответах владельца, адаптер и гейты другого стека не ставятся."""
         self.bootstrap()
         agents = ("cursor",) if stack == "node" else ("claude-code", "codex")
-        own = ".cursor/rules/own.mdc"
+        rule = "---\ndescription: {name}\nglobs: README.md\nalwaysApply: false\n---\n\n# {name}\n\nСм. [{other}]({other}.mdc).\n"
         if "cursor" not in agents:
-            self.write(own, "---\ndescription: smoke\nalwaysApply: false\n---\n\n# Правило Cursor проекта\n")
-            self.commit("docs: правило Cursor проекта")
+            for name, other in (("x", "y"), ("y", "x")):
+                self.write(f".cursor/rules/a/{name}.mdc", rule.format(name=name, other=other))
+            self.commit("docs: правила Cursor проекта")
         answers = ["modules.agents=" + ",".join(agents), *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS]
         design = "docs/platform/design"
         if stack == "node":
@@ -1371,16 +1372,32 @@ class Smoke:
             self.write_json(PROJECT, project)
             self.expect(msg("smoke_docs_paths_seed"), self.apply() + ["--dry-run"], reason="docs/platform/decisions/README.md")
             self.write(PROJECT, saved)
-        self.check(msg("smoke_cursor_unchosen"), "cursor" in agents or (
-            (self.repo / own).is_file() and not (self.repo / ".agents/skills/own").exists()
-            and not (self.repo / ".cursor/rules/harness-text.mdc").exists()))
         if "cursor" not in agents:
-            self.expect(msg("smoke_rule_unchosen"), [sys.executable, ".harness/kit/scripts/check/check-agent-files.py"], -1,
-                        reason=own)
-            run(["git", "rm", "-q", "--", own], self.repo)
+            self.unchosen_rules(rule)
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stack_verify", stack), self.harness("verify"))
         self.settled(stack)
+
+    def unchosen_rules(self, rule: str) -> None:
+        """Правила в каталоге правил невыбранного агента установка переносит в .agents/rules: .mdc - в .md, ссылки
+        между ними - через корень, поэтому они рабочие и из .agents/rules, и по ссылке .claude/rules. Правило,
+        добавленное позже, называет гейт agent-files, а переносит agent-rules.py."""
+        docs = [sys.executable, ".harness/kit/scripts/check/check-agent-files.py"]
+        moved = {name: f".agents/rules/a/{name}.md" for name in ("x", "y")}
+        texts = {name: self.read(path) if (self.repo / path).is_file() else "" for name, path in moved.items()}
+        self.check(msg("smoke_cursor_unchosen"), not (self.repo / ".cursor/rules/a").exists()
+                   and not (self.repo / ".cursor/rules/harness-text.mdc").exists()
+                   and "](../../../.agents/rules/a/y.md)" in texts["x"] and "](../../../.agents/rules/a/x.md)" in texts["y"]
+                   and all((self.repo / f".claude/rules/a/harness-{name}.md").resolve() == (self.repo / path).resolve()
+                           for name, path in moved.items()))
+        self.commit("docs: правила Cursor перенесены")
+        self.expect(msg("smoke_rules_unchosen_gate"), docs)
+        self.write(".cursor/rules/a/z.mdc", rule.format(name="z", other="x"))
+        self.expect(msg("smoke_rule_unchosen"), docs, -1, reason=".cursor/rules/a/z.mdc")
+        self.expect(msg("smoke_rules_unchosen_moved"), [sys.executable, ".harness/kit/scripts/agent/agent-rules.py"],
+                    reason=".agents/rules/a/z.md")
+        run([sys.executable, ".harness/kit/lib/agent_links.py", "."], self.repo)
+        self.expect(msg("smoke_rules_unchosen_gate"), docs)
 
     def node_app(self) -> None:
         """Приложение node в подкаталоге со своим lock-файлом и .node-version, без корневого package.json: npm ci

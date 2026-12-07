@@ -18,9 +18,9 @@ if "--root" in sys.argv[:-1]:
     manifest.set_root(sys.argv[sys.argv.index("--root") + 1])
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg  # noqa: E402
 
-CHOSEN = agent_links.agent_folders(Path(ROOT))
-ADAPTER_RULES = tuple(f"{folder}/rules" for folder, _, _ in agent_links.ADAPTERS if folder in CHOSEN)
-ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(CHOSEN))
+AGENT_FOLDERS = tuple(sorted(agent_links.AGENT_FOLDERS.values()))
+ADAPTER_RULES = tuple(f"{folder}/rules" for folder in AGENT_FOLDERS)
+ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in AGENT_FOLDERS)
 RULE_SUFFIXES = (".md", ".mdc")
 CURSOR_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
 MANIFEST = ".harness/project/manifest.json"
@@ -125,7 +125,7 @@ def requested(path: str) -> bool:
 
 
 def rule_text(keys: dict[str, object], raw: dict[str, list[str]], body: str, fallback: str) -> str:
-    matchers = matchers_of(keys) or ["**/*"]
+    matchers = matchers_of(keys) or (["**/*"] if always(keys) else [])
     described = keys.get("description") or ""
     description = raw.get("description") if "description" in raw and str(described).strip() else \
         [f"description: {scalar(str(described).strip() or fallback)}"]
@@ -162,6 +162,7 @@ class Plan:
         self.folders: dict[str, str] = {}
         self.removed: list[str] = []
         self.requested: set[str] = set()
+        self.unmatched: list[str] = []
         self.problems: list[str] = []
         self.taken = {path for path in own_tree(agent_links.RULES) + sorted(layer)
                       if path.startswith(agent_links.RULES + "/") and path.endswith(".md")}
@@ -243,6 +244,7 @@ def resolve(folder: str, target: str) -> str:
 
 def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
     origin_dir, final_dir = posixpath.dirname(origin), posixpath.dirname(final)
+    rooted = final.startswith(agent_links.RULES + "/") and origin != final
 
     def replace(found: re.Match) -> str:
         opening, target, closing = found.groups()
@@ -252,13 +254,15 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
         if not path:
             return found.group(0)
         resolved = resolve(origin_dir, unquote(path))
-        moved = plan.moved(resolved)
+        moved = plan.moved(resolved) if resolved in plan.moves or os.path.exists(os.path.join(ROOT, resolved)) else settled(resolved)
         if moved == resolved and origin_dir == final_dir:
             return found.group(0)
         if moved == final and anchor:
             return f"{opening}#{anchor}{closing}"
         if path.startswith("/"):
             written = "/" + moved
+        elif rooted:
+            written = "../" * final_dir.count("/") + "../" + moved
         else:
             written = posixpath.relpath(moved, final_dir or ".")
         if path.endswith("/") and not written.endswith("/"):
@@ -273,6 +277,12 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
         return found.group(0) if found.group(0).startswith("`") else replace(LINK.match(found.group(0)))
 
     return outside_code(text, lambda part: re.sub(LINK.pattern + "|" + CODE_SPAN.pattern, outside_spans, part))
+
+
+def settled(path: str) -> str:
+    root = next((root for root in ADAPTER_RULES if path.startswith(root + "/")), "")
+    target = agent_links.RULES + re.sub(r"\.mdc$", ".md", path[len(root):]) if root else path
+    return target if os.path.isfile(os.path.join(ROOT, target)) else path
 
 
 def renamed_text(text: str, old: str, new: str) -> str:
@@ -419,6 +429,8 @@ def compose(plan: Plan) -> dict[str, str]:
                 keys["globs"], keys["paths"] = matchers, matchers
                 keys.setdefault("description", heading(body, fallback))
                 text = rule_text(keys, chunks(text), body, fallback)
+                if not matchers and not always(keys):
+                    plan.unmatched.append(final)
             else:
                 text = text[:len(text) - len(front_matter(text)[2])] + body
             if crlf:
@@ -479,6 +491,8 @@ def main() -> int:
     changed = sorted(path for path in written if path not in plan.moves.values())
     for path in changed:
         print(msg("agent_rules_links", path))
+    for path in plan.unmatched:
+        print(msg("agent_rules_no_matchers", path))
     if args.dry_run:
         print(msg("agent_rules_dry_run"))
         return 0
