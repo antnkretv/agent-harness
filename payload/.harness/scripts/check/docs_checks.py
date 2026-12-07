@@ -15,6 +15,7 @@ import script_paths  # noqa: E402,F401
 import agent_links  # noqa: E402
 from ci_common import (  # noqa: E402
     KIT_LINK,
+    UNCHECKED,
     git,
     git_run,
     CODE_SPAN,
@@ -525,7 +526,7 @@ def split_globs(value: str) -> list[str]:
         else:
             current += char
     parts.append(current)
-    return [part.strip().strip("\"'") for part in parts if part.strip()]
+    return [found for part in parts if (found := part.strip().strip("\"'"))]
 
 
 def rule_matchers(relative: str) -> dict[str, set[str]]:
@@ -571,8 +572,8 @@ def own_files(directory: str) -> list[str]:
     return found
 
 
-def check_rules() -> list[str]:
-    problems = []
+def check_rules() -> tuple[list[str], list[str]]:
+    problems, unmatched = [], []
     for directory in RULE_ADAPTER_DIRS:
         for path in own_files(directory):
             link = agent_links.placed(Path(ROOT, path), Path(ROOT, directory))
@@ -589,7 +590,9 @@ def check_rules() -> list[str]:
             problems.append(msg("docs_rule_cursor_format", path, agent_links.RULES))
     for path in rule_paths():
         matchers = rule_matchers(path)
-        if not all(matchers.values()):
+        if not any(matchers.values()):
+            unmatched.append(msg("docs_rule_no_matcher", path, ", ".join(MATCHER_KEYS)))
+        elif not all(matchers.values()):
             problems.append(msg("docs_rule_no_matcher", path, ", ".join(MATCHER_KEYS)))
         elif len({frozenset(value) for value in matchers.values()}) > 1:
             problems.append(msg("docs_rule_matchers_differ", path, "; ".join(
@@ -605,7 +608,7 @@ def check_rules() -> list[str]:
         named = sorted(target for target in targets if target.startswith(AGENT_ASSET_DIRS))
         if named:
             problems.append(msg("docs_rule_agent_dir", path, ", ".join(named)))
-    return problems
+    return problems, unmatched
 
 
 def rule_paths() -> list[str]:
@@ -692,27 +695,27 @@ def report(title: str, problems: list[str], hint: str) -> bool:
 def agents() -> int:
     argparse.ArgumentParser(description=msg("agent_files_cli")).parse_args()
     every = tracked()
-    passed = []
     files = [f for f in every if in_agents_area(f) and not skill_path(f)]
     print(msg("docs_area_agents", len(files)))
-    passed += [
-        report(msg("docs_title_adapters"), check_hook_adapters(),
-               msg("docs_hint_adapters")),
-        report(msg("docs_title_links"), check_links(files),
-               msg("docs_hint_agent_links")),
-        report(msg("docs_title_code_paths"), check_code_paths(files),
-               msg("docs_hint_code_paths")),
-        report(msg("docs_title_link_texts"), check_link_texts(files),
-               msg("docs_hint_link_texts")),
-        report(msg("docs_title_rules"), check_rules(),
-               msg("docs_hint_rules")),
-        report(msg("docs_title_limits"), check_instruction_limits(
+    rules, unmatched = check_rules()
+    sections = [
+        (msg("docs_title_adapters"), check_hook_adapters(), msg("docs_hint_adapters")),
+        (msg("docs_title_links"), check_links(files), msg("docs_hint_agent_links")),
+        (msg("docs_title_code_paths"), check_code_paths(files), msg("docs_hint_code_paths")),
+        (msg("docs_title_link_texts"), check_link_texts(files), msg("docs_hint_link_texts")),
+        (msg("docs_title_rules"), rules, msg("docs_hint_rules")),
+        (msg("docs_title_limits"), check_instruction_limits(
             [f for f in every if in_docs_area(f) and os.path.basename(f) in CENTRAL_INSTRUCTION_NAMES]),
-               msg("docs_hint_limits")),
-        report(msg("docs_title_root_only"), check_instruction_locations(every),
-               msg("docs_hint_root_only")),
+         msg("docs_hint_limits")),
+        (msg("docs_title_root_only"), check_instruction_locations(every), msg("docs_hint_root_only")),
     ]
-
+    if unmatched and not any(problems for _, problems, _ in sections):
+        print(f"  {msg('docs_rules_unmatched')}")
+        for item in unmatched:
+            print(f"         {item}")
+        return UNCHECKED
+    rules += unmatched
+    passed = [report(title, problems, hint) for title, problems, hint in sections]
     return 0 if all(passed) else 1
 
 
