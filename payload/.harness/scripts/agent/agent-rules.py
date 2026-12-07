@@ -118,11 +118,6 @@ def matchers_of(keys: dict[str, object]) -> list[str]:
     return list(dict.fromkeys(patterns(keys.get("globs")) + patterns(keys.get("paths"))))
 
 
-def requested(path: str) -> bool:
-    keys = front_matter((textual(path) or "").removeprefix("\ufeff").replace("\r\n", "\n"))[0]
-    return (path.endswith(".mdc") or path.startswith(".cursor/")) and not matchers_of(keys) and not always(keys)
-
-
 def rule_text(keys: dict[str, object], raw: dict[str, list[str]], body: str, fallback: str) -> str:
     matchers = matchers_of(keys) or (["**/*"] if always(keys) else [])
     described = keys.get("description") or ""
@@ -134,15 +129,6 @@ def rule_text(keys: dict[str, object], raw: dict[str, list[str]], body: str, fal
     lines += [f"  - \"{pattern}\"" for pattern in matchers]
     for key, kept in raw.items():
         if key not in ("", "description", "globs", "alwaysApply", "paths"):
-            lines += kept
-    return "\n".join(lines) + "\n---\n\n" + body.lstrip("\n")
-
-
-def skill_text(keys: dict[str, object], raw: dict[str, list[str]], body: str, name: str) -> str:
-    description = str(keys.get("description") or "").strip() or heading(body, name)
-    lines = ["---", f"name: {name}", f"description: {scalar(description)}"]
-    for key, kept in raw.items():
-        if key not in ("", "name", "description", "globs", "alwaysApply", "paths"):
             lines += kept
     return "\n".join(lines) + "\n---\n\n" + body.lstrip("\n")
 
@@ -160,7 +146,6 @@ class Plan:
         self.moves: dict[str, str] = {}
         self.folders: dict[str, str] = {}
         self.removed: list[str] = []
-        self.requested: set[str] = set()
         self.unmatched: list[str] = []
         self.problems: list[str] = []
         self.taken = {path for path in own_tree(agent_links.RULES) + sorted(layer)
@@ -183,28 +168,14 @@ class Plan:
         return (os.path.exists(os.path.join(ROOT, folder))
                 or any(f"{target}/".casefold().startswith(named) for target in [*self.folders.values(), *self.moves.values(), *self.layer]))
 
-    def place_skill(self, path: str) -> None:
-        folder = f"{agent_links.SKILLS}/{posixpath.splitext(posixpath.basename(path))[0]}"
-        if self.skill_taken(folder):
-            self.problems.append(msg("agent_rules_skill_taken", path, folder))
-            return
-        self.moves[path] = folder + "/SKILL.md"
-        self.requested.add(path)
-
-    def place(self, path: str, root: str) -> None:
-        if requested(path):
-            self.place_skill(path)
-        else:
-            self.place_rule(path, root)
-
     def rules(self) -> None:
         for directory in ADAPTER_RULES:
             for path in own_tree(directory):
                 if path.endswith(RULE_SUFFIXES) and not agent_links.placed(Path(ROOT, path), Path(ROOT, directory)):
-                    self.place(path, directory)
+                    self.place_rule(path, directory)
         for path in own_tree(agent_links.RULES):
             if path.endswith(".mdc") and path not in self.owned:
-                self.place(path, agent_links.RULES)
+                self.place_rule(path, agent_links.RULES)
 
     def skills(self) -> None:
         for directory in ADAPTER_SKILLS:
@@ -408,12 +379,7 @@ def compose(plan: Plan) -> dict[str, str]:
         text = rewrite_links(original, path, final, plan) if markdown else original
         rule = markdown and final.startswith(agent_links.RULES + "/")
         crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
-        if path in plan.requested:
-            text = text.removeprefix("\ufeff").replace("\r\n", "\n")
-            keys, _, body = front_matter(text)
-            text = skill_text(keys, chunks(text), CURSOR_FORMAT.sub(".md", mentions(body)),
-                              posixpath.basename(posixpath.dirname(final)))
-        elif rule:
+        if rule:
             text = text.removeprefix("\ufeff").replace("\r\n", "\n")
             keys, _, body = front_matter(text)
             fallback = posixpath.splitext(posixpath.basename(final))[0]
