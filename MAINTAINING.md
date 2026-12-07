@@ -245,19 +245,19 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
 
 ## Выпуск
 
-Работа идет от `develop`: ветка задачи, PR в `develop`, ревью и squash merge.
+Работа идет от `develop`: ветка задачи, PR в `develop`, ревью и squash merge. История линейная: merge-коммитов
+нет ни в `develop`, ни в `master`.
 
 1. **Версия:** в `develop` подними `version` в `kit.json` по [правилу версии](#сопровождение). Версию в
    `installer/install.sh` и `installer/install.ps1` руками не меняй: `kit.py build` подставляет ее вместо `__VERSION__`.
-2. **Проверка предвыпуска:** PR `develop` -> `master` вливается только после проверки `v<версия>-rc.<N>`
-   (пункт 5) на эталонных проектах и зеленого ночного `check --matrix`. Тело PR выпуска
-   несет чек-лист по каждому проекту:
+2. **Проверка предвыпуска:** `master` перематывается на `develop` только после проверки `v<версия>-rc.<N>`
+   (пункт 5) на эталонных проектах и зеленого ночного `check --matrix`. Чек-лист по каждому проекту:
    - [ ] установка с нуля;
    - [ ] обновление скиллом harness-sync;
    - [ ] прогон `/ah-issue-dev` до Ready.
-3. **Мержи:** PR `develop` -> `master` вливается merge-коммитом, затем обратный мерж `master` -> `develop`
-   тоже merge-коммитом. Обратный мерж идет PR из ветки `chore/back-merge-<версия>` от `master`, никогда с
-   head `master`: в репозитории включено автоудаление веток после мержа, и PR с head `master` удалил бы `master`.
+3. **Перемотка:** `master` догоняет `develop` только fast-forward: `git push origin develop:master`. PR
+   `develop` -> `master` и обратного мержа нет: `master` всегда предок `develop`, и пуш без перемотки площадка
+   отклоняет как non-fast-forward. Защита `master` пускает пуш сопровождающего, но не force-push.
 4. **Выпуск:** пуш в `master` запускает `.github/workflows/release.yml`: `kit.py check --adapters`,
    `kit.py build` и выпуск `v<версия>` с архивом и `<архив>.sha256`. Тег руками не ставится: его ставит
    выпуск на коммите пуша, чтобы версия и коммит сходились, а пуш тега из сессии агента прокси может не пропустить.
