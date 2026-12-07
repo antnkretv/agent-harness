@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Диспетчер чтения стенда: запрос JSON на stdin, ответ JSON на stdout.
 from __future__ import annotations
 
 import json
@@ -20,6 +21,7 @@ from policy import DOCKER_URL, NoRedirect, environment, load, name, validate_rea
 MAX_RESPONSE = 32 * 1024 * 1024
 MAX_REQUEST = 64 * 1024
 TIMEOUT = 45
+# Короче DISPATCH_TIMEOUT в server.py: диспетчер отвечает отказом раньше, чем сервер снимет процесс.
 DEADLINE = 55
 CONFIG = Path(__file__).resolve().with_name("stand.json")
 SINCE = re.compile(r"[1-9][0-9]{0,5}[smh]")

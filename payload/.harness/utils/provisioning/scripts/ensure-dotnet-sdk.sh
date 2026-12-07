@@ -84,6 +84,7 @@ script="$installer_dir/dotnet-install.sh"
 [ "$WINDOWS" -eq 0 ] || script="$installer_dir/dotnet-install.ps1"
 trap 'rm -rf "$installer_dir"' EXIT
 
+# Ключ приезжает с того же адреса, что и подпись: без закрепленного отпечатка подмену не поймать.
 DOTNET_INSTALL_KEY_FPR="${DOTNET_INSTALL_KEY_FPR:-2B930AB1228D11D5D7F6B6ACB9CF1A51FC7D3ACF}"
 
 verify_installer() {
@@ -97,6 +98,7 @@ verify_installer() {
     [ -n "${DOTNET_INSTALL_SIG_URL:-}${DOTNET_INSTALL_KEY_URL:-}" ] || return 0
     required=1
   fi
+  # Без gpg или подписи только предупреждение: временный сбой раздачи не должен останавливать установку.
   have gpg || {
     [ "$required" -eq 0 ] || die @dotnet_sdk_bad_signature "$INSTALL_URL"
     warn @dotnet_sdk_no_gpg
@@ -194,6 +196,7 @@ runtime_present() {
     | sed -nE "s/^Microsoft\.AspNetCore\.App (${major}\.[^ ]+) .*/\1/p")"
   [ -n "$versions" ] || return 1
   printf '%s\n' "$versions" | grep -qv -- '-' && return 0
+  # Пререлиз годится только мажору самого SDK: rc не подходит приложению под релиз, вниз roll-forward нет.
   [ "$major" = "$(sdk_major)" ]
 }
 
@@ -211,6 +214,7 @@ if [ "$WITH_RUNTIMES" = "1" ]; then
     runtime_present "$channel" && continue
     say @dotnet_runtime_installing "$channel"
     fetch_installer
+    # Сначала released: --quality preview на вышедшем канале отдает rc, младший релиза.
     run_installer --channel "$channel" --runtime aspnetcore \
       --install-dir "$DOTNET_ROOT_RESOLVED" --no-path \
       || run_installer --channel "$channel" --runtime aspnetcore --quality preview \
