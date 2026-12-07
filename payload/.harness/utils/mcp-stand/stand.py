@@ -48,7 +48,7 @@ def password(_: argparse.Namespace) -> int:
 
 
 def git(repository: str, *args: str) -> str:
-    return subprocess.run(["git", "-C", repository, *args], check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", "-C", repository, *args], check=True, capture_output=True, text=True, errors="replace").stdout.strip()
 
 
 def snapshot(args: argparse.Namespace) -> int:
