@@ -117,6 +117,16 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
     return result
 
 
+STAGE_SHOWN = 5
+
+
+def uncommitted(root: Path) -> list[str]:
+    if not git(root, "rev-parse", "--verify", "--quiet", "HEAD", check=False):
+        return ["HEAD"]
+    listed = git(root, "status", "--porcelain", "-z", "--untracked-files=all", check=False).split("\0")
+    return sorted(entry[3:] for entry in listed if len(entry) > 3 and not entry[3:].startswith(".harness/"))
+
+
 def stale_blocks(root: Path, kit: dict, planned: list) -> list[tuple[str, str]]:
     names = {os.path.basename(path) for path, meta in kit["files"].items() if meta.get("role") == "block"}
     names |= {item.path.rsplit("/", 1)[-1] for item in planned if item.role == "block"}
@@ -164,6 +174,7 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("packed_beyond", ", ".join(beyond)))
     lock = read_lock(root)
     installed = lock.get("kit", {})
+    pending = uncommitted(root)
     tree = kit_tree()
     if args.archive:
         _, shipped, packed = archive_build(Path(args.archive).resolve())
@@ -212,7 +223,7 @@ def apply(args: argparse.Namespace) -> int:
                 print(loaded.stdout, end="")
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
-        if not installed or args.stage_gates:
+        if (not installed or args.stage_gates) and not pending:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
             if staged["failed"]:
@@ -232,7 +243,9 @@ def apply(args: argparse.Namespace) -> int:
         say("apply_remediation")
         for line in remedies:
             print("  - " + line)
-    if not args.dry_run and (not installed or args.stage_gates):
+    if not args.dry_run and (not installed or args.stage_gates) and pending:
+        say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
+    elif not args.dry_run and (not installed or args.stage_gates):
         if disabled := staged["failed"] + staged["roles"]:
             say("stage_disabled", ", ".join(disabled))
         for kind in ("unchecked", "left"):

@@ -476,6 +476,18 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_bare_verify"), self.harness("verify"))
 
+    def fresh(self) -> None:
+        """Первая установка на репозитории без коммита гейты не запускает и дает одну подсказку вместо ложных отказов."""
+        self.repo.mkdir(parents=True)
+        run(["git", "init", "-q", "-b", "develop"], self.repo)
+        run(["git", "remote", "add", "origin", "https://github.com/example/smoke.git"], self.repo)
+        self.write("README.md", "# smoke\n")
+        done = self.init()
+        passed = done.code == 0 and "apply --stage-gates" in done.output and "check-all.py --stage" not in done.output
+        self.check(msg("smoke_fresh_hint"), passed)
+        if not passed:
+            print(done.output[-4000:], flush=True)
+
     def ruled(self) -> None:
         """Правило - владелец своих файлов: выключенное правило снимает их, ссылки на них и строки блоков, а
         включенное снова ставит."""
@@ -605,6 +617,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         root = Path(folder)
         bare = Smoke(kit_folder, [], root / "bare")
         bare.bare()
+        fresh = Smoke(kit_folder, [], root / "fresh")
+        fresh.fresh()
         ruled = Smoke(kit_folder, [], root / "ruled")
         ruled.ruled()
         script = Smoke(kit_folder, [], root / "script")
@@ -621,6 +635,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, ruled, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, fresh, ruled, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
