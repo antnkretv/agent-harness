@@ -138,11 +138,21 @@ def heading(body: str, fallback: str) -> str:
     return found.group(1).strip() if found else fallback
 
 
+def raw(path: str) -> bytes | None:
+    try:
+        with open(os.path.join(ROOT, path), "rb") as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
 class Plan:
-    def __init__(self, files: list[str], owned: set[str], layer: set[str]) -> None:
+    def __init__(self, files: list[str], owned: set[str], layer: set[str], refused: dict[str, list[str]]) -> None:
         self.files = files
         self.owned = owned
         self.layer = layer
+        self.refused = refused
+        self.twins: dict[str, str] = {}
         self.moves: dict[str, str] = {}
         self.folders: dict[str, str] = {}
         self.removed: list[str] = []
@@ -157,11 +167,41 @@ class Plan:
         place = posixpath.join(agent_links.RULES, posixpath.relpath(folder, root)).removesuffix("/.")
         for candidate in (f"{stem}.md", f"{posixpath.basename(folder)}-{stem}.md"):
             target = f"{place}/{candidate}"
+            if self.twin(path, target, os.path.isfile):
+                self.moves[path] = target
+                return
             if target not in self.taken:
                 self.taken.add(target)
                 self.moves[path] = target
                 return
         self.problems.append(msg("agent_rules_name_taken", path, place, stem))
+
+    def twin(self, source: str, target: str, present) -> bool:
+        if target in self.refused or linked(target) or not present(os.path.join(ROOT, target)) \
+                or any(new == target or new.startswith(target + "/")
+                       for new in [*self.folders.values(), *self.moves.values(), *self.layer, *self.owned]):
+            return False
+        self.twins[source] = target
+        return True
+
+    def twin_files(self) -> set[str]:
+        return {self.moved(path) for source in self.twins for path in [source, *own_tree(source)] if path in self.moves}
+
+    def differences(self, written: dict[str, str]) -> dict[str, list[str]]:
+        found = {}
+        for source, target in self.twins.items():
+            sources = {self.moves[path]: path for path in [source, *own_tree(source)] if path in self.moves}
+            targets = set(own_tree(target)) if os.path.isdir(os.path.join(ROOT, target)) else {target}
+            diverged = sorted(path for path in set(sources) ^ targets)
+            for final in sorted(set(sources) & targets):
+                have, original = raw(final), raw(sources[final])
+                composed = written[final].encode("utf-8") if final in written else original
+                if have not in (original, composed):
+                    diverged.append(final)
+            if diverged:
+                found[target] = sorted(posixpath.relpath(path, target) if path != target else posixpath.basename(path)
+                                       for path in diverged)
+        return found
 
     def skill_taken(self, folder: str) -> bool:
         named = folder.casefold() + "/"
@@ -190,7 +230,10 @@ class Plan:
                     self.removed.append(source)
                     continue
                 target = f"{agent_links.SKILLS}/{name}"
-                if self.skill_taken(target):
+                if target in self.refused:
+                    self.problems.append(msg("agent_rules_skill_differs", source, target, ", ".join(self.refused[target])))
+                    continue
+                if not self.twin(source, target, os.path.isdir) and self.skill_taken(target):
                     self.problems.append(msg("agent_rules_skill_taken", source, target))
                     continue
                 self.folders[source] = target
@@ -367,8 +410,9 @@ def compose(plan: Plan) -> dict[str, str]:
     after = (set(plan.files) - olds) | set(plan.moves.values())
     mentions = Mentions(plan, after)
     written: dict[str, str] = {}
+    twins = plan.twin_files()
     for path in sorted(set(plan.files) | set(plan.moves)):
-        if (path in plan.owned or path == ".harness/project/lock.json"
+        if (path in plan.owned or path in twins or path == ".harness/project/lock.json"
                 or posixpath.basename(path).endswith("ignore")):
             continue
         original = textual(path)
@@ -410,8 +454,10 @@ def compose(plan: Plan) -> dict[str, str]:
 
 
 def apply(plan: Plan, written: dict[str, str]) -> None:
+    twins = plan.twin_files()
+    written = {path: text for path, text in written.items() if path not in twins}
     for old, new in plan.moves.items():
-        if new not in written:
+        if new not in written and new not in twins:
             os.makedirs(os.path.dirname(os.path.join(ROOT, new)), exist_ok=True)
             shutil.copy2(os.path.join(ROOT, old), os.path.join(ROOT, new))
     for path, text in written.items():
@@ -431,16 +477,25 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
             folder = os.path.dirname(folder)
 
 
+def planned(files: list[str], owned: set[str], layer: set[str]) -> Plan:
+    refused: dict[str, list[str]] = {}
+    while True:
+        plan = Plan(files, owned, layer, refused)
+        plan.rules()
+        plan.skills()
+        found = {} if plan.problems else plan.differences(compose(plan))
+        if not found:
+            return plan
+        refused.update(found)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("rules_cli"))
     parser.add_argument("--dry-run", action="store_true", help=msg("rules_cli_dry_run"))
     parser.add_argument("--root", help=msg("rules_cli_root"))
     parser.add_argument("--layer", action="store_true", help=msg("rules_cli_layer"))
     args = parser.parse_args()
-    files = listed()
-    plan = Plan(files, kit_owned(), set(sys.stdin.read().splitlines()) if args.layer else set())
-    plan.rules()
-    plan.skills()
+    plan = planned(listed(), kit_owned(), set(sys.stdin.read().splitlines()) if args.layer else set())
     for problem in plan.problems:
         print(problem, file=sys.stderr)
     if plan.problems:
@@ -449,11 +504,12 @@ def main() -> int:
     if not (plan.moves or plan.removed):
         return 0
     written = compose(plan)
+    twins = plan.twin_files()
     for old, new in sorted(plan.moves.items()):
-        print(msg("agent_rules_moved", old, new))
+        print(msg("agent_rules_twin", old, new) if new in twins else msg("agent_rules_moved", old, new))
     for path in plan.removed:
         print(msg("agent_rules_removed", path))
-    changed = sorted(path for path in written if path not in plan.moves.values())
+    changed = sorted(path for path in written if path not in plan.moves.values() and path not in twins)
     for path in changed:
         print(msg("agent_rules_links", path))
     for path in plan.unmatched:
