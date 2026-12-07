@@ -1810,7 +1810,7 @@ class Smoke:
     def matrix(self, full: bool) -> None:
         """Матрица модулей: ответ, который каталог не допускает, init отклоняет до записи манифеста. Вариант каталога
         ставится с нуля, проходит verify и повторный apply без изменений, а change его выключения и включения дает то
-        же дерево, что установка с нуля. Без full все модули вне базы идут одним вариантом с первым расширением. Свой
+        же дерево, что установка с нуля, и оставляет проекту заготовки. Без full все модули вне базы идут одним вариантом с первым расширением. Свой
         AGENTS.md проекта установка дополняет вводной, и гейт harness-files на нем зеленый: заготовку ведет проект."""
         self.bootstrap()
         self.write("AGENTS.md", "# Правила команды\n\nКод ревьюит второй разработчик.\n")
@@ -1837,15 +1837,17 @@ class Smoke:
             if not installed:
                 continue
             trees["on"] = self.snapshot()
+            seeds = {path: trees["on"][path] for path, entry in self.read_json(INSTALLED_FILES).items()
+                     if entry.get("role") == "seed" and path in trees["on"]}
             self.expect(msg("smoke_matrix_verify", name), self.harness("verify"))
             self.settled(name)
             for state, answers in (("off", off), ("on", on)):
                 self.owner_answers = answers
                 self.answered(msg("smoke_matrix_change", f"{name} {state}"), self.change())
-                tree = self.snapshot()
-                self.check(msg("smoke_matrix_tree", f"{name} {state}"), tree == trees[state])
-                if tree != trees[state]:
-                    print(sorted(set(tree.items()) ^ set(trees[state].items())), flush=True)
+                tree, wanted = self.snapshot(), {**trees[state], **seeds}
+                self.check(msg("smoke_matrix_tree", f"{name} {state}"), tree == wanted)
+                if tree != wanted:
+                    print(sorted(set(tree.items()) ^ set(wanted.items())), flush=True)
 
     def packed(self, full: bool) -> None:
         """Архив под решения: одни решения - один архив байт в байт, файлов стека другой стороны в нем нет,
