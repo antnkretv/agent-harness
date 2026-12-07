@@ -60,7 +60,7 @@ def prose_needed(changed: list[str]) -> bool:
     if "off" in rules_by_id()["prose"]:
         return True
     return bool(subprocess.run([sys.executable, ".harness/kit/scripts/check/vale-lint.py", "--scope"], cwd=ROOT, input="\n".join(changed),
-                          capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip())
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout.strip())
 
 
 def secret_scan(*arguments: str, config: str = ".gitleaks.toml", docs: bool = False) -> Gate:

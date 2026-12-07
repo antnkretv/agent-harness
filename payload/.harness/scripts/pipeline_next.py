@@ -920,7 +920,7 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     if not resume:
         ident = "" if spec.get("learn") else str(uuid.uuid4())
         if spec.get("create"):
-            made = subprocess.run([*binary, *spec["create"]], cwd=root, capture_output=True, text=True, check=False)
+            made = subprocess.run([*binary, *spec["create"]], cwd=root, capture_output=True, text=True, errors="replace", check=False)
             ident = made.stdout.strip().splitlines()[-1] if made.returncode == 0 and made.stdout.strip() else ""
             if not ident:
                 raise RuntimeError(msg("gate_delegate_chat", kind["binary"], (made.stderr or made.stdout).strip()[-300:]))

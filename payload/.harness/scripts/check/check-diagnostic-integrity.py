@@ -190,7 +190,7 @@ def main() -> int:
     unread: list[tuple[str, int, str]] = []
     try:
         parsed = json.loads(subprocess.run(["node", ".harness/kit/scripts/check/diagnostic-comments.mjs"], cwd=ROOT,
-                                           input=json.dumps(groups), text=True, encoding="utf-8", capture_output=True,
+                                           input=json.dumps(groups), text=True, encoding="utf-8", errors="replace", capture_output=True,
                                            check=True).stdout) if groups else {"findings": [], "unresolved": []}
         failures += [(finding["path"], finding["line"], msg("integrity_source_directive")) for finding in parsed["findings"]]
         unread += [(os.path.relpath(app, ROOT), 1, msg("integrity_parser", os.path.relpath(app, ROOT)))

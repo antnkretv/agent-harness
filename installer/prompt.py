@@ -30,7 +30,7 @@ def questionary():
         say("prompt_installing", folder)
         done = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
                                "--no-deps", "--only-binary", ":all:", "--require-hashes", "--target", str(fresh),
-                               "-r", str(REQUIREMENTS)], capture_output=True, text=True, encoding="utf-8")
+                               "-r", str(REQUIREMENTS)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if done.returncode:
             shutil.rmtree(fresh, ignore_errors=True)
             raise Refusal(msg("prompt_pip", REQUIREMENTS, (done.stderr or done.stdout).strip()[-2000:]))

@@ -122,7 +122,7 @@ def emit_pass(base: str, name: str, pr: str, kind: str, data: str) -> dict:
         raise RuntimeError(msg("local_base_gate_missing", name, base, GATE))
     env = dict(os.environ, ReviewInput=data)
     result = subprocess.run([sys.executable, gate, "--emit-pass", name, "--change", pr, "--provider", kind],
-                            capture_output=True, text=True, encoding="utf-8",
+                            capture_output=True, text=True, encoding="utf-8", errors="replace",
                             env=env, check=False)
     if result.returncode != 0:
         raise RuntimeError(msg("local_no_prompt", name, result.stderr.strip()))
@@ -172,7 +172,7 @@ def start(entry: dict, prompt: str, head: str, allowed: str, disallowed: str, wo
     errors = os.path.join(work, f"{name}.err")
     handles = (open(os.path.join(work, f"{name}.out"), "w", encoding="utf-8"), open(errors, "w", encoding="utf-8"))
     process = subprocess.Popen(command, cwd=head, env=env, stdout=handles[0],
-                               stderr=handles[1], text=True)
+                               stderr=handles[1], text=True, errors="replace")
     return {"entry": entry, "process": process, "log": log, "errors": errors, "handles": handles}
 
 
