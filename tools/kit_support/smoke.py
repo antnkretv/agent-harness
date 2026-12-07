@@ -53,7 +53,7 @@ from .source import leak_rules, leaks
 from .terminal import Dialog, dialog
 
 # Выпуски с другой разметкой архива, с которых проект обновляется установщиком нового архива.
-RELEASED = ("v1.1.0", "v1.1.1-rc.3")
+RELEASED = ("v1.0.2",)
 INSTALLER_PATHS = (".harness/kit/installer",
                    *(f"{folder}/skills/{name}" for folder in (".agents", ".claude", ".cursor", ".codex")
                      for name in ("harness-init", "harness-sync")))
