@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import sys
@@ -104,19 +105,22 @@ def problems(path: str) -> list[tuple[int, str]]:
     return found
 
 
-total = 0
-failed = 0
-for path in workflow_files():
-    total += 1
-    name = os.path.relpath(path, ROOT)
-    for line, message in problems(path):
-        failed += 1
-        print(f"{name}:{line}: {message}")
+def main() -> int:
+    argparse.ArgumentParser(description=msg("wfshell_cli")).parse_args()
+    failed = 0
+    for path in workflow_files():
+        name = os.path.relpath(path, ROOT)
+        for line, message in problems(path):
+            failed += 1
+            print(f"{name}:{line}: {message}")
 
-if failed:
-    print()
-    print(msg("wfshell_failed", failed))
-    print(msg("wfshell_hint"))
-    sys.exit(1)
+    if failed:
+        print()
+        print(msg("wfshell_failed", failed))
+        print(msg("wfshell_hint"))
+        return 1
+    return 0
 
-print(msg("wfshell_clean", total))
+
+if __name__ == "__main__":
+    sys.exit(main())

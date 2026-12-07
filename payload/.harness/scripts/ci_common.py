@@ -13,11 +13,13 @@ import os
 import posixpath
 import re
 import shutil
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
 from collections.abc import Iterable, Mapping, Sequence
+from typing import NoReturn
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -31,10 +33,18 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 
 import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
+from platform_messages import say, title, title_key  # noqa: E402,F401
+from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E402
 from executables import bash, executable  # noqa: E402,F401
-from manifest import get, get_list, get_map, get_record, get_records, module_paths, root, rules, secrets, setting  # noqa: E402,F401
+from git_command import GitError, git, git_run  # noqa: E402,F401
+from text_data import file_hash  # noqa: E402,F401
+from agent_links import linked, make as ensure_link  # noqa: E402
+from kit_paths import KIT_LINK  # noqa: E402
+from forge import READY_STATUS  # noqa: E402,F401
+from manifest import doc_path, get, get_list, get_record, get_records, harness_file, methodology, module_paths, policy, project_solutions, required, root, rule_setting, rules, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
 
 ROOT = root()
+UNCHECKED = 3
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
@@ -49,59 +59,44 @@ def moment(value: str) -> float:
         return 0.0
 
 
-def process_definitions(declared: dict) -> dict:
-    resolved = {}
-    visiting = set()
+STEP_PROMPTS = ".harness/kit/prompts/steps"
 
-    def resolve(process: str, identity: str) -> dict:
-        key = (process, identity)
-        if key in visiting:
-            raise ValueError(platform_messages.msg("pipeline_step_reference", "/".join(key)))
-        if key in resolved:
-            return resolved[key]
-        entries = declared.get(process, {}).get("steps", [])
-        matches = [entry for entry in entries if entry.get("id", entry.get("ref", "").rpartition("/")[2]) == identity]
-        if len(matches) != 1:
-            raise ValueError(platform_messages.msg("pipeline_step_reference", "/".join(key)))
-        entry = matches[0]
-        visiting.add(key)
-        if "ref" in entry:
-            target = entry["ref"]
-            if process == "review" or not isinstance(target, str) or target.count("/") != 1 or set(entry) - {"ref", "requires"}:
-                raise ValueError(platform_messages.msg("pipeline_step_reference", str(target)))
-            parent, name = target.split("/")
-            result = {**resolve(parent, name), **entry}
-        else:
-            result = dict(entry)
-        visiting.remove(key)
-        resolved[key] = result
-        return result
 
-    return {name: {**process, "steps": [resolve(name, step.get("id", step.get("ref", "").rpartition("/")[2]))
-                                      for step in process.get("steps", [])]}
+def step_docs(declared: dict) -> dict[str, dict]:
+    return {name: {**process, "steps": [{**step, "doc": f"{STEP_PROMPTS}/{name}/{step['id']}.md"}
+                                        for step in process["steps"]]}
             for name, process in declared.items()}
 
 
 def processes() -> dict[str, dict]:
-    return process_definitions(get_map("processes", {}, file="methodology.json"))
+    return step_docs(methodology("processes"))
 
 
 def __getattr__(name: str):
     if name in ("forge", "tracker"):
         return importlib.import_module(name)
+    if name == "BASE_BRANCH":
+        return "origin/" + required("git.baseBranch")
+    if name == "TASK_BASE":
+        return task_base()
     raise AttributeError(name)
 
 
-BASE_BRANCH = "origin/" + get("git.baseBranch", "develop")
+def task_base() -> str:
+    if os.environ.get("HARNESS_BASE"):
+        return os.environ["HARNESS_BASE"]
+    from task_workspace import Workspace
+
+    branch = git("branch", "--show-current", check=False)
+    record = Workspace(Path(ROOT)).paths(branch)[0] if branch else None
+    base = json.loads(record.read_text(encoding="utf-8")).get("base", "") if record and record.is_file() else ""
+    return f"origin/{base.removeprefix('origin/')}" if base else "origin/" + required("git.baseBranch")
+
+
 CUT_PREFIX, BACK_PREFIX = "release/", "back-merge/"
 
 
 GIT_LOW_SPEED = (("http.lowSpeedLimit", "1024"), ("http.lowSpeedTime", "60"))
-
-
-def git_auth() -> dict | None:
-    forge = importlib.import_module("forge")
-    return forge.git_env() if forge.name and any(os.environ.get(name) for name in forge.token_names) else None
 
 
 def head_checks(head: str) -> dict:
@@ -113,11 +108,8 @@ def head_checks(head: str) -> dict:
     return found
 
 
-READY_STATUS = "pipeline/ready"
-
-
 def protected_status(name: str) -> bool:
-    return name == READY_STATUS or name.startswith(get("processes.review.statusPrefix", "review", file="methodology.json") + "/")
+    return name == READY_STATUS or name.startswith(methodology("tokens.statusPrefix") + "/")
 
 
 def failing(checks: dict, skip) -> list:
@@ -167,30 +159,19 @@ def threads_resolved(number: int) -> bool:
 
 
 def release_branches() -> tuple[str, str]:
-    return get("git.releaseBranch", "master"), BASE_BRANCH.removeprefix("origin/")
+    return required("git.releaseBranch"), required("git.baseBranch")
 
 
 def release_flow(branch: str) -> bool:
     return branch in release_branches() or branch.startswith((CUT_PREFIX, BACK_PREFIX))
 
 
-def modules() -> dict[str, dict]:
-    return {record["id"]: record for record in rules() if record.get("id")}
-
-
-LOCK = ".harness/state/lock.json"
+LOCK = ".harness/project/lock.json"
 INSTALLED = "harness/installed.json"
+FILES_STATE = "state/files.json"
 
 
 KIT_ROLES = ("managed", "json")
-
-
-def lock_entries(text: str) -> dict[str, dict]:
-    try:
-        found = json.loads(text or "{}").get("files", {})
-    except (ValueError, AttributeError):
-        return {}
-    return {path: entry for path, entry in found.items() if isinstance(entry, dict)} if isinstance(found, dict) else {}
 
 
 def kit_of(text: str) -> dict:
@@ -209,60 +190,88 @@ def lock_kit() -> dict:
         return {}
 
 
-def lock_files() -> dict[str, dict]:
+def shell_files() -> dict[str, dict]:
     try:
-        with open(os.path.join(ROOT, LOCK), encoding="utf-8") as handle:
-            entries = lock_entries(handle.read())
-    except OSError:
+        with open(harness_file(FILES_STATE), encoding="utf-8") as handle:
+            found = json.load(handle)
+    except (OSError, ValueError):
         return {}
+    entries = {path: entry for path, entry in found.items() if isinstance(entry, dict)} if isinstance(found, dict) else {}
     for path in installed_files():
         entries.setdefault(path, {"role": "managed", "sha256": installed_record()["files"][path], "installed": True})
     return entries
 
 
 LOADER = ".harness/ah.py"
-METHODOLOGY_PATH = ".harness/methodology.json"
 STALE_BASE_SECONDS = 6 * 3600
+
+
+def pinned_kit(tree: str) -> str:
+    try:
+        with open(os.path.join(tree, LOCK), encoding="utf-8") as handle:
+            return json.load(handle).get("kit", {}).get("tree") or ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def kit_stale(tree: str) -> bool:
+    record = git("rev-parse", "--git-path", INSTALLED, cwd=tree, check=False)
+    try:
+        with open(os.path.join(tree, record), encoding="utf-8") as handle:
+            placed = json.load(handle).get("kit", "")
+    except (OSError, ValueError, AttributeError):
+        placed = ""
+    pinned = pinned_kit(tree)
+    return bool(pinned) and placed != pinned
 
 
 def install_kit(tree: str) -> subprocess.CompletedProcess | None:
     loader = os.path.join(tree, LOADER)
-    try:
-        with open(os.path.join(tree, LOCK), encoding="utf-8") as handle:
-            pinned = json.load(handle).get("kit", {}).get("tree")
-    except (OSError, ValueError, AttributeError):
-        pinned = None
-    if not (os.path.isfile(loader) and pinned) or git("-C", tree, "ls-files", "--", METHODOLOGY_PATH):
+    if not (os.path.isfile(loader) and pinned_kit(tree)):
         return None
     return subprocess.run([sys.executable, loader, "install"], cwd=tree, capture_output=True, text=True,
-                          encoding="utf-8", check=False)
+                          encoding="utf-8", errors="replace", check=False)
 
 
 def place_trusted(tree: str) -> None:
-    paths = installed_files()
-    tracked = set(git("-C", tree, "ls-files", "-z", "--", *paths).split("\0")) if paths else set()
     record = installed_record()
-    placed = {}
-    inside = os.path.realpath(tree) + os.sep
-    for path in paths:
-        source, target = os.path.join(ROOT, path), os.path.join(tree, path)
-        if path in tracked or os.path.islink(source) \
-                or not (os.path.realpath(os.path.dirname(target)) + os.sep).startswith(inside):
+    kit = os.path.join(ROOT, KIT_LINK)
+    if not record or not os.path.isdir(kit):
+        return
+    target = os.path.join(tree, KIT_LINK)
+    if not within(tree, target):
+        raise RuntimeError(msg("trusted_kit_outside", target))
+    cleared(target)
+    shutil.copytree(os.path.realpath(kit), target)
+    links = record.get("links", {}) if isinstance(record.get("links"), dict) else {}
+    tracked = set(git("ls-files", "-z", "--", *links, cwd=tree).split("\0")) if links else set()
+    for link, place in links.items():
+        path = os.path.join(tree, link)
+        if link in tracked or any(name.startswith(link + "/") for name in tracked) or not within(tree, path):
             continue
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        if os.path.lexists(target):
-            os.unlink(target)
-        shutil.copy2(source, target)
-        placed[path] = record["files"][path]
-    kept = git("-C", tree, "rev-parse", "--path-format=absolute", "--git-path", INSTALLED)
+        cleared(path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        ensure_link(Path(path), Path(tree, place))
+    kept = git("rev-parse", "--path-format=absolute", "--git-path", INSTALLED, cwd=tree)
     os.makedirs(os.path.dirname(kept), exist_ok=True)
     with open(kept, "w", encoding="utf-8") as handle:
-        json.dump({"kit": record.get("kit", ""), "files": placed}, handle, ensure_ascii=False, indent=2)
+        json.dump(record, handle, ensure_ascii=False, indent=2)
+
+
+def within(tree: str, path: str) -> bool:
+    return (os.path.realpath(os.path.dirname(path)) + os.sep).startswith(os.path.realpath(tree) + os.sep)
+
+
+def cleared(path: str) -> None:
+    if linked(path) or os.path.isfile(path):
+        os.unlink(path)
+    elif os.path.isdir(path):
+        shutil.rmtree(path)
 
 
 @functools.lru_cache(maxsize=None)
 def base_tree(base: str) -> str | None:
-    if git("cat-file", "-t", f"{base}:{METHODOLOGY_PATH}") or not git("cat-file", "-t", f"{base}:{LOADER}"):
+    if not git("cat-file", "-t", f"{base}:{LOADER}", check=False):
         return None
     prefix = "harness-base-" + hashlib.sha256(ROOT.encode("utf-8")).hexdigest()[:12] + "-"
     for stale in glob.glob(os.path.join(tempfile.gettempdir(), prefix + "*")):
@@ -272,17 +281,17 @@ def base_tree(base: str) -> str | None:
             continue
         if old:
             shutil.rmtree(stale, ignore_errors=True)
-    git("worktree", "prune")
+    git("worktree", "prune", check=False)
     folder = tempfile.mkdtemp(prefix=prefix)
     tree = os.path.join(folder, "base")
-    run_strict("git", "worktree", "add", "--quiet", "--detach", tree, base, unread=msg("gate_tree_unread"))
-    atexit.register(lambda: (git("worktree", "remove", "--force", tree), shutil.rmtree(folder, ignore_errors=True),
-                             git("worktree", "prune")))
+    gate_git("worktree", "add", "--quiet", "--detach", tree, base, unread=msg("gate_tree_unread"))
+    atexit.register(lambda: (git("worktree", "remove", "--force", tree, check=False),
+                             shutil.rmtree(folder, ignore_errors=True), git("worktree", "prune", check=False)))
     done = install_kit(tree)
     if done is not None and done.returncode:
         print((done.stderr or done.stdout).strip(), file=sys.stderr)
-        print(msg("gate_tree_unread"))
-        sys.exit(2)
+        print(msg("gate_tree_unread"), file=sys.stderr)
+        sys.exit(UNCHECKED)
     return tree
 
 
@@ -297,14 +306,14 @@ def base_paths(base: str) -> list[str]:
     tree = live_base_tree(base)
     if tree is None:
         return git("ls-tree", "-r", "--name-only", base).splitlines()
-    listed = (git("-C", tree, "ls-files", "-z") + "\0"
-              + git("-C", tree, "ls-files", "-z", "--others", "--ignored", "--exclude-standard"))
+    listed = (git("ls-files", "-z", cwd=tree) + "\0"
+              + git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", cwd=tree))
     return sorted({path for path in listed.split("\0")
-                   if path and os.path.isfile(os.path.join(tree, path)) and not os.path.islink(os.path.join(tree, path))})
+                   if path and os.path.isfile(os.path.join(tree, path)) and not linked(os.path.join(tree, path))})
 
 
 def base_read(base: str, path: str) -> bytes | None:
-    found = subprocess.run(["git", "-C", ROOT, "show", f"{base}:{path}"], capture_output=True, check=False)
+    found = git_run("show", f"{base}:{path}", check=False, binary=True)
     if found.returncode == 0:
         return found.stdout
     tree = live_base_tree(base)
@@ -333,7 +342,7 @@ def placed_digest(tree: str) -> bytes:
     for path in sorted(record_files(tree)):
         full = os.path.join(tree, path)
         found.update(path.encode("utf-8") + b"\0")
-        if os.path.isfile(full) and not os.path.islink(full):
+        if os.path.isfile(full) and not linked(full):
             with open(full, "rb") as handle:
                 found.update(hashlib.sha256(handle.read()).digest())
     return found.digest()
@@ -345,7 +354,7 @@ def installed_files() -> tuple[str, ...]:
 
 
 def kit_owned(files: Mapping[str, dict] | None = None) -> set[str]:
-    return {path for path, entry in (lock_files() if files is None else files).items() if entry.get("role") in KIT_ROLES}
+    return {path for path, entry in (shell_files() if files is None else files).items() if entry.get("role") in KIT_ROLES}
 
 
 def block_lines(text: str) -> set[int]:
@@ -354,9 +363,9 @@ def block_lines(text: str) -> set[int]:
 
 
 def release_change(branch: str, base: str) -> bool:
-    main = get("git.releaseBranch", "")
+    main = required("git.releaseBranch")
     target = base.removeprefix("origin/")
-    return bool(main and branch and (branch == main or (target == main and branch.startswith(CUT_PREFIX))))
+    return bool(branch and (branch == main or (target == main and branch.startswith(CUT_PREFIX))))
 
 
 def change_body() -> str:
@@ -367,62 +376,82 @@ def change_body() -> str:
     return importlib.import_module("forge").readable(body) if body else body
 
 
-MACHINE_TEXT_PREFIXES = tuple(get_list("docs.machineTextPrefixes", (
-    ".agents/",
-    ".claude/",
-    ".codex/",
-    ".cursor/",
-    ".specify/",
-    "specs/",
-    ".harness/hooks/",
-    ".harness/prompts/",
-    ".harness/review/",
-)))
+MACHINE_TEXT_PREFIXES = tuple(get_list("docs.machineTextPrefixes", []))
 
-LIVE_DOC_PREFIXES = tuple(get_list("docs.liveDocPrefixes", ("docs/features/",)))
-
-ADR_TREE = "docs/platform/adr"
+LIVE_DOC_PREFIXES = (doc_path("features") + "/", *get_list("docs.liveDocPrefixes", []))
+DOCS_DIR = posixpath.join(posixpath.dirname(doc_path("index")), "")
 MACHINE_TEXT_SEGMENTS = ("/.claude/", "/.codex/", "/.cursor/")
 
-GENERATED_SEGMENTS = tuple(get_list("docs.generatedSegments", (
-    "/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/",
-)))
+GENERATED_SEGMENTS = tuple(get_list("docs.generatedSegments", []))
 GENERATED_PREFIXES = tuple(get_list("docs.generatedPrefixes", []))
 GENERATED_SUFFIXES = (".Designer.cs", ".g.cs", ".gen.ts", ".gen.tsx", ".generated.ts")
 GENERATED_MARKERS = ("<auto-generated", "@generated", "auto-generated by", "AUTO-GENERATED", "DO NOT EDIT")
-TEST_PATH = re.compile(
-    r"(^|/)[A-Za-z0-9_.]*Tests/|\.(test|spec)\.[cm]?[jt]sx?$|^e2e/|/prometheus/tests/.*\.ya?ml$"
+TEST_PATH = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
+DOTNET_SCENARIO = re.compile(
+    r"^\s*\[\s*(?:(?:Fact|InlineData|MemberData)\b|"
+    r"(?:(?:global::)?NUnit\.Framework\.)?(?:Test|TestCase|TestCaseSource)"
+    r"(?:Attribute)?(?=\s*(?:\(|\])))", re.M
 )
-
-PAYLOAD_PREFIXES = tuple(get_list("docs.payloadPrefixes", ())) + (".harness/state/",)
-SHELL_EXCLUDED = (".specify/",)
+NODE_SCENARIO = re.compile(r"^\s*(?:it|test)\s*(?:\.\s*each\s*(?:\(|`)|\()", re.M)
 
 
-def git(*args: str) -> str:
-    return subprocess.run(
-        ["git", "-c", "core.quotepath=false", *args],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    ).stdout.strip()
+def scenario_pattern(path: str) -> re.Pattern | None:
+    if path.endswith(".cs"):
+        return DOTNET_SCENARIO
+    return NODE_SCENARIO if TEST_PATH.search(path) else None
+
+
+def test_file(path: str, text: str) -> bool:
+    pattern = scenario_pattern(path)
+    return bool(pattern and (pattern is NODE_SCENARIO or pattern.search(text)))
+
+SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")
+SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
+
+
+def unchecked(reason: object, unread: str) -> NoReturn:
+    print(reason, file=sys.stderr)
+    print(unread, file=sys.stderr)
+    sys.exit(UNCHECKED)
 
 
 def run_strict(*args: str, unread: str) -> str:
-    if args[:1] == ("git",):
-        args = ("git", "-c", "core.quotepath=false", *args[1:])
-    done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode != 0:
-        why = done.stderr.strip().splitlines()
-        print(f"x {' '.join(args)}: {why[0] if why else msg('gate_exit_code', done.returncode)}")
-        print(unread)
-        sys.exit(2)
+        unchecked(f"{' '.join(args)}: {done.stderr.strip() or msg('exit_code', done.returncode)}", unread)
     return done.stdout
 
 
-def payload(path: str) -> bool:
-    return path.startswith(PAYLOAD_PREFIXES)
+def gate_git(*args: str, unread: str, env: Mapping[str, str] | None = None) -> str:
+    try:
+        return git_run(*args, env=env).stdout
+    except GitError as error:
+        unchecked(error, unread)
+
+
+def provisioning(tool: str) -> str:
+    return f".harness/kit/utils/provisioning/scripts/ensure-{tool}.sh"
+
+
+def installed_program(tool: str) -> str | None:
+    return shutil.which(tool) or shutil.which(tool, path=os.path.expanduser("~/.local/bin"))
+
+
+@functools.cache
+def program(tool: str) -> str | None:
+    found = installed_program(tool)
+    if not found:
+        subprocess.run([bash(), provisioning(tool)], cwd=ROOT, stdout=subprocess.DEVNULL, check=False)
+        found = installed_program(tool)
+    return found
+
+
+def kit_record(path: str) -> bool:
+    return path == LOCK
+
+
+def kit_layer(path: str) -> bool:
+    return path.startswith(KIT_LINK + "/")
 
 
 def app_prefix(path: str) -> str:
@@ -431,12 +460,14 @@ def app_prefix(path: str) -> str:
 
 
 def listed() -> list[str]:
-    found = run_strict("git", "ls-files", "-z", unread=msg("gate_tree_unread")).split("\0")
-    return sorted({path for path in (*found, *installed_files()) if path})
+    found = gate_git("ls-files", "-z", "--cached", "--others", "--exclude-standard",
+                     unread=msg("gate_tree_unread")).split("\0")
+    placed = (path for path in shell_files() if os.path.isfile(os.path.join(ROOT, path)))
+    return sorted({path for path in (*found, *installed_files(), *placed) if path})
 
 
 def tracked() -> list[str]:
-    return [path for path in listed() if not payload(path)]
+    return [path for path in listed() if not kit_record(path)]
 
 
 def shell_scripts() -> list[str]:
@@ -444,7 +475,7 @@ def shell_scripts() -> list[str]:
     for path in tracked():
         if path.startswith(SHELL_EXCLUDED):
             continue
-        if path.endswith(".sh") or path.startswith(".githooks/"):
+        if path.endswith(".sh") or path.startswith(".harness/kit/githooks/"):
             found.append(path)
     return found
 
@@ -452,55 +483,53 @@ def shell_scripts() -> list[str]:
 def base_ref(explicit: str | None) -> str | None:
     if explicit:
         return explicit
-    upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}", check=False)
     if upstream:
         return upstream
-    if git("rev-parse", "--verify", "--quiet", BASE_BRANCH):
-        return BASE_BRANCH
-    return None
+    base = task_base()
+    return base if git("rev-parse", "--verify", "--quiet", base, check=False) else None
+
+
+def worktree_diff(base: str, *options: str) -> tuple[str, str]:
+    unread = msg("all_no_diff", base)
+    fork = gate_git("merge-base", base, "HEAD", unread=unread).strip()
+    index = gate_git("rev-parse", "--path-format=absolute", "--git-path", "index", unread=unread).strip()
+    with tempfile.TemporaryDirectory() as folder:
+        staged = os.path.join(folder, "index")
+        if os.path.isfile(index):
+            shutil.copyfile(index, staged)
+        env = {**os.environ, "GIT_INDEX_FILE": staged}
+        gate_git("add", "--intent-to-add", "--", ".", unread=unread, env=env)
+        return fork, gate_git("diff", *options, fork, unread=unread, env=env)
 
 
 def changed_since(base: str) -> list[str]:
-    unread = msg("all_no_diff", base)
-    fork = run_strict("git", "merge-base", base, "HEAD", unread=unread).strip()
-    listed = run_strict("git", "diff", "--name-only", "-z", fork, unread=unread).split("\0")
-    untracked = run_strict("git", "ls-files", "--others", "--exclude-standard", "-z", unread=unread).split("\0")
-    return with_kit(sorted({path for path in listed + untracked if path}), fork)
-
-
-def changed_files(base: str, worktree: bool) -> list[str]:
-    chunks = [git("diff", "--name-only", f"{base}...HEAD")]
-    if worktree:
-        chunks.append(git("diff", "--name-only", "--cached"))
-        chunks.append(git("diff", "--name-only"))
-    seen: list[str] = []
-    for chunk in chunks:
-        for path in chunk.splitlines():
-            if path and path not in seen:
-                seen.append(path)
-    return with_kit(seen, base)
+    fork, listed = worktree_diff(base, "--name-only", "-z")
+    return with_kit(sorted(path for path in listed.split("\0") if path), fork)
 
 
 def with_kit(paths: list[str], base: str) -> list[str]:
     placed = installed_files()
-    moved = {path[len(prefix):] for path in paths for prefix in PAYLOAD_PREFIXES if path.startswith(prefix)}
-    extra = [path for path in placed if path in moved]
+    extra = []
     if LOCK in paths:
         before = record_files(base_tree(base)) if base_tree(base) else {}
         now = installed_record().get("files", {})
-        extra += [path for path in placed if before and now.get(path) != before.get(path)]
+        extra = [path for path in placed if before and now.get(path) != before.get(path)]
     return paths + [path for path in dict.fromkeys(extra) if path not in paths]
 
 
 def record_files(tree: str) -> dict:
-    record = subprocess.run(["git", "-C", tree, "rev-parse", "--path-format=absolute", "--git-path", INSTALLED],
-                            capture_output=True, text=True, check=False).stdout.strip()
+    record = git("rev-parse", "--path-format=absolute", "--git-path", INSTALLED, cwd=tree, check=False)
     try:
         with open(record, encoding="utf-8") as handle:
             found = json.load(handle).get("files", {})
     except (OSError, ValueError, AttributeError):
         return {}
     return found if isinstance(found, dict) else {}
+
+
+def skill_path(path: str) -> bool:
+    return path.startswith(SKILL_DIRS)
 
 
 def machine_text(path: str) -> bool:
@@ -532,8 +561,8 @@ def unemphasized(text: str) -> str:
     return MD_UNDERSCORES.sub(marker, plain)
 
 
-def heading_anchor(title: str) -> str:
-    parts = CODE_SPAN.split(MD_LINK_TEXT.sub(r"\1", title))
+def heading_anchor(heading: str) -> str:
+    parts = CODE_SPAN.split(MD_LINK_TEXT.sub(r"\1", heading))
     text = "".join(part.strip("`") if part.startswith("`") else unemphasized(part) for part in parts)
     slug = re.sub(r"[^\w\- ]", "", text.strip().lower(), flags=re.UNICODE).replace(" ", "-")
     return re.sub("-{2,}", "-", slug) if importlib.import_module("forge").name == "gitlab" else slug
@@ -550,21 +579,18 @@ def workflow_files() -> list[str]:
     return sorted({path for pattern in patterns for path in glob.glob(os.path.join(ROOT, pattern))})
 
 
-MESSAGES = os.path.join(SCRIPTS, "messages.env")
-MESSAGE_LINE = platform_messages.LINE
-TEMPLATES = {**platform_messages.TEMPLATES, **platform_messages.load(MESSAGES), **platform_messages.PROJECT_TEMPLATES}
+REGISTRIES = [os.path.join(SCRIPTS, "messages.env"), *sorted(glob.glob(os.path.join(SCRIPTS, "*", "messages.env")))]
+TEMPLATES = {**platform_messages.TEMPLATES, **{key: value for path in REGISTRIES for key, value in load(path).items()},
+             **platform_messages.PROJECT_TEMPLATES}
+msg = functools.partial(format_message, TEMPLATES)
 
 
-def msg(key: str, *args: object) -> str:
-    return platform_messages.format_message(TEMPLATES, key, *args)
-
-
-GLOSSARY = "docs/platform/standards/product-terms.md"
+GLOSSARY = ".agents/rules/product-terms.md"
 GLOSSARY_CELL = re.compile(r"(?<!\\)\|")
-GLOSSARY_PATTERN = re.compile(r"`([^`]+)`(?:\s+([^\s,`]+))?")
+GLOSSARY_PATTERN = re.compile(r"`([^`]+)`")
 
 
-def glossary_patterns(text: str, *, everywhere: bool = True) -> list[tuple[int, str, str]]:
+def glossary_patterns(text: str) -> list[tuple[int, str, str]]:
     columns = None
     found = []
     for number, line in enumerate(text.splitlines(), 1):
@@ -577,9 +603,7 @@ def glossary_patterns(text: str, *, everywhere: bool = True) -> list[tuple[int, 
             columns = tuple(cells.index(name) for name in names) if all(name in cells for name in names) else ()
         elif columns and max(columns) < len(cells):
             term, check = columns
-            for pattern, scope in GLOSSARY_PATTERN.findall(cells[check]):
-                if not everywhere or scope == msg("glossary_everywhere"):
-                    found.append((number, pattern, cells[term]))
+            found += [(number, pattern, cells[term]) for pattern in GLOSSARY_PATTERN.findall(cells[check])]
     return found
 
 
@@ -598,14 +622,22 @@ def annotation(level: str, key: str, *args: object) -> str:
     return importlib.import_module("forge").annotation(level, msg(key, *args))
 
 
+def warn(key: str, *args: object) -> None:
+    print(annotation("warning", key, *args))
+
+
+def fail(key: str, *args: object) -> NoReturn:
+    print(annotation("error", key, *args))
+    sys.exit(1)
+
+
 AGENT_RUN = os.path.join(SCRIPTS, "agent", "agent-run.py")
-SCRIPT_TREE = ".harness/scripts/"
-SCRIPT_TREES = (SCRIPT_TREE, ".platform/scripts/")
+SCRIPT_TREE = ".harness/kit/scripts/"
 REVIEW_SCHEMA = SCRIPT_TREE + "review/review.schema.json"
 
 
 def named_scripts(paths: Iterable[str], name: str) -> list[str]:
-    return [path for path in paths if path.startswith(SCRIPT_TREES) and posixpath.basename(path) == name]
+    return [path for path in paths if path.startswith(SCRIPT_TREE) and posixpath.basename(path) == name]
 
 
 def agent_run_command(provider: str, mode: str, model: str, effort: str, prompt_file: str, log: str, *,
@@ -628,8 +660,4 @@ def agent_run_command(provider: str, mode: str, model: str, effort: str, prompt_
 
 
 def has_ref(ref: str) -> bool:
-    done = subprocess.run(
-        ("git", "rev-parse", "--verify", "--quiet", ref),
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-    )
-    return done.returncode == 0
+    return git_run("rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0

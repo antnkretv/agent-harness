@@ -1,35 +1,22 @@
 #!/usr/bin/env python3
-"""Каналы уведомлений по манифесту: куда идет вид уведомления и что делать с отказом доставки.
-
-Канал - расширение модуля notifications в .harness/project/manifest.json, его адаптер - channels/<имя>.sh рядом.
-Вид уведомления (release и виды проекта) идет в каналы, которые ему называет настройка модуля events, вид
-без записи - во все включенные каналы. Отказ канала с onFailure=fatal роняет рассылку, с warn - остается
-предупреждением. Рассылает notify.sh.
-
-Контракт адаптера. Уведомление приходит переменными NOTIFY_KIND (вид), NOTIFY_TITLE (заголовок одной
-строкой), NOTIFY_BODY (тело в markdown) и необязательной NOTIFY_STATUS (исход: release, release-failure,
-rollback, rollback-failure - по нему адаптер ставит значок), адресация - переменными канала. Код 0 - доставлено, 3 - канал
-здесь не адресован и пропускается: у выката нет своего запроса на слияние, у канала может не быть токена.
-Иной код - отказ доставки. Свои настройки адаптер читает через manifest.setting: ссылку на секрет
-раскрывает переменная окружения с именем секрета, и значение секрета не печатается.
-
-    ./.harness/hooks/python.cmd .harness/notify/notify.py channels release   # план рассылки: <канал> <политика> на строку
-    ./.harness/hooks/python.cmd .harness/notify/notify.py secrets            # секреты включенных каналов для CI: secret-<n>=<имя>
-"""
-
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 
+import forge  # noqa: E402
 from manifest import extensions, secrets, setting  # noqa: E402
 from platform_messages import msg  # noqa: E402
 
 MODULE = "notifications"
 POLICIES = ("fatal", "warn")
+CHANNELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "channels")
+SKIPPED = 3
+NEEDED = ("NOTIFY_KIND", "NOTIFY_TITLE", "NOTIFY_BODY")
 
 
 class NotifyError(RuntimeError):
@@ -64,25 +51,53 @@ def secret_names() -> list[str]:
     return found
 
 
+def deliver(name: str) -> int:
+    spec = importlib.util.spec_from_file_location(f"notify_channel_{name}", os.path.join(CHANNELS, name + ".py"))
+    channel = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(channel)
+    return channel.deliver()
+
+
+def send() -> int:
+    missing = [name for name in NEEDED if not os.environ.get(name)]
+    if missing:
+        print(msg("notify_need_var", missing[0]), file=sys.stderr)
+        return 1
+    kind = os.environ["NOTIFY_KIND"]
+    plan = channels(kind)
+    if not plan:
+        print(msg("notify_no_channels", kind))
+    failed = 0
+    for name, policy in plan:
+        try:
+            code = deliver(name)
+        except (Exception, SystemExit) as error:
+            print(error, file=sys.stderr)
+            code = 1
+        if code == SKIPPED:
+            print(msg("notify_skipped", kind, name))
+        elif code:
+            print(forge.annotation("error" if policy == "fatal" else "warning", msg("notify_failed", kind, name)),
+                  file=sys.stderr)
+            failed |= policy == "fatal"
+    return int(failed)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser = argparse.ArgumentParser(description=msg("notify_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
-    planned = commands.add_parser("channels", help="каналы вида уведомления и политика отказа")
-    planned.add_argument("kind")
-    commands.add_parser("secrets", help="имена секретов включенных каналов, secret-<n>=<имя>")
+    commands.add_parser("secrets", help=msg("notify_cli_secrets"))
+    commands.add_parser("send", help=msg("notify_cli_send"))
     args = parser.parse_args()
     if args.command == "secrets":
         for number, name in enumerate(secret_names(), 1):
             print(f"secret-{number}={name}")
         return 0
     try:
-        plan = channels(args.kind)
+        return send()
     except NotifyError as error:
         print(error, file=sys.stderr)
         return 1
-    for name, policy in plan:
-        print(name, policy)
-    return 0
 
 
 if __name__ == "__main__":
