@@ -406,6 +406,7 @@ def textual(path: str) -> str | None:
 
 
 def compose(plan: Plan) -> dict[str, str]:
+    plan.unmatched = []
     olds = {old for old in plan.moves}
     after = (set(plan.files) - olds) | set(plan.moves.values())
     mentions = Mentions(plan, after)
