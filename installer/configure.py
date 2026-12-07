@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 import re
 from pathlib import Path
@@ -44,6 +45,7 @@ from .resources import (
     BRANCH,
     BRANCH_CONVENTIONS,
     CONFIG,
+    DOTNET_SDK,
     DOCS,
     DOCS_KEYS,
     GIT_PREFIX,
@@ -64,6 +66,7 @@ from .resources import (
     git,
     load_json,
     msg,
+    payload_module,
     slug,
 )
 
@@ -238,6 +241,20 @@ def folder_of(path: str) -> str:
     return posixpath.dirname(path) or "."
 
 
+def solution_home(root: Path | None, solution: str) -> str:
+    folders = [folder_of(solution)]
+    if root is not None:
+        try:
+            projects = payload_module("dotnet_sdk", DOTNET_SDK).solution_projects(root / solution)
+        except (OSError, ValueError, SyntaxError):
+            projects = []
+        top = root.resolve()
+        folders += [Path(os.path.relpath(project.parent, top)).as_posix() for project in projects
+                    if project.resolve().is_relative_to(top)]
+    common = posixpath.commonpath([posixpath.normpath(folder) for folder in folders])
+    return common if common not in ("", ".") else "."
+
+
 def subset(values: list[str]):
     def parse(raw) -> list[str]:
         picked = listed(raw)
@@ -292,7 +309,7 @@ def apps_of(s: Session, project: str) -> list[dict]:
     for app in known:
         if app["stack"] == "dotnet" and (found := solution_of(s, app, solutions)):
             linked.setdefault(found, []).append(app["path"])
-    selected = [("dotnet", folder, path) for path in chosen_solutions for folder in linked.get(path, [folder_of(path)])] \
+    selected = [("dotnet", folder, path) for path in chosen_solutions for folder in linked.get(path, [solution_home(s.root, path)])] \
         + [("node", path, "") for path in chosen_packages]
     keys = {(stack, path) for stack, path, _ in selected}
     keys |= {("dotnet", app["path"]) for app in known if app["stack"] == "dotnet" and not solution_of(s, app, solutions)}
@@ -307,7 +324,7 @@ def apps_of(s: Session, project: str) -> list[dict]:
         name = app_id(path, project, stack, taken)
         taken.add(name)
         if stack == "dotnet":
-            file = posixpath.basename(solution)
+            file = posixpath.relpath(solution, path)
             check = s.value(f"apps.{name}.check", present,
                             f"dotnet build {file} -c Release && dotnet test {file} -c Release --no-build", decision=False)
             app = {"id": name, "path": path, "stack": "dotnet", "check": check, "solution": solution}
