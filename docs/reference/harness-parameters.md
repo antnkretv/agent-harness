@@ -709,7 +709,7 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 | Гейт | Что ставит | Программа |
 | --- | --- | --- |
-| `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py`; Vale остается, пока включено любое из `prose`, `docs-text` и `log-inventory`: скиллы двух последних зовут `vale-lint.py` | Vale, `ensure-vale.sh` |
+| `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py`. При выключенном `prose` Vale и его файлы не ставятся, а скиллы `ah-docs-text` и `ah-log-inventory` не зовут `vale-lint.py` | Vale, `ensure-vale.sh` |
 | `secret-scan` | `.gitleaks.toml` с блоком комплекта (правила gitleaks по умолчанию, исключение `bin`, `obj`, `node_modules`) и блоком проекта: поиск секретов в дереве и истории ветки | gitleaks, `ensure-gitleaks.sh` |
 | `shell-scripts` | `check-shell.sh`: синтаксис и shellcheck shell-скриптов | shellcheck, `ensure-shellcheck.sh` |
 | `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git, структура `docs/`, имена кода и ADR в документах | - |
@@ -840,7 +840,7 @@ Vale проверяет только реестры текста, который
 | Зависимость | Путь | Источник версии |
 | --- | --- | --- |
 | git, bash, Python | `core` | минимум - `dependencies` в `kit.json` архива комплекта |
-| Vale | `rule/prose`, `rule/docs-text`, `rule/log-inventory` | `VALE_VERSION` в `ensure-vale.sh` |
+| Vale | `rule/prose` | `VALE_VERSION` в `ensure-vale.sh` |
 | shellcheck | `rule/shell-scripts` | `SHELLCHECK_VERSION` в `ensure-shellcheck.sh` |
 | gitleaks | `rule/secret-scan` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
 | Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version` приложения, `devEngines` и `devDependencies` `package.json` каталога установки приложения |

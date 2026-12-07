@@ -128,7 +128,7 @@ def dispatcher():
 
 
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
-RULES_OFF = ("prose", "docs-text", "log-inventory", "secret-scan", "comment-layer", "shell-scripts", "simplify")
+RULES_OFF = ("prose", "secret-scan", "comment-layer", "shell-scripts", "simplify")
 
 
 class Smoke:
@@ -499,6 +499,7 @@ class Smoke:
                    and all(source_of(path) in unplaced for path in owned if not path.startswith(".agents/"))
                    and ".vale-work/" not in self.read(".gitignore") and ".vale/**" not in self.read(".gitattributes")
                    and "ah-code-simplifier" not in prompt
+                   and "vale-lint.py" not in self.read(".agents/skills/ah-docs-text/SKILL.md")
                    and not any("comments-file" in self.read(path) for path in AGENT_HOOKS if (self.repo / path).is_file()))
         self.commit("chore: правила выключены")
         self.expect(msg("smoke_rules_verify"), self.harness("verify"))
