@@ -9,6 +9,7 @@ import sys
 
 
 def bash(*, path: str | None = None) -> str:
+    # На Windows /bin/bash нет, а PATH сперва находит bash из WSL в System32.
     git_exe = shutil.which("git", path=path) if os.name == "nt" else None
     if git_exe:
         directory = os.path.dirname(git_exe)
@@ -24,6 +25,7 @@ def executable(program: str, *, path: str | None = None) -> str:
         return bash(path=path)
     if program == "python3":
         return sys.executable
+    # CreateProcess не подставляет PATHEXT, а npm и npx на Windows - это .cmd.
     return shutil.which(program, path=path) or program
 
 

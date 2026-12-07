@@ -1,3 +1,5 @@
+# Запись файлов слоя по ролям, режимы файлов и снятие того, что сборка больше не ставит.
+
 from __future__ import annotations
 
 import functools
@@ -82,6 +84,7 @@ class Installer:
         return tracks_modes(self.root)
 
     def set_mode(self, path: str, executable: bool) -> None:
+        # Один раз за apply: кеш индекса читается до первой правки режима, и повтор сверял бы бит со старым кешем.
         if self.dry_run or path in self.moded:
             return
         self.moded.add(path)
@@ -96,6 +99,8 @@ class Installer:
         mode = self.index.get(path)
         if (mode == "100755") == executable:
             return
+        # Без core.fileMode бит живет только в индексе: git add записал бы 100644. update-index --add не смотрит
+        # .gitignore, поэтому игнорируемый файл пропускается с предупреждением.
         if mode is None and git_run(self.root, "check-ignore", "-q", "--", path).returncode == 0:
             if executable:
                 self.warnings.append(msg("apply_mode_ignored", path))

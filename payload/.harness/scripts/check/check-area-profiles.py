@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Verify-гейт приложения в CONTRIBUTING без перечня шагов и git-хуки только в корне.
 from __future__ import annotations
 
 import json

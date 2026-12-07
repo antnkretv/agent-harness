@@ -1,3 +1,5 @@
+# Общие пути, сообщения, вызовы git и чтение lock для модулей установщика.
+
 from __future__ import annotations
 
 import functools
@@ -263,6 +265,8 @@ def manifest_rewritten(root: Path, edit) -> None:
 def read_lock(root: Path) -> dict:
     path = root / LOCK
     lock = load_json(path, msg("lock_broken", path)) if path.exists() else {}
+    # Прошлое состояние лежит в сборке по ссылке .harness/kit, поэтому apply читает его до переключения ссылки.
+    # Без прежней сборки в кеше списки JSON не снимаются, а файлы снятого модуля остаются.
     try:
         found = json.loads((root / INSTALLED_FILES).read_text(encoding="utf-8"))
     except (OSError, ValueError):

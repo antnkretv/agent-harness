@@ -24,6 +24,7 @@ def parser() -> argparse.ArgumentParser:
     upgraded = commands.add_parser("upgrade", help=msg("cli_upgrade"))
     chosen = upgraded.add_mutually_exclusive_group()
     chosen.add_argument("--version", help=msg("cli_version"))
+    # Флаг --archive загрузчик проекта забирает себе как архив версии lock.
     chosen.add_argument("--new-archive", help=msg("cli_init_archive"))
     for command in (initialized, changed, upgraded):
         command.add_argument("--answer", action="append", default=[], metavar="KEY=VALUE",

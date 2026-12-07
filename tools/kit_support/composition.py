@@ -417,6 +417,7 @@ SETTING_ROW = re.compile(r"^\| `([A-Z][A-Z0-9_]*)` \| `?([^`|]+?)`? \|", re.M)
 
 
 def settings_problems() -> list[str]:
+    """Описание настройки живет в таблице справочника: без сверки таблица молча разошлась бы с settings.defaults.env."""
     shipped = {name: module or msg("kit_settings_core") for module, name in SETTING_LINE.findall(
         (KIT / "payload" / SETTINGS_DEFAULTS).read_text(encoding="utf-8").replace("{{/if}}", ""))}
     text = (KIT / REFERENCE).read_text(encoding="utf-8")

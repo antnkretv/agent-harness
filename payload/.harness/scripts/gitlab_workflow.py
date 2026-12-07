@@ -96,6 +96,7 @@ def stages(text: str) -> list[str] | None:
             if body.lstrip().startswith("-"):
                 items.append(unquoted(body.lstrip()[1:]))
             elif body[:1] in (" ", "\t"):
+                # Нечитаемую форму пропускаем: ложный отказ остановил бы конвейер проекта.
                 return None
             else:
                 break

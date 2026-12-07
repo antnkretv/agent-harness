@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Сверка имен кода в живых документах с исходниками.
 from __future__ import annotations
 
 import argparse
@@ -16,6 +17,7 @@ SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/docs/" for path in get_list("apps[].p
                                 if (root := posixpath.normpath(path)) != ".")
 SPAN = re.compile(r"`([^`\n]{2,80})`")
 UPPER = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
+# Без требования строчной сразу за заглавной: иначе мимо шли бы IAuditRecorder и APIKey.
 PASCAL = re.compile(r"^(?=(?:[^A-Z]*[A-Z]){2})(?=.*[a-z])[A-Z][A-Za-z0-9]*$")
 
 
@@ -51,6 +53,7 @@ def code_tokens(paths: list[str]) -> tuple[list[str], set[str]]:
     kept: list[str] = []
     for path in paths:
         text = read(path)
+        # Имя сущности живет в теле миграции вечно и прикрыло бы переименование.
         if generated(path, text):
             seen.update(TOKEN.findall(re.sub(r"[^A-Za-z0-9]+", " ", path)))
             continue

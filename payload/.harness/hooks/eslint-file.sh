@@ -28,6 +28,7 @@ walk_up() {
 }
 
 is_app() { [ -f "$1/package.json" ] && ls "$1"/eslint.config.* >/dev/null 2>&1; }
+# Прямой путь к bin: шим .bin ставится не на всех платформах. Workspaces держат eslint в корне репозитория.
 is_eslint_root() { [ -f "$1/node_modules/eslint/bin/eslint.js" ]; }
 
 APP=$(walk_up "$(dirname "$FILE")" is_app) \

@@ -14,12 +14,14 @@ runs:
     - uses: actions/setup-node@v7
       with:
         node-version: ${{ steps.version.outputs.node }}
+        # Встроенный кеш спрашивает вшитый npm, а тот под devEngines отказывает до замены ensure-npm.
         cache: ''
         package-manager-cache: false
 
     - shell: bash
       run: bash "$GITHUB_WORKSPACE/.harness/kit/utils/provisioning/scripts/ensure-npm.sh"
 
+    # Self-hosted раннеры эфемерны, кеш им не нужен.
     - if: runner.environment == 'github-hosted'
       uses: actions/cache@v6
       with:

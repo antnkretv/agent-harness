@@ -10,7 +10,7 @@ from pathlib import Path
 import ci_common
 import dotnet_sdk
 import node_stack
-from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, get_list, project_solutions, get_records, msg, rules_by_id, tracked, workflow_files
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, doc_path, get_list, project_solutions, get_records, msg, rules_by_id, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
@@ -23,6 +23,7 @@ COMMIT_DIGEST = re.compile(r"^[0-9a-f]{40}$")
 ACTION_REF = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
 PLUGIN_REF = re.compile(r"^\s*(plugins|plugin_marketplaces):\s*(\S.*?)\s*$")
 
+# DOTTED требует минор: Redis, Go и Docker стоят в прозе рядом с обычным числом ("Redis 15 минут").
 MAJOR_VERSIONED_TOOLS = r"\.NET(?:\s+SDK)?|C#|Python|Node(?:\.js)?|TypeScript|React|Vite|ESLint|xUnit|PostgreSQL|EF Core|Java"
 DOTTED_VERSIONED_TOOLS = r"SDK|Docker|Compose|Redis|Go|Gradle|Maven|Playwright|shellcheck|Vale|gitleaks"
 DOCUMENTED_TOOL_VERSION = re.compile(
@@ -33,7 +34,7 @@ DOCUMENTED_IMAGE_VERSION = re.compile(
     rf"(?i)(?:(?:postgres|redis|node|python|aspnet|dotnet|golang|eclipse-temurin):{IMAGE_VERSION_TAG}\b|"
     rf"mcr\.microsoft\.com/[^\s`]+:{IMAGE_VERSION_TAG}\b)")
 DOCUMENTED_TFM_VERSION = re.compile(r"(?i)\bnet\d+\.\d+\b")
-HISTORICAL_PREFIXES = tuple(get_list("docs.historicalPrefixes", ()))
+HISTORICAL_PREFIXES = (*get_list("docs.historicalPrefixes", ()), doc_path("adr").rstrip("/") + "/")
 
 
 def read(path: Path) -> str:
@@ -230,6 +231,7 @@ def package_contracts(solutions: list[Path]) -> tuple[list[str], int]:
     findings: list[str] = []
     manifests = {path for path in msbuild_files() if path.suffix in (".props", ".targets")
                  or any(path.is_relative_to(solution.parent) for solution in solutions)}
+    # Тестовый проект вне каталога решения виден только из файла решения.
     manifests |= {project for solution in solutions for project in solution_projects(solution)}
     consumers: dict[Path, set[Path]] = {}
     used: dict[Path, set[str]] = {}
@@ -300,6 +302,7 @@ def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pat
     for path in tracked():
         if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path) or path in owned \
                 or ci_common.skill_path(path):
+            # Вендорный скилл - копия первоисточника: его версии не правятся.
             continue
         if path != "README.md" and not path.startswith(scopes):
             continue
@@ -342,6 +345,7 @@ def main() -> int:
         print(f"  .NET SDK: {relative(dotnet_sdk.pin(solution, ROOT).path)} = {sdk}")
     failures.extend(formatter_pins())
     if present:
+        # Все решения сразу: общий Directory.Packages.props служит каждому решению.
         findings, count = package_contracts(present)
         failures.extend(findings)
         print(msg("pins_summary_nuget", count))

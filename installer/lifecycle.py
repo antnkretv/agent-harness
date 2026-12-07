@@ -1,3 +1,5 @@
+# Команды init, change и upgrade: настройка вопросами и переход на новую версию.
+
 from __future__ import annotations
 
 import argparse
@@ -29,6 +31,7 @@ def change(args: argparse.Namespace) -> int:
 
 def configured(args: argparse.Namespace, change: bool) -> int:
     root = repository(args.target)
+    # Обновление печатает только то, чего не покажет git diff: вопросы новой версии, notes и замечания apply.
     quiet = os.environ.get("AGENT_HARNESS_COMMAND") == "upgrade"
     if not change and not quiet and not origin_url(root):
         raise Refusal(msg("init_no_origin", root))

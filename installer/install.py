@@ -1,3 +1,5 @@
+# Команда apply: ставит слой по манифесту, пишет lock и выключает красные гейты первой установки.
+
 from __future__ import annotations
 
 import argparse
@@ -183,6 +185,7 @@ def apply(args: argparse.Namespace) -> int:
         if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
             shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
+        # Правило из глоссария комплекта гейт prose счел бы отставшим от глоссария проекта.
         built = run_gate(root, [sys.executable, GLOSSARY_RULE, "--glossary"]) if VALE_CONFIG in {item.path for item in planned} else None
         if built and built.returncode:
             installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE, (built.stderr or built.stdout).strip()))

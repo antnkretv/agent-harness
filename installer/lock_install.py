@@ -1,3 +1,5 @@
+# Команда install: ставит файлы места lock из кеша и ведет .git/info/exclude.
+
 from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
@@ -216,6 +218,7 @@ def complete(target: Path, items: list) -> bool:
     return (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items)
 
 
+# Сборка своя у каждой рабочей копии: общая потребовала бы реестра ссылок на нее.
 def copy_key(root: Path) -> str:
     return sha256(git(root, "rev-parse", "--absolute-git-dir").encode("utf-8"))[:12]
 

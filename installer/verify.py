@@ -458,6 +458,7 @@ def verify(args: argparse.Namespace) -> int:
     catalog = load_catalog()
     findings = [Finding("error", line) for line in validate(raw, root, catalog)]
     findings += [Finding("error", msg("verify_manifest_default", PROJECT, key)) for key in defaulted(raw)]
+    # Остальные проверки читают манифест как верный и упали бы раньше отчета.
     if findings:
         return reported(lock, findings)
     if manifest_moved(root, lock):

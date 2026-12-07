@@ -1,3 +1,5 @@
+# Команда pack: архив комплекта под решения манифеста или config.json.
+
 from __future__ import annotations
 
 import argparse

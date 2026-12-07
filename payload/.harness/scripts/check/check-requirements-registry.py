@@ -31,6 +31,7 @@ SYMBOL_EXTS = (".cs", ".ts", ".tsx")
 
 ROWS, PATHS = 20, 4
 
+# Файл-агрегат задевает почти любая правка области и свидетельством не считается.
 AGGREGATE = 4
 
 
@@ -172,6 +173,7 @@ def main() -> int:
         names = ", ".join(sorted(unclear, key=lambda name: (len(name), name)))
         print(textwrap.fill(msg("reqs_shared_names", names), 96, initial_indent="  ", subsequent_indent="    "))
 
+    # Аннотацией, потому что зеленый шаг в конвейере свернут.
     print(annotation("notice", "reqs_touched"))
     names = sorted(hits, key=lambda name: (len(name), name))
     for requirement in names[:ROWS]:

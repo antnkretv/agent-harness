@@ -1,3 +1,4 @@
+// Печатает действующие правила ESLint приложения и его слоев для гейта node-adapter.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

@@ -15,6 +15,7 @@ OK = "approved"
 CHANGES = re.compile(rf"\b{re.escape(methodology('tokens.verdicts.changes'))}\b[.\s]*$")
 APPROVE = re.compile(rf"\b{re.escape(methodology('tokens.verdicts.approve'))}\b[.\s]*$")
 
+# По этой метке внешний опрос телеметрии агентов находит круги у предела бюджета.
 BUDGET_MARK = "review-budget-record"
 RECORD_VERSION = 1
 
@@ -84,6 +85,7 @@ def prose_only(entry: dict, changed: list[str]) -> bool:
         return False
     skipped = tuple((set(entry["prose"].get("except", [])) - absent()) | not_prose())
     named = set(methodology("review.prose").get("also", []))
+    # По расширению, а не по области карты: иначе проход снялся бы на правке своего диспетчера.
     return all(path in named or (path.endswith(prose_suffixes()) and not path.startswith(skipped))
                for path in changed)
 
@@ -97,6 +99,7 @@ def headline(body: str) -> str:
     if not data:
         return ""
     mark = methodology("tokens.localRound")
+    # Ключ local_review_mode ставит метку локального круга первой.
     mode = f"{mark}: " if data.get("ReviewMode", "").startswith(mark) else ""
     return f"{data.get('ReviewType', '')}. {mode}{data.get('ReviewVerdict', '')}."
 

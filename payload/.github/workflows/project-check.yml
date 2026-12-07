@@ -8,6 +8,7 @@ permissions:
 
 jobs:
   check:
+    # Reusable workflow без заданий GitHub отклоняет, а пропущенное задание раннер не занимает.
     if: false
     runs-on: {{harness.runner.check}}
     timeout-minutes: 10

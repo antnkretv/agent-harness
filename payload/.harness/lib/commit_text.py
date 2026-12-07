@@ -1,3 +1,4 @@
+# Правило заголовка и тела коммита для commit-format.sh и forge-text-lint.py.
 from __future__ import annotations
 
 import argparse

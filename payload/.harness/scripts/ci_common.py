@@ -411,6 +411,7 @@ SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
 
 
 def unchecked(reason: object, unread: str) -> NoReturn:
+    # Код 3, а не пустой ответ: непрочитанное и пустое дерево снаружи неразличимы.
     print(reason, file=sys.stderr)
     print(unread, file=sys.stderr)
     sys.exit(UNCHECKED)
@@ -458,6 +459,7 @@ def kit_layer(path: str) -> bool:
 def listed() -> list[str]:
     found = gate_git("ls-files", "-z", "--cached", "--others", "--exclude-standard",
                      unread=msg("gate_tree_unread")).split("\0")
+    # Первая установка гоняет гейты до коммита: поставленные ею файлы тоже часть дерева.
     placed = (path for path in shell_files() if os.path.isfile(os.path.join(ROOT, path)))
     return sorted({path for path in (*found, *installed_files(), *placed) if path})
 
@@ -495,6 +497,7 @@ def worktree_diff(base: str, *options: str) -> tuple[str, str]:
         if os.path.isfile(index):
             shutil.copyfile(index, staged)
         env = {**os.environ, "GIT_INDEX_FILE": staged}
+        # Копия индекса: индекс разработчика не меняется, а дифф видит новые файлы до коммита.
         gate_git("add", "--intent-to-add", "--", ".", unread=unread, env=env)
         return fork, gate_git("diff", *options, fork, unread=unread, env=env)
 
@@ -632,6 +635,7 @@ SCRIPT_TREE = ".harness/kit/scripts/"
 REVIEW_SCHEMA = SCRIPT_TREE + "review/review.schema.json"
 
 
+# По имени, а не пути: ветка PR сверяет файлы базы, а раскладка скриптов по папкам у них может разойтись.
 def named_scripts(paths: Iterable[str], name: str) -> list[str]:
     return [path for path in paths if path.startswith(SCRIPT_TREE) and posixpath.basename(path) == name]
 

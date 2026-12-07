@@ -427,6 +427,7 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
 def linked(text: str, change: bool) -> str:
     import forge
 
+    # PR - на коммит головы: путь жив и в stacked-задаче, и после удаления ветки.
     ref = git("rev-parse", "HEAD") if change else required("git.baseBranch")
     tree = ref if change else f"origin/{ref}"
 

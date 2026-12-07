@@ -1,3 +1,4 @@
+# HTTP-запросы, страницы и время для адаптеров площадок и трекеров.
 from __future__ import annotations
 
 import json
@@ -38,6 +39,7 @@ def utc(text: str) -> str:
 def request(method: str, url: str, headers: Mapping[str, str], error: type[Exception], payload=None,
             ok: Collection[int] = (200,), raw: bool = False,
             private: Mapping[str, str] | None = None):
+    # Адаптеры нужны хуку commit-msg только ради адресов, а импорт urllib стоит дороже ответа.
     import urllib.error
     import urllib.request
 

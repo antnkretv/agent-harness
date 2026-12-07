@@ -1,3 +1,4 @@
+# Общее для локального круга ревью: fetch с таймаутом, сверка пакета и выложенной ветки.
 from __future__ import annotations
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ from review_inputs import snapshot
 
 RUNNER = SCRIPTS + "review/review-local.py"
 
+# Локальный круг поднимают, когда сеть уже подвела.
 FETCH_TIMEOUT = 120
 TOOL = os.path.splitext(os.path.basename(RUNNER))[0]
 
@@ -34,6 +36,7 @@ def pushed() -> str:
     branch = git("rev-parse", "--abbrev-ref", "HEAD", check=False)
     if not branch or branch == "HEAD":
         return msg("local_not_on_branch")
+    # Голову PR мог сдвинуть прогон CI: вердикт на дереве без последнего коммита засчитался бы как удаленный.
     if not fetch(branch):
         return msg("local_origin_silent", branch, FETCH_TIMEOUT)
     if git("rev-parse", "HEAD") != git("rev-parse", "FETCH_HEAD", check=False):

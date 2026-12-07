@@ -36,6 +36,7 @@ class Readiness:
         return bool(self.pipeline.judged_steps())
 
     def base_entry(self, change, fact: str) -> tuple[dict, dict] | None:
+        # Из BASE: иначе запрос сам объявил бы себя релизным и прошел бы в Ready без апрувов.
         try:
             project = base_manifest(change.base_sha, 'project/manifest.json')
             declared = base_manifest(change.base_sha, METHODOLOGY)

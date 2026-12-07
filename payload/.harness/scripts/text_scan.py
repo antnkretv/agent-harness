@@ -1,3 +1,4 @@
+# Гейт text-registry: ключи и литералы сообщений кода против реестров messages.env.
 from __future__ import annotations
 import ast
 import os
@@ -16,6 +17,8 @@ CI_ROOTS = (WORKFLOW_ROOT, ".gitlab-ci.yml", ".gitlab/ci/")
 
 def ci_yaml(path: str) -> bool:
     return path.startswith(CI_ROOTS) and path.endswith((".yml", ".yaml"))
+# Граница тестов - по пути, а не по графу импортов: точки входа фреймворка, алиасы и
+# сгенерированные маршруты граф не видит. Ключи в тестах считаются использованными.
 TESTS = re.compile(r"(^|/)(tests?|Tests|__tests__|e2e)/|\.(test|spec)\.|(^|/)test_[^/]*\.py$|_test\.py$")
 
 SHARED_REGISTRY = ".harness/kit/utils/provisioning/messages.env"
@@ -79,6 +82,7 @@ def uses(path: str, text: str) -> list[tuple[str, int]]:
         patterns = SHELL_USE + PYTHON_USE
     elif ci_yaml(path) or is_shell(path, text) or os.path.basename(path) == "Dockerfile":
         patterns = SHELL_USE
+    # В прочем YAML `@key` бывает захватом tree-sitter, а не сообщением скрипта.
     else:
         return []
     code = "\n".join("" if line.lstrip().startswith("#") else line for line in text.split("\n"))
