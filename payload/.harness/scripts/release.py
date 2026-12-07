@@ -182,14 +182,12 @@ def report_text(args: argparse.Namespace, rollback: bool, failed: str, *, back_m
         values.update(CompareLink=link(f"{args.previous}...{args.tag}", forge.compare_url(args.previous, args.ref)),
                       ChangeCount=len(prs), Issues=issue_links(issues), PendingIssues=issue_links(pending) if pending else "",
                       Areas=", ".join(changed_areas(args.previous, args.ref)) or msg("value_absent"))
-    if not failed and not rollback and back_merge:
-        behind = outside(args.ref)
-        if behind != "0":
-            release, base = release_branches()
-            opened = back_merge_change(args.tag)
-            values.update(ReleaseBranch=release, BaseBranch=base, CommitCount=behind,
-                          BackMergeChange=link(forge.change_ref(opened.number), opened.url) if opened
-                          else msg("release_notify_back_merge_missing"))
+    if not failed and not rollback and back_merge and amended(args.ref):
+        release, base = release_branches()
+        opened = back_merge_change(args.tag)
+        values.update(ReleaseBranch=release, BaseBranch=base, CommitCount=outside(args.ref),
+                      BackMergeChange=link(forge.change_ref(opened.number), opened.url) if opened
+                      else msg("release_notify_back_merge_missing"))
     return text_templates.render("notify/release", values)
 
 
@@ -216,6 +214,11 @@ def command_no_deploy(args: argparse.Namespace) -> None:
 
 def outside(ref: str) -> str:
     return git("rev-list", "--count", f"{BASE_BRANCH}..{ref}")
+
+
+def amended(ref: str) -> bool:
+    fork = git("merge-base", BASE_BRANCH, ref, check=False)
+    return not fork or git("rev-parse", f"{ref}^{{tree}}") != git("rev-parse", f"{fork}^{{tree}}")
 
 
 def back_merge_change(tag: str) -> forge.Change | None:
@@ -290,10 +293,10 @@ def command_cut(args: argparse.Namespace) -> None:
 
 def command_back_merge(args: argparse.Namespace) -> None:
     release, base = release_branches()
-    behind = outside(args.ref)
-    if behind == "0":
+    if not amended(args.ref):
         print(annotation("notice", "release_back_merge_none", release, base), file=sys.stderr)
         return
+    behind = outside(args.ref)
     title = msg("release_back_merge_title", args.tag, base)
     body = text_templates.render("change/back-merge", {
         "Tag": args.tag, "SHA": args.ref, "CommitCount": behind, "BaseBranch": base})
