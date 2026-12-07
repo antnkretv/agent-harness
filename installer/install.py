@@ -118,6 +118,16 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
     return result
 
 
+STAGE_SHOWN = 5
+
+
+def uncommitted(root: Path) -> list[str]:
+    if not git(root, "rev-parse", "--verify", "--quiet", "HEAD", check=False):
+        return ["HEAD"]
+    listed = git(root, "status", "--porcelain", "-z", "--untracked-files=all", check=False).split("\0")
+    return sorted(entry[3:] for entry in listed if len(entry) > 3 and not entry[3:].startswith(".harness/"))
+
+
 def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, tree: str, quiet: bool) -> tuple[Installer, Installer]:
     layer_checked(root, planned)
     installer = Installer(root, False, placed)
@@ -147,6 +157,8 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("packed_beyond", ", ".join(beyond)))
     lock = read_lock(root)
     installed = lock.get("kit", {})
+    # До записи слоя: его файлы вне .harness/ выглядели бы правками проекта и на закоммиченном дереве.
+    pending = uncommitted(root)
     tree = kit_tree()
     if args.archive:
         _, shipped, packed = archive_build(Path(args.archive).resolve())
@@ -196,7 +208,8 @@ def apply(args: argparse.Namespace) -> int:
                 print(loaded.stdout, end="")
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
-        if not installed or args.stage_gates:
+        # Без коммита базы дифф гейтов пуст, а гейт по дереву git отвечает кодом 3: красные строки были бы ложными.
+        if (not installed or args.stage_gates) and not pending:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
             if staged["failed"]:
@@ -216,7 +229,9 @@ def apply(args: argparse.Namespace) -> int:
         say("apply_remediation")
         for line in remedies:
             print("  - " + line)
-    if not args.dry_run and (not installed or args.stage_gates):
+    if not args.dry_run and (not installed or args.stage_gates) and pending:
+        say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
+    elif not args.dry_run and (not installed or args.stage_gates):
         if disabled := staged["failed"] + staged["roles"]:
             say("stage_disabled", ", ".join(disabled))
         for kind in ("unchecked", "left"):
