@@ -127,7 +127,7 @@ def execute(session: Session, command: list[str], log: Path) -> int:
         if job:
             command = [sys.executable, "-I", "-S", "-c", WINDOWS_BOOTSTRAP, *command]
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, env=session.env,
-                                   cwd=session.workdir, text=True, encoding="utf-8", start_new_session=True)
+                                   cwd=session.workdir, text=True, encoding="utf-8", errors="replace", start_new_session=True)
         if job:
             job.start(process)
         try:

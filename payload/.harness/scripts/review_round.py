@@ -403,14 +403,14 @@ def converse(name: str, found: dict, tree: str, data: str, work: str, log: str) 
 
 def install_cli(provider: str) -> None:
     done = subprocess.run([bash(), os.path.join(PROVISIONING, "ensure-agent-cli.sh"), provider],
-                          stdout=subprocess.PIPE, text=True, encoding="utf-8", check=False)
+                          stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", check=False)
     print(done.stdout, end="", flush=True)
     lines = done.stdout.strip().splitlines()
     if done.returncode != 0 or not lines:
         raise RoundError(msg("round_cli_failed", provider, done.returncode))
     shell_path = '. "$0" && ' + ('cygpath -wp "$PATH"' if os.name == "nt" else 'printf %s "$PATH"')
     found = subprocess.run([bash(), "-c", shell_path, os.path.join(PROVISIONING, "toolchain-env.sh")],
-                           capture_output=True, text=True, encoding="utf-8", check=False)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     path = found.stdout.rstrip("\r\n") if found.returncode == 0 and found.stdout else os.environ.get("PATH", "")
     os.environ["PATH"] = os.pathsep.join((os.path.dirname(lines[-1]), path))
 

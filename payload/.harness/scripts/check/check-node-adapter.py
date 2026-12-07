@@ -68,7 +68,7 @@ def rule_modules(config: str) -> list[str]:
 def adapter_config(folder: str, config: str, sources: list[str], modules: list[str]) -> tuple[dict | None, str]:
     app = os.path.join(ROOT, folder)
     done = subprocess.run(["node", harness_file("scripts/check/eslint-adapter.mjs"), ROOT, app, config],
-                          input=json.dumps({"sources": sources, "modules": modules}), cwd=app, capture_output=True, text=True, encoding="utf-8")
+                          input=json.dumps({"sources": sources, "modules": modules}), cwd=app, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode != 0:
         return None, (done.stderr or done.stdout).strip()[-400:]
     return json.loads(done.stdout), ""

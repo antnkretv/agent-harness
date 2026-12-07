@@ -216,9 +216,13 @@ def complete(target: Path, items: list) -> bool:
     return (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items)
 
 
-def built(items: list, kit: dict) -> Path:
+def copy_key(root: Path) -> str:
+    return sha256(git(root, "rev-parse", "--absolute-git-dir").encode("utf-8"))[:12]
+
+
+def built(items: list, kit: dict, copy: str) -> Path:
     builds = loader().home_of(kit).parent / "builds"
-    target = builds / build_key(items)
+    target = builds / f"{copy}-{build_key(items)}"
     if complete(target, items):
         return target
     builds.mkdir(parents=True, exist_ok=True)
@@ -266,7 +270,8 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
     record = record_path(root)
     previous = recorded(record)
     installer = Installer(root, False)
-    build = built(items, kit)
+    copy = copy_key(root)
+    build = built(items, kit, copy)
     tracked = {item.path for item in every if item.place != "lock"}
     keep = {link_of(item.path) for item in items} | {item.path for item in items if link_of(item.path)} | tracked
     filed = {item.path for item in items if link_of(item.path) == item.path} | tracked
@@ -301,13 +306,16 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
         fresh = record.with_name(f".{record.name}.{os.getpid()}.harness-new")
         fresh.write_text(text, encoding="utf-8", newline="\n")
         os.replace(fresh, record)
+    for old in build.parent.glob(f"{copy}-*"):
+        if old != build and old.is_dir():
+            shutil.rmtree(old, ignore_errors=True)
     return installer
 
 
 def layer_checked(root: Path, every: list) -> None:
     layer = "\n".join(item.path for item in every if item.place == "lock")
     planned = subprocess.run([sys.executable, "-B", str(kit_root() / "payload" / AGENT_RULES), "--root", str(root), "--dry-run", "--layer"],
-                             cwd=root, input=layer, capture_output=True, text=True, encoding="utf-8")
+                             cwd=root, input=layer, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if planned.returncode:
         raise Refusal(planned.stderr.strip())
 
@@ -315,12 +323,12 @@ def layer_checked(root: Path, every: list) -> None:
 def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False) -> Installer:
     with serialized(root):
         installer = place_files(root, every, kit, tree)
-        moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8")
+        moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if not quiet:
             print(moved.stdout, end="")
         if moved.returncode:
             raise Refusal(moved.stderr.strip())
-        agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8")
+        agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if agents.returncode:
             print(agents.stderr.strip(), file=sys.stderr)
     return installer

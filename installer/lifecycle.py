@@ -97,7 +97,7 @@ def upgraded(root: Path, installed: dict, archive: Path, answers: list[str]) -> 
     if busy:
         raise Refusal(msg("upgrade_dirty", root, ", ".join(busy)))
     ah = loader()
-    home = ah.home_of({**shipped, "tree": tree})
+    home = ah.home_of(shipped)
     if not ah.cached(home, tree):
         ah.unpacked(archive, home, tree)
     run("ah.py init", [sys.executable, "-B", str(home / KIT_ENTRY), "init", "--target", str(root), "--archive", str(archive),
@@ -152,7 +152,7 @@ def released(kit: dict, version: str) -> Path:
 
 
 def run(step: str, command: list[str], cwd: Path, show: bool = False, **env: str) -> subprocess.CompletedProcess:
-    done = subprocess.run(command, cwd=cwd, capture_output=not show, text=True, encoding="utf-8",
+    done = subprocess.run(command, cwd=cwd, capture_output=not show, text=True, encoding="utf-8", errors="replace",
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **env})
     if done.returncode:
         reason = msg("upgrade_step_above") if show else \

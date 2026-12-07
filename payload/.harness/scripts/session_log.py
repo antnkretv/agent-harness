@@ -412,7 +412,7 @@ def powershell_json(script: str, payload: object):
     shell = executable("powershell" if sys.platform == "win32" else "pwsh")
     try:
         done = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", script], input=json.dumps(payload),
-                              text=True, encoding="utf-8", capture_output=True, check=True, timeout=30)
+                              text=True, encoding="utf-8", errors="replace", capture_output=True, check=True, timeout=30)
         return json.loads(done.stdout)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise ValueError(msg("digest_powershell_unread", str(error))) from error
