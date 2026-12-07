@@ -1342,6 +1342,8 @@ class Smoke:
         if "cursor" not in agents:
             for name, other in (("x", "y"), ("y", "x")):
                 self.write(f".cursor/rules/a/{name}.mdc", rule.format(name=name, other=other))
+            self.write(".agents/rules/b/kept.md", "---\ndescription: kept\nglobs: \"README.md\"\nalwaysApply: false\npaths:\n"
+                       "  - \"README.md\"\n---\n\n# kept\n\nСм. [x](../../../.cursor/rules/a/x.mdc).\n")
             self.commit("docs: правила Cursor проекта")
         answers = ["modules.agents=" + ",".join(agents), *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS]
         design = "docs/platform/design"
@@ -1380,14 +1382,15 @@ class Smoke:
 
     def unchosen_rules(self, rule: str) -> None:
         """Правила в каталоге правил невыбранного агента установка переносит в .agents/rules: .mdc - в .md, ссылки
-        между ними - через корень, поэтому они рабочие и из .agents/rules, и по ссылке .claude/rules. Правило,
-        добавленное позже, называет гейт agent-files, а переносит agent-rules.py."""
+        между ними и ссылки на них из правил .agents/rules - через корень, поэтому они рабочие и из .agents/rules,
+        и по ссылке .claude/rules. Правило, добавленное позже, называет гейт agent-files, а переносит agent-rules.py."""
         docs = [sys.executable, ".harness/kit/scripts/check/check-agent-files.py"]
         moved = {name: f".agents/rules/a/{name}.md" for name in ("x", "y")}
         texts = {name: self.read(path) if (self.repo / path).is_file() else "" for name, path in moved.items()}
         self.check(msg("smoke_cursor_unchosen"), not (self.repo / ".cursor/rules/a").exists()
                    and not (self.repo / ".cursor/rules/harness-text.mdc").exists()
                    and "](../../../.agents/rules/a/y.md)" in texts["x"] and "](../../../.agents/rules/a/x.md)" in texts["y"]
+                   and "](../../../.agents/rules/a/x.md)" in self.read(".agents/rules/b/kept.md")
                    and all((self.repo / f".claude/rules/a/harness-{name}.md").resolve() == (self.repo / path).resolve()
                            for name, path in moved.items()))
         self.commit("docs: правила Cursor перенесены")

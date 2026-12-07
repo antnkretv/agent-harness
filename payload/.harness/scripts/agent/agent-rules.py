@@ -18,9 +18,8 @@ if "--root" in sys.argv[:-1]:
     manifest.set_root(sys.argv[sys.argv.index("--root") + 1])
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg  # noqa: E402
 
-AGENT_FOLDERS = tuple(sorted(agent_links.AGENT_FOLDERS.values()))
-ADAPTER_RULES = tuple(f"{folder}/rules" for folder in AGENT_FOLDERS)
-ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in AGENT_FOLDERS)
+ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.AGENT_FOLDERS.values()))
+ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 RULE_SUFFIXES = (".md", ".mdc")
 CURSOR_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
 MANIFEST = ".harness/project/manifest.json"
@@ -244,7 +243,7 @@ def resolve(folder: str, target: str) -> str:
 
 def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
     origin_dir, final_dir = posixpath.dirname(origin), posixpath.dirname(final)
-    rooted = final.startswith(agent_links.RULES + "/") and origin != final
+    rule = final.startswith(agent_links.RULES + "/")
 
     def replace(found: re.Match) -> str:
         opening, target, closing = found.groups()
@@ -261,7 +260,7 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
             return f"{opening}#{anchor}{closing}"
         if path.startswith("/"):
             written = "/" + moved
-        elif rooted:
+        elif rule and (origin != final or moved != resolved and moved.startswith(agent_links.RULES + "/")):
             written = "../" * final_dir.count("/") + "../" + moved
         else:
             written = posixpath.relpath(moved, final_dir or ".")
