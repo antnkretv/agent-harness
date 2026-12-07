@@ -3,14 +3,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 from .catalog import effective, enabled, load_catalog, load_kit, stripped, validate
-from .documents import json_indent, json_text, markers
+from .documents import json_indent, json_text
 from .render import VALE_CONFIG, plan, remediation
 from .resources import (
     LOADER,
@@ -127,27 +126,9 @@ def uncommitted(root: Path) -> list[str]:
     return sorted(entry[3:] for entry in listed if len(entry) > 3 and not entry[3:].startswith(".harness/"))
 
 
-def stale_blocks(root: Path, kit: dict, planned: list) -> list[tuple[str, str]]:
-    names = {os.path.basename(path) for path, meta in kit["files"].items() if meta.get("role") == "block"}
-    names |= {item.path.rsplit("/", 1)[-1] for item in planned if item.role == "block"}
-    owned = {(item.path, item.block) for item in planned if item.role == "block"}
-    listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", check=False).split("\0")
-    found = []
-    for path in sorted(path for path in set(listed) if path and os.path.basename(path) in names):
-        try:
-            text = (root / path).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        begin = re.escape(markers(path, "BLOCKID")[0]).replace("BLOCKID", r"([\w-]+)")
-        found += [(path, block) for block in dict.fromkeys(re.findall(begin, text)) if (path, block) not in owned]
-    return found
-
-
 def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, tree: str, quiet: bool) -> tuple[Installer, Installer]:
     layer_checked(root, planned)
     installer = Installer(root, False, placed)
-    for path, block in stale_blocks(root, kit, planned):
-        installer.retire(path, {"role": "block", "block": block})
     installer.shell(planned, lock)
     outside = {item.path for item in planned if item.place != "shell"}
     untracked = sorted(path for path in index_modes(root) if path in outside)
