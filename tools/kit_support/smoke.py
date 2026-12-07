@@ -732,16 +732,19 @@ class Smoke:
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
 
-    def retired_kept(self) -> None:
-        """Файл комплекта, которого новая версия не ставит, apply снимает, а файл с правкой команды оставляет и
-        называет. Значения списков JSON, которые комплект перестал ставить, apply снимает, а значения проекта
-        оставляет. Умолчания комплекта в манифесте apply снимает."""
+    def dropped_files(self) -> None:
+        """Файл комплекта, которого новая версия не ставит, apply снимает и с правкой команды. Заготовку, которую
+        комплект больше не ставит, apply оставляет и не называет. Значения списков JSON, которые комплект перестал
+        ставить, apply снимает, а значения проекта оставляет. Умолчания комплекта в манифесте apply снимает."""
         head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
         state = self.read_json(INSTALLED_FILES)
-        for name, text in (("same", "# прежний файл\n"), ("edited", "# прежний файл\n")):
-            self.write(f".cursor/RETIRED-{name}.md", text)
-            state[f".cursor/RETIRED-{name}.md"] = {"role": "managed", "module": "core", "sha256": sha256(text.encode("utf-8"))}
-        self.write(".cursor/RETIRED-edited.md", "# прежний файл с правкой команды\n")
+        for name in ("same", "edited"):
+            self.write(f".cursor/DROPPED-{name}.md", "# прежний файл\n")
+            state[f".cursor/DROPPED-{name}.md"] = {"role": "managed", "module": "core", "sha256": sha256("# прежний файл\n".encode("utf-8"))}
+        self.write(".cursor/DROPPED-edited.md", "# прежний файл с правкой команды\n")
+        seed = "notes/dropped-seed.md"
+        self.write(seed, "# заготовка прежней версии\n")
+        state[seed] = {"role": "seed", "module": "core"}
         claude = ".claude/settings.json"
         shipped = {"/permissions/ask": ["Bash(git push --force*)"],
                    "/permissions/deny": ["Read(./" + SETTINGS + ")", "Bash(git add -A*)"]}
@@ -759,9 +762,10 @@ class Smoke:
         self.write_json(PROJECT, project)
         self.commit("chore: файлы прежней версии комплекта")
         done = run(self.apply(), self.repo)
-        self.check(msg("smoke_retired_kept"), done.returncode == 0 and not (self.repo / ".cursor/RETIRED-same.md").exists()
-                   and (self.repo / ".cursor/RETIRED-edited.md").is_file() and ".cursor/RETIRED-edited.md" in done.stdout
-                   and kit_msg("state_retired_kept") in done.stdout)
+        self.check(msg("smoke_dropped_files"), done.returncode == 0 and not (self.repo / ".cursor/DROPPED-same.md").exists()
+                   and not (self.repo / ".cursor/DROPPED-edited.md").exists())
+        self.check(msg("smoke_dropped_seed"), (self.repo / seed).is_file() and seed not in done.stdout
+                   and "kept" not in self.read_json(LOCK))
         permissions = self.read_json(claude)["permissions"]
         self.check(msg("smoke_lists_dropped"), "ask" not in permissions
                    and "Bash(smoke-own-allow)" in permissions.get("allow", [])
@@ -769,30 +773,14 @@ class Smoke:
         self.check(msg("smoke_manifest_trimmed"), "settings" not in self.read_json(PROJECT)["modules"]["agents"])
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
-        self.retired_layer()
+        self.kit_reference()
 
-    def retired_layer(self) -> None:
-        """Заготовку слоя проекта, которую комплект снял, а установка записала без хеша, apply снимает по хешу
-        каталога retired и с переводами строк CRLF. Свой файл проекта по снятому пути без записи установки
-        apply не трогает и не называет. Правленую заготовку verify называет ошибкой с заменой, как и вызов
-        снятого пути комплекта из скрипта проекта."""
+    def kit_reference(self) -> None:
+        """Вызов пути комплекта, которого нет в установленной версии, из скрипта проекта verify называет ошибкой
+        с файлом и строкой."""
         head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
-        retired, script, own = ".harness/project/area-map.json", ".harness/project/ci/check/10-areas.sh", ".agents/skills/README.md"
-        state = self.read_json(INSTALLED_FILES)
-        state[retired] = {"role": "seed", "module": "core"}
-        state.pop(own, None)
-        self.write_json(INSTALLED_FILES, state)
-        shipped = (KIT / "tools" / "fixtures" / "retired" / "area-map.json").read_bytes()
-        (self.repo / retired).write_bytes(shipped.replace(b"\n", b"\r\n"))
-        self.write(own, "# Скиллы проекта\n")
-        self.commit("chore: заготовка прежней версии комплекта")
-        done = run(self.apply(), self.repo)
-        self.check(msg("smoke_retired_seed"), done.returncode == 0 and not (self.repo / retired).exists()
-                   and (self.repo / own).is_file() and own not in done.stdout)
-        self.write(retired, "{}\n")
+        script = ".harness/project/ci/check/10-areas.sh"
         self.write(script, "#!/bin/bash\npython3 \"$(git rev-parse --show-toplevel)/.harness/kit/scripts/check/areas.py\" \"$@\"\n")
-        self.expect(msg("smoke_retired_layer"), self.harness("verify", "--no-gates"), 1,
-                    reason=kit_msg("verify_retired", retired, kit_msg("retired_area_map")))
         self.expect(msg("smoke_kit_reference"), self.harness("verify", "--no-gates"), 1,
                     reason=kit_msg("verify_kit_reference", script, 2, ".harness/kit/scripts/check/areas.py"))
         run(["git", "reset", "-q", "--hard", head], self.repo)
@@ -892,7 +880,7 @@ class Smoke:
         self.trusted_copy()
         self.kit_entry()
         self.hook_modes()
-        self.retired_kept()
+        self.dropped_files()
         hook = ".harness/hooks/python.cmd"
         run(["git", "config", "core.fileMode", "false"], self.repo)
         run(["git", "update-index", "--chmod=-x", "--", hook], self.repo)

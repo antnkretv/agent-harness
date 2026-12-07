@@ -43,11 +43,10 @@ GLOSSARY_RULE = kit_path(".harness/scripts/check/vale-lint.py")
 PROVISIONING = kit_path(".harness/utils/provisioning/scripts/")
 
 
-def write_lock(root: Path, kit: dict, tree: str, kept: list[str]) -> None:
+def write_lock(root: Path, kit: dict, tree: str) -> None:
     lock = {
         "kit": {key: value for key, value in {**kit, "tree": tree}.items() if key in KIT_FIELDS and value},
         "manifest": git(root, "hash-object", "--", PROJECT),
-        **({"kept": kept} if kept else {}),
     }
     (root / LOCK).parent.mkdir(parents=True, exist_ok=True)
     (root / LOCK).write_text(json_text(lock), encoding="utf-8", newline="\n")
@@ -155,7 +154,7 @@ def apply(args: argparse.Namespace) -> int:
             print("  - " + line)
         raise Refusal(msg("apply_case_collision"))
     placed = set(recorded(record_path(root)).get("files", {}))
-    installer = Installer(root, True, placed, kit)
+    installer = Installer(root, True, placed)
     installer.shell(planned, lock)
     written = {path for path, _ in installer.report}
     hidden = ignored_lines(root, [item.path for item in planned if item.place == "shell"
@@ -166,7 +165,7 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
         layer_checked(root, planned)
-        installer = Installer(root, False, placed, kit)
+        installer = Installer(root, False, placed)
         installer.shell(planned, lock)
         outside = {item.path for item in planned if item.place != "shell"}
         untracked = sorted(path for path in index_modes(root) if path in outside)
@@ -176,9 +175,7 @@ def apply(args: argparse.Namespace) -> int:
         installer.report += moved.report + [(path, msg("state_updated")) for path in trimmed]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
-        paths = {item.path for item in planned}
-        kept = sorted(path for path in {*lock.get("kept", []), *installer.kept} if path not in paths and (root / path).is_file())
-        write_lock(root, kit, tree, kept)
+        write_lock(root, kit, tree)
         if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
             shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
@@ -195,7 +192,7 @@ def apply(args: argparse.Namespace) -> int:
         if not installed or args.stage_gates:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
-            write_lock(root, kit, tree, kept)
+            write_lock(root, kit, tree)
     for path, state in ([] if quiet else installer.report) + installer.notes:
         print(f"  {state:<14} {path}")
     if not quiet:

@@ -13,8 +13,6 @@ from .documents import (block_of, compose, converted, entry_markers, json_indent
 from .render import AGENT_SERVERS, server_clashes
 from .resources import (
     Item,
-    document_seed,
-    project_ignored,
     POSIX_MODES,
     Refusal,
     git,
@@ -22,7 +20,6 @@ from .resources import (
     index_modes,
     msg,
     prune,
-    sha256,
     tracks_modes,
 )
 
@@ -33,18 +30,15 @@ def version_tuple(text: str) -> tuple[int, ...]:
 
 
 class Installer:
-    def __init__(self, root: Path, dry_run: bool, placed: set[str] = frozenset(), kit: dict | None = None):
+    def __init__(self, root: Path, dry_run: bool, placed: set[str] = frozenset()):
         self.root = root
         self.dry_run = dry_run
         self.report: list[tuple[str, str]] = []
         self.notes: list[tuple[str, str]] = []
-        self.kept: list[str] = []
         self.warnings: list[str] = []
         self.unchanged = 0
         self.moded: set[str] = set()
         self.placed = placed
-        self.shipped = frozenset((kit or {}).get("files", {}))
-        self.retired = (kit or {}).get("retired", {})
 
     def shell(self, every: list[Item], lock: dict) -> None:
         self.run([item for item in every if item.place == "shell"], lock,
@@ -59,11 +53,8 @@ class Installer:
                 self.set_mode(item.path, item.executable)
         done = {item.path for item in planned}
         for path, entry in prior.items():
-            if path not in done and path not in kept:
+            if path not in done and path not in kept and entry.get("role") != "seed":
                 self.retire(path, entry)
-        for path in self.retired:
-            if path not in done and path not in prior and (self.root / path).is_file() and self.shipped_copy(path, {}):
-                self.drop(path)
 
     def write(self, path: str, data: bytes, executable: bool) -> None:
         if self.dry_run:
@@ -113,7 +104,7 @@ class Installer:
 
     def retire(self, path: str, entry: dict) -> None:
         target = self.root / path
-        if not target.is_file() or document_seed(path, entry) and project_ignored(self.root, [path]):
+        if not target.is_file():
             return
         rest = None
         if entry.get("role") == "block":
@@ -128,28 +119,11 @@ class Installer:
             found = layout(path, rest, entry.get("block", "core"))
             if not found.mine and not found.title and not "".join(found.outside).strip():
                 rest = None
-        elif (entry.get("role") == "seed" or path not in self.shipped and entry.get("sha256")) \
-                and not self.shipped_copy(path, entry):
-            told = self.retired.get(path, {}).get("message")
-            self.notes.append((path, msg(told) if told else msg("state_seed_retired_kept" if entry.get("role") == "seed" else "state_retired_kept")))
-            if entry.get("role") == "seed":
-                self.kept.append(path)
-            return
-        if rest is not None:
-            if not self.dry_run:
-                target.write_bytes(rest.encode("utf-8"))
-            self.report.append((path, msg("state_retired")))
-            return
-        self.drop(path)
-
-    def shipped_copy(self, path: str, entry: dict) -> bool:
-        data = (self.root / path).read_bytes()
-        known = {entry.get("sha256"), *self.retired.get(path, {}).get("sha256", ())}
-        return sha256(data) in known or sha256(data.replace(b"\r\n", b"\n")) in known
-
-    def drop(self, path: str) -> None:
         if not self.dry_run:
-            self.remove(self.root / path)
+            if rest is None:
+                self.remove(target)
+            else:
+                target.write_bytes(rest.encode("utf-8"))
         self.report.append((path, msg("state_retired")))
 
     def remove(self, target: Path) -> None:

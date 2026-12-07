@@ -402,9 +402,9 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
 HARNESS_FILES = ".harness/kit/scripts/check/check-harness-files.py"
 
 
-def edited(root: Path, kit: dict, every: list, lock: dict) -> list[Finding]:
+def edited(root: Path, every: list, lock: dict) -> list[Finding]:
     planned = {item.path: item for item in every if item.place == "shell"}
-    installer = Installer(root, True, kit=kit)
+    installer = Installer(root, True)
     installer.shell(every, lock)
     changed = {path for path, _ in installer.report}
     index = index_modes(root)
@@ -497,15 +497,9 @@ def verify(args: argparse.Namespace) -> int:
     off = disabled_gates(rules)
     every = plan(HERE, kit, catalog, project, root, lock)
     if HARNESS_FILES not in off:
-        findings += edited(root, kit, every, lock)
+        findings += edited(root, every, lock)
     findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
-    planned = {item.path for item in every}
-    retired = {path: spec["message"] for path, spec in kit.get("retired", {}).items() if "message" in spec}
-    findings += [Finding("warning", msg("verify_seed_hanging", path)) for path in lock.get("kept", [])
-                 if path not in planned and path not in retired and (root / path).is_file()]
-    findings += [Finding("error", msg("verify_retired", path, msg(key))) for path, key in sorted(retired.items())
-                 if (root / path).is_file()]
     findings += kit_references(root)
     if not args.no_gates:
         findings += gates(root, off, absent)
@@ -528,7 +522,7 @@ def status(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
-    installer = Installer(root, True, kit=kit)
+    installer = Installer(root, True)
     installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")

@@ -25,7 +25,7 @@ from .catalog import (
     waived,
     wanted,
 )
-from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
+from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json
 from .links import target_of
 from .resources import (
     KIT_LINK,
@@ -339,8 +339,6 @@ def shell_state(items: list[Item]) -> dict:
         entry = {"role": item.role, "module": item.module}
         if item.role == "managed":
             entry["sha256"] = sha256(item.content)
-        elif item.role == "seed":
-            entry["sha256"] = sha256(seed_bytes(item.path, item.content))
         elif item.role == "json":
             entry["lists"] = kit_lists(json.loads(item.content))
         elif item.role == "block":
