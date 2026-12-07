@@ -106,7 +106,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | --- | --- | --- |
 | правила агентов | `AGENTS.md`, `.agents/skills/`, `.agents/rules/`; адаптеры `CLAUDE.md`, `.claude/`, `.codex/`, `.cursor/` | ядро; адаптеры - `agents` |
 | процесс | `.harness/kit/CONTRIBUTING.md`, `.harness/kit/prompts/review/`, `docs.paths.platform` | ядро |
-| SDD | [delivery/sdd](../../payload/.agents/rules/specs.md), правило агентов `.agents/rules/specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
+| SDD | [delivery/sdd](../../payload/.agents/rules/ah-specs.md), правило агентов `.agents/rules/ah-specs.md`, `.specify/`, `specs/README.md`, скиллы `speckit-*` | `sdd` |
 | манифесты | `.harness/project/manifest.json`, `methodology.json` | ядро |
 | гейты дерева | `.harness/kit/scripts/` | ядро; гейт технологии или поставщика - модуль этой технологии |
 | git-хуки | `.harness/kit/githooks/` | ядро |
@@ -206,7 +206,7 @@ Git проекта хранит только то, чем владеет про�
   комплекта `apply` добавляет вводную со ссылкой на `.harness/kit/AGENTS.md`, свой текст файла не трогает.
 
 Код и скрипты слоя приходят без поясняющих комментариев, кроме вендорного кода; что в них остается -
-[комментарии](../../MAINTAINING.md#комментарии). Правило комментариев проекта ([code-comments.md](../../payload/.agents/rules/code-comments.md)) относится к коду
+[комментарии](../../MAINTAINING.md#комментарии). Правило комментариев проекта ([ah-code-comments.md](../../payload/.agents/rules/ah-code-comments.md)) относится к коду
 проекта.
 
 ## Установка по lock

@@ -1,9 +1,9 @@
 {
-  "style": ".agents/rules/text.md#язык-описаний-задач-и-комментариев",
+  "style": ".agents/rules/ah-text.md#язык-описаний-задач-и-комментариев",
   "variables": {
     "AgentReply": {
       "about": "текст комментария агента",
-      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента"
+      "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
     },
     "AuditReport": {
       "about": "итог аудита перед PR",
@@ -17,27 +17,27 @@
     },
     "CloseKept": {
       "about": "что из сделанного сохранено и где, что потеряно",
-      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CloseReason": {
       "about": "почему запрос закрыт без мержа",
-      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CloseRemaining": {
       "about": "что осталось сделать по задаче запроса",
-      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CloseSuccessor": {
       "about": "куда переехала работа или \"работа не продолжается\"",
-      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента",
+      "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
     "CommitBody": {
       "about": "тело коммита; не нужно - пусто",
-      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента"
+      "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
     },
     "CommitSubject": {
       "about": "заголовок коммита",
@@ -68,7 +68,7 @@
     },
     "SessionSummary": {
       "about": "итог сессии агента",
-      "prompt": ".agents/rules/text.md#задачи-изменения-и-ответы-агента"
+      "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
     },
     "SimplifyReport": {
       "about": "итог упрощения",

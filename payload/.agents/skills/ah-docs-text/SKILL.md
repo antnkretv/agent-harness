@@ -5,10 +5,10 @@ description: Вычитка документации, сообщений, issue,
 
 # Вычитка текста
 
-Требования - [стандарт текста](../../rules/text.md), комментарии в коде -
-[code-comments](../../rules/code-comments.md) (XML-doc и JSDoc - скилл
+Требования - [стандарт текста](../../rules/ah-text.md), комментарии в коде -
+[code-comments](../../rules/ah-code-comments.md) (XML-doc и JSDoc - скилл
 [ah-code-docs](../ah-code-docs/SKILL.md)), структура документации -
-[documentation](../../rules/documentation.md). Ошибки во всех стеках
+[documentation](../../rules/ah-documentation.md). Ошибки во всех стеках
 сверяй с разделом "Ошибки" общего стандарта, основанным на Microsoft Error Message Guidelines.
 
 1. Определи адресата и действие, которому помогает текст. Найди места формирования и вывода.

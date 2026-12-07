@@ -60,12 +60,12 @@
     {"glob": "docs/**", "module": "core", "role": "seed"}
   ],
   "files": {
-    ".agents/rules/code-comments.md": {"role": "managed", "place": "shell", "render": true, "extend": ".agents/rules/code-comments-project.md"},
-    ".agents/rules/documentation.md": {"role": "managed", "place": "shell", "render": true, "extend": ".agents/rules/documentation-project.md"},
-    ".agents/rules/scope-findings.md": {"role": "managed", "place": "shell", "render": true},
-    ".agents/rules/specs.md": {"module": "sdd/speckit", "role": "managed", "place": "shell", "render": true},
-    ".agents/rules/test-usefulness.md": {"role": "managed", "place": "shell", "extend": ".agents/rules/test-usefulness-project.md"},
-    ".agents/rules/text.md": {"role": "managed", "place": "shell", "render": true, "extend": ".agents/rules/text-project.md"},
+    ".agents/rules/ah-code-comments.md": {"role": "managed", "place": "shell", "render": true, "extend": ".agents/rules/code-comments.md"},
+    ".agents/rules/ah-documentation.md": {"role": "managed", "place": "shell", "render": true, "extend": ".agents/rules/documentation.md"},
+    ".agents/rules/ah-scope-findings.md": {"role": "managed", "place": "shell", "render": true},
+    ".agents/rules/ah-specs.md": {"module": "sdd/speckit", "role": "managed", "place": "shell", "render": true},
+    ".agents/rules/ah-test-usefulness.md": {"role": "managed", "place": "shell", "extend": ".agents/rules/test-usefulness.md"},
+    ".agents/rules/ah-text.md": {"role": "managed", "place": "shell", "render": true, "extend": ".agents/rules/text.md"},
     ".agents/skills/ah-architecture-review/SKILL.md": {"render": true},
     ".agents/skills/ah-issue-dev/SKILL.md": {"render": true},
     ".agents/skills/ah-release/SKILL.md": {"module": "release/tag-flow"},

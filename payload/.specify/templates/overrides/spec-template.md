@@ -9,7 +9,7 @@
 **Input**: User description: "$ARGUMENTS"
 
 <!--
-  Правила проекта (см. .specify/memory/constitution.md и .agents/rules/specs.md):
+  Правила проекта (см. .specify/memory/constitution.md и .agents/rules/ah-specs.md):
   - Язык спеки — РУССКИЙ.
   - Требования — в нотации EARS, с приоритетом MUST/SHOULD/COULD и статусом as-is (✅ есть / 🟡 частично / 🔴 нет).
     Статус as-is описывает состояние ДО трека и после реализации не пересматривается.
@@ -108,8 +108,8 @@
   - State-driven: «ПОКА <состояние>, система ДОЛЖНА <действие>.»
   - Optional:     «ГДЕ <вариант/фича>, система ДОЛЖНА <действие>.»
   - Unwanted:     «ЕСЛИ <нежелательное условие>, ТО система ДОЛЖНА <реакция>.»
-  Каждое FR независимо проверяемо и трассируется в тест (критерий `.agents/rules/test-usefulness.md`): связь держат
-  `tasks.md` и сообщение коммита/PR, а не комментарий кода (`.agents/rules/code-comments.md` §7).
+  Каждое FR независимо проверяемо и трассируется в тест (критерий `.agents/rules/ah-test-usefulness.md`): связь держат
+  `tasks.md` и сообщение коммита/PR, а не комментарий кода (`.agents/rules/ah-code-comments.md` §7).
   Acceptance-сценарии (Given/When/Then) выразимы как тест.
   Статус as-is: ✅ есть · 🟡 частично · 🔴 нет. Приоритет: MUST/SHOULD/COULD.
   Колонка as-is - снимок состояния ДО реализации трека, а не текущее состояние продукта. После

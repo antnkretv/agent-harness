@@ -156,8 +156,8 @@ C# - .NET SDK проекта.
 | `docs.instructionRoots` | `[""]` | каталоги с собственными `AGENTS.md` и `CLAUDE.md` |
 | `docs.machineTextPrefixes` | агент-активы, `.specify/`, `specs/`, промпты | машинный текст: правила письма к нему не применяются |
 | `docs.liveDocPrefixes` | нет | живые документы сверх документов фич `docs.paths.features` |
-| `docs.typedPrefixes` | `docs/` | технические документы, которые объявляют тип Diataxis строкой под заголовком H1; ADR, `README.md`, имя с датой на конце, `historicalPrefixes` и машинный текст не проверяются ([`documentation.md`](../../payload/.agents/rules/documentation.md#тип-документа)) |
-| `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../../payload/.harness/scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../../payload/.harness/scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../payload/.agents/rules/documentation.md#живой-документ-и-снимок) |
+| `docs.typedPrefixes` | `docs/` | технические документы, которые объявляют тип Diataxis строкой под заголовком H1; ADR, `README.md`, имя с датой на конце, `historicalPrefixes` и машинный текст не проверяются ([`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#тип-документа)) |
+| `docs.historicalPrefixes` | нет | датированные записи: исследования, журналы решений; ссылки в них - состояние на дату записи. [`check-adr-refs.py`](../../payload/.harness/scripts/check/check-adr-refs.py) не сверяет ссылки на ADR, [`check-tool-pins.py`](../../payload/.harness/scripts/check/check-tool-pins.py) - версии в Markdown. Исключение из гейта не снимает [правило снимков](../../payload/.agents/rules/ah-documentation.md#живой-документ-и-снимок) |
 | `docs.generatedSegments`, `docs.generatedPrefixes` | `node_modules`, `bin`, `obj`, `dist`, миграции | сгенерированное: гейты автора его не разбирают |
 
 Ключи `docs.paths` - путь от корня репозитория без `/` на концах, `..` и `.`; индекс - файл `.md` в папке.
@@ -423,7 +423,7 @@ GitHub закрывает сам.
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
 | `agents.cli` | `decision` | `object` | версии `claudeVersion`, `codexVersion`, `cursorVersion` и `nodeVersion`, по которым старт сессии и CI ставят CLI и Node; `nodeVersion` - когда у приложений стека node и в корне нет `.node-version` |
-| `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([находки по пути](../../payload/.agents/rules/scope-findings.md)) |
+| `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([находки по пути](../../payload/.agents/rules/ah-scope-findings.md)) |
 | `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
 | `agents.developer` | `decision` | `choice` | агент разработки из включенных расширений `agents`: исполнитель стадий `pipeline-run.py`, агента задач и разбора алертов в CI; по умолчанию `cursor`, установщик предлагает первое выбранное расширение |
 | `agents.reviewer` | `decision` | `choice` | агент проходов круга ревью из включенных расширений `agents`, локального и в CI, и аудитов стадий и процесса; `review-local.py --provider` его заменяет в локальном круге; по умолчанию `cursor`, установщик предлагает первое выбранное расширение |
@@ -460,10 +460,12 @@ methodology с настройкой `tools` модуля `issue-agent` или `a
 `alwaysApply` для Cursor, `paths` для Claude Code, матчеры на одни пути. Правило не ссылается на правила,
 скиллы и хуки в каталоге агента: их видит один агент.
 
-Нормы комплекта `text.md`, `code-comments.md`, `test-usefulness.md` и `documentation.md` обновляются вместе с
+Правила комплекта называются с префиксом `ah-`, как его скиллы: `ah-text.md`, `ah-code-comments.md`,
+`ah-test-usefulness.md`, `ah-documentation.md`, `ah-scope-findings.md` и `ah-specs.md`. Они обновляются вместе с
 комплектом, и проект их не правит: гейт `harness-files` отклоняет правку. Дополнение проекта к норме - свое
-правило рядом, `<норма>-project.md` (например `text-project.md`) с теми же матчерами: агент читает оба
-правила. Глоссарий `product-terms.md` - заготовка, его ведет проект.
+правило рядом с тем же именем без префикса (`text.md`, `code-comments.md`, `test-usefulness.md`,
+`documentation.md`) и теми же матчерами: агент читает оба правила. Глоссарий `product-terms.md` - заготовка,
+его ведет проект.
 
 В каталогах агентов правила лежат только ссылками `.claude/rules/<подкаталог>/harness-<имя>.md` и
 `.cursor/rules/<подкаталог>/harness-<имя>.mdc` в том же подкаталоге, что и правило; скиллы Claude Code читает
@@ -636,7 +638,7 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 | Расширение | Что ставит |
 | --- | --- |
-| `sdd/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, `specs/README.md`, правило агентов `.agents/rules/specs.md`, гейт реестра требований ([delivery/sdd](../../payload/.agents/rules/specs.md)) |
+| `sdd/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, `specs/README.md`, правило агентов `.agents/rules/ah-specs.md`, гейт реестра требований ([delivery/sdd](../../payload/.agents/rules/ah-specs.md)) |
 
 ### `release`
 
@@ -707,7 +709,7 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 | `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git, структура `docs/`, имена кода и ADR в документах | - |
 | `text-registry` | `check-text-registry.py`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](gates.md#реестры-текста)); язык текста гейт не проверяет | - |
 | `comment-layer` | `check-comments.py` и хук правки `comments-file` у Claude Code и Cursor | - |
-| `test-usefulness` | `check-test-budget.py`: бюджет новых тестов PR по [критерию полезности теста](../../payload/.agents/rules/test-usefulness.md) | - |
+| `test-usefulness` | `check-test-budget.py`: бюджет новых тестов PR по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) | - |
 
 Гейты стеков `build-diagnostics`, `dotnet-format` и `node-adapter` идут с путем стека ([стеки приложений](#стеки-приложений)).
 
@@ -766,7 +768,7 @@ Vale проверяет только реестры текста, который
 
 | Настройка | Форма | Что задает |
 | --- | --- | --- |
-| `plain` | `object` | пределы обычного комментария: `lines`, `words`, `chars`; по умолчанию 3, 40 и 300 ([стандарт комментариев](../../payload/.agents/rules/code-comments.md#8-порог-объема)) |
+| `plain` | `object` | пределы обычного комментария: `lines`, `words`, `chars`; по умолчанию 3, 40 и 300 ([стандарт комментариев](../../payload/.agents/rules/ah-code-comments.md#8-порог-объема)) |
 | `doc` | `object` | пределы doc-комментария: `lines`, `words`, `chars`; по умолчанию 6, 70 и 500 |
 | `density` | `object` | доля строк комментариев в файле `max` и наименьшее число строк `floor`, с которого она считается; по умолчанию 0.25 и 5 |
 | `constantFloor` | `number` | наименьшее целое, которое комментарий не повторяет за константой кода; по умолчанию 10 |
@@ -811,7 +813,7 @@ Vale проверяет только реестры текста, который
 
 Заготовки заполняет проект, установка существующие не перезаписывает, удаленные не возвращает и заготовку
 выключенного модуля не снимает. Поэтому в заготовке нет текста и ссылок, которые зависят от модулей: их держат
-управляемые правила, например таблицы `.agents/rules/documentation.md`.
+управляемые правила, например таблицы `.agents/rules/ah-documentation.md`.
 Ссылки на удаленную заготовку в файлах комплекта установка заменяет текстом. Прочие [формы
 документов](doc-templates/) не ставятся: проект копирует нужную в папку `docs.paths.delivery` или
 `docs.paths.operations`.

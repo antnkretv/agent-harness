@@ -2,7 +2,7 @@
 
 Скилл - инструкция под задачу определенного рода. При релевантной задаче агент **читает и выполняет** указанный `SKILL.md`; явная ссылка пользователя тоже подходит.
 
-Все скиллы проекта лежат в одном экземпляре в `.agents/skills/`, какими бы ни были область и ИИ-агент. Точка входа агента - [AGENTS.md](../../payload/.harness/AGENTS.md); правила письма для документации - [documentation](../../payload/.agents/rules/documentation.md).
+Все скиллы проекта лежат в одном экземпляре в `.agents/skills/`, какими бы ни были область и ИИ-агент. Точка входа агента - [AGENTS.md](../../payload/.harness/AGENTS.md); правила письма для документации - [documentation](../../payload/.agents/rules/ah-documentation.md).
 
 Каталог не привязан к конкретному агенту. Проектные правила перечислены своими записями раздела `rules` манифеста `.harness/project/manifest.json` ([как снять правило](../reference/harness-parameters.md#как-снять-правило)). Скилл проекта агент находит по `name` и `description` своего `SKILL.md`: отдельного индекса скиллов нет.
 
@@ -14,7 +14,7 @@
 
 ### Spec Kit
 
-Поставка - `specify init --here --integration claude --script sh` на закрепленном коммите первоисточника из `tools/vendor.json` репозитория комплекта ([вендорные скиллы](../../MAINTAINING.md#вендорные-скиллы)). Тела скиллов и скрипты остаются как в рендере. Конвейер и два трека - [`.agents/rules/specs.md`](../../payload/.agents/rules/specs.md).
+Поставка - `specify init --here --integration claude --script sh` на закрепленном коммите первоисточника из `tools/vendor.json` репозитория комплекта ([вендорные скиллы](../../MAINTAINING.md#вендорные-скиллы)). Тела скиллов и скрипты остаются как в рендере. Конвейер и два трека - [`.agents/rules/ah-specs.md`](../../payload/.agents/rules/ah-specs.md).
 
 Надстройка `speckit-market` (рыночная сверка перед `clarify`) не вендорная: она перечислена ниже среди скиллов методологии.
 

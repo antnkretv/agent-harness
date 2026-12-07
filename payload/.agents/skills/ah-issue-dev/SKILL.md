@@ -7,7 +7,7 @@ description: Разработка задачи до чернового PR, ре�
 # Конвейер разработки через issue
 
 Issue skill заводит только по просьбе человека. С попутной находкой поступай по политике
-`agents.findings` ([`.agents/rules/scope-findings.md`](../../rules/scope-findings.md)).
+`agents.findings` ([`.agents/rules/ah-scope-findings.md`](../../rules/ah-scope-findings.md)).
 Git-стандарт и имена веток: [`.harness/kit/CONTRIBUTING.md`](../../../.harness/CONTRIBUTING.md).
 Композиции, определения процессов и параметры review:
 [`.harness/kit/methodology.json`](../../../.harness/methodology.json).
@@ -47,7 +47,7 @@ Git-стандарт и имена веток: [`.harness/kit/CONTRIBUTING.md`](
 ## Среда
 
 Issue, PR, коммит, комментарий и ответ пиши по разделу "Задачи, изменения и ответы агента"
-[стандарта текста](../../rules/text.md#задачи-изменения-и-ответы-агента) и подразделу о
+[стандарта текста](../../rules/ah-text.md#задачи-изменения-и-ответы-агента) и подразделу о
 языке сразу за ним. Требование к тексту шаблона печатает
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py show <шаблон>`.{{#if module:rule/docs-text}} Вычитывай текст по
 [ah-docs-text](../ah-docs-text/SKILL.md).{{/if}} Служебный отчет аудита в публикацию не копируй:

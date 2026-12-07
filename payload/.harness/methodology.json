@@ -9,11 +9,11 @@
     },
     {"id": "commit-format", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
     {"id": "findings-in-pr", "module": "forge", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
-    {"id": "agent-signature", "module": "forge", "doc": ".agents/rules/text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
+    {"id": "agent-signature", "module": "forge", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {
       "id": "prose",
       "module": "core",
-      "doc": ".agents/rules/text.md",
+      "doc": ".agents/rules/ah-text.md",
       "gate": ".harness/kit/scripts/check/vale-lint.py",
       "settings": {
         "glossaryLevel": {"shape": "choice", "values": ["suggestion", "warning"], "default": "suggestion", "title": "Уровень правила Glossary"},
@@ -33,7 +33,7 @@
     {
       "id": "comment-layer",
       "module": "core",
-      "doc": ".agents/rules/code-comments.md",
+      "doc": ".agents/rules/ah-code-comments.md",
       "gate": ".harness/kit/scripts/check/check-comments.py",
       "settings": {
         "plain": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 3, "words": 40, "chars": 300}, "title": "Предел обычного комментария"},
@@ -62,7 +62,7 @@
     {
       "id": "adr-reference",
       "module": "core",
-      "doc": ".agents/rules/documentation.md",
+      "doc": ".agents/rules/ah-documentation.md",
       "gate": ".harness/kit/scripts/check/check-adr-refs.py"
     },
     {
@@ -74,13 +74,13 @@
     {
       "id": "requirements-registry",
       "module": "sdd/speckit",
-      "doc": ".agents/rules/specs.md#трассируемость-fr-nnn",
+      "doc": ".agents/rules/ah-specs.md#трассируемость-fr-nnn",
       "gate": ".harness/kit/scripts/check/check-requirements-registry.py"
     },
     {
       "id": "docs-structure",
       "module": "core",
-      "doc": ".agents/rules/documentation.md",
+      "doc": ".agents/rules/ah-documentation.md",
       "gate": ".harness/kit/scripts/check/check-docs.py",
       "settings": {
         "checks": {
@@ -91,12 +91,12 @@
         }
       }
     },
-    {"id": "agent-files", "module": "core", "doc": ".agents/rules/documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
-    {"id": "doc-symbols", "module": "core", "doc": ".agents/rules/documentation.md", "gate": ".harness/kit/scripts/check/check-doc-symbols.py"},
+    {"id": "agent-files", "module": "core", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
+    {"id": "doc-symbols", "module": "core", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-doc-symbols.py"},
     {
       "id": "test-usefulness",
       "module": "core",
-      "doc": ".agents/rules/test-usefulness.md",
+      "doc": ".agents/rules/ah-test-usefulness.md",
       "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
     {
@@ -106,7 +106,7 @@
       "gate": ".harness/kit/scripts/check/check-shell.sh"
     },
     {"id": "area-profiles", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-area-profiles.py"},
-    {"id": "sdd", "module": "sdd/speckit", "doc": ".agents/rules/specs.md"},
+    {"id": "sdd", "module": "sdd/speckit", "doc": ".agents/rules/ah-specs.md"},
     {"id": "sdd-market", "module": "sdd/speckit", "doc": ".agents/skills/speckit-market/SKILL.md"},
     {"id": "sdd-clarify", "module": "sdd/speckit", "doc": ".agents/skills/speckit-clarify/SKILL.md"},
     {"id": "issue-pipeline", "module": "core", "doc": ".agents/skills/ah-issue-dev/SKILL.md"},
@@ -362,7 +362,7 @@
             {"id": "approvals", "reader": "reviews"},
             {"id": "threads", "reader": "threads"},
             {"id": "checks", "reader": "checks"},
-            {"id": "accepted-advice", "reader": "threads", "doc": ".agents/rules/scope-findings.md"}
+            {"id": "accepted-advice", "reader": "threads", "doc": ".agents/rules/ah-scope-findings.md"}
           ],
           "prompts": {
             "unreviewed": {"id": "ready-local", "run": "ready", "action": "mark-ready"},
@@ -560,7 +560,7 @@
       "priorities": ["P1", "P2", "P3"]
     },
     "findings": {
-      "doc": ".agents/rules/scope-findings.md",
+      "doc": ".agents/rules/ah-scope-findings.md",
       "defer": [
         "не чинилось", "вне объема", "вне scope", "вне скоупа", "out of scope", "не входит в scope", "выходит за рамки", "за рамками", "не в этом pr",
         "не в текущем pr", "отдельным pr", "отдельного pr", "следующим pr", "separate pr", "отдельная задача", "отдельной задачей", "отдельной задачи",

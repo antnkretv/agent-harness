@@ -57,7 +57,7 @@ description: Упрощение диффа ветки - четыре агент�
 каждую оставшуюся сам. Пропусти находку, если правка меняет задуманное поведение или ты считаешь
 находку ложной, и назови причину пропуска. Находку, правка которой выходит далеко за пределы диффа,
 обработай по политике попутных находок
-([`.agents/rules/scope-findings.md`](../../rules/scope-findings.md)).
+([`.agents/rules/ah-scope-findings.md`](../../rules/ah-scope-findings.md)).
 
 В конце коротко назови, что исправлено и что пропущено, в слотах заготовки
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form SimplifyReport --out <файл>` и собери итог командой

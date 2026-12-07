@@ -20,7 +20,7 @@
 `.harness/kit/methodology.json`.
 
 Issue, PR, коммит, комментарий и итоговый ответ пиши по разделу "Задачи, изменения и ответы агента"
-в `.agents/rules/text.md` и подразделу о языке сразу за ним; требование к тексту шаблона
+в `.agents/rules/ah-text.md` и подразделу о языке сразу за ним; требование к тексту шаблона
 печатает `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py show <шаблон>`. Комментарий, задачу и описание PR собирает
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render` (шаблоны называет `text_templates.py list`): маркер
 данных и метку автора она допишет сама, собранный файл не правь. Тело задачи и описание PR начинаются с
