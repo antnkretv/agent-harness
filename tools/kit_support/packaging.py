@@ -13,6 +13,7 @@ from installer.resources import DOCS_TOKEN, KIT_MANIFEST, Refusal, docs_url, sha
 
 from .composition import composition
 from .context import KIT, SHIPPED, manifest, msg
+from .install_scripts import write_scripts
 from .source import tree_files
 
 
@@ -63,6 +64,8 @@ def build(args: argparse.Namespace) -> int:
     folder = stage(kit, out)
     packed = archive(folder)
     print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
+    for script in write_scripts(kit, out):
+        print(msg("kit_built_script", script))
     return 0
 
 

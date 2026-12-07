@@ -9,6 +9,7 @@ from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, sha256
 
 from .comment_checks import comment_problems
 from .composition import composition
+from .install_scripts import script_problems
 from .context import KIT, manifest, msg
 from installer.resources import unpack
 
@@ -21,7 +22,7 @@ from .wrapper_checks import wrapper_problems
 
 def check(args: argparse.Namespace) -> int:
     kit = manifest()
-    problems = composition(kit) + comment_problems(kit) + wrapper_problems()
+    problems = composition(kit) + comment_problems(kit) + wrapper_problems() + script_problems(kit)
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
         folder = stage(kit, Path(first))
         shipped = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())

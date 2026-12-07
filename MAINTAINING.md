@@ -247,7 +247,7 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
 Работа идет от `develop`: ветка задачи, PR в `develop`, ревью и squash merge.
 
 1. **Версия:** в `develop` подними `version` в `kit.json` по [правилу версии](#сопровождение). Версию в
-   `installer/install.sh` и `installer/install.ps1` руками не меняй: выпуск подставляет ее вместо `__VERSION__`.
+   `installer/install.sh` и `installer/install.ps1` руками не меняй: `kit.py build` подставляет ее вместо `__VERSION__`.
 2. **Проверка предвыпуска:** PR `develop` -> `master` вливается только после проверки `v<версия>-rc.<N>`
    (пункт 5) на эталонных проектах и зеленого ночного `check --matrix`. Тело PR выпуска
    несет чек-лист по каждому проекту:
@@ -463,6 +463,15 @@ prose
   проекта.
 - **Сборка PR:** `apply` архива той же версии с другим `tree` предупреждает, а не отказывает: так
   ставится сборка PR комплекта для проверки, и проект видит, что стоит невыпущенная сборка.
+
+### `installer/install.ps1`
+
+- **Кодировка:** `irm ... | iex` Windows PowerShell 5.1 декодирует ассет выпуска (`application/octet-stream`, без
+  charset) как Latin-1, а файл без BOM читает в кодировке ANSI; BOM чинит только запуск файла. Поэтому `kit.py build`
+  пишет скрипт выпуска в ASCII: каждый символ вне ASCII становится подвыражением `$([char]0xNNNN)`. Подвыражение
+  работает только в строке с двойными кавычками, поэтому русский текст в исходнике - только в них. Исходник,
+  сборку и, при наличии `pwsh`, прогон через `-File` и через `iex` текста, прочитанного как Latin-1, сверяет
+  `kit.py check` (`tools/kit_support/install_scripts.py`).
 
 ### `installer/kit.json`
 

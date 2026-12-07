@@ -1,8 +1,8 @@
 # Выпуск комплекта: пуш в master с версией kit.json, у которой еще нет тега, проходит проверку комплекта,
 # собирает архив и публикует выпуск v<версия> с файлом sha256; тег на этом коммите создает сам выпуск.
 # Пуш в интеграционную ветку integration/<тема> публикует предвыпуск v<версия>-rc.<N> той же сборкой.
-# Скрипты installer/install.sh и installer/install.ps1 идут в выпуск с именем, версией и адресом комплекта из
-# kit.json. Повтор задания только дозагружает недостающие файлы. Загрузчик проекта, ah init и ah upgrade скачивают архив по адресу
+# Скрипты installer/install.sh и installer/install.ps1 собирает kit.py build с именем, версией и адресом комплекта из
+# kit.json, а русский текст install.ps1 - подвыражениями [char] в ASCII. Повтор задания только дозагружает недостающие файлы. Загрузчик проекта, ah init и ah upgrade скачивают архив по адресу
 # выпуска: install.sh, install.ps1, ah init и ah upgrade сверяют его с опубликованным .sha256, а lock проекта
 # закрепляет tree - отпечаток файлов.
 name: release
@@ -69,11 +69,6 @@ jobs:
           python3 -c 'import os, re; text = open("installer/kit.json", encoding="utf-8").read(); open("installer/kit.json", "w", encoding="utf-8").write(re.sub(r"\"version\": \"[^\"]*\"", "\"version\": \"%s\"" % os.environ["TAG"][1:], text, count=1))'
           test "$(python3 -c 'import json; print(json.load(open("installer/kit.json"))["version"])')" = "${TAG#v}"
           python3 tools/kit.py build --out dist
-          name="$(python3 -c 'import json; print(json.load(open("installer/kit.json"))["name"])')"
-          repository="$(python3 -c 'import json; print(json.load(open("installer/kit.json"))["repository"])')"
-          for script in install.sh install.ps1; do
-            sed -e "s|__NAME__|$name|g" -e "s|__VERSION__|${TAG#v}|g" -e "s|__REPOSITORY__|$repository|g" "installer/$script" > "dist/$script"
-          done
           cd dist && for archive in *.tar.gz; do sha256sum "$archive" > "$archive.sha256"; done
       - name: Publish release
         if: steps.version.outputs.skip != 'true'
