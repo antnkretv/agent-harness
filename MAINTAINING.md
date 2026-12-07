@@ -248,7 +248,7 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
 1. **Версия:** в `develop` подними `version` в `kit.json` по [правилу версии](#сопровождение). Версию в
    `installer/install.sh` и `installer/install.ps1` руками не меняй: выпуск подставляет ее вместо `__VERSION__`.
 2. **Проверка предвыпуска:** PR `develop` -> `master` вливается только после проверки `v<версия>-rc.<N>`
-   (пункт 5) на эталонных проектах beerent и cream-trial и зеленого ночного `check --matrix`. Тело PR выпуска
+   (пункт 5) на эталонных проектах и зеленого ночного `check --matrix`. Тело PR выпуска
    несет чек-лист по каждому проекту:
    - [ ] установка с нуля;
    - [ ] обновление скиллом harness-sync;
