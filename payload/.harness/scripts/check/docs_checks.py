@@ -260,6 +260,16 @@ def heading_slugs(path: str) -> set[str]:
     return slugs
 
 
+KIT_LINK_ENTRY = ("AGENTS.md", os.path.normpath(KIT_LINK + "/AGENTS.md"))
+
+
+def kit_link(path: str, resolved: str) -> bool:
+    kit = os.path.normpath(KIT_LINK)
+    if path.startswith(KIT_LINK + "/") or skill_path(path) or (path, resolved) == KIT_LINK_ENTRY:
+        return False
+    return resolved == kit or resolved.startswith(kit + os.sep)
+
+
 def check_anchors(files: list[str]) -> list[str]:
     problems = []
     for path in files:
@@ -270,6 +280,9 @@ def check_anchors(files: list[str]) -> list[str]:
                 continue
             head, _, anchor = target.partition("#")
             anchor = unquote(anchor.split("?")[0])
+            if head and kit_link(path, os.path.normpath(rooted(base, unquote(head.split("?")[0])))):
+                problems.append(msg("docs_kit_link", path, target))
+                continue
             if not anchor:
                 continue
             if head:
