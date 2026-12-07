@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import shutil
 import subprocess
@@ -11,7 +12,7 @@ from pathlib import Path
 from .configure import settle
 from .lock_install import loader
 from .questions import Question, value_text
-from .resources import HERE, PROJECT, Refusal, msg, say, sha256
+from .resources import HERE, KIT_MANIFEST, PROJECT, Refusal, msg, say
 
 REQUIREMENTS = HERE / "installer" / "requirements.txt"
 
@@ -21,14 +22,15 @@ def terminal() -> bool:
 
 
 def questionary():
-    folder = loader().CACHE / "agent-harness-deps" / sha256(REQUIREMENTS.read_bytes())[:16]
+    folder = loader().home_of(json.loads((HERE / KIT_MANIFEST).read_text(encoding="utf-8"))).parent / "deps"
     if not folder.is_dir():
         fresh = folder.with_name(f"{folder.name}.{os.getpid()}.tmp")
         shutil.rmtree(fresh, ignore_errors=True)
+        folder.parent.mkdir(parents=True, exist_ok=True)
         say("prompt_installing", folder)
         done = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
                                "--no-deps", "--only-binary", ":all:", "--require-hashes", "--target", str(fresh),
-                               "-r", str(REQUIREMENTS)], capture_output=True, text=True, encoding="utf-8")
+                               "-r", str(REQUIREMENTS)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if done.returncode:
             shutil.rmtree(fresh, ignore_errors=True)
             raise Refusal(msg("prompt_pip", REQUIREMENTS, (done.stderr or done.stdout).strip()[-2000:]))

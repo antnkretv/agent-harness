@@ -177,7 +177,7 @@ def selectable(paths: list[str]) -> list[str]:
 
 def run_vale(vale: str, args: list[str]) -> str:
     result = subprocess.run([vale, *args], cwd=ROOT, capture_output=True, check=False)
-    stdout, stderr = result.stdout.decode("utf-8"), result.stderr.decode("utf-8", "replace")
+    stdout, stderr = result.stdout.decode("utf-8", "replace"), result.stderr.decode("utf-8", "replace")
     if result.returncode not in (0, 1):
         print(msg("vale_runtime_failed", stdout or stderr), file=sys.stderr)
         raise SystemExit(UNCHECKED)

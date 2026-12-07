@@ -230,7 +230,7 @@ def install_kit(tree: str) -> subprocess.CompletedProcess | None:
     if not (os.path.isfile(loader) and pinned_kit(tree)):
         return None
     return subprocess.run([sys.executable, loader, "install"], cwd=tree, capture_output=True, text=True,
-                          encoding="utf-8", check=False)
+                          encoding="utf-8", errors="replace", check=False)
 
 
 def place_trusted(tree: str) -> None:
@@ -416,7 +416,7 @@ def unchecked(reason: object, unread: str) -> NoReturn:
 
 
 def run_strict(*args: str, unread: str) -> str:
-    done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode != 0:
         unchecked(f"{' '.join(args)}: {done.stderr.strip() or msg('exit_code', done.returncode)}", unread)
     return done.stdout

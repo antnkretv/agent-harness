@@ -130,7 +130,8 @@ def ready(name: str, network: bool) -> Path:
     script, tree = script_of(name), pinned_tree()
     if script is None or tree and placed_tree() != tree:
         ah = loader()
-        done = ah.utility(ah.prepared(None, network), ["install"], stdout=sys.stderr, stderr=subprocess.PIPE, text=True)
+        done = ah.utility(ah.prepared(None, network), ["install"], stdout=sys.stderr, stderr=subprocess.PIPE, text=True,
+                          errors="replace")
         sys.stderr.write(done.stderr)
         said = [line for line in done.stderr.splitlines() if line.strip()]
         if done.returncode:

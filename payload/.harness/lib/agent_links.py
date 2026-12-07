@@ -114,7 +114,7 @@ def place(link: Path, target: Path) -> None:
                 shutil.copy2(target, link)
             return
         done = subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(target)],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, errors="replace")
         if done.returncode:
             raise OSError(done.stderr.strip() or done.stdout.strip()) from None
 

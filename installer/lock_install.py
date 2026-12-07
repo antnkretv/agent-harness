@@ -307,7 +307,7 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
 def layer_checked(root: Path, every: list) -> None:
     layer = "\n".join(item.path for item in every if item.place == "lock")
     planned = subprocess.run([sys.executable, "-B", str(kit_root() / "payload" / AGENT_RULES), "--root", str(root), "--dry-run", "--layer"],
-                             cwd=root, input=layer, capture_output=True, text=True, encoding="utf-8")
+                             cwd=root, input=layer, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if planned.returncode:
         raise Refusal(planned.stderr.strip())
 
@@ -315,12 +315,12 @@ def layer_checked(root: Path, every: list) -> None:
 def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False) -> Installer:
     with serialized(root):
         installer = place_files(root, every, kit, tree)
-        moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8")
+        moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if not quiet:
             print(moved.stdout, end="")
         if moved.returncode:
             raise Refusal(moved.stderr.strip())
-        agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8")
+        agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if agents.returncode:
             print(agents.stderr.strip(), file=sys.stderr)
     return installer
