@@ -1,62 +1,54 @@
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 from pathlib import Path
 
 from .catalog import (
+    app_shape,
+    shape_problems,
     branch_problems,
     enabled,
-    entries_shape,
-    inapplicable,
     is_on,
     load_catalog,
     lookup,
+    manifest_place,
     modules_of,
-    own_reason,
     package_scripts,
-    pack_skills,
-    shipped_skills,
+    stripped,
     unmet,
     validate,
 )
 from .documents import json_text
 from .questions import (
-    PACKED,
-    DEFAULTS,
     MISSING,
-    SUMMARIES,
+    PACKED,
     Pending,
     Question,
     Session,
-    app_check,
     choice_answers,
-    choice_groups,
-    choice_question,
-    decision_question,
     docs_list,
-    fact_question,
     listed,
-    listed_question,
     matching,
+    module_parser,
     object_parser,
     one_of,
     option,
     optional_text,
     present,
     setting_parser,
-    summary_question,
 )
 from .resources import (
-    ANSWERS,
     APP_FIELDS,
     BRANCH,
     BRANCH_CONVENTIONS,
     CONFIG,
     DOCS,
-    DOCS_ASKED,
+    DOCS_KEYS,
     GIT_PREFIX,
     HERE,
+    INSTALLED_CATALOG,
     IDENTITY,
     KNOWN_STACKS,
     NAME,
@@ -68,18 +60,29 @@ from .resources import (
     PROJECT_NAME,
     Refusal,
     SERVICE_AREAS,
-    SHAPES,
-    SIDES,
     STACKS_WITH_ADAPTER,
-    app_roles,
     git,
     load_json,
     msg,
-    sha256,
     slug,
 )
 
-DEFAULT_SHAPE = "backend"
+ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::(?P<port>\d+))?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
+
+
+def origin_url(root: Path | None) -> str:
+    return git(root, "remote", "get-url", "origin", check=False) if root is not None else ""
+
+
+def origin_parts(root: Path | None) -> dict[str, str]:
+    url = origin_url(root)
+    found = ORIGIN.match(url)
+    if not found or url.startswith("file:") or len(found["host"]) < 2:
+        return {}
+    scheme = found["scheme"] if found["scheme"] in ("http", "https") else "https"
+    port = f":{found['port']}" if found["port"] and scheme == found["scheme"] else ""
+    return {"url": re.sub(r"//[^@/]+@", "//", url), "host": found["host"].lower(), "path": found["path"].strip("/"),
+            "server": f"{scheme}://{found['host']}{port}"}
 
 
 def folder_name(root: Path | None) -> str:
@@ -90,57 +93,58 @@ def folder_name(root: Path | None) -> str:
     return clone.parent.name if clone is not None and clone.name == ".git" else root.name
 
 
+HOSTS = {"github.com": "github", "gitlab.com": "gitlab"}
+EXTRAS, SOLUTIONS, PACKAGES = "extras", "solutions", "packages"
+TREE_ONLY = (EXTRAS, SOLUTIONS, PACKAGES)
+STAND = re.compile(r"stand\.([1-9][0-9]*)\.(name|url|more)")
+YES, NO = "yes", "no"
+CODEX = "codex"
+STAND_LIST = "modules.stands.extensions.mcp-stand.settings.list"
+SCRIPTS_FIRST = ("check", "test", "lint", "build")
+ROLE_SCRIPTS = {"format": ("format:check",), "lint": ("lint",), "analyze": ("typecheck",),
+                "architecture": ("lint:architecture",), "test": ("test", "test:unit")}
+DOTNET_ROLES = {"analyze": "dotnet build", "test": "dotnet test"}
+
+
 def configured(s: Session) -> dict:
-    shape = s.ask(shape_question(s))
-    identity = None if s.decisions else identity_of(s)
-    modules = module_entries(s, SHAPES[shape])
-    agents = agent_entries(s)
-    if s.decisions:
-        return {"modules": modules, "agents": agents}
-    own = {key: s.value(key, object_parser, {}) for key in OWN_SECTIONS}
-    return {"_": [msg("project_note_1"), msg("project_note_2")], **identity,
-            "docs": docs_entries(s, modules), "agents": agents, "apps": app_entries(s, modules), "modules": modules,
+    origin = origin_parts(s.root)
+    identity = identity_of(s)
+    forge = forge_of(s, origin)
+    tracker_of(s, forge, origin)
+    agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
+    for key in ("developer", "reviewer"):
+        meta, holder = s.catalog["modules"]["agents"]["settings"][key], "modules.agents.settings"
+        titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
+        s.ask(Question(f"{holder}.{key}", "single", meta["question"], titles, agents[0], one_of(agents)))
+    review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
+    mode = "ci" if review == ON else "local"
+    if "modules.review" in s.incoming:
+        s.pick("modules.agents.settings.review", mode)
+    else:
+        derive(s, "modules.agents.settings.review", mode)
+    apps = apps_of(s, identity["project"]["name"])
+    extras_of(s, review == ON)
+    modules = module_entries(s, apps)
+    own = {key: s.value(key, object_parser, {}, decision=False) for key in OWN_SECTIONS}
+    return {**identity, "docs": docs_entries(s), **({"apps": apps} if apps else {}), "modules": modules,
             **{key: value for key, value in own.items() if value}}
 
 
-def agent_entries(s: Session) -> dict:
-    return {key: s.ask(decision_question(f"agents.{key}", "agents", meta,
-                                        setting_parser("agents", key, meta), meta["default"]))
-            for key, meta in s.catalog["agents"].items()}
+def yesno(ident: str, text: str, default: str) -> Question:
+    return Question(ident, "yesno", text, [option(ON, msg("option_yes")), option(OFF, msg("option_no"))], default,
+                    one_of([ON, OFF]))
 
 
-def docs_entries(s: Session, modules: dict) -> dict:
-    docs = {**json.loads(json.dumps(DOCS)), **s.value("docs", object_parser, {})}
-    shipped = shipped_skills(s.catalog)
-    for key, texts in DOCS_ASKED.items():
-        current = own_skills(docs.get(key, []), shipped) if key == "vendoredSkills" else docs.get(key, [])
-        text, rule = texts()
-        docs[key] = s.ask(Question(f"docs.{key}", "text", text, [], list(current) if isinstance(current, list) else [],
-                                   "", rule, docs_list))
-    paths = enabled({"modules": modules})
-    docs["vendoredSkills"] = own_skills(docs["vendoredSkills"], shipped) + sorted(
-        name for path, names in pack_skills(s.catalog).items() if path in paths for name in names)
-    return docs
-
-
-def own_skills(names, shipped: frozenset[str]):
-    return [name for name in names if name not in shipped] if isinstance(names, list) else names
-
-
-def shape_question(s: Session) -> Question:
-    options = [option("fullstack", msg("shape_fullstack"), msg("shape_fullstack_note")),
-               option("backend", msg("shape_backend"), msg("shape_backend_note")),
-               option("frontend", msg("shape_frontend"), msg("shape_frontend_note"))]
-    return Question("shape", "single", msg("q_shape"), options, DEFAULT_SHAPE, parse=one_of(list(SHAPES)), decision=True,
-                    batch=DEFAULTS, catalog=True, catalog_value=DEFAULT_SHAPE)
+def derive(s: Session, key: str, value) -> None:
+    entry = s.answers.get(key)
+    if entry is None or entry.get("by") == "default":
+        s.pick(key, value)
 
 
 def identity_of(s: Session) -> dict:
-    name = s.ask(Question("project.name", "text", msg("q_project_name"), [], folder_name(s.root),
-                          msg("why_folder", folder_name(s.root)), parse=matching(PROJECT_NAME)))
-    prefix = s.ask(Question("project.gitConfigPrefix", "text", msg("q_git_prefix"), [], slug(name).strip("-"),
-                            msg("why_slug", name), parse=matching(GIT_PREFIX)))
-    base = s.ask(Question("git.baseBranch", "text", msg("q_base_branch"), [], "develop", parse=matching(BRANCH)))
+    folder = folder_name(s.root)
+    name = s.ask(Question("project.name", "text", msg("q_project_name"), [], folder, matching(PROJECT_NAME)))
+    base = s.ask(Question("git.baseBranch", "text", msg("q_base_branch"), [], "develop", matching(BRANCH)))
 
     def release_branch(raw) -> str:
         value = matching(BRANCH)(raw)
@@ -149,211 +153,465 @@ def identity_of(s: Session) -> dict:
             raise ValueError(problems[0])
         return value
 
-    release = s.ask(Question("git.releaseBranch", "text", msg("q_release_branch"), [], "master", parse=release_branch))
-    convention = s.ask(Question("git.branchConvention", "single", msg("q_branch_convention"),
-                                [option("conventional", msg("convention_conventional"), msg("convention_conventional_note")),
-                                 option("gitflow", msg("convention_gitflow"), msg("convention_gitflow_note"))],
-                                BRANCH_CONVENTIONS[0], parse=one_of(list(BRANCH_CONVENTIONS)), decision=True))
-    git_entry = {"baseBranch": base, "releaseBranch": release, "branchConvention": convention}
-    return {"project": {"name": name, "gitConfigPrefix": prefix}, "git": git_entry}
+    release = s.ask(Question("git.releaseBranch", "text", msg("q_release_branch"), [], "master", release_branch))
+    prefix = s.value("project.gitConfigPrefix", matching(GIT_PREFIX), slug(name).strip("-") or "project", decision=False)
+    convention = s.value("git.branchConvention", one_of(list(BRANCH_CONVENTIONS)), BRANCH_CONVENTIONS[0], decision=False)
+    return {"project": {"name": name, "gitConfigPrefix": prefix},
+            "git": {"baseBranch": base, "releaseBranch": release, "branchConvention": convention}}
 
 
-def module_entries(s: Session, sides: tuple[str, ...]) -> dict:
-    entries: dict = {}
-    for name in s.catalog["order"]:
-        spec = s.catalog["modules"][name]
-        paths = enabled({"modules": entries})
-        if unmet(spec, paths):
-            entries[name] = {"off": inapplicable(spec)}
+def forge_of(s: Session, origin: dict) -> str:
+    spec = s.catalog["modules"]["forge"]
+    names = list(spec["extensions"])
+    host = origin.get("host", "")
+    forge = HOSTS.get(host)
+    if forge is None:
+        guess = next((name for name in names if host and spec["extensions"][name].get("origin", "-") in host), names[0])
+        forge = s.ask(Question("modules.forge", "single", spec["question"],
+                               [option(name, spec["extensions"][name]["title"]) for name in names], guess, one_of(names)))
+    else:
+        derive(s, "modules.forge", forge)
+        stored = answered(s, "modules.forge")
+        forge = stored if stored in names else forge
+    where = f"modules.forge.extensions.{forge}.settings"
+    if origin.get("path"):
+        derive(s, f"{where}.{'repo' if forge == 'github' else 'project'}", origin["path"])
+        derive(s, f"{where}.url", "https://github.com" if host == "github.com" else origin["server"])
+    return forge
+
+
+def tracker_of(s: Session, forge: str, origin: dict) -> str:
+    spec = s.catalog["modules"]["tracker"]
+    names = list(spec["extensions"])
+    options = [option(name, spec["extensions"][name]["title"]) for name in names] + [option(OFF, msg("option_no"))]
+    tracker = s.ask(Question("modules.tracker", "single", spec["question"], options, OFF, one_of([*names, OFF])))
+    if tracker == "github-issues" and forge == "github" and origin.get("path"):
+        derive(s, "modules.tracker.extensions.github-issues.settings.repo", origin["path"])
+    elif tracker != OFF and s.root is not None:
+        asked_settings(s, "tracker", [tracker])
+    return tracker
+
+
+def asked_settings(s: Session, module: str, chosen: list[str]) -> None:
+    spec = s.catalog["modules"][module]
+    for key, meta in spec.get("settings", {}).items():
+        if "question" in meta:
+            setting_ask(s, module, "", key)
+    for extension in chosen:
+        for key, meta in spec.get("extensions", {}).get(extension, {}).get("settings", {}).items():
+            if "question" in meta:
+                setting_ask(s, module, extension, key)
+
+
+def setting_ask(s: Session, module: str, extension: str, key: str):
+    spec = s.catalog["modules"][module]
+    meta = spec["extensions"][extension]["settings"][key] if extension else spec["settings"][key]
+    holder = f"modules.{module}.extensions.{extension}.settings" if extension else f"modules.{module}.settings"
+    ident = f"{holder}.{key}"
+    parse = setting_parser(holder, key, meta)
+    if meta["shape"] == "choice":
+        labels = meta.get("labels", {})
+        return s.ask(Question(ident, "single", meta["question"], [option(value, labels.get(value, value)) for value in meta["values"]],
+                              meta.get("default"), parse))
+    def text(raw):
+        if meta.get("required") and not str(raw).strip():
+            raise ValueError(msg("answer_empty"))
+        return parse(raw)
+    return s.ask(Question(ident, "text", meta["question"], [], meta.get("default"), text))
+
+
+def module_question(s: Session, ident: str, name: str, kind: str, default, names: list[str] | None = None) -> Question:
+    spec = s.catalog["modules"][name]
+    names = names if names is not None else list(spec.get("extensions", {}))
+    return Question(ident, kind, spec["question"], [option(item, spec["extensions"][item]["title"]) for item in names], default,
+                    module_parser(names, 1, None, True) if kind == "multi" else one_of(names))
+
+
+def found_files(root: Path | None, wanted) -> list[str]:
+    if root is None:
+        return []
+    listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", check=False).split("\0")
+    return sorted(path for path in set(listed) if path and "node_modules/" not in path and wanted(path))
+
+
+def folder_of(path: str) -> str:
+    return posixpath.dirname(path) or "."
+
+
+def subset(values: list[str]):
+    def parse(raw) -> list[str]:
+        picked = listed(raw)
+        unknown = [value for value in picked if value not in values]
+        if unknown:
+            raise ValueError(msg("answer_not_option", ", ".join(map(str, unknown)), ", ".join(values)))
+        return [value for value in values if value in picked]
+    return parse
+
+
+def known_apps(s: Session) -> list[dict]:
+    ids = s.stored("apps", lambda raw: [item for item in listed(raw) if isinstance(item, str) and NAME.match(item)])
+    apps = []
+    for name in ids if ids is not MISSING else []:
+        app = {"id": name}
+        for key in APP_FIELDS:
+            parse = APP_PARSERS.get(key, optional_text)
+            found = s.stored(f"apps.{name}.{key}", parse)
+            if found is not MISSING and found not in ("", None, [], {}):
+                app[key] = found
+        if app.get("path") and app.get("stack"):
+            apps.append(app)
+    return apps
+
+
+def solution_of(s: Session, app: dict, solutions: list[str]) -> str | None:
+    stored = app.get("solution", MISSING)
+    inside = [path for path in solutions if folder_of(path) == app["path"]
+              or folder_of(path).startswith(app["path"] + "/") or app["path"].startswith(folder_of(path) + "/")
+              or folder_of(path) == "."]
+    if stored is not MISSING and stored in inside:
+        return stored
+    named = [path for path in inside if posixpath.basename(path) in app.get("check", "")]
+    return (named or inside or [None])[0]
+
+
+def apps_of(s: Session, project: str) -> list[dict]:
+    known = known_apps(s)
+    asked_before = "apps" in s.answers
+    solutions = found_files(s.root, lambda path: path.endswith((".sln", ".slnx")))
+    packages = [folder_of(path) for path in found_files(s.root, lambda path: posixpath.basename(path) == "package.json")
+                if package_scripts(s.root / path)]
+    old_solutions = [found for app in known if app["stack"] == "dotnet" and (found := solution_of(s, app, solutions))]
+    old_packages = [app["path"] for app in known if app["stack"] == "node"]
+    solutions = sorted(set(solutions) | set(old_solutions))
+    packages = sorted(set(packages) | set(old_packages))
+    chosen_solutions = s.ask(Question(SOLUTIONS, "multi", msg("q_solutions"), [option(path, path) for path in solutions], [],
+                                      subset(solutions)), inferred=old_solutions if asked_before else None) if solutions else []
+    chosen_packages = s.ask(Question(PACKAGES, "multi", msg("q_packages"), [option(path, path) for path in packages], [],
+                                     subset(packages)), inferred=old_packages if asked_before else None) if packages else []
+    linked: dict[str, list[str]] = {}
+    for app in known:
+        if app["stack"] == "dotnet" and (found := solution_of(s, app, solutions)):
+            linked.setdefault(found, []).append(app["path"])
+    selected = [("dotnet", folder, path) for path in chosen_solutions for folder in linked.get(path, [folder_of(path)])] \
+        + [("node", path, "") for path in chosen_packages]
+    keys = {(stack, path) for stack, path, _ in selected}
+    keys |= {("dotnet", app["path"]) for app in known if app["stack"] == "dotnet" and not solution_of(s, app, solutions)}
+    apps = [app for app in known if app["stack"] not in STACKS_WITH_ADAPTER or (app["stack"], app["path"]) in keys]
+    for app in apps:
+        if app["stack"] == "dotnet" and (found := solution_of(s, app, solutions)):
+            app["solution"] = found
+    taken = {app["id"] for app in apps}
+    for stack, path, solution in selected:
+        if any((app["stack"], app["path"]) == (stack, path) for app in apps):
             continue
-        chosen = choice(s, name, spec, sides, paths)
-        entries[name] = {"off": off_reason(s, name, spec)} if chosen is None else module_settings(s, name, spec, chosen, entries)
-    return entries
-
-
-def choice(s: Session, name: str, spec: dict, sides: tuple[str, ...], paths: frozenset[str]) -> list[str] | None:
-    if name in SIDES and name not in sides:
-        return None
-    extensions = {extension: meta for extension, meta in spec.get("extensions", {}).items() if not unmet(meta, paths)}
-    chosen = []
-    for index, group in enumerate(choice_groups(name, spec)):
-        members = [extension for extension in group.members if extension in extensions]
-        first = index == 0
-        values = members + ([NONE if members else ON] if group.bounds.get("min", 0) == 0 else []) \
-            + ([OFF] if first and not spec.get("required") and name not in SIDES else [])
-        if len(values) == 1:
-            picked = values
+        name = app_id(path, project, stack, taken)
+        taken.add(name)
+        if stack == "dotnet":
+            file = posixpath.basename(solution)
+            check = s.value(f"apps.{name}.check", present,
+                            f"dotnet build {file} -c Release && dotnet test {file} -c Release --no-build", decision=False)
+            app = {"id": name, "path": path, "stack": "dotnet", "check": check, "solution": solution}
         else:
-            question = choice_question(name, spec, group, first, values, extensions)
-            value = s.ask(question)
-            picked = value if isinstance(value, list) else [value]
-        if OFF in picked:
-            return None
-        chosen += [extension for extension in members if extension in picked]
+            scripts = list(package_scripts(s.root / path / "package.json") or {})
+            commands = [f"npm run {script}" for script in scripts]
+            first = next((f"npm run {script}" for script in SCRIPTS_FIRST if script in scripts), commands[0])
+            check = s.ask(Question(f"apps.{name}.check", "single", msg("q_app_check", path),
+                                   [option(command, script) for command, script in zip(commands, scripts)], first, one_of(commands)))
+            app = {"id": name, "path": path, "stack": "node", "check": check}
+        apps.append(app)
+    for app in known:
+        if app not in apps:
+            for key in APP_FIELDS:
+                s.answers.pop(f"apps.{app['id']}.{key}", None)
+    for app in apps:
+        for key in APP_FIELDS:
+            if key in app:
+                s.answers[f"apps.{app['id']}.{key}"] = s.answers.get(f"apps.{app['id']}.{key}") or {"value": app[key], "by": "owner"}
+        if entries := proposed_entries(s.root, app):
+            app["entries"] = entries
+            s.answers[f"apps.{app['id']}.entries"] = {"value": entries, "by": "owner"}
+    s.pick("apps", [app["id"] for app in apps])
+    return apps
+
+
+def proposed_entries(root: Path | None, app: dict) -> dict:
+    if app["stack"] == "node":
+        scripts = package_scripts(root / app["path"] / "package.json") or {} if root else {}
+        found = {role: {"command": f"npm run {script}"} for role, names in ROLE_SCRIPTS.items()
+                 if (script := next((name for name in names if name in scripts), ""))}
+    elif app["stack"] == "dotnet" and app.get("solution"):
+        links = [link.strip() for link in app["check"].split("&&")]
+        folder = folder_of(app["solution"])
+        own = {} if folder == app["path"] else {"cwd": folder}
+        found = {role: next(({"command": link} for link in links if link.startswith(program + " ")),
+                            {"command": f"{program} {posixpath.basename(app['solution'])} -c Release", **own})
+                 for role, program in DOTNET_ROLES.items()}
+    else:
+        found = {}
+    waivers, entries = app.get("waivers", {}), app.get("entries", {})
+    added = {role: entry for role, entry in found.items() if role not in entries and role not in waivers}
+    return {**entries, **added} if added else {}
+
+
+def app_id(path: str, project: str, stack: str, taken: set[str]) -> str:
+    base = re.sub(r"^[^a-z0-9]+|-+$", "", slug(posixpath.basename(path) if path != "." else project)) or "app"
+    for name in (base, f"{base}-{stack}", *(f"{base}-{index}" for index in range(2, 100))):
+        if name not in taken and name not in SERVICE_AREAS:
+            return name
+    raise Refusal(msg("configure_app_id", path))
+
+
+def answered(s: Session, key: str):
+    entry = s.answers.get(key, {})
+    return entry.get("value", entry.get("raw"))
+
+
+def module_on(s: Session, name: str) -> bool | None:
+    entry = s.answers.get(f"modules.{name}")
+    if entry is None:
+        return None
+    value = answered(s, f"modules.{name}")
+    return value not in (OFF, [OFF]) and value != "" and value is not None
+
+
+def extras_of(s: Session, review: bool) -> list[str]:
+    catalog = s.catalog["modules"]
+    paths = {"core", "forge", "tracker"} if module_on(s, "tracker") else {"core", "forge"}
+    for name in ("forge", "tracker"):
+        value = answered(s, f"modules.{name}")
+        if isinstance(value, str) and value != OFF:
+            paths.add(f"{name}/{value}")
+    paths = frozenset(paths)
+    reachable, names = paths | frozenset(s.catalog["extras"]), []
+    for name in s.catalog["extras"]:
+        if not unmet(catalog[name], reachable):
+            names.append(name)
+        elif module_on(s, name):
+            raise Refusal(requires_text(name, unmet(catalog[name], paths)))
+    given = {name: bool(module_on(s, name)) for name in names if f"modules.{name}" in s.incoming}
+    if EXTRAS in s.reopened:
+        s.reopened[EXTRAS] = with_given(s.reopened[EXTRAS], given)
+        if problem := unmet_extras(catalog, [name for name in s.reopened[EXTRAS] if name in names], paths):
+            raise Refusal(problem)
+    known = [module_on(s, name) for name in names]
+    inferred = [name for name, on in zip(names, known) if on] or [NONE] if any(on is not None for on in known) else None
+    picked = s.ask(Question(EXTRAS, "multi", msg("q_extras"), [option(name, catalog[name]["item"]) for name in names]
+                            + [option(NONE, msg("option_nothing"))], [NONE], extras_parser(catalog, names, paths)),
+                   inferred=inferred)
+    clash = [name for name, on in given.items() if on != (name in picked)]
+    if clash and EXTRAS in s.incoming:
+        raise Refusal(msg("configure_extras_clash", ", ".join(f"modules.{name}" for name in clash), EXTRAS))
+    chosen = [name for name in names if given.get(name, name in picked)]
+    if problem := unmet_extras(catalog, chosen, paths):
+        raise Refusal(problem)
+    roles = {catalog[name]["agent"] for name in chosen if "agent" in catalog[name]} | ({catalog["review"]["agent"]} if review else set())
+    if CODEX in {answered(s, f"modules.agents.settings.{role}") for role in roles}:
+        setting_ask(s, "agents", CODEX, "auth")
+    for name in s.catalog["extras"]:
+        if name not in chosen:
+            s.pick(f"modules.{name}", OFF)
+        elif "question" in catalog[name]:
+            spec = catalog[name]
+            members = [item for item, meta in spec["extensions"].items() if not unmet(meta, frozenset(paths))]
+            value = s.ask(module_question(s, f"modules.{name}", name, "multi", spec.get("default"), members))
+            asked_settings(s, name, value)
+        elif name == "stands":
+            stands_of(s)
+        else:
+            members = list(catalog[name].get("extensions", {}))
+            multi = catalog[name].get("select", {}).get("max") is None
+            kept = answered(s, f"modules.{name}") if module_on(s, name) else None
+            s.pick(f"modules.{name}", kept if kept is not None else members if multi else members[0] if members else ON)
+            asked_settings(s, name, members)
     return chosen
 
 
-def off_reason(s: Session, name: str, spec: dict) -> str:
-    reason = spec.get("off", {}).get("reason", msg("off_module", name))
-    key = f"modules.{name}.off"
-    if not s.unowned(key):
-        return s.value(key, present, reason, decision=True)
-    return s.ask(Question(key, "text", msg("q_off_reason", spec["title"]), [], reason, "", reason, parse=present,
-                          decision=True))
+def requires_text(name: str, missing: list[str]) -> str:
+    return msg("configure_requires", f"modules.{name}", ", ".join(map(manifest_place, missing)), f"modules.{name}")
+
+
+def unmet_extras(catalog: dict, chosen: list[str], paths: frozenset[str]) -> str | None:
+    found = [(name, missing) for name in chosen if name != NONE and (missing := unmet(catalog[name], paths | frozenset(chosen)))]
+    return requires_text(*found[0]) if found else None
+
+
+def extras_parser(catalog: dict, names: list[str], paths: frozenset[str]):
+    strict = module_parser([*names, NONE], 1, None, True)
+
+    def parse(raw) -> list[str]:
+        picked = strict(raw)
+        if problem := unmet_extras(catalog, picked, paths):
+            raise ValueError(problem)
+        return picked
+    return parse
+
+
+def with_given(raw, given: dict[str, bool]) -> list[str]:
+    kept = [name for name in listed(raw) if name != NONE and given.get(name, True)]
+    added = kept + [name for name, on in given.items() if on and name not in kept]
+    return added or [NONE]
+
+
+def stands_of(s: Session) -> None:
+    holder = "modules.stands.extensions.mcp-stand.settings"
+    found = s.stored(STAND_LIST, setting_parser(holder, "list", s.catalog["modules"]["stands"]["extensions"]["mcp-stand"]["settings"]["list"]))
+    known = [] if found is MISSING else found
+    if STAND_LIST in s.incoming and any(STAND.fullmatch(key) for key in s.incoming):
+        raise Refusal(msg("configure_stands_clash", STAND_LIST))
+    if known and STAND_LIST in s.incoming:
+        s.pick("modules.stands", "mcp-stand")
+        s.pick(STAND_LIST, known)
+        return
+    records, number = [], 1
+    while True:
+        old = known[number - 1] if number <= len(known) else {}
+        name = s.ask(Question(f"stand.{number}.name", "text", msg("q_stand_name"), [], None, present), inferred=old.get("name"))
+        url = s.ask(Question(f"stand.{number}.url", "text", msg("q_stand_url"), [], None, matching(r"https?://\S+")),
+                    inferred=old.get("url"))
+        records.append({"name": name, "url": url})
+        more = s.ask(Question(f"stand.{number}.more", "yesno", msg("q_stand_more"), [option(YES, msg("option_yes")),
+                                                                                      option(NO, msg("option_no"))],
+                              NO, one_of([YES, NO])), inferred=(YES if number < len(known) else NO) if known else None)
+        if more == NO:
+            break
+        number += 1
+    for key in [key for key in s.answers if (found := STAND.fullmatch(key)) and int(found[1]) > number]:
+        del s.answers[key]
+    s.pick("modules.stands", "mcp-stand")
+    s.pick(STAND_LIST, records)
+
+
+def docs_entries(s: Session) -> dict:
+    docs = {**json.loads(json.dumps(DOCS)), **s.value("docs", object_parser, {}, decision=False)}
+    for key in DOCS_KEYS:
+        current = docs.get(key, [])
+        docs[key] = s.value(f"docs.{key}", docs_list, list(current) if isinstance(current, list) else [], decision=False)
+    return docs
+
+
+def choice_values(name: str, spec: dict, paths: frozenset[str]) -> tuple[list[str], bool, dict]:
+    extensions = [extension for extension, meta in spec.get("extensions", {}).items() if not unmet(meta, paths)]
+    bounds = spec.get("select", {"max": 0})
+    values = extensions + ([NONE if extensions else ON] if bounds.get("min", 0) == 0 else []) \
+        + ([OFF] if not spec.get("required") else [])
+    return values, bounds.get("max") is None or bounds["max"] > 1, bounds
+
+
+def lenient(name: str, spec: dict, values: list[str], multi: bool, bounds: dict):
+    strict = module_parser(values, bounds.get("min", 0), bounds.get("max"), multi)
+    extensions = set(spec.get("extensions", {}))
+
+    def parse(raw):
+        picked = listed(raw) if multi else [raw[0] if isinstance(raw, list) and len(raw) == 1 else raw]
+        kept = [item for item in picked if item in values or item not in extensions]
+        return strict(kept if multi else (kept or [OFF])[0])
+    return parse
+
+
+def module_entries(s: Session, apps: list[dict]) -> dict:
+    entries: dict = {}
+    for name in s.catalog["order"]:
+        spec = s.catalog["modules"][name]
+        paths = enabled({"modules": entries, "apps": apps})
+        if unmet(spec, paths):
+            continue
+        values, multi, bounds = choice_values(name, spec, paths)
+        default = [item for item in spec.get("default", []) if item in values] if spec.get("required") else []
+        default = default or ([OFF] if OFF in values else [values[0]])
+        picked = s.value(f"modules.{name}", lenient(name, spec, values, multi, bounds), default if multi else default[0])
+        picked = picked if isinstance(picked, list) else [picked]
+        if OFF in picked:
+            off = own_off(s, f"modules.{name}")
+            if off:
+                entries[name] = {"off": off}
+            continue
+        for field in OFF_FIELDS:
+            s.answers.pop(f"modules.{name}.off.{field}", None)
+        chosen = [extension for extension in spec.get("extensions", {}) if extension in picked]
+        entries[name] = module_settings(s, name, spec, chosen, entries)
+        for extension in spec.get("extensions", {}):
+            if extension not in chosen and (off := own_off(s, f"modules.{name}.extensions.{extension}")):
+                entries[name].setdefault("extensions", {})[extension] = {"off": off}
+    return entries
+
+
+OFF_FIELDS = ("reason", "replacement")
+
+
+def own_off(s: Session, holder: str) -> dict:
+    found = {field: s.value(f"{holder}.off.{field}", present, MISSING, decision=False) for field in OFF_FIELDS}
+    return {field: value for field, value in found.items() if value is not MISSING} if found["reason"] is not MISSING else {}
 
 
 def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entries: dict) -> dict:
-    holders = [(f"modules.{name}.settings", name, spec.get("settings", {}))]
-    holders += [(f"modules.{name}.extensions.{extension}", f"{name}/{extension}",
-                 spec["extensions"][extension].get("settings", {})) for extension in chosen]
-    values: dict[str, dict] = {prefix: {} for prefix, _, _ in holders}
+    holders = [(f"modules.{name}.settings", spec.get("settings", {}))]
+    holders += [(f"modules.{name}.extensions.{extension}.settings", spec["extensions"][extension].get("settings", {}))
+                for extension in chosen]
     paths = enabled({"modules": entries})
-    for prefix, where, specs in holders:
+    ordered = []
+    for prefix, specs in holders:
+        values = {}
         for key, meta in specs.items():
-            if meta["kind"] != "decision" or unmet(meta, paths):
+            if unmet(meta, paths):
                 continue
-            if "default" in meta:
-                found = s.ask(decision_question(f"{prefix}.{key}", where, meta, setting_parser(where, key, meta), meta["default"]))
-            else:
-                found = setting_value(s, f"{prefix}.{key}", where, key, meta, entries)
-            if found is not MISSING:
-                values[prefix][key] = found
-    for prefix, where, specs in holders if not s.decisions else []:
-        for key, meta in specs.items():
-            if meta["kind"] == "fact":
-                found = setting_value(s, f"{prefix}.{key}", where, key, meta, entries)
-                if found is not MISSING:
-                    values[prefix][key] = found
-    ordered = [{key: values[prefix][key] for key in specs if key in values[prefix]} for prefix, _, specs in holders]
-    entry = {"settings": ordered[0]} if spec.get("settings") else {}
-    entry["extensions"] = dict(zip(chosen, ordered[1:]))
+            found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
+                            decision=meta["kind"] == "decision")
+            if found is not MISSING and not (found == "" and meta["kind"] == "fact" and "default" not in meta):
+                values[key] = found
+        ordered.append(values)
+    entry = {"settings": ordered[0]} if ordered[0] else {}
+    if chosen:
+        entry["extensions"] = {extension: {"settings": values} if values else {} for extension, values in zip(chosen, ordered[1:])}
     return entry
 
 
-def setting_value(s: Session, key: str, where: str, name: str, meta: dict, entries: dict):
-    parse = setting_parser(where, name, meta)
-    if meta["kind"] == "decision":
-        if "in" in meta:
-            return s.ask(listed_question(entries, key, where, meta, parse))
-        return s.ask(decision_question(key, where, meta, parse))
-    value = s.value(key, parse, MISSING, asked=True)
-    if value is MISSING:
-        value = s.ask(fact_question(key, where, meta, parse))
-    return MISSING if value == "" else value
-
-
-def app_sides(stack: str, paths: frozenset[str]) -> list[str]:
-    if stack in STACKS_WITH_ADAPTER:
-        return [side for side in SIDES if f"{side}/{stack}" in paths]
-    if stack == "other":
-        return [side for side in SIDES if side in paths]
-    return ["backend"] * ("backend" in paths)
-
-
-APP_FACTS = frozenset({"path", "stack", "doc", "skill"})
-
-
-def entries_parser(roles: tuple[str, ...]):
+def app_parser(field: str):
     def parse(raw) -> dict:
         value = {} if raw in ("", None) else object_parser(raw)
-        if not entries_shape(value, roles):
-            raise ValueError(msg("answer_entries", ", ".join(roles)))
+        problems = shape_problems(value, app_shape(field), field)
+        if problems:
+            raise ValueError(problems[0])
         return value
     return parse
 
 
-def app_entries(s: Session, modules: dict) -> list[dict]:
-    paths = enabled({"modules": modules})
-    known = sorted({key.split(".")[1] for key in s.answers if key.startswith("apps.") and key.count(".") >= 2})
-    if not known and not any(side in paths for side in SIDES):
-        return []
-
-    def chosen(raw) -> list[str]:
-        picked = listed(raw)
-        broken = [name for name in picked if not isinstance(name, str) or slug(name).strip("-") != name]
-        if broken:
-            raise ValueError(msg("answer_app_ids", ", ".join(map(str, broken))))
-        return picked
-
-    question = Question("apps", "text", msg("q_apps"), [], known, rule=msg("rule_apps"), parse=chosen)
-    apps = []
-    for name in s.ask(question):
-        where = f"apps.{name}"
-        path = s.ask(Question(f"{where}.path", "text", msg("q_app_path", name), [], None, parse=matching(r"[^\s/][^\s]*")))
-        stack = s.ask(Question(f"{where}.stack", "text", msg("q_app_stack", name), [], None, rule=", ".join(KNOWN_STACKS),
-                               parse=one_of(list(KNOWN_STACKS))))
-        sides = app_sides(stack, paths) or list(SIDES)
-        side = sides[0] if len(sides) == 1 else s.ask(Question(
-            f"{where}.side", "single", msg("q_app_side", name, path),
-            [option(item, item) for item in sides], "frontend" if "frontend" in sides else sides[0], parse=one_of(sides)))
-        app = {"id": name, "path": path, "side": side, "stack": stack}
-        scripts = package_scripts(s.root / path / "package.json") if stack == "node" and s.root else None
-        app["check"] = s.ask(Question(f"{where}.check", "text", msg("q_app_check", name), [], None,
-                                      "", msg("rule_app_check"), parse=app_check(stack, scripts)))
-        roles = app_roles()
-        entries = s.ask(Question(f"{where}.entries", "text", msg("q_app_entries", name), [], {},
-                                 "", msg("rule_app_entries", ", ".join(roles)), parse=entries_parser(roles)))
-        if entries:
-            app["entries"] = entries
-        configs = s.ask(Question(f"{where}.configs", "text", msg("q_app_configs", name), [], [],
-                                 "", msg("rule_app_configs"), parse=docs_list))
-        if configs:
-            app["configs"] = configs
-        if stack not in STACKS_WITH_ADAPTER and "architecture" not in entries:
-            app["architectureWaiver"] = s.ask(Question(f"{where}.architectureWaiver", "text", msg("q_app_waiver", name),
-                                                       rule=msg("rule_app_waiver"), parse=present))
-        if stack == "node":
-            waiver = s.ask(Question(f"{where}.architectureWaiver", "text", msg("q_app_layers", name), [], "",
-                                    rule=msg("rule_app_layers"), parse=optional_text))
-            if waiver:
-                app["architectureWaiver"] = waiver
-                if entries.get("architecture") == entries.get("lint"):
-                    entries.pop("architecture", None)
-                    if not entries:
-                        app.pop("entries", None)
-        for extra in ("doc", "skill"):
-            found = s.value(f"{where}.{extra}", optional_text, "")
-            if found:
-                app[extra] = found
-        apps.append(app)
-    return apps
+APP_PARSERS = {"path": matching(r"[^\s/][^\s]*"), "stack": one_of(list(KNOWN_STACKS)), "check": present,
+               "entries": app_parser("entries"), "configs": docs_list, "uses": docs_list, "waivers": app_parser("waivers")}
 
 
-def answers_from(project: dict, catalog: dict) -> dict:
+def holder_answers(prefix: str, holder: dict) -> dict:
+    found = {f"{prefix}.settings.{key}": value for key, value in (holder.get("settings") or {}).items()}
+    off = holder.get("off") if isinstance(holder.get("off"), dict) else {}
+    found.update({f"{prefix}.off.{field}": off[field] for field in OFF_FIELDS if field in off})
+    return found
+
+
+def answers_from(project: dict, catalog: dict, installed: frozenset[str] = frozenset()) -> dict:
     found: dict = {}
     modules = modules_of(project)
-    sides = tuple(side for side in SIDES if is_on(modules.get(side)))
-    found.update({"shape": name for name, shape in SHAPES.items() if shape == sides})
     found.update({key: lookup(project, key) for key in IDENTITY if lookup(project, key) is not None})
-    found.update({f"agents.{key}": project["agents"][key] for key in catalog["agents"]
-                  if isinstance(project.get("agents"), dict) and key in project["agents"]})
     docs = project.get("docs") if isinstance(project.get("docs"), dict) else {}
-    found.update({f"docs.{key}": docs[key] for key in DOCS_ASKED if key in docs})
-    if "docs.vendoredSkills" in found:
-        found["docs.vendoredSkills"] = own_skills(found["docs.vendoredSkills"], shipped_skills(catalog))
-    if changed := {key: value for key, value in docs.items() if key not in DOCS_ASKED and DOCS.get(key) != value}:
+    found.update({f"docs.{key}": docs[key] for key in DOCS_KEYS if key in docs})
+    if changed := {key: value for key, value in docs.items()
+                   if key not in DOCS_KEYS and DOCS.get(key) != value}:
         found["docs"] = changed
     found.update({key: project[key] for key in OWN_SECTIONS if isinstance(project.get(key), dict) and project[key]})
+    paths = enabled(project)
     for name, spec in catalog["modules"].items():
         entry = modules.get(name)
-        if entry is None:
-            continue
-        if not is_on(entry):
-            reason = entry.get("off") if isinstance(entry, dict) else None
-            if reason != inapplicable(spec):
+        if not isinstance(entry, dict):
+            if name in installed and not unmet(spec, paths):
                 found[f"modules.{name}"] = OFF
-                if isinstance(reason, str) and not reason.strip():
-                    raise Refusal(msg("configure_bad_answer", f"modules.{name}.off", msg("answer_empty")))
-                if own_reason(spec, reason):
-                    found[f"modules.{name}.off"] = reason
             continue
+        found.update(holder_answers(f"modules.{name}", entry))
         extensions = entry.get("extensions") if isinstance(entry.get("extensions"), dict) else {}
-        found.update(choice_answers(name, spec, list(extensions)))
-        for key, value in (entry.get("settings") or {}).items():
-            found[f"modules.{name}.settings.{key}"] = value
-        for extension, values in extensions.items():
-            for key, value in (values or {}).items():
-                found[f"modules.{name}.extensions.{extension}.{key}"] = value
+        for extension, holder in extensions.items():
+            if isinstance(holder, dict):
+                found.update(holder_answers(f"modules.{name}.extensions.{extension}", holder))
+        if not is_on(entry):
+            found[f"modules.{name}"] = OFF
+            continue
+        found.update(choice_answers(name, spec, [extension for extension, holder in extensions.items() if is_on(holder)]))
     apps = [app for app in project.get("apps", []) if isinstance(app, dict) and isinstance(app.get("id"), str)]
     if isinstance(project.get("apps"), list):
         found["apps"] = [app["id"] for app in apps]
@@ -364,77 +622,32 @@ def answers_from(project: dict, catalog: dict) -> dict:
 
 def known_id(key: str, catalog: dict) -> None:
     parts = key.split(".")
-    if len(parts) == 2 and parts[0] == "agents" and parts[1] in catalog["agents"]:
-        return
-    if key in ("shape", "apps", "docs", *OWN_SECTIONS, *SUMMARIES) or key in IDENTITY or key.removeprefix("docs.") in DOCS_ASKED:
+    if key in ("apps", "docs", *TREE_ONLY, *OWN_SECTIONS) or key in IDENTITY or key.removeprefix("docs.") in DOCS_KEYS \
+            or STAND.fullmatch(key):
         return
     if parts[0] == "apps" and len(parts) == 3 and NAME.match(parts[1]) and parts[2] in APP_FIELDS:
         return
     if parts[0] == "apps" and parts[-1] == "architectureGate":
         raise Refusal(msg("configure_architecture_gate", key, parts[1]))
-    head, _, tail = key.removeprefix("modules.").partition(".")
-    name, _, slot = head.partition(":")
-    spec = catalog["modules"].get(name) if key.startswith("modules.") else None
-    if spec is not None:
-        if any(key == question.id for question in choice_groups(name, spec)) or tail == "off" and not slot:
-            return
-        group, _, rest = tail.partition(".")
-        if group == "extensions":
-            extension, _, rest = rest.partition(".")
-            specs = spec.get("extensions", {}).get(extension, {}).get("settings", {})
-        else:
-            specs = spec.get("settings", {}) if group == "settings" else {}
-        setting_name, _, sub = rest.partition(".")
-        meta = specs.get(setting_name)
-        if not slot and meta and not sub:
-            return
+    spec = catalog["modules"].get(parts[1]) if parts[0] == "modules" and len(parts) > 1 else None
+    rest = parts[2:]
+    if spec is not None and rest[:1] == ["extensions"] and len(rest) > 1:
+        spec, rest = spec.get("extensions", {}).get(rest[1]), rest[2:]
+    if spec is not None and (not rest or rest[:1] == ["off"] and rest[1:] in (["reason"], ["replacement"])
+                             or len(rest) == 2 and rest[0] == "settings" and rest[1] in spec.get("settings", {})):
+        return
     raise Refusal(msg("configure_unknown_id", key))
 
 
-def read_answers(root: Path) -> dict:
-    path = root / ANSWERS
-    return load_json(path, msg("answers_broken", path)) if path.exists() else {"answers": {}}
-
-
-def manifest_stale(root: Path, state: dict) -> bool:
+def owned(root: Path, catalog: dict) -> dict:
     target = root / PROJECT
-    return target.is_file() and sha256(target.read_bytes()) != state.get("manifest")
-
-
-def stamped(state: dict, data: bytes, found: dict) -> None:
-    state["manifest"], state["manifestKeys"] = sha256(data), sorted(found)
-
-
-def imported(root: Path, state: dict, catalog: dict) -> None:
-    answers, target = state.setdefault("answers", {}), root / PROJECT
-    found = answers_from(load_json(target, msg("no_project", target)), catalog)
-    for key in set(state.get("manifestKeys", [])) - set(found):
-        answers.pop(key, None)
-    for key, value in found.items():
-        if answers.get(key, {}).get("value") != value:
-            answers[key] = {"value": value, "by": "owner"}
-    stamped(state, target.read_bytes(), found)
-
-
-def followed(root: Path, catalog: dict) -> dict | None:
-    state = read_answers(root) if (root / ANSWERS).is_file() else None
-    if state is None or not manifest_stale(root, state):
-        return None
-    imported(root, state, catalog)
-    return state
-
-
-def write_answers(root: Path, state: dict) -> None:
-    data = {"_": [msg("answers_note_1"), msg("answers_note_2")]}
-    if state.get("manifest"):
-        data["manifest"], data["manifestKeys"] = state["manifest"], state.get("manifestKeys", [])
-    data["answers"] = dict(sorted(state["answers"].items()))
-    if state.get("reopened"):
-        data["reopened"] = dict(sorted(state["reopened"].items()))
-    if state.get("alone"):
-        data["alone"] = state["alone"]
-    (root / ANSWERS).parent.mkdir(parents=True, exist_ok=True)
-    (root / ANSWERS).write_text(json_text(data), encoding="utf-8", newline="\n")
+    if not target.is_file():
+        return {}
+    installed = root / INSTALLED_CATALOG
+    known = frozenset(load_json(installed, msg("no_catalog", installed)).get("modules", {})) if installed.is_file() else frozenset()
+    found = answers_from(load_json(target, msg("no_project", target)), catalog, known)
+    return {key: {"value": value, "by": "owner"} for key, value in found.items()
+            if key not in TREE_ONLY and not STAND.fullmatch(key)}
 
 
 def packed_decisions() -> dict:
@@ -442,146 +655,47 @@ def packed_decisions() -> dict:
     return load_json(path, msg("json_broken", path, "-")).get("decisions", {}) if path.is_file() else {}
 
 
-MODULE_CHOICE = re.compile(r"modules\.[a-z0-9-]+(:[a-z0-9-]+)?")
+def tree_answers(catalog: dict, root: Path, answers: dict) -> dict:
+    session = Session(catalog, root, json.loads(json.dumps(answers)), inferring=True, settled=True)
+    try:
+        configured(session)
+    except Pending:
+        pass
+    return {key: answered(session, key) for key in session.asked if key in session.answers}
 
 
-def removed(item: Question, value):
-    if not MODULE_CHOICE.fullmatch(item.id):
-        return value
-    offered = {option["value"] for option in item.options}
-    for empty in (OFF, NONE):
-        if empty in offered:
-            return [empty] if item.kind == "multi" else empty
-    return value
-
-
-def owner_question(catalog: dict, root: Path, answers: dict, incoming: set, reopened: dict,
-                   summaries: dict, alone: set) -> Question | None:
-    while True:
-        session = Session(catalog, root, answers, incoming, reopened=reopened, decisions=True, batching=True, alone=alone)
-        try:
-            configured(session)
-        except Pending:
-            pass
-        group = None if session.single else DEFAULTS if session.batch[DEFAULTS] else None
-        if group is None:
-            return session.single
-        question = summary_question(group, session.batch[group])
-        if group not in summaries:
-            return question
-        try:
-            revised = question.parse(summaries.pop(group))
-        except ValueError as error:
-            raise Refusal(msg("configure_bad_answer", group, error)) from None
-        for item, value in session.batch[group]:
-            if item.id in revised:
-                answers.pop(item.id, None)
-                reopened[item.id] = removed(item, value)
-                alone.add(item.id)
-            else:
-                listed = item.catalog_value is not None and value == item.catalog_value
-                answers[item.id] = {"value": value, "by": "default" if listed else "owner"}
-
-
-def migrate(answers: dict, reopened: dict, catalog: dict, alone: set) -> None:
-    for entry in answers.values():
-        if entry.get("by") == "detected":
-            entry["by"] = "owner"
-    runners = answers.get("agents.runners", {})
-    if isinstance(runners.get("value"), dict) and "agents.tools" not in answers:
-        answers["agents.tools"] = {"by": runners.get("by", "owner"), "value": {
-            name: {key: record[key] for key in ("allowedTools", "disallowedTools") if key in record}
-            for name, record in runners["value"].items() if name in catalog["agents"]["tools"]["default"]
-            and isinstance(record, dict)}}
-    kinds = catalog["modules"]["ci-agent"]["extensions"]
-    found = set()
-    for module in (name for name, spec in catalog["modules"].items() if "ci-agent" in spec.get("requires", ())):
-        entry = answers.get(f"modules.{module}", {})
-        kind = entry.get("value")
-        if kind not in kinds:
-            continue
-        found.add(kind)
-        answers.setdefault("modules.ci-agent", {"value": kind, "by": entry.get("by", "owner")})
-        entry["value"] = "on"
-        auth = answers.pop(f"modules.{module}.extensions.{kind}.auth", None)
-        if auth:
-            answers.setdefault(f"modules.ci-agent.extensions.{kind}.auth", auth)
-    if len(found) > 1:
-        reopened["modules.ci-agent"] = answers.pop("modules.ci-agent")["value"]
-        alone.add("modules.ci-agent")
-
-
-def held(root: Path, answers: dict, reopened: dict, catalog: dict) -> None:
-    manifest = root / PROJECT
-    if not manifest.is_file():
-        return
-    project = load_json(manifest, msg("json_broken", manifest, "-"))
-    for key, value in answers_from(project, catalog).items():
-        if key.startswith("apps.") and key not in answers and key not in reopened:
-            answers[key] = {"value": value, "by": "owner"}
-
-
-def reopen_all(answers: dict, reopened: dict) -> None:
-    for key in list(answers):
-        by = answers[key].get("by")
-        if key.startswith("apps.") and key.rsplit(".", 1)[-1] in APP_FACTS:
-            continue
-        if by == "default":
-            del answers[key]
-        elif by != PACKED:
-            entry = answers.pop(key)
-            reopened[key] = entry.get("value", entry.get("raw"))
-
-
-def settle(root: Path, given: dict | None = None, change: bool = False) -> tuple[Question | None, list[str]]:
-    given = dict(given or {})
+def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question | None, list[str]]:
+    given = dict(given)
     catalog = load_catalog()
-    state = read_answers(root)
-    answers, reopened = state.setdefault("answers", {}), state.setdefault("reopened", {})
-    alone = set(state.get("alone", []))
-    migrate(answers, reopened, catalog, alone)
-    held(root, answers, reopened, catalog)
-    for entries in (answers, reopened):
-        for key in list(entries):
-            try:
-                known_id(key, catalog)
-            except Refusal:
-                del entries[key]
-    if manifest_stale(root, state):
-        imported(root, state, catalog)
-    for key, value in packed_decisions().items():
+    if "answers" not in state:
+        state["answers"] = owned(root, catalog)
+    answers, reopened, incoming = state["answers"], state.setdefault("reopened", {}), state.setdefault("incoming", set())
+    existing = (root / PROJECT).is_file()
+    packed = packed_decisions()
+    for key, value in packed.items():
         if key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": PACKED}
     if change:
-        reopen_all(answers, reopened)
-        alone.clear()
-    summaries = {key: given.pop(key) for key in SUMMARIES if key in given}
+        for key, value in tree_answers(catalog, root, answers).items():
+            answers.pop(key, None)
+            reopened[key] = value
     for key, value in given.items():
         known_id(key, catalog)
         answers[key] = {"raw": value, "by": "owner"}
         reopened.pop(key, None)
-        alone.discard(key)
-    pending = owner_question(catalog, root, answers, set(given), reopened, summaries, alone)
-    if summaries:
-        raise Refusal(msg("configure_summary_unused", ", ".join(sorted(summaries))))
-    session = Session(catalog, root, answers, set(given), reopened=reopened)
-    project = None
-    if pending is None:
-        try:
-            project = configured(session)
-        except Pending as stop:
-            pending = stop.question
-    problems = []
+        incoming.add(key)
+    session = Session(catalog, root, answers, incoming, reopened=reopened,
+                      inferring=(existing or bool(packed)) and not reopened, settled=existing and not reopened)
+    pending, project, problems = None, None, []
+    try:
+        project = configured(session)
+    except Pending as stop:
+        pending = stop.question
     if project is not None:
-        target, text = root / PROJECT, json_text(project)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.is_file() or target.read_text(encoding="utf-8") != text:
+        problems = validate(stripped(project), root, catalog)
+        target, text = root / PROJECT, json_text(stripped(project))
+        if not problems and (not target.is_file() or target.read_text(encoding="utf-8") != text):
+            target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8", newline="\n")
-        stamped(state, text.encode("utf-8"), answers_from(project, catalog))
-        problems = validate(project, root, catalog)
-        for key, value in reopened.items():
-            answers.setdefault(key, {"value": value, "by": "owner"})
         reopened.clear()
-    state["alone"] = sorted(alone & set(reopened))
-    write_answers(root, state)
     return pending, problems

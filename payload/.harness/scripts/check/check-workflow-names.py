@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import sys
@@ -24,24 +25,27 @@ def steps(path: str):
         yield line_of(text, found.start(1)), found.group(1).strip("'\"")
 
 
-spellings: dict[str, dict[str, list[str]]] = {}
-total = 0
-for path in workflow_files():
-    total += 1
-    name = os.path.relpath(path, ROOT)
-    for number, step in steps(path):
-        spellings.setdefault(key(step), {}).setdefault(step, []).append(f"{name}:{number}")
+def main() -> int:
+    argparse.ArgumentParser(description=msg("wfnames_cli")).parse_args()
+    spellings: dict[str, dict[str, list[str]]] = {}
+    for path in workflow_files():
+        name = os.path.relpath(path, ROOT)
+        for number, step in steps(path):
+            spellings.setdefault(key(step), {}).setdefault(step, []).append(f"{name}:{number}")
 
-split = {k: v for k, v in spellings.items() if len(v) > 1}
-for variants in split.values():
-    print(msg("wfnames_split"))
-    for spelling, places in sorted(variants.items()):
-        print(f"    {spelling!r} - {', '.join(places)}")
+    split = {k: v for k, v in spellings.items() if len(v) > 1}
+    for variants in split.values():
+        print(msg("wfnames_split"))
+        for spelling, places in sorted(variants.items()):
+            print(f"    {spelling!r} - {', '.join(places)}")
 
-if split:
-    print()
-    print(msg("wfnames_count", len(split)))
-    print(msg("wfnames_doc"))
-    sys.exit(1)
+    if split:
+        print()
+        print(msg("wfnames_count", len(split)))
+        print(msg("wfnames_doc"))
+        return 1
+    return 0
 
-print(msg("wfnames_clean", total))
+
+if __name__ == "__main__":
+    sys.exit(main())

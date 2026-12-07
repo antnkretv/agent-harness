@@ -1,23 +1,6 @@
-"""Установка, обновление и проверка harness в репозитории проекта.
-
-Установщик живет только в архиве комплекта и в проект не ставится. Порядок действий и критерии
-готовности - AGENT.md комплекта, устройство установленного слоя - .harness/docs/harness.md.
-
-    ./payload/.harness/hooks/python.cmd ah.py init --target <repo>      # подключение проекта в терминале: вопросы настройки, затем apply
-    python3 .harness/ah.py change                                       # смена настроек в терминале: все вопросы с прежними ответами, затем apply
-    ./payload/.harness/hooks/python.cmd ah.py pack --config <манифест или config.json> --out <каталог>  # архив под решения
-    ./payload/.harness/hooks/python.cmd ah.py apply --target <repo> [--archive <архив этой сборки>]  # слой и ответы по манифесту, без вопросов
-    ./payload/.harness/hooks/python.cmd ah.py install --target <repo>   # файлы комплекта версии из lock.json; обычно через .harness/ah.py
-    python3 .harness/ah.py upgrade [--version <версия>]                 # новая версия: ветка, apply, lock, PR
-    ./payload/.harness/hooks/python.cmd ah.py verify --target <repo>    # приемка: параметры, реестр, гейты, пробы
-    ./payload/.harness/hooks/python.cmd ah.py status --target <repo>    # файлы комплекта, которые apply перезапишет
-    ./payload/.harness/hooks/python.cmd ah.py doctor --target <repo>    # зависимости комплекта против машины
-"""
-
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 
 from .archive import pack
@@ -25,76 +8,74 @@ from .catalog import load_catalog
 from .install import apply
 from .lifecycle import change, init, upgrade
 from .lock_install import install
-from .resources import Refusal, kit_root
+from .resources import Refusal, msg
 from .review import providers, review
 from .verify import doctor, status, verify
 
 
-def workspace(args: argparse.Namespace) -> int:
-    script = kit_root() / "payload/.harness/scripts/pipeline/task-worktree.py"
-    command = [sys.executable, str(script), "start", "--root", args.target, "--base", args.base, "--type", "chore", "--key", args.key]
-    return subprocess.run(command, check=False).returncode
-
-
-def arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=msg("cli_about"))
     commands = parser.add_subparsers(dest="command", required=True)
-    initialized = commands.add_parser("init", help="подключить проект: вопросы настройки, затем оболочка, манифест и lock")
-    initialized.add_argument("--archive", help="архив этой версии; без него init скачивает архив выпуска")
+    initialized = commands.add_parser("init", help=msg("cli_init"))
+    initialized.add_argument("--archive", help=msg("cli_init_archive"))
     initialized.set_defaults(handler=init)
-    changed = commands.add_parser("change", help="сменить настройки: все вопросы с прежними ответами, затем apply")
+    changed = commands.add_parser("change", help=msg("cli_change"))
     changed.set_defaults(handler=change)
-    upgraded = commands.add_parser("upgrade", help="новая версия комплекта: ветка задачи, apply новой версией, lock и PR")
+    upgraded = commands.add_parser("upgrade", help=msg("cli_upgrade"))
     chosen = upgraded.add_mutually_exclusive_group()
-    chosen.add_argument("--version", help="версия выпуска; без нее и без --commit - последний выпуск")
-    chosen.add_argument("--commit", help="ветка или коммит репозитория комплекта: архив собирается из исходника этого коммита")
-    chosen.add_argument("--new-archive", help="архив новой версии вместо скачивания выпуска; --archive забирает загрузчик")
-    upgraded.add_argument("--base", help="база ветки и PR; без нее - git.baseBranch манифеста")
-    upgraded.add_argument("--no-pr", action="store_true", help="обновить рабочую копию на месте, без ветки и PR")
+    chosen.add_argument("--version", help=msg("cli_version"))
+    chosen.add_argument("--new-archive", help=msg("cli_init_archive"))
+    for command in (initialized, changed, upgraded):
+        command.add_argument("--answer", action="append", default=[], metavar="KEY=VALUE",
+                             help=msg("cli_answer"))
     upgraded.set_defaults(handler=upgrade)
-    packed = commands.add_parser("pack", help="архив комплекта под решения манифеста или config.json")
-    packed.add_argument("--config", required=True, help="манифест проекта или config.json с решениями")
-    packed.add_argument("--out", default=".", help="каталог архива")
+    packed = commands.add_parser("pack", help=msg("cli_pack"))
+    packed.add_argument("--config", required=True, help=msg("cli_pack_config"))
+    packed.add_argument("--out", default=".", help=msg("cli_pack_out"))
     packed.set_defaults(handler=pack)
-    allocated = commands.add_parser("workspace", help="выделить рабочую копию задачи до установки или обновления")
-    allocated.add_argument("--base", required=True, help="база рабочей копии: origin/<ветка>, без поставщика кода - refs/heads/<ветка>")
-    allocated.add_argument("--key", default="harness-install", help="постоянный ключ задачи установки или обновления: часть имени ветки chore/<ключ>, по умолчанию %(default)s")
-    allocated.set_defaults(handler=workspace)
-    reviewed = commands.add_parser("review", help="подготовить или собрать локальный круг ревью PR первой установки доверенным архивом комплекта")
-    reviewed.add_argument("--archive", required=True, help="доверенный архив комплекта .tar.gz вне проекта; его контрольную сумму берут не из PR")
-    reviewed.add_argument("--sha256", required=True, help="SHA-256 всего доверенного архива, полученный вне PR")
-    reviewed.add_argument("--pr", required=True, type=int, help="номер PR установки")
-    reviewed.add_argument("--base", default="origin/develop", help="база разбора; по умолчанию %(default)s")
-    reviewed.add_argument("--work", required=True, help="каталог пакета круга вне рабочей копии проекта")
-    reviewed.add_argument("--provider", choices=providers(load_catalog()), required=True, help="агент, чьи сессии проходят круг")
-    reviewed.add_argument("--reason", default="unavailable", help="ключ причины локального круга из LocalReason реестра шаблонов")
-    reviewed.add_argument("--context", default="", help="файл с постановкой и телом PR")
-    reviewed.add_argument("--pass", dest="passes", action="append", metavar="ID", help="поднять только этот проход, повторяемый")
-    reviewed.add_argument("--collect", action="store_true", help="собрать ответы проходов подготовленного круга")
+    reviewed = commands.add_parser("review", help=msg("cli_review"))
+    reviewed.add_argument("--archive", required=True, help=msg("cli_review_archive"))
+    reviewed.add_argument("--sha256", required=True, help=msg("cli_review_sha"))
+    reviewed.add_argument("--pr", required=True, type=int, help=msg("cli_review_pr"))
+    reviewed.add_argument("--base", default="origin/develop", help=msg("cli_review_base", "%(default)s"))
+    reviewed.add_argument("--work", required=True, help=msg("cli_review_work"))
+    reviewed.add_argument("--provider", choices=providers(load_catalog()), required=True, help=msg("cli_review_provider"))
+    reviewed.add_argument("--reason", default="unavailable", help=msg("cli_review_reason"))
+    reviewed.add_argument("--context", default="", help=msg("cli_review_context"))
+    reviewed.add_argument("--pass", dest="passes", action="append", metavar="ID", help=msg("cli_review_pass"))
+    reviewed.add_argument("--collect", action="store_true", help=msg("cli_review_collect"))
     reviewed.set_defaults(handler=review)
-    applied = commands.add_parser("apply", help="установить или обновить harness")
-    applied.add_argument("--dry-run", action="store_true", help="показать план без записи")
-    applied.add_argument("--archive", help="архив этой сборки: lock.json закрепляет его tree, а сам он идет в кеш версий")
+    applied = commands.add_parser("apply", help=msg("cli_apply"))
+    applied.add_argument("--dry-run", action="store_true", help=msg("cli_apply_dry_run"))
+    applied.add_argument("--archive", help=msg("cli_apply_archive"))
+    applied.add_argument("--stage-gates", action="store_true",
+                         help=msg("cli_apply_stage_gates"))
     applied.set_defaults(handler=apply)
-    commands.add_parser("install", help="поставить файлы комплекта версии из lock.json в рабочую копию").set_defaults(handler=install)
-    verified = commands.add_parser("verify", help="приемка установки")
-    verified.add_argument("--no-gates", action="store_true", help="без гейтов дерева и проб: приемка самой установки")
-    verified.add_argument("--no-probes", action="store_true", help="без отрицательных проб гейтов")
+    commands.add_parser("install", help=msg("cli_install")).set_defaults(handler=install)
+    verified = commands.add_parser("verify", help=msg("cli_verify"))
+    verified.add_argument("--no-gates", action="store_true", help=msg("cli_verify_no_gates"))
+    verified.add_argument("--no-probes", action="store_true", help=msg("cli_verify_no_probes"))
     verified.set_defaults(handler=verify)
-    commands.add_parser("status", help="файлы и блоки комплекта, разошедшиеся с версией комплекта: apply их перезапишет").set_defaults(handler=status)
-    doctored = commands.add_parser("doctor", help="зависимости комплекта против машины")
-    doctored.add_argument("--ci", action="store_true", help="зависимости CI обязательны")
+    commands.add_parser("status", help=msg("cli_status")).set_defaults(handler=status)
+    doctored = commands.add_parser("doctor", help=msg("cli_doctor"))
+    doctored.add_argument("--ci", action="store_true", help=msg("cli_doctor_ci"))
     doctored.set_defaults(handler=doctor)
     for command in commands.choices.values():
         if command is not packed:
-            command.add_argument("--target", default=".", help="корень репозитория проекта")
-    return parser.parse_args()
+            command.add_argument("--target", default=".", help=msg("cli_target"))
+    return parser
+
+
+def archive_commands() -> set[str]:
+    commands = next(action for action in parser()._actions if isinstance(action, argparse._SubParsersAction))
+    return {name for name, command in commands.choices.items()
+            if any("--archive" in action.option_strings for action in command._actions)}
 
 
 def main() -> int:
     try:
-        args = arguments()
+        args = parser().parse_args()
         return args.handler(args)
     except Refusal as refusal:
         print(str(refusal), file=sys.stderr)
-        return 2
+        return 1

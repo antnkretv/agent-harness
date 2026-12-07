@@ -5,6 +5,7 @@ compatibility: "Requires spec-kit project structure with .specify/ directory"
 metadata:
   author: "github-spec-kit"
   source: "templates/commands/converge.md"
+  version: "1.4.5"
 user-invocable: true
 disable-model-invocation: false
 ---
@@ -16,7 +17,7 @@ disable-model-invocation: false
 $ARGUMENTS
 ```
 
-Consider the user input before proceeding (if not empty).
+You **MUST** consider the user input before proceeding (if not empty).
 
 ## Pre-Execution Checks
 
@@ -67,7 +68,7 @@ source of intent** (with the constitution as governing constraints), assess the 
 state of the code, determine which requirements, acceptance criteria, plan decisions, and
 existing tasks are unmet, incomplete, or only partially satisfied, and **append each piece
 of remaining work as a new, traceable task** at the bottom of `tasks.md` so that
-`/speckit-implement` can complete it. Run this command only after
+`/speckit-implement` can complete it. This command MUST run only after
 `/speckit-implement` has run on the current `tasks.md`, and after `/speckit-tasks` has produced a complete `tasks.md`.
 
 This is **not** a diff tool and does **not** track changes. It assesses the present state
@@ -75,8 +76,8 @@ of the code relative to the feature's artifacts — no git, no branch comparison
 
 ## Operating Constraints
 
-**Append-only**: the command's only write is appending a new
-`## Phase N: Convergence` section to `tasks.md`. It does not:
+**APPEND-ONLY, NEVER REWRITE**: The command's **only** write is appending a new
+`## Phase N: Convergence` section to `tasks.md`. It MUST NOT:
 
 - modify `spec.md` or `plan.md` in any way;
 - rewrite, renumber, reorder, or delete any existing task (including tasks from a prior
@@ -84,8 +85,8 @@ of the code relative to the feature's artifacts — no git, no branch comparison
 - modify, create, or delete any application code — completing the appended tasks is the
   job of `/speckit-implement`.
 
-When the codebase already satisfies everything, the command leaves `tasks.md`
-byte-for-byte unchanged (no empty Convergence header) and report a clean result.
+When the codebase already satisfies everything, the command MUST leave `tasks.md`
+**byte-for-byte unchanged** (no empty Convergence header) and report a clean result.
 
 **Constitution Authority**: The project constitution (`.specify/memory/constitution.md`) is
 **non-negotiable**. Code that violates a MUST principle is the highest-severity finding and
