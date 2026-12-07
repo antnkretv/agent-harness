@@ -1,15 +1,19 @@
 variables:
   HARNESS_CI_IMAGE: python:3.13-bookworm
 
-workflow:
+{{#if module:review|issue-agent|release|tracker}}workflow:
   rules:
     - if: $HARNESS_PIPELINE || $HARNESS_RELEASE
       auto_cancel:
         on_new_commit: none
-{{#if module:tracker}}    - if: $CI_COMMIT_BRANCH == "{{git.baseBranch}}" && $CI_PIPELINE_SOURCE == "push"
+{{/if}}{{#if module:tracker}}    - if: $CI_COMMIT_BRANCH == "{{git.baseBranch}}" && $CI_PIPELINE_SOURCE == "push"
       auto_cancel:
         on_new_commit: none
-{{/if}}    - when: always
+{{/if}}{{#if module:review|issue-agent|release|tracker}}    - when: always
+
+{{/if}}.harness-install:
+  before_script:
+    - python3 .harness/ah.py install
 
 .harness-pipeline-account:
   environment:
@@ -25,23 +29,13 @@ workflow:
 
 .harness-toolchain:
   before_script:
-    - python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+    - python3 .harness/ah.py install
     - |
       set -euo pipefail
-      scripts=.harness/provisioning/scripts
-      solution=$(./.harness/hooks/python.cmd .harness/lib/manifest.py project/manifest.json .modules.backend.extensions.dotnet.solution || true)
-      if [ -n "$solution" ]; then
-        bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")"
-      fi
-      if [ -f .node-version ]; then
-        bash "$scripts/ensure-node.sh"
-        . "$scripts/toolchain-env.sh"
-        bash "$scripts/ensure-npm.sh"
-      fi
+      scripts=.harness/kit/utils/provisioning/scripts
+      bash "$scripts/ensure-stack.sh"
       for tool in vale shellcheck gitleaks; do
-        if [ -f "$scripts/ensure-$tool.sh" ]; then
-          bash "$scripts/ensure-$tool.sh"
-        fi
+        bash "$scripts/ensure-$tool.sh"
       done
       . "$scripts/toolchain-env.sh"
       if [ -n "${AGENT_PROVIDER:-}" ]; then
@@ -63,7 +57,7 @@ harness-check:
   script:
     - |
       set -euo pipefail
-      policy="$(./.harness/hooks/python.cmd .harness/lib/manifest.py project/manifest.json .git.baseBranch)"
+      policy="$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .git.baseBranch)"
       target_branch="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-$policy}"
       base_branch="$target_branch"
       case "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}" in release/*) base_branch="$policy" ;; esac
@@ -78,4 +72,4 @@ harness-check:
         scope=(--gates-only)
       done
       [ "$HARNESS_TARGET" = "$HARNESS_BASE" ] || scope+=(--since "$HARNESS_TARGET")
-      ./.harness/hooks/python.cmd .harness/scripts/check/check-all.py --base "$HARNESS_BASE" ${scope[@]+"${scope[@]}"}
+      ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base "$HARNESS_BASE" ${scope[@]+"${scope[@]}"}

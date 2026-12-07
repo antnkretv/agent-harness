@@ -1,14 +1,11 @@
-#!/usr/bin/env python3
 from __future__ import annotations
 
 import os
 import re
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib"))
-
-import forge  # noqa: E402
-from platform_messages import msg  # noqa: E402
+import forge
+from platform_messages import msg
 
 SKIPPED = 3
 PLACEMENTS = ("comment", "body")
@@ -22,8 +19,10 @@ def replace_block(current: str, marker: str, text: str) -> str:
     return f"{body}\n\n{block}\n" if body else f"{block}\n"
 
 
-def main() -> int:
-    change = os.environ["NOTIFY_FORGE_CHANGE"]
+def deliver() -> int:
+    change = os.environ.get("NOTIFY_FORGE_CHANGE", "")
+    if not change:
+        return SKIPPED
     marker = os.environ.get("NOTIFY_FORGE_MARKER", "")
     placement = os.environ.get("NOTIFY_FORGE_PLACEMENT", "comment")
     if not change.isdigit():
@@ -49,7 +48,3 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 1
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

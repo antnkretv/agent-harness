@@ -1,0 +1,825 @@
+from __future__ import annotations
+
+from session_results import session_result
+
+import agent_provider
+import review_evidence
+import review_inputs
+import process_config as pipeline
+import review_policy as planner
+import review_threads as threads
+import review_verdict as verdict
+import text_data
+import text_templates
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from ci_common import GIT_LOW_SPEED, READY_STATUS, ROOT, UNCHECKED, bash, agent_run_command, forge, harness_file, methodology, title, msg, place_trusted, say, tracker, GitError, git, git_run
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+PLAN_VERSION = 2
+
+PROVISIONING = harness_file("utils/provisioning/scripts")
+
+TRIES = 3
+
+FETCH_DEPTH = 50
+
+SESSION_MINUTES = 25
+
+PLAN_LIMIT = 64 * 1024
+
+HEAD_REF = "refs/review/head"
+BASE_REF = "refs/review/base"
+
+
+VERDICT_STATES = ("approved", "changes", "commented")
+
+DEFERRED = "{}.result.jsonl"
+STAGE = "{}.stage"
+
+
+class RoundError(RuntimeError):
+    pass
+
+
+class OwnerUnread(RoundError):
+    pass
+
+
+TOOL = "review-round"
+
+
+def report(level: str, text: str) -> None:
+    print(forge.annotation(level, text), flush=True)
+
+
+def flat(text: str) -> str:
+    return (text or "").replace("\r\n", " ").replace("\n", " ")
+
+
+def phrase(name: str, number: int) -> str:
+    return text_templates.fill(pipeline.phrase(name), {"ChangeRef": forge.change_ref(number)})
+
+
+def needs() -> dict:
+    try:
+        found = json.loads(os.environ.get("NEEDS") or "{}")
+    except ValueError:
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def job_outputs() -> dict[str, str]:
+    found: dict[str, str] = {}
+    for info in needs().values():
+        outputs = info.get("outputs") if isinstance(info, dict) else None
+        if isinstance(outputs, dict):
+            found.update({key: str(value) for key, value in outputs.items()})
+    return found
+
+
+def load_plan(path: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            found = json.load(handle)
+    except (OSError, ValueError) as error:
+        raise RoundError(msg("round_no_plan", error)) from None
+    if not isinstance(found, dict) or found.get("v") != PLAN_VERSION or not isinstance(found.get("passes"), list):
+        raise RoundError(msg("round_no_plan", path))
+    return found
+
+
+def registry(number: int, reviewer: str, notes: list) -> list:
+    try:
+        reviews = forge.reviews(number)
+    except forge.ForgeError as error:
+        raise RoundError(msg("round_reviews_failed", forge.change_ref(number), error)) from None
+    words = "|".join(re.escape(word) for word in methodology("tokens.verdicts").values())
+    decision = re.compile(rf"\b(?:{words})[.\s]*$")
+    rows = [mark for item in reversed(reviews) if item.author == reviewer and item.state in VERDICT_STATES
+            and (mark := review_evidence.review_mark(number, item, planner.headline(item.body), flat(item.body)))]
+    rows.reverse()
+    rows += [planner.Mark("commented", planner.note_headline(note.body), "", flat(note.body), note.created)
+             for note in notes if note.author != reviewer and decision.search(planner.note_headline(note.body)) and note.member]
+    return sorted(rows, key=lambda mark: mark.created)
+
+
+def changed_files(number: int) -> list[str]:
+    try:
+        found = forge.change_files(number)
+    except forge.ForgeError:
+        found = None
+    if found is None:
+        report("warning", msg("round_files_partial", forge.change_ref(number)))
+        return []
+    return list(found)
+
+
+def resolved(number: int, reviewer: str) -> list[str]:
+    try:
+        items = forge.review_threads(number)
+    except forge.ForgeError:
+        items = None
+    if items is None:
+        report("warning", msg("round_threads_unread", forge.change_ref(number)))
+        return []
+    return threads.resolved_context(items, [reviewer])
+
+
+def newest(lines: list[str], budget: int, cut: str) -> list[str]:
+    if budget <= 0:
+        return lines
+    kept, used = [], 0
+    for line in reversed(lines):
+        used += len(line) + 1
+        if used > budget:
+            break
+        kept.append(line)
+    kept.reverse()
+    return ([cut] if len(kept) < len(lines) else []) + kept
+
+
+def decided(entry: dict, marks: list, texts: dict[str, str], closed: list[str]) -> str:
+    marker = planner.marker(entry)
+    depth = methodology("review.limits.stallRounds")
+    chars = methodology("review.limits.decidedChars")
+    kept = []
+    for mark in marks:
+        if not planner.mine(mark, marker):
+            continue
+        body = mark.body[:chars] + " " + texts["decided-cut"] if chars < len(mark.body) else mark.body
+        kept.append(f"- {mark.state} ({mark.sha[:7]}) {mark.headline}: {body}")
+    kept = kept[-depth:]
+    text = "\n".join(kept) or texts["decided-empty"]
+    if entry.get("threads") and closed:
+        text += "\n\n" + texts["decided-resolved"] + "\n" + "\n".join(newest(closed, chars * depth, texts["decided-cut"]))
+    return text
+
+
+def notice(number: int, reviewer: str, notes: list, lines: list[str]) -> None:
+    said = [note.body for note in notes if note.author == reviewer]
+    for line in lines:
+        data = text_data.marked(line, "comment/review-stalled")
+        data.pop("template", None)
+        if text_data.said(said, "comment/review-stalled", data, line.split(".", 1)[0]):
+            continue
+        try:
+            forge.comment(number, line)
+        except forge.ForgeError as error:
+            report("warning", msg("round_stall_unsent", error))
+
+
+def compose(number: int, label: str, failed: str) -> dict:
+    change = forge.change(number)
+    if change is None:
+        raise RoundError(msg("round_no_change", forge.change_ref(number), forge.repo()))
+    why = yielded(forge.run_url(), number, change.head_sha)
+    if why:
+        say(TOOL, why)
+        return {"v": PLAN_VERSION, "change": number, "head": change.head_sha, "base": change.base,
+                "fetch": change.fetch_ref, "reviewer": "", "url": forge.run_url(), "yielded": why,
+                "passes": [{"id": entry["id"], "title": title("pass", entry["id"]), "job": entry["job"],
+                            "result": verdict.context(entry["id"]), "run": False,
+                            "why": why, "decided": ""}
+                           for entry in planner.passes()]}
+    forge.remove_label(number, label)
+    try:
+        forge.remove_label(number, failed)
+    except forge.ForgeError as error:
+        report("warning", msg("round_unlabel_failed", failed, error))
+
+    provider = pipeline.ci_kind("reviewer")
+    if provider not in pipeline.RUNNER_KINDS:
+        raise RoundError(msg("round_provider_unknown", provider, ", ".join(pipeline.RUNNER_KINDS)))
+    entries = planner.passes()
+    if not entries:
+        raise RoundError(msg("round_passes_empty"))
+    if not agent_provider.authorized(provider):
+        raise RoundError(msg("round_no_auth", provider, ", ".join(agent_provider.CREDENTIALS.get(provider, ())) or "-"))
+    texts = {name: pipeline.phrase(name) for name in ("decided-missing", "decided-empty", "decided-cut",
+                                                      "decided-resolved")}
+    if not all(texts.values()):
+        raise RoundError(msg("round_phrases_missing"))
+
+    reviewer = forge.login()
+    if change.author == reviewer:
+        raise RoundError(msg("round_self_review", forge.change_ref(number), reviewer))
+    try:
+        notes = forge.notes(number)
+    except forge.ForgeError as error:
+        raise RoundError(msg("round_notes_failed", forge.change_ref(number), error)) from None
+    marks = registry(number, reviewer, notes)
+    changed = changed_files(number)
+    closed = resolved(number, reviewer) if any(entry.get("threads") for entry in entries) else []
+    base_sha = getattr(change, "base_sha", "")
+    policy = review_evidence.policy_hash(base_sha)
+    task = review_evidence.task_hash(number)
+    if not base_sha:
+        raise RoundError(msg('runtime_current_base_sha_is_unavailable_review_cannot_be_planned'))
+    routes = {item.name: item for item in planner.route(marks, changed, change.head_sha, base_sha, policy, task)}
+
+    target = verdict.Target(number, change.head_sha, forge.run_url(), base_sha, policy, task)
+    if not verdict.trusted_publisher(target):
+        raise RoundError(msg("runtime_readiness_publication_requires_the_protected_ci_publisher_job"))
+    forge.set_commit_state(target.head, READY_STATUS, "pending", msg("runtime_ready_evidence_pending"), target.url)
+    for item in routes.values():
+        own = verdict.round_mark(target, item.name)
+        done = next((mark for mark in marks if mark.sha == change.head_sha and mark.base == base_sha
+                     and mark.policy == policy and mark.task == task and own in mark.body), None)
+        if item.run and done is not None:
+            written = verdict.restate(target, item.name, done.state, done.headline)
+        elif item.run:
+            written = verdict.pending(target, item.name)
+        else:
+            written = verdict.skip(target, item.name, item.why, item.outcome, changed)
+        if not written:
+            raise RoundError(msg("round_pending_failed", item.name) if item.run else msg("round_skip_failed", item.name))
+    notice(number, reviewer, notes, [item.stalled for item in routes.values() if item.stalled])
+
+    plan = {
+        "v": PLAN_VERSION,
+        "change": number,
+        "head": change.head_sha,
+        "base": change.base,
+        "base_sha": base_sha,
+        "policy": policy,
+        "task": task,
+        "changed": changed,
+        "fetch": change.fetch_ref,
+        "reviewer": reviewer,
+        "url": forge.run_url(),
+        "passes": [{
+            "id": entry["id"],
+            "title": title("pass", entry["id"]),
+            "job": entry["job"],
+            "result": verdict.context(entry["id"]),
+            "run": routes[entry["id"]].run,
+            "why": routes[entry["id"]].why,
+            "outcome": routes[entry["id"]].outcome,
+            "since": routes[entry["id"]].since,
+            "decided": decided(entry, marks, texts, closed),
+        } for entry in entries],
+    }
+    size = len(json.dumps(plan, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    if size > PLAN_LIMIT:
+        raise RoundError(msg("round_plan_too_big", size, PLAN_LIMIT))
+    raised = [item["id"] for item in plan["passes"] if item["run"]]
+    rest = [item["id"] for item in plan["passes"] if not item["run"]]
+    say(TOOL, msg("round_planned", change.head_sha[:7], ", ".join(raised) or "-", ", ".join(rest) or "-"))
+    return plan
+
+
+def prepare(args: argparse.Namespace) -> int:
+    label = forge.review_label()
+    failed = forge.review_label("failed")
+    try:
+        plan = compose(args.change, label, failed)
+        os.makedirs(os.path.dirname(os.path.abspath(args.plan)), exist_ok=True)
+        with open(args.plan, "w", encoding="utf-8") as handle:
+            json.dump(plan, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        if args.outputs:
+            for item in plan["passes"]:
+                forge.set_output(f"run_{item['id']}", "true" if item["run"] else "false")
+            forge.set_output("run_audit", "false" if plan.get("yielded") else "true")
+        return 0
+    except OwnerUnread as error:
+        report("error", str(error))
+        return 1
+    except Exception as error:  # noqa: BLE001
+        report("error", msg("round_prepare_failed", error, failed, label))
+        if not mark(args.change, failed):
+            report("error", msg("round_mark_failed", forge.change_ref(args.change), failed))
+        return 1
+
+
+def mark(number: int, failed: str) -> bool:
+    try:
+        forge.add_label(number, failed)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def ready(tree: str, head: str) -> tuple[bool, str]:
+    present = git_run("cat-file", "-e", f"{head}^{{commit}}", cwd=tree, check=False).returncode == 0
+    return present, git("merge-base", head, BASE_REF, cwd=tree, check=False) if present else ""
+
+
+def checkout(tree: str, plan: dict) -> str:
+    env = forge.git_env({**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    refs = [f"+{plan['fetch']}:{HEAD_REF}", f"+refs/heads/{plan['base']}:{BASE_REF}"]
+
+    def fetch() -> None:
+        shutil.rmtree(tree, ignore_errors=True)
+        os.makedirs(tree)
+        git("init", "--quiet", cwd=tree)
+        git("remote", "add", "origin", forge.clone_url(), cwd=tree)
+        for key, value in GIT_LOW_SPEED:
+            git("config", key, value, cwd=tree)
+        git("fetch", "--quiet", "--no-tags", f"--depth={FETCH_DEPTH}", "origin", *refs, cwd=tree, env=env)
+
+    try:
+        retried(f"git fetch {plan['fetch']}", fetch, pause=15)
+    except (RoundError, GitError):
+        raise RoundError(msg("round_tree_failed", TRIES, plan["fetch"])) from None
+
+    head = plan["head"]
+    present, base = ready(tree, head)
+    if not (present and base) and git("rev-parse", "--is-shallow-repository", cwd=tree) == "true":
+        git("fetch", "--quiet", "--no-tags", "--unshallow", "origin", *refs, cwd=tree, env=env)
+        present, base = ready(tree, head)
+    if not present:
+        tip = git("rev-parse", HEAD_REF, cwd=tree, check=False)
+        raise RoundError(msg("round_head_mismatch", forge.change_ref(plan["change"]), head[:7], tip[:7] or "-"))
+    if git("rev-parse", BASE_REF, cwd=tree) != plan.get("base_sha"):
+        raise RoundError(msg('runtime_fetched_base_no_longer_matches_the_planned_snapshot'))
+    if not base:
+        raise RoundError(msg("round_no_merge_base", head[:7], plan["base"]))
+    git("checkout", "--quiet", "--force", "--detach", head, cwd=tree)
+    place_trusted(tree)
+    return base
+
+
+def retried(what: str, call, pause: int = 5):
+    for number in range(1, TRIES):
+        try:
+            return call()
+        except (forge.ForgeUnavailable, tracker.TrackerUnavailable):
+            raise
+        except (forge.ForgeError, tracker.TrackerError, RoundError, GitError) as error:
+            report("warning", msg("round_input_retry", what, number, TRIES, error, number * pause))
+            time.sleep(number * pause)
+    return call()
+
+
+def context_text(number: int, chars: int, full: str) -> str:
+    try:
+        raw = retried(forge.change_ref(number), lambda: review_evidence.task_context(number))
+    except RuntimeError as error:
+        raise RoundError(str(error)) from None
+    with open(full, "w", encoding="utf-8") as handle:
+        handle.write(raw)
+    if 0 < chars < len(raw):
+        raw = raw[:chars] + "\n" + phrase("input-context-cut", number) + "\n" + msg("runtime_full_task_context", full)
+    return phrase("input-context", number) + "\n\n" + raw
+
+
+def collect(tree: str, data: str, base: str, plan: dict, found: dict, entry: dict) -> None:
+    os.makedirs(data, exist_ok=True)
+    number = plan["change"]
+    try:
+        review_inputs.write_inputs(tree, data, base, plan["head"], phrase("input-diff", number))
+        review_inputs.write_fixes(tree, data, entry.get("since", ""), plan["head"], base)
+    except RuntimeError as error:
+        raise RoundError(str(error)) from None
+    if found.get("context"):
+        with open(os.path.join(data, "context.md"), "w", encoding="utf-8") as handle:
+            handle.write(context_text(number, int(found.get("context_chars") or 0), os.path.join(data, "task-context.md")))
+
+
+def converse(name: str, found: dict, tree: str, data: str, work: str, log: str) -> int:
+    prompt = os.path.join(work, "prompt.md")
+    with open(prompt, "w", encoding="utf-8") as handle:
+        handle.write(found["prompt"])
+    command = agent_run_command(found["kind"], "review", found["model"], found.get("effort", ""), prompt, log,
+                                workdir=tree, add_dirs=(ROOT, data),
+                                allowed=",".join(found["tools"]["allow"]),
+                                disallowed=",".join(found["tools"]["deny"]),
+                                minutes=SESSION_MINUTES, inputs=data)
+    say(TOOL, msg("round_session_start", name, found["kind"], found["model"], found.get("effort") or "-"))
+    return subprocess.run(command, check=False).returncode
+
+
+def install_cli(provider: str) -> None:
+    done = subprocess.run([bash(), os.path.join(PROVISIONING, "ensure-agent-cli.sh"), provider],
+                          stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", check=False)
+    print(done.stdout, end="", flush=True)
+    lines = done.stdout.strip().splitlines()
+    if done.returncode != 0 or not lines:
+        raise RoundError(msg("round_cli_failed", provider, done.returncode))
+    shell_path = '. "$0" && ' + ('cygpath -wp "$PATH"' if os.name == "nt" else 'printf %s "$PATH"')
+    found = subprocess.run([bash(), "-c", shell_path, os.path.join(PROVISIONING, "toolchain-env.sh")],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    path = found.stdout.rstrip("\r\n") if found.returncode == 0 and found.stdout else os.environ.get("PATH", "")
+    os.environ["PATH"] = os.pathsep.join((os.path.dirname(lines[-1]), path))
+
+
+def digest(name: str, kind: str, log: str, tree: str) -> None:
+    script = os.path.join(HERE, "agent", "session-log-digest.py")
+    if not os.path.exists(script):
+        report("warning", msg("round_no_digest", script))
+        return
+    subprocess.run([sys.executable, script, log, kind], env=dict(os.environ, PASS=name, SESSION_TREE=tree), check=False)
+
+
+def entry_of(plan: dict, name: str) -> dict:
+    found = next((item for item in plan["passes"] if item.get("id") == name), None)
+    if found is None:
+        raise RoundError(msg("round_pass_unknown", name))
+    return found
+
+
+def run_pass(args: argparse.Namespace) -> int:
+    name = args.id
+    try:
+        plan = load_plan(args.plan)
+        entry = entry_of(plan, name)
+    except RoundError as error:
+        report("error", str(error))
+        return 1
+    if not entry.get("run"):
+        say(TOOL, msg("round_pass_not_raised", name, entry.get("why", "")))
+        return 0
+    number = plan["change"]
+    target = round_target(plan)
+    if not verdict.current(target):
+        report("error", msg('runtime_review_plan_is_stale_or_its_base_policy_is_missing'))
+        return 1
+    try:
+        owner = newer_round(plan.get("url", ""), number, plan["head"])
+    except OwnerUnread as error:
+        report("error", str(error))
+        return 1
+    if owner and args.defer_publish:
+        say(TOOL, msg("round_superseded_idle", entry.get("result", ""), owner))
+        return 0
+    if owner:
+        report("error", msg("round_superseded", name, owner))
+        return 1
+    if not args.defer_publish:
+        published = verdict.landed(target, name)[1]
+        if published is not None:
+            return 0 if verdict.restate(target, name, published.state, planner.headline(published.body)) else 1
+    try:
+        install_cli(pipeline.ci_kind("reviewer"))
+    except (RoundError, OSError) as error:
+        report("error", str(error))
+        return 1
+    work = tempfile.mkdtemp(prefix=f"review-{name}-", dir=os.environ.get("RUNNER_TEMP") or None)
+    tree, data, log = (os.path.join(work, part) for part in ("head", "input", "session.jsonl"))
+    stage, kind, failed = "", "", False
+    try:
+        try:
+            base = checkout(tree, plan)
+        except (RoundError, GitError, OSError, forge.ForgeError):
+            stage = "checkout"
+            raise
+        found = pipeline.session(name, forge.change_link(number), data, entry.get("decided", ""))
+        collect(tree, data, base, plan, found, entry)
+        kind = found["kind"]
+        before = review_inputs.snapshot(tree)
+        if converse(name, found, tree, data, work, log) != 0:
+            stage, failed = "action", True
+        elif before != review_inputs.snapshot(tree) or not verdict.current(target):
+            stage, failed = "snapshot", True
+            raise RoundError(msg('runtime_review_source_base_or_policy_changed_during_analysis'))
+        else:
+            write_receipt(log, target, name)
+    except (RoundError, GitError, OSError, ValueError, forge.ForgeError, tracker.TrackerError) as error:
+        report("error", str(error))
+        failed = True
+    finally:
+        if stage:
+            failure_stage(args.plan, args.defer_publish, name, stage)
+
+    if args.defer_publish:
+        keep_result(log, deferred_result(args.plan, name), target, name, not failed)
+        if not failed:
+            settle(log, number, plan["head"])
+        if kind:
+            digest(name, kind, log, tree)
+        return 1 if failed else 0
+    try:
+        owner = newer_round(plan.get("url", ""), number, plan["head"])
+        if owner:
+            report("error", msg("round_superseded", name, owner))
+        published = not owner and verdict.publish(target, name, log)
+    except RuntimeError as error:
+        report("error", msg("verdict_publish_failed", error))
+        published = False
+    if kind:
+        digest(name, kind, log, tree)
+    return 0 if published and not failed else 1
+
+
+def beside(plan_path: str, pattern: str, name: str) -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(plan_path)), pattern.format(name))
+
+
+def round_target(plan: dict) -> verdict.Target:
+    return verdict.Target(plan["change"], plan["head"], plan.get("url") or forge.run_url(),
+                          plan.get("base_sha", ""), plan.get("policy", ""), plan.get("task", ""))
+
+
+def deferred_result(plan_path: str, name: str) -> str:
+    return beside(plan_path, DEFERRED, name)
+
+
+def settle(log: str, number: int, head: str) -> None:
+    try:
+        if review_evidence.decision(session_result(log) or {}) == "approve":
+            forge.set_output(review_evidence.APPROVED_STEP, f"{number} {head}")
+    except (OSError, forge.ForgeError) as error:
+        report("warning", msg("round_output_failed", review_evidence.APPROVED_STEP, error))
+
+
+def failure_stage(plan_path: str, deferred: bool, name: str, stage: str) -> None:
+    try:
+        if deferred:
+            with open(beside(plan_path, STAGE, name), "w", encoding="utf-8") as handle:
+                handle.write(stage)
+        else:
+            forge.set_output(f"failure_stage_{name}", stage)
+    except (OSError, forge.ForgeError) as error:
+        report("warning", msg("round_output_failed", f"failure_stage_{name}", error))
+
+
+def failure_stages(plan_path: str, plan: dict) -> dict[str, str]:
+    found = {}
+    for entry in plan["passes"]:
+        name = entry.get("id", "")
+        try:
+            with open(beside(plan_path, STAGE, name), encoding="utf-8") as handle:
+                found[f"failure_stage_{name}"] = handle.read().strip()
+        except OSError:
+            continue
+    return found
+
+
+def write_receipt(log: str, target: verdict.Target, name: str) -> None:
+    with open(log + ".receipt.json", "w", encoding="utf-8") as handle:
+        json.dump(verdict.receipt(log, target, name), handle, sort_keys=True)
+
+
+def keep_result(log: str, path: str, target: verdict.Target, name: str, valid: bool) -> None:
+    try:
+        os.unlink(path + ".receipt.json")
+    except FileNotFoundError:
+        pass
+    try:
+        found = session_result(log)
+    except OSError:
+        return
+    with open(path, "w", encoding="utf-8") as handle:
+        if found:
+            handle.write(json.dumps(found, ensure_ascii=False) + "\n")
+    shutil.copyfile(log, path + ".session.jsonl")
+    if valid and found and verdict.execution_receipt(log, target, name):
+        write_receipt(path, target, name)
+
+
+def job_results() -> dict[str, str] | None:
+    given = needs()
+    if given:
+        return {job: str(info.get("result") or "") for job, info in given.items() if isinstance(info, dict)}
+    try:
+        return retried(msg("round_what_jobs"), forge.run_jobs)
+    except forge.ForgeError:
+        return None
+
+
+def yielded(url: str, number: int, head: str) -> str:
+    try:
+        earlier = forge.earlier_run()
+    except forge.ForgeError as error:
+        raise OwnerUnread(msg("round_duplicate_unread", error)) from None
+    if earlier:
+        return msg("round_duplicate", earlier)
+    return superseded(url, number, head)
+
+
+def superseded(url: str, number: int, head: str) -> str:
+    newer = newer_round(url, number, head)
+    return msg("round_superseded_round", newer) if newer else ""
+
+
+def newer_round(url: str, number: int, head: str) -> str:
+    newer = newer_on(url, head)
+    if newer:
+        return newer
+    current = read_change(number, OwnerUnread(msg("round_head_unread", forge.change_ref(number)))).head_sha
+    return newer_on(url, current) if current != head else ""
+
+
+def newer_on(url: str, head: str) -> str:
+    found = head_results(head)
+    if found is None:
+        raise OwnerUnread(msg("round_owner_unread", head[:7]))
+    contexts = {verdict.context(entry.get("id", "")) for entry in planner.passes()}
+    newer = [result.url for name, result in found.items()
+             if name in contexts and round_number(result.url) > round_number(url)]
+    return max(newer, key=round_number) if newer else ""
+
+
+def read_change(number: int, refusal: RoundError):
+    try:
+        change = retried(forge.change_ref(number), lambda: forge.change(number))
+    except forge.ForgeError:
+        change = None
+    if change is None:
+        raise refusal
+    return change
+
+
+def round_number(url: str) -> int:
+    tail = url.rstrip("/").rsplit("/", 1)[-1]
+    return int(tail) if tail.isdigit() else 0
+
+
+def head_results(head: str) -> dict[str, forge.Check] | None:
+    try:
+        return retried(msg("round_what_results", head[:7]), lambda: forge.commit_results(head))
+    except forge.ForgeError:
+        return None
+
+
+def why_missing(entry: dict, results: dict[str, str], outputs: dict[str, str]) -> str:
+    job = entry.get("job", "")
+    stage = outputs.get(f"failure_stage_{entry.get('id', '')}", "")
+    result = results.get(job, "") if entry.get("run") else "skipped"
+    if stage == "checkout":
+        return msg("round_why_checkout", job)
+    if stage == "action":
+        return msg("round_why_action", job)
+    if result == "success":
+        return msg("round_why_silent", job)
+    if result == "cancelled":
+        return msg("round_why_cancelled", job)
+    if result == "skipped":
+        return msg("round_why_skipped", job)
+    if not result:
+        return msg("round_why_no_result", job)
+    return msg("round_why_environment", job, result)
+
+
+def verify(args: argparse.Namespace, lines: list[str]) -> str:
+    def note(text: str) -> None:
+        report("error", msg("round_round_failed", text))
+        lines.append(msg("round_report_line", text))
+
+    try:
+        plan = load_plan(args.plan)
+    except RoundError:
+        plan = None
+    head = (plan or {}).get("head", "")
+    results = job_results()
+    if results is None:
+        note(msg("round_note_jobs_unread", TRIES))
+        return head
+    prepared = results.get(args.prepare_job, "")
+    if prepared != "success":
+        note(msg("round_note_prepare", prepared or msg("round_unknown")))
+        return head
+    if not plan or not plan["passes"]:
+        note(msg("round_note_no_passes"))
+        return head
+    found = head_results(head)
+    if found is None:
+        note(msg("round_note_results_unread", TRIES))
+        return head
+    target = round_target(plan)
+    if not verdict.current(target):
+        note(msg("round_note_plan_stale"))
+        return head
+    read, reviews = verdict.listed(target)
+    if not read:
+        note(msg("round_note_reviews_unread", verdict.TRIES))
+        return head
+
+    outputs = {**job_outputs(), **(failure_stages(args.plan, plan))}
+    for entry in plan["passes"]:
+        title = entry.get("title") or entry.get("id", "")
+        result = found.get(entry.get("result", ""))
+        state = result.state if result else ""
+        foreign = bool(entry.get("run") and result and result.url != plan.get("url"))
+        if entry.get("outcome") == "budget-exhausted":
+            note(msg("round_note_pass", title, entry.get("why") or msg("plan_budget_spent")))
+            continue
+        if not entry.get("run"):
+            if not verdict.skip(target, entry.get("id", ""), entry.get("why", ""),
+                                entry.get("outcome", "blocked"), plan.get("changed")):
+                note(msg("round_note_skip_unverified", title))
+            continue
+        if state in ("success", "failure") and not foreign:
+            if verdict.own(reviews, target, entry.get("id", "")) is None:
+                report("error", msg("round_pass_unpublished", entry.get("id", ""), entry.get("result", "")))
+                lines.append(msg("round_report_pass", title, msg("round_why_unpublished")))
+            continue
+        why = msg("round_why_foreign", result.url, entry.get("job", "")) if foreign else why_missing(entry, results, outputs)
+        report("error", msg("round_pass_missing", entry.get("id", ""), entry.get("result", ""), why, entry.get("job", "")))
+        lines.append(msg("round_report_pass", title, why))
+    say(TOOL, msg("round_results_title", head[:7]))
+    for context, result in sorted(found.items()):
+        print(f"{context}\t{result.state}")
+    return head
+
+
+def tell(number: int, lines: list[str], head: str) -> None:
+    anchor = "\n".join(lines)
+    data = {"Reasons": hashlib.sha256(anchor.encode("utf-8")).hexdigest()[:16], "SHA": head}
+    values = {"ReviewReasons": anchor, "ReviewMode": msg("review_mode_ci"), "ReviewWorkflow": forge.run_url(),
+              "SHA": head or msg("round_unknown")}
+    body = (text_templates.render("comment/review-guard", values)
+            + "\n\n" + text_templates.mark("comment/review-guard", data))
+    try:
+        login = forge.login()
+        said = text_data.said([note.body for note in forge.notes(number) if note.author == login
+                               and head[:7] in note.body], "comment/review-guard", data, anchor)
+    except forge.ForgeError:
+        said = False
+    if said:
+        report("notice", msg("round_already_said", forge.change_ref(number)))
+        return
+    try:
+        forge.comment(number, body)
+    except forge.ForgeError:
+        report("error", msg("round_comment_failed", forge.change_ref(number)))
+
+
+def publish_deferred(plan: dict, path: str) -> None:
+    target = round_target(plan)
+    for entry in (entry for entry in plan["passes"] if entry.get("run")):
+        try:
+            verdict.publish(target, entry.get("id", ""), deferred_result(path, entry.get("id", "")))
+        except RuntimeError as error:
+            report("error", msg("verdict_publish_failed", error))
+
+
+def guard(args: argparse.Namespace) -> int:
+    failed = forge.review_label("failed")
+    try:
+        try:
+            plan = load_plan(args.plan)
+        except RoundError:
+            plan = {}
+        change = None if plan else forge.change(args.change)
+        head = plan.get("head") or (change.head_sha if change else "")
+        check = superseded if plan else yielded
+        why = plan.get("yielded") or (check(plan.get("url") or forge.run_url(), args.change, head) if head else "")
+        if why:
+            say(TOOL, why)
+            return 0
+        if args.publish_deferred and plan:
+            publish_deferred(plan, args.plan)
+        lines: list[str] = []
+        head = verify(args, lines) or head
+        if not lines:
+            return 0
+        tell(args.change, lines, head)
+    except OwnerUnread as error:
+        report("error", str(error))
+        return 1
+    except Exception as error:  # noqa: BLE001
+        report("error", msg("round_guard_failed", error))
+    if not mark(args.change, failed):
+        report("error", msg("round_label_failed", forge.change_ref(args.change), failed))
+    return 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=msg("round_cli"))
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    first = commands.add_parser("prepare", help=msg("round_cli_prepare"))
+    first.add_argument("--change", required=True, type=int, help=msg("help_pr"))
+    first.add_argument("--plan", required=True, help=msg("round_cli_plan_out"))
+    first.add_argument("--outputs", action="store_true", help=msg("round_cli_outputs"))
+
+    single = commands.add_parser("pass", help=msg("round_cli_pass"))
+    single.add_argument("id")
+    single.add_argument("--plan", required=True, help=msg("round_cli_plan"))
+    single.add_argument("--defer-publish", action="store_true",
+                        help=msg("round_cli_defer"))
+
+    last = commands.add_parser("guard", help=msg("round_cli_guard"))
+    last.add_argument("--change", required=True, type=int, help=msg("help_pr"))
+    last.add_argument("--prepare-job", required=True, help=msg("round_cli_prepare_job"))
+    last.add_argument("--plan", required=True, help=msg("round_cli_plan"))
+    last.add_argument("--publish-deferred", action="store_true",
+                      help=msg("round_cli_publish_deferred"))
+    gave = commands.add_parser("yielded", help=msg("round_cli_yielded"))
+    gave.add_argument("--plan", required=True, help=msg("round_cli_plan"))
+    args = parser.parse_args()
+
+    if args.command == "prepare":
+        return prepare(args)
+    if args.command == "yielded":
+        try:
+            return 0 if load_plan(args.plan).get("yielded") else 1
+        except RoundError as error:
+            report("error", str(error))
+            return UNCHECKED
+    if args.command == "pass":
+        return run_pass(args)
+    return guard(args)

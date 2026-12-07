@@ -1,26 +1,156 @@
 from __future__ import annotations
 
-import functools
-import importlib.util
-import os
+import re
 
-HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "forge-text-lint.py")
+import forge
+from authorship import signatures, signed
+from commit_text import BODY_WORDS, HEADER_CHARS, body_words, header_fault
+from commit_text import foreign as commit_foreign
+from markdown_text import foreign
+from manifest import get, methodology, policy, setting
+from platform_messages import msg
+from text_data import altered, marked, rendered
+
+TEXT_FIELDS = ("body", "title", "message", "commit_message", "description")
+BODY_FIELDS = ("body", "description")
+COMMIT_FIELDS = ("message", "commit_message")
+
+WORD_CAPS = {"comment": 200, "commit": BODY_WORDS}
 
 
-@functools.lru_cache(maxsize=None)
-def hook():
-    spec = importlib.util.spec_from_file_location("forge_text_lint", HOOK)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.evaluate
+def words(field: str, text: str) -> int:
+    return body_words(text, title=field == "message") if field in COMMIT_FIELDS else len(text.split())
 
 
-def refusal(body: str, document: bool = False, change: bool = False, title: str = "", capped: bool = True) -> str | None:
-    import forge
+def word_cap(tools, action: str, field: str) -> int | None:
+    if field in COMMIT_FIELDS:
+        return WORD_CAPS["commit"]
+    if field in ("body", "description") and action in tools.comments:
+        return WORD_CAPS["comment"]
+    return None
 
+
+def defer_phrases() -> tuple[str, ...]:
+    return tuple(policy("findings.defer"))
+
+
+def waiver() -> str:
+    return methodology("tokens.findingsWaiver")
+
+
+def own_text(text: str) -> str:
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)
+    text = re.sub(r"`[^`]*`", " ", text)
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(">"))
+
+
+def deferrals(text: str) -> list[str]:
+    phrases, mark = defer_phrases(), waiver()
+    if re.search(rf"^\s*{re.escape(mark)}\s*\S", text, re.I | re.M):
+        return []
+    body = own_text(text).lower()
+    return [phrase for phrase in phrases if phrase in body]
+
+
+def verdict(text: str) -> bool:
+    return marked(text, "review/verdict").get("ReviewMode", "").startswith(methodology("tokens.localRound"))
+
+
+def title_faults(title: str) -> list[str]:
+    if "\n" in title.strip():
+        return [msg("textlint_title_lines")]
+    title = forge.merged_title(title.strip())
+    fault = header_fault(title)
+    if fault == "format":
+        return [msg("textlint_title_format", title)]
+    if fault.startswith("long "):
+        return [msg("textlint_title_long", fault[len("long "):], HEADER_CHARS)]
+    return []
+
+
+def foreign_field(field: str, text: str) -> bool:
+    if field not in COMMIT_FIELDS and field != "title":
+        return foreign(text)
+    header = text.strip().splitlines()[0] if text.strip() else ""
+    return header_fault(header) != "exempt" and commit_foreign(text)
+
+
+def project_name() -> str:
+    return get("project.name", msg("textlint_repo_fallback"))
+
+
+def evaluate(payload: dict) -> str | None:
+    tool = payload.get("tool_name", "")
+    tools = forge.tools
+    if tools is None or not tool.startswith(tools.prefix):
+        return None
+
+    tool_input = payload.get("tool_input") or {}
+    if not isinstance(tool_input, dict):
+        return None
+
+    chunks = []
+    for field in TEXT_FIELDS:
+        value = tool_input.get(field)
+        if isinstance(value, str) and value.strip():
+            chunks.append((field, value))
+    merge = tools.merge if tools.merge and tool[len(tools.prefix):] == tools.merge.action else None
+    number = tool_input.get(merge.number) if merge else None
+    if merge and (merge.method and tool_input.get(merge.method) == merge.no_commit
+                  or tools.foreign(tool_input, forge.repo())):
+        number = None
+    url = forge.change_url(number) if number else ""
+    trailer = "PR: " + url if url else ""
+    absent = [] if not trailer or str(tool_input.get(merge.body) or "").strip() else [
+        msg("textlint_change_trailer", merge.body, trailer, number)]
+    action = tool[len(tools.prefix):]
+    if action in tools.opens and not any(field in BODY_FIELDS for field, _ in chunks):
+        absent.append(msg("textlint_change_body", "/".join(BODY_FIELDS)))
+    if not chunks and not absent:
+        return None
+
+    checks_defer = action not in tools.documents and setting("agents", "findings") == "same-pr"
+    style: list[str] = []
+    defer: list[str] = []
+    unsigned: list[str] = absent
+    marks = signatures()
+    capped = payload.get("capped", True)
+    for field, text in chunks:
+        reviewed = field == "body" and action in tools.comments and verdict(text)
+        cap = word_cap(tools, action, field) if capped and not reviewed else None
+        count = words(field, text) if cap is not None else 0
+        if cap is not None and count > cap:
+            style.append(msg("textlint_words_over", field, count, cap))
+        if marks and field == "body" and action in tools.comments and not signed(text, marks):
+            unsigned.append(msg("textlint_unsigned", field, marks[0]))
+        if field in BODY_FIELDS and not rendered(text):
+            unsigned.append(msg("textlint_unmarked", field))
+        if field == "title" and action in tools.changes:
+            unsigned.extend(title_faults(text))
+        if foreign_field(field, text):
+            unsigned.append(msg("textlint_language", field))
+        if template := altered(text):
+            unsigned.append(msg("textlint_altered", field, template))
+        if trailer and field == merge.body and trailer not in text.splitlines():
+            unsigned.append(msg("textlint_change_trailer", field, trailer, number))
+        found = deferrals(text) if checks_defer and not reviewed else []
+        if found:
+            defer.append(msg("textlint_deferred", field, ', '.join(found)))
+
+    if not style and not defer and not unsigned:
+        return None
+
+    reason = msg("textlint_failed", project_name()) + "\n" + "\n".join(defer + unsigned + style)
+    if defer:
+        reason += "\n\n" + msg("textlint_defer_note", f" ({methodology('policies.findings.doc')})", waiver())
+    return reason
+
+
+def refusal(body: str, document: bool = False, change: bool = False, title: str = "", capped: bool = True,
+            edit: bool = False) -> str | None:
     tools = forge.tools
     if tools is None:
         return None
-    action = (tools.opens or ("open_change",))[0] if change else (tools.documents if document and tools.documents else tools.comments)[0]
-    return hook()({"tool_name": tools.prefix + action, "tool_input": {"body": body, **({"title": title} if title else {})},
+    action = tools.changes[-1] if edit and tools.changes else (tools.opens or ("open_change",))[0] if change else (tools.documents if document and tools.documents else tools.comments)[0]
+    return evaluate({"tool_name": tools.prefix + action, "tool_input": {"body": body, **({"title": title} if title else {})},
                    "capped": capped})

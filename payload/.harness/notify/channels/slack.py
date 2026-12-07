@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 from __future__ import annotations
 
 import json
@@ -8,10 +7,8 @@ import sys
 import urllib.parse
 import urllib.request
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib"))
-
-from manifest import setting  # noqa: E402
-from platform_messages import msg  # noqa: E402
+from manifest import setting
+from platform_messages import msg
 
 CHANNEL = "slack"
 ICONS = {"release": ":white_check_mark:", "release-failure": ":x:", "rollback": ":leftwards_arrow_with_hook:",
@@ -46,18 +43,18 @@ def call(token: str, method: str, message: dict | None = None, **query: object) 
     return answer
 
 
-def thread(token: str, channel: str) -> str:
+def thread(token: str, channel: str, template: str) -> str:
     try:
-        pattern = re.compile(os.environ["NOTIFY_SLACK_THREAD_MATCH"])
+        pattern = re.compile(template.replace("{}", re.escape(os.environ["NOTIFY_THREAD_KEY"])))
     except re.error as error:
-        raise Refused(f"NOTIFY_SLACK_THREAD_MATCH: {error}") from None
+        raise Refused(f"{EXTENSION}.thread: {error}") from None
     name = channel.lstrip("#")
     listed = call(token, "conversations.list", types="public_channel", exclude_archived="true", limit=1000)
     found = [item["id"] for item in listed.get("channels", []) if item.get("name") == name]
     if not found:
         raise Refused(f"conversations.list: {name}")
     history = call(token, "conversations.history", channel=found[0], limit=200,
-                   oldest=os.environ.get("NOTIFY_SLACK_THREAD_SINCE") or "0")
+                   oldest=os.environ.get("NOTIFY_THREAD_SINCE") or "0")
     for message in history.get("messages", []):
         texts = [message.get("text", "")] + [
             attachment.get(field, "") for attachment in message.get("attachments", []) for field in ("title", "fallback")
@@ -76,15 +73,16 @@ def heading(title: str) -> str:
     return f"*{icon} {title}*" if icon else f"*{title}*"
 
 
-def main() -> int:
+def deliver() -> int:
     token = setting(EXTENSION, "token", "")
     if not token:
         return SKIPPED
-    channel = os.environ.get("NOTIFY_SLACK_CHANNEL") or setting(EXTENSION, "channel", "")
+    channel = setting(EXTENSION, "channel", "")
+    template = setting(EXTENSION, "thread", "")
     message = {"channel": channel, "text": f"{heading(os.environ['NOTIFY_TITLE'])}\n\n{mrkdwn(os.environ['NOTIFY_BODY'])}"}
-    if os.environ.get("NOTIFY_SLACK_THREAD_MATCH"):
+    if template and os.environ.get("NOTIFY_THREAD_KEY"):
         try:
-            parent = thread(token, channel)
+            parent = thread(token, channel, template)
         except Refused as error:
             print(error, file=sys.stderr)
             parent = ""
@@ -98,7 +96,3 @@ def main() -> int:
         print(msg("notify_rejected", CHANNEL, error), file=sys.stderr)
         return 1
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

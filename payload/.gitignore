@@ -4,8 +4,8 @@
 *.harness-new
 /.harness/settings.env
 /.claude/skills
-/.claude/rules/harness-*.md
-/.cursor/rules/harness-*.mdc
+/.claude/rules/**/harness-*.md
+/.cursor/rules/**/harness-*.mdc
 .claude/worktrees/
 .vale-work/
 __pycache__/
