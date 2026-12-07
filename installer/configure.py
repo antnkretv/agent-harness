@@ -241,6 +241,10 @@ def folder_of(path: str) -> str:
     return posixpath.dirname(path) or "."
 
 
+def contains(folder: str, path: str) -> bool:
+    return folder == "." or path == folder or path.startswith(folder + "/")
+
+
 def solution_home(root: Path | None, solution: str) -> str:
     folders = [folder_of(solution)]
     if root is not None:
@@ -282,9 +286,7 @@ def known_apps(s: Session) -> list[dict]:
 
 def solution_of(s: Session, app: dict, solutions: list[str]) -> str | None:
     stored = app.get("solution", MISSING)
-    inside = [path for path in solutions if folder_of(path) == app["path"]
-              or folder_of(path).startswith(app["path"] + "/") or app["path"].startswith(folder_of(path) + "/")
-              or folder_of(path) == "."]
+    inside = [path for path in solutions if contains(app["path"], folder_of(path)) or contains(folder_of(path), app["path"])]
     if stored is not MISSING and stored in inside:
         return stored
     named = [path for path in inside if posixpath.basename(path) in app.get("check", "")]
