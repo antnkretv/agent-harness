@@ -87,6 +87,7 @@ _toolchain_compute() {
 
 _toolchain_compute
 export PATH
+# Без DOTNET_ROOT рантайм рядом с SDK из dotnet-install.sh не находится.
 [ -z "${DOTNET_ROOT:-}" ] || export DOTNET_ROOT
 [ -z "${VSTEST_ARTIFACTS_BASE_DIRECTORY:-}" ] || export VSTEST_ARTIFACTS_BASE_DIRECTORY
 

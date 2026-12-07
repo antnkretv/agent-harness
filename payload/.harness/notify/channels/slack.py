@@ -38,6 +38,7 @@ def call(token: str, method: str, message: dict | None = None, **query: object) 
             answer = json.load(response)
     except (OSError, ValueError) as error:
         raise Refused(f"{method}: {error}") from None
+    # Slack отвечает 200 и на отказ.
     if not answer.get("ok"):
         raise Refused(f"{method}: {answer.get('error')}")
     return answer

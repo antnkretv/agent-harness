@@ -1,3 +1,4 @@
+# Интерфейс трекера задач: адаптер из манифеста, CLI и закрытие задач влитых запросов.
 from __future__ import annotations
 
 import argparse
@@ -258,6 +259,7 @@ def brought(sha: str, change, problems: list[str]) -> set[int]:
         return set()
     if git_run("cat-file", "-e", f"{change.head_sha}^{{commit}}", check=False).returncode:
         git_run("fetch", "--quiet", "--no-tags", "origin", change.fetch_ref, check=False)
+    # Номера из коммитов, а не имя ветки back-merge/: так закрываются и задачи запросов, влитых в ветку этапа.
     log = git_run("log", "--format=%B%x00", f"{sha}^1..{change.head_sha}", check=False)
     if log.returncode:
         problem(problems, msg("tracker_close_commits_unread", forge.change_ref(change.number), log.stderr.strip()))
@@ -298,6 +300,7 @@ def close_commit(adapter: Tracker, sha: str, problems: list[str]) -> int:
             print(msg("tracker_close_none", sha[:12], base))
             return 0
         carriers: dict[str, int] = {}
+        # Ссылки описаний, а не closingIssuesReferences: запрос в ветку не по умолчанию GitHub не связывает.
         for carrier in sorted(brought(sha, change, problems) | {number}):
             for key in adapter.linked_issues({carrier}, closing=True):
                 carriers.setdefault(key, carrier)
@@ -347,6 +350,7 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
         if reason := refusal(body, document=args.command != "comment"):
             print(reason, file=sys.stderr)
             return 1
+        # Трекер без HTML-комментариев показал бы маркеры текстом; проверка выше идет по тексту с маркерами.
         if not adapter.html_comments:
             body = unmarked(unsigned(body))
         if args.command == "comment":
@@ -394,6 +398,7 @@ def main() -> int:
     else:
         key = adapter.sample_key()
         found = branch_name("feat", "probe", key) if key else ""
+    # Код 1 на пустой ответ отличает в shell выключенный трекер и пустое значение от готового.
     if not found:
         return 1
     print(found)
@@ -401,6 +406,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Адаптеры бросают ошибки модуля tracker, а не __main__: main берется из той же копии.
     import tracker
 
     sys.exit(tracker.main())

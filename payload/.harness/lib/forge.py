@@ -1,3 +1,4 @@
+# Интерфейс поставщика кода: адаптер из манифеста и CLI для shell-скриптов.
 from __future__ import annotations
 
 import argparse
@@ -119,6 +120,7 @@ class Change:
 class Note:
     id: str
     author: str
+    # Адаптер вправе отдать ленивое значение, которое спрашивает площадку при проверке истинности.
     member: bool
     created: str
     body: str
@@ -279,6 +281,7 @@ class Forge:
         self._refuse()
 
     def add_path(self, folder: str) -> None:
+        # Вне CI PATH сессии ставит toolchain-env.sh.
         pass
 
     def set_output(self, name: str, value: str) -> None:
@@ -365,6 +368,8 @@ class Forge:
 
     def close_noted(self, number: int, body: str) -> None:
         from text_data import opening
+        # Комментарий раньше закрытия: сбой публикации не оставит закрытого запроса без объяснения, а маркер
+        # дает повтору заменить заметку, а не добавить вторую.
         self.comment(number, body, opening(CLOSE_NOTE))
         self.close_change(number)
 
@@ -465,6 +470,7 @@ def declared_labels() -> set[str]:
 def active() -> Forge:
     found = adapter("forge")
     if found is None:
+        # Пустой поставщик спрятал бы сломанный манифест пустыми ответами.
         sys.exit(msg("forge_unset"))
     return found
 
@@ -641,6 +647,7 @@ def main() -> int:
                 found = adapter.tools.prefix + adapter.tools.comments[0] if adapter.tools and adapter.tools.comments else ""
             else:
                 found = adapter.annotation(args.level, args.text)
+            # Код 1 на пустой ответ отличает в shell пустое значение от готового.
             if not found:
                 return 1
             print(found)
@@ -652,6 +659,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Адаптеры бросают ForgeError модуля forge, а не __main__: main берется из той же копии.
     import forge
 
     sys.exit(forge.main())

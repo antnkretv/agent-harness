@@ -52,6 +52,7 @@ def secret_names() -> list[str]:
 
 
 def deliver(name: str) -> int:
+    # Свое имя модуля: channels/forge.py не перекрывает lib/forge.py при import forge.
     spec = importlib.util.spec_from_file_location(f"notify_channel_{name}", os.path.join(CHANNELS, name + ".py"))
     channel = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(channel)

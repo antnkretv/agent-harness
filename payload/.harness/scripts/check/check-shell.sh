@@ -23,6 +23,7 @@ fi
 
 printf 'shellcheck %s\n' "$("$sc" --version | sed -n 's/^version: //p')"
 
+# Голое "! cmd" под set -e статус не проверяет, а SC2251 уровня info ниже порога warning.
 LC_ALL=C.UTF-8 "$sc" -x -P SCRIPTDIR -S info --include=SC2251 -f gcc "$@" || status=1
 LC_ALL=C.UTF-8 "$sc" -x -P SCRIPTDIR -S warning -e SC1090,SC2153 -f gcc "$@" || status=1
 

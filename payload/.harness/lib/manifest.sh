@@ -2,6 +2,7 @@
 
 . "$(dirname "${BASH_SOURCE[0]}")/messages.sh"
 
+# Разбор только в manifest.py: он один дополняет манифест умолчаниями комплекта, второй разборщик ответил бы иначе.
 _MANIFEST_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -L)/manifest.py"
 
 _manifest_raw() {
@@ -34,5 +35,6 @@ node_stack() {
 manifest_list() {
   local out
   out="$(_manifest_raw "$1" "${3:-project/manifest.json}")" && { printf '%s\n' "$out"; return 0; }
+  # Без кавычек: запасное значение приходит строкой, а отдается списком.
   printf '%s\n' ${2-}
 }

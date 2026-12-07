@@ -91,6 +91,7 @@ def wanted(root: Path) -> dict[Path, Path]:
 def placed(path: Path, top: Path) -> bool:
     if not path.name.startswith(PREFIX):
         return False
+    # На Windows жесткая ссылка после удаления правила остается обычным файлом: узнаем по имени.
     return path.parent == top or linked(path) or os.name == "nt"
 
 

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 msg_file="$1"
+# git merge --no-edit отдает сообщение без \n, и interpret-trailers поставил бы трейлер вплотную под заголовок.
 [ ! -s "$msg_file" ] || [ -z "$(tail -c 1 "$msg_file")" ] || printf '\n' >> "$msg_file"
 
 # shellcheck source=../../scripts/ci-common.sh

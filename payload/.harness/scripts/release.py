@@ -30,6 +30,8 @@ def versions(prefix: str, *extra: str) -> list[tuple[tuple[int, int, int], str]]
     return sorted(found)
 
 
+# plan, output_plan и command_report - API проектного обработчика выпуска: prefix, initial,
+# artifact_suffix, preamble и back_merge задает он, комплект их не передает.
 def plan(ref: str, major: bool, version: str = "", *,
          prefix: str = PREFIX, initial: str = "") -> dict[str, str]:
     known = versions(prefix)

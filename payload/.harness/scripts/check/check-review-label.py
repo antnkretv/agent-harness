@@ -19,6 +19,7 @@ FAILED = forge.review_label("failed")
 pipeline = process_config
 
 JOB_IF = re.compile(r"^ {4}if:[ \t]*(.*)$", re.M)
+# failure() на отмене ложно, а таймаут задания площадка проводит отменой.
 GITHUB_COVER = re.compile(r"(?<!!)always\(\)|!cancelled\(\)")
 GITLAB_COVER = re.compile(r"^[ \t]+when:[ \t]*always\b", re.M)
 

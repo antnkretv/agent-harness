@@ -694,6 +694,8 @@ def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question
     for key, value in packed.items():
         if key not in answers and key not in reopened:
             answers[key] = {"value": value, "by": PACKED}
+    # Вопрос без ключа манифеста ("Что еще включить?", решения) получает прежний ответ только проходом дерева:
+    # иначе change задавал бы его, лишь пока после него в дереве есть открытый вопрос.
     if change:
         for key, value in tree_answers(catalog, root, answers).items():
             answers.pop(key, None)

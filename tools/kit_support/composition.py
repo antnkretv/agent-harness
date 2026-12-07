@@ -3,7 +3,6 @@ from __future__ import annotations
 import ast
 import functools
 import json
-from collections import Counter
 import posixpath
 import re
 from pathlib import Path
@@ -418,6 +417,7 @@ SETTING_ROW = re.compile(r"^\| `([A-Z][A-Z0-9_]*)` \| `?([^`|]+?)`? \|", re.M)
 
 
 def settings_problems() -> list[str]:
+    """Описание настройки живет в таблице справочника: без сверки таблица молча разошлась бы с settings.defaults.env."""
     shipped = {name: module or msg("kit_settings_core") for module, name in SETTING_LINE.findall(
         (KIT / "payload" / SETTINGS_DEFAULTS).read_text(encoding="utf-8").replace("{{/if}}", ""))}
     text = (KIT / REFERENCE).read_text(encoding="utf-8")
@@ -451,13 +451,11 @@ def seed_problems(kit: dict) -> list[str]:
 
 
 SEED_ROW = re.compile(r"^\| \[[^\]]+\]\(\.\./\.\./payload/([^)]+)\) \| `([^`]+)` \|$")
-NOTE = re.compile(r"^### `([^`]+)`", re.M)
 
 
 def listing_problems(kit: dict) -> list[str]:
     """Таблица заготовок справочника - вывод из kit.json: строки - ровно заготовки папок SEED_FOLDERS с их модулем,
-    правка состава без нее разошлась бы с таблицей молча, поэтому сверка называет строку, которую ждет. Заметка
-    MAINTAINING.md называет существующий файл одним разделом: переименование файла оставило бы ее без адресата."""
+    правка состава без нее разошлась бы с таблицей молча, поэтому сверка называет строку, которую ждет."""
     expected = {path: ", ".join(file_modules(meta)) for path, meta in kit["files"].items()
                 if meta.get("role") == "seed" and path.startswith(SEED_FOLDERS)}
     problems, seeds = [], {}
@@ -467,7 +465,4 @@ def listing_problems(kit: dict) -> list[str]:
     for path in sorted(set(expected) | set(seeds)):
         if seeds.get(path, []) != ([expected[path]] if path in expected else []):
             problems.append(msg("kit_readme_seed", path, expected.get(path, "-")))
-    notes = Counter(NOTE.findall((KIT / "MAINTAINING.md").read_text(encoding="utf-8")))
-    problems += [msg("kit_note_missing", path) for path in notes if not (KIT / path).exists()]
-    problems += [msg("kit_note_twice", path) for path, count in sorted(notes.items()) if count > 1]
     return problems

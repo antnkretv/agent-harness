@@ -69,6 +69,7 @@ fi
 
 say @npm_wrong_major "$installed" "$RANGE"
 
+# Ставим в префикс найденного npm: общий каталог сменил бы версию, до которой PATH не доходит.
 prefix="$(cd "$(dirname "$(command -v npm)")/.." && pwd)"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) prefix="$(dirname "$(command -v npm)")" ;; esac
 if ! npm install -g --no-audit --no-fund --prefix "$prefix" "npm@$RANGE"; then

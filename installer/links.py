@@ -1,3 +1,5 @@
+# Ссылки Markdown на установленные файлы, которых нет в git.
+
 from __future__ import annotations
 
 import posixpath

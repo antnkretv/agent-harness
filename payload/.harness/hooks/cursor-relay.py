@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Переводит вход и ответ хуков Cursor в формат хуков Claude Code.
 from __future__ import annotations
 
 import json
@@ -10,6 +11,7 @@ import sys
 sys.path[:0] = [str(Path(__file__).parents[1] / "lib")]
 from manifest import root as project_root  # noqa: E402
 ROOT = Path(project_root())
+# Документация Cursor не называет поле пути у инструмента записи.
 PATH_KEYS = ("file_path", "path", "target_file")
 
 

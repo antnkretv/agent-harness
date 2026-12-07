@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Общие функции хуков правки агента: пропуск, блок правки, отказ гейта.
 
 # shellcheck source=messages.sh
 . "$(dirname "${BASH_SOURCE[0]}")/messages.sh"

@@ -6,6 +6,7 @@ set -euo pipefail
 
 export HARNESS_SAY_PREFIX='session-start: '
 
+# Признак удаленной сессии через хук дает только Claude Code.
 if [ "${1:-}" = claude ]; then
   AGENT_REMOTE="${CLAUDE_CODE_REMOTE:-false}" AGENT_ENV_FILE="${CLAUDE_ENV_FILE:-}"
 fi
@@ -15,6 +16,7 @@ cd "$REPO_ROOT" || exit 1
 
 harness_python "$(dirname "${BASH_SOURCE[0]}")/../lib/agent_links.py" "$REPO_ROOT" || exit 1
 
+# Уборка ходит к поставщику кода: в фоне, чтобы не задерживать первый ход, и молча по контракту хуков.
 (harness_python .harness/kit/scripts/pipeline/task-worktree.py cleanup </dev/null >/dev/null 2>&1 &)
 
 if [ "${AGENT_REMOTE:-}" != "true" ]; then
@@ -66,6 +68,7 @@ if [ -x "$scripts/ensure-lsp.sh" ]; then
   run @session_lsp_failed "$scripts/ensure-lsp.sh"
 fi
 
+# Без --clean: теплый снапшот обновляется инкрементально.
 run hard "$scripts/ensure-repo-deps.sh" --repo "$REPO_ROOT"
 run @session_step_failed "$scripts/ensure-repo-deps.sh" --repo "$REPO_ROOT" --only-steps
 

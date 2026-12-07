@@ -1,3 +1,4 @@
+# Разбор журналов сессий агентских CLI: вызовы, прочитанное, выжимка и запись телеметрии.
 from __future__ import annotations
 
 import argparse
@@ -128,6 +129,7 @@ ConvertTo-Json -InputObject @($result) -Depth 8 -Compress
 
 PATH_KEYS = ("file_path", "path", "filePath", "notebook_path")
 
+# По метке внешний опрос телеметрии находит запись: смена метки или полей требует правки опроса.
 RECORD_MARK = "agent-session-record"
 RECORD_VERSION = 1
 
@@ -146,6 +148,7 @@ FREE_KEYS = ("command", "query")
 
 HEAD_WORDS = 2
 
+# Task - имя инструмента веера в ранних версиях Claude Code CLI.
 FANOUT_TOOLS = ("Agent", "Task")
 
 
@@ -446,6 +449,7 @@ def native_reads(items: list, tree: str) -> list[str]:
         if isinstance(commands, int):
             entry = parsed[commands]
             commands = entry["calls"] if entry["valid"] else []
+        # Только узкий набор: ложное чтение засчитало бы разбор без свидетельства.
         if len(commands) == 1 and len(commands[0]) == 1 and (target := content_search(commands[0][0])):
             targets = [(target, "utf-8-sig", False, [])]
         else:
@@ -527,8 +531,10 @@ def reads(items: list, tree: str, *others: str, skills: bool = False) -> dict[st
     roots = [os.path.realpath(root) for root in dict.fromkeys((tree, *others))]
     calls = list(tool_calls(items))
     targets = [first(args, PATH_KEYS) for name, args in calls if name in READ_TOOLS]
+    # Тело skill приходит в контекст без вызова чтения; сверка круга его не считает: он из клона сессии.
     targets += [SKILL_DOC.format(args["skill"]) for name, args in calls
                 if skills and name == SKILL_TOOL and isinstance(args.get("skill"), str)]
+    # У Codex в журнале нет вызовов чтения, только команды оболочки.
     targets += shell_paths_many([(args["command"], name == "Shell" and sys.platform == "win32") for name, args in calls
                                  if name in SHELL_TOOLS and isinstance(args.get("command"), str)])
     found: Counter[str] = Counter()
@@ -555,6 +561,7 @@ def journal(path: str, since: float = 0.0) -> list:
             or moment(item["timestamp"]) >= since]
 
 
+# Файлы кода вытеснили бы документы из среза; полный список прочитанного несет coverage круга.
 def top(docs: dict) -> dict[str, int]:
     return dict(ranked({path: count for path, count in docs.items() if path.endswith(DOC_SUFFIX)})[:RECORD_DOCS])
 
@@ -630,6 +637,7 @@ def cursor_call(event: dict) -> tuple[str, dict] | None:
         named = [(tool["case"], tool.get("value"))]
     else:
         named = list(call.items())
+    # Рядом с ключом <имя>ToolCall cursor кладет и другие поля, например description.
     named = [(key, value) for key, value in named if key.endswith(CURSOR_TOOL_SUFFIX)]
     if len(named) != 1 or not isinstance(named[0][1], dict):
         return None

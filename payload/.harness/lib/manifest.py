@@ -22,6 +22,7 @@ _CACHE: dict[str, dict] = {}
 
 def project_root() -> str:
     layer = os.path.normpath(os.path.join(KIT, "..", ".."))
+    # От файла, а не от текущего каталога: гейт круга ревью зовет читателя из копии базовой ветки.
     if os.path.basename(KIT) == "kit" and os.path.basename(os.path.dirname(KIT)) == ".harness":
         return layer
     folder = os.path.abspath(os.getcwd())
@@ -147,6 +148,7 @@ def get_records(path: str, default, file: str = MANIFEST):
     return default
 
 
+# Установщик берет роли и охват через resources.layer_manifest: охват одинаков при настройке, приемке и прогоне.
 APP_ROLES = ("format", "lint", "analyze", "architecture", "test")
 
 
@@ -177,6 +179,7 @@ def check_links(command: str, scripts: dict, seen: frozenset[str] = frozenset())
     return links
 
 
+# Без раскрытия npm run линтер и типы стека node, звенья check, check-all.py запускал бы второй раз.
 def own_entries(app: dict) -> dict[str, dict]:
     folder = str(app.get("path") or ".")
     links = check_links(str(app.get("check") or ""), npm_scripts(folder))

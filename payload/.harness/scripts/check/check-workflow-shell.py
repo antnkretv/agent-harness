@@ -75,6 +75,7 @@ def risky_functions(items: list[tuple[int, str]]) -> set[str]:
             else:
                 body = []
             continue
+        # Вложенных фигурных скобок в shell конвейеров нет: if и case закрываются своими словами.
         if statement.strip() == "}":
             if body and searching(body[-1]):
                 risky.add(name)
@@ -97,6 +98,7 @@ def problems(path: str) -> list[tuple[int, str]]:
             if SEARCH.search(statement):
                 kind = msg("wfshell_assignment")
             else:
+                # По месту вызова: в if и while предикат возвращает код поиска намеренно.
                 called = sorted(n for n in risky if re.search(rf"\$\(.*\b{re.escape(n)}\b", statement))
                 if not called:
                     continue

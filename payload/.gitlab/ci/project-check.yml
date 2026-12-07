@@ -1,3 +1,4 @@
+# Только скрытый шаблон: пустой include GitLab отклоняет, а задание шло бы в каждом конвейере проекта.
 .project-check:
   stage: test
   image: $HARNESS_CI_IMAGE

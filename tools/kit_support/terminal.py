@@ -50,6 +50,8 @@ def dialog(command: list[str], cwd, env: dict[str, str], keys: dict | None = Non
     pid, fd = pty.fork()
     if pid == 0:
         try:
+            # Ширина 1000 колонок держит вопрос одной строкой, а NO_CPR снимает запрос позиции курсора:
+            # псевдотерминал на него не отвечает.
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 500, 1000, 0, 0))
             os.chdir(cwd)
             os.execvpe(command[0], command, {**env, "TERM": "xterm", "PROMPT_TOOLKIT_NO_CPR": "1"})

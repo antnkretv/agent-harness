@@ -87,6 +87,8 @@ def phrase(base: str, name: str) -> str:
     return phrases(base).get(name) or phrases().get(name, "")
 
 
+# Ключ пишет forge.remember_change, читает и хук commit-msg. Без сверки круг, поднятый
+# на базовой ветке, одобрил бы пустой дифф.
 def bound(pr: str) -> str:
     prefix = get("project.gitConfigPrefix", "")
     if not prefix:
@@ -171,11 +173,13 @@ def start(entry: dict, prompt: str, head: str, allowed: str, disallowed: str, wo
     env.pop("CLAUDE_CODE_REMOTE", None)
     errors = os.path.join(work, f"{name}.err")
     handles = (open(os.path.join(work, f"{name}.out"), "w", encoding="utf-8"), open(errors, "w", encoding="utf-8"))
+    # Потоки - в файлы: заполненная труба остановила бы проход, пока читается соседний.
     process = subprocess.Popen(command, cwd=head, env=env, stdout=handles[0],
                                stderr=handles[1], text=True, errors="replace")
     return {"entry": entry, "process": process, "log": log, "errors": errors, "handles": handles}
 
 
+# Вердикт уходит от имени автора, а просьбу о символах в промпте модель не выполняет.
 def plain(text: str) -> str:
     return DROP.sub("", DECOR.sub("=>", text.translate(PLAIN)))
 
@@ -459,6 +463,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
             handle.write("\n")
         return 0
 
+    # Минута сверх timeoutMinutes - на итоговую строку agent-run.py после таймаута сессии.
     limit = time.time() + (float(minutes) + 1) * 60
     stamp = {"SHA": head_sha, "Provider": kind, "Task": original[2],
              "Round": change_cost.round_of(int(args.pr), head_sha), "Reason": args.reason}
@@ -493,6 +498,8 @@ def publish(number: int, results: list[dict], label: str) -> None:
 
 def pass_prompt(text: str, base: str, prompt_path: str, base_ref: str, reason: str, context: str,
                 missing: str, data: str) -> str:
+    # Входы дописывает код головы, а не review/local.md базы: PR, который меняет поле ответа,
+    # проходит свой круг с новым контрактом.
     return (text.rstrip() + "\n\n" + local_block(base, prompt_path, base_ref, reason, context, missing)
             + "\n\n" + text_templates.prompt("review/local-inputs", {"LocalInputs": data}))
 

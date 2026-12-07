@@ -1,3 +1,5 @@
+# Команда apply: ставит слой по манифесту, пишет lock и выключает красные гейты первой установки.
+
 from __future__ import annotations
 
 import argparse
@@ -155,6 +157,7 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("packed_beyond", ", ".join(beyond)))
     lock = read_lock(root)
     installed = lock.get("kit", {})
+    # До записи слоя: его файлы вне .harness/ выглядели бы правками проекта и на закоммиченном дереве.
     pending = uncommitted(root)
     tree = kit_tree()
     if args.archive:
@@ -194,6 +197,7 @@ def apply(args: argparse.Namespace) -> int:
         if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
             shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
+        # Правило из глоссария комплекта гейт prose счел бы отставшим от глоссария проекта.
         built = run_gate(root, [sys.executable, GLOSSARY_RULE, "--glossary"]) if VALE_CONFIG in {item.path for item in planned} else None
         if built and built.returncode:
             installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE, (built.stderr or built.stdout).strip()))
@@ -204,6 +208,7 @@ def apply(args: argparse.Namespace) -> int:
                 print(loaded.stdout, end="")
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
+        # Без коммита базы дифф гейтов пуст, а гейт по дереву git отвечает кодом 3: красные строки были бы ложными.
         if (not installed or args.stage_gates) and not pending:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)

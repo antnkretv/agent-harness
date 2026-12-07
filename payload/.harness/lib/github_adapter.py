@@ -183,6 +183,7 @@ def on_label(payload: dict) -> forge.Event | None:
     pull, label = payload.get("pull_request") or {}, (payload.get("label") or {}).get("name")
     if payload.get("action") != "labeled" or not pull or not label:
         return None
+    # Метку ставит только участник с правом triage и выше, поэтому права не запрашиваются.
     return happened(payload, "label", target="change", number=pull.get("number"), member=True, labels=(label,),
                     sha=(pull.get("head") or {}).get("sha") or "")
 
@@ -213,6 +214,7 @@ def on_round(payload: dict) -> forge.Event | None:
     run = payload.get("workflow_run") or {}
     if payload.get("action") != "completed" or run.get("conclusion") == "cancelled":
         return None
+    # У PR из форка поле пусто, номер тогда берется из заголовка прогона.
     pulls = run.get("pull_requests") or [{}]
     number = pulls[0].get("number")
     if number is None:
@@ -230,6 +232,7 @@ EVENTS = {
     "pull_request_review_comment": lambda payload: on_review(payload, "comment", "created"),
     "workflow_run": on_round,
     "schedule": lambda payload: happened(payload, "schedule"),
+    # Ручной запуск доступен только участнику с правом записи.
     "workflow_dispatch": lambda payload: happened(payload, "manual", member=True),
 }
 
@@ -367,6 +370,7 @@ class GitHubForge(forge.Forge):
     def set_output(self, name: str, value: str) -> None:
         import secrets
 
+        # Случайный разделитель: строка значения, равная постоянному, оборвала бы значение.
         delimiter = f"harness_{secrets.token_hex(16)}"
         self._append("GITHUB_OUTPUT", f"{name}<<{delimiter}\n{value}\n{delimiter}")
 
@@ -383,6 +387,7 @@ class GitHubForge(forge.Forge):
         elif not self.run_id():
             raise forge.ForgeUnavailable(msg("forge_no_ci"))
         else:
+            # Без номера попытки API отдает задания последней попытки, а не своей.
             jobs = self._items("actions", "runs", self.run_id(), "attempts", self.run_attempt() or "1", "jobs", key="jobs")
         return {job.get("name") or "": CONCLUSIONS.get(job.get("conclusion") or "", "") for job in jobs}
 
@@ -498,6 +503,8 @@ class GitHubForge(forge.Forge):
                     or str(run.get("run_attempt")) != self.run_attempt()
                     or run.get("path") != workflow("review")):
                 return msg("github_publisher_run", self.run_id())
+            # У pull_request_target run.head_sha может называть голову PR: источник workflow подтверждают
+            # зарезервированные GITHUB_WORKFLOW_SHA, GITHUB_SHA и GITHUB_WORKFLOW_REF.
             if event_name == "pull_request_target":
                 pull = event.get("pull_request") or {}
                 stamp = os.environ.get("GITHUB_WORKFLOW_SHA", "")
@@ -549,6 +556,7 @@ class GitHubForge(forge.Forge):
             files = [item.get("filename") or "" for item in self._items("pulls", str(number), "files")]
         except forge.ForgeError:
             return None
+        # API отдает не больше трех тысяч файлов и обрезку не помечает.
         return files if change.files == len(files) else None
 
     def open_change(self, head: str, base: str, title: str, body: str, draft: bool = True,
@@ -607,6 +615,7 @@ class GitHubForge(forge.Forge):
                 for item in self._items("pulls", str(number), "reviews") if item.get("state") in REVIEW_STATES]
 
     def review_threads(self, number: int) -> list[forge.Thread] | None:
+        # Облачная сессия Claude Code закрывает GraphQL отказом 403 и открывает маршруты pulls/{n}/ccr/.
         return self.api.gh_graphql_or(lambda: self._graphql_threads(number), lambda: self._ccr_threads(number))
 
     def _ccr_threads(self, number: int) -> list[forge.Thread]:
@@ -682,6 +691,7 @@ class GitHubForge(forge.Forge):
         return self.api.gh("api", self.api.path("pulls", str(number)), "--jq", '.body // ""', read_only=True).rstrip("\n")
 
     def commit_results(self, sha: str) -> dict[str, forge.Check]:
+        # Combined /status не отдает creator. Ответ идет от новых записей к старым: берется первая запись context.
         found = {}
         for status in self._items("commits", sha, "statuses", token=os.environ.get("GITHUB_CHECKS_TOKEN")):
             name = status.get("context") or ""
@@ -706,6 +716,7 @@ class GitHubForge(forge.Forge):
         try:
             self._call("POST", *target, payload={**payload, "comments": inline} if inline else payload)
         except forge.ForgeError as error:
+            # Реплику вне диффа GitHub отвергает кодом 422 вместе со всем ревью.
             if error.status != 422 or not inline:
                 raise
             text = rejected(comments) if rejected else forge.inline_fallback(body, comments)
@@ -722,6 +733,8 @@ class GitHubForge(forge.Forge):
         return [row[0] for row in rows if row[1:] == [login]]
 
     def comment(self, number: int, body: str, marker: str = "", last: bool = False) -> None:
+        # Одновременные доставки маркера не видят записей друг друга: остается самый ранний комментарий с текстом
+        # последней доставки, лишние удаляются.
         found = self._own_comments(number, marker) if marker else []
         payload = {"body": body}
         created = None
@@ -857,6 +870,7 @@ class GitHubIssues(tracker.Tracker):
         return self.code_repository
 
     def link_branch(self, issue: str, sha: str, name: str) -> tuple[str, str]:
+        # Без repositoryId GitHub создает ветку в репозитории задачи, а не кода.
         variables = {"issueId": issue, "oid": sha, "name": name, "repositoryId": self._code_repository()}
         created = (self.api.graphql(LINK, variables).get("createLinkedBranch") or {}).get("linkedBranch") or {}
         return (created.get("ref") or {}).get("name") or "", created.get("id") or ""

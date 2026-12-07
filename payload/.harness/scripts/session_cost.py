@@ -204,6 +204,7 @@ def journal(path: str, calls: dict[str, dict], tag: str = "", facts: dict | None
             facts["model"] = item["model"]
         elif kind == "result" and "comments" not in item:
             final = item
+    # Поток Claude Code несет и токены ходов, и итог: итог берется только без ходов, иначе сумма удвоится.
     if final is not None and len(calls) == own and usage(final):
         calls[tag + "result"] = usage(final)
     return moments
@@ -245,6 +246,7 @@ def session(path: str, skip: frozenset[str] = frozenset(),
         return {"tokens": {}, "tiers": {}, "seconds": None, "active": 0.0, "model": "", "effort": "", "agent": "",
                 "read": False}
     spent = active(moments, windows)
+    # Круг ревью и simplify идут субагентами: без их журналов отчет их не учел бы.
     for sub in subagents(path):
         own: dict[str, dict] = {}
         about: dict = {}

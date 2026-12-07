@@ -140,6 +140,7 @@ jobs:
         run: >-
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/review/review-round.py prepare --change "$PR" --outputs --plan .review-round/plan.json
 
+      # План - артефактом: выход задания GitHub снимает, если найдет в нем совпадение с секретом.
       - name: upload-plan
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# События поставщика кода: будить ли агента, его клон и сессия в CI.
 from __future__ import annotations
 import os
 import sys
@@ -73,6 +74,7 @@ def mentioned(event: forge.Event | None) -> bool:
 
 
 def called(event: forge.Event | None, agent: str = "") -> bool:
+    # Токен агента бывает токеном пользователя, которого площадка не помечает ботом.
     return mentioned(event) and not same(account(agent), event.author)
 
 
@@ -323,6 +325,7 @@ def command_workdir(args: argparse.Namespace) -> int:
             if change and change.state == "open":
                 if git_run("cat-file", "-e", change.head_sha + "^{commit}", cwd=path, check=False).returncode:
                     git("fetch", "--quiet", "origin", change.fetch_ref, cwd=path, env=env)
+                # Клон без blob дотягивает файлы у origin при checkout, поэтому нужен токен.
                 git("checkout", "--quiet", "--detach", change.head_sha, cwd=path, env=env)
             place_trusted(path)
             where = git("rev-parse", "--abbrev-ref", "HEAD", cwd=path)
@@ -505,6 +508,7 @@ def command_session(args: argparse.Namespace) -> int:
 
 
 def stage_spent(workdir: Path, since: float) -> dict:
+    # Задание CI начинается с чистого клона: состояния новее запуска - только стадии этой сессии.
     states = [pipeline_next.read_json(path, {}) for path in
               journals(pipeline_next.common(workdir)).glob("*/state.json") if path.stat().st_mtime >= since]
     models = Counter(state["model"] for state in states if state.get("model"))

@@ -433,6 +433,7 @@ def number_words() -> list[str]:
 
 
 def fact_contexts() -> dict[str, str]:
+    # Ключи литералами: сверка реестра текста видит ключ только в литерале вызова msg.
     return {"method": platform_messages.msg("pipeline_fact_method"),
             "budget": platform_messages.msg("pipeline_fact_budget"),
             "stallRounds": platform_messages.msg("pipeline_fact_stallrounds"),
@@ -801,6 +802,7 @@ def gitlab_jobs(text: str) -> dict[str, str]:
 
 
 def ci_jobs(relative: str) -> dict[str, str]:
+    # По отступу, без PyYAML: библиотеки нет на каждом раннере.
     try:
         with open(os.path.join(ROOT, relative), encoding="utf-8") as handle:
             text = handle.read()

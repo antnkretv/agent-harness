@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   link:
+    # PAT рождает событие create для пробной ветки link-probe/.
     if: >-
       ${{ (github.event_name == 'workflow_dispatch' || github.event.ref_type == 'branch')
       && !startsWith(github.ref_name, 'link-probe/') && !startsWith(github.ref_name, 'release/')
@@ -21,6 +22,7 @@ jobs:
       contents: write
       issues: write
       pull-requests: read
+    # Событие create берет файл конвейера из новой ветки, поэтому доверенный раннер ему не дается.
     runs-on: {{harness.runner.check}}
     timeout-minutes: 12
 
@@ -33,6 +35,7 @@ jobs:
 
       - name: Install harness kit
         id: kit
+        # В базе без комплекта, на PR первой установки, привязывать нечем.
         if: ${{ hashFiles('.harness/ah.py') != '' }}
         run: python3 .harness/ah.py install
 
