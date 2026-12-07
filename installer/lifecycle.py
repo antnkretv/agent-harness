@@ -97,7 +97,7 @@ def upgraded(root: Path, installed: dict, archive: Path, answers: list[str]) -> 
     if busy:
         raise Refusal(msg("upgrade_dirty", root, ", ".join(busy)))
     ah = loader()
-    home = ah.home_of({**shipped, "tree": tree})
+    home = ah.home_of(shipped)
     if not ah.cached(home, tree):
         ah.unpacked(archive, home, tree)
     run("ah.py init", [sys.executable, "-B", str(home / KIT_ENTRY), "init", "--target", str(root), "--archive", str(archive),
