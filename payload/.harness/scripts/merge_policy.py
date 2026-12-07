@@ -16,6 +16,11 @@ GH_METHODS = {"--squash": SQUASH, "-s": SQUASH, "--merge": MERGE, "-m": MERGE, "
 GH_VALUED = {"--subject", "-t", "--body", "-b", "--body-file", "-F", "--author-email", "-A", "--match-head-commit",
              "--repo", "-R"}
 
+GIT_VALUED = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+PUSH_VALUED = {"--repo", "--receive-pack", "--exec", "-o", "--push-option"}
+PUSH_EVERY = {"--all", "--branches", "--mirror"}
+FORCE_SHORT = re.compile(r"-[A-Za-z]*f[A-Za-z]*")
+
 Lookup = Callable[[str], "tuple[str, str] | None"]
 
 
@@ -84,14 +89,57 @@ def gh_merge(words: list[str], cwd: Path, lookup: Lookup, deadline: float) -> st
     return looked_up(reference or current_branch(cwd), lookup, method, deadline)
 
 
+def push_arguments(words: list[str]) -> list[str] | None:
+    index = 1
+    while index < len(words) and words[index].startswith("-"):
+        index += 2 if words[index] in GIT_VALUED else 1
+    return words[index + 1:] if words[index:index + 1] == ["push"] else None
+
+
+def git_push(arguments: list[str], cwd: Path) -> str:
+    options, positional, skip = [], [], False
+    for word in arguments:
+        if skip:
+            skip = False
+        elif word in PUSH_VALUED:
+            skip = True
+        elif word.startswith("-"):
+            options.append(word)
+        else:
+            positional.append(word)
+    refspecs = positional[1:]
+    lease = any(word.startswith("--force-with-lease") for word in options)
+    forced = any(word == "--force" or not word.startswith("--") and FORCE_SHORT.fullmatch(word) for word in options)
+    plus = any(refspec.startswith("+") for refspec in refspecs)
+    if forced or plus and not lease:
+        return msg("perms_push_force")
+    if not lease and not plus:
+        return ""
+    protected = {branch for branch in release_branches() if branch}
+    if PUSH_EVERY & set(options):
+        targets = protected
+    else:
+        targets = set()
+        for refspec in refspecs or [""]:
+            target = refspec.removeprefix("+").rpartition(":")[2]
+            target = current_branch(cwd) if target in ("", "HEAD", "@") else target
+            targets.add(target.removeprefix("refs/heads/"))
+    hit = sorted(targets & protected)
+    return msg("perms_push_protected", ", ".join(hit)) if hit else ""
+
+
 def shell_refusal(command: str, cwd: Path, lookup: Lookup, deadline: float) -> str:
     for words in shell_segments(shell_command(command, False)[0]):
         while words and re.fullmatch(r"\w+=.*", words[0]):
             words = words[1:]
         if words and Path(words[0]).name == "gh" and words[1:3] == ["pr", "merge"]:
             found = gh_merge(words[3:], cwd, lookup, deadline)
-            if found:
-                return found
+        elif words and Path(words[0]).name == "git" and (arguments := push_arguments(words)) is not None:
+            found = git_push(arguments, cwd)
+        else:
+            found = ""
+        if found:
+            return found
     return ""
 
 

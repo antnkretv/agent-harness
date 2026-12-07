@@ -19,6 +19,7 @@ PIPELINE_RUN = "pipeline-run.py"
 AGENT_RUN = "HARNESS_AGENT_RUN"
 EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
 SETTINGS = re.compile(r"\.harness[/\\\\]+settings\.env\b")
+PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
 MSG_hook_usage='ah: после dispatch.py нужно имя хука из .harness/hooks'
 MSG_hook_unknown='в .harness/hooks нет хука %s'
 MSG_hook_refused='выполните python3 .harness/ah.py install: %s'
@@ -86,6 +87,12 @@ def secret_read(payload: dict) -> bool:
     if not isinstance(inputs, dict):
         inputs = {key: payload[key] for key in ("file_path", "command") if key in payload}
     return tool(payload) not in EDITS and bool(SETTINGS.search(json.dumps(inputs)))
+
+
+def pushed(payload: dict) -> bool:
+    inputs = payload.get("tool_input")
+    command = inputs.get("command") if isinstance(inputs, dict) else payload.get("command")
+    return bool(PUSH.search(str(command or "")))
 
 
 def piped(payload: dict) -> bool:
@@ -187,7 +194,7 @@ def main(args: list[str]) -> int:
         payload = payload if isinstance(payload, dict) else {}
         if secret_read(payload):
             return refused(msg("settings_read"), name, rest)
-        if not piped(payload):
+        if not piped(payload) and not (name == "agent-deny" and pushed(payload)):
             return 0
     try:
         script = ready(name, network)

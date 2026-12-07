@@ -241,6 +241,41 @@ def check_merge_gate() -> None:
         fail("merge gate must refuse once one deadline for the whole hook call is spent")
 
 
+def check_push_gate() -> None:
+    """Принудительный push: force-with-lease в ветку задачи проходит, в базовую и выпускную ветки манифеста и голый
+    --force - отказ."""
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
+    import script_paths  # noqa: F401
+    import merge_policy
+
+    release, base = merge_policy.release_branches()
+    lease = "git push --force-with-lease"
+    allowed = [f"{lease} origin feat/42-probe", f"{lease} --force-if-includes origin HEAD:feat/42-probe",
+               f"git -C . push --force-with-lease=feat/42-probe:abc origin +feat/42-probe"]
+    protected = [f"{lease} origin {branch}" for branch in (base, release)]
+    protected += [f"{lease} origin HEAD:{base}", f"{lease} --force-if-includes origin HEAD:refs/heads/{release}",
+                  f"{lease} origin +{base}", f"git status && {lease} origin {release}"]
+    forced = ["git push --force origin feat/42-probe", "git push -f origin feat/42-probe", "git push origin +feat/42-probe"]
+    refusals = {"perms_push_protected": protected, "perms_push_force": forced}
+    for command in allowed:
+        found = merge_policy.refusal("bash", {"command": command}, ROOT, True)
+        if found:
+            fail(f"push gate must allow {command}: {found}")
+    for key, commands in refusals.items():
+        for command in commands:
+            if not registry(".harness/kit/messages.env", key).fullmatch(merge_policy.refusal("bash", {"command": command}, ROOT, True)):
+                fail(f"push gate must refuse {command} with {key}")
+    environment = probe_env(AGENT_RUN, PYTHONIOENCODING="utf-8")
+    for agent in ("claude", "codex", "cursor"):
+        key = "conversation_id" if agent == "cursor" else "session_id"
+        for command, denied in ((protected[0], True), (allowed[0], False)):
+            given = json.dumps({key: "probe-outside", "tool_name": "Bash", "tool_input": {"command": command}})
+            done = run([sys.executable, str(ROOT / DISPATCH), "agent-deny", agent], cwd=ROOT, env=environment, input=given)
+            if (done.returncode == 2 or '"deny"' in done.stdout) != denied:
+                fail(f"{agent}: agent-deny outside the pipeline must {'refuse' if denied else 'allow'} {command!r}: "
+                     f"{done.returncode} {done.stdout!r}")
+
+
 def check_findings_gate() -> None:
     """Отсрочка находки: отказ на объявлении, пропуск на цитате и на оговорке."""
     methodology = read_json(ROOT / ".harness" / "kit" / "methodology.json")
@@ -854,6 +889,7 @@ def main() -> int:
         check_findings_gate()
         check_close_gate()
         check_merge_gate()
+        check_push_gate()
         check_pipeline_deny()
         check_release_merge()
         check_marker_gate()
