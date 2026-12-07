@@ -1,49 +1,52 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
-from .catalog import enabled, load_catalog, validate
-from .configure import followed, write_answers
-from .documents import json_text
-from .render import absent_paths, plan, remediation
+from .catalog import effective, enabled, load_catalog, load_kit, stripped, validate
+from .documents import json_indent, json_text
+from .render import plan, remediation
 from .resources import (
-    GLOSSARY_RULE_TOOL,
     LOADER,
     LOCK,
-    relocated,
     PROJECT,
     Refusal,
     SETTINGS,
     SETTINGS_DEFAULTS,
     git,
+    ignored_lines,
     index_modes,
+    GITHOOKS,
+    kit_path,
     kit_tree,
     prefixes,
     kit_root,
     load_json,
+    manifest_rewritten,
     msg,
     read_lock,
     repository,
     say,
 )
-from .lock_install import archive_build, place_files, record_path, recorded
+from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
 from .verify import run_gate
 
-KIT_FIELDS = ("name", "version", "repository", "commit", "tree")
+KIT_FIELDS = ("name", "version", "repository", "tree")
+CHECK_ALL = kit_path(".harness/scripts/check/check-all.py")
+GLOSSARY_RULE = kit_path(".harness/scripts/check/vale-lint.py")
+PROVISIONING = kit_path(".harness/utils/provisioning/scripts/")
 
 
-def write_lock(root: Path, kit: dict, catalog: dict, paths: frozenset[str], files: dict, tree: str) -> None:
+def write_lock(root: Path, kit: dict, tree: str) -> None:
     lock = {
-        "_": [msg("lock_note_1"), msg("lock_note_2")],
         "kit": {key: value for key, value in {**kit, "tree": tree}.items() if key in KIT_FIELDS and value},
         "manifest": git(root, "hash-object", "--", PROJECT),
-        "modules": sorted(paths),
-        "absent": sorted(absent_paths(kit, paths, catalog)),
-        "files": dict(sorted(files.items())),
     }
     (root / LOCK).parent.mkdir(parents=True, exist_ok=True)
     (root / LOCK).write_text(json_text(lock), encoding="utf-8", newline="\n")
@@ -61,23 +64,71 @@ def case_collisions(root: Path, paths: list[str]) -> list[str]:
     return sorted(found)
 
 
+def manifest_trimmed(root: Path) -> list[str]:
+    changed = []
+    target = root / PROJECT
+    raw = target.read_bytes() if target.is_file() else b""
+    project = json.loads(raw) if raw else None
+    trimmed = stripped(project) if isinstance(project, dict) else project
+    if trimmed != project:
+        target.write_text(json_text(trimmed, json_indent(raw)), encoding="utf-8", newline="\n")
+        changed.append(PROJECT)
+    return changed
+
+
+PROJECT_AREAS = (".harness/project/",)
+
+
+def kit_squatters(root: Path, planned: list) -> list[str]:
+    own = {item.path for item in planned if item.place != "lock"}
+    return [path for path in index_modes(root)
+            if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own
+            and os.path.lexists(root / path)]
+
+
+def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
+    base = "origin/" + str(project.get("git", {}).get("baseBranch") or "develop")
+    if not git(root, "rev-parse", "--verify", "--quiet", base, check=False):
+        base = "HEAD"
+    stack = run_gate(root, ["bash", PROVISIONING + "ensure-stack.sh"])
+    missing = [line for line in stack.stderr.splitlines() if line.startswith("stack: ")]
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "stage.json"
+        done = run_gate(root, ["bash", "-c", '. "$1" && shift && exec "$@"', "-", PROVISIONING + "toolchain-env.sh",
+                               sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
+        if not out.is_file():
+            return {"failed": [], "roles": [], "left": [],
+                    "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]}
+        result = json.loads(out.read_text(encoding="utf-8"))
+    result["unchecked"] = missing + result["unchecked"]
+    off = {"reason": msg("stage_reason"), "replacement": msg("stage_replacement")}
+
+    def edit(data: dict) -> dict | None:
+        holders = [data.setdefault("rules", {}).setdefault(name, {}) for name in result["failed"]]
+        apps = {app.get("id"): app for app in data.get("apps", []) if isinstance(app, dict)}
+        holders += [apps[app]["entries"][role] for app, role in (item.split("/") for item in result["roles"])]
+        added = [holder for holder in holders if "off" not in holder]
+        for holder in added:
+            holder["off"] = dict(off)
+        return added or None
+
+    manifest_rewritten(root, edit)
+    return result
+
+
 def apply(args: argparse.Namespace) -> int:
+    quiet = getattr(args, "quiet", False)
     root = repository(args.target)
-    with relocated(root, args.dry_run):
-        return _apply(args, root)
-
-
-def _apply(args: argparse.Namespace, root: Path) -> int:
     kit_dir = kit_root()
-    kit = load_json(kit_dir / "kit.json", msg("no_kit", kit_dir))
+    kit = load_kit(kit_dir)
     catalog = load_catalog()
-    project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
-    problems = validate(project, root, catalog)
+    raw = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    project = effective(raw)
+    problems = validate(raw, root, catalog)
     if problems:
         for line in problems:
             print("  - " + line)
         raise Refusal(msg("params_invalid", PROJECT))
-    answers = followed(root, catalog)
     beyond = sorted(enabled(project) - set(kit.get("packed", {}).get("paths", enabled(project))))
     if beyond:
         raise Refusal(msg("packed_beyond", ", ".join(beyond)))
@@ -91,6 +142,9 @@ def _apply(args: argparse.Namespace, root: Path) -> int:
         tree = packed
     elif not tree:
         say("apply_unpinned", LOCK)
+    trimmed = [] if args.dry_run else manifest_trimmed(root)
+    if trimmed:
+        project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     if installed.get("version") == kit.get("version") and installed.get("tree") and tree and installed["tree"] != tree:
         say("apply_same_version", kit["version"], installed["tree"][:12], tree[:12])
     planned = list(plan(kit_dir, kit, catalog, project, root, lock))
@@ -99,50 +153,65 @@ def _apply(args: argparse.Namespace, root: Path) -> int:
         for line in collisions:
             print("  - " + line)
         raise Refusal(msg("apply_case_collision"))
-    released = frozenset(kit.get("released", []))
-    placed = set(recorded(record_path(root)))
-    installer = Installer(root, True)
-    installer.placed = placed
-    installer.refuse_taken_skills(planned, set(lock.get("files", {})) | placed)
-    files = installer.shell(planned, lock, released)
+    placed = set(recorded(record_path(root)).get("files", {}))
+    installer = Installer(root, True, placed)
+    installer.shell(planned, lock)
+    written = {path for path, _ in installer.report}
+    hidden = ignored_lines(root, [item.path for item in planned if item.place == "shell"
+                                  and (item.path in written or (root / item.path).is_file())])
+    if hidden:
+        for line in hidden:
+            print("  - " + line)
+        raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
-        installer = Installer(root, False)
-        installer.placed = placed
-        files = installer.shell(planned, lock, released)
+        layer_checked(root, planned)
+        installer = Installer(root, False, placed)
+        installer.shell(planned, lock)
         outside = {item.path for item in planned if item.place != "shell"}
         untracked = sorted(path for path in index_modes(root) if path in outside)
         if untracked:
             git(root, "rm", "-q", "--cached", "--", *untracked)
-        moved = place_files(root, kit, planned)
-        installer.report += moved.report
+        moved = placed_layer(root, planned, kit, tree, quiet)
+        installer.report += moved.report + [(path, msg("state_updated")) for path in trimmed]
+        installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
-        write_lock(root, kit, catalog, enabled(project), files, tree)
-        if answers is not None:
-            write_answers(root, answers)
-        if not (root / SETTINGS).exists() and (root / SETTINGS_DEFAULTS).is_file():
-            shutil.copyfile(root / SETTINGS_DEFAULTS, root / SETTINGS)
+        write_lock(root, kit, tree)
+        if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
+            shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
-        if "prose/vale" in enabled(project):
-            built = run_gate(root, [sys.executable, GLOSSARY_RULE_TOOL, "--glossary"])
-            if built.returncode:
-                installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE_TOOL, (built.stderr or built.stdout).strip()))
-        if "githooks" in enabled(project):
-            git(root, "config", "core.hooksPath", ".githooks", check=False)
-        elif git(root, "config", "--get", "core.hooksPath", check=False) == ".githooks":
-            git(root, "config", "--unset", "core.hooksPath", check=False)
+        built = run_gate(root, [sys.executable, GLOSSARY_RULE, "--glossary"])
+        if built.returncode:
+            installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE, (built.stderr or built.stdout).strip()))
+        git(root, "config", "core.hooksPath", GITHOOKS, check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])
-            print(loaded.stdout, end="")
+            if not quiet:
+                print(loaded.stdout, end="")
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
-    for path, state in installer.report + installer.notes:
+        if not installed or args.stage_gates:
+            say("stage_running", CHECK_ALL)
+            staged = stage_gates(root, project)
+            write_lock(root, kit, tree)
+    for path, state in ([] if quiet else installer.report) + installer.notes:
         print(f"  {state:<14} {path}")
-    say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
+    if not quiet:
+        say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
     remedies = installer.warnings + (remediation(root, project))
     if remedies:
         say("apply_remediation")
         for line in remedies:
             print("  - " + line)
-    if not args.dry_run:
+    if not args.dry_run and (not installed or args.stage_gates):
+        if disabled := staged["failed"] + staged["roles"]:
+            say("stage_disabled", ", ".join(disabled))
+        for kind in ("unchecked", "left"):
+            if staged[kind]:
+                say(f"stage_{kind}")
+                for line in staged[kind]:
+                    print("  - " + line)
+        if not any(staged.values()):
+            say("stage_clean")
+    if not args.dry_run and not quiet:
         say("apply_next")
     return 0

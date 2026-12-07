@@ -19,20 +19,21 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: Detect toolchain
         id: toolchain
         run: |
           set -euo pipefail
-          solution=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/manifest.py project/manifest.json .modules.backend.extensions.dotnet.solution || true)
-          echo "dotnet=$([ -n "$solution" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "node=$([ -f .node-version ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          solutions=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json ".apps[].solution" || true)
+          echo "dotnet=$([ -n "$solutions" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          roots=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/node_stack.py roots)
+          echo "node=$([ -n "$roots" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
         if: steps.toolchain.outputs.dotnet == 'true'
@@ -40,7 +41,7 @@ jobs:
 
       - name: Cache NuGet packages
         if: steps.toolchain.outputs.dotnet == 'true' && runner.environment == 'github-hosted'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/Directory.Packages.props') }}
@@ -52,12 +53,13 @@ jobs:
         uses: ./.github/actions/setup-node
 
       - name: Setup Vale
-        if: hashFiles('.harness/provisioning/scripts/ensure-vale.sh') != ''
-        run: .harness/provisioning/scripts/ensure-vale.sh --ci
+        run: .harness/kit/utils/provisioning/scripts/ensure-vale.sh --ci
 
       - name: Setup shellcheck
-        if: hashFiles('.harness/provisioning/scripts/ensure-shellcheck.sh') != ''
-        run: .harness/provisioning/scripts/ensure-shellcheck.sh --ci
+        run: .harness/kit/utils/provisioning/scripts/ensure-shellcheck.sh --ci
+
+      - name: Setup gitleaks
+        run: .harness/kit/utils/provisioning/scripts/ensure-gitleaks.sh --ci
 
       - name: Check base
         id: base
@@ -66,7 +68,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          policy="$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/manifest.py project/manifest.json .git.baseBranch)"
+          policy="$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json .git.baseBranch)"
           target="origin/${BASE_REF:-$policy}"
           ref="$target"
           case "$HEAD_REF" in release/*) ref="origin/$policy" ;; esac
@@ -100,7 +102,7 @@ jobs:
           args=(--base "$HARNESS_BASE")
           [ "$HARNESS_TARGET" = "$HARNESS_BASE" ] || args+=(--since "$HARNESS_TARGET")
           [ "$APPS_CHECKED" != true ] || args+=(--gates-only)
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/check/check-all.py "${args[@]}"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-all.py "${args[@]}"
 
   project:
     uses: ./.github/workflows/project-check.yml

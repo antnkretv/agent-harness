@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "postToolUse": [
+      {
+        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py cursor-relay edit eslint-file",
+        "matcher": "Write",
+        "timeout": 120
+      }
+    ]
+  }
+}
