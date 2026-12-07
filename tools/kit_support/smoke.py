@@ -773,18 +773,6 @@ class Smoke:
         self.check(msg("smoke_manifest_trimmed"), "settings" not in self.read_json(PROJECT)["modules"]["agents"])
         run(["git", "reset", "-q", "--hard", head], self.repo)
         self.restore()
-        self.kit_reference()
-
-    def kit_reference(self) -> None:
-        """Вызов пути комплекта, которого нет в установленной версии, из скрипта проекта verify называет ошибкой
-        с файлом и строкой."""
-        head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
-        script = ".harness/project/ci/check/10-areas.sh"
-        self.write(script, "#!/bin/bash\npython3 \"$(git rev-parse --show-toplevel)/.harness/kit/scripts/check/areas.py\" \"$@\"\n")
-        self.expect(msg("smoke_kit_reference"), self.harness("verify", "--no-gates"), 1,
-                    reason=kit_msg("verify_kit_reference", script, 2, ".harness/kit/scripts/check/areas.py"))
-        run(["git", "reset", "-q", "--hard", head], self.repo)
-        self.restore()
 
     def hook_modes(self) -> None:
         """Вне конвейера git-хуки комплекта ничего не проверяют и стартуют без bash в PATH; в копии задачи

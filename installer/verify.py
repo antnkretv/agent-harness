@@ -37,7 +37,6 @@ from .resources import (
     manifest_moved,
     msg,
     GITHOOKS,
-    KIT_LINK,
     kit_path,
     link_of,
     visible_path,
@@ -422,25 +421,6 @@ def edited(root: Path, every: list, lock: dict) -> list[Finding]:
     return found
 
 
-KIT_REFERENCE = re.compile(r"(\S*?)" + re.escape(KIT_LINK) + r"/([\w./-]*\w)")
-COMMENT_LINE = re.compile(r"\s*(#|//|::|REM\s)")
-
-
-def kit_references(root: Path) -> list[Finding]:
-    found = []
-    folder = root / Path(PROJECT).parent
-    for path in sorted(item for item in folder.rglob("*") if item.is_file() and item.suffix != ".md"):
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except (OSError, UnicodeDecodeError):
-            continue
-        for number, line in enumerate(lines, 1):
-            found += [Finding("error", msg("verify_kit_reference", path.relative_to(root).as_posix(), number, KIT_LINK + "/" + rest))
-                      for lead, rest in KIT_REFERENCE.findall(line)
-                      if "://" not in lead and not COMMENT_LINE.match(line) and not (root / KIT_LINK / rest).exists()]
-    return found
-
-
 def installed_kit(root: Path) -> tuple[dict, dict]:
     lock = read_lock(root)
     if not lock.get("kit"):
@@ -500,7 +480,6 @@ def verify(args: argparse.Namespace) -> int:
         findings += edited(root, every, lock)
     findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
-    findings += kit_references(root)
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:
