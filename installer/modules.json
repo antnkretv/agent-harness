@@ -377,16 +377,14 @@
     },
     "release": {
       "title": "Релиз",
-      "secretsUse": "срез релиза и обратное слияние; нужен с первого релиза",
+      "secretsUse": "срез релиза и обратное слияние токеном площадки: у GitHub - Contents, Pull requests и Workflows на запись, у GitLab - api; нужен с первого релиза",
+      "forgeSecrets": {"github": ["GH_TOKEN"]},
       "item": "Релизы",
       "select": {"min": 1, "max": 1},
       "off": {"reason": "релиз идет вне конвейера harness", "replacement": "версию и тег ставит процесс проекта"},
       "extensions": {
         "tag-flow": {
-          "title": "Процесс релизов",
-          "settings": {
-            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "RELEASE_TOKEN"}, "title": "Токен записи релиза"}
-          }
+          "title": "Процесс релизов"
         }
       }
     },
