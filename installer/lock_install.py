@@ -296,7 +296,8 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
         installer.report.append((link, msg("state_updated")))
     files = {visible_path(item.path): sha256(item.content) for item in items}
     text = json_text({"kit": tree, "build": build.name,
-                      "files": dict(sorted(files.items())), "links": {link: kit_path(link) for link in links}})
+                      "files": dict(sorted(files.items())), "links": {link: kit_path(link) for link in links},
+                      "extend": {visible_path(item.path): item.extend for item in sorted(items, key=lambda item: item.path) if item.extend}})
     if previous.get("build") != build.name:
         installer.report.append((KIT_LINK, msg("state_updated")))
     else:

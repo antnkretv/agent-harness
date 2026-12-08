@@ -337,6 +337,11 @@ class Smoke:
         self.write(workflow, self.read(workflow) + "# smoke-managed-edit\n")
         self.expect(msg("smoke_managed_gate"), [sys.executable, check + "check-harness-files.py"], -1, reason="project-check.yml")
         self.restore()
+        rule = self.repo / ".agents/rules/ah-text.md"
+        text = rule.read_bytes()
+        rule.write_bytes(text + b"\n# smoke-lock-edit\n")
+        self.expect(msg("smoke_lock_extend"), [sys.executable, check + "check-harness-files.py"], -1, reason=".agents/rules/text.md")
+        rule.write_bytes(text)
         variant = ".harness/kit/prompts/steps/develop/claim/claim.md"
         claim = self.read(variant)
         (self.repo / variant).unlink()
