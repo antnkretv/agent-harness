@@ -38,7 +38,6 @@ def waiver() -> str:
     return methodology("tokens.findingsWaiver")
 
 
-# Процитированное правило или чужая реплика - не отсрочка автора.
 def own_text(text: str) -> str:
     text = re.sub(r"```.*?```", " ", text, flags=re.S)
     text = re.sub(r"`[^`]*`", " ", text)
@@ -119,7 +118,6 @@ def evaluate(payload: dict) -> str | None:
     marks = [] if "off" in rules.get("agent-signature", {}) else signatures()
     capped = payload.get("capped", True)
     for field, text in chunks:
-        # Локальный вердикт пишет ревьюер: автор чужие находки не сократит, а порог они перерастают на первом круге.
         reviewed = field == "body" and action in tools.comments and verdict(text)
         cap = word_cap(tools, action, field) if capped and not reviewed else None
         count = words(field, text) if cap is not None else 0

@@ -1,4 +1,3 @@
-# Схема конфигурации стенда и разрешенные пути чтения телеметрии.
 from __future__ import annotations
 
 import hashlib

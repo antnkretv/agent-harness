@@ -44,7 +44,6 @@ HISTORY = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
     r"\bпередела(?:л|ла|ло|ли|но|ны)\b",
     r"\bв\s+(?:прошлой|предыдущей|старой)\s+(?:версии|реализации)\b",
     r"\b(?:PR|MR|issue)\s*[#!]\d+"))
-# Только глаголы: существительное вроде "инцидент" - термин предметной области, а не рассказ.
 FAILURE = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
     r"\bпада(?:л|ла|ло|ли)\b", r"\bупал[аио]?\b", r"\bломал(?:ся|ась|ось|ись)?\b", r"\bcrashed\b"))
 

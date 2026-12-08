@@ -200,7 +200,6 @@ class Workspace:
         self.save(data)
 
     def settings(self, path: Path) -> None:
-        # Только при игноре пути: иначе ссылка - неотслеживаемый файл и кандидат в коммит.
         source, target = self.common.parent / SETTINGS, path / SETTINGS
         if (not source.is_file() or not target.parent.is_dir() or target.exists() or linked(target)
                 or not git("check-ignore", "--", SETTINGS, cwd=path, check=False)):
@@ -347,7 +346,6 @@ class Workspace:
         if not (pull or issue or kind and key):
             raise Blocked(msg("workspace_identity_required"))
         base = base or "origin/" + (pull.base if pull else required("git.baseBranch"))
-        # Только origin: ветку сверяют с запросами поставщика кода, а он знает ветки origin.
         if not base.startswith("origin/") or not git("remote", "get-url", "origin", cwd=self.root, check=False):
             raise Blocked(msg("workspace_base_invalid", base))
         git("check-ref-format", "refs/heads/" + base[7:], cwd=self.root)
@@ -606,7 +604,6 @@ class Workspace:
                 raise Blocked(msg("workspace_dirty", path))
             data.update(phase="retiring", head=pull.head_sha, change=change, merge=pull.merge_sha, bundle=str(bundle))
             self.save(data)
-            # Удаление выше идет без allocation.lock: иначе фоновая уборка отказывала бы start другой задачи.
             with locked(self.directory / "allocation.lock"):
                 return self.retire(data, path)
 

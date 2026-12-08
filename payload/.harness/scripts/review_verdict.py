@@ -57,7 +57,6 @@ def transient(error: forge.ForgeError) -> bool:
     code = error.status
     if code is None:
         return True
-    # GitLab отклоняет кодом 409 одновременную запись статусов одного коммита.
     return code >= 500 or code in (409, 429) or (code == 403 and "rate limit" in str(error).lower())
 
 
@@ -187,7 +186,6 @@ def review(target: Target, name: str, decision: str, body: str, comments: list, 
     what = forge.change_ref(target.change)
     unknown = False
 
-    # Ответ теряется и на примененной записи: вторая марка испортила бы счет кругов и серию застоя.
     def seen(error: forge.ForgeError) -> tuple[bool, bool]:
         nonlocal unknown
         read, found = landed(target, name)
@@ -202,7 +200,6 @@ def review(target: Target, name: str, decision: str, body: str, comments: list, 
     if unknown:
         say(TOOL, msg("verdict_no_fallback_retry", what), sys.stderr)
         return False
-    # Площадка может запретить учетной записи прогона апрув или запрос правок; решение несет маркер.
     return attempt(what, submit("comment"), seen)[0] and landed(target, name)[1] is not None
 
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Корень проекта, настройки settings.env и запуск Python для скриптов bash.
 
 harness_project_root() {
   local dir lib

@@ -57,7 +57,6 @@ def private_key(config: dict) -> str:
     info = source.stat()
     if info.st_uid == os.getuid() and not info.st_mode & 0o077:
         return str(source)
-    # ssh отвергает ключ с правами группы или чужим владельцем, поэтому берется закрытая копия.
     target = Path(config.get("state", "/state")) / "id_ssh"
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     previous = os.umask(0o077)

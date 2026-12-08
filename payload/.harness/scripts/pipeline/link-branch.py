@@ -190,7 +190,6 @@ def main() -> int:
             drop_link(trial)
         fail("link_probe_failed", probe, '; '.join(problems), branch)
 
-    # У удаления ветки нет предусловия по SHA: голову читаем прямо перед ним.
     sha, problem = head_sha(branch)
     if not sha:
         drop_link(trial)

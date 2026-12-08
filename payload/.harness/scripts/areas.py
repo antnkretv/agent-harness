@@ -21,7 +21,6 @@ SHARED = (
     ((".harness/kit/utils/mcp-stand/",), ()),
     ((".harness/kit/scripts/",), ("docs", "agents")),
     ((".vale.ini", ".vale/"), ("docs",)),
-    # Без templates/ здесь путь попал бы под общий префикс .harness/ и поднимал все приложения.
     ((".harness/kit/prompts/", ".harness/kit/templates/", ".harness/kit/methodology.json",
       ".harness/project/lock.json"), ("docs", "agents")),
     ((".github/pull_request_template.md", ".gitlab/merge_request_templates/", ".github/ISSUE_TEMPLATE.md",

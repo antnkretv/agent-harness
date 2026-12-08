@@ -24,7 +24,6 @@ if [ "$FORCE" -eq 0 ] && pinned_binary_present shellcheck "$BIN"; then
 fi
 
 pinned_binary_platform linux darwin x86_64 aarch64 windows
-# Выпуск 0.9.0 не несет сборку darwin.aarch64: Apple Silicon запускает x86_64 под Rosetta.
 if [ "$OS" = darwin ]; then ARCH=x86_64; fi
 
 ASSET="shellcheck-v${VERSION}.${OS}.${ARCH}.tar.xz"

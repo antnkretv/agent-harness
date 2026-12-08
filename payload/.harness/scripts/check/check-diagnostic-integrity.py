@@ -59,7 +59,6 @@ def policy_file(path: str) -> bool:
         path.endswith((".props", ".targets", ".csproj", ".ruleset", ".runsettings")))
 
 
-# Предупреждения упаковки - не диагностика кода: без NU5128 не собрать пакет шаблонов без lib.
 NUGET_CODE = re.compile(r"NU\d{4}", re.IGNORECASE)
 
 
@@ -68,7 +67,6 @@ def packaging_only(value: str) -> bool:
     return bool(codes) and all(NUGET_CODE.fullmatch(code) for code in codes)
 
 
-# Проекты шаблона dotnet new - заготовка решения, которое создаст шаблон; репозиторий их не собирает.
 @functools.cache
 def template_folder(folder: str) -> bool:
     if folder in ("", "."):

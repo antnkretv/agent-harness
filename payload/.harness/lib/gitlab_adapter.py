@@ -22,11 +22,9 @@ LABEL_COLOR = "#428BCA"
 MAX_DESCRIPTION = 255
 DEVELOPER = 30
 HOOK = "harness-events"
-# Полный токен триггера GitLab показывает только владельцу, остальным - первые символы.
 TOKEN_MIN = 20
 DOTENV = "harness.env"
 CARRIED = ("api", "web", "pipeline")
-# Прогону нужно только обращение в начале текста, полный текст агент читает у площадки.
 CARRIED_BODY = 1000
 EVENT_ID = "HARNESS_EVENT_ID"
 AGENT_TOKEN = "AGENT_GITLAB_TOKEN"
@@ -34,7 +32,6 @@ MARK = "HARNESS_PIPELINE"
 EVENT_PIPELINE = "HARNESS_EVENT_PIPELINE"
 EVENT_PIPELINE_AT = "HARNESS_EVENT_PIPELINE_AT"
 REPEAT_LIMIT = 1000
-# Время вебхука точно только до секунды.
 REPEAT_SKEW = 60
 IDLE_PIPELINES = ("canceled", "skipped")
 TRUSTED_VARIABLE_ROLES = ("maintainer", "owner")
@@ -58,8 +55,6 @@ JOB_URL = re.compile(r"/-/jobs/(\d+)/?$")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 BOT = re.compile(r"_bot(?:_[0-9a-f]+)?$")
 MARKUP = re.compile(r"section_(?:start|end):\d+:[\w.-]+(?:\[[^\]]*\])?\r?|\x1b\[[0-9;]*[A-Za-z]")
-# Номер в заголовке squash-коммита есть только при шаблоне %{title} (%{local_reference}), коммит слияния
-# называет запрос в теле.
 CHANGE_IN_SUBJECT = re.compile(r"\((?P<project>[\w.-]+(?:/[\w.-]+)+)?!(?P<number>\d+)\)\s*$")
 CHANGE_IN_BODY = re.compile(r"^See merge request (?P<project>[\w.-]+(?:/[\w.-]+)+)?!(?P<number>\d+)\s*$", re.MULTILINE)
 
@@ -110,8 +105,6 @@ def continued(lines: list[str]) -> list[int]:
     return found
 
 
-# GitLab не показывает одиночный перевод строки разрывом. Разрыв ставит адаптер, а не рендер: те же шаблоны идут
-# в трекер и рассылки, где косая черта видна.
 def hard_breaks(text: str) -> str:
     lines = text.split("\n")
     for index in continued(lines):
@@ -128,7 +121,6 @@ def soft_breaks(text: str) -> str:
     return "\n".join(lines)
 
 
-# changes_count - строка: "1000+" у большого диффа, пусто до расчета.
 def declared(value: object) -> int | None:
     text = "" if value is None else str(value)
     return int(text) if text.isdigit() else None
@@ -164,7 +156,6 @@ def hook_time(text: str) -> float | None:
 
 def carried(event: forge.Event) -> str:
     fields = dataclasses.asdict(dataclasses.replace(event, body=(event.body or "")[:CARRIED_BODY]))
-    # GitLab раскрывает $ИМЯ в значении переменной прогона.
     return json.dumps(fields, ensure_ascii=False).replace("$", "\\u0024")
 
 
@@ -386,7 +377,6 @@ class GitLabForge(forge.Forge):
             handle.write("\n".join([*kept, f"{name}={value}"]) + "\n")
 
     def export_env(self, name: str, value: str) -> None:
-        # Шаги задания идут одним shell, поэтому переменную получают только следующие задания.
         self.set_output(name, value)
 
     def run_jobs(self, run: str = "") -> dict[str, str]:
@@ -409,7 +399,6 @@ class GitLabForge(forge.Forge):
                              queued=job.get("status") in QUEUED) for job in jobs]
         known = {job.get("id") for job in jobs}
         statuses = self._external_statuses(sha, pipeline) if number is not None else self._statuses(sha)
-        # Статусы коммита несут и задания всех его конвейеров, а внешний статус на задание не ссылается.
         external = [row for row in statuses
                     if row.get("id") not in known and not JOB_URL.search(row.get("target_url") or "")]
         found += [forge.Check(name, JOB_STATES.get(row.get("status"), "pending"), row.get("target_url") or "",
@@ -523,7 +512,6 @@ class GitLabForge(forge.Forge):
 
     def _run_event(self, kind: str) -> forge.Event:
         return forge.Event(kind=kind, target="", number=None, author=os.environ.get("GITLAB_USER_LOGIN", ""),
-                           # Конвейер защищенной ветки вручную запускает только участник от Developer.
                            member=kind == "manual", bot=False, body="", labels=(), sha="", run="")
 
     def _hook_event(self) -> forge.Event | None:
@@ -569,7 +557,6 @@ class GitLabForge(forge.Forge):
 
     def _note_event(self, hook: dict) -> forge.Event | None:
         note = hook.get("object_attributes") or {}
-        # Правка заметки приходит тем же событием, а будить агента должна только новая.
         if note.get("action", "create") != "create":
             return None
         body = soft_breaks(note.get("note") or "")
@@ -677,8 +664,6 @@ class GitLabForge(forge.Forge):
             head_sha=(item.get("diff_refs") or {}).get("head_sha") or item.get("sha") or "",
             fetch_ref=f"refs/merge-requests/{number}/head", author=(item.get("author") or {}).get("username", ""),
             url=item.get("web_url") or self.change_url(number), files=declared(item.get("changes_count")),
-            # GitLab не отдает базу запроса полем. Ветка этапа стека удаляется после мержа, и чтение ее головы у
-            # закрытого запроса роняло бы уборку рабочих копий.
             base_sha=self.branch_head(item.get("target_branch") or "") if item.get("state") == "opened" else "",
             merge_sha=item.get("merge_commit_sha") or item.get("squash_commit_sha") or "",
             created=item.get("created_at") or "",
@@ -809,7 +794,6 @@ class GitLabForge(forge.Forge):
 
     def _inline(self, number: int, sha: str, comments: Sequence[forge.InlineComment]) -> list[forge.InlineComment]:
         refs = (self._merge_request(number) or {}).get("diff_refs") or {}
-        # Позиция реплики ссылается на версию диффа: на другой голове реплики уходят в тело.
         if not sha or not str(refs.get("head_sha") or "").startswith(sha):
             return list(comments)
         try:
@@ -847,7 +831,6 @@ class GitLabForge(forge.Forge):
         try:
             self._request("POST", f"merge_requests/{number}/approve", {"sha": sha}, ok=(200, 201))
         except forge.ForgeError as error:
-            # Повторный апрув той же учетной записи GitLab отвергает кодом 401.
             if error.status not in (401, 403) or not self._approved(number):
                 raise
 
@@ -860,7 +843,6 @@ class GitLabForge(forge.Forge):
         try:
             self._request("POST", f"merge_requests/{number}/unapprove", ok=(200, 201))
         except forge.ForgeError as error:
-            # Снятие несуществующего апрува дает 404 или отказ в доступе.
             if error.status not in (401, 403, 404):
                 raise
 
@@ -1032,7 +1014,6 @@ class GitLabForge(forge.Forge):
         try:
             self._post_status(sha, payload)
         except forge.ForgeError as error:
-            # Переход в уже стоящее состояние GitLab отвергает кодом 400 и может оставить адрес и описание прежними.
             if error.status != 400 or "Cannot transition status" not in str(error):
                 raise
             row = latest(self._external_statuses(sha, pipeline, all="true", name=context)).get(context) or {}
@@ -1042,7 +1023,6 @@ class GitLabForge(forge.Forge):
                 self._same_status_pipeline(sha, pipeline)
                 self._sync_ready(sha, context, state)
                 return
-            # Законченный статус GitLab не переписывает: идущий снимается записью canceled и пишется заново.
             self._post_status(sha, {**payload, "state": SET_STATES["error"]})
             self._post_status(sha, payload)
         observed = latest(self._external_statuses(sha, pipeline, all="true", name=context)).get(context) or {}

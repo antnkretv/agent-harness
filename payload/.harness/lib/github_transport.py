@@ -88,7 +88,6 @@ class Api:
         for key, value in variables.items():
             if value is None:
                 continue
-            # Номер строкой GraphQL отвергает по типу.
             args += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
         return json.loads(self.gh(*args, read_only=read_only)).get("data") or {}
 
@@ -129,7 +128,6 @@ class Api:
 
     def login(self, gh: bool) -> str:
         if not self.account:
-            # /user закрыт токену приложения, а GraphQL - облачной сессии Claude Code.
             viewer = (lambda: self.gh_graphql(VIEWER, read_only=True)) if gh else (lambda: self.graphql(VIEWER, {}, read_only=True))
             data = self.gh_graphql_or(viewer, lambda: self.rest_viewer(gh))
             self.account = rest_login(data.get("viewer") or {})
@@ -144,7 +142,6 @@ class Api:
                           self.refused)
 
 
-# Интерфейс forge держит логин приложения в форме REST с суффиксом [bot]: тезка-человек не сойдет за приложение.
 def rest_login(actor: dict) -> str:
     login = str(actor.get("login") or "")
     return login + "[bot]" if login and actor.get("__typename") == "Bot" and not login.endswith("[bot]") else login

@@ -14,7 +14,6 @@ from ci_common import ROOT, UNCHECKED, app_prefix, generated_path, get_records, 
 from manifest import unset_roles, waived  # noqa: E402
 
 CONFIGS = ("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts")
-# Пара TS_EXTENSIONS в lib/eslint-boundaries.js: слой пробуется на каждом расширении.
 SOURCE = re.compile(r"\.(ts|tsx|mts|cts)$")
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.{1,2}/[^"']+)["']""")
 IMPORT_SUFFIXES = ("", ".js", ".mjs", ".cjs", "/index.js", "/index.mjs")

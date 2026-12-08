@@ -34,7 +34,6 @@ if (Test-Path $manifest) {
   try {
     $project = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
     $apps = @($project.apps | Where-Object { $_.stack -eq 'dotnet' -and $_.solution })
-    # По записи правила, а не по .config/dotnet-tools.json: манифест инструментов бывает и без CSharpier.
     $formatter = -not ($project.rules -and $project.rules.'dotnet-format' -and $project.rules.'dotnet-format'.off)
   } catch {
     [Console]::Error.WriteLine((Get-PlatformMessage cleanup_manifest_unparsed))

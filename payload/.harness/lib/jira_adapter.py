@@ -15,7 +15,6 @@ EXTENSION = "tracker/jira"
 FIELDS = "summary,description,labels,created,status,assignee"
 CLOUD_SEARCH = "search/jql"
 KEY = r"[A-Z][A-Z0-9_]+-\d+"
-# Закрывающие слова интеграции поставщика кода с Jira: ссылку пишут одинаково с интеграцией и без нее.
 KEYWORDS = r"clos(?:e|es|ed|ing)|fix(?:|es|ed|ing)|resolv(?:e|es|ed|ing)|implement(?:s|ed|ing)?"
 REFERENCE = re.compile(rf"(?:\b((?i:{KEYWORDS}))\s+|\b)({KEY})\b")
 
@@ -39,8 +38,6 @@ def transition_names(transitions: list[dict]) -> str:
     return ", ".join(str(item.get("name") or item.get("id")) for item in transitions) or msg("jira_value_empty")
 
 
-# Почту другой учетной записи Jira Cloud прячет настройка приватности, у Data Center нет accountId, а name
-# совпадает у автора и GET myself.
 def author(person: dict) -> str:
     return str(person.get("accountId") or person.get("name") or person.get("emailAddress")
                or person.get("displayName") or "")
@@ -145,7 +142,6 @@ class JiraTracker(tracker.Tracker):
         try:
             return self._found(query)
         except tracker.TrackerError as error:
-            # search/jql есть только у Jira Cloud, а search Cloud закрыла ответом 410.
             if error.status not in (404, 410):
                 raise
             self.search = "search" if self.search == CLOUD_SEARCH else CLOUD_SEARCH
@@ -182,7 +178,6 @@ class JiraTracker(tracker.Tracker):
             raise tracker.TrackerError(msg("jira_transition_missing", key, named, transition_names(transitions)))
         if not chosen:
             raise tracker.TrackerError(msg("jira_no_done_transition", key, transition_names(transitions)))
-        # Закрыть задачу не тем решением, как Не будет сделано, хуже, чем оставить открытой.
         if len(chosen) > 1:
             raise tracker.TrackerError(msg("jira_done_ambiguous", key, transition_names(chosen)))
         self._request("POST", issue_path(key, "transitions"), payload={"transition": {"id": str(chosen[0].get("id"))}},

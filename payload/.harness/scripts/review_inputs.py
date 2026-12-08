@@ -1,4 +1,3 @@
-# Входы прохода ревью: pr.diff, fixes.diff, карты removed.md и impact.md, ожидаемое к чтению.
 from __future__ import annotations
 
 import hashlib

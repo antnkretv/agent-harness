@@ -17,7 +17,6 @@ def shell_command(entry: str) -> str:
 
 
 def unenforced(provider: str, entries: list[str]) -> None:
-    # Запрет, который исполнитель не выражает, иначе обещал бы отсутствующую защиту.
     if entries:
         raise SessionError(msg("agent_run_deny_unenforced", provider, ", ".join(entries)))
 
@@ -52,7 +51,6 @@ def codex_deny(spec: str) -> list[str]:
             words = shlex.split(command)
         except ValueError:
             words = []
-        # prefix_rule сравнивает начало argv: шаблон внутри команды правилом не выразить.
         if not words or GLOB.search(command) or SHELL_META.search(command):
             skipped.append(entry)
             continue
@@ -68,7 +66,6 @@ CURSOR_SESSION = ("TodoWrite", "Task", "Skill")
 
 def cursor_shell(entry: str) -> str:
     command = shell_command(entry)
-    # Двоеточие cursor читает как границу команды и аргументов.
     if not command or ":" in command or SHELL_META.search(command):
         return ""
     binary, _, arguments = command.partition(" ")

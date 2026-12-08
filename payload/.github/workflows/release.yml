@@ -29,7 +29,6 @@ on:
 run-name: >-
   Release ${{ inputs.version || github.ref_name }}
 
-# Отмена ожидающего прогона безопасна: следующий считает изменения от последнего тега.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -82,7 +81,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    # Не workflow_run: тот исполнил бы выкладку из ветки по умолчанию, а не из релизного коммита.
     uses: ./.github/workflows/project-deploy.yml
     with:
       sha: ${{ needs.plan.outputs.sha }}

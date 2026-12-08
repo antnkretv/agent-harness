@@ -86,7 +86,6 @@ def main() -> int:
     print(msg("size_counted", len(rows), total, files, lines))
     if len(rows) <= files and total <= lines:
         return 0
-    # Законность причины гейт не судит: ее проверяет проход требований.
     given = reason(change_body(), label)
     if given:
         print(msg("size_reason", given))

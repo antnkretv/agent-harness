@@ -26,7 +26,6 @@ def changes(diff: str) -> dict[str, tuple[list[str], list[str]]]:
         elif line.startswith("--- "):
             previous = line[6:] if line.startswith("--- a/") else ""
         elif line.startswith("+++ "):
-            # У удаленного файла здесь /dev/null, и имя берется из "--- a/".
             path = line[6:] if line.startswith("+++ b/") else previous
         elif path and line.startswith("@@"):
             for side in found.setdefault(path, ([], [])):
@@ -67,7 +66,6 @@ def main() -> int:
         warn("budget_no_base", args.base)
         return UNCHECKED
 
-    # Префиксы явно: иначе diff.noprefix проекта отвязал бы строки от файлов, и счет был бы нулем.
     diff = worktree_diff(args.base, "--unified=0", "--no-color", "--src-prefix=a/", "--dst-prefix=b/")[1]
 
     counted = {

@@ -37,7 +37,6 @@ pinned_binary_platform linux osx x64 arm64
 
 ASSET="powershell-${VERSION}-${OS}-${ARCH}.tar.gz"
 
-# При смене VERSION суммы переписываются из hashes.sha256 выпуска (UTF-16); без суммы сверки нет.
 case "$ASSET" in
   powershell-7.6.6-linux-x64.tar.gz)   SUM=ddbc4a2d113bbd46d283cfedcbcd117a70caefd7673f41f2b4e0000badf103bc ;;
   powershell-7.6.6-linux-arm64.tar.gz) SUM=924829e54c983648f6f1419a2dc7f9433c861b2fb5bd57736ff096c24f133729 ;;

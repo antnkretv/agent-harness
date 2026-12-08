@@ -1,5 +1,4 @@
 <Project>
-  <!-- В .targets, а не .props: IntermediateOutputPath известен только после настроек проекта. -->
   <PropertyGroup>
     <ErrorLog>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'diagnostics.sarif')),version=2.1</ErrorLog>
   </PropertyGroup>

@@ -144,7 +144,6 @@ def lint_coordinates(paths: list[str]) -> list[dict]:
                 continue
             anchored = False
             for found in COORDINATE.finditer(line):
-                # Голый `:N` без пути с номером раньше в строке - порт адреса.
                 if found.group("bare") and not anchored:
                     continue
                 anchored = True

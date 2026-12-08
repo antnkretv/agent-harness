@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Общие шаги установщиков закрепленного бинаря: платформа, скачивание со сверкой sha256, проверка версии.
 
 # shellcheck disable=SC2034
 pinned_binary_args() {
@@ -79,7 +78,6 @@ pinned_binary_verify() {
   [ "$installed" = "$VERSION" ] || die @tool_version_mismatch "$installed" "$VERSION"
   say @tool_installed "$1" "$installed"
   pinned_binary_ci_path "$(dirname "$1")"
-  # Последнюю строку stdout как путь бинаря читают review_round.py и harness_ensure_agent_cli.
   printf '%s\n' "$1"
 }
 

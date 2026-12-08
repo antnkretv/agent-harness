@@ -3,7 +3,6 @@
 [ -z "${_HARNESS_SHELL_COMMON:-}" ] || return 0
 _HARNESS_SHELL_COMMON=1
 
-# Реестр закрыт от shellcheck: время разбора растет квадратично от числа строк.
 # shellcheck source=/dev/null
 . "$(dirname "${BASH_SOURCE[0]}")/../messages.env"
 # shellcheck source=../../../lib/forge.sh

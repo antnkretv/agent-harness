@@ -1,5 +1,3 @@
-# Команда review: локальное ревью PR первой установки комплектом из архива.
-
 from __future__ import annotations
 
 import argparse

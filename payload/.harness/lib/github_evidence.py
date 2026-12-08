@@ -1,4 +1,3 @@
-# Проверка подтверждений круга ревью по артефактам прогонов GitHub Actions.
 from __future__ import annotations
 import hashlib
 import io
@@ -180,14 +179,12 @@ class ReviewEvidence:
         run_id = self._review_run_id(url)
         artifacts = self._evidence_items(run_id, 'artifacts')
         matches = [item for item in artifacts if item.get('name') == name]
-        # Прогон без артефакта с этим именем - отказ доверия: такой прогон рождает любой комментарий в issue.
         if len(matches) != 1 or not isinstance(matches[0].get('id'), int):
             raise forge.ForgeError(msg('github_evidence_untrusted', url + ' ' + name))
         artifact = matches[0]
         run = self._evidence((run_id, 'run'), lambda: self.forge._call('GET', 'actions', 'runs', run_id))
         if not artifact.get('created_at') or not run.get('run_started_at') or artifact['created_at'] < run['run_started_at']:
             raise forge.ForgeError(msg('github_evidence_untrusted', url + ' ' + name))
-        # Истечение срока отличается от подделки: апрув тогда подтверждает шаг задания прохода.
         if artifact.get('expired') is True:
             raise forge.ForgeExpired(msg('github_evidence_expired', url + ' ' + name))
         if not 0 < artifact.get('size_in_bytes', 0) <= EVIDENCE_BYTES:
@@ -216,7 +213,6 @@ class ReviewEvidence:
 
     def _artifact_bytes(self, artifact: dict) -> bytes:
         cache = os.environ.get('HARNESS_GITHUB_ARTIFACT_CACHE', '')
-        # Кеш дает только байты: дайджест берется из API, поэтому подмененный кеш проверку не обходит.
         if not cache:
             return self._artifact_zip(str(artifact['id']))
         digest = artifact.get('digest') or ''

@@ -1,5 +1,3 @@
-# Слияние JSON и раскладка файла на блоки комплекта и проекта.
-
 from __future__ import annotations
 
 import json
@@ -147,8 +145,6 @@ def compose(path: str, current: str, template: str, kit: str) -> str:
     found = layout(path, current, kit)
     outside = found.outside
     lines, preamble = outside[0].lstrip("\n").split("\n"), block.split("\n\n", 1)[0].split("\n")[1:]
-    # Вступление блока комплекта (ключи .vale.ini до первого раздела) не переносится в блок project: иначе файл
-    # получил бы его дважды.
     if lines[:len(preamble)] == preamble:
         outside[0] = "\n".join(lines[len(preamble):])
     content = "\n\n".join([found.mine] * bool(found.mine) + [part.lstrip("\n").rstrip() for part in outside if part.strip()])

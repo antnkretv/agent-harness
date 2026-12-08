@@ -57,7 +57,6 @@ def kit_env() -> dict[str, str]:
 
 
 def prose_needed(changed: list[str]) -> bool:
-    # У выключенного модуля файла гейта нет, и вызов --scope уронил бы прогон.
     if "off" in rules_by_id()["prose"]:
         return True
     return bool(subprocess.run([sys.executable, ".harness/kit/scripts/check/vale-lint.py", "--scope"], cwd=ROOT, input="\n".join(changed),
@@ -78,7 +77,6 @@ def write_ignored(path: str) -> None:
 
 
 def tree_scan() -> Gate:
-    # Файлом, а не переменной: Windows не принимает переменную длиннее 32767 символов.
     path = os.path.join(git("rev-parse", "--path-format=absolute", "--git-dir"), "harness-gitleaks-tree.toml")
     gate = secret_scan("dir", ".", config=path)
     gate.prepare = lambda: write_ignored(path)

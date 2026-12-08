@@ -75,7 +75,6 @@ def logs(configuration: str, solution: str, folder: str, project: str | None) ->
             os.path.dirname(os.path.join(ROOT, path))
             for path in SOURCE_FILES
             if path.endswith(".csproj") and os.path.isfile(os.path.join(ROOT, path))
-            # Журнал вне корня решения остался от чужой сборки.
             and os.path.commonpath((solution_root, os.path.abspath(os.path.join(ROOT, path)))) == solution_root
         }
         directories |= {str(path.parent) for path in solution_projects(Path(ROOT, solution))}

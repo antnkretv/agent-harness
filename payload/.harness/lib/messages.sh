@@ -11,7 +11,6 @@ fi
 
 msg() {
   local key="${1#@}" ref
-  # ${!ref}, а не declare -n: хуки работают и в bash 3.2 на macOS.
   ref="MSG_$key"
   shift
   if [ -z "${!ref+set}" ]; then

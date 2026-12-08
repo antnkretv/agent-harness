@@ -1,4 +1,3 @@
-# Пуш в master с новой версией kit.json или в integration/<тема> публикует выпуск.
 name: release
 
 on:

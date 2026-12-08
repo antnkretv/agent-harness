@@ -1,4 +1,3 @@
-# Вход хуков агентов: решает, в конвейере ли сессия, ставит слой и зовет хук.
 from __future__ import annotations
 
 from functools import lru_cache
@@ -19,7 +18,6 @@ START = "session-start"
 PIPELINE_RUN = "pipeline-run.py"
 AGENT_RUN = "HARNESS_AGENT_RUN"
 EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
-# Страж от случайного чтения, а не граница доступа: команда из каталога .harness его обходит.
 SETTINGS = re.compile(r"\.harness[/\\\\]+settings\.env\b")
 PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
 MSG_hook_usage='ah: после dispatch.py нужно имя хука из .harness/hooks'
@@ -36,7 +34,6 @@ def msg(key: str, *args: object) -> str:
     return globals()["MSG_" + key] % args
 
 
-# Без запуска git: процесс под Windows стоит десятки миллисекунд, а хук идет на каждом инструменте.
 def git_dir(root: Path) -> Path:
     folder = root / ".git"
     if folder.is_file():
@@ -101,7 +98,6 @@ def pushed(payload: dict) -> bool:
 def piped(payload: dict) -> bool:
     if os.environ.get(AGENT_RUN) or payload.get("prompt") and skill_call(str(payload["prompt"]), ROOT):
         return True
-    # Файл состояния заводит agent-gate на этом же запуске, а скилл модель открывает и без промпта человека.
     if PIPELINE_RUN in json.dumps(payload.get("tool_input")):
         return True
     session = str(payload.get("session_id") or payload.get("conversation_id") or "")
@@ -138,7 +134,6 @@ def pinned_tree() -> str:
 
 
 def ready(name: str, network: bool) -> Path:
-    # Полная установка без изменений идет полсекунды, а preToolUse зовется на каждом инструменте.
     script, tree = script_of(name), pinned_tree()
     if script is None or tree and placed_tree() != tree:
         ah = loader()
@@ -185,7 +180,6 @@ def run(script: Path, name: str, rest: list[str], given: "bytes | None") -> int:
 
 
 def main(args: list[str]) -> int:
-    # Загрузка не укладывается в 60 с хука инструмента: агент убил бы хук и выполнил инструмент без проверки.
     network = args[:1] == ["--fetch"]
     args = args[network:]
     if not args or not args[0].replace("-", "").isalnum():
@@ -200,7 +194,6 @@ def main(args: list[str]) -> int:
         payload = payload if isinstance(payload, dict) else {}
         if secret_read(payload):
             return refused(msg("settings_read"), name, rest)
-        # Без установки и с пустым ответом: сбой установки не закроет инструменты, а allow отменил бы правила агента.
         if not piped(payload) and not (name == "agent-deny" and pushed(payload)):
             return 0
     try:

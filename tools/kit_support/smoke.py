@@ -486,7 +486,6 @@ class Smoke:
         self.expect(msg("smoke_bare_verify"), self.harness("verify"))
 
     def fresh(self) -> None:
-        """Первая установка на репозитории без коммита гейты не запускает и дает одну подсказку вместо ложных отказов."""
         self.repo.mkdir(parents=True)
         run(["git", "init", "-q", "-b", "develop"], self.repo)
         run(["git", "remote", "add", "origin", "https://github.com/example/smoke.git"], self.repo)
@@ -498,8 +497,6 @@ class Smoke:
             print(done.output[-4000:], flush=True)
 
     def ruled(self) -> None:
-        """Правило - владелец своих файлов: выключенное правило снимает их, ссылки на них и строки блоков, а
-        включенное снова ставит."""
         self.bootstrap()
         if not self.answered(msg("smoke_bare_init"), self.init()):
             return

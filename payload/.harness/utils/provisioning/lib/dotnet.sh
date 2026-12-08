@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Выбор SDK .NET для решения: один читатель у установщика и toolchain-env.sh.
 # shellcheck source=shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/shell-common.sh"
 
-# dotnet бывает оберткой-симлинком без рантайма рядом и тогда падает с exit 131.
 is_dotnet_root() {
   [ -n "${1:-}" ] && [ -x "$1/dotnet" ] && [ -d "$1/shared/Microsoft.NETCore.App" ]
 }
@@ -26,8 +24,6 @@ resolve_dotnet_sdk_root() {
   return 0
 }
 
-# Без systemd-logind нет /run/user/<uid>, куда vstest кладет артефакты, и он печатает ложное
-# предупреждение об устаревшем Microsoft.NET.Test.Sdk.
 dotnet_vstest_artifacts_base() {
   local dir="${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/vstest"
   [ -z "${VSTEST_ARTIFACTS_BASE_DIRECTORY:-}" ] && [ "$(uname -s)" = Linux ] || return 0

@@ -1,11 +1,9 @@
-// Находит директивы отключения диагностики в комментариях парсеров приложения.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const modules = new Map();
-// От каталога приложения: ESM искал бы пакет от файла скрипта и не видел бы дерево приложения.
 const load = (app, name) => {
   const url = pathToFileURL(createRequire(join(app, "package.json")).resolve(name)).href;
   if (!modules.has(url)) modules.set(url, import(url));

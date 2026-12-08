@@ -1,4 +1,3 @@
-# Загрузчик: ставит в кеш версию комплекта из lock.json и передает ей команду.
 from __future__ import annotations
 
 import hashlib
@@ -169,7 +168,6 @@ def prepared(archive: "Path | None", network: bool = True) -> Path:
 
 
 def linked(link: Path, target: Path) -> None:
-    # Junction Windows не заменить атомарно, а Cursor зовет два хука на один инструмент.
     if os.path.realpath(link) != os.path.realpath(target):
         guard = claimed(target.parent / ".link.lock")
         try:

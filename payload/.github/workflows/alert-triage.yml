@@ -25,7 +25,6 @@ jobs:
 {{else}}    if: github.ref == 'refs/heads/{{git.baseBranch}}'
     runs-on: {{harness.runner.triage}}
 {{/if}}    timeout-minutes: 10
-    # Два отбора разом завели бы на один ключ два issue.
     concurrency:
       group: alert-triage-select
       cancel-in-progress: false
@@ -40,7 +39,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          # Дерево целиком: словарь путей маршрута и скрипт рассылки лежат вне .harness.
           filter: blob:none
 
       - name: Install harness kit
@@ -81,7 +79,6 @@ jobs:
 {{/if}}    env:
       {{modules.alert-triage.settings.auth.secret}}: ${{ secrets.{{modules.alert-triage.settings.auth.secret}} }}
     needs: select
-    # Запрос разбора уже записан в issue: упавшая ссылка его не отменяет.
     if: ${{ !cancelled() && needs.select.outputs.issues != '' && needs.select.outputs.issues != '[]' }}
     runs-on: {{harness.runner.triage}}
     timeout-minutes: 120
@@ -126,7 +123,6 @@ jobs:
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/forge.py export-env "TRUSTED=$TRUSTED"
           rm -rf "$TRUSTED"
           mkdir -p "$TRUSTED"
-          # Агент переключает дерево на ветку правки, а сборку в кеше меняет следующий install; runner в env задания недоступен.
           cp -RL .harness/. "$TRUSTED/"
           if ! session=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-agent alert-triage); then
             annotate error @triage_wf_no_session
@@ -151,7 +147,6 @@ jobs:
 
       - name: agent
         id: agent
-        # Предел шага оставляет заданию время записать провал.
         timeout-minutes: 110
         env:
           PROVIDER: ${{ steps.prompt.outputs.kind }}

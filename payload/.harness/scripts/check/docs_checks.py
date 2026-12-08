@@ -529,7 +529,6 @@ def check_hook_adapters() -> list[str]:
     return problems
 
 
-# Запятая в globs Cursor разделяет шаблоны, но стоит и внутри {ts,tsx}.
 def split_globs(value: str) -> list[str]:
     parts, depth, current = [], 0, ""
     for char in value:
@@ -658,7 +657,6 @@ def code_paths(path: str) -> list[str]:
         parts = place.rstrip("/").split("/")[:-1]
         depth = next((count for count in range(len(parts), 0, -1)
                       if os.path.isdir(os.path.join(ROOT, *parts[:count]))), 0)
-        # Путь от одного уровня часто записан от каталога приложения.
         if agent or depth >= 2:
             found.append(place)
     return found
@@ -674,7 +672,6 @@ def check_code_paths(files: list[str]) -> list[str]:
             if any(os.path.exists(os.path.join(ROOT, option)) for option in (rooted_place, local)):
                 continue
             missing.append((path, place, rooted_place))
-    # Игнорируемого git пути в клоне CI нет по определению.
     skipped = {place.rstrip("/") for place in ignored({variant for _, _, place in missing for variant in (place, place + "/")})}
     return [f"{path} => `{place}`" for path, place, rooted_place in missing if rooted_place not in skipped]
 

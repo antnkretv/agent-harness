@@ -72,7 +72,6 @@ def now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
-# Grafana отдает наносекунды, которые fromisoformat не читает.
 def moment(text: str) -> dt.datetime:
     return dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", text).replace("Z", "+00:00"))
 
@@ -154,7 +153,6 @@ def trace_id(text: str) -> str:
     return text
 
 
-# Строки журнала и атрибуты трасс пишет кто угодно снаружи.
 def clean(text: str) -> str:
     return CONTROL.sub("?", text if len(text) <= LINE_CHARS else text[:LINE_CHARS] + "...")
 
@@ -359,7 +357,6 @@ def episodes_file() -> str:
     return os.path.join(os.environ.get("RUNNER_TEMP") or tempfile.gettempdir(), "alert-episodes.json")
 
 
-# Метки алерта не должны подделать маркер состояния в теле issue.
 def plain(text: str) -> str:
     return text.replace("<", "&lt;")
 

@@ -67,7 +67,6 @@ def runner_pools(project: dict) -> dict[str, str]:
     variables = setting_or_default(project, f"forge/{forge}", "runnerVariables") or {}
 
     def shown(kind: str, pool) -> str:
-        # Форма texts допускает строку, а GitLab Runner принимает теги только списком.
         labels = json.dumps([pool] if isinstance(pool, str) else pool, ensure_ascii=False)
         name = variables.get(kind) if isinstance(variables, dict) else None
         return f"${{{{ fromJSON(vars.{name} || '{labels}') }}}}" if name else labels
@@ -99,10 +98,7 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
         "harness.changeTypes": "\n".join(f"- [ ] {kind}" for kind in manifest_defaults().COMMITS),
         "harness.commitTypes": ", ".join(f"`{kind}`" for kind in manifest_defaults().COMMITS),
-        # Дата - только для заготовок: в managed-файле она менялась бы на каждом apply.
         "harness.installDate": datetime.date.today().isoformat(),
-        # Строки .gitattributes и .gitignore - подстановки, а не условия шаблона: git читает payload/.gitattributes
-        # репозитория комплекта и предупреждал бы о каждой строке условия.
         "harness.dotnetAttributes": "".join(dict.fromkeys(f"{manifest_defaults().app_prefix(app['path'])}.config/** text=auto eol=lf\n"
                                                           for app in apps if app.get("stack") == "dotnet")),
         "harness.valeIgnore": ".vale-work/\n" if vale else "",
@@ -149,7 +145,6 @@ def agent_servers(kit: dict, project: dict, paths: frozenset[str]) -> dict[str, 
 
 
 def script_launcher(script: str) -> str:
-    # Процесс MCP Claude Code и Codex стартует не обязательно в корне: мост берется из корня своего checkout.
     return ("import { execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url'; "
             "const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim(); "
             f"process.argv.splice(1, 0, root + '/{script}'); await import(pathToFileURL(process.argv[1]).href);")
@@ -307,7 +302,6 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     absent = absent_paths(kit, paths, catalog)
     unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
-    # Заготовка под правилом .gitignore жила бы только в этой рабочей копии, поэтому она идет как удаленная.
     hidden = ignored_seeds(kit, project, paths, catalog, root)
     unplaced = sorted({*unplaced, *hidden.values()})
     absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root) | set(hidden)

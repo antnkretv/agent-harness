@@ -15,8 +15,6 @@ ESCAPE = re.compile(r"\$\(\[char\]0x([0-9A-F]{4})\)")
 
 
 def escaped(text: str) -> str:
-    # irm | iex в Windows PowerShell 5.1 читает ассет как Latin-1, а файл без BOM - в ANSI. Подвыражение
-    # [char] работает только в строке с двойными кавычками, поэтому русский текст в исходнике - только в них.
     return "".join(char if ord(char) < 128 else f"$([char]0x{ord(char):04X})" for char in text)
 
 

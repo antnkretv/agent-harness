@@ -23,7 +23,6 @@ COMMIT_DIGEST = re.compile(r"^[0-9a-f]{40}$")
 ACTION_REF = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
 PLUGIN_REF = re.compile(r"^\s*(plugins|plugin_marketplaces):\s*(\S.*?)\s*$")
 
-# DOTTED требует минор: Redis, Go и Docker стоят в прозе рядом с обычным числом ("Redis 15 минут").
 MAJOR_VERSIONED_TOOLS = r"\.NET(?:\s+SDK)?|C#|Python|Node(?:\.js)?|TypeScript|React|Vite|ESLint|xUnit|PostgreSQL|EF Core|Java"
 DOTTED_VERSIONED_TOOLS = r"SDK|Docker|Compose|Redis|Go|Gradle|Maven|Playwright|shellcheck|Vale|gitleaks"
 DOCUMENTED_TOOL_VERSION = re.compile(
@@ -231,7 +230,6 @@ def package_contracts(solutions: list[Path]) -> tuple[list[str], int]:
     findings: list[str] = []
     manifests = {path for path in msbuild_files() if path.suffix in (".props", ".targets")
                  or any(path.is_relative_to(solution.parent) for solution in solutions)}
-    # Тестовый проект вне каталога решения виден только из файла решения.
     manifests |= {project for solution in solutions for project in solution_projects(solution)}
     consumers: dict[Path, set[Path]] = {}
     used: dict[Path, set[str]] = {}
@@ -302,7 +300,6 @@ def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pat
     for path in tracked():
         if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path) or path in owned \
                 or ci_common.skill_path(path):
-            # Вендорный скилл - копия первоисточника: его версии не правятся.
             continue
         if path != "README.md" and not path.startswith(scopes):
             continue
@@ -345,7 +342,6 @@ def main() -> int:
         print(f"  .NET SDK: {relative(dotnet_sdk.pin(solution, ROOT).path)} = {sdk}")
     failures.extend(formatter_pins())
     if present:
-        # Все решения сразу: общий Directory.Packages.props служит каждому решению.
         findings, count = package_contracts(present)
         failures.extend(findings)
         print(msg("pins_summary_nuget", count))

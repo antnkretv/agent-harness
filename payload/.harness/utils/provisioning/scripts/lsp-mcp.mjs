@@ -1,4 +1,3 @@
-// Мост MCP к языковым серверам из .lsp-mcp.json; с --install ставит пакеты и серверы.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -26,9 +25,7 @@ const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppDat
 const home = path.resolve(process.env.HARNESS_LSP_HOME || (process.platform === "win32"
   ? path.join(localAppData, "harness-lsp")
   : path.join(os.homedir(), ".local/share/harness-lsp")));
-// Патч сделан под версию lsp-mcp-server из installation.npm: при ее смене обнови патч и bridgePatch.
 const patch = path.join(root, config.installation.bridgePatch);
-// Префикс свой у набора пакетов и патча: другой checkout не ставит поверх дерева запущенного моста.
 const npmPrefix = path.join(home, "npm", createHash("sha256")
   .update(JSON.stringify(Object.entries(config.installation.npm).sort()))
   .update(fs.readFileSync(patch)).digest("hex").slice(0, 16));
@@ -48,7 +45,6 @@ function executable(name) {
   return fs.realpathSync(found);
 }
 
-// Клиент MCP не наследует PATH старта сессии, поэтому SDK ищется и по стандартным каталогам.
 function dotnetRoot() {
   const fromPath = (process.env.PATH || "").split(path.delimiter)
     .map(directory => path.join(directory, exe("dotnet")))
@@ -87,7 +83,6 @@ function install(force) {
     ? [path.join(gitDirectory, "bash.exe"), path.resolve(gitDirectory, "../bin/bash.exe"),
       path.resolve(gitDirectory, "../../bin/bash.exe")].find(candidate => fs.existsSync(candidate)) : "bash";
   if (!bash) throw new Error(lspCommandMissing("bash"));
-  // Старт сессии и клиент MCP на свежем контейнере ставят одновременно: второй ждет первого.
   const launcher = path.join(root, ".harness/hooks/python.cmd").replaceAll("\\", "/");
   const args = [launcher, path.join(root, ".harness/kit/scripts/with-file-lock.py"),
     "--message", lspWaiting(), path.join(home, "install.lock"),
@@ -166,7 +161,6 @@ async function bridge() {
     typescript: () => ({ command: process.execPath, args: [script, "--typescript"] }),
     csharp: () => ({ command: csharp, args: [], env: { DOTNET_ROOT: dotnet,
       PATH: [dotnet, process.env.PATH].join(path.delimiter),
-      // Накат на старший runtime, включая preview, чтобы MSBuild видел SDK проекта.
       DOTNET_ROLL_FORWARD: "LatestMajor", DOTNET_ROLL_FORWARD_TO_PRERELEASE: "1" } }),
   };
   const servers = config.servers.filter(server => dotnet || server.id !== "csharp")

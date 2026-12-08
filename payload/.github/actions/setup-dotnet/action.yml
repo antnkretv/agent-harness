@@ -9,14 +9,12 @@ runs:
         python="$GITHUB_WORKSPACE/.harness/hooks/python.cmd"
         : > "$RUNNER_TEMP/dotnet-pins"
         while IFS= read -r solution; do
-          # Отказ без версии обязателен: пустой dotnet-version setup-dotnet принимает молча.
           pin="$("$python" .harness/kit/lib/dotnet_sdk.py "$solution")"
           printf '%s %s %s\n' "$(sed -n 's/^version=//p' <<< "$pin")" "$(sed -n 's/^exact=//p' <<< "$pin")" \
             "$(dirname "$solution")" >> "$RUNNER_TEMP/dotnet-pins"
         done <<< "$("$python" .harness/kit/lib/manifest.py get project/manifest.json ".apps[].solution")"
         { echo "versions<<HARNESS_SDK_EOF"; cut -d' ' -f1 "$RUNNER_TEMP/dotnet-pins" | sort -u; echo HARNESS_SDK_EOF; } >> "$GITHUB_OUTPUT"
 
-    # Точные версии, а не global-json-file: с файлом действие переводит rollForward в канал и ставит preview-SDK.
     - uses: actions/setup-dotnet@v6
       with:
         dotnet-version: ${{ steps.solution.outputs.versions }}
@@ -31,7 +29,6 @@ runs:
       run: |
         while read -r version exact dir; do
           selected="$(cd "$dir" && dotnet --version)"
-          # При rollForward кроме disable и patch SDK образа раннера законно перекрывает поставленный.
           [ "$exact" != true ] || test "$selected" = "$version"
         done < "$RUNNER_TEMP/dotnet-pins"
         dotnet --info

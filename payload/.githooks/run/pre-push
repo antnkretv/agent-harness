@@ -12,6 +12,5 @@ if [ -z "$base" ]; then
 fi
 if git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
   whitespace="$(git config core.whitespace || true)"
-  # Без cr-at-eol --check отклонял бы каждую строку файла с CRLF, в том числе вывод форматтера стека.
   git -c core.whitespace="${whitespace:+$whitespace,}cr-at-eol" diff --check "$base"...HEAD -- . ':(exclude).agents/skills/'
 fi

@@ -34,8 +34,6 @@ TRIES = 3
 
 FETCH_DEPTH = 50
 
-# Укладывается в 30 минут задания прохода code-review.yml и review-round.yml с запасом на
-# публикацию вердикта; таймаут в YAML меняй вместе с константой.
 SESSION_MINUTES = 25
 
 PLAN_LIMIT = 64 * 1024
@@ -113,7 +111,6 @@ def registry(number: int, reviewer: str, notes: list) -> list:
     rows.reverse()
     rows += [planner.Mark("commented", planner.note_headline(note.body), "", flat(note.body), note.created)
              for note in notes if note.author != reviewer and decision.search(planner.note_headline(note.body)) and note.member]
-    # Решение прохода держит последний вердикт.
     return sorted(rows, key=lambda mark: mark.created)
 
 
@@ -320,7 +317,6 @@ def ready(tree: str, head: str) -> tuple[bool, str]:
 
 
 def checkout(tree: str, plan: dict) -> str:
-    # Токен - окружением: argv на раннере читает любой процесс, и в .git/config он не попадает.
     env = forge.git_env({**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     refs = [f"+{plan['fetch']}:{HEAD_REF}", f"+refs/heads/{plan['base']}:{BASE_REF}"]
 

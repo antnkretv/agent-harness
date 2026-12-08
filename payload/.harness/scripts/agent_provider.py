@@ -67,7 +67,6 @@ def authorized(provider: str) -> bool:
     return not names or any(os.environ.get(name) for name in names)
 
 
-# Прочие переменные CI несут секреты проекта и токены площадки.
 REVIEW_ENV = (
     "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP", "TERM", "CI",
     "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy",
@@ -80,7 +79,6 @@ REVIEW_ENV_PREFIXES = ("LC_", "XDG_")
 
 SESSION_MARK = {"HARNESS_AGENT_RUN": "1"}
 
-# Хуки, права и MCP рабочего каталога cursor исполняет сам, а в review они из разбираемой ветки.
 CURSOR_WORKSPACE_CONFIG = (".cursor", ".claude/settings.json", ".claude/settings.local.json")
 
 AGENT_NAME = "harness-agent"
@@ -160,7 +158,6 @@ def claude_command(session: Session) -> list[str]:
         raise SessionError(msg("agent_run_no_auth_claude"))
     command = [*executable_command("claude", path=env.get("PATH")), "-p", "--output-format", "stream-json", "--verbose", "--model", args.model,
                "--permission-mode", "dontAsk", "--no-session-persistence", "--strict-mcp-config"]
-    # MCP-серверы проекта и пользователя сессии CI не нужны: --strict-mcp-config идет без --mcp-config.
     if args.effort:
         command += ["--effort", args.effort]
     if args.allowed_tools:
@@ -171,7 +168,6 @@ def claude_command(session: Session) -> list[str]:
     for folder in args.add_dir:
         command += ["--add-dir", folder]
     if session.readonly:
-        # Настройки проекта пришли бы из разбираемой ветки и расширили бы права ревьюера.
         command += ["--setting-sources", "user"]
     settings = session.temp / "settings.json"
     write_private(settings, {"hooks": {"PreToolUse": [
@@ -205,7 +201,6 @@ def codex_command(session: Session) -> list[str]:
     home = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
     chatgpt = (home / "auth.json").is_file()
     if chatgpt:
-        # Вход ChatGPT раннера главнее ключа, иначе сессия молча уйдет в оплату по API.
         env.pop("CODEX_API_KEY", None)
     elif not env.get("CODEX_API_KEY"):
         raise SessionError(msg("agent_run_no_auth_codex", home))
@@ -218,8 +213,6 @@ def codex_command(session: Session) -> list[str]:
                "--config", 'cli_auth_credentials_store="file"',
                "--sandbox", "read-only" if session.readonly else "danger-full-access",
                "--output-last-message", str(session.temp / "last-message.md"),
-               # С --ignore-user-config доверия к хукам нет, и хук запретов без флага не запустится.
-               # Хуки .codex/ проекта не исполняются только благодаря --ignore-user-config.
                "--dangerously-bypass-hook-trust",
                "--config", "hooks.PreToolUse=[{hooks=[{type=\"command\",command=%s}]}]" % json.dumps(deny_hook(session, "codex"))]
     if chatgpt:
@@ -237,7 +230,6 @@ def codex_command(session: Session) -> list[str]:
 def codex_rules(folder: Path, spec: str) -> Callable[[], None]:
     rules = codex_deny(spec)
     folder.mkdir(parents=True, exist_ok=True)
-    # CODEX_HOME общий у сессий раннера: чужой набор запретов не должен заменить свой.
     path = folder / f"agent-run-{os.getpid()}.rules"
     path.write_text("\n".join(rules) + "\n", encoding="utf-8")
     return lambda: path.unlink(missing_ok=True)
@@ -266,7 +258,6 @@ def cursor_command(session: Session) -> list[str]:
             hide(session, name)
     command = [*executable_command("cursor-agent", path=session.env.get("PATH")), "-p", "--output-format", "stream-json", "--model", model,
                "--workspace", str(session.workdir), "--trust", "--disable-project-configs"]
-    # --force разрешает все, кроме запретов, и перечень --allowed-tools ничего не ограничивал бы.
     if session.readonly:
         command += ["--mode", "ask"]
     elif not args.allowed_tools:
@@ -289,8 +280,6 @@ def cursor_home(session: Session) -> Path:
     home = session.temp / "home"
     config = home / ".cursor"
     config.mkdir(parents=True)
-    # cursor ищет mcp.json только в $HOME/.cursor. На Windows ссылки требуют привилегии,
-    # а Node берет домашний каталог из USERPROFILE.
     if os.name == "nt":
         session.env["HOME"] = str(real)
         session.env["USERPROFILE"] = str(home)

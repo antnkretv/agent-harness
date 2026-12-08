@@ -59,7 +59,6 @@ def windows(spent: dict, rounds: list[dict]) -> tuple[tuple[float, float], ...]:
         end = min((value for value in spent["done"].get(item.get("head", ""), []) if value > start), default=0.0)
         if start and end:
             spans.append((start, end))
-    # Параллельные проходы вычитаются из разработки один раз.
     merged: list[list[float]] = []
     for start, end in sorted(spans):
         if merged and start <= merged[-1][1]:
@@ -71,7 +70,6 @@ def windows(spent: dict, rounds: list[dict]) -> tuple[tuple[float, float], ...]:
 
 def own(state: dict, spent: dict, known: dict | None = None) -> dict:
     path = transcript(state)
-    # Счет идет с момента, когда сессия взяла задачу; запись PR хранит его для сессии в новом контейнере.
     since = min((str(value) for value in (state.get("since"), (known or {}).get("since")) if value),
                 key=moment, default="")
     dev = session_cost.session(path, spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
@@ -87,12 +85,10 @@ def empty(item: dict) -> bool:
     return not (item.get("in") or item.get("out") or item.get("seconds"))
 
 
-# Запись из прочитанного журнала без расхода (Cursor) пустой не считается, иначе шаг не засчитался бы.
 def missing(item: dict) -> bool:
     return empty(item) and not item.get("journal")
 
 
-# Хуки идут из основного клона, который бывает старее рабочей копии: пути журнала в состоянии может не быть.
 def transcript(state: dict) -> str:
     found = [path for path in (state.get("transcript", ""), session_cost.located(state.get("session", ""))) if path]
     living = [path for path in found if Path(path).is_file()]
@@ -257,5 +253,4 @@ def publish(number: int, state: dict) -> None:
         "ReviewRounds": str(spent["rounds"]), "ReviewTime": session_cost.duration(spent["seconds"]),
         "ReviewTokens": tokens(spent)})
     record = mark("comment/cost", {"Usage": json.dumps(usage, sort_keys=True)})
-    # Прежний итог ищется по началу маркера: разбивка в маркере меняется от публикации к публикации.
     forge.comment(number, f"{text}\n\n{record}", opening("comment/cost"), last=True)
