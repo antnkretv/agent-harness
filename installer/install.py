@@ -165,6 +165,7 @@ def apply(args: argparse.Namespace) -> int:
     installed = lock.get("kit", {})
     pending = uncommitted(root) if args.stage_gates else []
     released = os.environ.get(ENTRY) == RELEASE_ENTRY
+    shown = not quiet and not released
     tree = kit_tree()
     if args.archive:
         _, shipped, packed = archive_build(Path(args.archive).resolve())
@@ -209,7 +210,7 @@ def apply(args: argparse.Namespace) -> int:
         git(root, "config", "core.hooksPath", GITHOOKS, check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])
-            if not quiet and not released:
+            if shown:
                 print(loaded.stdout, end="")
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
@@ -217,9 +218,9 @@ def apply(args: argparse.Namespace) -> int:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
             write_lock(root, kit, tree)
-    for path, state in [] if released else ([] if quiet else installer.report) + installer.notes:
+    for path, state in [] if released else (installer.report if shown else []) + installer.notes:
         print(f"  {state:<14} {path}")
-    if not quiet and not released:
+    if shown:
         say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
     remedies = [] if released else installer.warnings + remediation(root, project)
     if remedies:
