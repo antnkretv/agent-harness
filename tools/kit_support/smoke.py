@@ -500,10 +500,10 @@ class Smoke:
                     reason="<!-- fill -->")
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
-        doctor = run(self.harness("doctor"), self.repo).stdout.splitlines()
+        doctor = run(self.harness("doctor"), self.repo, {"CI": ""}).stdout.splitlines()
         levels = {words[1]: words[0] for words in map(str.split, doctor) if words[1:2] in (["JIRA_TOKEN"], ["GITLAB_TOKEN"])}
         self.check(msg("smoke_tracker_token_optional"), levels == {"JIRA_TOKEN": "warning", "GITLAB_TOKEN": "error"})
-        read = run([sys.executable, ".harness/kit/lib/tracker.py", "issue", "PROJ-1"], self.repo)
+        read = run([sys.executable, ".harness/kit/lib/tracker.py", "issue", "PROJ-1"], self.repo, {"CI": ""})
         said = read.stderr.strip().splitlines()
         self.check(msg("smoke_tracker_unreadable"), read.returncode == 0 and len(said) == 1
                    and said[0].startswith("задачу PROJ-1 не прочитать (") and said[0].endswith("опишите постановку словами"))
@@ -690,7 +690,7 @@ class Smoke:
         traced.mkdir()
         (traced / "bash").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{self.work / "bash.log"}"\nexec "{shutil.which("bash")}" "$@"\n')
         (traced / "bash").chmod(0o755)
-        traced_env = {**env, "PATH": f"{traced}{os.pathsep}{ENV['PATH']}"}
+        traced_env = {**env, "PATH": f"{traced}{os.pathsep}{ENV['PATH']}", "CI": ""}
         refused = self.terminal(script, env=traced_env)
         asked = [title for title in refused.asked if title.startswith("Введите GH_TOKEN")]
         self.check(msg("smoke_token_required"), refused.code == 1 and len(asked) == 2 and "не введен" in refused.output
@@ -719,7 +719,7 @@ class Smoke:
             self.check(msg("smoke_token_stored"), f"GH_TOKEN={secret}" in self.read(SETTINGS).splitlines()
                        and secret not in done.output and "GH_TOKEN: " in done.output)
             self.write(SETTINGS, "GH_TOKEN=\n")
-            self.expect(msg("smoke_token_doctor"), self.harness("doctor"), 1, reason="GH_TOKEN")
+            self.expect(msg("smoke_token_doctor"), self.harness("doctor"), 1, reason="GH_TOKEN", env={"CI": ""})
 
     def linked(self) -> bool:
         """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""
