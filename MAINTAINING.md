@@ -346,7 +346,7 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
    `develop` -> `master` и обратного мержа нет: `master` всегда предок `develop`, и пуш без перемотки площадка
    отклоняет как non-fast-forward. Защита `master` пускает пуш сопровождающего, но не force-push.
 4. **Выпуск:** пуш в `master` запускает `.github/workflows/release.yml`: `kit.py check --adapters`,
-   `kit.py build` и выпуск `v<версия>` с архивом и `<архив>.sha256`. Тег руками не ставится: его ставит
+   `kit.py build` и выпуск `v<версия>` с архивом и `<архив>.sha256` без отметки latest: ее ставит владелец после приемки. Тег руками не ставится: его ставит
    выпуск на коммите пуша, чтобы версия и коммит сходились, а пуш тега из сессии агента прокси может не пропустить.
 5. **Предвыпуск:** ручной запуск `release.yml` на ветке, кроме `master`, публикует `v<версия>-rc.<N>` той же
    сборкой: `gh api -X POST repos/<владелец>/<репозиторий>/actions/workflows/release.yml/dispatches -f ref=<ветка>`.
