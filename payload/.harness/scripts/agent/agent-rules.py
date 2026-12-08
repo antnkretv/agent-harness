@@ -16,7 +16,7 @@ import agent_links  # noqa: E402
 import manifest  # noqa: E402
 if "--root" in sys.argv[:-1]:
     manifest.set_root(sys.argv[sys.argv.index("--root") + 1])
-from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg  # noqa: E402
+from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg, template_content  # noqa: E402
 
 ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.AGENT_FOLDERS.values()))
 ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
@@ -496,7 +496,7 @@ def main() -> int:
     parser.add_argument("--root", help=msg("rules_cli_root"))
     parser.add_argument("--layer", action="store_true", help=msg("rules_cli_layer"))
     args = parser.parse_args()
-    plan = planned(listed(), kit_owned(), set(sys.stdin.read().splitlines()) if args.layer else set())
+    plan = planned([path for path in listed() if not template_content(path)], kit_owned(), set(sys.stdin.read().splitlines()) if args.layer else set())
     for problem in plan.problems:
         print(problem, file=sys.stderr)
     if plan.problems:

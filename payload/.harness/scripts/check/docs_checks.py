@@ -33,6 +33,7 @@ from ci_common import (  # noqa: E402
     linked,
     msg,
     rule_setting,
+    template_content,
     tracked as listed,
     skill_path,
 )
@@ -87,7 +88,7 @@ EXTERNAL = re.compile(r"^(https?:|mailto:|#)")
 
 
 def tracked() -> list[str]:
-    return [p for p in listed() if os.path.exists(p)]
+    return [p for p in listed() if os.path.exists(p) and not template_content(p)]
 
 
 @functools.cache

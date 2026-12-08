@@ -15,7 +15,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import ci_common  # noqa: E402
-from ci_common import TASK_BASE, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, msg, gate_git, kit_record, tracked  # noqa: E402
+from ci_common import TASK_BASE, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, msg, gate_git, kit_record, template_content, tracked  # noqa: E402
 from generated_sources import generated  # noqa: E402
 import tool_pins  # noqa: E402
 
@@ -67,15 +67,6 @@ def packaging_only(value: str) -> bool:
     return bool(codes) and all(NUGET_CODE.fullmatch(code) for code in codes)
 
 
-@functools.cache
-def template_folder(folder: str) -> bool:
-    if folder in ("", "."):
-        return False
-    return Path(ROOT, folder, ".template.config", "template.json").is_file() or template_folder(os.path.dirname(folder))
-
-
-def template_content(path: str) -> bool:
-    return template_folder(os.path.dirname(path))
 
 
 def show(base: str, path: str) -> str:

@@ -486,6 +486,8 @@ Cursor Cloud. На Windows без права на символическую с�
 дописывает фронтматтер обоих агентов и переписывает следы старого пути. Ссылки правил на правила ведут через
 корень, например `../../../.agents/rules/<подкаталог>/<имя>.md`: так они рабочие и по ссылке из каталога
 агента. Матчеров перенос не угадывает: правило без `globs` и `paths`, не `alwaysApply`, он называет в выводе.
+Файлы шаблона `dotnet new` (каталог с `.template.config/template.json` и его поддерево) описывают другой,
+генерируемый проект: перенос их не переносит и ссылки в них не переписывает.
 
 Гейт `agent-files` (`check-agent-files.py`) сверяет целостность правил:
 
@@ -712,7 +714,7 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 | `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py`. При выключенном `prose` Vale и его файлы не ставятся, а скиллы `ah-docs-text` и `ah-log-inventory` не зовут `vale-lint.py` | Vale, `ensure-vale.sh` |
 | `secret-scan` | `.gitleaks.toml` с блоком комплекта (правила gitleaks по умолчанию, исключение `bin`, `obj`, `node_modules`) и блоком проекта: поиск секретов в дереве и истории ветки | gitleaks, `ensure-gitleaks.sh` |
 | `shell-scripts` | `check-shell.sh`: синтаксис и shellcheck shell-скриптов | shellcheck, `ensure-shellcheck.sh` |
-| `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git, структура `docs/`, имена кода и ADR в документах. Проект без живых документов `doc-symbols` проходит; код 3 он дает, только когда пути `docs.paths.features` или `docs.liveDocPrefixes` из манифеста в дереве не найдены | - |
+| `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git и содержимого шаблонов `dotnet new` (каталог с `.template.config/template.json`), структура `docs/`, имена кода и ADR в документах. Проект без живых документов `doc-symbols` проходит; код 3 он дает, только когда пути `docs.paths.features` или `docs.liveDocPrefixes` из манифеста в дереве не найдены | - |
 | `text-registry` | `check-text-registry.py`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](gates.md#реестры-текста)); язык текста гейт не проверяет | - |
 | `comment-layer` | `check-comments.py` и хук правки `comments-file` у Claude Code и Cursor | - |
 | `test-usefulness` | `check-test-budget.py`: бюджет новых тестов PR по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) | - |
