@@ -657,11 +657,6 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 Скан секретов gitleaks: `.gitleaks.toml`, `ensure-gitleaks.sh` и гейт `secret-scan`. Выключен - секреты в
 изменениях ищут ревью и защита поставщика кода.
 
-### `shell-scripts`
-
-Проверка shell-скриптов shellcheck: `check-shell.sh`, `ensure-shellcheck.sh` и гейт `shell-scripts`. Выключен -
-shell-скрипты проверяет ревью.
-
 ## Как снять правило
 
 Правила комплекта - в `.harness/kit/methodology.json`, решения проекта - в разделе `rules` манифеста.
@@ -687,7 +682,7 @@ shell-скрипты проверяет ревью.
 
 ## Анализаторы и линтеры
 
-Vale, gitleaks и shellcheck ставят модули `prose`, `secret-scan` и `shell-scripts`: пункты вопроса "Что еще
+Vale и gitleaks ставят модули `prose` и `secret-scan`: пункты вопроса "Что еще
 включить?", по умолчанию не отмеченные. Без модуля нет ни конфига, ни `ensure-*.sh`, ни гейта, ни записи в
 `dependencies`; включает модуль `ah change`. Запись `rules.<id>.off` манифеста только временно выключает красный
 гейт ([как снять правило](#как-снять-правило)); `apply --stage-gates` так выключает гейты, красные на дереве проекта.
@@ -699,7 +694,6 @@ GitHub и CI GitLab; программу выключенного модуля о
 | --- | --- | --- |
 | `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py`. Без модуля `prose` Vale и его файлы не ставятся, а скиллы `ah-docs-text` и `ah-log-inventory` не зовут `vale-lint.py` | Vale, `ensure-vale.sh` |
 | `secret-scan` | `.gitleaks.toml` с блоком комплекта (правила gitleaks по умолчанию, исключение `bin`, `obj`, `node_modules`) и блоком проекта: поиск секретов в дереве и истории ветки | gitleaks, `ensure-gitleaks.sh` |
-| `shell-scripts` | `check-shell.sh`: синтаксис и shellcheck shell-скриптов | shellcheck, `ensure-shellcheck.sh` |
 | `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git и содержимого шаблонов `dotnet new` (каталог с `.template.config/template.json`), структура `docs/`, имена кода и ADR в документах. Проект без живых документов `doc-symbols` проходит; код 3 он дает, только когда пути `docs.paths.features` или `docs.liveDocPrefixes` из манифеста в дереве не найдены | - |
 | `text-registry` | `check-text-registry.py`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](gates.md#реестры-текста)); язык текста гейт не проверяет | - |
 | `comment-layer` | `check-comments.py` и хук правки `comments-file` у Claude Code и Cursor | - |
@@ -825,7 +819,6 @@ Vale проверяет только реестры текста, который
 | --- | --- | --- |
 | git, bash, Python | `core` | минимум - `dependencies` в `kit.json` архива комплекта |
 | Vale | `prose` | `VALE_VERSION` в `ensure-vale.sh` |
-| shellcheck | `shell-scripts` | `SHELLCHECK_VERSION` в `ensure-shellcheck.sh` |
 | gitleaks | `secret-scan` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
 | Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version` приложения, `devEngines` и `devDependencies` `package.json` каталога установки приложения |
 | .NET SDK | `stack/dotnet` | `global.json` решения |

@@ -99,12 +99,6 @@
       "doc": ".agents/rules/ah-test-usefulness.md",
       "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
-    {
-      "id": "shell-scripts",
-      "module": "shell-scripts",
-      "doc": "{{harness.docs}}/gates.md#гейт-скриптов",
-      "gate": ".harness/kit/scripts/check/check-shell.sh"
-    },
     {"id": "area-profiles", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-area-profiles.py"},
     {"id": "sdd", "module": "sdd/speckit", "doc": ".agents/rules/ah-specs.md"},
     {"id": "sdd-market", "module": "sdd/speckit", "doc": ".agents/skills/speckit-market/SKILL.md"},

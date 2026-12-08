@@ -133,11 +133,10 @@ GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
 RULES_OFF = ("comment-layer",)
 PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
-MODULE_FILES = (".vale.ini", ".vale", ".gitleaks.toml", PROVISIONING + "ensure-vale.sh", PROVISIONING + "ensure-gitleaks.sh",
-                PROVISIONING + "ensure-shellcheck.sh")
+MODULE_FILES = (".vale.ini", ".vale", ".gitleaks.toml", PROVISIONING + "ensure-vale.sh", PROVISIONING + "ensure-gitleaks.sh")
 CORE_FILES = (".harness/kit/hooks/comments-file.sh", *(f".agents/skills/{name}/SKILL.md"
                                                        for name in ("ah-code-simplifier", "ah-docs-text", "ah-code-docs", "ah-log-inventory")))
-EXTRA_MODULES = ("prose", "secret-scan", "shell-scripts")
+EXTRA_MODULES = ("prose", "secret-scan")
 
 
 class Smoke:
@@ -649,6 +648,10 @@ class Smoke:
             return
         self.check(msg("smoke_modules_placed"), all((self.repo / path).exists() for path in (*MODULE_FILES, GLOSSARY_FILE))
                    and ".vale-work/" in self.read(".gitignore") and ".vale/**" in self.read(".gitattributes"))
+        gates = run([sys.executable, ".harness/kit/scripts/check/check-all.py", "--list"], self.repo).stdout
+        self.check(msg("smoke_shellcheck_absent"), "shell-scripts" not in gates and "shellcheck" not in gates
+                   and not any((self.repo / path).exists() for path in (PROVISIONING + "ensure-shellcheck.sh",
+                                                                        ".harness/kit/scripts/check/check-shell.sh")))
 
     def scripted(self) -> None:
         """install.sh выпуска: архив с чужим sha256 отклоняет, а с верным ставит проект через ah init."""

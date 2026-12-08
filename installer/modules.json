@@ -22,8 +22,8 @@
     },
     "unions": ["generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes"]
   },
-  "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan", "shell-scripts"],
-  "order": ["forge", "tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan", "shell-scripts"],
+  "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan"],
+  "order": ["forge", "tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan"],
   "stacks": {
     "dotnet": {
       "policies": {
@@ -401,12 +401,6 @@
       "item": "gitleaks",
       "select": {"max": 0},
       "off": {"reason": "скан секретов gitleaks не подключен", "replacement": "секреты в изменениях ищут ревью и защита поставщика кода"}
-    },
-    "shell-scripts": {
-      "title": "Проверка shell-скриптов shellcheck",
-      "item": "shellcheck",
-      "select": {"max": 0},
-      "off": {"reason": "гейт shellcheck не подключен", "replacement": "shell-скрипты проверяет ревью"}
     },
     "notifications": {
       "title": "Уведомления",

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Инструменты smoke комплекта, одни для шага CI и для сессии агента: без них kit.py check --adapters
-# падает на шагах prose, shellcheck, secret-scan и сборки фикстуры .NET.
+# падает на шагах prose, secret-scan и сборки фикстуры .NET.
 #   tools/smoke-tools.sh            # строки export для файла окружения сессии - в stdout
 #   tools/smoke-tools.sh --github   # каталоги - в GITHUB_PATH и GITHUB_ENV следующих шагов CI
 # Каталог каждого инструмента берется из вывода его скрипта установки: путь к файлу или DOTNET_ROOT=.
@@ -19,7 +19,6 @@ binary() {
 }
 
 binary vale
-binary shellcheck
 binary gitleaks
 dotnet="$(bash "$scripts/ensure-dotnet-sdk.sh" --repo "$kit/tools/fixtures/dotnet/src" --no-runtimes | tail -n 1)"
 dotnet="${dotnet#DOTNET_ROOT=}"

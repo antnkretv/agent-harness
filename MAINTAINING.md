@@ -215,7 +215,7 @@ payload/.harness/hooks/python.cmd installer/ah.py upgrade --target <repo> --new-
 
 - **PowerShell и Windows:** команды вызывай через `tools/python.ps1`. Smoke ведет вопросы
   установщика через псевдотерминал `pty`, которого на Windows нет: там проверка - `check --no-smoke`, smoke - в CI.
-- **Инструменты smoke:** Vale, ShellCheck, gitleaks и SDK .NET ставит `eval "$(bash tools/smoke-tools.sh)"`;
+- **Инструменты smoke:** Vale, gitleaks и SDK .NET ставит `eval "$(bash tools/smoke-tools.sh)"`;
   в CI - шаг `Smoke tools`, в удаленной сессии Claude Code - `.claude/hooks/session-start.sh`. Хосты
   загрузки - [список разрешенных хостов](docs/maintainers/environment.md#setup-script-и-хук-старта-в-claude-code-web).
 - **Архив PR:** workflow `.github/workflows/check.yml` выкладывает архив артефактом прогона `agent-harness`.

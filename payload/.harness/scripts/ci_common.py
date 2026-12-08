@@ -413,7 +413,6 @@ def test_file(path: str, text: str) -> bool:
     return bool(pattern and (pattern is NODE_SCENARIO or pattern.search(text)))
 
 SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")
-SHELL_EXCLUDED = (".specify/", *SKILL_DIRS)
 
 
 def unchecked(reason: object, unread: str) -> NoReturn:
@@ -481,16 +480,6 @@ def listed() -> list[str]:
 
 def tracked() -> list[str]:
     return [path for path in listed() if not kit_record(path)]
-
-
-def shell_scripts() -> list[str]:
-    found = []
-    for path in tracked():
-        if path.startswith(SHELL_EXCLUDED):
-            continue
-        if path.endswith(".sh") or path.startswith(".harness/kit/githooks/"):
-            found.append(path)
-    return found
 
 
 def base_ref(explicit: str | None) -> str | None:

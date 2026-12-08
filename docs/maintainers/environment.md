@@ -4,7 +4,7 @@
 
 Как облачная сессия агента и раннер CI получают тулчейн проекта. Набор шагов задает манифест
 `.harness/project/manifest.json`: решение .NET
-`apps[].solution` и приложения стека node (`node_stack.py`). Установщики инструментов, в том числе Vale, shellcheck и
+`apps[].solution` и приложения стека node (`node_stack.py`). Установщики инструментов, в том числе Vale и
 gitleaks, приходят с модулями и стеками, которым инструмент нужен. Версии инструментов хранятся в машинных источниках, установщики -
 официальные.
 
@@ -41,7 +41,7 @@ WindowsApps; Linux и macOS берут `python3`. Заглушку WindowsApps W
 его вывода.
 
 `session-start.sh` считает отказ `ensure-stack.sh` - SDK .NET, Node или npm стека - отказом старта, как
-отказ профиля Bash: без них гейты стека не проверяют код. `cloud-setup.sh` называет неудачный шаг. Отказ обязательного шага - Vale, shellcheck, .NET SDK,
+отказ профиля Bash: без них гейты стека не проверяют код. `cloud-setup.sh` называет неудачный шаг. Отказ обязательного шага - Vale, .NET SDK,
 Node, npm или профиля Bash - дает ненулевой код: окружение без инструмента гейтов не считается
 подготовленным. PowerShell и языковые серверы необязательны: их отказ называется, подготовка
 продолжается. Хук старта сессии синхронный: сборки и гейты ждут конца подготовки.
@@ -157,7 +157,7 @@ Codex слой ставит первый хук, а тулчейн, зависи
 при правке setup script, при правке списка разрешенных хостов и примерно раз в семь дней.
 
 Список разрешенных хостов окружения включает источники установщиков: `github.com` (Vale,
-shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `dot.net`
+gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `dot.net`
 (сам `dotnet-install.sh`), `builds.dotnet.microsoft.com` и `ci.dot.net` (ленты SDK) и `aka.ms`
 (ссылка канала, когда версия не задана). Без хоста установщик отказывает, и снапшот собирается без
 инструмента.
@@ -168,9 +168,8 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 
 | Скрипт | Путь | Что ставит | Источник версии |
 | --- | --- | --- | --- |
-| `ensure-tools.sh` | `core` | программы гейтов включенных модулей: зовет `ensure-vale.sh`, `ensure-shellcheck.sh` и `ensure-gitleaks.sh`, которые есть в слое; его зовут старт сессии, `cloud-setup.sh`, Check GitHub и CI GitLab | - |
+| `ensure-tools.sh` | `core` | программы гейтов включенных модулей: зовет `ensure-vale.sh` и `ensure-gitleaks.sh`, которые есть в слое; его зовут старт сессии, `cloud-setup.sh`, Check GitHub и CI GitLab | - |
 | `ensure-vale.sh` | `prose` | Vale в `~/.local/bin` | `VALE_VERSION` скрипта |
-| `ensure-shellcheck.sh` | `shell-scripts` | shellcheck в `~/.local/bin` | `SHELLCHECK_VERSION` скрипта |
 | `ensure-gitleaks.sh` | `secret-scan` | gitleaks в `~/.local/bin` для скана секретов | `GITLEAKS_VERSION` скрипта |
 | `ensure-dotnet-sdk.sh` | `stack/dotnet` | .NET SDK официальным `dotnet-install.sh` с проверкой подписи | ближайший вверх от решения `global.json` |
 | `ensure-pwsh.sh` | `stack/dotnet` | PowerShell для хука очистки кода .NET | `PWSH_VERSION` скрипта |
@@ -185,7 +184,7 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 | `session-env.sh` | `core` | окружение сессии агента: общий тулчейн и расширение `agents.envScript`; `--export` печатает его | - |
 
 Раннер GitHub Actions ставит тулчейн действиями `.github/actions/setup-node` и
-`.github/actions/setup-dotnet` из тех же источников версий; Vale, shellcheck и CLI агента - теми же
+`.github/actions/setup-dotnet` из тех же источников версий; Vale и CLI агента - теми же
 скриптами с ключом `--ci`. Задачи GitLab CI `harness-check` и `harness-agent` ставят
 тулчейн скриптами `ensure-*` и берут PATH из `toolchain-env.sh`.
 
