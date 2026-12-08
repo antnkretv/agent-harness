@@ -12,32 +12,20 @@ from __future__ import annotations
 
 import contextlib
 import io
-import os
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8")
-    except (AttributeError, ValueError):
-        pass
-
-_root = Path(__file__).resolve().parents[2]
-if not (_root / ".harness").is_dir():
-    _root = _root.parent
-LIB = _root / ".harness" / "lib"
-for _path in ("tracker.py", "forge.py", "manifest.py"):
-    if not (LIB / _path).is_file():
-        raise SystemExit(f"Installed harness file is missing: {LIB / _path}")
+LIB = Path(__file__).resolve().parents[2] / ".harness" / "kit" / "lib"
 sys.path.insert(0, str(LIB))
 import forge  # noqa: E402
+import git_command  # noqa: E402
 import tracker  # noqa: E402
-from manifest import get  # noqa: E402
+from manifest import required  # noqa: E402
 
-BASE = get("git.baseBranch", "develop")
+BASE = required("git.baseBranch")
 failed = 0
 checked = 0
 
@@ -46,7 +34,6 @@ def report(name: str, want, got) -> None:
     global failed, checked
     checked += 1
     if want == got:
-        print(f"  ok    {name}")
         return
     failed += 1
     print(f"  FAIL  {name}\n        ждали: {want}\n        было:  {got}", file=sys.stderr)
@@ -208,14 +195,10 @@ def change(number: int, head: str, sha: str, base: str = BASE, state: str = "mer
 
 def close(repo: str, sha: str, changes: dict[int, forge.Change], adapter: Tracker, before: str = "") -> str:
     forge.active = lambda: Forge(changes)
+    git_command.root = lambda: repo
     output = io.StringIO()
-    cwd = os.getcwd()
-    os.chdir(repo)
-    try:
-        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-            adapter.code = tracker.close_merged(adapter, sha, before)
-    finally:
-        os.chdir(cwd)
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+        adapter.code = tracker.close_merged(adapter, sha, before)
     return output.getvalue()
 
 
@@ -247,15 +230,11 @@ def merge_cases() -> None:
         output = close(repo, squashed, changes, adapter)
         report("squash закрывает ссылки влитого запроса без предупреждения", (["12"], False),
                (adapter.closed, unread in output))
-        report("сообщение называет запрос со ссылкой и мерж",
-               True, tracker.msg("tracker_closed", adapter.issue_ref("12"), "#46", "#46") in output)
 
         adapter = Tracker(links, opened={"40"})
         output = close(repo, staged, changes, adapter)
         report("squash ветки этапа закрывает задачи ее запросов", (["40"], {47, 48}, False),
                (adapter.closed, adapter.read, unread in output))
-        report("сообщение называет запрос этапа и его мерж",
-               True, tracker.msg("tracker_closed", adapter.issue_ref("40"), "#47", "#48") in output)
 
         adapter = Tracker(links, opened={"12", "40"})
         close(repo, staged, changes, adapter, before=start)

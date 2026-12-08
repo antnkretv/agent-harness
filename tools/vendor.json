@@ -1,0 +1,45 @@
+{
+  "sources": [
+    {
+      "repository": "https://github.com/github/spec-kit",
+      "commit": "448b778d2605883621b2f10d131934c073ef9734",
+      "links": {
+        ".claude/skills": "../.agents/skills"
+      },
+      "render": [
+        "specify",
+        "init",
+        "--here",
+        "--integration",
+        "claude",
+        "--script",
+        "sh",
+        "--force",
+        "--non-interactive"
+      ],
+      "skills": {
+        "speckit-analyze": ".agents/skills/speckit-analyze",
+        "speckit-checklist": ".agents/skills/speckit-checklist",
+        "speckit-clarify": ".agents/skills/speckit-clarify",
+        "speckit-constitution": ".agents/skills/speckit-constitution",
+        "speckit-converge": ".agents/skills/speckit-converge",
+        "speckit-implement": ".agents/skills/speckit-implement",
+        "speckit-plan": ".agents/skills/speckit-plan",
+        "speckit-specify": ".agents/skills/speckit-specify",
+        "speckit-tasks": ".agents/skills/speckit-tasks"
+      },
+      "trees": [
+        ".specify"
+      ],
+      "keep": [
+        ".specify/.gitignore",
+        ".specify/init-options.json",
+        ".specify/workflows/speckit/workflow.yml",
+        ".specify/memory/constitution.md",
+        ".specify/extensions.yml",
+        ".specify/extensions",
+        ".specify/templates/overrides"
+      ]
+    }
+  ]
+}

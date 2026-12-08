@@ -1,6 +1,6 @@
 # Implementation Plan: [FEATURE]
 
-**Branch**: `[feature/###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
+**Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
 
 **Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
 
@@ -18,47 +18,29 @@
   the iteration process.
 -->
 
-<!--
-  Профиль заполняется на каждое затронутое приложение из apps[] манифеста .harness/project/manifest.json;
-  граница проходит по пути в дереве (`docs/platform/architecture/area-map.md`). Версии не переписываются: их держат
-  машинные манифесты стека, здесь - ссылка на файл.
--->
+**Language/Version**: [e.g., Python 3.11, Swift 5.9, Rust 1.75 or NEEDS CLARIFICATION]
 
-### Профиль приложения `[apps[].id]` (`[apps[].path]`)
+**Primary Dependencies**: [e.g., FastAPI, UIKit, LLVM or NEEDS CLARIFICATION]
 
-<!-- Дефолты - документ приложения (apps[].doc) и его карта архитектуры. -->
+**Storage**: [if applicable, e.g., PostgreSQL, CoreData, files or N/A]
 
-**Language/Version**: [язык; версия - ссылкой на машинный манифест стека]
+**Testing**: [e.g., pytest, XCTest, cargo test or NEEDS CLARIFICATION]
 
-**Primary Dependencies**: [фреймворки и библиотеки, на которых строится фича]
+**Target Platform**: [e.g., Linux server, iOS 15+, WASM or NEEDS CLARIFICATION]
 
-**Storage**: [хранилища или "нет"]
+**Project Type**: [e.g., library/cli/web-service/mobile-app/compiler/desktop-app or NEEDS CLARIFICATION]
 
-**Testing**: [формы тестов области; verify-гейт - команда `check` приложения из манифеста; архитектурный гейт стека - docs/platform/architecture/gates.md]
+**Performance Goals**: [domain-specific, e.g., 1000 req/s, 10k lines/sec, 60 fps or NEEDS CLARIFICATION]
 
-**Target Platform**: [среда исполнения]
+**Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]
 
-**Project Type**: [модульный монолит, сервис, SPA, библиотека - по карте архитектуры]
-
-**Затронутые модули / слои**: [перечислить реальные модули и слои]
-
-**Constraints**: [ограничения из ADR и принципов продукта; ADR-границы не нарушать (иначе правка ADR)]
-
-**Scale/Scope**: [число эндпоинтов, экранов, сущностей, миграций - domain-specific]
+**Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Чек-лист гейтов из `.specify/memory/constitution.md` (отметить применимые):
-
-- [ ] **MVP и подтвержденная польза:** по принципу конституции; объем не шире постановки.
-- [ ] **Общие требования harness:** план не нарушает требований, на которые ссылается раздел конституции "Общие требования harness"; нужен ли новый ADR по порогу реестра решений (`docs/platform/adr/README.md`).
-- [ ] **Принципы продукта:** каждый применимый принцип из дельты конституции отмечен отдельной строкой.
-
-> **Платформенный трек:** этот `plan.md` живет в `specs/<трек>/plan.md` так же, как продуктовый
-> (Context → Goal/postcondition → файлы что→куда → зависимости → затронутые проекты → порядок PR),
-> а решение фиксируется **правкой действующего ADR или новым ADR** (`docs/platform/adr/<область>/`), если проходит порог реестра решений (`docs/platform/adr/README.md`). Нарушения, требующие обоснования, - в Complexity Tracking ниже.
+[Gates determined based on constitution file]
 
 ## Project Structure
 
@@ -77,18 +59,49 @@ specs/[###-feature]/
 ### Source Code (repository root)
 <!--
   ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
-  for this feature. Use the real layout of the touched application from its
-  architecture map; fill the tree of every application the feature touches.
-  The delivered plan must not include placeholder labels.
+  for this feature. Delete unused options and expand the chosen structure with
+  real paths (e.g., apps/admin, packages/something). The delivered plan must
+  not include Option labels.
 -->
 
 ```text
-[apps[].path]/
-├── [модуль или слой]/   # что меняется
-└── [тесты]/             # acceptance, критерий docs/platform/standards/test-usefulness.md
+# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
+src/
+├── models/
+├── services/
+├── cli/
+└── lib/
+
+tests/
+├── contract/
+├── integration/
+└── unit/
+
+# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
+backend/
+├── src/
+│   ├── models/
+│   ├── services/
+│   └── api/
+└── tests/
+
+frontend/
+├── src/
+│   ├── components/
+│   ├── pages/
+│   └── services/
+└── tests/
+
+# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
+api/
+└── [same as backend above]
+
+ios/ or android/
+└── [platform-specific structure: feature modules, UI flows, platform tests]
 ```
 
-**Structure Decision**: [какие конкретные модули, проекты и слои затрагиваются; перечислить реальные пути]
+**Structure Decision**: [Document the selected structure and reference the real
+directories captured above]
 
 ## Complexity Tracking
 

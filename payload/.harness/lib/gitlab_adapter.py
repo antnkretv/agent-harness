@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 
 import forge
 import rest
-from manifest import get
+from manifest import required
 from platform_messages import msg
 
 SERVER = "https://gitlab.com"
@@ -35,7 +35,6 @@ REPEAT_LIMIT = 1000
 REPEAT_SKEW = 60
 IDLE_PIPELINES = ("canceled", "skipped")
 TRUSTED_VARIABLE_ROLES = ("maintainer", "owner")
-READY = "pipeline/ready"
 HOOK_TIME = "%Y-%m-%d %H:%M:%S UTC"
 
 VERDICT = re.compile(r"^<!-- harness-review: (approve|changes|comment) ([0-9a-f]{7,64}) -->[ \t]*$", re.MULTILINE)
@@ -47,6 +46,7 @@ COMMIT_STATES = {"success": "success", "failed": "failure", "canceled": "error",
 SET_STATES = {"pending": "running", "success": "success", "failure": "failed", "error": "canceled"}
 JOB_STATES = {"success": "success", "failed": "failure", "canceled": "cancelled", "canceling": "cancelled",
               "skipped": "skipped", "manual": "skipped"}
+QUEUED = ("pending", "waiting_for_resource")
 FENCE = re.compile(r"^\s*(```|~~~)")
 BLOCK = re.compile(r"^ {0,3}([#|<]|(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")
 OPENS = re.compile(r"^ {0,3}([#>|<]|[-*+] |\d+[.)] |(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")
@@ -259,7 +259,7 @@ class GitLabForge(forge.Forge):
             if not self._protected(branch):
                 raise forge.ForgeError(msg("gitlab_target_unprotected", self.change_ref(event.number), branch or "-"))
             return branch
-        return str(get("git.baseBranch", "develop"))
+        return str(required("git.baseBranch"))
 
     def _protected(self, branch: str) -> bool:
         if branch and branch not in self.protected:
@@ -318,6 +318,9 @@ class GitLabForge(forge.Forge):
 
     def owner_steps(self, base: str, release: str) -> str:
         return msg("gitlab_owner_steps", base, release)
+
+    def secrets_where(self) -> str:
+        return msg("gitlab_secrets_where")
 
     def ci_files(self) -> list[str]:
         return [".gitlab-ci.yml", ".gitlab/ci/*.yml"]
@@ -392,7 +395,8 @@ class GitLabForge(forge.Forge):
             pipeline = self._status_pipeline(sha, number)
         jobs = self._pages(f"pipelines/{pipeline['id']}/jobs") if pipeline is not None else []
         found = [forge.Check(job.get("name") or "", JOB_STATES.get(job.get("status"), "pending"),
-                             job.get("web_url") or "", (job.get("user") or {}).get("username") or "", "job") for job in jobs]
+                             job.get("web_url") or "", (job.get("user") or {}).get("username") or "", "job",
+                             queued=job.get("status") in QUEUED) for job in jobs]
         known = {job.get("id") for job in jobs}
         statuses = self._external_statuses(sha, pipeline) if number is not None else self._statuses(sha)
         external = [row for row in statuses
@@ -403,16 +407,6 @@ class GitLabForge(forge.Forge):
         if number is not None:
             self._same_status_pipeline(sha, pipeline)
         return found
-
-    def jobs(self, sha: str) -> list[forge.Check]:
-        found: dict[str, forge.Check] = {}
-        for pipeline in self._request("GET", query("pipelines", sha=sha, order_by="id", sort="desc", per_page=20)) or []:
-            for job in self._pages(f"pipelines/{quoted(pipeline['id'])}/jobs"):
-                name = job.get("name") or ""
-                if name and name not in found:
-                    found[name] = forge.Check(name, JOB_STATES.get(job.get("status"), "pending"), job.get("web_url") or "",
-                                              (job.get("user") or {}).get("username") or "", "job")
-        return list(found.values())
 
     def job_log(self, job: str) -> str:
         text, found = job.strip(), JOB_URL.search(job.strip())
@@ -680,12 +674,6 @@ class GitLabForge(forge.Forge):
         found = self._merge_request(number)
         return self._as_change(found) if found is not None else None
 
-    def historical_heads(self, pull: forge.Change, before: int) -> list[str]:
-        if pull.cross_repo:
-            return []
-        return sorted({forge.observed_head(item.get("head_commit_sha"), item.get("created_at"), before)
-                       for item in self._pages(f"merge_requests/{pull.number}/versions")} - {""})
-
     def change_files(self, number: int) -> list[str] | None:
         try:
             found = self._merge_request(number)
@@ -717,8 +705,12 @@ class GitLabForge(forge.Forge):
             payload["labels"] = ",".join(labels)
         return self._as_change(self._request("POST", "merge_requests", payload, ok=(200, 201)))
 
-    def edit_change(self, number: int, body: str) -> None:
-        self._update(number, {"description": hard_breaks(body)})
+    def edit_change(self, number: int, body: str | None, title: str | None = None) -> None:
+        fields = {} if body is None else {"description": hard_breaks(body)}
+        if title:
+            title = undrafted(title)
+            fields["title"] = f"Draft: {title}" if (self._merge_request(number) or {}).get("draft") else title
+        self._update(number, fields)
 
     def mark_ready(self, number: int) -> None:
         found = self._merge_request(number)
@@ -1041,7 +1033,7 @@ class GitLabForge(forge.Forge):
         self._sync_ready(sha, context, state)
 
     def _sync_ready(self, sha: str, context: str, state: str) -> None:
-        number = self._status_change(sha) if context == READY else None
+        number = self._status_change(sha) if context == forge.READY_STATUS else None
         if number is not None and state == "success":
             self._approve(number, sha)
         elif number is not None:
