@@ -277,6 +277,7 @@
       "question": "Включить ревью в CI?",
       "agent": "reviewer",
       "events": true,
+      "readsIssues": true,
       "forgeSecrets": {"gitlab": ["GITLAB_READ_TOKEN"]},
       "select": {"max": 0},
       "off": {"reason": "круг ревью в CI не подключен", "replacement": "ревью идет локальным кругом скилла ah-review независимыми агентами"}
@@ -288,6 +289,7 @@
       "requires": ["tracker"],
       "agent": "developer",
       "events": true,
+      "readsIssues": true,
       "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"], "gitlab": ["AGENT_GITLAB_TOKEN"]},
       "select": {"max": 0},
       "off": {"reason": "агент задач в CI не подключен", "replacement": "задачу и PR ведет агент разработчика скиллом ah-issue-dev"},
