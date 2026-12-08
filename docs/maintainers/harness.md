@@ -26,11 +26,8 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 включены, выключается без вопроса.
 
 Включенные пути решают, что лежит в дереве. Файл комплекта ставится, когда включен путь его модуля.
-Правило реестра `methodology.json` - псевдомодуль `rule/<id>`: путь включен, пока включен путь `module` правила
-и в манифесте нет `rules.<id>.off`. Файлы, которые нужны только правилу (конфиг и программа гейта, скилл,
-фрагмент хука), называют модулем `rule/<id>`, поэтому выбор файлов, `dependencies`, `absent.json`, снятие
-ссылок, фрагменты и условия `{{#if module:rule/<id>}}` работают без отдельной механики. Первый `apply`, который
-выключил красные гейты, перестраивает установку без файлов этих правил.
+Файлы гейта правила (конфиг, программа, `ensure-*.sh`) принадлежат модулю правила: `prose`, `secret-scan`,
+`shell-scripts` или `stack/dotnet`. Запись `rules.<id>.off` выключает только гейт и файлов не снимает.
 Правило невключенного пути читатель реестра снимает при чтении с причиной и заменой из записи `off` манифеста
 или каталога; выключенный модуль без своей причины в манифест не пишется.
 Каталог модулей `.harness/kit/state/modules.json` ставится вместе со слоем: из него читатели манифеста
@@ -118,7 +115,7 @@ Harness - ядро и модули. Ядро ставится всегда: пр
 | поставщик кода и трекер | `.harness/kit/lib/forge.py`, `tracker.py`; `.github/`, `.gitlab/` | интерфейсы - ядро, реализации - `forge`, `tracker` |
 | CI | `.github/workflows/`, `.github/actions/`; `.gitlab-ci.yml`, `.gitlab/ci/` | `forge`, `review`, `issue-agent`, `alert-triage`, `release`, `tracker` |
 | стенды | `.harness/kit/utils/mcp-stand/`; серверы MCP агентов в `.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml` | `stands` |
-| адаптеры стеков | `.harness/dotnet/`, `.harness/lib/eslint-boundaries.js` | пути `stack/<стек>` приложений и `rule/<id>` их гейтов |
+| адаптеры стеков | `.harness/dotnet/`, `.harness/lib/eslint-boundaries.js` | пути `stack/<стек>` приложений |
 | файлы стека в каталоге приложения | `.config/dotnet-tools.json`, `.csharpierignore`, `.editorconfig` | поле `app` записи `kit.json`: копия в `apps[].path` каждого приложения стека |
 | окружение | `.harness/kit/utils/provisioning/` | ядро; установщик инструмента - модуль или стек, которому он нужен ([agents/environment](environment.md)) |
 | `lock.json` | `.harness/project/` | ядро: версия комплекта и объект git манифеста |

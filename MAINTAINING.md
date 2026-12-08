@@ -173,7 +173,7 @@ Claude Code, Codex и Cursor отказывает агенту, пока так�
 | `{{harness.runner.<вид>}}` | пул раннеров вида задания `check`, `review`, `agent`, `triage` (только GitHub) или `release` списком JSON: метки `runs-on` настройки `forge/github.runners`, с переменной вида в `forge/github.runnerVariables` - выражение `fromJSON` переменной репозитория с метками запасным значением, теги `forge/gitlab.runners` |
 | `{{harness.areasTable}}`, `{{harness.entryRows}}`, `{{harness.appRows}}` | строки таблиц областей, профилей с точками входа ролей `apps[].entries` и приложений из `apps[]` |
 | `{{harness.changeTypes}}`, `{{harness.commitTypes}}` | пункты типа изменения формы PR и перечень типов коммита из `COMMITS` в `manifest_defaults.py`: тот же список читают гейт коммитов и тип ветки задачи |
-| `{{#if module:forge/github}}...{{/if}}`, `{{#if module:review\|issue-agent}}`, `{{#if module:rule/simplify}}`, `{{#if stack:node}}`, `{{#if setting:agents.findings=report}}`, `{{#unless ключ}}` | участок по включенному пути модуля (через `\|` - любому из путей), стеку, значению настройки модуля (без записи в манифесте - значение каталога по умолчанию) или ключу манифеста; `{{else}}` отделяет текст для невыполненного условия. Участки не вкладываются: оставшийся после рендера тег `{{#if}}`, `{{#unless}}`, `{{/if}}`, `{{/unless}}` или `{{else}}` установщик отклоняет с именем файла |
+| `{{#if module:forge/github}}...{{/if}}`, `{{#if module:review\|issue-agent}}`, `{{#if stack:node}}`, `{{#if setting:agents.findings=report}}`, `{{#unless ключ}}` | участок по включенному пути модуля (через `\|` - любому из путей), стеку, значению настройки модуля (без записи в манифесте - значение каталога по умолчанию) или ключу манифеста; `{{else}}` отделяет текст для невыполненного условия. Участки не вкладываются: оставшийся после рендера тег `{{#if}}`, `{{#unless}}`, `{{/if}}`, `{{/unless}}` или `{{else}}` установщик отклоняет с именем файла |
 
 Метку `{{harness.docs}}` сборка заменяет во всех файлах поставки, не только с `render`
 ([три читателя документов](#три-читателя-документов)).
@@ -268,6 +268,10 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
   `.config/dotnet-tools.json`, `.csharpierignore` и `.editorconfig` вверх от рабочего каталога. Поэтому гейт
   `dotnet-format` и хук `code-cleanup` идут из каталога приложения, а `validate` отказывает проекту решения вне
   `apps[].path`. `.vscode/` остается в корне: VS Code читает настройки только там.
+- **Установка командой выпуска:** `install.sh` и `install.ps1` зовут `init` с `AGENT_HARNESS_ENTRY=release`. В
+  этом режиме `apply` не печатает итог гейтов и `Дальше: verify`: выключения уже в манифесте, а разбор гейтов и
+  `verify` делает агент по скиллу `harness-init`. Последняя строка называет скилл в кеше версии: на POSIX путем
+  от `~`, на Windows полным путем - инструменты агента там `~` не раскрывают.
 - **Git-хуки на `/bin/sh`:** `#!/usr/bin/env bash` из IDE на Windows находит по PATH запускатель WSL
   `System32\bash.exe` без дистрибутива, хук не стартует, и `reference-transaction` отменяет checkout и pull.
 - **Зависимость `gh auth`** проверяет вход REST `gh api user`, а не `gh auth status`: тот ходит в GraphQL,

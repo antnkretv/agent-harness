@@ -271,7 +271,7 @@ def read_lock(root: Path) -> dict:
     return lock
 
 
-RULE = "rule"
+DOTNET_STACK = "stack/dotnet"
 CONFIG = "config.json"
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")

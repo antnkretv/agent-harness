@@ -17,9 +17,9 @@ from platform_messages import msg
 
 SKILLS = ".agents/skills"
 RULES = ".agents/rules"
-PREFIX = "harness-"
 ADAPTERS = ((".claude", ".md", True), (".cursor", ".mdc", False))
 AGENT_FOLDERS = {"agents/claude-code": ".claude", "agents/codex": ".codex", "agents/cursor": ".cursor"}
+RULE_FOLDERS = tuple(f"{folder}/rules" for folder in sorted(AGENT_FOLDERS.values()))
 
 
 def linked(path: str | os.PathLike[str]) -> bool:
@@ -84,14 +84,18 @@ def wanted(root: Path) -> dict[Path, Path]:
             links[root / folder / "skills"] = root / SKILLS
         for rule in rules:
             place = rule.parent.relative_to(root / RULES)
-            links[root / folder / "rules" / place / (PREFIX + rule.stem + suffix)] = rule
+            links[root / folder / "rules" / place / (rule.stem + suffix)] = rule
     return links
 
 
-def placed(path: Path, top: Path) -> bool:
-    if not path.name.startswith(PREFIX):
-        return False
-    return path.parent == top or linked(path) or os.name == "nt"
+def tracked_rules(root: Path) -> set[str]:
+    from git_command import GitError, git_run
+
+    try:
+        found = git_run("ls-files", "-z", "--", *RULE_FOLDERS, cwd=str(root)).stdout
+    except GitError as error:
+        raise OSError(str(error)) from None
+    return {path for path in found.split("\0") if path}
 
 
 def current(link: Path, target: Path) -> bool:
@@ -129,13 +133,13 @@ def make(link: Path, target: Path) -> None:
 
 
 def stale(root: Path, keep: set[Path]) -> list[Path]:
-    found = []
+    own, found = tracked_rules(root), []
     for folder, suffix, _ in ADAPTERS:
         rules = root / folder / "rules"
         for walked, folders, names in os.walk(rules) if rules.is_dir() and not linked(rules) else ():
             folders[:] = [name for name in folders if not linked(os.path.join(walked, name))]
-            found += [Path(walked, name) for name in names if name.endswith(suffix)
-                      and placed(Path(walked, name), rules) and Path(walked, name) not in keep]
+            found += [Path(walked, name) for name in names if name.endswith(suffix) and Path(walked, name) not in keep
+                      and Path(walked, name).relative_to(root).as_posix() not in own]
     return found
 
 
