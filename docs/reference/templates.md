@@ -28,9 +28,8 @@
   Агент пишет ее разделы в `${ChangeBody}` шаблона `change/description`, а строки связи с задачей и
   затраты подставляет команда `render`.
 - **Форма задачи:** `.harness/templates/issue/request.md` в комплекте. Установщик ставит ее по пути
-  `issueTemplate` трекера: `.github/ISSUE_TEMPLATE.md` у GitHub Issues, `.harness/issue-template.md`
-  у Jira. В установленном проекте в `templates/` ее нет. Агент пишет ее разделы в `${IssueText}`
-  шаблона `issue/task`.
+  `issueTemplate` трекера: `.github/ISSUE_TEMPLATE.md` в git у GitHub Issues, `.harness/kit/templates/issue/request.md`
+  вне git у Jira. Агент пишет ее разделы в `${IssueText}` шаблона `issue/task`.
 - **Формы отчетов:** `.harness/kit/templates/forms/<имя>.md`: `forms/pre-draft-audit` у
   `${AuditReport}`, `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`,
   `forms/delegated` у `${DelegatedReport}`. Форма не публикуется сама: ее называет поле `form`

@@ -131,7 +131,7 @@
         "jira": {
           "title": "Jira",
           "adapter": "jira_adapter.JiraTracker",
-          "issueTemplate": ".harness/issue-template.md",
+          "issueTemplate": ".harness/kit/templates/issue/request.md",
           "settings": {
             "url": {"shape": "text", "kind": "decision", "required": true, "pattern": "https?://\\S+", "title": "Адрес Jira", "question": "Адрес Jira?"},
             "projects": {"shape": "texts", "kind": "decision", "required": true, "title": "Ключи проектов Jira", "question": "Ключ проекта Jira?"},

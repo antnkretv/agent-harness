@@ -463,6 +463,12 @@ class Smoke:
         self.check(msg("smoke_gitlab_files"), (self.repo / GITLAB_CI).is_file()
                    and not (self.repo / ".github" / "workflows").exists()
                    and all(f"local: .gitlab/ci/{name}.yml" in include for name in GITLAB_PIPELINES))
+        form = ".harness/kit/templates/issue/request.md"
+        tracked = run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], self.repo).stdout.splitlines()
+        self.check(msg("smoke_jira_form"), (self.repo / form).is_file() and form not in tracked
+                   and not (self.repo / ".harness/issue-template.md").exists())
+        self.expect(msg("smoke_jira_form_read"), [sys.executable, ".harness/kit/scripts/text_templates.py", "form", "IssueText"],
+                    reason="<!-- fill -->")
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
         self.settled("gitlab+jira")

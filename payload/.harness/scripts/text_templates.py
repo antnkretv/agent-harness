@@ -176,7 +176,8 @@ def calls(files: Mapping[str, str], code: re.Pattern = CALL, docs: re.Pattern | 
 
 def templates(files: Mapping[str, str], forms: bool = False) -> dict[str, tuple[str, str]]:
     return {path[len(FOLDER):-len(".md")]: (path, text) for path, text in files.items()
-            if path.startswith(FOLDER) and path.endswith(".md") and path.startswith(FOLDER + FORMS) == forms}
+            if path.startswith(FOLDER) and path.endswith(".md") and path.startswith(FOLDER + FORMS) == forms
+            and (forms or text_forms.FILL not in text)}
 
 
 def surface(files: Mapping[str, str]) -> list[Violation]:
