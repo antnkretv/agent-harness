@@ -515,7 +515,7 @@ def main() -> int:
     for path in changed:
         print(msg("agent_rules_links", path))
     for path in plan.unmatched:
-        print(msg("agent_rules_no_matchers", path))
+        print(msg("agent_rules_no_matchers", path), file=sys.stderr)
     if args.dry_run:
         print(msg("agent_rules_dry_run"))
         return 0

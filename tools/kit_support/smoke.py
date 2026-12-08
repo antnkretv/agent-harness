@@ -524,6 +524,7 @@ class Smoke:
         listed = [line.split()[-1] for line in done.output.splitlines() if line.startswith("  ") and not line.startswith("  - ")]
         self.check(msg("smoke_report_once"), done.code == 0 and len(listed) == len(set(listed)) and ".vale.ini" not in listed)
         self.check(msg("smoke_template_untouched"), self.read(f"{template}/.cursor/rules/map.mdc") == rule)
+        self.check(msg("smoke_report_unmatched"), ".agents/rules/bare.md: у правила нет матчеров" in done.output)
         if done.code:
             print(done.output[-4000:], flush=True)
         self.commit("chore: установка комплекта")
@@ -599,14 +600,27 @@ class Smoke:
         self.answered(msg("smoke_script_sha"), self.terminal(script, env=env), 1, "sha256")
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
         self.seed(pairs(self.answers()))
-        done = self.terminal(script, env=env)
+        self.write(".cursor/rules/bare.mdc", "---\ndescription: bare\nalwaysApply: false\n---\n\n# Bare\n")
+        self.write(".harness/own.txt", "own\n")
+        self.commit("chore: правило без матчеров и файл проекта в папке комплекта")
+        traced = self.work / "bin"
+        traced.mkdir()
+        (traced / "bash").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{self.work / "bash.log"}"\nexec "{shutil.which("bash")}" "$@"\n')
+        (traced / "bash").chmod(0o755)
+        done = self.terminal(script, env={**env, "PATH": f"{traced}{os.pathsep}{ENV['PATH']}"})
         if self.answered(msg("smoke_script"), done):
             self.check(msg("smoke_script_state"), self.linked() and (self.repo / PROJECT).is_file())
+            calls = (self.work / "bash.log").read_text(encoding="utf-8")
+            self.check(msg("smoke_script_no_gates"), "install.sh" in calls and "ensure-stack.sh" not in calls and "check-all.py" not in calls)
+            self.check(msg("smoke_script_quiet"), "перенесен: .cursor/rules/bare.mdc" in done.output
+                       and "у правила нет матчеров" not in done.output and "Установка не готова" not in done.output
+                       and "Файлов:" not in done.output and ".harness/settings.env" not in done.output)
             last = [line.strip() for line in done.output.splitlines() if line.strip()][-1]
             wanted = f"Теперь попросите агента: Выполни инструкцию из ~/.cache/{shipped['name']}-{shipped['version']}/kit/skills/harness-init/SKILL.md"
             self.check(msg("smoke_script_next"), last == wanted and "Дальше:" not in done.output)
             if last != wanted:
                 print(done.output[-2000:], flush=True)
+            self.expect(msg("smoke_script_manual"), self.apply(), reason="Установка не готова")
 
     def linked(self) -> bool:
         """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""

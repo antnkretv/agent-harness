@@ -320,14 +320,16 @@ def layer_checked(root: Path, every: list) -> None:
         raise Refusal(planned.stderr.strip())
 
 
-def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False) -> Installer:
+def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False, warned: bool = True) -> Installer:
     with serialized(root):
         installer = place_files(root, every, kit, tree)
         moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if not quiet:
-            print(moved.stdout, end="")
         if moved.returncode:
             raise Refusal(moved.stderr.strip())
+        if not quiet:
+            print(moved.stdout, end="")
+        if not quiet and warned:
+            print(moved.stderr, end="")
         agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if agents.returncode:
             print(agents.stderr.strip(), file=sys.stderr)

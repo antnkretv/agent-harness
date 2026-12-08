@@ -129,7 +129,8 @@ def uncommitted(root: Path) -> list[str]:
     return sorted(entry[3:] for entry in listed if len(entry) > 3 and not entry[3:].startswith(".harness/"))
 
 
-def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, tree: str, quiet: bool) -> tuple[Installer, Installer]:
+def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, tree: str, quiet: bool,
+                warned: bool) -> tuple[Installer, Installer]:
     layer_checked(root, planned)
     installer = Installer(root, False, placed)
     installer.shell(planned, lock)
@@ -141,7 +142,7 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
     untracked = sorted(path for path in index_modes(root) if path in outside)
     if untracked:
         git(root, "rm", "-q", "--cached", "--", *untracked)
-    return installer, placed_layer(root, planned, kit, tree, quiet)
+    return installer, placed_layer(root, planned, kit, tree, quiet, warned)
 
 
 def apply(args: argparse.Namespace) -> int:
@@ -194,7 +195,7 @@ def apply(args: argparse.Namespace) -> int:
             print("  - " + line)
         raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
-        installer, moved = write_layer(root, planned, lock, placed, kit, tree, quiet)
+        installer, moved = write_layer(root, planned, lock, placed, kit, tree, quiet, not released)
         installer.report += moved.report + [(path, msg("state_updated")) for path in trimmed]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
@@ -208,7 +209,7 @@ def apply(args: argparse.Namespace) -> int:
         git(root, "config", "core.hooksPath", GITHOOKS, check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])
-            if not quiet:
+            if not quiet and not released:
                 print(loaded.stdout, end="")
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
@@ -216,11 +217,11 @@ def apply(args: argparse.Namespace) -> int:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
             write_lock(root, kit, tree)
-    for path, state in ([] if quiet else installer.report) + installer.notes:
+    for path, state in [] if released else ([] if quiet else installer.report) + installer.notes:
         print(f"  {state:<14} {path}")
-    if not quiet:
+    if not quiet and not released:
         say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
-    remedies = installer.warnings + (remediation(root, project))
+    remedies = [] if released else installer.warnings + remediation(root, project)
     if remedies:
         say("apply_remediation")
         for line in remedies:
