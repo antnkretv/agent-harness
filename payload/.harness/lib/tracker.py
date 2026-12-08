@@ -13,7 +13,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
-from manifest import adapter, required  # noqa: E402
+from manifest import adapter, in_ci, required  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
@@ -212,7 +212,7 @@ class Tracker:
 
 
 def unread(key: str, error: TrackerError) -> bool:
-    if not isinstance(error, TrackerUnavailable) and error.status not in (401, 403):
+    if in_ci() or not isinstance(error, TrackerUnavailable) and error.status not in (401, 403):
         return False
     print(msg("tracker_issue_unreadable", key, error), file=sys.stderr)
     return True

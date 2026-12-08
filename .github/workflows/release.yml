@@ -107,4 +107,6 @@ jobs:
           for script in install.sh install.ps1; do
             [ -f "published/$script" ] || gh release upload "$TAG" "dist/$script"
           done
-          gh release edit "$TAG" --draft=false --latest=false
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ]; then
+            gh release edit "$TAG" --draft=false --latest=false
+          fi

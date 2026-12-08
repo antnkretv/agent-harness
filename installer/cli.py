@@ -13,7 +13,7 @@ from .review import providers, review
 from .verify import doctor, status, verify
 
 
-STAGED = {"init", "change", "upgrade", "apply", "install"}
+STAGED = {"init", "change", "upgrade", "apply"}
 
 
 def parser() -> argparse.ArgumentParser:
