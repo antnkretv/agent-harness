@@ -312,8 +312,6 @@ class GitLabForge(forge.Forge):
         for branch in dict.fromkeys((base, release)):
             if not self._protected(branch):
                 problems.append(msg("gitlab_setup_unprotected", branch))
-        if not project.get("only_allow_merge_if_pipeline_succeeds"):
-            problems.append(msg("gitlab_setup_pipeline_gate"))
         return problems
 
     def owner_steps(self, base: str, release: str) -> str:

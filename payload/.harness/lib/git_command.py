@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import functools
-import os
 import subprocess
 from collections.abc import Mapping
 
@@ -17,8 +16,9 @@ class GitError(RuntimeError):
 
 def token_env(env: Mapping[str, str] | None) -> Mapping[str, str] | None:
     import forge
+    from manifest import environ
 
-    if not any(os.environ.get(name) for name in forge.token_names):
+    if not any(environ(name) for name in forge.token_names):
         return env
     return own_token_env() if env is None else forge.git_env(env)
 

@@ -84,7 +84,7 @@
 `entries` - объект, ключ которого - роль, значение - `{"command": "<команда Bash>", "cwd": "<каталог от корня>"}`;
 `cwd` по умолчанию - `path` приложения. Запись `off` с `reason` и `replacement`, как у
 [правила](#как-снять-правило), выключает роль, но оставляет команду: `check-all.py`
-пишет роль строкой `SKIP` с причиной. Так первая установка выключает роль, красную на коде проекта, до PR,
+пишет роль строкой `SKIP` с причиной. Так `apply --stage-gates` выключает роль, красную на коде проекта, до PR,
 который удаляет `off` и чинит код ([поэтапное включение](gates.md#поэтапное-включение-гейтов)). Через эти точки входа комплект зовет проверки, которые принадлежат
 проекту: правила линтеров, анализаторов и архитектуры живут в его конфигах, комплект только запускает их.
 
@@ -206,8 +206,9 @@ C# - .NET SDK проекта.
 - **Файл человека:** `.harness/settings.env` вне git: строку `/.harness/settings.env` держит блок комплекта
   `.gitignore`. `apply` один раз создает его копией значений по умолчанию и дальше не трогает. Рабочая
   копия задачи получает ссылку на файл основного клона ([`task-worktree.py`](../../payload/.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия)).
-- **Порядок чтения:** переменная окружения, затем `settings.env`, затем `settings.defaults.env`. Пустое значение
-  настройку не задает. Кавычки не снимаются: значение идет до конца строки.
+- **Порядок чтения:** переменная окружения, затем `settings.env`, затем `settings.defaults.env`; токены и другие
+  секреты комплект локально берет только из `settings.env`, а в CI (`CI=true`) - только из переменных окружения.
+  Пустое значение настройку не задает. Кавычки не снимаются: значение идет до конца строки.
 - **Загрузчик:** файлы читает общий [`python.sh`](../../payload/.harness/lib/python.sh), а под Windows -
   [`python.cmd`](../../payload/.harness/hooks/python.cmd). Настройки получают все скрипты комплекта на Python и
   скрипты bash, которые подключают его реестр сообщений.
@@ -217,11 +218,9 @@ C# - .NET SDK проекта.
 
 | Настройка | Модуль | Что задает |
 | --- | --- | --- |
-| `HARNESS_PYTHON` | ядро | интерпретатор Python скриптов комплекта вместо найденного на PATH |
 | `GH_TOKEN` | `forge/github` | токен GitHub для вызовов поставщика кода |
 | `GITLAB_TOKEN` | `forge/gitlab` | токен GitLab с правом `api` для вызовов поставщика кода |
 | `JIRA_TOKEN` | `tracker/jira` | токен Jira: почта:токен API у Jira Cloud, персональный токен у Jira Data Center; секрет с другим именем из манифеста задается строкой с этим именем |
-| `RELEASE_TOKEN` | `release/tag-flow` | токен среза и обратного слияния, если `release/tag-flow.token` называет его |
 
 Секрет модуля, которому манифест дал свое имя, проект добавляет в `settings.env` строкой с этим именем.
 
@@ -314,8 +313,8 @@ exit 0
 
 | Расширение | Что ставит |
 | --- | --- |
-| `forge/github` | GitHub и GitHub Actions: шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py`, Check `check.yml` с действиями тулчейна и заготовкой `project-check.yml` |
-| `forge/gitlab` | GitLab и GitLab CI/CD: шаблоны заданий комплекта `.harness-install` и `.harness-toolchain` и задача Check `harness-check` в `.gitlab/ci/harness.yml`, заготовка `.gitlab/ci/project-check.yml`, блок `include` в `.gitlab-ci.yml`, шаблон MR, адаптер `gitlab_adapter.py`; задача событий `harness-event` в `.gitlab/ci/events.yml` - с модулем `review` или `issue-agent` |
+| `forge/github` | GitHub и GitHub Actions: шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py`; Check `check.yml` с действиями тулчейна - с модулем `ci` |
+| `forge/gitlab` | GitLab и GitLab CI/CD: шаблон MR, адаптер `gitlab_adapter.py`; с модулем CI (`ci`, `review`, `issue-agent`, `release`) - шаблоны заданий комплекта `.harness-install` и `.harness-toolchain` в `.gitlab/ci/common.yml` и блок `include` в `.gitlab-ci.yml`; с модулем `ci` - задача Check `harness-check` в `.gitlab/ci/harness.yml`; задача событий `harness-event` в `.gitlab/ci/events.yml` - с модулем `review` или `issue-agent` |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -335,11 +334,11 @@ Check в CI идет на каждом запросе; Ready ждет его з�
 
 | Вид | GitHub Actions | GitLab CI |
 | --- | --- | --- |
-| `check` | `check.yml`, `link-branch.yml`, `review-inputs.yml` | `harness-check`, `harness-event` |
+| `check` | `check.yml`, `review-inputs.yml` | `harness-check`, `harness-event` |
 | `review` | `code-review.yml` | задачи `.gitlab/ci/review-round.yml`, `harness-invalidate` |
 | `agent` | `issue-agent.yml` | `harness-agent-duplicate`, `harness-agent` |
 | `triage` | `alert-triage.yml` | - |
-| `release` | `release.yml`, `release-cut.yml`, `project-deploy.yml`, `close-issues.yml` | задачи `.gitlab/ci/release-pipeline.yml`, `.gitlab/ci/project-deploy.yml`, `harness-release-cut`, `harness-close-issues` |
+| `release` | `release.yml`, `release-cut.yml`, `project-deploy.yml` | задачи `.gitlab/ci/release-pipeline.yml`, `.gitlab/ci/project-deploy.yml`, `harness-release-cut` |
 
 Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/auth.json` лежит в его томе.
 
@@ -348,20 +347,19 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 задач. Без нее эти операции отказывают. Check (`harness-check`) секретов не требует.
 
 Образ задачи `harness-check` задает переменная
-`HARNESS_CI_IMAGE` из `.gitlab/ci/harness.yml`. Проект со своим списком `stages` держит в нем
+`HARNESS_CI_IMAGE` из `.gitlab/ci/common.yml`. Проект со своим списком `stages` держит в нем
 стадию `test`, с модулем `release` - и стадию `deploy`; список без них отклоняет `check-pipeline.py`.
 
 ### `tracker`
 
 Трекер задач, отдельно от поставщика кода. Модуль ставит гейт связи PR с задачей
-`check-pr-issue-link.py` и [задание закрытия задач](#закрытие-задач)
-после мержа в `git.baseBranch`. Выключен - ветки задач и связь PR с задачей не проверяются, а задачи после
-мержа не закрываются.
+`check-pr-issue-link.py`; задачи после мержа комплект не закрывает. Выключен - ветки задач и связь PR с
+задачей не проверяются.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `tracker/github-issues` | GitHub Issues: форма задачи `.github/ISSUE_TEMPLATE.md`, `link-branch.py` и, при `forge/github`, воркфлоу привязки ветки `link-branch.yml` |
-| `tracker/jira` | Jira Cloud или Jira Data Center: форма задачи `.harness/issue-template.md`, адаптер `jira_adapter.py` |
+| `tracker/github-issues` | GitHub Issues: форма задачи `.github/ISSUE_TEMPLATE.md` |
+| `tracker/jira` | Jira Cloud или Jira Data Center: форма задачи `.harness/kit/templates/issue/request.md`, адаптер `jira_adapter.py` |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -371,42 +369,11 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | `tracker/jira.user` | `decision` | `text` | учетная запись Jira Cloud - почта владельца классического токена API, значение или переменная окружения; пусто (по умолчанию) - почту несет секрет токена `почта:токен`, а токен без `:` идет персональным токеном Jira Data Center в заголовке `Bearer` |
 | `tracker/jira.token` | `decision` | `text` | секрет токена: `почта:токен` API Jira Cloud или персональный токен Jira Data Center; по умолчанию `JIRA_TOKEN` |
 | `tracker/jira.issueType` | `decision` | `text` | тип задач, которые заводит конвейер; по умолчанию `Task` |
-| `tracker/jira.doneTransition` | `decision` | `text` | имя перехода, которым задание закрытия закрывает задачу; пусто - единственный переход задачи в статус категории `done` |
 
 Задача трекера Jira - ключ `PROJ-123`, ветка задачи по конвенции `git.branchConvention`, например
 `feat/PROJ-123-слаг` или `feature/PROJ-123-слаг`. Связь запроса с задачей - ключ в описании: `Closes PROJ-123`
-закрывает задачу после мержа запроса в `git.baseBranch`, `Refs PROJ-123` ее называет. Задачу закрывает не
-поставщик кода, а [задание закрытия](#закрытие-задач) переходом `tracker/jira.doneTransition`.
-Без этой настройки - единственный переход задачи в статус категории `done`. Ветку и запрос
-Jira связывает с задачей сама по ключу; `link-branch.py` с Jira не ставится.
-
-#### Закрытие задач
-
-Задачу трекера закрывает задание после мержа запроса в `git.baseBranch`: у GitHub - `close-issues.yml`, у
-GitLab - задача `harness-close-issues` файла `.gitlab/ci/tracker.yml`. Задание разбирает каждый коммит
-первого родителя, который принес push: push с несколькими мержами закрывает ссылки каждого. Без головы до
-push (новая ветка) или после переписанной истории разбирается только последний коммит. Конвейер push в
-`git.baseBranch` у GitLab следующим push не отменяется.
-
-Для каждого коммита задание находит запрос по сообщению и берет закрывающие ссылки из его описания и из
-описаний запросов, которые этот мерж принес в базовую ветку. Поэтому мерж обратного слияния
-`back-merge/vX.Y.Z` закрывает задачи хотфиксов, а мерж ветки этапа - задачи запросов, влитых в нее. На мерж
-в `git.releaseBranch` задание не запускается. Задачи GitHub Issues того же репозитория по нему закрывает сам
-GitHub, если `git.releaseBranch` - ветка по умолчанию.
-
-Номер запроса задание берет из сообщения коммита: у GitHub - из заголовка squash `(#N)` или коммита
-слияния `Merge pull request #N`, у GitLab - из строки `See merge request <проект>!N` коммита слияния или
-`(!N)` в конце заголовка squash. Мерж fast-forward или squash без коммита слияния, чей шаблон сообщения
-номера не несет (`%{title}`), задач не закрывает: задание печатает, что коммит запроса не влил.
-
-Открытая задача закрывается, закрытая остается как есть. Ссылки самого запроса задание пропускает, только
-когда задачи ведет GitHub Issues того же репозитория, а `git.baseBranch` - ветка по умолчанию: такие задачи
-GitHub закрывает сам.
-
-Отказ трекера или поставщика кода не роняет конвейер базовой ветки, но и не проходит молча: у GitLab
-задание становится желтым (код 3), у GitHub шаг проходит, а сводка прогона перечисляет незакрытые задачи и
-причины. Следующий push разбирает только свой диапазон, поэтому такое задание перезапусти вручную, когда
-трекер снова доступен. Повторный запуск безопасен: закрытые задачи он не меняет.
+называет завершающий запрос, `Refs PROJ-123` - промежуточный; задачу комплект не закрывает. Ветку и запрос
+Jira связывает с задачей сама по ключу.
 
 ### `agents`
 
@@ -505,6 +472,12 @@ Cursor Cloud. На Windows без права на символическую с�
 установка не выключает гейт записью `off`. Правило с одним из двух ключей - отказ.
 
 Размер правила, его текст и совпадение с документами гейт не проверяет.
+
+### `ci`
+
+Гейты методологии в CI: `.github/workflows/check.yml` у GitHub, `.gitlab/ci/harness.yml` у GitLab. Задание Check зовет
+`check-all.py --gates-only`: без команд приложений и без `build-diagnostics`; сборка и тесты - CI проекта.
+Выключен - гейты идут локально, а `--checks` конвейера по умолчанию `local`.
 
 ### `review`
 
@@ -654,10 +627,6 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 | --- | --- |
 | `release/tag-flow` | `release.py` и конвейер релиза площадки - `release.yml` и `release-cut.yml` с заготовкой `project-deploy.yml` у GitHub, `.gitlab/ci/release.yml` с дочерним конвейером `release-pipeline.yml` и заготовкой `project-deploy.yml` у GitLab: версия из тега, срез `release/*`, хотфикс, обратное слияние ([релиз](release.md#конвейер-релиза)); [сессия релиза](release.md#сессия-релиза) - вызов `/ah-release` и skill `ah-release`, без модуля `/ah-release` отказывает |
 
-| Настройка | Вид | Форма | Что задает |
-| --- | --- | --- | --- |
-| `release/tag-flow.token` | `decision` | `text` | секрет токена записи, которым задания среза и обратного слияния создают ветку и PR, чтобы на PR сам стартовал Check; только ссылка на секрет, по умолчанию `RELEASE_TOKEN`; установка не спрашивает, меняет правка манифеста и `apply` |
-
 ### `notifications`
 
 Уведомления конвейера: каналы - расширения модуля, рассылку ставит `.harness/kit/notify/`
@@ -711,9 +680,9 @@ shell-скрипты проверяет ревью.
 }
 ```
 
-Правку применяет `python3 .harness/ah.py apply`. Правила невключенного модуля сняты без записи. Первая установка
-ставит инструменты стеков приложений и снимает правила комплекта и роли приложений, красные на проекте, с причиной
-"включается отдельным PR" (у роли - `apps[].entries.<роль>.off`); новые красные дописывает `apply --stage-gates`.
+Правку применяет `python3 .harness/ah.py apply`. Правила невключенного модуля сняты без записи. Правила комплекта
+и роли приложений, красные на проекте, снимает с причиной "включается отдельным PR" (у роли -
+`apps[].entries.<роль>.off`) только `apply --stage-gates` ([поэтапное включение](gates.md#поэтапное-включение-гейтов)).
 Гейты запускает `check-all.py` ([гейт проекта](gates.md#гейт-проекта)).
 
 ## Анализаторы и линтеры
@@ -721,7 +690,7 @@ shell-скрипты проверяет ревью.
 Vale, gitleaks и shellcheck ставят модули `prose`, `secret-scan` и `shell-scripts`: пункты вопроса "Что еще
 включить?", по умолчанию не отмеченные. Без модуля нет ни конфига, ни `ensure-*.sh`, ни гейта, ни записи в
 `dependencies`; включает модуль `ah change`. Запись `rules.<id>.off` манифеста только временно выключает красный
-гейт ([как снять правило](#как-снять-правило)); первая установка так выключает гейты, красные на дереве проекта.
+гейт ([как снять правило](#как-снять-правило)); `apply --stage-gates` так выключает гейты, красные на дереве проекта.
 Программу гейта ставит `ensure-tools.sh` подготовки окружения: старт сессии, `cloud-setup.sh`, задание Check
 GitHub и CI GitLab; программу выключенного модуля он не ставит.
 Без программы гейт падает отказом с ее установщиком, а не пропускается.
@@ -750,7 +719,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 поле `settings` правила в [`methodology.json`](../../payload/.harness/methodology.json) на языке схемы
 настройки каталога, форму проверяет схема манифеста. Значение проекта сливается с умолчанием: в объекте
 проект задает только меняемые поля. Запись `off` рядом с настройками снимает правило, а настройки
-остаются до его включения: так первая установка снимает красный гейт с настройками проекта.
+остаются до его включения: так `apply --stage-gates` снимает красный гейт с настройками проекта.
 
 ```json
 "rules": {
@@ -826,8 +795,6 @@ Vale проверяет только реестры текста, который
 | `.harness/project/manifest.json` | манифест проекта ([манифест](#манифест-проекта)), в том числе шаги подготовки окружения `setup.snapshot` и `setup.session`: команды из корня репозитория по порядку списка | `init`, `change` |
 | `.harness/project/messages.env` | сообщения проекта в форме `MSG_<ключ>='<текст>'`; читатели реестров берут их после реестров комплекта, и сообщение проекта перекрывает сообщение комплекта с тем же ключом. Гейт реестра текста принимает ключ проекта в файлах проекта внутри каталогов слоя `.harness/`, `.github/`, `.harness/kit/githooks/` и `.gitlab*`: их читатели этот реестр загружают; файлу комплекта и скрипту вне этих каталогов ключ проекта чужой | проект |
 | `.harness/project/checks/` | скрипты гейтов своих правил раздела `rules`: путь называют поля `gate` и `command` записи ([как снять правило](#как-снять-правило)) | проект |
-| `.harness/project/ci/check/*.sh` | шаги фазы приложений проекта в задании Check: `check.yml` и задача `harness-check` GitLab запускают их через `bash` по имени перед гейтами в той же рабочей копии, и гейт диагностик читает журналы их сборки; при хотя бы одном шаге `check-all.py` идет с `--gates-only`, команды `apps[].check` выполняет фаза, а отказ шага роняет Check | проект |
-| `.github/workflows/project-check.yml`, `.gitlab/ci/project-check.yml` | свои задания Check, которым не нужна рабочая копия гейтов: GitHub зовет reusable workflow заданием `project` файла `check.yml`, GitLab подключает файл из `.gitlab-ci.yml` и дает шаблон `.project-check` | `apply`, заготовкой |
 | `.github/workflows/project-deploy.yml`, `.gitlab/ci/project-deploy.yml` | выкладка релиза ([релиз](release.md#конвейер-релиза)) | `apply`, заготовкой с модулем `release` |
 | `.harness/settings.env` | настройки и секреты машины человека вне git ([настройки окружения](#настройки-окружения)) | `apply`, один раз копией `settings.defaults.env` |
 
@@ -893,19 +860,17 @@ CI - в `agents` манифеста проекта. Связи сверяет
 | секрет `CURSOR_API_KEY` | исполнитель `cursor` |
 | секрет `CODEX_API_KEY` | исполнитель `codex` с `auth` = `api-key` |
 | секрет `AGENT_GITHUB_TOKEN` | правки, комментарии, метки и PR агента задач и разбора алертов: права `contents`, `pull-requests` и `issues` на запись |
-| секрет `release/tag-flow.token` | с модулем `release` - по умолчанию `RELEASE_TOKEN`: ветки и PR среза и обратного слияния от учетной записи владельца токена; fine-grained PAT с правами `contents`, `pull-requests` и `workflows` на запись ([токен записи](release.md#конвейер-релиза)) |
+| секрет `GH_TOKEN` | с модулем `release` - ветки и PR среза и обратного слияния от учетной записи владельца токена; fine-grained PAT с правами `contents`, `pull-requests` и `workflows` на запись ([токен записи](release.md#конвейер-релиза)) |
 | секреты разбора алертов | с модулем `alert-triage` - `alert-triage.auth` и токен канала `notifications` (ссылка на issue), в окружении `alert-triage.environment`, если оно задано; переменная `alert-triage.selectRunnerVar` - метки раннеров отбора в JSON |
-| секрет `ISSUE_LINK_TOKEN` | привязка ветки к задаче и закрытие задач после мержа; без него воркфлоу берут `GITHUB_TOKEN`, и при нехватке его прав привязка отказывает в журнале прогона, а закрытие - предупреждением |
 | защита ветки | ставит владелец по списку, который печатает `forge-setup.py` |
 
 | Настройка GitLab | Значение |
 | --- | --- |
 | метки | те же, что у GitHub |
 | переменная `GITLAB_TOKEN` | токен конвейера с правом `api`: круг ревью, события, релиз; protected и masked с окружением `harness`; с ролью Maintainer `forge-setup.py` заводит вебхук событий |
-| переменная секрета релиза | с модулем `release` - секрет `release/tag-flow.token`, по умолчанию `RELEASE_TOKEN`: токен с правом `api` для ветки и MR среза и обратного слияния, protected и masked с окружением `harness`; значение `{"secret": "GITLAB_TOKEN"}` берет токен конвейера |
 | переменная `AGENT_GITLAB_TOKEN` | с модулем `issue-agent` - токен учетной записи агента с правом `api` и ролью Developer: правки, комментарии и MR агента; protected и masked с окружением `harness*` |
 | переменная `GITLAB_READ_TOKEN` | с модулем `review` - токен с правами `read_api` и `read_repository` и ролью Reporter, masked: задания проходов круга читают им запрос, его голову и результаты на ней; `harness-check` токена не берет и данных запроса не читает |
-| переменная секрета трекера | с `tracker/jira` - секрет `tracker/jira.token`, по умолчанию `JIRA_TOKEN`, protected и masked, значения по окружениям: `harness` - токен конвейера, `harness-agent` - отдельный токен учетной записи агента, `review-read` - токен только для чтения задач для проходов круга. |
+| переменная секрета трекера | с `tracker/jira` и ревью или агентом задач в CI - секрет `tracker/jira.token`, по умолчанию `JIRA_TOKEN`, protected и masked, значения по окружениям: `harness-agent` - отдельный токен учетной записи агента, `review-read` - токен только для чтения задач для проходов круга. |
 | переменные исполнителя | `CLAUDE_CODE_OAUTH_TOKEN`, `CURSOR_API_KEY` или `CODEX_API_KEY` (у `codex` с `auth` = `api-key`) по агенту модуля CI ([агенты в CI](#агенты-в-ci)) |
 | вебхук событий | события Merge request и Comments на адрес триггера конвейера ветки `git.baseBranch` ([события GitLab](#события-и-свои-задания-gitlab)); `forge-setup.py` переносит прежний вебхук комплекта с другой ветки |
 | версия | GitLab 16.10 и новее: `workflow:rules:auto_cancel` |
@@ -935,15 +900,15 @@ Maintainer; без них он печатает шаги владельцу. З�
       - if: $HARNESS_PIPELINE == null
 ```
 
-`workflow` комплекта в `harness.yml` ставится с модулем `review`, `issue-agent`, `release` или `tracker`:
+`workflow` комплекта в `common.yml` ставится с модулем `review`, `issue-agent`, `release` или `tracker`:
 работу комплекта новый коммит не снимает. Свой `workflow:` проекта в файле `include` перекрывает
-`workflow` комплекта, поэтому его `rules` начинаются с правил комплекта из `harness.yml` в том же порядке,
+`workflow` комплекта, поэтому его `rules` начинаются с правил комплекта из `common.yml` в том же порядке,
 иначе `check-pipeline.py` отказывает.
 
 Рабочие конвейеры несут переменные `HARNESS_*`. Минимальная роль переменных конвейера ("Minimum role to
 use pipeline variables" в Settings => CI/CD => Variables) - `maintainer` или `owner`: иначе Developer,
-включая агента, поднимет конвейер комплекта с подложным событием. `forge-setup.py` сверяет эту роль,
-защиту базовой ветки и ветки релиза и Pipelines must succeed.
+включая агента, поднимет конвейер комплекта с подложным событием. `forge-setup.py` сверяет эту роль
+и защиту базовой ветки и ветки релиза.
 
 ## Архив под решения
 

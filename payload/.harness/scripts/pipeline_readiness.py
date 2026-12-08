@@ -79,7 +79,7 @@ class Readiness:
             raise Blocked(msg('runtime_review_threads_are_unreadable_or_unresolved'))
 
     def ready_checks(self, change) -> None:
-        if not self.pipeline.args.required_check:
+        if not self.pipeline.args.required_check and self.pipeline.args.gated:
             raise Blocked(msg('runtime_ready_requires_required_check_for_every_mandatory_ci_context'))
         checks = head_checks(change.head_sha)
         for name in self.pipeline.args.required_check:

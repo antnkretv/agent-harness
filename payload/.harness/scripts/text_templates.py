@@ -174,20 +174,21 @@ def calls(files: Mapping[str, str], code: re.Pattern = CALL, docs: re.Pattern | 
     return found
 
 
-def templates(files: Mapping[str, str], forms: bool = False) -> dict[str, tuple[str, str]]:
+def templates(files: Mapping[str, str], forms: bool = False, placed: frozenset[str] = frozenset()) -> dict[str, tuple[str, str]]:
     return {path[len(FOLDER):-len(".md")]: (path, text) for path, text in files.items()
-            if path.startswith(FOLDER) and path.endswith(".md") and path.startswith(FOLDER + FORMS) == forms}
+            if path.startswith(FOLDER) and path.endswith(".md") and path.startswith(FOLDER + FORMS) == forms and path not in placed}
 
 
 def surface(files: Mapping[str, str]) -> list[Violation]:
     found = []
-    shipped = templates(files)
     text = files.get(REGISTRY, "")
     try:
         data = registry(text)
     except ValueError as error:
         return [Violation(REGISTRY, 1, msg("template_registry_unread"), str(error))]
     declared = data.get("variables", {})
+    named = {str(entry.get("form")) for entry in declared.values() if isinstance(entry, dict)}
+    shipped = templates(files, placed=text_forms.extension_forms(named))
     kit_forms = templates(files, forms=True)
     style = data.get("style")
     if style is not None and not requirement(files, str(style)):
@@ -239,7 +240,6 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
             found.append(Violation(REGISTRY, number, msg("template_form_kit_missing"), form))
         elif form and "/" not in form and not all(form.partition(".")[::2]):
             found.append(Violation(REGISTRY, number, msg("template_form_spec"), form))
-    named = {str(entry.get("form")) for entry in declared.values() if isinstance(entry, dict)}
     found += [Violation(path, 1, msg("template_form_unnamed"), name)
               for name, (path, _) in kit_forms.items() if name not in named]
     return found

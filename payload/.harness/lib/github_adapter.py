@@ -94,26 +94,6 @@ query($owner: String!, $name: String!, $number: Int!) {
 }
 """
 
-REPOSITORY = """
-query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id } }
-"""
-
-LINK = """
-mutation($issueId: ID!, $oid: GitObjectID!, $name: String!, $repositoryId: ID!) {
-  createLinkedBranch(input: {issueId: $issueId, oid: $oid, name: $name, repositoryId: $repositoryId}) {
-    linkedBranch { id ref { name } }
-  }
-}
-"""
-
-UNLINK = """
-mutation($linkedBranchId: ID!) {
-  deleteLinkedBranch(input: {linkedBranchId: $linkedBranchId}) {
-    issue { number }
-  }
-}
-"""
-
 
 def same_repo(left: str, right: str) -> bool:
     return left.lower() == right.lower()
@@ -315,7 +295,11 @@ class GitHubForge(forge.Forge):
         return str(self._call("GET").get("default_branch") or "")
 
     def owner_steps(self, base: str, release: str) -> str:
-        return msg("github_owner_steps", base, release)
+        from manifest import module_paths
+
+        gated = "ci" in module_paths()
+        return msg("github_owner_steps", base, msg("github_owner_checks_ci") if gated else msg("github_owner_checks_local"), release,
+                   msg("github_owner_release_ci") if gated else msg("github_owner_release_local"))
 
     def secrets_where(self) -> str:
         return msg("github_secrets_where")
@@ -776,6 +760,9 @@ class GitHubForge(forge.Forge):
     def create_tag(self, tag: str, sha: str) -> None:
         self._call("POST", "git", "refs", payload={"ref": f"refs/tags/{tag}", "sha": sha})
 
+    def probe(self) -> None:
+        self.api.rest("GET", self.api.path())
+
     def labels(self) -> set[str]:
         return set(self.api.gh("api", self.api.path("labels"), "--paginate", "--jq", ".[].name",
                                read_only=True).splitlines())
@@ -796,7 +783,6 @@ class GitHubIssues(tracker.Tracker):
     def __init__(self, settings: dict):
         self.settings = settings
         self.api = Api(self.repo(), tracker.TrackerError, tracker.TrackerUnavailable, self._server())
-        self.code_repository = ""
 
     def missing(self) -> str:
         return self.api.missing() or ("" if self.api.token() else msg("forge_no_token", TOKEN))
@@ -847,23 +833,6 @@ class GitHubIssues(tracker.Tracker):
                 linked[ref["name"]] = node.get("id") or ""
         return tracker.IssueBranches(issue.get("id") or "", linked)
 
-    def _code_repository(self) -> str:
-        if not self.code_repository:
-            owner, name = Api(self._code_repo(), tracker.TrackerError, tracker.TrackerUnavailable).slug()
-            found = (self.api.graphql(REPOSITORY, {"owner": owner, "name": name}, read_only=True).get("repository") or {}).get("id")
-            if not found:
-                raise tracker.TrackerError(msg("github_repo_unknown", f"{owner}/{name}"))
-            self.code_repository = found
-        return self.code_repository
-
-    def link_branch(self, issue: str, sha: str, name: str) -> tuple[str, str]:
-        variables = {"issueId": issue, "oid": sha, "name": name, "repositoryId": self._code_repository()}
-        created = (self.api.graphql(LINK, variables).get("createLinkedBranch") or {}).get("linkedBranch") or {}
-        return (created.get("ref") or {}).get("name") or "", created.get("id") or ""
-
-    def unlink_branch(self, link: str) -> None:
-        self.api.graphql(UNLINK, {"linkedBranchId": link})
-
     def _issue(self, key: str, *parts: str) -> str:
         if not re.fullmatch(self.key, key):
             raise tracker.TrackerError(msg("github_issue_key", key))
@@ -902,13 +871,6 @@ class GitHubIssues(tracker.Tracker):
 
     def update_issue(self, key: str, body: str, reopen: bool = False) -> None:
         self.api.rest("PATCH", self._issue(key), {"state": "open", "body": body} if reopen else {"body": body})
-
-    def _close(self, key: str) -> None:
-        self.api.rest("PATCH", self._issue(key), {"state": "closed", "state_reason": "completed"})
-
-    def closes_natively(self, base: str) -> bool:
-        code = self._code()
-        return code is not None and same_repo(code.repo(), self.repo()) and code.default_branch() == base
 
     def comment_issue(self, key: str, body: str) -> None:
         self.api.rest("POST", self._issue(key, "comments"), {"body": body}, ok=(201,))

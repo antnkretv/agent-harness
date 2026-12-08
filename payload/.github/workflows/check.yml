@@ -69,35 +69,12 @@ jobs:
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
 
-      - name: Project phase
-        id: project
-        env:
-          HARNESS_BASE: ${{ steps.base.outputs.ref }}
-          HARNESS_TARGET: ${{ steps.base.outputs.target }}
-        run: |
-          set -euo pipefail
-          ran=false
-          for step in .harness/project/ci/check/*.sh; do
-            [ -f "$step" ] || continue
-            echo "::group::$step"
-            bash "$step" </dev/null
-            echo "::endgroup::"
-            ran=true
-          done
-          echo "apps=$ran" >> "$GITHUB_OUTPUT"
-
       - name: Project gates
         env:
           HARNESS_BASE: ${{ steps.base.outputs.ref }}
           HARNESS_TARGET: ${{ steps.base.outputs.target }}
-          APPS_CHECKED: ${{ steps.project.outputs.apps }}
         run: |
           set -euo pipefail
-          args=(--base "$HARNESS_BASE")
+          args=(--base "$HARNESS_BASE" --gates-only)
           [ "$HARNESS_TARGET" = "$HARNESS_BASE" ] || args+=(--since "$HARNESS_TARGET")
-          [ "$APPS_CHECKED" != true ] || args+=(--gates-only)
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-all.py "${args[@]}"
-
-  project:
-    uses: ./.github/workflows/project-check.yml
-    secrets: inherit

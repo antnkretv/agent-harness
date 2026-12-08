@@ -67,7 +67,7 @@ harness-release-back-merge:
       fi
       base_branch=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .git.baseBranch)
       git fetch --quiet --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"
-      ./.harness/hooks/python.cmd .harness/kit/scripts/release.py back-merge --release-token --tag "$RELEASE_TAG" --ref "$RELEASE_SHA"
+      ./.harness/hooks/python.cmd .harness/kit/scripts/release.py back-merge --tag "$RELEASE_TAG" --ref "$RELEASE_SHA"
 
 harness-release-report:
   extends: .harness-release

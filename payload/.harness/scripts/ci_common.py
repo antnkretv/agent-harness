@@ -132,6 +132,10 @@ def check_context() -> str:
     return "check" if importlib.import_module("forge").name == "github" else "harness-check"
 
 
+def required_checks(names: list[str], gated: bool) -> list[str]:
+    return [name for name in names if gated or name != check_context()]
+
+
 def agent_context() -> str:
     return "react" if importlib.import_module("forge").name == "github" else "harness-agent"
 
@@ -198,8 +202,10 @@ def shell_files() -> dict[str, dict]:
     except (OSError, ValueError):
         return {}
     entries = {path: entry for path, entry in found.items() if isinstance(entry, dict)} if isinstance(found, dict) else {}
+    record = installed_record()
     for path in installed_files():
-        entries.setdefault(path, {"role": "managed", "sha256": installed_record()["files"][path], "installed": True})
+        entries.setdefault(path, {"role": "managed", "sha256": record["files"][path], "installed": True,
+                                  "extend": record.get("extend", {}).get(path, "")})
     return entries
 
 

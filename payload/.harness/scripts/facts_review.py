@@ -6,7 +6,7 @@ import re
 import sys
 
 import change_cost
-from ci_common import (READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
+from ci_common import (BASE_BRANCH, READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
                        protected_status, threads_resolved)
 from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
@@ -86,11 +86,26 @@ def review_default(base: str) -> str:
     return module_setting(project, "agents", "review")
 
 
+def checks_default(base: str) -> str:
+    try:
+        project = base_manifest(base, "project/manifest.json")
+    except Blocked:
+        project = {}
+    return "local" if project and not module_on(project.get("modules", {}).get("ci")) else "ci"
+
+
+def default_checks(state: dict, data: dict) -> None:
+    entry = state.setdefault("entry", {})
+    if "checks" not in entry:
+        entry["checks"] = checks_default(data["base"])
+        state["defaulted"] = [*state.get("defaulted", []), "checks"]
+
+
 def default_review(state: dict, data: dict) -> None:
     entry = state.setdefault("entry", {})
     if "review" not in entry:
         entry["review"] = review_default(data["base"])
-        state["defaulted"] = ["review"]
+        state["defaulted"] = [*state.get("defaulted", []), "review"]
 
 
 def round_limit(context, step: dict) -> int | None:
@@ -296,7 +311,8 @@ def request_round(context, step, args, head: str = ""):
 
 
 def verified(context, stage: dict, step: dict):
-    checks = context.state.get("entry", {}).get("checks") or "ci"
+    entry = context.state.get("entry", {})
+    checks = entry.get("checks") or checks_default(entry.get("base") or BASE_BRANCH)
     if checks != "ci":
         return EXECUTOR if checks == "local" else None
     check = head_checks(context.head).get(check_context())
@@ -358,7 +374,7 @@ def observe_ready(pipeline) -> dict:
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 
 
-def confirmed(pull, head: str, local: bool, ci: bool) -> None:
+def confirmed(pull, head: str, local: bool, ci: bool, jobs_off: bool) -> None:
     if pull.head_sha != head:
         raise RuntimeError(msg("gate_owned_stale"))
     if not threads_resolved(pull.number):
@@ -369,7 +385,7 @@ def confirmed(pull, head: str, local: bool, ci: bool) -> None:
         raise RuntimeError(msg("runtime_missing_or_unsuccessful_required_check") + check_context())
     if ci and getattr(check, "kind", "") != "job":
         raise RuntimeError(msg("runtime_required_ci_job_is_missing_a_same_name_status_is_insufficient") + check_context())
-    jobs = set() if ci else {name for name, found in checks.items() if getattr(found, "kind", "") == "job"}
+    jobs = {name for name, found in checks.items() if getattr(found, "kind", "") == "job"} if jobs_off else set()
     if checks_state(checks, lambda name: name == agent_context() or name in jobs or local and protected_status(name)):
         raise RuntimeError(msg("runtime_a_pr_check_is_pending_or_failed"))
     ready = checks.get(READY_STATUS)
@@ -379,7 +395,9 @@ def confirmed(pull, head: str, local: bool, ci: bool) -> None:
 
 def owned_ready(context, head: str) -> None:
     entry = context.state.get("entry", {})
-    confirmed(context.pull, head, entry.get("review") == "local" or unreviewed(context), (entry.get("checks") or "ci") == "ci")
+    checks = entry.get("checks") or checks_default(entry.get("base") or BASE_BRANCH)
+    chosen = checks == "none" or checks == "local" and "checks" in entry and "checks" not in context.state.get("defaulted", [])
+    confirmed(context.pull, head, entry.get("review") == "local" or unreviewed(context), checks == "ci", chosen)
 
 
 def mark_ready(context, step, args, head: str = ""):

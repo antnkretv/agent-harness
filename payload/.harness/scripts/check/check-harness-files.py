@@ -37,7 +37,7 @@ def main() -> int:
         failed += 1
         print(msg("harness_files_stale", record.get("kit", "")[:12], pinned[:12]))
     for path, digest in record.get("files", {}).items():
-        files.setdefault(path, {"role": "managed", "sha256": digest, "installed": True})
+        files.setdefault(path, {"role": "managed", "sha256": digest, "installed": True, "extend": record.get("extend", {}).get(path, "")})
     tracked = set(gate_git("ls-files", "-z", unread=msg("gate_tree_unread")).split("\0"))
     for path in sorted(path for path, entry in files.items() if entry.get("installed") and path in tracked):
         failed += 1

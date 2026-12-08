@@ -13,7 +13,6 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
-from git_command import git_run  # noqa: E402
 from manifest import adapter, required  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
@@ -181,29 +180,8 @@ class Tracker:
     def issue_branches(self, number: str) -> IssueBranches | None:
         self._refuse()
 
-    def link_branch(self, issue: str, sha: str, name: str) -> tuple[str, str]:
-        self._refuse()
-
-    def unlink_branch(self, link: str) -> None:
-        self._refuse()
-
     def issue(self, key: str) -> Issue | None:
         self._refuse()
-
-    def close_issue(self, key: str) -> bool:
-        found = self.issue(key)
-        if found is None:
-            raise TrackerError(msg("tracker_issue_missing", key), 404)
-        if not found.open:
-            return False
-        self._close(key)
-        return True
-
-    def _close(self, key: str) -> None:
-        self._refuse()
-
-    def closes_natively(self, base: str) -> bool:
-        return False
 
     def find_issues(self, label: str, open_only: bool = True, closed_pages: int | None = None) -> list[Issue]:
         self._refuse()
@@ -241,83 +219,6 @@ def __getattr__(name: str):
     return getattr(active(), name)
 
 
-PARTIAL = 3
-
-
-def problem(problems: list[str], text: str) -> None:
-    import forge
-
-    print(forge.annotation("warning", text), file=sys.stderr)
-    problems.append(text)
-
-
-def brought(sha: str, change, problems: list[str]) -> set[int]:
-    import forge
-
-    if not change.head_sha:
-        return set()
-    if git_run("cat-file", "-e", f"{change.head_sha}^{{commit}}", check=False).returncode:
-        git_run("fetch", "--quiet", "--no-tags", "origin", change.fetch_ref, check=False)
-    log = git_run("log", "--format=%B%x00", f"{sha}^1..{change.head_sha}", check=False)
-    if log.returncode:
-        problem(problems, msg("tracker_close_commits_unread", forge.change_ref(change.number), log.stderr.strip()))
-        return set()
-    return {found for message in log.stdout.split("\0") if (found := forge.change_in_message(message)) is not None}
-
-
-def pushed(sha: str, before: str) -> list[str]:
-    if not before.strip("0") or git_run("merge-base", "--is-ancestor", before, sha, check=False).returncode:
-        return [sha]
-    listed = git_run("rev-list", "--first-parent", "--reverse", f"{before}..{sha}", check=False)
-    return listed.stdout.split() if listed.returncode == 0 and listed.stdout.split() else [sha]
-
-
-def close_merged(adapter: Tracker, sha: str, before: str = "") -> int:
-    import forge
-
-    problems: list[str] = []
-    code = max(close_commit(adapter, commit, problems) for commit in pushed(sha, before))
-    if not problems:
-        return code
-    forge.step_summary("\n".join([msg("tracker_close_summary"), "", *(f"- {text}" for text in problems), ""]))
-    return code or PARTIAL
-
-
-def close_commit(adapter: Tracker, sha: str, problems: list[str]) -> int:
-    import forge
-
-    base = required("git.baseBranch")
-    message = git_run("log", "-1", "--format=%B", sha, check=False)
-    if message.returncode:
-        print(message.stderr.strip(), file=sys.stderr)
-        return 1
-    number = forge.change_in_message(message.stdout)
-    try:
-        change = forge.change(number) if number is not None else None
-        if change is None or change.state != "merged" or change.base != base:
-            print(msg("tracker_close_none", sha[:12], base))
-            return 0
-        carriers: dict[str, int] = {}
-        for carrier in sorted(brought(sha, change, problems) | {number}):
-            for key in adapter.linked_issues({carrier}, closing=True):
-                carriers.setdefault(key, carrier)
-        if number in carriers.values() and adapter.closes_natively(base):
-            carriers = {key: carrier for key, carrier in carriers.items() if carrier != number}
-    except (forge.ForgeError, TrackerError) as error:
-        problem(problems, msg("tracker_close_unread", sha[:12], error))
-        return 0
-    merged = forge.change_ref(number)
-    for key, carrier in sorted(carriers.items()):
-        try:
-            closed = adapter.close_issue(key)
-        except TrackerError as error:
-            problem(problems, msg("tracker_close_failed", adapter.issue_ref(key), error))
-            continue
-        ref, source = adapter.issue_ref(key), forge.change_ref(carrier)
-        print(msg("tracker_closed", ref, source, merged) if closed else msg("tracker_close_already", ref, source, merged))
-    return 0
-
-
 def operate(adapter: Tracker, args: argparse.Namespace) -> int:
     if args.command == "issue":
         found = adapter.issue(args.key)
@@ -331,8 +232,6 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
         emit([asdict(issue) for issue in adapter.find_issues(args.label)])
     elif args.command == "login":
         print(adapter.login())
-    elif args.command == "close-merged":
-        return close_merged(adapter, args.sha, args.before)
     elif args.command == "assign":
         adapter.assign(args.key)
     else:
@@ -370,9 +269,6 @@ def main() -> int:
     commands.add_parser("find", help=msg("tracker_cli_find")).add_argument("--label", required=True)
     commands.add_parser("login", help=msg("tracker_cli_login"))
     commands.add_parser("assign", help=msg("tracker_cli_assign")).add_argument("key")
-    merged = commands.add_parser("close-merged", help=msg("tracker_cli_close_merged"))
-    merged.add_argument("--sha", required=True, help=msg("tracker_cli_sha"))
-    merged.add_argument("--before", default="", help=msg("tracker_cli_before"))
     for write in (commands.add_parser("comment", help=msg("tracker_cli_comment")),
                   commands.add_parser("update", help=msg("tracker_cli_update"))):
         write.add_argument("key")
@@ -383,7 +279,7 @@ def main() -> int:
     create.add_argument("--label", action="append", default=[], help=msg("tracker_cli_label"))
     args = parser.parse_args()
     adapter = active()
-    if args.command in ("issue", "notes", "find", "comment", "update", "create", "login", "assign", "close-merged"):
+    if args.command in ("issue", "notes", "find", "comment", "update", "create", "login", "assign"):
         try:
             return operate(adapter, args)
         except (TrackerError, OSError) as error:

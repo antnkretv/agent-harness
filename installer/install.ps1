@@ -20,6 +20,7 @@ try {
     $expected = ($published -split '\s+')[0].ToLowerInvariant()
     $actual = (Get-FileHash -Algorithm SHA256 -Path $archive).Hash.ToLowerInvariant()
     if ($expected -ne $actual) { throw "agent-harness: sha256 архива $actual не совпал с опубликованным $expected" }
+    [IO.File]::WriteAllText("$archive.sha256", $published)
     $unpacked = Join-Path $work 'kit'
     New-Item -ItemType Directory -Path $unpacked | Out-Null
     tar -xzf $archive -C $unpacked

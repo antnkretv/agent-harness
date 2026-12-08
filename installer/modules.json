@@ -23,7 +23,7 @@
     "unions": ["generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes"]
   },
   "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan", "shell-scripts"],
-  "order": ["forge", "tracker", "agents", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan", "shell-scripts"],
+  "order": ["forge", "tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan", "shell-scripts"],
   "stacks": {
     "dotnet": {
       "policies": {
@@ -79,7 +79,7 @@
           "origin": "gitlab",
           "changeTemplate": ".gitlab/merge_request_templates/Default.md",
           "secrets": ["GITLAB_TOKEN"],
-          "secretsUse": "события, публикация круга ревью и закрытие задач в конвейере GitLab; нужен с первого из них",
+          "secretsUse": "события и публикация круга ревью в конвейере GitLab; нужен с первого из них",
           "settings": {
             "project": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+", "origin": "path", "title": "Проект GitLab"},
             "url": {
@@ -104,12 +104,11 @@
     },
     "tracker": {
       "title": "Трекер задач",
-      "secretsUse": "закрытие задач после мержа; нужен с первого мержа, который закрывает задачу ссылкой Closes",
       "question": "Трекер задач?",
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "в проекте нет трекера задач",
-        "replacement": "ветки задач, связь PR с задачей и закрытие задач после мержа ведет автор PR вручную, без гейта"
+        "replacement": "ветки задач и связь PR с задачей ведет автор PR вручную, без гейта"
       },
       "extensions": {
         "github-issues": {
@@ -131,14 +130,13 @@
         "jira": {
           "title": "Jira",
           "adapter": "jira_adapter.JiraTracker",
-          "issueTemplate": ".harness/issue-template.md",
+          "issueTemplate": ".harness/kit/templates/issue/request.md",
           "settings": {
             "url": {"shape": "text", "kind": "decision", "required": true, "pattern": "https?://\\S+", "title": "Адрес Jira", "question": "Адрес Jira?"},
             "projects": {"shape": "texts", "kind": "decision", "required": true, "title": "Ключи проектов Jira", "question": "Ключ проекта Jira?"},
             "user": {"shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": "", "title": "Учетная запись Jira"},
             "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "JIRA_TOKEN"}, "title": "Токен Jira"},
-            "issueType": {"shape": "text", "kind": "decision", "default": "Task", "title": "Тип новых задач Jira"},
-            "doneTransition": {"shape": "text", "kind": "decision", "default": "", "title": "Переход закрытия задачи Jira"}
+            "issueType": {"shape": "text", "kind": "decision", "default": "Task", "title": "Тип новых задач Jira"}
           }
         }
       }
@@ -267,12 +265,19 @@
         }
       }
     },
+    "ci": {
+      "title": "Гейты в CI",
+      "question": "Включить гейты в CI?",
+      "select": {"max": 0},
+      "off": {"reason": "гейты в CI не подключены", "replacement": "гейты запускает локальный check-all.py: хуки, конвейер с --checks local и apply --stage-gates"}
+    },
     "review": {
       "title": "Ревью PR агентами в CI",
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
-      "question": "Ревью в CI?",
+      "question": "Включить ревью в CI?",
       "agent": "reviewer",
       "events": true,
+      "readsIssues": true,
       "forgeSecrets": {"gitlab": ["GITLAB_READ_TOKEN"]},
       "select": {"max": 0},
       "off": {"reason": "круг ревью в CI не подключен", "replacement": "ревью идет локальным кругом скилла ah-review независимыми агентами"}
@@ -284,6 +289,7 @@
       "requires": ["tracker"],
       "agent": "developer",
       "events": true,
+      "readsIssues": true,
       "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"], "gitlab": ["AGENT_GITLAB_TOKEN"]},
       "select": {"max": 0},
       "off": {"reason": "агент задач в CI не подключен", "replacement": "задачу и PR ведет агент разработчика скиллом ah-issue-dev"},
@@ -373,16 +379,14 @@
     },
     "release": {
       "title": "Релиз",
-      "secretsUse": "срез релиза и обратное слияние; нужен с первого релиза",
+      "secretsUse": "срез релиза и обратное слияние токеном площадки: у GitHub - Contents, Pull requests и Workflows на запись, у GitLab - api; нужен с первого релиза",
+      "forgeSecrets": {"github": ["GH_TOKEN"]},
       "item": "Релизы",
       "select": {"min": 1, "max": 1},
       "off": {"reason": "релиз идет вне конвейера harness", "replacement": "версию и тег ставит процесс проекта"},
       "extensions": {
         "tag-flow": {
-          "title": "Процесс релизов",
-          "settings": {
-            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "RELEASE_TOKEN"}, "title": "Токен записи релиза"}
-          }
+          "title": "Процесс релизов"
         }
       }
     },

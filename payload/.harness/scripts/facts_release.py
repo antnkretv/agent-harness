@@ -11,7 +11,7 @@ import ci_common
 from executables import executable
 from facts_change import awaited, current_draft, labelled, mark_ready
 from manifest import workflow
-from facts_review import observe_merged, observe_ready
+from facts_review import checks_default, observe_merged, observe_ready
 from pipeline_facts import Action, Fact, act, end, wait
 from pipeline_state import Blocked
 from process_config import fallback
@@ -124,6 +124,8 @@ def release_ready(context, stage: dict, step: dict):
     if pull.state != "open":
         return None
     sha = pull.head_sha
+    base = branches(context)[1]
+    local = checks_default("origin/" + base) != "ci"
     checks_found = checks_of(context, sha, False)
     check = checks_found.get(check_context())
     if getattr(check, "state", "") == "failure":
@@ -131,12 +133,11 @@ def release_ready(context, stage: dict, step: dict):
     state = checks_state(checks_found, skipped)
     if state == "failure":
         return waiting(sha, msg("gate_release_red", failed(checks_found)))
-    checked = getattr(check, "state", "") == "success" and green(checks_found) and not state
+    checked = not state and (local or getattr(check, "state", "") == "success" and green(checks_found))
     if checked and pull.draft:
-        base = branches(context)[1]
         if not cut_of(sha, base):
             return end("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), base))
-        return act("ready", head=sha)
+        return act("ready", {"ReadyBasis": msg("gate_release_local") if local else msg("gate_release_checked")}, head=sha)
     return None if checked else waiting(sha, msg("gate_release_checks"))
 
 
@@ -163,8 +164,9 @@ def merged(context, stage: dict, step: dict):
     if labelled([item for _, item in context.steps]):
         return awaited(context, step)
     pull = context.subject
+    local = checks_default("origin/" + branches(context)[1]) != "ci"
     found = checks_of(context, pull.head_sha, False)
-    if not pull.draft and not checks_state(found, skipped) and green(found) \
+    if not pull.draft and not checks_state(found, skipped) and (local or green(found)) \
             and context.state.get("entry", {}).get("merge") == "agent" and not back_merge(step):
         return act("merge", head=pull.head_sha)
     waited = msg("gate_release_fix", forge.change_ref(pull.number)) if context.focus else msg("gate_release_merge")
@@ -310,7 +312,7 @@ def follow_detour(context):
 
 FACTS = {
     "release-pr": Fact(cut, {"cut": ()}, observe=observe_release),
-    "release-ready": Fact(release_ready, {"fix": ("FailedChecks",), "release-wait": ("ReleaseState",), "ready": ()},
+    "release-ready": Fact(release_ready, {"fix": ("FailedChecks",), "release-wait": ("ReleaseState",), "ready": ("ReadyBasis",)},
                           observe=observe_ready, then="mark-ready"),
     "merged": Fact(merged, merge_variants, observe=observe_merged, history=True),
     "release-delivered": Fact(delivered, {"release-wait": ("ReleaseState",), "accept": ("SHA", "ReleaseJobs"),

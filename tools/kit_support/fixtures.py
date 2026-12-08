@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.review=on",
+SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci=on", "modules.review=on",
                  "modules.issue-agent=on", "modules.release=tag-flow", "modules.notifications=forge,slack",
                  "modules.alert-triage=on", "modules.alert-triage.settings.grafana=https://telemetry.example.com",
                  "modules.alert-triage.settings.pathsFile=deploy/edge.py",
@@ -36,12 +36,19 @@ def stack_answers(adapters) -> list[str]:
 
 GITLAB_CI = ".gitlab/ci/harness.yml"
 SMOKE_STAND_URL = "https://mcp.example.com/mcp"
-GITLAB_ANSWERS = ("modules.agents.settings.developer=cursor", "modules.agents.settings.reviewer=cursor", "modules.review=on",
+GITLAB_ANSWERS = ("modules.agents.settings.developer=cursor", "modules.agents.settings.reviewer=cursor", "modules.ci=on", "modules.review=on",
                   "modules.issue-agent=on", "modules.release=tag-flow",
                   'modules.forge.extensions.gitlab.settings.runners={"review": ["docker"]}',
                   "modules.stands=mcp-stand",
                   'modules.stands.extensions.mcp-stand.settings.list=[{"name": "production", "url": "%s"}]' % SMOKE_STAND_URL)
-GITLAB_PIPELINES = ("harness", "events", "review", "agent", "tracker", "release")
+GITLAB_PIPELINES = ("common", "harness", "events", "review", "agent", "release")
+CI_PATHS = (".github/workflows", ".github/actions", ".gitlab/ci", ".gitlab-ci.yml")
+CILESS = {"github": ("https://github.com/example/smoke.git", ("modules.forge=github", "modules.forge.extensions.github.settings.repo=example/smoke")),
+          "gitlab": ("git@gitlab.example.com:acme/platform/smoke.git",
+                     ("modules.forge=gitlab", "modules.forge.extensions.gitlab.settings.project=acme/platform/smoke",
+                      "modules.forge.extensions.gitlab.settings.url=https://gitlab.example.com", "modules.tracker=jira",
+                      "modules.tracker.extensions.jira.settings.url=https://example.atlassian.net",
+                      "modules.tracker.extensions.jira.settings.projects=PROJ"))}
 NODE_FILES = (".harness/kit/lib/eslint-boundaries.js", ".harness/kit/scripts/check/check-node-adapter.py")
 DOTNET_FILES = (".harness/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
 IDENTITY = {"GIT_AUTHOR_NAME": "smoke", "GIT_AUTHOR_EMAIL": "smoke@example.invalid",
