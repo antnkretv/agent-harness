@@ -27,10 +27,10 @@ def checked(name: str) -> tuple[int, str]:
             tracker.login()
     except (forge.ForgeError, tracker.TrackerError) as error:
         status = getattr(error, "status", None)
-        if status == 401:
-            return 1, msg("token_invalid")
-        if status in (403, 404):
-            return 1, msg("token_forbidden", forge.repo() if own else msg("token_tracker"))
+        if status in (401, 403):
+            return 1, str(error)
+        if status == 404 and own:
+            return 1, forge.denied(403)
         return UNCHECKED, msg("token_unchecked", error)
     return 0, msg("token_ok")
 

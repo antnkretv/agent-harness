@@ -37,7 +37,7 @@ def utc(text: str) -> str:
 
 def request(method: str, url: str, headers: Mapping[str, str], error: type[Exception], payload=None,
             ok: Collection[int] = (200,), raw: bool = False,
-            private: Mapping[str, str] | None = None):
+            private: Mapping[str, str] | None = None, denied: Callable[[int], str] | None = None):
     import urllib.error
     import urllib.request
 
@@ -60,7 +60,10 @@ def request(method: str, url: str, headers: Mapping[str, str], error: type[Excep
     except ValueError:
         parsed = {"message": body[:300]}
     if status not in ok:
-        raise error(f"HTTP {status}: {detail(parsed)}", status)
+        why = detail(parsed)
+        if denied and status in (401, 403) and "rate limit" not in why.lower():
+            raise error(denied(status), status)
+        raise error(f"HTTP {status}: {why}", status)
     return parsed
 
 

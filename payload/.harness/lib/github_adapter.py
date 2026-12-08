@@ -228,6 +228,9 @@ class GitHubForge(forge.Forge):
         self.api = Api(self.repo(), forge.ForgeError, forge.ForgeUnavailable, self._server())
         self.evidence = ReviewEvidence(self)
 
+    def denied(self, status: int) -> str:
+        return self.api.denied(status)
+
     def review_run(self, number: int, url: str, snapshot: dict) -> dict:
         return self.evidence.review_run(number, url, snapshot)
 

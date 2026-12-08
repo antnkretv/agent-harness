@@ -615,7 +615,11 @@ class GitLabForge(forge.Forge):
         if self.missing():
             raise forge.ForgeUnavailable(self.missing())
         headers = {"PRIVATE-TOKEN": token or self._token(), "User-Agent": "harness-gitlab-adapter"}
-        return rest.request(method, f"{self._api()}/{resource}", headers, forge.ForgeError, payload, ok, raw=raw)
+        return rest.request(method, f"{self._api()}/{resource}", headers, forge.ForgeError, payload, ok, raw=raw,
+                            denied=self.denied)
+
+    def denied(self, status: int) -> str:
+        return msg(f"gitlab_denied_{status}", self.repo())
 
     def _request(self, method: str, path: str, payload=None, ok: tuple[int, ...] = (200,), raw: bool = False):
         project = f"projects/{quoted(self.repo())}"

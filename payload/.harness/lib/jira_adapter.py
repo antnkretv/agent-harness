@@ -105,7 +105,8 @@ class JiraTracker(tracker.Tracker):
             raise tracker.TrackerUnavailable(self.missing())
         url = f"{self.site()}/rest/api/2/{path}" + ("?" + urllib.parse.urlencode(query) if query else "")
         headers = {"Accept": "application/json", "Authorization": self._auth(), "User-Agent": "harness-jira-adapter"}
-        return rest.request(method, url, headers, tracker.TrackerError, payload, ok)
+        return rest.request(method, url, headers, tracker.TrackerError, payload, ok,
+                            denied=lambda status: msg(f"jira_denied_{status}", self.site() if status == 401 else ", ".join(self.projects())))
 
     def _offset_pages(self, path: str, query: dict, field: str) -> list[dict]:
         found: list[dict] = []

@@ -94,6 +94,14 @@ class Api:
             args += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
         return json.loads(self.gh(*args, read_only=read_only)).get("data") or {}
 
+    def denied(self, status: int) -> str:
+        from manifest import module_paths
+
+        paths = module_paths()
+        rights = [right for right, needed in (("Issues", "tracker/github-issues" in paths),
+                                              ("Workflows", any(path.startswith("release/") for path in paths))) if needed]
+        return msg(f"github_denied_{status}", self.repo, ", ".join(["Contents", "Pull requests", *rights]))
+
     def token(self) -> str:
         from manifest import environ
 
@@ -108,11 +116,11 @@ class Api:
 
     def rest(self, method: str, path: str, payload=None, ok: tuple[int, ...] = (200,)):
         return self._request(lambda: rest.request(method, f"{self.rest_url.rstrip('/')}/{path}",
-                                                  self._headers(), self.refused, payload, ok), method == "GET")
+                                                  self._headers(), self.refused, payload, ok, denied=self.denied), method == "GET")
 
     def graphql(self, query: str, variables: dict, *, read_only: bool = False) -> dict:
         payload = self._request(lambda: rest.request("POST", self.graphql_url, self._headers(), self.refused,
-                                                     {"query": query, "variables": variables}), read_only)
+                                                     {"query": query, "variables": variables}, denied=self.denied), read_only)
         problems = [f"{item.get('type') or 'ERROR'}: {item.get('message') or ''}".strip()
                     for item in (payload.get("errors") or [])]
         if problems:

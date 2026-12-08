@@ -446,6 +446,9 @@ class Forge:
     def probe(self) -> None:
         self.labels()
 
+    def denied(self, status: int) -> str:
+        self._refuse()
+
     def labels(self) -> set[str]:
         self._refuse()
 
