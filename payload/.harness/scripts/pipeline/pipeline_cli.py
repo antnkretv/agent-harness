@@ -50,7 +50,10 @@ def main() -> int:
     parser.add_argument("--required-check", action="append", default=[])
     parser.add_argument("--timeout-minutes", type=float, default=25)
     args = parser.parse_args()
-    args.required_check = required_checks(args.required_check)
+    from facts_review import checks_default
+
+    args.gated = checks_default(args.base or "origin/" + BASE_BRANCH) == "ci"
+    args.required_check = required_checks(args.required_check, args.gated)
     worktree = ROOT
     temporary = ""
     try:

@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 
-from ci_common import READY_STATUS, checks_state, forge, gates_in_ci, head_checks, msg, protected_status, threads_resolved
+from ci_common import READY_STATUS, checks_state, forge, head_checks, msg, protected_status, threads_resolved
 from manifest import METHODOLOGY, enabled, methodology
 import pipeline_engine as engine
 import facts_release
@@ -79,7 +79,7 @@ class Readiness:
             raise Blocked(msg('runtime_review_threads_are_unreadable_or_unresolved'))
 
     def ready_checks(self, change) -> None:
-        if not self.pipeline.args.required_check and gates_in_ci():
+        if not self.pipeline.args.required_check and self.pipeline.args.gated:
             raise Blocked(msg('runtime_ready_requires_required_check_for_every_mandatory_ci_context'))
         checks = head_checks(change.head_sha)
         for name in self.pipeline.args.required_check:

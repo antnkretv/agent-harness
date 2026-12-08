@@ -132,12 +132,8 @@ def check_context() -> str:
     return "check" if importlib.import_module("forge").name == "github" else "harness-check"
 
 
-def gates_in_ci() -> bool:
-    return "ci" in module_paths()
-
-
-def required_checks(names: list[str]) -> list[str]:
-    return [name for name in names if gates_in_ci() or name != check_context()]
+def required_checks(names: list[str], gated: bool) -> list[str]:
+    return [name for name in names if gated or name != check_context()]
 
 
 def agent_context() -> str:
