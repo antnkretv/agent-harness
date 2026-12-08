@@ -314,8 +314,8 @@ exit 0
 
 | Расширение | Что ставит |
 | --- | --- |
-| `forge/github` | GitHub и GitHub Actions: шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py`, Check `check.yml` с действиями тулчейна и заготовкой `project-check.yml` |
-| `forge/gitlab` | GitLab и GitLab CI/CD: шаблоны заданий комплекта `.harness-install` и `.harness-toolchain` и задача Check `harness-check` в `.gitlab/ci/harness.yml`, заготовка `.gitlab/ci/project-check.yml`, блок `include` в `.gitlab-ci.yml`, шаблон MR, адаптер `gitlab_adapter.py`; задача событий `harness-event` в `.gitlab/ci/events.yml` - с модулем `review` или `issue-agent` |
+| `forge/github` | GitHub и GitHub Actions: шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py`; Check `check.yml` с действиями тулчейна и заготовкой `project-check.yml` - с модулем `ci` |
+| `forge/gitlab` | GitLab и GitLab CI/CD: шаблон MR, адаптер `gitlab_adapter.py`; с модулем CI (`ci`, `review`, `issue-agent`, `tracker`, `release`) - шаблоны заданий комплекта `.harness-install` и `.harness-toolchain` в `.gitlab/ci/common.yml` и блок `include` в `.gitlab-ci.yml`; с модулем `ci` - задача Check `harness-check` в `.gitlab/ci/harness.yml` и заготовка `.gitlab/ci/project-check.yml`; задача событий `harness-event` в `.gitlab/ci/events.yml` - с модулем `review` или `issue-agent` |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -348,7 +348,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 задач. Без нее эти операции отказывают. Check (`harness-check`) секретов не требует.
 
 Образ задачи `harness-check` задает переменная
-`HARNESS_CI_IMAGE` из `.gitlab/ci/harness.yml`. Проект со своим списком `stages` держит в нем
+`HARNESS_CI_IMAGE` из `.gitlab/ci/common.yml`. Проект со своим списком `stages` держит в нем
 стадию `test`, с модулем `release` - и стадию `deploy`; список без них отклоняет `check-pipeline.py`.
 
 ### `tracker`
@@ -505,6 +505,13 @@ Cursor Cloud. На Windows без права на символическую с�
 установка не выключает гейт записью `off`. Правило с одним из двух ключей - отказ.
 
 Размер правила, его текст и совпадение с документами гейт не проверяет.
+
+### `ci`
+
+Гейты методологии в CI: `.github/workflows/check.yml` с заготовкой `project-check.yml` у GitHub,
+`.gitlab/ci/harness.yml` с заготовкой `.gitlab/ci/project-check.yml` у GitLab. Задание Check зовет
+`check-all.py --gates-only`: без команд приложений и без `build-diagnostics`; сборка и тесты - CI проекта.
+Выключен - гейты идут локально, а `--checks` конвейера по умолчанию `local`.
 
 ### `review`
 
@@ -826,7 +833,6 @@ Vale проверяет только реестры текста, который
 | `.harness/project/manifest.json` | манифест проекта ([манифест](#манифест-проекта)), в том числе шаги подготовки окружения `setup.snapshot` и `setup.session`: команды из корня репозитория по порядку списка | `init`, `change` |
 | `.harness/project/messages.env` | сообщения проекта в форме `MSG_<ключ>='<текст>'`; читатели реестров берут их после реестров комплекта, и сообщение проекта перекрывает сообщение комплекта с тем же ключом. Гейт реестра текста принимает ключ проекта в файлах проекта внутри каталогов слоя `.harness/`, `.github/`, `.harness/kit/githooks/` и `.gitlab*`: их читатели этот реестр загружают; файлу комплекта и скрипту вне этих каталогов ключ проекта чужой | проект |
 | `.harness/project/checks/` | скрипты гейтов своих правил раздела `rules`: путь называют поля `gate` и `command` записи ([как снять правило](#как-снять-правило)) | проект |
-| `.harness/project/ci/check/*.sh` | шаги фазы приложений проекта в задании Check: `check.yml` и задача `harness-check` GitLab запускают их через `bash` по имени перед гейтами в той же рабочей копии, и гейт диагностик читает журналы их сборки; при хотя бы одном шаге `check-all.py` идет с `--gates-only`, команды `apps[].check` выполняет фаза, а отказ шага роняет Check | проект |
 | `.github/workflows/project-check.yml`, `.gitlab/ci/project-check.yml` | свои задания Check, которым не нужна рабочая копия гейтов: GitHub зовет reusable workflow заданием `project` файла `check.yml`, GitLab подключает файл из `.gitlab-ci.yml` и дает шаблон `.project-check` | `apply`, заготовкой |
 | `.github/workflows/project-deploy.yml`, `.gitlab/ci/project-deploy.yml` | выкладка релиза ([релиз](release.md#конвейер-релиза)) | `apply`, заготовкой с модулем `release` |
 | `.harness/settings.env` | настройки и секреты машины человека вне git ([настройки окружения](#настройки-окружения)) | `apply`, один раз копией `settings.defaults.env` |
@@ -935,9 +941,9 @@ Maintainer; без них он печатает шаги владельцу. З�
       - if: $HARNESS_PIPELINE == null
 ```
 
-`workflow` комплекта в `harness.yml` ставится с модулем `review`, `issue-agent`, `release` или `tracker`:
+`workflow` комплекта в `common.yml` ставится с модулем `review`, `issue-agent`, `release` или `tracker`:
 работу комплекта новый коммит не снимает. Свой `workflow:` проекта в файле `include` перекрывает
-`workflow` комплекта, поэтому его `rules` начинаются с правил комплекта из `harness.yml` в том же порядке,
+`workflow` комплекта, поэтому его `rules` начинаются с правил комплекта из `common.yml` в том же порядке,
 иначе `check-pipeline.py` отказывает.
 
 Рабочие конвейеры несут переменные `HARNESS_*`. Минимальная роль переменных конвейера ("Minimum role to

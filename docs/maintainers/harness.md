@@ -304,7 +304,7 @@ stderr. Сессия стартует без слоя.
 
 `install` зовут без человека: каждый хук агента, git-хуки `post-checkout` и `post-merge`, шаг
 `Install harness kit` после каждого чекаута workflow GitHub и `before_script` заданий комплекта GitLab -
-шаблонов `.harness-install` и `.harness-toolchain` в `.gitlab/ci/harness.yml`. Задания проекта комплект не
+шаблонов `.harness-install` и `.harness-toolchain` в `.gitlab/ci/common.yml`. Задания проекта комплект не
 ставят: у блока комплекта нет глобального `default`, и задание проекта ставит его, только когда
 наследует один из этих шаблонов.
 

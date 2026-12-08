@@ -420,7 +420,7 @@ def remediation(root: Path, project: dict) -> list[str]:
         payload_scripts(kit_root())
         import gitlab_workflow
 
-        kit_file = load_catalog()["modules"]["forge"]["extensions"]["gitlab"]["workflows"]["check"]
+        kit_file = gitlab_workflow.KIT_FILE
         lines += [msg("remediation_gitlab_workflow", path, kit_file,
                       "".join("\n      " + line for rule in rules for line in rule.splitlines()))
                   for path, rules in gitlab_workflow.missing(str(root), kit_file)]

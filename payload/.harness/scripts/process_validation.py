@@ -242,7 +242,7 @@ def check_gitlab_root(problems: list[str]) -> None:
         return
     import gitlab_workflow
     events = bool(set(event_readers()) & set(paths))
-    kit_file = workflow("check")
+    kit_file = gitlab_workflow.KIT_FILE
     flow = bool(gitlab_workflow.rules(gitlab_workflow.read(ROOT, kit_file) or ""))
     block = HARNESS_BLOCK.search(text)
     kit_keys = {key.strip() for key in ROOT_KEY.findall(block.group(0))} if block else set()

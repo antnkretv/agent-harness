@@ -119,7 +119,7 @@ review-process-audit:
       elif [ "$status" -ne 1 ]; then
         exit "$status"
       fi
-      ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py audit change --change "$HARNESS_REVIEW" --report .review-round/pipeline-audit.json --required-check harness-check
+      ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py audit change --change "$HARNESS_REVIEW" --report .review-round/pipeline-audit.json{{#if module:ci}} --required-check harness-check{{/if}}
   artifacts:
     paths: [.review-round/pipeline-audit*]
 
@@ -149,7 +149,7 @@ review-pipeline-readiness:
       elif [ "$status" -ne 1 ]; then
         exit "$status"
       fi
-      ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py check-ready change --change "$HARNESS_REVIEW" --report .review-round/pipeline-audit.json --required-check harness-check --wait-minutes 55 --publish-context pipeline/ready
+      ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py check-ready change --change "$HARNESS_REVIEW" --report .review-round/pipeline-audit.json{{#if module:ci}} --required-check harness-check{{/if}} --wait-minutes 55 --publish-context pipeline/ready
 
 {{#if module:issue-agent}}
 review-after-round:

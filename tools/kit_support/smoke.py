@@ -23,6 +23,8 @@ from .fixtures import (
     FORGE_ANSWERS,
     TOOL_ANSWERS,
     stack_answers,
+    CI_PATHS,
+    CILESS,
     DOTNET_FILES,
     EDITED,
     GITLAB_ANSWERS,
@@ -285,6 +287,7 @@ class Smoke:
         self.seed(pairs(self.answers()))
         if not self.answered(msg("smoke_configure"), self.init()):
             return False
+        self.check(msg("smoke_ci_gates_only", "github"), 'args=(--base "$HARNESS_BASE" --gates-only)' in self.read(".github/workflows/check.yml"))
         files = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))["files"]
         rules = [path for path, meta in files.items() if path.startswith(".agents/rules/ah-") and meta.get("module") == "core"]
         excluded = (self.repo / ".git/info/exclude").read_text(encoding="utf-8").splitlines()
@@ -468,6 +471,8 @@ class Smoke:
         self.check(msg("smoke_gitlab_files"), (self.repo / GITLAB_CI).is_file()
                    and not (self.repo / ".github" / "workflows").exists()
                    and all(f"local: .gitlab/ci/{name}.yml" in include for name in GITLAB_PIPELINES))
+        self.check(msg("smoke_ci_gates_only", "gitlab"), "check-all.py --base" in self.read(GITLAB_CI)
+                   and "scope=(--gates-only)" in self.read(GITLAB_CI))
         form = ".harness/kit/templates/issue/request.md"
         tracked = run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], self.repo).stdout.splitlines()
         self.check(msg("smoke_jira_form"), (self.repo / form).is_file() and form not in tracked
@@ -501,6 +506,16 @@ class Smoke:
         folder = self.work / "archives" / name / f"agent-harness-{name}"
         shutil.copytree(kit, folder)
         return archive(folder)
+
+    def ciless(self, forge: str) -> None:
+        """Без гейтов и ревью в CI и без других модулей с CI комплект не ставит ни одного файла CI."""
+        remote, answers = CILESS[forge]
+        self.bootstrap(remote)
+        if not self.configure(msg("smoke_ciless_init", forge), "modules.ci=off", "modules.review=off", *answers):
+            return
+        self.check(msg("smoke_ciless_files", forge), not any((self.repo / path).exists() for path in CI_PATHS))
+        self.commit("chore: установка комплекта")
+        self.expect(msg("smoke_ciless_verify", forge), self.harness("verify"))
 
     def bare(self) -> None:
         """Голая установка: ah init на пустом репозитории без ответов ставит только ядро, verify - без ошибок."""
@@ -538,7 +553,7 @@ class Smoke:
         self.write(f"{template}/.cursor/rules/map.mdc", rule)
         self.commit("chore: дерево")
         done = self.init()
-        listed = [line.split()[-1] for line in done.output.splitlines() if line.startswith("  ") and not line.startswith("  - ")]
+        listed = [line.split()[-1] for line in done.output.splitlines() if line[:2] == "  " and line[2:3] not in (" ", "-")]
         self.check(msg("smoke_report_once"), done.code == 0 and len(listed) == len(set(listed)) and ".vale.ini" not in listed)
         self.check(msg("smoke_template_untouched"), self.read(f"{template}/.cursor/rules/map.mdc") == rule)
         self.check(msg("smoke_report_unmatched"), ".agents/rules/bare.md: у правила нет матчеров" in done.output)
@@ -715,6 +730,9 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         root = Path(folder)
         bare = Smoke(kit_folder, [], root / "bare")
         bare.bare()
+        ciless = [Smoke(kit_folder, [], root / f"ciless-{forge}") for forge in CILESS]
+        for each, forge in zip(ciless, CILESS):
+            each.ciless(forge)
         report = Smoke(kit_folder, [], root / "reported")
         report.reported()
         fresh = Smoke(kit_folder, [], root / "fresh")
@@ -737,6 +755,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, report, fresh, ruled, relinked, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, ruled, relinked, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

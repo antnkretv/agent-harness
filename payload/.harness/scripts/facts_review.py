@@ -6,7 +6,7 @@ import re
 import sys
 
 import change_cost
-from ci_common import (READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
+from ci_common import (BASE_BRANCH, READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
                        protected_status, threads_resolved)
 from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
@@ -86,11 +86,26 @@ def review_default(base: str) -> str:
     return module_setting(project, "agents", "review")
 
 
+def checks_default(base: str) -> str:
+    try:
+        project = base_manifest(base, "project/manifest.json")
+    except Blocked:
+        project = {}
+    return "local" if project and not module_on(project.get("modules", {}).get("ci")) else "ci"
+
+
+def default_checks(state: dict, data: dict) -> None:
+    entry = state.setdefault("entry", {})
+    if "checks" not in entry:
+        entry["checks"] = checks_default(data["base"])
+        state["defaulted"] = [*state.get("defaulted", []), "checks"]
+
+
 def default_review(state: dict, data: dict) -> None:
     entry = state.setdefault("entry", {})
     if "review" not in entry:
         entry["review"] = review_default(data["base"])
-        state["defaulted"] = ["review"]
+        state["defaulted"] = [*state.get("defaulted", []), "review"]
 
 
 def round_limit(context, step: dict) -> int | None:
@@ -296,7 +311,8 @@ def request_round(context, step, args, head: str = ""):
 
 
 def verified(context, stage: dict, step: dict):
-    checks = context.state.get("entry", {}).get("checks") or "ci"
+    entry = context.state.get("entry", {})
+    checks = entry.get("checks") or checks_default(entry.get("base") or BASE_BRANCH)
     if checks != "ci":
         return EXECUTOR if checks == "local" else None
     check = head_checks(context.head).get(check_context())
@@ -379,7 +395,7 @@ def confirmed(pull, head: str, local: bool, ci: bool) -> None:
 
 def owned_ready(context, head: str) -> None:
     entry = context.state.get("entry", {})
-    confirmed(context.pull, head, entry.get("review") == "local" or unreviewed(context), (entry.get("checks") or "ci") == "ci")
+    confirmed(context.pull, head, entry.get("review") == "local" or unreviewed(context), (entry.get("checks") or checks_default(entry.get("base") or BASE_BRANCH)) == "ci")
 
 
 def mark_ready(context, step, args, head: str = ""):

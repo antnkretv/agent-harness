@@ -8,10 +8,10 @@
 
 | Конвейер | Модуль | Триггер | Что делает |
 | --- | --- | --- | --- |
-| [`check.yml`](../../payload/.github/workflows/check.yml) | `forge/github` | pull request | ставит toolchain из манифеста, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
-| [`harness.yml`](../../payload/.gitlab/ci/harness.yml), задача `harness-check` | `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*`, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
+| [`check.yml`](../../payload/.github/workflows/check.yml) | `ci` с `forge/github` | pull request | ставит toolchain из манифеста и зовет [гейт проекта](../reference/gates.md#гейт-проекта) с `--gates-only` |
+| [`harness.yml`](../../payload/.gitlab/ci/harness.yml), задача `harness-check` | `ci` с `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*` и зовет [гейт проекта](../reference/gates.md#гейт-проекта) с `--gates-only` |
 | [`events.yml`](../../payload/.gitlab/ci/events.yml), задача `harness-event` | `review` или `issue-agent` с `forge/gitlab` | вебхук событий MR и комментариев: конвейер источника `trigger` | [событие GitLab](#события-gitlab) поднимает конвейер круга ревью или агента задач |
-| [`project-check.yml`](../../payload/.github/workflows/project-check.yml) | `forge/github` | задание `project` файла `check.yml` | свои задания Check проекта, которым не нужна рабочая копия гейтов; файл принадлежит проекту ([расширения проекта](harness.md#расширения-проекта)) |
+| [`project-check.yml`](../../payload/.github/workflows/project-check.yml) | `ci` с `forge/github` | задание `project` файла `check.yml` | свои задания Check проекта, которым не нужна рабочая копия гейтов; файл принадлежит проекту ([расширения проекта](harness.md#расширения-проекта)) |
 | [`project-check.yml`](../../payload/.gitlab/ci/project-check.yml) | `forge/gitlab` | `include` из `.gitlab-ci.yml` | свои задачи Check проекта от шаблона `.project-check`; файл принадлежит проекту |
 | [`code-review.yml`](../../payload/.github/workflows/code-review.yml) | `review` | метка `review.labels.request` на PR | [круг ревью](#проходы-ревью), вердикт статусом `review/<проход>`, страж `verdict-guard` |
 | [`review-inputs.yml`](../../payload/.github/workflows/review-inputs.yml) | `review` | построчный комментарий и ревью PR | сигнал без прав: его завершение запускает `code-review` с доверенной ветки ([инвалидация](#проходы-ревью)) |
@@ -640,7 +640,7 @@ Ready не получает метку мержа без зеленых пров
 мержем, несут коммиты от первого родителя коммита до головы запроса.
 
 Конвейер push в базовую ветку у GitLab не отменяется (`auto_cancel: on_new_commit: none` в `workflow` файла
-[`harness.yml`](../../payload/.gitlab/ci/harness.yml)): иначе мерж, чье задание еще ждало раннер, терял бы свои
+[`common.yml`](../../payload/.gitlab/ci/common.yml)): иначе мерж, чье задание еще ждало раннер, терял бы свои
 задачи. Отказ трекера `close-merged` отдает кодом 3: у GitLab его пропускает `allow_failure: exit_codes: [3]`.
 
 ## Привязка ветки к задаче

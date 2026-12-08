@@ -1,45 +1,3 @@
-variables:
-  HARNESS_CI_IMAGE: python:3.13-bookworm
-
-{{#if module:review|issue-agent|release|tracker}}workflow:
-  rules:
-    - if: $HARNESS_PIPELINE || $HARNESS_RELEASE
-      auto_cancel:
-        on_new_commit: none
-{{/if}}{{#if module:tracker}}    - if: $CI_COMMIT_BRANCH == "{{git.baseBranch}}" && $CI_PIPELINE_SOURCE == "push"
-      auto_cancel:
-        on_new_commit: none
-{{/if}}{{#if module:review|issue-agent|release|tracker}}    - when: always
-
-{{/if}}.harness-install:
-  before_script:
-    - python3 .harness/ah.py install
-
-.harness-pipeline-account:
-  environment:
-    name: harness
-    action: access
-
-.harness-agent-account:
-  environment:
-    name: harness-agent
-    action: access
-  variables:
-    GITLAB_TOKEN: $AGENT_GITLAB_TOKEN
-
-.harness-toolchain:
-  before_script:
-    - python3 .harness/ah.py install
-    - |
-      set -euo pipefail
-      scripts=.harness/kit/utils/provisioning/scripts
-      bash "$scripts/ensure-stack.sh"
-      bash "$scripts/ensure-tools.sh"
-      . "$scripts/toolchain-env.sh"
-      if [ -n "${AGENT_PROVIDER:-}" ]; then
-        harness_ensure_agent_cli "$AGENT_PROVIDER"
-      fi
-
 harness-check:
   extends: .harness-toolchain
   stage: test
@@ -63,11 +21,6 @@ harness-check:
         git fetch --no-tags origin "+refs/heads/$branch:refs/remotes/origin/$branch"
       done
       export HARNESS_BASE="origin/$base_branch" HARNESS_TARGET="origin/$target_branch"
-      scope=()
-      for step in .harness/project/ci/check/*.sh; do
-        [ -f "$step" ] || continue
-        bash "$step" </dev/null
-        scope=(--gates-only)
-      done
+      scope=(--gates-only)
       [ "$HARNESS_TARGET" = "$HARNESS_BASE" ] || scope+=(--since "$HARNESS_TARGET")
       ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base "$HARNESS_BASE" ${scope[@]+"${scope[@]}"}

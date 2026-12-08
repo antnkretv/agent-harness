@@ -23,7 +23,7 @@
     "unions": ["generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes"]
   },
   "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan", "shell-scripts"],
-  "order": ["forge", "tracker", "agents", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan", "shell-scripts"],
+  "order": ["forge", "tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan", "shell-scripts"],
   "stacks": {
     "dotnet": {
       "policies": {
@@ -267,10 +267,16 @@
         }
       }
     },
+    "ci": {
+      "title": "Гейты в CI",
+      "question": "Включить гейты в CI?",
+      "select": {"max": 0},
+      "off": {"reason": "гейты в CI не подключены", "replacement": "гейты запускает локальный check-all.py: хуки, конвейер с --checks local и apply --stage-gates"}
+    },
     "review": {
       "title": "Ревью PR агентами в CI",
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
-      "question": "Ревью в CI?",
+      "question": "Включить ревью в CI?",
       "agent": "reviewer",
       "events": true,
       "forgeSecrets": {"gitlab": ["GITLAB_READ_TOKEN"]},
