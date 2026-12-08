@@ -88,10 +88,8 @@ def rollback(root: Path):
 def answered(root: Path, change: bool = False, scripted: dict | None = None) -> list[str]:
     library, alone = None, not terminal()
     command = "change" if change else os.environ.get("AGENT_HARNESS_COMMAND") or "init"
-    restore = rollback(root)
 
     def refused(pending: Question | None = None) -> Refusal:
-        restore()
         if pending is None:
             return Refusal(msg("prompt_terminal", command))
         values = ", ".join(str(entry["value"]) for entry in pending.options) or "-"

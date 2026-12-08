@@ -38,25 +38,23 @@ def configured(args: argparse.Namespace, change: bool) -> int:
         if not sign or not key.strip():
             raise Refusal(msg("configure_answer_shape", pair))
         scripted[key.strip()] = value
-    restore = rollback(root)
-    problems = answered(root, change, scripted)
-    if problems:
-        for line in problems:
-            print("  - " + line)
-        raise Refusal(msg("configure_invalid", PROJECT))
-    tokens = {}
-    if released_entry() and not change and not quiet:
-        try:
-            tokens = tokens_asked(root, own_kit(), effective(json.loads((root / PROJECT).read_text(encoding="utf-8"))))
-        except Refusal:
-            restore()
-            raise
+    kit, restore = own_kit(), rollback(root)
+    try:
+        problems = answered(root, change, scripted)
+        if problems:
+            for line in problems:
+                print("  - " + line)
+            raise Refusal(msg("configure_invalid", PROJECT))
+        tokens = tokens_asked(root, kit, effective(json.loads((root / PROJECT).read_text(encoding="utf-8")))) \
+            if released_entry() and not change and not quiet else {}
+    except Refusal:
+        restore()
+        raise
     if not quiet:
         say("configure_done", PROJECT)
     given = getattr(args, "archive", None)
     if change and not given:
         return apply(argparse.Namespace(target=args.target, dry_run=False, archive=None, stage_gates=False))
-    kit = own_kit()
     archive = Path(given).resolve() if given else released(kit, kit["version"])
     try:
         return apply(argparse.Namespace(target=args.target, dry_run=False, archive=str(archive), stage_gates=False, quiet=quiet,

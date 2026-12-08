@@ -355,18 +355,13 @@ class Workspace:
         if issue:
             if not tracker.valid_key(issue):
                 raise Blocked(msg("workspace_issue_invalid", issue))
-            try:
-                found = tracker.issue(issue)
-            except tracker.TrackerError as error:
-                if not tracker.unread(issue, error):
-                    raise
-            else:
-                if not found:
-                    raise Blocked(msg("workspace_issue_unavailable", issue))
-                if not found.open:
-                    raise Blocked(msg("workspace_issue_closed", issue))
-                if any(person != tracker.login() for person in found.assignees):
-                    raise Blocked(msg("workspace_issue_assigned", issue))
+            found, read = tracker.read_issue(issue)
+            if read and not found:
+                raise Blocked(msg("workspace_issue_unavailable", issue))
+            if found and not found.open:
+                raise Blocked(msg("workspace_issue_closed", issue))
+            if found and any(person != tracker.login() for person in found.assignees):
+                raise Blocked(msg("workspace_issue_assigned", issue))
         if pull and not named(pull.head, issue, key, kind, base):
             raise Blocked(msg("workspace_change_mismatch", pull.head))
         branch = pull.head if pull else self.find(issue, key, kind, base) or self.issue_branch(issue)

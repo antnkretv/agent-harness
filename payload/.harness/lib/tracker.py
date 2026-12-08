@@ -218,6 +218,15 @@ def unread(key: str, error: TrackerError) -> bool:
     return True
 
 
+def read_issue(key: str) -> tuple[Issue | None, bool]:
+    try:
+        return active().issue(key), True
+    except TrackerError as error:
+        if not unread(key, error):
+            raise
+        return None, False
+
+
 @functools.lru_cache(maxsize=None)
 def active() -> Tracker:
     return adapter("tracker") or Tracker()

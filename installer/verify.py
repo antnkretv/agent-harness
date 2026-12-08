@@ -167,10 +167,11 @@ def token_state(root: Path, name: str, script: Path | None = None, value: str | 
     script = script or root / TOKENS
     if not script.is_file():
         return TOKEN_UNSET, msg("token_no_layer", TOKENS)
-    given = [] if value is None else ["--stdin"]
+    command, given = [sys.executable, str(script), name], None
+    if value is not None:
+        command, given = [sys.executable, str(script), "--stdin", name], value + "\n"
     try:
-        done = run_gate(root, [sys.executable, str(script), *given, name], timeout=STATUS_SECONDS,
-                        input=None if value is None else value + "\n")
+        done = run_gate(root, command, timeout=STATUS_SECONDS, input=given)
     except subprocess.TimeoutExpired:
         return TOKEN_UNCHECKED, msg("doctor_timeout", STATUS_SECONDS)
     return done.returncode, (done.stdout.strip() or done.stderr.strip()).removeprefix(f"{name}: ")

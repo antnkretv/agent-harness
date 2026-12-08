@@ -83,9 +83,7 @@ class Api:
         if done.returncode != 0:
             why = done.stderr.strip() or done.stdout.strip() or msg("github_gh_failed")
             code = int(found.group(1)) if (found := HTTP.search(why)) else None
-            if code in (401, 403) and not any(part in why.lower() for part in ("rate limit", "/ccr/")):
-                why = self.denied(code)
-            raise self.refused(why, code)
+            raise self.refused(rest.denial(code, why, self.denied), code)
         return done.stdout
 
     def gh_graphql(self, query: str, *, read_only: bool = False, **variables: object) -> dict:

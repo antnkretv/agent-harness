@@ -121,11 +121,8 @@ class Pipeline:
             if not branch or branch in ("HEAD", self.args.base.removeprefix("origin/")):
                 raise Blocked(msg("runtime_a_direct_task_requires_its_context_and_a_feature_branch"))
             return {"task": self.context, "branch": branch}
-        try:
-            issue = tracker.issue(key)
-        except tracker.TrackerError as error:
-            if not tracker.unread(key, error):
-                raise
+        issue, read = tracker.read_issue(key)
+        if not read:
             return {"issue": key, "branch": branch, "assignees": []}
         if not issue or not issue.open:
             raise Blocked(msg("runtime_task_and_branch_registration_do_not_match"))

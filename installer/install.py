@@ -259,7 +259,7 @@ def tokens_asked(root: Path, kit: dict, project: dict) -> dict[str, str]:
     from .prompt import questionary, terminal
 
     script = kit_root() / PAYLOAD_TOKENS
-    given = {}
+    given, library = {}, None
     for name, required in token_needs(kit, project):
         if token_state(root, name, script)[0] == 0:
             continue
@@ -267,7 +267,8 @@ def tokens_asked(root: Path, kit: dict, project: dict) -> dict[str, str]:
             if required:
                 raise Refusal(msg("token_terminal", name))
             continue
-        value = token_asked(questionary(), root, script, name, required)
+        library = library or questionary()
+        value = token_asked(library, root, script, name, required)
         if value:
             given[name] = value
     return given
