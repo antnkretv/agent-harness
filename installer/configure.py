@@ -323,7 +323,7 @@ def apps_of(s: Session, project: str) -> list[dict]:
     for stack, path, solution in selected:
         if any((app["stack"], app["path"]) == (stack, path) for app in apps):
             continue
-        name = app_id(path, project, stack, taken)
+        name = app_id(posixpath.splitext(posixpath.basename(solution))[0] if stack == "dotnet" else path, project, stack, taken)
         taken.add(name)
         if stack == "dotnet":
             file = posixpath.relpath(solution, path)
