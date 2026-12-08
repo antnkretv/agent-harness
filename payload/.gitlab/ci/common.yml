@@ -1,0 +1,38 @@
+variables:
+  HARNESS_CI_IMAGE: python:3.13-bookworm
+
+{{#if module:review|issue-agent|release}}workflow:
+  rules:
+    - if: $HARNESS_PIPELINE || $HARNESS_RELEASE
+      auto_cancel:
+        on_new_commit: none
+{{/if}}{{#if module:review|issue-agent|release}}    - when: always
+
+{{/if}}.harness-install:
+  before_script:
+    - python3 .harness/ah.py install
+
+.harness-pipeline-account:
+  environment:
+    name: harness
+    action: access
+
+.harness-agent-account:
+  environment:
+    name: harness-agent
+    action: access
+  variables:
+    GITLAB_TOKEN: $AGENT_GITLAB_TOKEN
+
+.harness-toolchain:
+  before_script:
+    - python3 .harness/ah.py install
+    - |
+      set -euo pipefail
+      scripts=.harness/kit/utils/provisioning/scripts
+      bash "$scripts/ensure-stack.sh"
+      bash "$scripts/ensure-tools.sh"
+      . "$scripts/toolchain-env.sh"
+      if [ -n "${AGENT_PROVIDER:-}" ]; then
+        harness_ensure_agent_cli "$AGENT_PROVIDER"
+      fi

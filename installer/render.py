@@ -16,7 +16,6 @@ from .catalog import (
     enabled,
     holds,
     installed_path,
-    load_catalog,
     lookup,
     manifest_defaults,
     owner,
@@ -330,8 +329,9 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
                 merged = merge_json(merged, claude_servers(servers))
             data = json_text(merged, json_indent(data)).encode("utf-8")
         for destination in destinations(path, meta, paths, catalog, project):
-            items.append(Item(destination, meta.get("role", "managed"), owner(meta), data, executable,
-                              meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "")))
+            placed = source_of(destination)
+            items.append(Item(placed, meta.get("role", "managed"), owner(meta), data, executable,
+                              meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else ""))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
     if DOTNET_STACK in paths:
@@ -419,7 +419,7 @@ def remediation(root: Path, project: dict) -> list[str]:
         payload_scripts(kit_root())
         import gitlab_workflow
 
-        kit_file = load_catalog()["modules"]["forge"]["extensions"]["gitlab"]["workflows"]["check"]
+        kit_file = gitlab_workflow.KIT_FILE
         lines += [msg("remediation_gitlab_workflow", path, kit_file,
                       "".join("\n      " + line for rule in rules for line in rule.splitlines()))
                   for path, rules in gitlab_workflow.missing(str(root), kit_file)]

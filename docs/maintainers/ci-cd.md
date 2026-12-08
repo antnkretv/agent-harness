@@ -8,20 +8,15 @@
 
 | Конвейер | Модуль | Триггер | Что делает |
 | --- | --- | --- | --- |
-| [`check.yml`](../../payload/.github/workflows/check.yml) | `forge/github` | pull request | ставит toolchain из манифеста, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
-| [`harness.yml`](../../payload/.gitlab/ci/harness.yml), задача `harness-check` | `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*`, идет шагами фазы проекта и зовет [гейт проекта](../reference/gates.md#гейт-проекта) |
+| [`check.yml`](../../payload/.github/workflows/check.yml) | `ci` с `forge/github` | pull request | ставит toolchain из манифеста и зовет [гейт проекта](../reference/gates.md#гейт-проекта) с `--gates-only` |
+| [`harness.yml`](../../payload/.gitlab/ci/harness.yml), задача `harness-check` | `ci` с `forge/gitlab` | конвейер MR, ручной запуск | ставит toolchain скриптами `ensure-*` и зовет [гейт проекта](../reference/gates.md#гейт-проекта) с `--gates-only` |
 | [`events.yml`](../../payload/.gitlab/ci/events.yml), задача `harness-event` | `review` или `issue-agent` с `forge/gitlab` | вебхук событий MR и комментариев: конвейер источника `trigger` | [событие GitLab](#события-gitlab) поднимает конвейер круга ревью или агента задач |
-| [`project-check.yml`](../../payload/.github/workflows/project-check.yml) | `forge/github` | задание `project` файла `check.yml` | свои задания Check проекта, которым не нужна рабочая копия гейтов; файл принадлежит проекту ([расширения проекта](harness.md#расширения-проекта)) |
-| [`project-check.yml`](../../payload/.gitlab/ci/project-check.yml) | `forge/gitlab` | `include` из `.gitlab-ci.yml` | свои задачи Check проекта от шаблона `.project-check`; файл принадлежит проекту |
 | [`code-review.yml`](../../payload/.github/workflows/code-review.yml) | `review` | метка `review.labels.request` на PR | [круг ревью](#проходы-ревью), вердикт статусом `review/<проход>`, страж `verdict-guard` |
 | [`review-inputs.yml`](../../payload/.github/workflows/review-inputs.yml) | `review` | построчный комментарий и ревью PR | сигнал без прав: его завершение запускает `code-review` с доверенной ветки ([инвалидация](#проходы-ревью)) |
 | [`review.yml`](../../payload/.gitlab/ci/review.yml), задача `harness-review` | `review` | конвейер с `HARNESS_REVIEW=<iid>` | дочерний конвейер круга `review-round.yml`; круги одного MR идут по одному |
 | [`review-round.yml`](../../payload/.gitlab/ci/review-round.yml), задачи `review-*` | `review` | задача `harness-review` | [круг ревью](#проходы-ревью), страж `review-guard`; с модулем `issue-agent` - задача `review-after-round` |
 | [`issue-agent.yml`](../../payload/.github/workflows/issue-agent.yml) | `issue-agent` | обращение `@claude`, `@codex` или `@cursor` в начале комментария или ревью, конец прогона `code-review` | сессия агента задач или ответ на комментарий ([Кто раздает задачи](#кто-раздает-задачи)) |
 | [`agent.yml`](../../payload/.gitlab/ci/agent.yml), задачи `harness-agent-duplicate` и `harness-agent` | `issue-agent` | конвейер с `HARNESS_AGENT` и `HARNESS_EVENT` | сессия агента задач ([Кто раздает задачи](#кто-раздает-задачи)) |
-| [`link-branch.yml`](../../payload/.github/workflows/link-branch.yml) | `tracker/github-issues` | создание ветки | [связь ветки с задачей](#привязка-ветки-к-задаче) |
-| [`close-issues.yml`](../../payload/.github/workflows/close-issues.yml) | `tracker` | push в `git.baseBranch` | [закрытие задач](#закрытие-задач) влитого PR |
-| [`tracker.yml`](../../payload/.gitlab/ci/tracker.yml), задача `harness-close-issues` | `tracker` | push в `git.baseBranch` | [закрытие задач](#закрытие-задач) влитого MR |
 | [`release.yml`](../../payload/.github/workflows/release.yml) | `release/tag-flow` | push в `git.releaseBranch`, ручной запуск | [релиз](#релиз): версия, выкладка проекта, тег, обратное слияние, отчет |
 | [`release-cut.yml`](../../payload/.github/workflows/release-cut.yml) | `release/tag-flow` | ручной запуск на `git.baseBranch` | [срез релиза](#релиз): ветка `release/vX.Y.Z` и черновой PR в `git.releaseBranch` |
 | [`project-deploy.yml`](../../payload/.github/workflows/project-deploy.yml) | `release/tag-flow` | вызов из `release.yml` | выкладка проекта; файл принадлежит проекту |
@@ -48,7 +43,7 @@
 Отчет `.review-round/pipeline-audit.json` с журналами и квитанциями передается артефактом того же
 прогона; у GitHub артефакт называется `review-pipeline-audit`. Доверенное задание `pipeline-readiness`
 (`review-pipeline-readiness` у GitLab) вызывает `check-ready`. Оно сверяет head, базу, правила, хэши
-журналов, происхождение отчета, актуальные вердикты ожидаемого публикатора, обязательный Check
+журналов, происхождение отчета, актуальные вердикты ожидаемого публикатора, обязательный при модуле `ci` Check
 (`check` у GitHub, `harness-check` у GitLab) и незакрытые обсуждения. Затем публикует защищенный
 статус `pipeline/ready` на текущей голове и связывает его с текстом PR и связанных задач.
 
@@ -224,7 +219,7 @@ OAuth экземпляра ([mcp-stand](../reference/mcp-stand.md)).
 Actions получает слотами: `./.harness/hooks/python.cmd .harness/kit/lib/manifest.py slots <путь>...
 [--slots N]` печатает `secret-<n>=ИМЯ` и `var-<n>=ИМЯ`, шаг берет пары `SECRET_NAME_<n>`/`SECRET_VALUE_<n>` из `secrets[...]` и `VAR_NAME_<n>`/`VAR_VALUE_<n>` из
 `vars[...]`. Если переменной с именем ссылки нет, значение ссылки настройки читается из пары слота.
-Слоты используют проход требований, агент задач и [задание закрытия задач](#закрытие-задач) - для `tracker`. Секреты разбора алертов
+Слоты используют проход требований и агент задач - для `tracker`. Секреты разбора алертов
 (`alert-triage.auth`) установщик пишет в `alert-triage.yml` по имени.
 
 ## События GitLab
@@ -282,8 +277,7 @@ Merged-results, fork, устаревшая голова и неоднознач�
 ставит [`events.yml`](../../payload/.gitlab/ci/events.yml).
 
 `workflow` комплекта ведет
-с `auto_cancel: on_new_commit: none` конвейер с `HARNESS_PIPELINE`, ручной релиз с `HARNESS_RELEASE` и push в
-базовую ветку для закрытия задач: работа комплекта ждет группу ресурса или раннер, неначатое задание
+с `auto_cancel: on_new_commit: none` конвейер с `HARNESS_PIPELINE` и ручной релиз с `HARNESS_RELEASE`: работа комплекта ждет группу ресурса или раннер, неначатое задание
 GitLab считает прерываемым, и без правила новый коммит снимал бы ожидающий конвейер.
 
 Дочерние конвейеры круга и ручного релиза несут такой же свой `workflow`: правило родителя на них не
@@ -520,7 +514,7 @@ origin и при ушедшей вперед базе отказывает.
 со значением `local` (по умолчанию) или при выключенном модуле `review`. Тогда круг идет с причиной
 "круги ревью задачи только локальные". После одобрения всех проходов команда
 `pipeline-run.py next change --run ready` переводит PR в Ready. Она выполняется только на своем шаге и
-сверяет последний коммит PR, закрытые обсуждения, зеленое задание обязательной проверки Check (статуса
+сверяет последний коммит PR, закрытые обсуждения, зеленое задание проверки Check при модуле `ci` (статуса
 с тем же именем недостаточно) и остальные проверки головы. Упавшая или идущая проверка дает отказ;
 команду повторяют, когда проверки закончатся. Вход с `--rounds 0` снимает круги: та же команда с той
 же сверкой идет без вердиктов.
@@ -530,7 +524,7 @@ Ready не получает метку мержа без зеленых пров
 сверкой, а не к мержу. Мерж идет с ожидаемой головой, которую сверила передача. При ревью в CI команда
 требует и успешный статус `pipeline/ready` на этой голове, а статусы ревью входят в сверку проверок.
 
-Режим освобождает от вердиктов ревью из CI и статуса `pipeline/ready`, но не от Check и остальных
+Режим освобождает от вердиктов ревью из CI и статуса `pipeline/ready`, но не от Check (при модуле `ci`) и остальных
 проверок. Вердикт запасного круга и в этом режиме Ready не дает. Защиту базы режим и вход с
 `--rounds 0` не снимают: если защита базы требует статусы ревью из CI, PR дойдет до Ready, но мерж она
 остановит. Поэтому на такую базу режим рассчитан вместе с интеграционной веткой `--base` или в
@@ -631,18 +625,6 @@ Ready не получает метку мержа без зеленых пров
 разбор дубля идут в основное issue, окно и лимит считаются по нему, а начало последнего срабатывания
 у каждого ключа свое. Неверная ссылка дубля останавливает отбор.
 
-## Закрытие задач
-
-Что и когда закрывает задание закрытия задач - [справка](../reference/harness-parameters.md#закрытие-задач).
-Оба задания ([`close-issues.yml`](../../payload/.github/workflows/close-issues.yml), задача `harness-close-issues`
-файла [`tracker.yml`](../../payload/.gitlab/ci/tracker.yml)) вызывают
-`tracker.py close-merged --sha <голова после push> --before <голова до push>`. Номера запросов, влитых
-мержем, несут коммиты от первого родителя коммита до головы запроса.
-
-Конвейер push в базовую ветку у GitLab не отменяется (`auto_cancel: on_new_commit: none` в `workflow` файла
-[`harness.yml`](../../payload/.gitlab/ci/harness.yml)): иначе мерж, чье задание еще ждало раннер, терял бы свои
-задачи. Отказ трекера `close-merged` отдает кодом 3: у GitLab его пропускает `allow_failure: exit_codes: [3]`.
-
 ## Привязка ветки к задаче
 
 Стадия `claim` принимает ветку, которую трекер держит связанной с задачей, либо ветку, имя
@@ -656,8 +638,4 @@ Ready не получает метку мержа без зеленых пров
 номером задачи этот шаг не отличает. Ветку без номера задачи `claim` отклоняет, если трекер не держит
 ее связь; `Refs` или `Closes` обязателен и для нее. Автозакрытие задачи для `Refs` не нужно.
 
-[`link-branch.yml`](../../payload/.github/workflows/link-branch.yml) связывает созданную ветку с задачей в панели Development. Номер задачи из имени ветки определяет трекер ([`tracker.py`](../../payload/.harness/lib/tracker.py)); ветки без номера пропускаются. Связь PR с задачей в теле ([`Refs` и `Closes`](../../payload/.harness/CONTRIBUTING.md#2-ветки)) проверяет [`check-pr-issue-link.py`](../../payload/.harness/scripts/check/check-pr-issue-link.py). Задачу репозитория, отличного от репозитория кода, тело PR называет `owner/name#N`; голое `#N` - задача репозитория кода.
-
-GraphQL-операция `createLinkedBranch` создает связь только вместе с ref. Для существующей ветки [`link-branch.py`](../../payload/.harness/scripts/pipeline/link-branch.py) пересоздает ref на том же коммите через пробную ветку `link-probe/<прогон>-<попытка>`. При отказе шаг `Restore branch` с `if: always()` восстанавливает ref по записи. Ветку мутация создает в репозитории кода (`repositoryId`), а не задачи.
-
-Если после привязки ветки у поставщика кода нет, связь снимается, прогон падает, а ветку по записи возвращает `Restore branch`. Ветки head и base открытого PR не трогаются. Если прав `GITHUB_TOKEN` недостаточно, секрет `ISSUE_LINK_TOKEN` содержит fine-grained PAT с Contents, Issues и Workflows на запись и Pull requests на чтение.
+Номер задачи из имени ветки определяет трекер ([`tracker.py`](../../payload/.harness/lib/tracker.py)). Связь PR с задачей в теле ([`Refs` и `Closes`](../../payload/.harness/CONTRIBUTING.md#2-ветки)) проверяет [`check-pr-issue-link.py`](../../payload/.harness/scripts/check/check-pr-issue-link.py). Задачу репозитория, отличного от репозитория кода, тело PR называет `owner/name#N`; голое `#N` - задача репозитория кода.

@@ -4,6 +4,7 @@ import os
 import re
 
 ENTRY = ".gitlab-ci.yml"
+KIT_FILE = ".gitlab/ci/common.yml"
 BLOCK = re.compile(r"# harness:begin core\n.*?# harness:end core\n?", re.S)
 LOCAL = re.compile(r"^\s*-?\s*local:\s*['\"]?([^'\"\s#]+)", re.M)
 ITEM = re.compile(r"^(\s*)-\s")

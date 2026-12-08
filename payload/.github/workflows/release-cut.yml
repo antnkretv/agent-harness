@@ -27,17 +27,10 @@ jobs:
       - name: Install harness kit
         run: python3 .harness/ah.py install
 
-      - name: Resolve release token
-        id: token
-        run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py slots release/tag-flow --slots 1 >> "$GITHUB_OUTPUT"
-
       - name: Cut release
         env:
           REF: ${{ github.ref }}
-          GH_TOKEN: ${{ github.token }}
-          SECRET_NAME_1: ${{ steps.token.outputs.secret-1 }}
-          SECRET_VALUE_1: ${{ secrets[steps.token.outputs.secret-1] }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
           set -euo pipefail
           . .harness/kit/scripts/ci-common.sh
@@ -45,4 +38,4 @@ jobs:
             annotate error @release_cut_ref "{{git.baseBranch}}" "$REF"
             exit 1
           fi
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py cut --push --release-token
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py cut --push

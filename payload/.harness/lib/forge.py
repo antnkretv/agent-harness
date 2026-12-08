@@ -191,9 +191,11 @@ class Forge:
         raise ForgeUnavailable(self.missing() or msg("forge_unsupported", self.name))
 
     def _token(self) -> str:
+        from manifest import environ
+
         for name in self.token_names:
-            if os.environ.get(name):
-                return os.environ[name]
+            if environ(name):
+                return environ(name)
         raise ForgeUnavailable(msg("forge_no_token", ", ".join(self.token_names)))
 
     def repo(self) -> str:
@@ -440,6 +442,9 @@ class Forge:
 
     def create_tag(self, tag: str, sha: str) -> None:
         self._refuse()
+
+    def probe(self) -> None:
+        self.labels()
 
     def labels(self) -> set[str]:
         self._refuse()

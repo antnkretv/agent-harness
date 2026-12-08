@@ -20,6 +20,13 @@ _HARNESS_ROOT="$(harness_project_root)" || _HARNESS_ROOT=""
 
 harness_settings() {
   local file line key
+  if [ "${CI:-}" != true ] && [ -r "${BASH_SOURCE[0]%/*}/../settings.defaults.env" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      key="${line%%=*}"
+      [[ "$line" == *=* && "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+      unset "$key"
+    done <"${BASH_SOURCE[0]%/*}/../settings.defaults.env"
+  fi
   for file in "${_HARNESS_ROOT:-.}/.harness/settings.env" "${BASH_SOURCE[0]%/*}/../settings.defaults.env"; do
     [ -r "$file" ] || continue
     while IFS= read -r line || [ -n "$line" ]; do
@@ -39,10 +46,6 @@ harness_python() {
   export PYTHONUTF8 PYTHONIOENCODING
   local runner='command'
   if [ "${1:-}" = --exec ]; then runner='exec'; shift; fi
-  if [ -n "${HARNESS_PYTHON:-}" ]; then
-    "$runner" "$HARNESS_PYTHON" "$@"
-    return $?
-  fi
   case "${OS:-}:${OSTYPE:-}" in
     Windows_NT:*|*:msys*|*:cygwin*)
       if command -v py >/dev/null 2>&1; then "$runner" py -3 "$@"; return $?; fi
