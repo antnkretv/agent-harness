@@ -42,11 +42,12 @@ def folders(paths: set[str]) -> set[str]:
 
 def installed_test(tracked: set[str], placed: set[str]) -> Callable[[str], bool]:
     held, kit = folders(tracked), folders(placed)
-    return lambda target: target not in tracked and target not in held and (target in placed or target in kit)
+    return lambda target: (not KIT_RULE.fullmatch(target) and target not in tracked and target not in held
+                           and (target in placed or target in kit))
 
 
 def allowed(source: str, target: str) -> bool:
-    return (source, target) == ENTRY or bool(KIT_RULE.fullmatch(target))
+    return (source, target) == ENTRY
 
 
 def installed_links(source: str, text: str, installed: Callable[[str], bool]) -> list[tuple[int, str]]:
