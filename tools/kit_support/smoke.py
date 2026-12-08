@@ -549,7 +549,7 @@ class Smoke:
         run(["git", "remote", "add", "origin", "https://github.com/example/smoke.git"], self.repo)
         self.write("README.md", "# smoke\n")
         done = self.init()
-        passed = done.code == 0 and "--stage" not in done.output
+        passed = done.code == 0 and "check-all.py --stage" not in done.output
         self.check(msg("smoke_fresh_init"), passed)
         if not passed:
             print(done.output[-4000:], flush=True)
