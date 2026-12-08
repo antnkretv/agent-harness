@@ -137,7 +137,7 @@ def release_ready(context, stage: dict, step: dict):
     if checked and pull.draft:
         if not cut_of(sha, base):
             return end("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), base))
-        return act("ready", {"ReadyBasis": msg("gate_release_local" if local else "gate_release_checked")}, head=sha)
+        return act("ready", {"ReadyBasis": msg("gate_release_local") if local else msg("gate_release_checked")}, head=sha)
     return None if checked else waiting(sha, msg("gate_release_checks"))
 
 
