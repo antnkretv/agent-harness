@@ -43,7 +43,7 @@
 Язык спек и docs - **русский**. Источник архитектурных решений -
 [`{{docs.paths.adr}}/`](../../{{docs.paths.adr}}/README.md); правила ADR -
 `ah-documentation`, раздел "Архитектурные решения".
-Карта SDD-артефактов - `.agents/rules/ah-specs.md`. Базовая ветка -
+Карта SDD-артефактов - `ah-specs`. Базовая ветка -
 `{{git.baseBranch}}` (ключ `git.baseBranch` манифеста).
 
 ### Раскладка дерева
@@ -72,7 +72,7 @@
 ## Development Workflow & Quality Gates
 
 Порядок шагов Spec Kit - `.specify/workflows/speckit/workflow.yml`; артефакты трека, рыночная
-сверка и трассировка - `.agents/rules/ah-specs.md`;
+сверка и трассировка - `ah-specs`;
 git - `.harness/kit/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` проекта, если он есть; инструкции
 агентов - [`AGENTS.md`](../../AGENTS.md) с `.harness/kit/AGENTS.md`.
 
