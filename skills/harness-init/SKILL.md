@@ -64,8 +64,8 @@ git switch -c chore/harness-install origin/<base>
 1. `doctor`, затем `init --archive <архив>`: владелец выполняет его в терминале (в PowerShell -
    `py -3 "$KIT\installer\ah.py" init --target . --archive <архив>`), либо агент запускает его с ответами владельца
    флагами `--answer` (шаг 2). После ответов он ставит комплект. Затем повтори `doctor`.
-   После установки командой выпуска `init` уже пройден; после нее в другом клоне скопируй оттуда
-   `.harness/project/manifest.json` и выполни `apply`.
+   После установки командой выпуска `init` пройден, это подтверждает `.harness/project/lock.json`; в другом
+   клоне скопируй оттуда `.harness/project/manifest.json` и выполни `apply`.
 2. Сверь манифест с обследованием: пути `docs.*` и `docs.paths`, `apps.<id>.entries` и `waivers`,
    `git.branchConvention` - [параметры]({{harness.docs}}/harness-parameters.md#манифест-проекта). Факт правит
    агент в манифесте и ставит его `apply`; решение владелец меняет командой `change`. Состав `apps` - решение:
@@ -102,10 +102,10 @@ git switch -c chore/harness-install origin/<base>
 Установка готова, когда каждый пункт подтвержден выводом его команды:
 
 - [ ] `doctor`: отказов нет;
-- [ ] `ah init` владельца завершился кодом 0;
+- [ ] `ah init` пройден: есть `.harness/project/lock.json`;
 - [ ] повторный `apply` печатает `изменено: 0`;
 - [ ] `verify --no-gates`: ошибок 0;
-- [ ] `check-all.py --base origin/<base>` без отказов, Check на голове PR зеленый;
+- [ ] `check-all.py --base origin/<base>` без отказов, с модулем `ci` и Check на голове PR зеленый;
 - [ ] PR установки открыт, локальный круг ревью прошел;
 - [ ] администратор подтвердил защиту веток и доступы из вывода `forge-setup.py`.
 
