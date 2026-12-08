@@ -356,7 +356,7 @@ class Smoke:
         self.restore()
         workflow = ".github/workflows/check.yml"
         self.write(workflow, self.read(workflow) + "# smoke-managed-edit\n")
-        self.expect(msg("smoke_managed_gate"), [sys.executable, check + "check-harness-files.py"], -1, reason="project-check.yml")
+        self.expect(msg("smoke_managed_gate"), [sys.executable, check + "check-harness-files.py"], -1, reason=workflow)
         self.restore()
         rule = self.repo / ".agents/rules/ah-text.md"
         text = rule.read_bytes()

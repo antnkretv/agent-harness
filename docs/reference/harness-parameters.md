@@ -313,8 +313,8 @@ exit 0
 
 | Расширение | Что ставит |
 | --- | --- |
-| `forge/github` | GitHub и GitHub Actions: шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py`; Check `check.yml` с действиями тулчейна и заготовкой `project-check.yml` - с модулем `ci` |
-| `forge/gitlab` | GitLab и GitLab CI/CD: шаблон MR, адаптер `gitlab_adapter.py`; с модулем CI (`ci`, `review`, `issue-agent`, `tracker`, `release`) - шаблоны заданий комплекта `.harness-install` и `.harness-toolchain` в `.gitlab/ci/common.yml` и блок `include` в `.gitlab-ci.yml`; с модулем `ci` - задача Check `harness-check` в `.gitlab/ci/harness.yml` и заготовка `.gitlab/ci/project-check.yml`; задача событий `harness-event` в `.gitlab/ci/events.yml` - с модулем `review` или `issue-agent` |
+| `forge/github` | GitHub и GitHub Actions: шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py`; Check `check.yml` с действиями тулчейна - с модулем `ci` |
+| `forge/gitlab` | GitLab и GitLab CI/CD: шаблон MR, адаптер `gitlab_adapter.py`; с модулем CI (`ci`, `review`, `issue-agent`, `release`) - шаблоны заданий комплекта `.harness-install` и `.harness-toolchain` в `.gitlab/ci/common.yml` и блок `include` в `.gitlab-ci.yml`; с модулем `ci` - задача Check `harness-check` в `.gitlab/ci/harness.yml`; задача событий `harness-event` в `.gitlab/ci/events.yml` - с модулем `review` или `issue-agent` |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -484,8 +484,7 @@ Cursor Cloud. На Windows без права на символическую с�
 
 ### `ci`
 
-Гейты методологии в CI: `.github/workflows/check.yml` с заготовкой `project-check.yml` у GitHub,
-`.gitlab/ci/harness.yml` с заготовкой `.gitlab/ci/project-check.yml` у GitLab. Задание Check зовет
+Гейты методологии в CI: `.github/workflows/check.yml` у GitHub, `.gitlab/ci/harness.yml` у GitLab. Задание Check зовет
 `check-all.py --gates-only`: без команд приложений и без `build-diagnostics`; сборка и тесты - CI проекта.
 Выключен - гейты идут локально, а `--checks` конвейера по умолчанию `local`.
 
@@ -809,7 +808,6 @@ Vale проверяет только реестры текста, который
 | `.harness/project/manifest.json` | манифест проекта ([манифест](#манифест-проекта)), в том числе шаги подготовки окружения `setup.snapshot` и `setup.session`: команды из корня репозитория по порядку списка | `init`, `change` |
 | `.harness/project/messages.env` | сообщения проекта в форме `MSG_<ключ>='<текст>'`; читатели реестров берут их после реестров комплекта, и сообщение проекта перекрывает сообщение комплекта с тем же ключом. Гейт реестра текста принимает ключ проекта в файлах проекта внутри каталогов слоя `.harness/`, `.github/`, `.harness/kit/githooks/` и `.gitlab*`: их читатели этот реестр загружают; файлу комплекта и скрипту вне этих каталогов ключ проекта чужой | проект |
 | `.harness/project/checks/` | скрипты гейтов своих правил раздела `rules`: путь называют поля `gate` и `command` записи ([как снять правило](#как-снять-правило)) | проект |
-| `.github/workflows/project-check.yml`, `.gitlab/ci/project-check.yml` | свои задания Check, которым не нужна рабочая копия гейтов: GitHub зовет reusable workflow заданием `project` файла `check.yml`, GitLab подключает файл из `.gitlab-ci.yml` и дает шаблон `.project-check` | `apply`, заготовкой |
 | `.github/workflows/project-deploy.yml`, `.gitlab/ci/project-deploy.yml` | выкладка релиза ([релиз](release.md#конвейер-релиза)) | `apply`, заготовкой с модулем `release` |
 | `.harness/settings.env` | настройки и секреты машины человека вне git ([настройки окружения](#настройки-окружения)) | `apply`, один раз копией `settings.defaults.env` |
 

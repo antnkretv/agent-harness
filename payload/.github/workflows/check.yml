@@ -78,7 +78,3 @@ jobs:
           args=(--base "$HARNESS_BASE" --gates-only)
           [ "$HARNESS_TARGET" = "$HARNESS_BASE" ] || args+=(--since "$HARNESS_TARGET")
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-all.py "${args[@]}"
-
-  project:
-    uses: ./.github/workflows/project-check.yml
-    secrets: inherit
