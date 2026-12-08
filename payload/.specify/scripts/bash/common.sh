@@ -1,17 +1,6 @@
 #!/usr/bin/env bash
 # Common functions and variables for all scripts
 
-# shellcheck source=../../../.harness/lib/python.sh
-. "$(dirname "${BASH_SOURCE[0]}")/../../../.harness/lib/python.sh"
-
-_specify_python() {
-    local -a statuses
-    harness_python "$@" | tr -d '\r'
-    statuses=("${PIPESTATUS[@]}")
-    if (( statuses[0] != 0 )); then return "${statuses[0]}"; fi
-    return "${statuses[1]}"
-}
-
 # Find repository root by searching upward for .specify directory
 # This is the primary marker for spec-kit projects
 find_specify_root() {
@@ -108,16 +97,22 @@ read_feature_json_feature_directory() {
     local fj="$repo_root/.specify/feature.json"
     [[ -f "$fj" ]] || { printf '%s' ''; return 0; }
 
-    # Try jq, the shared Python launcher, then the text fallback.
+    # Try parsers in order (jq -> python3 -> grep/sed), falling through on
+    # failure. Selection is by *parse success*, not mere availability: on
+    # Windows `python3` commonly resolves to the Microsoft Store App Execution
+    # Alias stub, which passes `command -v` but fails at runtime (exit 49), so
+    # an availability-gated `elif` would pick python3, swallow its failure, and
+    # never reach the grep/sed fallback -- leaving feature.json unreadable even
+    # though it is valid (issue #3304).
     local _fd=''
     if command -v jq >/dev/null 2>&1; then
         if ! _fd=$(jq -r '.feature_directory // empty' "$fj" 2>/dev/null); then
             _fd=''
         fi
     fi
-    if [[ -z "$_fd" ]]; then
+    if [[ -z "$_fd" ]] && command -v python3 >/dev/null 2>&1; then
         # Use Python so pretty-printed/multi-line JSON still parses correctly.
-        if ! _fd=$(_specify_python -c "import json,sys; d=json.load(open(sys.argv[1], encoding='utf-8')); v=d.get('feature_directory'); print(v if v else '')" "$fj" 2>/dev/null); then
+        if ! _fd=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1], encoding='utf-8')); v=d.get('feature_directory'); print(v if v else '')" "$fj" 2>/dev/null); then
             _fd=''
         fi
     fi
@@ -259,7 +254,14 @@ get_invoke_separator() {
     local parsed=0
 
     if [[ -f "$integration_json" ]]; then
-        # Parse failures fall through to the next parser.
+        # Try parsers in order (jq -> python3 -> awk), falling through on
+        # failure. Selection is by *parse success*, not mere availability: on
+        # Windows `python3` commonly resolves to the Microsoft Store App
+        # Execution Alias stub, which passes `command -v` but fails at runtime
+        # (exit 49). An availability-gated branch would pick python3, swallow
+        # its failure, and — because this function historically had no text
+        # fallback — silently return "." even for `-`-separator integrations
+        # (e.g. forge, cline), yielding wrong command hints (issue #3304).
         if command -v jq >/dev/null 2>&1; then
             local jq_separator
             if jq_separator=$(jq -r '(.default_integration // .integration // "") as $k | if $k == "" then "." else (.integration_settings[$k].invoke_separator // ".") end' "$integration_json" 2>/dev/null); then
@@ -269,9 +271,9 @@ get_invoke_separator() {
             fi
         fi
 
-        if [[ "$parsed" -eq 0 ]]; then
+        if [[ "$parsed" -eq 0 ]] && command -v python3 >/dev/null 2>&1; then
             local py_separator
-            if py_separator=$(_specify_python - "$integration_json" <<'PY' 2>/dev/null
+            if py_separator=$(python3 - "$integration_json" <<'PY' 2>/dev/null
 import json
 import sys
 
@@ -403,15 +405,42 @@ json_escape() {
 check_file() { [[ -f "$1" ]] && echo "  ✓ $2" || echo "  ✗ $2"; }
 check_dir() { [[ -d "$1" && -n $(ls -A "$1" 2>/dev/null) ]] && echo "  ✓ $2" || echo "  ✗ $2"; }
 
+_python3_command() {
+    # SPECKIT_PYTHON_EXECUTABLE is the canonical override; SPECKIT_PYTHON is
+    # kept as a deprecated fallback (still used by update-agent-context.sh).
+    local override="${SPECKIT_PYTHON_EXECUTABLE:-${SPECKIT_PYTHON:-}}"
+    if [[ -n "$override" ]] && command -v "$override" >/dev/null 2>&1 &&
+        "$override" -c 'import sys; raise SystemExit(sys.version_info.major != 3)' >/dev/null 2>&1 &&
+        "$override" -c 'import yaml' >/dev/null 2>&1; then
+        printf '%s\n' "$override"
+    elif command -v python3 >/dev/null 2>&1 &&
+        python3 -c 'import sys; raise SystemExit(sys.version_info.major != 3)' >/dev/null 2>&1; then
+        printf '%s\n' "python3"
+    elif command -v python >/dev/null 2>&1 &&
+        python -c 'import sys; raise SystemExit(sys.version_info.major != 3)' >/dev/null 2>&1; then
+        printf '%s\n' "python"
+    elif command -v py >/dev/null 2>&1 &&
+        py -3 -c 'import sys' >/dev/null 2>&1; then
+        printf '%s\n' "py" "-3"
+    else
+        return 1
+    fi
+}
+
 _sorted_extension_ids() {
     local ext_dir="$1"
-    local py_stderr sorted_ids
-    py_stderr=$(mktemp)
-    if sorted_ids=$(SPECKIT_EXTENSIONS="$ext_dir" _specify_python -c "
+    local -a python_cmd=()
+    local _python_cmd_line
+    while IFS= read -r _python_cmd_line; do
+        python_cmd+=("$_python_cmd_line")
+    done < <(_python3_command)
+    if [ "${#python_cmd[@]}" -gt 0 ]; then
+        local py_stderr sorted_ids
+        py_stderr=$(mktemp)
+        if sorted_ids=$(SPECKIT_EXTENSIONS="$ext_dir" "${python_cmd[@]}" -c "
 import json, os, re, sys
 from pathlib import Path
 
-sys.stdout.reconfigure(newline='\n')
 root = Path(os.environ['SPECKIT_EXTENSIONS'])
 registered = {}
 registry = root / '.registry'
@@ -452,19 +481,32 @@ for path in root.iterdir():
 for _, ext_id in sorted(ranked):
     print(ext_id)
 " 2>"$py_stderr"); then
-        rm -f "$py_stderr"
-        printf '%s\n' "$sorted_ids"
-        return 0
-    else
-        if grep -q '^registry_invalid:' "$py_stderr"; then
-            echo "Error: invalid extension registry $ext_dir/.registry" >&2
+            rm -f "$py_stderr"
+            printf '%s\n' "$sorted_ids"
+            return 0
         else
-            echo "Error: failed to read extension registry $ext_dir/.registry" >&2
-            cat "$py_stderr" >&2
+            echo "Error: invalid extension registry $ext_dir/.registry" >&2
+            rm -f "$py_stderr"
+            return 1
         fi
-        rm -f "$py_stderr"
-        return 1
     fi
+
+    if [ -e "$ext_dir/.registry" ] || [ -L "$ext_dir/.registry" ]; then
+        if [ ! -f "$ext_dir/.registry" ] || [ ! -r "$ext_dir/.registry" ]; then
+            echo "Error: invalid extension registry $ext_dir/.registry" >&2
+            return 1
+        fi
+        echo "Error: Python 3 is required to honor the extension registry" >&2
+        return 2
+    fi
+
+    local ext extension_id
+    for ext in "$ext_dir"/*/; do
+        [ -d "$ext" ] || continue
+        extension_id=$(basename "$ext")
+        case "$extension_id" in *[!a-z0-9-]*) continue ;; esac
+        printf '%s\n' "$extension_id"
+    done
 }
 
 # Resolve a template name to a file path using the priority stack:
@@ -487,14 +529,18 @@ resolve_template() {
     local presets_dir="$repo_root/.specify/presets"
     if [ -d "$presets_dir" ]; then
         local registry_file="$presets_dir/.registry"
-        if [ -f "$registry_file" ]; then
+        local -a python_cmd=()
+        local _python_cmd_line
+        while IFS= read -r _python_cmd_line; do
+            python_cmd+=("$_python_cmd_line")
+        done < <(_python3_command)
+        if [ -f "$registry_file" ] && [ "${#python_cmd[@]}" -gt 0 ]; then
             # Read preset IDs sorted by priority (lower number = higher precedence).
             # The python3 call is wrapped in an if-condition so that set -e does not
             # abort the function when python3 exits non-zero (e.g. invalid JSON).
             local sorted_presets=""
-            if sorted_presets=$(SPECKIT_REGISTRY="$registry_file" _specify_python -c "
+            if sorted_presets=$(SPECKIT_REGISTRY="$registry_file" "${python_cmd[@]}" -c "
 import json, re, sys, os
-sys.stdout.reconfigure(newline='\n')
 try:
     with open(os.environ['SPECKIT_REGISTRY'], encoding='utf-8') as f:
         data = json.load(f)
@@ -534,7 +580,7 @@ except Exception:
                 done
             fi
         else
-            # No registry: scan directories in alphabetical order.
+            # Fallback: alphabetical directory order (no python3 available)
             for preset in "$presets_dir"/*/; do
                 [ -d "$preset" ] || continue
                 local candidate="$preset/templates/${template_name}.md"
@@ -587,6 +633,11 @@ resolve_template_content() {
     # Collect all layers (highest priority first)
     local -a layer_paths=()
     local -a layer_strategies=()
+    local -a layer_selectors=()
+    local -a layer_presets=()
+    local section_engine
+    section_engine="$(dirname "${BASH_SOURCE[0]}")/markdown_sections.py"
+    [ -f "$section_engine" ] || section_engine="$(dirname "${BASH_SOURCE[0]}")/../../src/specify_cli/markdown_sections.py"
 
     # Priority 1: Project overrides (always "replace")
     local override="$base/overrides/${template_name}.md"
@@ -606,10 +657,14 @@ resolve_template_content() {
         local registry_file="$presets_dir/.registry"
         local sorted_presets=""
         local registry_parsed=false
-        if [ -f "$registry_file" ]; then
-            if sorted_presets=$(SPECKIT_REGISTRY="$registry_file" _specify_python -c "
+        local -a python_cmd=()
+        local _python_cmd_line
+        while IFS= read -r _python_cmd_line; do
+            python_cmd+=("$_python_cmd_line")
+        done < <(_python3_command)
+        if [ -f "$registry_file" ] && [ "${#python_cmd[@]}" -gt 0 ]; then
+            if sorted_presets=$(SPECKIT_REGISTRY="$registry_file" "${python_cmd[@]}" -c "
 import json, re, sys, os
-sys.stdout.reconfigure(newline='\n')
 try:
     with open(os.environ['SPECKIT_REGISTRY'], encoding='utf-8') as f:
         data = json.load(f)
@@ -644,15 +699,21 @@ except Exception:
         if [ -n "$sorted_presets" ]; then
             while IFS= read -r preset_id; do
                 local strategy="replace"
+                local selector=""
                 local manifest_file=""
                 local manifest="$presets_dir/$preset_id/preset.yml"
                 local manifest_declared=false
                 if [ -f "$manifest" ]; then
+                    if [ "${#python_cmd[@]}" -eq 0 ]; then
+                        echo "Error: Python 3 and PyYAML are required to resolve preset template composition" >&2
+                        return 2
+                    fi
                     local result
                     local py_stderr
+                    local parse_status
                     py_stderr=$(mktemp)
-                    if ! result=$(SPECKIT_MANIFEST="$manifest" SPECKIT_TMPL="$template_name" _specify_python -c "
-import sys, os
+                    if result=$(SPECKIT_MANIFEST="$manifest" SPECKIT_TMPL="$template_name" SPECKIT_SECTION_ENGINE="$section_engine" "${python_cmd[@]}" -c "
+import sys, os, base64
 try:
     import yaml
 except ImportError:
@@ -676,7 +737,7 @@ try:
     if not templates:
         raise ValueError('manifest must provide at least one template')
     valid_types = ('template', 'command', 'script')
-    valid_strategies = ('replace', 'prepend', 'append', 'wrap')
+    valid_strategies = ('replace', 'prepend', 'append', 'wrap', 'replace-section')
     for t in templates:
         if not isinstance(t, dict):
             raise ValueError('manifest template entries must be mappings')
@@ -695,23 +756,31 @@ try:
             raise ValueError('invalid manifest template strategy')
         if t['type'] == 'script' and strategy not in ('replace', 'wrap'):
             raise ValueError('invalid manifest script strategy')
+        if strategy == 'replace-section' or 'selector' in t:
+            import runpy
+            engine = runpy.run_path(os.environ['SPECKIT_SECTION_ENGINE'])
+            engine['validate_section_selector'](strategy, t.get('selector'), present='selector' in t)
     for t in templates:
         if t.get('name') == os.environ['SPECKIT_TMPL'] and t.get('type', 'template') == 'template':
             file_value = t.get('file', '')
             strategy = t.get('strategy', 'replace')
-            print('found\t' + strategy + '\t' + file_value)
+            selector = base64.b64encode(t.get('selector', '').encode('utf-8')).decode('ascii')
+            print('found\t' + strategy + '\t' + file_value + '\t' + selector)
             sys.exit(0)
     print('absent\treplace\t')
 except Exception as exc:
     print(f'manifest_invalid: {exc}', file=sys.stderr)
     sys.exit(3)
 " 2>"$py_stderr"); then
-                        if grep -q '^yaml_missing$' "$py_stderr"; then
+                        parse_status=0
+                    else
+                        parse_status=$?
+                    fi
+                    if [ "$parse_status" -ne 0 ]; then
+                        if [ "$parse_status" -eq 2 ]; then
                             echo "Error: PyYAML is required to resolve preset template composition" >&2
-                        elif grep -q '^manifest_invalid:' "$py_stderr"; then
-                            echo "Error: invalid preset manifest $manifest" >&2
                         else
-                            echo "Error: failed to read preset manifest $manifest" >&2
+                            echo "Error: invalid preset manifest $manifest" >&2
                             cat "$py_stderr" >&2
                         fi
                         rm -f "$py_stderr"
@@ -719,7 +788,7 @@ except Exception as exc:
                     fi
                     if [ -n "$result" ]; then
                         local declaration
-                        IFS=$'\t' read -r declaration strategy manifest_file <<< "$result"
+                        IFS=$'\t' read -r declaration strategy manifest_file selector <<< "$result"
                         [ "$declaration" = "found" ] && manifest_declared=true
                         strategy=$(printf '%s' "$strategy" | tr '[:upper:]' '[:lower:]')
                     fi
@@ -747,6 +816,8 @@ except Exception as exc:
                 if [ -n "$candidate" ]; then
                     layer_paths+=("$candidate")
                     layer_strategies+=("$strategy")
+                    layer_selectors+=("$selector")
+                    layer_presets+=("$preset_id")
                     if [ "$strategy" = "replace" ]; then
                         effective_base_found=true
                         break
@@ -771,6 +842,8 @@ except Exception as exc:
             if [ -f "$candidate" ]; then
                 layer_paths+=("$candidate")
                 layer_strategies+=("replace")
+                layer_selectors+=("")
+                layer_presets+=("$extension_id")
                 effective_base_found=true
                 break
             fi
@@ -782,6 +855,8 @@ except Exception as exc:
     if [ "$effective_base_found" = false ] && [ -f "$core" ]; then
         layer_paths+=("$core")
         layer_strategies+=("replace")
+        layer_selectors+=("")
+        layer_presets+=("core")
     fi
 
     local count=${#layer_paths[@]}
@@ -847,6 +922,17 @@ except Exception as exc:
         layer_content="${layer_content%x}"
 
         case "$strat" in
+            replace-section)
+                if ! content=$(
+                    printf '%s' "$content" | "${python_cmd[@]}" "$section_engine" \
+                        --preset "${layer_presets[$i]}" --artifact "$template_name" \
+                        --selector-base64 -- "${layer_selectors[$i]}" "$path"
+                    status=$?; printf x; exit "$status"
+                ); then
+                    return 2
+                fi
+                content="${content%x}"
+                ;;
             replace) content="$layer_content" ;;
             prepend)
                 content=$(printf '%s\n\n%s' "$layer_content" "$content"; printf x)

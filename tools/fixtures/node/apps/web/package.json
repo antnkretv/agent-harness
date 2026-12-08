@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "lint": "eslint .",
-    "check": "tsc --noEmit -p . && eslint ."
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --test",
+    "check": "npm run typecheck && npm run lint"
   }
 }

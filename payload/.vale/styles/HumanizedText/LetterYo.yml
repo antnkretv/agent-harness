@@ -1,0 +1,6 @@
+extends: existence
+message: "Буква \"%s\": в текстах писать \"е\""
+scope: text
+level: error
+raw:
+  - '[ёЁ]'

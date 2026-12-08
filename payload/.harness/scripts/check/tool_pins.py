@@ -9,14 +9,15 @@ from pathlib import Path
 
 import ci_common
 import dotnet_sdk
-from ci_common import LIVE_DOC_PREFIXES, app_prefix, get_list, get_records, msg, setting, tracked, workflow_files
+import node_stack
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, doc_path, get_list, project_solutions, get_records, msg, rules_by_id, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
-NODE_VERSION_FILE = ROOT / ".node-version"
-PACKAGE_JSON = ROOT / "package.json"
 SETUP_NODE_ACTION = ROOT / ".github" / "actions" / "setup-node" / "action.yml"
 
+CSHARPIER = "1.4.2"
+DOTNET_TOOLS = ".config/dotnet-tools.json"
 AGENT_SECRETS = ("claude_code_oauth_token:", "claude-oauth-token:")
 COMMIT_DIGEST = re.compile(r"^[0-9a-f]{40}$")
 ACTION_REF = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
@@ -32,7 +33,7 @@ DOCUMENTED_IMAGE_VERSION = re.compile(
     rf"(?i)(?:(?:postgres|redis|node|python|aspnet|dotnet|golang|eclipse-temurin):{IMAGE_VERSION_TAG}\b|"
     rf"mcr\.microsoft\.com/[^\s`]+:{IMAGE_VERSION_TAG}\b)")
 DOCUMENTED_TFM_VERSION = re.compile(r"(?i)\bnet\d+\.\d+\b")
-HISTORICAL_PREFIXES = tuple(get_list("docs.historicalPrefixes", ()))
+HISTORICAL_PREFIXES = (*get_list("docs.historicalPrefixes", ()), doc_path("adr").rstrip("/") + "/")
 
 
 def read(path: Path) -> str:
@@ -67,41 +68,51 @@ def agent_workflow_pins() -> tuple[list[str], int]:
     return findings, seen
 
 
+def npm_wanted(package: dict) -> str:
+    engine = ((package.get("devEngines") or {}).get("packageManager") or {})
+    found = re.match(r"npm@([^+]+)", str(package.get("packageManager") or ""))
+    return str(engine.get("version") or (found.group(1) if found else ""))
+
+
 def node_contracts() -> tuple[list[str], str]:
     findings: list[str] = []
-    if not NODE_VERSION_FILE.is_file():
-        return [msg("pins_node_version_missing")], msg("value_absent")
-    version = read(NODE_VERSION_FILE).strip()
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        findings.append(msg("pins_node_version_form"))
-    if not PACKAGE_JSON.is_file():
-        findings.append(msg("pins_node_root_package"))
-    else:
+    versions: dict[str, str] = {}
+    for app in node_stack.apps():
+        place = node_stack.nearest(app["path"], node_stack.VERSION)
+        file = msg("pins_node_default") if place is None else node_stack.VERSION if place == "." else f"{place}/{node_stack.VERSION}"
+        version = versions.setdefault(file, node_stack.version() if place is None else read(ROOT / file).strip())
+        if place is not None and not re.fullmatch(r"\d+\.\d+\.\d+", version):
+            findings.append(msg("pins_node_version_form", file))
+        package = ROOT / (node_stack.nearest(app["path"], node_stack.LOCK) or app["path"]) / node_stack.PACKAGE
+        if not package.is_file():
+            findings.append(msg("pins_node_package", app["id"], relative(package)))
+            continue
         major = int(version.split(".", 1)[0]) if version[:1].isdigit() else 0
-        engine = json.loads(read(PACKAGE_JSON)).get("engines", {}).get("node")
+        engine = json.loads(read(package)).get("engines", {}).get("node")
         expected = f">={major}.0.0 <{major + 1}"
         if engine != expected:
-            findings.append(msg("pins_node_engine", engine or msg("value_absent"), expected))
+            findings.append(msg("pins_node_engine", relative(package), engine or msg("value_absent"), expected))
+    if len(set(versions.values())) > 1:
+        findings.append(msg("pins_node_versions_differ", ", ".join(f"{file} = {version}" for file, version in versions.items())))
+    npm = {place: wanted for place in node_stack.install_roots()
+           if (ROOT / place / node_stack.PACKAGE).is_file()
+           and (wanted := npm_wanted(json.loads(read(ROOT / place / node_stack.PACKAGE))))}
+    if len(set(npm.values())) > 1:
+        findings.append(msg("pins_npm_differ", ", ".join(f"{place}/{node_stack.PACKAGE} = {wanted}" for place, wanted in npm.items())))
     if SETUP_NODE_ACTION.is_file():
         action = read(SETUP_NODE_ACTION)
-        if "node-version-file: .node-version" not in action:
+        if "node-version: ${{ steps.version.outputs.node }}" not in action:
             findings.append(msg("pins_setup_node"))
-        if ".harness/provisioning/scripts/ensure-npm.sh" not in action:
+        if ".harness/kit/utils/provisioning/scripts/ensure-npm.sh" not in action:
             findings.append(msg("pins_setup_npm"))
         for workflow in map(Path, workflow_files()):
             if "actions/setup-node@" in read(workflow):
                 findings.append(msg("pins_setup_node_raw", relative(workflow)))
-    return findings, version
+    return findings, ", ".join(f"{file} = {version}" for file, version in versions.items()) or msg("value_absent")
 
 
 def solution_projects(solution: Path) -> list[Path]:
-    text = read(solution)
-    if solution.suffix == ".slnx":
-        listed = [node.get("Path", "") for node in ET.fromstring(text).iter() if node.tag.rsplit("}", 1)[-1] == "Project"]
-    else:
-        listed = SOLUTION_PROJECT.findall(text)
-    found = [Path(os.path.normpath(solution.parent / item.replace("\\", "/"))) for item in listed if item.endswith(".csproj")]
-    return [path for path in found if path.is_file() and path.is_relative_to(ROOT)]
+    return [path for path in dotnet_sdk.solution_projects(solution) if path.is_file() and path.is_relative_to(ROOT)]
 
 
 def msbuild_files() -> list[Path]:
@@ -151,7 +162,6 @@ ARGUMENT = r"\s*'?([^,')]+?)'?\s*"
 ABOVE = re.compile(rf"\$\(\[MSBuild\]::GetPathOfFileAbove\({ARGUMENT}(?:,{ARGUMENT})?\)\)")
 FOLDER_ABOVE = re.compile(rf"\$\(\[MSBuild\]::GetDirectoryNameOfFileAbove\({ARGUMENT},{ARGUMENT}\)\)(.*)")
 NORMALIZE = re.compile(r"\$\(\[MSBuild\]::Normalize(?:Path|Directory)\((.*)\)\)")
-SOLUTION_PROJECT = re.compile(r'^Project\("[^"]*"\)\s*=\s*"[^"]*",\s*"([^"]+\.csproj)"', re.MULTILINE)
 
 
 def import_target(path: Path, project: str) -> Path | None:
@@ -204,19 +214,23 @@ def imported(path: Path) -> set[Path]:
     return set().union(*walk([path]))
 
 
-def dotnet_contracts(solution: Path) -> tuple[list[str], str, int]:
-    findings: list[str] = []
+def sdk_contract(solution: Path) -> tuple[list[str], str]:
     sdk_pin = dotnet_sdk.pin(solution, ROOT)
     sdk = sdk_pin.version or msg("value_absent")
     if sdk_pin.problem == "missing":
-        findings.append(msg("pins_global_json_missing", relative(sdk_pin.path)))
-    elif sdk_pin.problem == "unreadable":
-        findings.append(msg("pins_global_json_unreadable", relative(sdk_pin.path)))
-    elif sdk_pin.problem:
-        findings.append(msg("pins_dotnet_sdk_form", sdk))
-    found = msbuild_files()
-    manifests = {path for path in found if path.suffix in (".props", ".targets") or path.is_relative_to(solution.parent)}
-    manifests |= set(solution_projects(solution))
+        return [msg("pins_global_json_missing", relative(sdk_pin.path))], sdk
+    if sdk_pin.problem == "unreadable":
+        return [msg("pins_global_json_unreadable", relative(sdk_pin.path))], sdk
+    if sdk_pin.problem:
+        return [msg("pins_dotnet_sdk_form", sdk)], sdk
+    return [], sdk
+
+
+def package_contracts(solutions: list[Path]) -> tuple[list[str], int]:
+    findings: list[str] = []
+    manifests = {path for path in msbuild_files() if path.suffix in (".props", ".targets")
+                 or any(path.is_relative_to(solution.parent) for solution in solutions)}
+    manifests |= {project for solution in solutions for project in solution_projects(solution)}
     consumers: dict[Path, set[Path]] = {}
     used: dict[Path, set[str]] = {}
     for project in sorted(path for path in manifests if path.suffix == ".csproj"):
@@ -262,13 +276,30 @@ def dotnet_contracts(solution: Path) -> tuple[list[str], str, int]:
             findings.append(msg("pins_central_missing", relative(path), package))
         for package in sorted(declared[path] - users[path]):
             findings.append(msg("pins_central_unused", relative(path), package))
-    return findings, sdk, sum(map(len, declared.values()))
+    return findings, sum(map(len, declared.values()))
+
+
+def formatter_pins() -> list[str]:
+    if "off" in rules_by_id().get("dotnet-format", {"off": {}}):
+        return []
+    findings = []
+    for folder in dict.fromkeys(app_prefix(str(app.get("path", "."))) for app in get_records("apps", []) if app.get("stack") == "dotnet"):
+        path = ROOT / folder / DOTNET_TOOLS
+        try:
+            version = json.loads(read(path)).get("tools", {}).get("csharpier", {}).get("version")
+        except (OSError, ValueError, AttributeError):
+            version = None
+        if version != CSHARPIER:
+            findings.append(msg("pins_csharpier", relative(path), version or msg("value_absent"), CSHARPIER))
+    return findings
 
 
 def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pattern, ...]) -> list[str]:
     locations = []
+    owned = ci_common.kit_owned()
     for path in tracked():
-        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path):
+        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path) or path in owned \
+                or ci_common.skill_path(path):
             continue
         if path != "README.md" and not path.startswith(scopes):
             continue
@@ -283,7 +314,7 @@ def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pat
 
 def documented_versions() -> list[str]:
     apps = (app_prefix(str(app.get("path", "."))) for app in get_records("apps", []))
-    scopes = ("docs/", *LIVE_DOC_PREFIXES, *(prefix for prefix in apps if prefix))
+    scopes = (DOCS_DIR, *LIVE_DOC_PREFIXES, *(prefix for prefix in apps if prefix))
     patterns = (DOCUMENTED_TOOL_VERSION, DOCUMENTED_IMAGE_VERSION, DOCUMENTED_TFM_VERSION)
     return [msg("pins_tool_not_manifest", location) for location in documented_version_locations(scopes, patterns)]
 
@@ -299,20 +330,24 @@ def main() -> int:
     if "node" in active:
         findings, version = node_contracts()
         failures.extend(findings)
-        print(f"  Node.js: .node-version = {version}")
-    solution = setting("backend/dotnet", "solution", "")
-    if "dotnet" in active or solution:
-        if not solution or not (ROOT / solution).is_file():
-            failures.append(msg("pins_solution_missing", solution or msg("value_absent")))
-        else:
-            findings, sdk, count = dotnet_contracts(ROOT / solution)
-            failures.extend(findings)
-            print(f"  .NET SDK: {relative(dotnet_sdk.pin(ROOT / solution, ROOT).path)} = {sdk}")
-            print(msg("pins_summary_nuget", count))
+        print(f"  Node.js: {version}")
+    solutions = project_solutions()
+    if "dotnet" in active and not solutions:
+        failures.append(msg("pins_solution_missing", msg("value_absent")))
+    present = [ROOT / solution for solution in solutions if (ROOT / solution).is_file()]
+    failures += [msg("pins_solution_missing", solution) for solution in solutions if not (ROOT / solution).is_file()]
+    for solution in present:
+        findings, sdk = sdk_contract(solution)
+        failures.extend(findings)
+        print(f"  .NET SDK: {relative(dotnet_sdk.pin(solution, ROOT).path)} = {sdk}")
+    failures.extend(formatter_pins())
+    if present:
+        findings, count = package_contracts(present)
+        failures.extend(findings)
+        print(msg("pins_summary_nuget", count))
     if failures:
         print("\n" + msg("pins_diverged"))
         for failure in failures:
             print(f"  {failure}")
         return 1
-    print(msg("pins_consistent"))
     return 0

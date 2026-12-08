@@ -88,7 +88,8 @@ if [ -z "$FEATURE_DESCRIPTION" ]; then
 fi
 
 # Trim whitespace and validate description is not empty (e.g., user passed only whitespace)
-FEATURE_DESCRIPTION=$(echo "$FEATURE_DESCRIPTION" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
+# printf (not echo) keeps option-like descriptions such as "-n"/"-e"/"-E" as text, not options.
+FEATURE_DESCRIPTION=$(printf '%s\n' "$FEATURE_DESCRIPTION" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
 if [ -z "$FEATURE_DESCRIPTION" ]; then
     echo "Error: Feature description cannot be empty or contain only whitespace" >&2
     exit 1
@@ -183,7 +184,22 @@ unicode_words() {
     local name="${1//$'\n'/ }"
     local separator="$2"
     if printf '%s' "$name" | contains_non_ascii; then
-        printf '%s' "$name" | _specify_python -c '
+        local -a python_cmd=()
+        local override="${SPECKIT_PYTHON_EXECUTABLE:-${SPECKIT_PYTHON:-}}"
+        if [ -n "$override" ] && command -v "$override" >/dev/null 2>&1 &&
+            "$override" -c 'import sys; raise SystemExit(sys.version_info.major != 3)' >/dev/null 2>&1; then
+            python_cmd=("$override")
+        else
+            local python_line
+            while IFS= read -r python_line; do
+                python_cmd+=("$python_line")
+            done < <(_python3_command)
+        fi
+        if [ "${#python_cmd[@]}" -eq 0 ]; then
+            echo "Error: Python 3 is required to create a Unicode feature name" >&2
+            return 1
+        fi
+        printf '%s' "$name" | "${python_cmd[@]}" -c '
 import sys
 value = sys.stdin.buffer.read().decode("utf-8")
 lower = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")

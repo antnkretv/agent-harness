@@ -1,12 +1,3 @@
-"""Слой комментариев: история - в git, трассировка - в спеке, длинный разбор - в runbook.
-
-Стандарт - docs/platform/standards/code-comments.md.
-
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py                  # изменения против базы
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --all            # все отслеживаемое дерево
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-comments.py --files a.sh b.cs
-"""
-
 from __future__ import annotations
 import argparse
 import functools
@@ -14,37 +5,28 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, TEST_PATH, base_ref, changed_files, generated, get_record, git, listed, machine_text, modules, msg, payload, tracked
+from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, generated, kit_layer, listed, machine_text, msg, kit_record, rule_setting, rules_by_id, say, skill_path, test_file, tracked
 
-STANDARD = modules().get("comment-layer", {}).get("doc") or "docs/platform/standards/code-comments.md"
+TOOL = "check-comments"
+STANDARD = rules_by_id()["comment-layer"]["doc"]
 
-RULES = get_record("docs.comments", {})
-RULE_KEYS = ("plain", "doc", "density", "constantFloor", "traceability", "moodGuard", "history", "failure")
-NESTED_KEYS = {"plain": ("lines", "words", "chars"), "doc": ("lines", "words", "chars"), "density": ("max", "floor")}
-MISSING = [key for key in RULE_KEYS if key not in RULES] + [
-    f"{key}.{field}" for key, fields in NESTED_KEYS.items() if isinstance(RULES.get(key), dict)
-    for field in fields if field not in RULES[key]] if RULES else []
-SETTINGS = {} if MISSING else RULES
+SETTINGS = {key: rule_setting("comment-layer", key) for key in ("plain", "doc", "density", "constantFloor")}
 
 HASH_SUFFIXES = (".sh", ".bash", ".ps1", ".psm1", ".yml", ".yaml", ".py", ".toml")
 CONSTANT_SUFFIXES = (".cs", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
 SLASH_SUFFIXES = CONSTANT_SUFFIXES + (".vue", ".css", ".scss")
-JSON_SUFFIXES = (".json",)
-
-JSON_COMMENT = re.compile(r'^"_"\s*:\s*(.*)$')
-
-LINTED_SUFFIXES = HASH_SUFFIXES + SLASH_SUFFIXES + JSON_SUFFIXES
+LINTED_SUFFIXES = HASH_SUFFIXES + SLASH_SUFFIXES
 
 PRAGMA = re.compile(r"comments-check:\s*(off|on)\b")
 
-DIRECTIVE = re.compile(r"^(?:shellcheck\s|noqa\b|pylint:|type:\s*ignore|eslint-|@ts-|<reference\s)")
+DIRECTIVE = re.compile(r"^(?:shellcheck\s|noqa\b|pylint:|type:\s*ignore|eslint-|@ts-|<reference\s|(?:harness|project):(?:begin|end)\b|Requires\s+-)")
 
 SHEBANG = re.compile(r"^#!.*\b(?:ba|z|k)?sh\b|^#!.*\bpython3?\b|^#!.*\bpwsh\b")
 
 HELP_RANGE = re.compile(r"""sed\s+-n\s+["']?(\d+),(\d+)p["']?\s+["']?\$0""")
 HELP_SCAN = re.compile(r"""awk\s+'NR==1\{next\}\s*/\^#/|print_header_help\s+["']?\$0""")
 
-TRACEABILITY = re.compile(SETTINGS.get("traceability", r"(?!)"))
+TRACEABILITY = re.compile(r"\bN?FR-\d+\b")
 DOC_REFERENCE = re.compile(r"""<(?:see|seealso|paramref|typeparamref)\s+(?:cref|langword|name|href)="([^"]*)"\s*/>|\{@link(?:code|plain)?\s+([^}|\s]+)[^}]*\}""")
 DOC_TAG = re.compile(r"</?[A-Za-z][\w:-]*(?:\s+[\w:-]+=\"[^\"]*\")*\s*/?>|(?<!\S)@\w+|\{[^{}]*\}")
 
@@ -55,10 +37,15 @@ SCRIPT_CONSTANT = re.compile(r"\bconst\s+([A-Z][A-Z0-9_]*)\s*(?::\s*number\s*)?=
 COMMENT_NUMBER = re.compile(r"(?<![\w.,:/-])([1-9][\d_]*(?:[.,]\d+)?|0[.,]\d+)(?![\d_%:/-]|[.,]\d)")
 PROJECT_FILE = ".csproj"
 
-MOOD_GUARD = re.compile(SETTINGS.get("moodGuard", r"(?!)"), re.IGNORECASE)
+MOOD_GUARD = re.compile(r"\b(?:иначе|бы|если|когда|без\s+(?:этого|него|нее|них)|otherwise|would|without|if|when)\b", re.IGNORECASE)
 
-HISTORY = tuple(re.compile(pattern, re.IGNORECASE) for pattern in SETTINGS.get("history", []))
-FAILURE = tuple(re.compile(pattern, re.IGNORECASE) for pattern in SETTINGS.get("failure", []))
+HISTORY = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+    r"\bраньше\s+(?:здесь|тут|был[аио]?|использовал\w*)\b",
+    r"\bпередела(?:л|ла|ло|ли|но|ны)\b",
+    r"\bв\s+(?:прошлой|предыдущей|старой)\s+(?:версии|реализации)\b",
+    r"\b(?:PR|MR|issue)\s*[#!]\d+"))
+FAILURE = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+    r"\bпада(?:л|ла|ло|ли)\b", r"\bупал[аио]?\b", r"\bломал(?:ся|ась|ось|ись)?\b", r"\bcrashed\b"))
 
 
 def tracked_files() -> list[str]:
@@ -73,8 +60,6 @@ def family(path: str, text: str) -> str | None:
         return "hash"
     if path.endswith(SLASH_SUFFIXES):
         return "slash"
-    if path.endswith(JSON_SUFFIXES):
-        return "json" if '"_"' in text else None
     head = text.splitlines()[0] if text else ""
     if "." not in os.path.basename(path) and SHEBANG.match(head):
         return "hash"
@@ -84,7 +69,7 @@ def family(path: str, text: str) -> str | None:
 def selectable(paths: list[str]) -> list[str]:
     picked = []
     for path in paths:
-        if machine_text(path) or payload(path):
+        if machine_text(path) or kit_record(path) or kit_layer(path) or skill_path(path):
             continue
         if not path.endswith(LINTED_SUFFIXES) and "." in os.path.basename(path):
             continue
@@ -97,8 +82,6 @@ def selectable(paths: list[str]) -> list[str]:
 def comment_lines(path: str, text: str) -> list[tuple[int, str, str]]:
     found: list[tuple[int, str, str]] = []
     kind = family(path, text)
-    if kind == "json":
-        return manifest_comment_lines(text)
     hashed = kind == "hash"
     enabled = True
     block: str | None = None
@@ -137,34 +120,6 @@ def comment_lines(path: str, text: str) -> list[tuple[int, str, str]]:
             if "*/" not in line[2:]:
                 block = kind
     return found
-
-
-def manifest_comment_lines(text: str) -> list[tuple[int, str, str]]:
-    found: list[tuple[int, str, str]] = []
-    inside = False
-    for number, raw in enumerate(text.splitlines(), start=1):
-        line = raw.strip()
-        if inside:
-            if line.startswith("]"):
-                inside = False
-                continue
-            found.append((number, manifest_text(line), "plain"))
-            continue
-        match = JSON_COMMENT.match(line)
-        if not match:
-            continue
-        rest = match.group(1).strip()
-        if rest.startswith("["):
-            inside = not rest.endswith(("]", "],"))
-            rest = rest[1:].strip()
-        body = manifest_text(rest)
-        if body:
-            found.append((number, body, "plain"))
-    return found
-
-
-def manifest_text(line: str) -> str:
-    return line.strip().rstrip(",").strip().strip('"')
 
 
 def trailing_comments(text: str) -> list[tuple[int, str]]:
@@ -335,7 +290,7 @@ def project_constants(folder: str | None) -> dict[str, float]:
         return {}
     values: dict[str, float] = {}
     ambiguous: set[str] = set()
-    for source in git("ls-files", "--", posixpath.join(folder, "*.cs")).splitlines():
+    for source in gate_git("ls-files", "--", posixpath.join(folder, "*.cs"), unread=msg("gate_tree_unread")).splitlines():
         with open(os.path.join(ROOT, source), encoding="utf-8", errors="replace") as handle:
             for name, value in declared(handle.read(), CS_CONSTANT).items():
                 if values.setdefault(name, value) != value:
@@ -344,7 +299,7 @@ def project_constants(folder: str | None) -> dict[str, float]:
 
 
 def constants(path: str, text: str, found: list[tuple[int, str, str]], marked: set[int]) -> list[tuple[int, str, str]]:
-    if not path.endswith(CONSTANT_SUFFIXES) or TEST_PATH.search(relative(path)):
+    if not path.endswith(CONSTANT_SUFFIXES) or test_file(relative(path), text):
         return []
     mentioned = [
         (line, match.group(1), number(match.group(1)))
@@ -385,22 +340,15 @@ def density(text: str, marked: set[int], counted: int) -> list[tuple[int, str, s
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=msg("comments_cli"))
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help="все отслеживаемые файлы под стандартом")
-    scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список файлов")
-    parser.add_argument("--base", help="база сравнения для режима изменений")
-    parser.add_argument("--worktree", action="store_true", help="добавить незакоммиченные изменения")
+    scope.add_argument("--all", action="store_true", help=msg("comments_cli_all"))
+    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
+    parser.add_argument("--base", help=msg("help_base"))
     args = parser.parse_args()
 
-    if not RULES:
-        say(msg("comments_unset"))
+    if "off" in rules_by_id()["comment-layer"]:
         return 0
-    if MISSING:
-        say(msg("comments_rules_incomplete", ", ".join(MISSING)))
-        return 1
     if args.all:
         candidates = tracked_files()
     elif args.files:
@@ -408,9 +356,9 @@ def main() -> int:
     else:
         base = base_ref(args.base)
         if not base:
-            say(msg("gate_no_base"))
-            return 0
-        candidates = changed_files(base, args.worktree)
+            say(TOOL, msg("gate_no_base"), sys.stderr)
+            return UNCHECKED
+        candidates = changed_since(base)
 
     files = selectable(candidates)
     if not files:
@@ -422,12 +370,7 @@ def main() -> int:
             print(f"{path}:{number}: {rule}: {message}")
 
     if not findings:
-        say(msg("gate_clean", len(files)))
         return 0
 
-    say(msg("comments_failed", len(findings), STANDARD))
+    say(TOOL, msg("comments_failed", len(findings), STANDARD), sys.stderr)
     return 1
-
-
-def say(message: str) -> None:
-    print(f"check-comments: {message}", file=sys.stderr)

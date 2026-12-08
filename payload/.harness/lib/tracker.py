@@ -4,7 +4,6 @@ import argparse
 import functools
 import os
 import re
-import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
@@ -13,8 +12,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from commit_text import TYPES as COMMIT_TYPES  # noqa: E402
-from manifest import adapter, get  # noqa: E402
+from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
+from git_command import git_run  # noqa: E402
+from manifest import adapter, required  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
@@ -38,7 +38,7 @@ CYRILLIC = dict(zip(map(chr, (*range(0x430, 0x450), 0x451)),
 
 
 def gitflow() -> bool:
-    return get("git.branchConvention", "conventional") == "gitflow"
+    return required("git.branchConvention") == "gitflow"
 
 
 def branch_kinds() -> tuple[str, ...]:
@@ -48,7 +48,7 @@ def branch_kinds() -> tuple[str, ...]:
 def branch_kind(commit_type: str, base: str = "") -> str:
     if not gitflow():
         return commit_type
-    if commit_type == "fix" and base.removeprefix("origin/") == get("git.releaseBranch", ""):
+    if commit_type == "fix" and base.removeprefix("origin/") == required("git.releaseBranch"):
         return "hotfix"
     return FLOWS.get(commit_type, "chore")
 
@@ -241,10 +241,6 @@ def __getattr__(name: str):
     return getattr(active(), name)
 
 
-def git(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
-
-
 PARTIAL = 3
 
 
@@ -260,9 +256,9 @@ def brought(sha: str, change, problems: list[str]) -> set[int]:
 
     if not change.head_sha:
         return set()
-    if git("cat-file", "-e", f"{change.head_sha}^{{commit}}").returncode:
-        git("fetch", "--quiet", "--no-tags", "origin", change.fetch_ref)
-    log = git("log", "--format=%B%x00", f"{sha}^1..{change.head_sha}")
+    if git_run("cat-file", "-e", f"{change.head_sha}^{{commit}}", check=False).returncode:
+        git_run("fetch", "--quiet", "--no-tags", "origin", change.fetch_ref, check=False)
+    log = git_run("log", "--format=%B%x00", f"{sha}^1..{change.head_sha}", check=False)
     if log.returncode:
         problem(problems, msg("tracker_close_commits_unread", forge.change_ref(change.number), log.stderr.strip()))
         return set()
@@ -270,9 +266,9 @@ def brought(sha: str, change, problems: list[str]) -> set[int]:
 
 
 def pushed(sha: str, before: str) -> list[str]:
-    if not before.strip("0") or git("merge-base", "--is-ancestor", before, sha).returncode:
+    if not before.strip("0") or git_run("merge-base", "--is-ancestor", before, sha, check=False).returncode:
         return [sha]
-    listed = git("rev-list", "--first-parent", "--reverse", f"{before}..{sha}")
+    listed = git_run("rev-list", "--first-parent", "--reverse", f"{before}..{sha}", check=False)
     return listed.stdout.split() if listed.returncode == 0 and listed.stdout.split() else [sha]
 
 
@@ -290,8 +286,8 @@ def close_merged(adapter: Tracker, sha: str, before: str = "") -> int:
 def close_commit(adapter: Tracker, sha: str, problems: list[str]) -> int:
     import forge
 
-    base = get("git.baseBranch", "develop")
-    message = git("log", "-1", "--format=%B", sha)
+    base = required("git.baseBranch")
+    message = git_run("log", "-1", "--format=%B", sha, check=False)
     if message.returncode:
         print(message.stderr.strip(), file=sys.stderr)
         return 1
@@ -339,7 +335,6 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
         return close_merged(adapter, args.sha, args.before)
     elif args.command == "assign":
         adapter.assign(args.key)
-        print(msg("tracker_assigned", adapter.issue_ref(args.key), adapter.login()))
     else:
         from authorship import sign, unsigned
         from text_data import unmarked
@@ -365,27 +360,27 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Трекер задач для shell, установщика, агентов и CI.")
+    parser = argparse.ArgumentParser(description=msg("tracker_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("probe-branch", help="ветка задачи по конвенции веток для пробы гейта; пусто - трекера нет")
-    branch = commands.add_parser("branch-issue", help="ключ задачи, которую называет ветка; пусто - ветка не задачи")
+    commands.add_parser("probe-branch", help=msg("tracker_cli_probe_branch"))
+    branch = commands.add_parser("branch-issue", help=msg("tracker_cli_branch_issue"))
     branch.add_argument("branch")
-    commands.add_parser("issue", help="задача объектом JSON").add_argument("key")
-    commands.add_parser("notes", help="комментарии задачи списком JSON, от раннего к позднему").add_argument("key")
-    commands.add_parser("find", help="открытые задачи с меткой списком JSON").add_argument("--label", required=True)
-    commands.add_parser("login", help="учетная запись токена трекера в форме автора комментария")
-    commands.add_parser("assign", help="назначить задачу учетной записи токена трекера").add_argument("key")
-    merged = commands.add_parser("close-merged", help="закрыть задачи по закрывающим ссылкам запросов, которые push влил в базовую ветку")
-    merged.add_argument("--sha", required=True, help="коммит базовой ветки после push")
-    merged.add_argument("--before", default="", help="голова ветки до push: разбираются коммиты первого родителя после нее")
-    for write in (commands.add_parser("comment", help="комментарий к задаче"),
-                  commands.add_parser("update", help="тело задачи взамен прежнего")):
+    commands.add_parser("issue", help=msg("tracker_cli_issue")).add_argument("key")
+    commands.add_parser("notes", help=msg("tracker_cli_notes")).add_argument("key")
+    commands.add_parser("find", help=msg("tracker_cli_find")).add_argument("--label", required=True)
+    commands.add_parser("login", help=msg("tracker_cli_login"))
+    commands.add_parser("assign", help=msg("tracker_cli_assign")).add_argument("key")
+    merged = commands.add_parser("close-merged", help=msg("tracker_cli_close_merged"))
+    merged.add_argument("--sha", required=True, help=msg("tracker_cli_sha"))
+    merged.add_argument("--before", default="", help=msg("tracker_cli_before"))
+    for write in (commands.add_parser("comment", help=msg("tracker_cli_comment")),
+                  commands.add_parser("update", help=msg("tracker_cli_update"))):
         write.add_argument("key")
-        write.add_argument("--body-file", required=True, help="файл с текстом в UTF-8")
-    create = commands.add_parser("create", help="новая задача; печатает ее ключ и адрес")
+        write.add_argument("--body-file", required=True, help=msg("tracker_cli_body_file"))
+    create = commands.add_parser("create", help=msg("tracker_cli_create"))
     create.add_argument("--title", required=True)
-    create.add_argument("--body-file", required=True, help="файл с текстом в UTF-8")
-    create.add_argument("--label", action="append", default=[], help="метка задачи; можно несколько")
+    create.add_argument("--body-file", required=True, help=msg("tracker_cli_body_file"))
+    create.add_argument("--label", action="append", default=[], help=msg("tracker_cli_label"))
     args = parser.parse_args()
     adapter = active()
     if args.command in ("issue", "notes", "find", "comment", "update", "create", "login", "assign", "close-merged"):

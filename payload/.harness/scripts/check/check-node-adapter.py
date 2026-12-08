@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -9,7 +10,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, app_prefix, generated_path, get_records, msg, setting, tracked  # noqa: E402
+from ci_common import ROOT, UNCHECKED, app_prefix, generated_path, get_records, harness_file, msg, rule_setting, tracked  # noqa: E402
+from manifest import unset_roles, waived  # noqa: E402
 
 CONFIGS = ("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts")
 SOURCE = re.compile(r"\.(ts|tsx|mts|cts)$")
@@ -65,11 +67,15 @@ def rule_modules(config: str) -> list[str]:
 
 def adapter_config(folder: str, config: str, sources: list[str], modules: list[str]) -> tuple[dict | None, str]:
     app = os.path.join(ROOT, folder)
-    done = subprocess.run(["node", os.path.join(ROOT, ".harness", "scripts", "check", "eslint-adapter.mjs"), ROOT, app, config],
-                          input=json.dumps({"sources": sources, "modules": modules}), cwd=app, capture_output=True, text=True, encoding="utf-8")
+    done = subprocess.run(["node", harness_file("scripts/check/eslint-adapter.mjs"), ROOT, app, config],
+                          input=json.dumps({"sources": sources, "modules": modules}), cwd=app, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode != 0:
         return None, (done.stderr or done.stdout).strip()[-400:]
     return json.loads(done.stdout), ""
+
+
+class Unread(Exception):
+    pass
 
 
 def check_app(app: dict, files: list[str]) -> list[str]:
@@ -78,16 +84,15 @@ def check_app(app: dict, files: list[str]) -> list[str]:
     config = config_of(folder)
     if config is None:
         return [msg("node_adapter_no_config", app["id"], folder)]
-    layerless = bool(str(app.get("architectureWaiver") or "").strip())
     sources = [path for path in files if path.startswith(prefix) and SOURCE.search(path)
                and "/node_modules/" not in path and not path.endswith(".d.ts") and not generated_path(path)]
     if not sources:
         return [msg("node_adapter_no_sources", app["id"])]
     modules = rule_modules(prefix + config)
-    declared = setting(f"{app.get('side', 'frontend')}/node", "rules", [])
+    declared = rule_setting("node-adapter", "rules")
     found, error = adapter_config(folder, config, [path[len(prefix):] for path in sources], modules)
     if found is None:
-        return [msg("node_adapter_print_failed", app["id"], config, error)]
+        raise Unread(msg("node_adapter_print_failed", app["id"], config, error))
     problems = [msg("node_adapter_rules_unwired", app["id"], prefix + config, module)
                 for module in declared if module not in modules]
     if not found["sources"]:
@@ -99,7 +104,9 @@ def check_app(app: dict, files: list[str]) -> list[str]:
                      for name, wanted in found["required"].items() if not holds(wanted, rules.get(name))]
         problems += [msg("node_adapter_rule_weakened", app["id"], source, name)
                      for name, rule in (group["imports"] or {}).items() if not holds(rule["wanted"], rule["given"])]
-    if not found["layers"] and not layerless:
+    if not found["layers"] and not waived(app, "architecture"):
+        if "architecture" in unset_roles(app) and not problems:
+            raise Unread(msg("node_adapter_architecture_unset", app["id"], config))
         problems.append(msg("node_adapter_no_layers", app["id"], config))
     problems += [msg("node_adapter_rule_weakened", app["id"], probe, name)
                  for probe, rules in found["layers"].items()
@@ -108,15 +115,20 @@ def check_app(app: dict, files: list[str]) -> list[str]:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("node_adapter_cli")).parse_args()
     apps = [app for app in get_records("apps", []) if app.get("stack") == "node"]
     files = tracked()
-    problems = [problem for app in apps for problem in check_app(app, files)]
-    for problem in problems:
+    problems, unread = [], []
+    for app in apps:
+        try:
+            problems += check_app(app, files)
+        except Unread as error:
+            unread.append(str(error))
+    for problem in problems + unread:
         print(f"  {problem}")
-    if problems:
-        print(msg("node_adapter_failed", len(problems)))
-        return 1
-    print(msg("node_adapter_clean", len(apps)))
+    if problems or unread:
+        print(msg("node_adapter_failed", len(problems) + len(unread)))
+        return 1 if problems else UNCHECKED
     return 0
 
 

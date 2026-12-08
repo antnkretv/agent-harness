@@ -1,8 +1,26 @@
 #!/usr/bin/env bash
 
+harness_project_root() {
+  local dir lib
+  lib="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null && pwd -L)" || lib=""
+  case "$lib" in
+    */.harness/kit/lib) printf '%s\n' "${lib%/.harness/kit/lib}"; return 0 ;;
+  esac
+  dir="$PWD"
+  while :; do
+    if [ -e "$dir/.git" ]; then printf '%s\n' "$dir"; return 0; fi
+    [ -n "$dir" ] && [ "$dir" != / ] || break
+    dir="${dir%/*}"
+  done
+  [ -n "${AGENT_PROJECT_DIR:-}" ] || return 1
+  printf '%s\n' "$AGENT_PROJECT_DIR"
+}
+
+_HARNESS_ROOT="$(harness_project_root)" || _HARNESS_ROOT=""
+
 harness_settings() {
   local file line key
-  for file in "${BASH_SOURCE[0]%/*}/../settings.env" "${BASH_SOURCE[0]%/*}/../settings.defaults.env"; do
+  for file in "${_HARNESS_ROOT:-.}/.harness/settings.env" "${BASH_SOURCE[0]%/*}/../settings.defaults.env"; do
     [ -r "$file" ] || continue
     while IFS= read -r line || [ -n "$line" ]; do
       line="${line%$'\r'}"

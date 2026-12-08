@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 
-# shellcheck source=messages.env
-. "$(dirname "${BASH_SOURCE[0]}")/messages.env"
+for _registry in "$(dirname "${BASH_SOURCE[0]}")"/messages.env "$(dirname "${BASH_SOURCE[0]}")"/*/messages.env; do
+  # shellcheck source=/dev/null
+  . "$_registry"
+done
 
 # shellcheck source=../lib/forge.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/forge.sh"
-
-msg() { platform_msg "$@"; }
-
-say() { printf '%s\n' "$(msg "$@")"; }
-warn() { platform_warn "$@"; }
-die() { platform_die "$@"; }
 
 annotate() {
   local level="$1"

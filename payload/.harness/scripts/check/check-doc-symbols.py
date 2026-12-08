@@ -1,33 +1,4 @@
 #!/usr/bin/env python3
-"""Имена из документов области существуют в коде.
-
-Документ фичи называет классы, компоненты и константы обратными кавычками:
-`OrderPricingPolicy`, `MAX_RETRY_COUNT`, `GROUP_CONFIG`. Код
-переименовывают, документ остается прежним, и читатель ищет то, чего нет.
-Расхождение это перечислимое: множество документов области конечно, а
-существование имени проверяется поиском по дереву. Значит его держит гейт, а
-не проход ревью - тот находил такие строки по одной за круг и не сходился.
-
-Охват узкий намеренно: префиксы `docs.liveDocPrefixes` манифеста (по умолчанию
-`docs/features/`) и `docs/` приложений манифеста, кроме документов, которые
-ставит комплект, - документы, которые описывают действующий код. Спеки и ADR не проверяются: спека
-описывает замысел, чей код может быть еще не написан, а ADR это решение с датой.
-
-Правило существования мягкое: имя обязано встретиться подстрокой хоть в одном
-отслеживаемом файле не-документе. Так `AGENT_RUNS_ON` находится внутри
-`vars.AGENT_RUNS_ON`, а имя, живущее только во внешнем пакете, считается отсутствующим.
-
-Источником имен идет рукописный код. Проза (`.md`, `.txt`) и сгенерированное
-исключены: старое имя живет в миграции EF вечно и прикрыло бы переименование
-сущности. У сгенерированного зачитывается имя файла - имя миграции живет в нем.
-
-Прогон идет по всему охвату: диффового режима у гейта нет - имя пропадает из
-кода правкой кода, а не правкой документа, и обход дерева стоит секунды.
-
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-doc-symbols.py --all
-    ./.harness/hooks/python.cmd .harness/scripts/check/check-doc-symbols.py --files docs/features/<фича>/README.md
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -38,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import LIVE_DOC_PREFIXES, ROOT, generated, get_list, kit_owned, msg, tracked  # noqa: E402
+from ci_common import LIVE_DOC_PREFIXES, ROOT, UNCHECKED, generated, get_list, kit_owned, methodology, msg, skill_path, tracked  # noqa: E402
 from generated_sources import authored  # noqa: E402
 
 SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/docs/" for path in get_list("apps[].path", [])
@@ -67,7 +38,7 @@ def names(path: str) -> list[str]:
 
 BINARY = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".woff", ".woff2",
           ".ttf", ".pdf", ".zip", ".gz", ".webp", ".mp4", ".drawio")
-PROSE = (".md", ".txt")
+PROSE = tuple(methodology("review.prose.suffixes"))
 TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -101,24 +72,22 @@ def inside_longer(paths: list[str], unknown: set[str]) -> set[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=msg("symbols_cli"))
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help="все документы охвата")
-    scope.add_argument("--files", nargs="+", metavar="PATH", help="явный список документов")
+    scope.add_argument("--all", action="store_true", help=msg("symbols_cli_all"))
+    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("symbols_cli_files"))
     args = parser.parse_args()
 
     files = tracked()
     owned = kit_owned()
     docs = [path for path in (args.files or files)
-            if path.startswith(SCOPE) and path.endswith(".md") and authored(path, owned)]
+            if path.startswith(SCOPE) and path.endswith(".md") and not skill_path(path) and authored(path, owned)]
     if not docs:
         if args.files:
             print(msg("symbols_nothing"))
             return 0
-        print(msg("symbols_scope_empty"))
-        return 2
+        print(msg("symbols_scope_empty"), file=sys.stderr)
+        return UNCHECKED
 
     sources, known = code_tokens(code_files(files))
     wanted = {name for path in docs for name in names(path)}
@@ -139,8 +108,6 @@ def main() -> int:
         print(msg("symbols_missing", len(missing)))
         print(msg("symbols_hint"))
         return 1
-
-    print(msg("symbols_clean", len(docs)))
     return 0
 
 

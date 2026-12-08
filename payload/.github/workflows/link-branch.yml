@@ -26,29 +26,31 @@ jobs:
 
     steps:
       - name: Checkout
-        id: checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: {{git.baseBranch}}
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        id: kit
+        if: ${{ hashFiles('.harness/ah.py') != '' }}
+        run: python3 .harness/ah.py install
 
       - name: Link branch to issue
+        if: ${{ steps.kit.outcome == 'success' }}
         timeout-minutes: 6
         env:
           GH_TOKEN: ${{ secrets.ISSUE_LINK_TOKEN || secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.event_name == 'create' && github.event.ref || github.ref_name }}
           LINK_RECOVERY: ${{ runner.temp }}/link-branch-recovery.json
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/pipeline/link-branch.py
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/link-branch.py
 
       - name: Restore branch
-        if: ${{ always() && steps.checkout.outcome == 'success' }}
+        if: ${{ always() && steps.kit.outcome == 'success' }}
         timeout-minutes: 3
         env:
           GH_TOKEN: ${{ secrets.ISSUE_LINK_TOKEN || secrets.GITHUB_TOKEN }}
           LINK_RECOVERY: ${{ runner.temp }}/link-branch-recovery.json
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/pipeline/link-branch.py --restore
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/link-branch.py --restore

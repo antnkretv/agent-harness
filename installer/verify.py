@@ -15,11 +15,11 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import enabled, is_on, load_catalog, lookup, modules_of, validate, wanted
+from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
-from .render import app_prefix, plan
+from .render import absent_paths, plan
 from .resources import (
-    AREA_MAP,
+    document_seed,
     HERE,
     INSTALLER,
     LOCK,
@@ -27,21 +27,22 @@ from .resources import (
     METHODOLOGY,
     PROJECT,
     Refusal,
-    SERVICE_AREAS,
-    SETUP,
-    SETUP_PHASES,
     git,
     hidden,
+    ignored_lines,
     index_modes,
     kit_tree,
     layer_manifest,
     load_json,
     manifest_moved,
     msg,
+    GITHOOKS,
+    kit_path,
+    link_of,
+    visible_path,
     read_lock,
     repository,
     say,
-    setup_wrappers,
     tracks_modes,
 )
 from .state import Installer, version_tuple
@@ -57,35 +58,21 @@ class Finding:
     text: str
 
 
-def setup_left(root: Path) -> list[Finding]:
-    lists = ", ".join(f"{SETUP}.{phase}" for phase in SETUP_PHASES)
-    return [Finding("error", msg("verify_setup_wrapper", path.relative_to(root).as_posix(), lists, PROJECT))
-            for path in setup_wrappers(root)]
-
-
 def integrity(root: Path, lock: dict) -> list[Finding]:
-    found = []
-    files = lock.get("files", {})
-    managed = "".join(path + "\0" for path, entry in files.items()
-                      if entry.get("role") != "seed" or (root / path).is_file())
-    done = subprocess.run(["git", "check-ignore", "--verbose", "--stdin", "-z"], cwd=root, input=managed.encode("utf-8"),
-                          capture_output=True)
-    if done.returncode not in (0, 1):
-        found.append(Finding("error", msg("verify_ignore_failed", done.stderr.decode("utf-8", "replace").strip())))
-    fields = done.stdout.decode("utf-8").split("\0")
-    records = [fields[start:start + 4] for start in range(0, len(fields) - 3, 4)]
-    for source, number, pattern, path in sorted(records, key=lambda record: record[3]):
-        if not pattern.startswith("!") and Path(source).name == ".gitignore" and not Path(source).is_absolute():
-            seed = files.get(path, {}).get("role") == "seed"
-            found.append(Finding("error", msg("verify_seed_ignored" if seed else "verify_ignored", path, pattern, source, number)))
-    found += [Finding("error", msg("verify_hidden", path, pattern, source, number))
-              for path, pattern, source, number in hidden(root, files)]
-    return found
+    files = lock["files"]
+    managed = [path for path, entry in files.items()
+               if entry.get("role") != "seed" or (root / path).is_file() and not document_seed(path, entry)]
+    try:
+        lines = ignored_lines(root, managed)
+        lines += [msg("verify_hidden", path, pattern, source, number) for path, pattern, source, number in hidden(root, files)]
+    except Refusal as refusal:
+        lines = [str(refusal)]
+    return [Finding("error", line) for line in lines]
 
 
 def outside_blocks(root: Path, lock: dict) -> list[Finding]:
     found = []
-    for path, entry in sorted(lock.get("files", {}).items()):
+    for path, entry in sorted(lock["files"].items()):
         target = root / path
         if entry.get("role") == "block" and target.is_file() and outside_text(
                 path, target.read_text(encoding="utf-8", errors="replace"), entry.get("block", "core")):
@@ -97,41 +84,37 @@ def modes(root: Path, lock: dict, kit: dict) -> list[Finding]:
     if tracks_modes(root):
         return []
     index, files = index_modes(root), kit.get("files", {})
-    return [Finding("error", msg("verify_mode", path)) for path in sorted(lock.get("files", {}))
+    return [Finding("error", msg("verify_mode", path)) for path in sorted(lock["files"])
             if files.get(path, {}).get("executable") and index.get(path) == "100644"]
 
 
-def twice(data: dict) -> list[str]:
-    counts = Counter(m.get("id") for m in data.get("modules", []) if isinstance(m, dict))
+def twice(rules: list[dict]) -> list[str]:
+    counts = Counter(rule.get("id") for rule in rules)
     return sorted((name for name, count in counts.items() if count > 1), key=str)
 
 
-def rule_registry(methodology: dict, project: dict) -> dict:
-    return {"modules": shipped_module("lib/manifest.py").rule_records(methodology, project)}
+def rule_registry(methodology: dict, project: dict, catalog: dict) -> list[dict]:
+    return shipped_module("lib/manifest.py").rule_records(methodology, project, catalog)
 
 
-def registry(root: Path, methodology: dict, project: dict, data: dict) -> list[Finding]:
-    known = {rule.get("id") for rule in methodology.get("modules", []) if isinstance(rule, dict)}
-    own = project.get("rules") if isinstance(project.get("rules"), dict) else {}
-    found = [Finding("error", msg("verify_disabled_unknown", entry.get("id"))) for entry in own.get("disabled", [])
-             if not isinstance(entry, dict) or entry.get("id") not in known]
-    found += [Finding("error", msg("verify_module_twice", name)) for name in twice(data)]
-    modules = {m.get("id"): m for m in data.get("modules", []) if isinstance(m, dict)}
-    for module in modules.values():
-        command = module.get("command")
+def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) -> list[Finding]:
+    known = {rule["id"] for rule in methodology.get("rules", [])}
+    given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
+    found = [Finding("error", msg("verify_disabled_unknown", name)) for name, entry in given.items()
+             if isinstance(entry, dict) and "off" in entry and name not in known]
+    found += [Finding("error", msg("verify_module_twice", name)) for name in twice(rules)]
+    for rule in rules:
+        command = rule.get("command")
         if command is not None and not (isinstance(command, list) and command and all(isinstance(a, str) for a in command)
-                                        and module.get("gate") in command):
-            found.append(Finding("error", msg("verify_command_invalid", module.get("id"))))
-        if module.get("enabled", True):
-            gate = module.get("gate")
+                                        and rule.get("gate") in command):
+            found.append(Finding("error", msg("verify_command_invalid", rule.get("id"))))
+        if "off" not in rule:
+            gate = rule.get("gate")
             if gate and not (root / gate).exists():
-                found.append(Finding("error", msg("verify_gate_missing", module.get("id"), gate)))
-        elif not module.get("disabledReason") or not module.get("replacement"):
-            found.append(Finding("error", msg("verify_disabled_silent", module.get("id"))))
-    shipped = load_json(HERE / "payload" / METHODOLOGY, msg("no_methodology", HERE))
-    for rule in shipped.get("modules", []):
-        if isinstance(rule, dict) and rule.get("id") not in modules:
-            found.append(Finding("error", msg("verify_module_missing", rule.get("id"))))
+                found.append(Finding("error", msg("verify_gate_missing", rule.get("id"), gate)))
+        elif not rule["off"]["reason"]:
+            found.append(Finding("error", msg("verify_disabled_silent", rule.get("id"))))
+    found += [Finding("error", msg("verify_module_missing", rule["id"])) for rule in load_methodology()["rules"] if rule["id"] not in known]
     return found
 
 
@@ -190,6 +173,10 @@ class Requirement:
     source: str = ""
 
 
+def purpose_key(name: str) -> str:
+    return "dep_" + re.sub(r"[^a-z0-9]+", "_", name.lower())
+
+
 def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, local: bool = True) -> list[Requirement]:
     rows = []
     paths = enabled(project)
@@ -202,23 +189,21 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             continue
         hard = need == "required" or (need == "ci" and ci)
         miss = "error" if hard else ("warning" if need == "ci" else "info")
+        purpose = msg(purpose_key(item["name"]))
         if "env" in item:
             names = [name for name in item["env"] if os.environ.get(name)]
             rows.append(Requirement(item["name"], need, " | ".join(item["env"]), names[0] if names else "-",
-                                    "ok" if names else miss, item.get("purpose", "")))
+                                    "ok" if names else miss, purpose))
             continue
         if "status" in item:
             ok, detail = status_of(item["status"], root or Path.cwd())
             rows.append(Requirement(item["name"], need, "-", "ok" if ok else "-", "ok" if ok else miss,
-                                    item.get("purpose", ""), detail))
+                                    purpose, detail))
             continue
         if "probe" not in item:
-            rows.append(Requirement(item["name"], need, expected, item.get("source", "-"), "info", item.get("purpose", "")))
+            rows.append(Requirement(item["name"], need, expected, item.get("source", "-"), "info", purpose))
             continue
         version = found_version(item["probe"])
-        if version is None and item.get("alternative") and located(item["alternative"]):
-            rows.append(Requirement(item["name"], need, expected, item["alternative"], "ok", item.get("purpose", "")))
-            continue
         if version is None:
             level = miss
         elif item.get("minimum") and version != "?" and version_tuple(version) < version_tuple(item["minimum"]):
@@ -227,7 +212,7 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             level = "warning"
         else:
             level = "ok"
-        rows.append(Requirement(item["name"], need, expected, version or "-", level, item.get("purpose", ""),
+        rows.append(Requirement(item["name"], need, expected, version or "-", level, purpose,
                                 source=item.get("source", "")))
     return rows
 
@@ -245,9 +230,9 @@ def tools(kit: dict, project: dict) -> list[Finding]:
 
 def doctor(args: argparse.Namespace) -> int:
     root = repository(args.target)
-    kit = load_json(HERE / "kit.json", msg("no_kit", HERE))
+    kit = load_kit(HERE)
     project_path = root / PROJECT
-    project = load_json(project_path, msg("no_project", project_path)) if project_path.exists() else {}
+    project = effective(load_json(project_path, msg("no_project", project_path))) if project_path.exists() else {}
     rows = requirements(kit, project, args.ci, root)
     width = max(len(row.name) for row in rows)
     for row in rows:
@@ -257,21 +242,6 @@ def doctor(args: argparse.Namespace) -> int:
     errors = sum(row.level == "error" for row in rows)
     say("doctor_summary", errors, sum(row.level == "warning" for row in rows))
     return 1 if errors else 0
-
-
-def area_map(root: Path, project: dict) -> list[Finding]:
-    carte = load_json(root / AREA_MAP, msg("no_area_map", root))
-    areas = carte.get("areas", {})
-    found = [Finding("error", msg("verify_area_missing", name)) for name in SERVICE_AREAS if name not in areas]
-    for app in project.get("apps", []):
-        if not isinstance(app, dict) or not isinstance(app.get("path"), str):
-            continue
-        area = areas.get(app.get("id"))
-        if area is None:
-            found.append(Finding("error", msg("verify_area_missing", app.get("id"))))
-        elif not any(app_prefix(app["path"]).startswith(prefix) for prefix in area.get("prefixes", [])):
-            found.append(Finding("error", msg("verify_area_uncovered", app.get("id"), app["path"])))
-    return found
 
 
 def app_entries(root: Path, project: dict) -> list[Finding]:
@@ -291,14 +261,15 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
             if not (Path(executable(program)).is_file() or (root / entry["cwd"] / program).is_file()):
                 found.append(Finding("error", msg("verify_entry_program", app.get("id"), role, program)))
         if unset := layer["unset_roles"](app):
-            found.append(Finding("unset", msg("verify_entries_unset", app.get("id"), ", ".join(unset))))
+            found.append(Finding("error", msg("verify_entries_unset", app.get("id"), ", ".join(unset))))
     return found
 
 
 def stack_files(root: Path, project: dict) -> list[Finding]:
-    solution = lookup(project, "modules.backend.extensions.dotnet.solution", "")
-    if not isinstance(solution, str) or not solution:
-        return []
+    return [finding for solution in manifest_defaults().dotnet_solutions(project) for finding in solution_pin(root, solution)]
+
+
+def solution_pin(root: Path, solution: str) -> list[Finding]:
     found = shipped_module("lib/dotnet_sdk.py").pin(root / solution, root)
     where = found.path.relative_to(root).as_posix()
     if found.problem == "missing":
@@ -310,9 +281,8 @@ def stack_files(root: Path, project: dict) -> list[Finding]:
     return []
 
 
-def disabled_gates(data: dict) -> dict[str, str]:
-    return {module["gate"]: module.get("id", "") for module in data.get("modules", [])
-            if isinstance(module, dict) and module.get("gate") and not module.get("enabled", True)}
+def disabled_gates(rules: list[dict]) -> dict[str, str]:
+    return {rule["gate"]: rule["id"] for rule in rules if rule.get("gate") and "off" in rule}
 
 
 def gate_off(title: str, script: str, off: dict[str, str], found: list[Finding]) -> bool:
@@ -343,11 +313,10 @@ def run_gate(root: Path, command: list[str], **extra) -> subprocess.CompletedPro
 def gates(root: Path, off: dict[str, str], absent: frozenset[str]) -> list[Finding]:
     found = []
     python = sys.executable
-    scripts = ".harness/scripts/check/"
+    scripts = ".harness/kit/scripts/check/"
     checks = [
         [python, scripts + "check-pipeline.py"],
-        [python, scripts + "check-agent-permissions.py"],
-        [python, scripts + "check-docs.py", "--area", "agents"],
+        [python, scripts + "check-agent-files.py"],
         [python, scripts + "check-docs.py", "--area", "docs", "--anchors"],
         [python, scripts + "check-text-registry.py"],
         [python, scripts + "check-comments.py", "--all"],
@@ -375,8 +344,10 @@ PROBE_WORDS = 1000
 def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str]) -> list[Finding]:
     found = []
     python = sys.executable
-    templates = {key: value for path in (".harness/scripts/messages.env", ".harness/messages.env", ".harness/project/messages.env") if (root / path).is_file()
-                 for key, value in LINE.findall((root / path).read_text(encoding="utf-8"))}
+    scripts = root / ".harness/kit/scripts"
+    registries = [scripts / "messages.env", *sorted(scripts.glob("*/messages.env")), root / ".harness/kit/messages.env",
+                  root / ".harness/project/messages.env"]
+    templates = {key: value for path in registries if path.is_file() for key, value in LINE.findall(path.read_text(encoding="utf-8"))}
     with tempfile.TemporaryDirectory(dir=root) as folder:
         work = Path(folder)
         bad_commit = work / "COMMIT_EDITMSG"
@@ -385,27 +356,25 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
         bad_comment.write_text("#!/usr/bin/env bash\n" + msg("probe_history_comment") + "\necho ok\n", encoding="utf-8", newline="\n")
         bad_adr = work / "probe.md"
         bad_adr.write_text(msg("probe_adr_text", "ADR-%04d" % 91) + "\n", encoding="utf-8", newline="\n")
-        tool = "" if ".harness/hooks/forge-text-lint.py" in absent else run_gate(
-            root, [python, ".harness/lib/forge.py", "comment-tool"], check=True).stdout.strip()
+        bad_registry = work / "messages.env"
+        bad_registry.write_text("MSG_probe='" + msg("probe_prose_text", "\u2014") + "'\n", encoding="utf-8", newline="\n")
+        tool = run_gate(root, [python, ".harness/kit/lib/forge.py", "comment-tool"], check=True).stdout.strip()
         text = " ".join([msg("probe_volume_word")] * PROBE_WORDS)
         overflow = json.dumps({"tool_name": tool, "tool_input": {"body": text}}, ensure_ascii=False)
-        branch = "" if ".harness/scripts/check/check-pr-issue-link.py" in absent else run_gate(
-            root, [python, ".harness/lib/tracker.py", "probe-branch"], check=True).stdout.strip()
+        branch = "" if ".harness/kit/scripts/check/check-pr-issue-link.py" in absent else run_gate(
+            root, [python, ".harness/kit/lib/tracker.py", "probe-branch"], check=True).stdout.strip()
         cases = [
-            ("commit-format.sh", ["bash", ".harness/scripts/check/commit-format.sh", bad_commit.relative_to(root).as_posix()], {}, None, "commit_bad_header"),
-            ("check-adr-refs.py", [python, ".harness/scripts/check/check-adr-refs.py", "--files", str(bad_adr)], {}, None, "adr_no_area"),
-            ("check-pr-issue-link.py", [python, ".harness/scripts/check/check-pr-issue-link.py"],
+            ("commit-format.sh", ["bash", ".harness/kit/scripts/check/commit-format.sh", bad_commit.relative_to(root).as_posix()], {}, None, "commit_bad_header"),
+            ("check-adr-refs.py", [python, ".harness/kit/scripts/check/check-adr-refs.py", "--files", str(bad_adr)], {}, None, "adr_no_area"),
+            ("check-pr-issue-link.py", [python, ".harness/kit/scripts/check/check-pr-issue-link.py"],
              {"PR_BRANCH": branch, "PR_NUMBER": "", "PR_BODY": msg("probe_pr_body")}, None, "pr_issue_missing"),
         ]
-        history = project.get("docs", {}).get("comments", {}).get("history", [])
-        if any(re.search(pattern, msg("probe_history_comment"), re.IGNORECASE) for pattern in history):
-            cases.append(("check-comments.py", [python, ".harness/scripts/check/check-comments.py", "--files", str(bad_comment)],
-                          {}, None, "comments_failed"))
-        if tool:
-            cases.append(("forge-text-lint.py", [python, ".harness/hooks/forge-text-lint.py"], {}, overflow, "textlint_words_over"))
-        prose = ".harness/scripts/check/vale-lint.py"
+        cases.append(("check-comments.py", [python, ".harness/kit/scripts/check/check-comments.py", "--files", str(bad_comment)],
+                      {}, None, "comments_failed"))
+        cases.append(("forge-text-lint.py", [python, ".harness/kit/hooks/forge-text-lint.py"], {}, overflow, "textlint_words_over"))
+        prose = ".harness/kit/scripts/check/vale-lint.py"
         if located("vale"):
-            cases.append(("vale-lint.py", [python, prose, "--stdin", "--ext", ".publish.md"], {}, msg("probe_prose_text"), "vale_stdin_failed"))
+            cases.append(("vale-lint.py", [python, prose, "--files", bad_registry.relative_to(root).as_posix()], {}, None, "vale_failed"))
         elif prose not in absent:
             found.append(Finding("warning", msg("verify_probe_skipped", "vale-lint.py", "vale")))
         env = dict(os.environ, PATH=os.path.expanduser("~/.local/bin") + os.pathsep + os.environ.get("PATH", ""))
@@ -429,14 +398,13 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
     return found
 
 
-HARNESS_FILES = ".harness/scripts/check/check-harness-files.py"
+HARNESS_FILES = ".harness/kit/scripts/check/check-harness-files.py"
 
 
-def edited(root: Path, kit: dict, catalog: dict, project: dict, lock: dict) -> list[Finding]:
-    every = plan(HERE, kit, catalog, project, root, lock)
+def edited(root: Path, every: list, lock: dict) -> list[Finding]:
     planned = {item.path: item for item in every if item.place == "shell"}
     installer = Installer(root, True)
-    installer.shell(every, lock, frozenset(kit.get("released", [])))
+    installer.shell(every, lock)
     changed = {path for path, _ in installer.report}
     index = index_modes(root)
     found = [Finding("error", msg("verify_tracked_lock", item.path)) for item in every if item.place != "shell" and item.path in index]
@@ -457,15 +425,16 @@ def installed_kit(root: Path) -> tuple[dict, dict]:
     lock = read_lock(root)
     if not lock.get("kit"):
         raise Refusal(msg("verify_no_lock", LOCK))
-    kit = load_json(HERE / "kit.json", msg("no_kit", HERE))
+    kit = load_kit(HERE)
     pinned, running = lock["kit"].get("tree", ""), kit_tree(HERE)
     if lock["kit"].get("version") != kit.get("version") or pinned and running and pinned != running:
         raise Refusal(msg("verify_other_kit", lock["kit"].get("version"), pinned[:12] or "-", kit.get("version"), running[:12] or "-"))
     return lock, kit
 
 
-def project_files(root: Path, kit: dict, catalog: dict, project: dict, lock: dict) -> list[Finding]:
-    placed = {item.path for item in plan(HERE, kit, catalog, project, root, lock) if item.place == "lock"}
+def project_files(root: Path, every: list, project: dict) -> list[Finding]:
+    lock_items = [item.path for item in every if item.place == "lock"]
+    placed = {kit_path(path) for path in lock_items} | {path for path in lock_items if link_of(path)}
     tracked = set(filter(None, git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")))
     installed = installed_test(tracked, placed)
     found = []
@@ -484,36 +453,43 @@ def project_files(root: Path, kit: dict, catalog: dict, project: dict, lock: dic
 def verify(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
-    project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    raw = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    project = effective(raw)
     catalog = load_catalog()
-    findings = [Finding("error", line) for line in validate(project, root, catalog)]
-    findings += setup_left(root)
+    findings = [Finding("error", line) for line in validate(raw, root, catalog)]
+    findings += [Finding("error", msg("verify_manifest_default", PROJECT, key)) for key in defaulted(raw)]
+    if findings:
+        return reported(lock, findings)
     if manifest_moved(root, lock):
         findings.append(Finding("error", msg("verify_manifest_moved", PROJECT, LOCK, INSTALLER)))
     findings += integrity(root, lock)
     findings += modes(root, lock, kit)
     findings += outside_blocks(root, lock)
-    methodology = load_json(root / METHODOLOGY, msg("no_methodology", root))
-    rules = rule_registry(methodology, project)
+    methodology = load_json(root / kit_path(METHODOLOGY), msg("no_methodology", root))
+    rules = rule_registry(methodology, project, catalog)
     findings += registry(root, methodology, project, rules)
-    findings += area_map(root, project)
     findings += app_entries(root, project)
     findings += stack_files(root, project)
     findings += tools(kit, project)
-    hooks = git(root, "config", "--get", "core.hooksPath", check=False)
-    if "githooks" in enabled(project) and hooks != ".githooks":
+    hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
+    if hooks != GITHOOKS:
         findings.append(Finding("error", msg("verify_hooks_path", hooks or "-")))
     off = disabled_gates(rules)
+    every = plan(HERE, kit, catalog, project, root, lock)
     if HARNESS_FILES not in off:
-        findings += edited(root, kit, catalog, project, lock)
-    findings += project_files(root, kit, catalog, project, lock)
-    absent = frozenset(lock.get("absent", []))
+        findings += edited(root, every, lock)
+    findings += project_files(root, every, project)
+    absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:
             findings += probes(root, project, off, absent)
+    return reported(lock, findings)
+
+
+def reported(lock: dict, findings: list) -> int:
     errors = [f for f in findings if f.level == "error"]
-    marks = {"error": "ERROR ", "warning": "WARN  ", "unset": "NONE  "}
+    marks = {"error": "ERROR ", "warning": "WARN  "}
     for finding in findings:
         print(marks[finding.level] + finding.text)
     say("verify_summary", lock["kit"].get("version"), len(errors),
@@ -524,9 +500,9 @@ def verify(args: argparse.Namespace) -> int:
 def status(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
-    project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
+    project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     installer = Installer(root, True)
-    installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock, frozenset(kit.get("released", [])))
+    installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")
     findings = integrity(root, lock)

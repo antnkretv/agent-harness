@@ -1,28 +1,42 @@
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
+
 import argparse
+import dataclasses
 import json
 import os
+import posixpath
+import re
+import shutil
+import subprocess
+import sys
 import tarfile
+import tempfile
 import time
 from pathlib import Path
 
-from .catalog import load_catalog
+from .catalog import effective, load_catalog
 from .documents import json_text
 from .render import plan
-from .resources import POSIX_MODES, PROJECT, Refusal, read_lock, git, kit_root, load_json, loader, msg, repository, say, sha256
+from .resources import (GITHOOKS, KIT_LINK, KIT_MANIFEST, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
+                        msg, payload_module, prefixes, repository, say, sha256, visible_path)
 from .state import Installer
 from .verify import installed_kit
 
 RECORD = "harness/installed.json"
+BUILT = ".built"
+AGENT_LINKS = ".harness/lib/agent_links.py"
+AGENT_RULES = ".harness/scripts/agent/agent-rules.py"
 EXCLUDE = "info/exclude"
 SECTION = "# harness:begin ", "# harness:end "
 LOCK_TRIES, LOCK_PAUSE, LOCK_STALE = 300, 0.05, 10
+INSTALL_LOCK, INSTALL_WAIT = "harness/install.lock", 600
 
 
 def archive_build(archive: Path) -> tuple[str, dict, str]:
     with tarfile.open(archive) as tar:
-        manifests = [member for member in tar.getmembers() if member.name.count("/") == 1 and member.name.endswith("/kit.json")]
+        manifests = [member for member in tar.getmembers() if member.name.partition("/")[2] == KIT_MANIFEST]
         if len(manifests) != 1:
             raise Refusal(msg("install_archive_shape", archive))
         kit = json.loads(tar.extractfile(manifests[0]).read().decode("utf-8"))
@@ -87,7 +101,25 @@ def claimed(lock: Path) -> int:
             except FileNotFoundError:
                 continue
             time.sleep(LOCK_PAUSE)
-    raise Refusal(msg("install_exclude_busy", lock))
+    raise Refusal(msg("install_lock_busy", lock))
+
+
+@contextmanager
+def serialized(root: Path):
+    lock = git_file(root, INSTALL_LOCK)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    locks = payload_module("file_lock", ".harness/lib/file_lock.py")
+    deadline = time.monotonic() + INSTALL_WAIT
+    with ExitStack() as held:
+        while True:
+            try:
+                held.enter_context(locks.locked(lock))
+                break
+            except locks.Busy:
+                if time.monotonic() > deadline:
+                    raise Refusal(msg("install_lock_busy", lock)) from None
+                time.sleep(LOCK_PAUSE)
+        yield
 
 
 def exclude(root: Path, paths: list[str]) -> None:
@@ -117,47 +149,199 @@ def exclude(root: Path, paths: list[str]) -> None:
         os.replace(lock, target)
 
 
-def recorded(record: Path) -> list[str]:
-    return list(json.loads(record.read_text(encoding="utf-8")).get("files", {})) if record.is_file() else []
+def linked(path: Path) -> bool:
+    return agent_links().linked(path)
 
 
-def place_files(root: Path, kit: dict, every: list) -> Installer:
-    kept = {item.path for item in every} | set(kit.get("released", []))
+def make_link(link: Path, target: Path) -> None:
+    agent_links().make(link, target)
+
+
+def recorded(record: Path) -> dict:
+    return json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
+
+
+MARKDOWN_TARGET = re.compile(r"(\]\(<?)([^)\s>#]+)")
+
+
+def relinked(items: list) -> list:
+    placed = {item.path for item in items}
+    folders = {folder for path in placed for folder in prefixes(path)[:-1]}
+    shared = {folder for path in placed if link_of(path) for folder in prefixes(path)[:-1]}
+
+    def visible(path: str) -> str:
+        if link_of(path) or path == ".harness" or path in shared:
+            return path
+        if path in placed:
+            return kit_path(path)
+        if path in folders:
+            return kit_path(path + "/").rstrip("/")
+        return path
+
+    fresh = []
+    for item in items:
+        if not item.path.endswith((".md", ".mdc")):
+            fresh.append(item)
+            continue
+        here, there = posixpath.dirname(item.path), posixpath.dirname(visible_path(item.path))
+
+        def moved(match: re.Match[str]) -> str:
+            target = match.group(2)
+            if re.match(r"[a-z][a-z0-9+.-]*:", target) or target.startswith("/") or "${" in target:
+                return match.group(0)
+            resolved = posixpath.normpath(posixpath.join(here, target))
+            if resolved.startswith(".."):
+                return match.group(0)
+            found = posixpath.relpath(visible(resolved), there or ".")
+            return match.group(1) + found + ("/" if target.endswith("/") and not found.endswith("/") else "")
+
+        text = MARKDOWN_TARGET.sub(moved, item.content.decode("utf-8"))
+        fresh.append(dataclasses.replace(item, content=text.encode("utf-8")))
+    return fresh
+
+
+def build_key(items: list) -> str:
+    return sha256("".join(f"{kit_place(item.path)}\0{sha256(item.content)}\0{int(item.executable)}\n"
+                          for item in sorted(items, key=lambda item: item.path)).encode("utf-8"))[:24]
+
+
+def intact(path: Path, item) -> bool:
+    try:
+        return path.read_bytes() == item.content and (not POSIX_MODES or bool(path.stat().st_mode & 0o100) == item.executable)
+    except OSError:
+        return False
+
+
+def complete(target: Path, items: list) -> bool:
+    return (target / BUILT).is_file() and all(intact(target / kit_place(item.path), item) for item in items)
+
+
+def copy_key(root: Path) -> str:
+    return sha256(git(root, "rev-parse", "--absolute-git-dir").encode("utf-8"))[:12]
+
+
+def built(items: list, kit: dict, copy: str) -> Path:
+    builds = loader().home_of(kit).parent / "builds"
+    target = builds / f"{copy}-{build_key(items)}"
+    if complete(target, items):
+        return target
+    builds.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=".build-", dir=builds))
+    try:
+        for item in items:
+            path = work / kit_place(item.path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(item.content)
+            if POSIX_MODES:
+                path.chmod(0o755 if item.executable else 0o644)
+        (work / BUILT).write_text("", encoding="utf-8")
+        stale = work.with_name(work.name + "-stale")
+        try:
+            if target.exists():
+                os.replace(target, stale)
+            os.replace(work, target)
+        except OSError as error:
+            if not complete(target, items):
+                raise Refusal(msg("install_build_busy", target, error)) from error
+        shutil.rmtree(stale, ignore_errors=True)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return target
+
+
+def retired(root: Path, paths, keep: set[str]) -> list[str]:
+    gone = []
+    for path in sorted(paths):
+        target = root / path
+        if path in keep or path.startswith(KIT_LINK + "/") or not (target.is_file() or linked(target)) \
+                or any(linked(root / folder) for folder in prefixes(path)[:-1]):
+            continue
+        target.unlink()
+        gone.append(path)
+        folder = target.parent
+        while folder != root and folder.is_dir() and not linked(folder) and not any(folder.iterdir()):
+            folder.rmdir()
+            folder = folder.parent
+    return gone
+
+
+def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
+    items = relinked([item for item in every if item.place == "lock"])
     record = record_path(root)
     previous = recorded(record)
-    installer, files = Installer(root, False), {}
-    exclude(root, [item.path for item in every if item.place == "lock"])
-    for item in every:
-        if item.place != "lock":
-            continue
-        files[item.path] = sha256(item.content)
-        if installer.put(item.path, item.content):
-            installer.report.append((item.path, msg("state_updated")))
+    installer = Installer(root, False)
+    copy = copy_key(root)
+    build = built(items, kit, copy)
+    tracked = {item.path for item in every if item.place != "lock"}
+    keep = {link_of(item.path) for item in items} | {item.path for item in items if link_of(item.path)} | tracked
+    filed = {item.path for item in items if link_of(item.path) == item.path} | tracked
+    for path in retired(root, previous.get("files", {}), filed) + retired(root, previous.get("links", {}), keep):
+        installer.report.append((path, msg("state_retired")))
+    links = []
+    for link in sorted({link_of(item.path) for item in items} - {""}):
+        if (root / link).is_dir() and not linked(root / link):
+            links += [item.path for item in items if item.path.startswith(link + "/")]
         else:
+            links.append(link)
+    exclude(root, links)
+    loader().linked(root / KIT_LINK, build)
+    for link in links:
+        target = root / kit_path(link)
+        if agent_links().current(root / link, target):
             installer.unchanged += 1
-        if POSIX_MODES:
-            mode = (root / item.path).stat().st_mode
-            wanted = mode | 0o111 if item.executable else mode & ~0o111
-            if wanted != mode:
-                (root / item.path).chmod(wanted)
-    for path in sorted(previous):
-        if path not in kept and (root / path).is_file():
-            installer.remove(root / path)
-            installer.report.append((path, msg("state_retired")))
-    text = json_text({"kit": read_lock(root).get("kit", {}).get("tree", ""), "files": dict(sorted(files.items()))})
+            continue
+        if linked(root / link) or (root / link).is_file():
+            (root / link).unlink()
+        make_link(root / link, target)
+        installer.report.append((link, msg("state_updated")))
+    files = {visible_path(item.path): sha256(item.content) for item in items}
+    text = json_text({"kit": tree, "build": build.name,
+                      "files": dict(sorted(files.items())), "links": {link: kit_path(link) for link in links}})
+    if previous.get("build") != build.name:
+        installer.report.append((KIT_LINK, msg("state_updated")))
+    else:
+        installer.unchanged += len(items)
     if not record.is_file() or record.read_text(encoding="utf-8") != text:
         record.parent.mkdir(parents=True, exist_ok=True)
         fresh = record.with_name(f".{record.name}.{os.getpid()}.harness-new")
         fresh.write_text(text, encoding="utf-8", newline="\n")
         os.replace(fresh, record)
+    for old in build.parent.glob(f"{copy}-*"):
+        if old != build and old.is_dir():
+            shutil.rmtree(old, ignore_errors=True)
+    return installer
+
+
+def layer_checked(root: Path, every: list) -> None:
+    layer = "\n".join(item.path for item in every if item.place == "lock")
+    planned = subprocess.run([sys.executable, "-B", str(kit_root() / "payload" / AGENT_RULES), "--root", str(root), "--dry-run", "--layer"],
+                             cwd=root, input=layer, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if planned.returncode:
+        raise Refusal(planned.stderr.strip())
+
+
+def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False) -> Installer:
+    with serialized(root):
+        installer = place_files(root, every, kit, tree)
+        moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if not quiet:
+            print(moved.stdout, end="")
+        if moved.returncode:
+            raise Refusal(moved.stderr.strip())
+        agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if agents.returncode:
+            print(agents.stderr.strip(), file=sys.stderr)
     return installer
 
 
 def install(args: argparse.Namespace) -> int:
     root = repository(args.target)
     lock, kit = installed_kit(root)
-    project = load_json(root / PROJECT, msg("no_project", root / PROJECT))
-    installer = place_files(root, kit, plan(kit_root(), kit, load_catalog(), project, root, lock))
+    project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
+    every = plan(kit_root(), kit, load_catalog(), project, root, lock)
+    layer_checked(root, every)
+    installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""))
+    git(root, "config", "core.hooksPath", GITHOOKS, check=False)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")
     if installer.report:

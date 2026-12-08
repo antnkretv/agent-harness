@@ -7,15 +7,13 @@ import re
 import runpy
 import tokenize
 
-from installer.catalog import owner, pack_skills
+from .context import KIT, SHIPPED, msg
+from .source import git, tree_files
 
-from .context import KIT, SHIPPED, catalog, msg
-from .source import tree_files
-
-TOOL_COMMENT = re.compile(r"(?:harness|project):(?:begin|end)\b|^(?:-\*-|pragma|ruff:|fmt:|isort:|mypy:|pyright:|requires\s|"
+TOOL_COMMENT = re.compile(r"^(?:-\*-|pragma|ruff:|fmt:|isort:|mypy:|pyright:|requires\s|"
                           r"yaml-language-server:)", re.IGNORECASE)
 LINE_COMMENT = {("#", ";"): (".ini", ".editorconfig"),
-                ("#",): (".env", ".gitattributes", ".gitignore", ".dockerignore", ".rules"),
+                ("#",): (".env", ".gitattributes", ".gitignore", ".dockerignore"),
                 ("<!--",): (".props", ".targets", ".csproj")}
 
 
@@ -29,19 +27,26 @@ def comment_parser():
     return comment_scan
 
 
+@functools.cache
+def help_gate():
+    """Запрет литерала справки CLI - правило гейта текстов кода из payload: охват - и код комплекта вне payload."""
+    comment_parser()
+    import code_text
+
+    return code_text
+
+
 def tool_comment(body: str) -> bool:
     return bool(comment_parser().DIRECTIVE.match(body) or TOOL_COMMENT.search(body))
 
 
 def python_comments(text: str) -> list[int]:
-    """Комментарии и docstring Python. Docstring модуля, который код читает через __doc__, - справка скрипта."""
     found = [token.start[0] for token in tokenize.generate_tokens(io.StringIO(text).readline)
              if token.type == tokenize.COMMENT and not token.string.startswith("#!")
              and not tool_comment(token.string.lstrip("#").strip())]
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body \
-                and ast.get_docstring(node, clean=False) is not None \
-                and not (isinstance(node, ast.Module) and "__doc__" in text):
+                and ast.get_docstring(node, clean=False) is not None:
             found.append(node.body[0].lineno)
     return found
 
@@ -63,10 +68,8 @@ def comments(path: str, text: str) -> list[int]:
 
 def comment_problems(kit: dict) -> list[str]:
     problems = []
-    packs = pack_skills(catalog())
-    vendored = {f"payload/{path}" for path, meta in kit["files"].items() if owner(meta) in packs}
     for path in [*SHIPPED, *tree_files()]:
-        if path.startswith("payload/.specify/") or path in vendored:
+        if path.startswith("payload/.specify/"):
             continue
         try:
             text = (KIT / path).read_text(encoding="utf-8")
@@ -75,6 +78,8 @@ def comment_problems(kit: dict) -> list[str]:
         found = comments(path, text)
         if found:
             problems.append(msg("kit_commented", path, min(found)))
+    for path in git("ls-files", "-z", "--", "*.py", ":!payload").split("\0")[:-1]:
+        text = (KIT / path).read_text(encoding="utf-8")
+        problems += [msg("kit_help_literal", v.path, v.line, v.rule, v.snippet)
+                     for v in help_gate().help_literals(path, text, ast.parse(text))]
     return problems
-
-

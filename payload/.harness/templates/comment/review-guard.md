@@ -7,7 +7,7 @@ ${ReviewReasons}
 Если причина устранима, например сбой среды или устаревший план, устраните ее и запросите новый круг:
 
 ```sh
-./.harness/hooks/python.cmd .harness/lib/forge.py request-review <номер запроса>
+./.harness/hooks/python.cmd .harness/kit/lib/forge.py request-review <номер запроса>
 ```
 
 Если кончился бюджет кругов, новый круг его не вернет: решение о следующем круге принимает человек.

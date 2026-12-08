@@ -66,9 +66,12 @@ class JiraTracker(tracker.Tracker):
             return msg("jira_bad_url", self.site() or msg("jira_value_empty"))
         if not self.projects():
             return msg("jira_no_project")
-        if self.cloud and not configured("user"):
-            return msg("jira_cloud_user")
-        return "" if configured("token") else msg("jira_no_token", (secrets(EXTENSION) or ["JIRA_TOKEN"])[0])
+        token = configured("token")
+        if not token:
+            return msg("jira_no_token", (secrets(EXTENSION) or ["JIRA_TOKEN"])[0])
+        if self.cloud and not configured("user") and ":" not in token:
+            return msg("jira_cloud_user", (secrets(EXTENSION) or ["JIRA_TOKEN"])[0])
+        return ""
 
     def repo(self) -> str:
         return self.site()
@@ -101,9 +104,11 @@ class JiraTracker(tracker.Tracker):
 
     def _auth(self) -> str:
         token, user = configured("token"), configured("user")
-        if not user:
+        if user:
+            token = f"{user}:{token}"
+        elif ":" not in token:
             return f"Bearer {token}"
-        return "Basic " + base64.b64encode(f"{user}:{token}".encode("utf-8")).decode("ascii")
+        return "Basic " + base64.b64encode(token.encode("utf-8")).decode("ascii")
 
     def _request(self, method: str, path: str, query: dict | None = None, payload=None, ok: tuple[int, ...] = (200,)):
         if self.missing():

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+import argparse
 import os
 import sys
 
@@ -13,7 +14,7 @@ import re  # noqa: E402
 from ci_common import ROOT, forge, msg, workflow_files  # noqa: E402
 
 REQUEST = forge.review_label()
-FAILED = forge.review_label("failedLabel")
+FAILED = forge.review_label("failed")
 
 pipeline = process_config
 
@@ -59,6 +60,7 @@ def inspect(path: str, problems: list[str]) -> int:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("review_label_cli")).parse_args()
     problems: list[str] = []
     seen = 0
     for path in workflow_files():
@@ -68,7 +70,6 @@ def main() -> int:
         problems.append(msg("review_label_not_covered", REQUEST))
 
     if not problems:
-        print(msg("review_label_clean", REQUEST, FAILED, seen))
         return 0
 
     print(msg("review_label_failed"))

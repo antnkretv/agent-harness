@@ -17,21 +17,14 @@ description: "Task list template for feature implementation"
 
 - **[P]**: Can run in parallel (different files, no dependencies)
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
-- **⭐ (critical)**: задача из MVP-критического пути (must-have); остальное — nice-to-have
-- **(размер)**: оценка диапазоном - S~0.5-1д, M~1-3д, L~3-5д
 - Include exact file paths in descriptions
-- **[FR-NNN]**: каждая задача ссылается на требование из `spec.md`; трассировка идет через задачу и сообщение коммита (`[FR-NNN]`). Пометок `// FR-NNN` и `// NFR-NNN` в комментариях кода нет нигде, включая тесты ([code-comments §7](../../docs/platform/standards/code-comments.md#7-что-не-пишут-в-комментарии)).
-- **Acceptance задачи** - зеленая команда `check` затронутого приложения из манифеста (`.harness/project/manifest.json`) и, для структурной задачи, добавленное или прошедшее правило архитектурного гейта стека ([gates.md](../../docs/platform/architecture/gates.md)). Задача, вводящая нетривиальную бизнес-логику, несет тест по [критерию полезности](../../docs/platform/standards/test-usefulness.md). Задача интерфейса добавляет проверяемый шаг ручного смоука.
 
-## Path Conventions - приложения
+## Path Conventions
 
-- Каталог приложения - `apps[].path` манифеста; слои и модули - по его карте архитектуры (`apps[].doc`). Точные пути берите из `plan.md` => Structure Decision.
-- Для стека .NET слой проекта читается из имени сборки `<Модуль>.<Слой>`: слои и контракты объявляет настройка `backend/dotnet.architecture` манифеста.
-- Для стека node границы слоев объявляет `eslint.config` приложения через `.config/eslint-boundaries.js`.
-
-## Path Conventions - свидетельства трека
-
-- Протоколы и итоги приемки: `specs/<трек>/evidence/` по [правилу свидетельств](../../.harness/docs/sdd.md#свидетельства-трека).
+- **Single project**: `src/`, `tests/` at repository root
+- **Web app**: `backend/src/`, `frontend/src/`
+- **Mobile**: `api/src/`, `ios/src/` or `android/src/`
+- Paths shown below assume single project - adjust based on plan.md structure
 
 <!--
   ============================================================================

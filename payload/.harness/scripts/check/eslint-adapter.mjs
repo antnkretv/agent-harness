@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const [root, app, config] = process.argv.slice(2);
 const load = (file) => import(pathToFileURL(file).href);
 const { LAYER_CONFIG_PREFIX, layerFolder, layerProbes, layerSource } = await load(
-  path.join(root, ".config", "eslint-boundaries.js"),
+  path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "lib", "eslint-boundaries.js"),
 );
 const configs = [await (await load(path.join(app, config))).default].flat(Infinity);
 const layered = configs.filter((entry) => entry?.name?.startsWith(LAYER_CONFIG_PREFIX));

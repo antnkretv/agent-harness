@@ -25,17 +25,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha }}
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: Deploy
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          . .harness/scripts/ci-common.sh
+          . .harness/kit/scripts/ci-common.sh
           annotate error @deploy_wf_not_connected "$VERSION"
           exit 1

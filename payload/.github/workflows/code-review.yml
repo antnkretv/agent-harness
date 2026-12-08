@@ -41,7 +41,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  AGENT_PROVIDER: '{{harness.extension.ci-agent}}'
+  AGENT_PROVIDER: '{{modules.agents.settings.reviewer}}'
 
 jobs:
   invalidate-inputs:
@@ -67,20 +67,20 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.workflow_sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - &secret-slots
         name: secret-slots
         id: slots
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/manifest.py --secret-slots tracker --slots 1 >> "$GITHUB_OUTPUT"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py slots tracker --slots 1 >> "$GITHUB_OUTPUT"
 
       - name: invalidate-inputs
         env:
@@ -94,9 +94,9 @@ jobs:
           REVIEW_TRUSTED_PUBLISHER: 'true'
         run: |
           if [ -n "$SOURCE_RUN" ]; then
-            "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/agent/agent-event.py invalidate --source-run "$SOURCE_RUN"
+            "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/agent-event.py invalidate --source-run "$SOURCE_RUN"
           else
-            "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/agent/agent-event.py invalidate --change "$PR"
+            "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/agent-event.py invalidate --change "$PR"
           fi
 
   prepare:
@@ -116,13 +116,13 @@ jobs:
       run_architecture: ${{ steps.prepare.outputs.run_architecture }}
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -136,12 +136,12 @@ jobs:
           VAR_VALUE_1: ${{ vars[steps.slots.outputs.var-1] }}
           PR: ${{ github.event.pull_request.number }}
           REVIEW_TRUSTED_PUBLISHER: 'true'
-          AGENT_SECRET: {{#if module:ci-agent/codex}}'true'{{/if}}{{#if module:ci-agent/claude-code}}${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}{{/if}}{{#if module:ci-agent/cursor}}${{ secrets.CURSOR_API_KEY != '' }}{{/if}}
+          AGENT_SECRET: {{#if setting:agents.reviewer=codex}}'true'{{/if}}{{#if setting:agents.reviewer=claude-code}}${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}{{/if}}{{#if setting:agents.reviewer=cursor}}${{ secrets.CURSOR_API_KEY != '' }}{{/if}}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/review/review-round.py prepare --change "$PR" --outputs --plan .review-round/plan.json
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/review/review-round.py prepare --change "$PR" --outputs --plan .review-round/plan.json
 
       - name: upload-plan
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-plan
           path: .review-round/plan.json
@@ -159,19 +159,19 @@ jobs:
       failure_stage_code: ${{ steps.pass.outputs.failure_stage_code }}
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
       - &download-plan
         name: download-plan
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: review-plan
           path: .review-round
@@ -189,7 +189,7 @@ jobs:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           CODEX_API_KEY: ${{ secrets.CODEX_API_KEY }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/review/review-round.py pass code --plan .review-round/plan.json --defer-publish
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/review/review-round.py pass code --plan .review-round/plan.json --defer-publish
 
       - &approved
         name: approved ${{ steps.pass.outputs.approved }}
@@ -198,7 +198,7 @@ jobs:
 
       - name: upload-code-result
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-result-code
           path: |
@@ -220,13 +220,13 @@ jobs:
       failure_stage_requirements: ${{ steps.pass.outputs.failure_stage_requirements }}
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -236,13 +236,13 @@ jobs:
         id: pass
         env: *pass-env
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/review/review-round.py pass requirements --plan .review-round/plan.json --defer-publish
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/review/review-round.py pass requirements --plan .review-round/plan.json --defer-publish
 
       - *approved
 
       - name: upload-requirements-result
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-result-requirements
           path: |
@@ -264,13 +264,13 @@ jobs:
       failure_stage_architecture: ${{ steps.pass.outputs.failure_stage_architecture }}
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -280,13 +280,13 @@ jobs:
         id: pass
         env: *pass-env
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/review/review-round.py pass architecture --plan .review-round/plan.json --defer-publish
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/review/review-round.py pass architecture --plan .review-round/plan.json --defer-publish
 
       - *approved
 
       - name: upload-architecture-result
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-result-architecture
           path: |
@@ -313,14 +313,14 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
@@ -337,11 +337,11 @@ jobs:
           VAR_NAME_1: ${{ steps.slots.outputs.var-1 }}
           VAR_VALUE_1: ${{ vars[steps.slots.outputs.var-1] }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/pipeline/pipeline-run.py audit change --change "$PR" --report .review-round/pipeline-audit.json --required-check check
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/pipeline-run.py audit change --change "$PR" --report .review-round/pipeline-audit.json --required-check check
 
       - name: upload-process-audit
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-pipeline-audit
           path: .review-round/pipeline-audit*
@@ -363,18 +363,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - *secret-slots
 
       - name: download-review-artifacts
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: review-*
           path: .review-round
@@ -392,7 +392,7 @@ jobs:
           REVIEW_TRUSTED_PUBLISHER: 'true'
           NEEDS: ${{ toJSON(needs) }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/review/review-round.py guard --change "$PR" --prepare-job prepare --plan .review-round/plan.json --publish-deferred
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/review/review-round.py guard --change "$PR" --prepare-job prepare --plan .review-round/plan.json --publish-deferred
 
   pipeline-readiness:
     needs: [prepare, process-audit, verdict-guard]
@@ -408,17 +408,17 @@ jobs:
     timeout-minutes: 65
     steps:
       - name: checkout-base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: download-process-audit
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: review-pipeline-audit
           path: .review-round
@@ -436,4 +436,4 @@ jobs:
           VAR_NAME_1: ${{ steps.slots.outputs.var-1 }}
           VAR_VALUE_1: ${{ vars[steps.slots.outputs.var-1] }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/pipeline/pipeline-run.py check-ready change --change "$PR" --report .review-round/pipeline-audit.json --required-check check --ignore-check pipeline-readiness --wait-minutes "$WAIT_MINUTES" --publish-context pipeline/ready
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/pipeline-run.py check-ready change --change "$PR" --report .review-round/pipeline-audit.json --required-check check --ignore-check pipeline-readiness --wait-minutes "$WAIT_MINUTES" --publish-context pipeline/ready

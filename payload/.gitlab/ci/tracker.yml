@@ -1,5 +1,5 @@
 harness-close-issues:
-  extends: .harness-pipeline-account
+  extends: [.harness-install, .harness-pipeline-account]
   stage: test
   image: $HARNESS_CI_IMAGE
   tags: {{harness.runner.release}}
@@ -11,4 +11,4 @@ harness-close-issues:
   variables:
     GIT_DEPTH: "0"
   script:
-    - ./.harness/hooks/python.cmd .harness/lib/tracker.py close-merged --sha "$CI_COMMIT_SHA" --before "$CI_COMMIT_BEFORE_SHA"
+    - ./.harness/hooks/python.cmd .harness/kit/lib/tracker.py close-merged --sha "$CI_COMMIT_SHA" --before "$CI_COMMIT_BEFORE_SHA"

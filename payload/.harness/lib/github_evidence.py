@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 import forge
 import rest
-from manifest import get
+from manifest import methodology, workflow
 from github_transport import TOKEN
 from platform_messages import msg
 
@@ -73,12 +73,12 @@ class ReviewEvidence:
     def review_run(self, number: int, url: str, snapshot: dict) -> dict:
         run_id = self._review_run_id(url)
         run = self._evidence((run_id, 'run'), lambda: self.forge._call('GET', 'actions', 'runs', run_id))
-        workflow = get('processes.review.workflow', '', file='methodology.json')
+        review = workflow('review')
         repository = run.get('repository') or {}
-        if str(run.get('id')) != run_id or repository.get('full_name') != self.forge.repo() or (not repository.get('id')) or (run.get('path') != workflow) or (run.get('event') not in ('pull_request_target', 'issue_comment', 'workflow_run')):
+        if str(run.get('id')) != run_id or repository.get('full_name') != self.forge.repo() or (not repository.get('id')) or (run.get('path') != review) or (run.get('event') not in ('pull_request_target', 'issue_comment', 'workflow_run')):
             raise forge.ForgeError(msg('github_evidence_untrusted', url))
         source = self._evidence(('workflow', run.get('workflow_id')), lambda: self.forge._call('GET', 'actions', 'workflows', str(run.get('workflow_id') or '')), 300)
-        if not workflow or source.get('path') != workflow:
+        if not review or source.get('path') != review:
             raise forge.ForgeError(msg('github_evidence_untrusted', url))
         stamp = run.get('head_sha') or ''
         if run['event'] == 'pull_request_target':
@@ -152,8 +152,8 @@ class ReviewEvidence:
         if forge.review_label() in current.labels:
             return True
         base = self.forge._url('actions', 'runs')
-        prefix = get('processes.review.statusPrefix', 'review', file='methodology.json') + '/'
-        workflow = get('processes.review.workflow', '', file='methodology.json')
+        prefix = methodology('tokens.statusPrefix') + '/'
+        review = workflow('review')
         runs = set()
         for name, status in self.forge.commit_results(head).items():
             found = re.fullmatch(re.escape(base) + '/([0-9]+)/?', status.url)
@@ -162,7 +162,7 @@ class ReviewEvidence:
         for run_id in sorted(runs, key=int, reverse=True):
             run = self._evidence((run_id, 'run'), lambda: self.forge._call('GET', 'actions', 'runs', run_id))
             if (run.get('event') != 'pull_request_target' or run.get('display_title') != self.forge.round_title(number)
-                    or str(run.get('path') or '').split('@', 1)[0] != workflow
+                    or str(run.get('path') or '').split('@', 1)[0] != review
                     or (run.get('repository') or {}).get('full_name', '').casefold() != self.forge.repo().casefold()):
                 continue
             pulls = run.get('pull_requests') or []

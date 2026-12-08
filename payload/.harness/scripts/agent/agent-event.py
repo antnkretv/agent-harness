@@ -1,41 +1,12 @@
 #!/usr/bin/env python3
-"""Событие агента задач: будить ли агента, куда направить событие GitLab, рабочая копия и сессия.
-
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py gate [--agent LOGIN]
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py duplicate
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py account
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py route
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py invalidate --change 12
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py invalidate --source-run 123
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py after-round --change 12
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py workdir <каталог>
-    ./.harness/hooks/python.cmd .harness/scripts/agent/agent-event.py session --workdir <каталог> --log <файл> --reviewer <публикатор>
-
-Событие прогона дает forge.event(). Агента зовет комментарий или ревью участника проекта, не бота,
-с обращением `@claude`, `@codex` или `@cursor` в начале текста; исполнителя задает модуль ci-agent,
-а не имя в обращении. Конец круга ревью зовет агента, когда круг состоялся - его страж
-не пропущен, - на открытом запросе, который ведет конвейер: запрос открыт учетной записью агента или
-несет метку processes.review.managedLabel.
-
-gate пишет выходы джоба enabled и number; учетную запись агента называет --agent, без него - токен
-агента площадки, без него - токен прогона. duplicate пишет выход duplicate - адрес конвейера, который
-событие прогона подняло раньше (forge.earlier_run), пусто - такого нет. account пишет выход login - учетную запись токена прогона. route - задание harness-event
-GitLab: добавленная метка круга ревью поднимает прогон ревью, обращение к агенту - прогон агента с
-событием, прочее печатает строку. after-round зовет конец круга ревью GitLab. workdir клонирует
-репозиторий токеном площадки без содержимого истории; открытый запрос читается на его head.
-Ответ на note идет без авторской ветки, итог публикует обвязка после текстового гейта. session пишет промпт записи issue-agent из .harness/methodology.json рядом с логом и зовет
-pipeline-run.py run change в рабочей копии; ожидание ревью возобновляется после круга.
-
-Коды возврата: 0 - решено, 1 - отказ площадки, git, манифеста конвейера или сессии.
-"""
-
 from __future__ import annotations
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from pipeline_state import journals, stage_ids  # noqa: E402
+import pipeline_engine  # noqa: E402
+from pipeline_state import journals  # noqa: E402
 from task_workspace import Workspace  # noqa: E402
 from text_data import inert  # noqa: E402
 from session_results import session_result  # noqa: E402
@@ -62,28 +33,28 @@ import subprocess  # noqa: E402
 import time  # noqa: E402
 
 from ci_common import (  # noqa: E402
+    READY_STATUS,
+    UNCHECKED,
     place_trusted,
     log_tail,
     agent_run_command,
     annotation,
+    warn,
     agent_context,
     check_context,
     forge,
-    get,
+    git,
+    git_run,
     msg,
     tracker,
+    workflow,
 )
-from manifest import module_paths  # noqa: E402
+from manifest import methodology, module_paths  # noqa: E402
 from pipeline_state import digest  # noqa: E402
 
-AGENT = "issue-agent"
-MANAGED = forge.review_label("managedLabel")
+MANAGED = forge.review_label("managed")
 
 pipeline = process_config
-
-
-class GitError(RuntimeError):
-    pass
 
 
 def reference(event: forge.Event | None) -> str:
@@ -110,7 +81,7 @@ def account(agent: str = "") -> str:
 
 
 def guard_job() -> str:
-    jobs = process_validation.ci_jobs(get("processes.review.workflow", "", file="methodology.json"))
+    jobs = process_validation.ci_jobs(workflow("review"))
     return process_validation.calling(process_validation.round_jobs(jobs), "guard")
 
 
@@ -152,9 +123,9 @@ def command_gate(args: argparse.Namespace) -> int:
         print(verdict(event, enabled))
     except forge.ForgeError as error:
         if event is None or event.kind != "round":
-            print(annotation("warning", "event_unread", error))
+            warn("event_unread", error)
         else:
-            print(annotation("warning", "event_round_unread", event.run, reference(event), error))
+            warn("event_round_unread", event.run, reference(event), error)
         enabled = False
     forge.set_output("enabled", "true" if enabled else "false")
     forge.set_output("number", "" if event is None or event.number is None else str(event.number))
@@ -170,7 +141,7 @@ def invalidate(change) -> None:
     current = forge.commit_results(target.head)
     login = forge.login()
     owned = {name: result for name, result in current.items() if result.author == login}
-    ready = owned.get("pipeline/ready")
+    ready = owned.get(READY_STATUS)
     passes = pipeline.passes()
     proofs = [(entry, proof) for entry in passes
               if (proof := owned.get(review_verdict.context(entry["id"]))) is not None
@@ -201,7 +172,7 @@ def invalidate(change) -> None:
                              for review in reversed(reviews) if review.author == login
                              and review_evidence.trusted_review(change.number, review) == review_evidence.TRUSTED]
                     marks.reverse()
-                approved = review_policy.counts(marks, entry.get("marker", ""), target.head, target.base,
+                approved = review_policy.counts(marks, review_policy.marker(entry), target.head, target.base,
                                                  target.policy, target.task)[1] == review_policy.OK
                 stale = not (approved and review_evidence.trusted_status(change.number, proof, snapshot, name, marks))
                 continue
@@ -226,13 +197,13 @@ def invalidate_statuses(change, target, login) -> None:
             or observed.base_sha != target.base):
         raise RuntimeError(msg("event_input_snapshot_changed"))
     description = msg("event_review_inputs_changed")
-    forge.set_commit_state(target.head, "pipeline/ready", "pending", description, target.url)
+    forge.set_commit_state(target.head, READY_STATUS, "pending", description, target.url)
     for entry in pipeline.passes():
         if not review_verdict.status(target, entry["id"], "pending", description):
             raise RuntimeError(msg("event_invalidation_unobserved", entry["id"]))
-    observed = forge.commit_results(target.head).get("pipeline/ready")
+    observed = forge.commit_results(target.head).get(READY_STATUS)
     if not observed or observed.state != "pending" or observed.author != login or observed.url != target.url:
-        raise RuntimeError(msg("event_invalidation_unobserved", "pipeline/ready"))
+        raise RuntimeError(msg("event_invalidation_unobserved", READY_STATUS))
     label = forge.review_label()
     if label in change.labels:
         forge.remove_label(change.number, label)
@@ -302,9 +273,9 @@ def command_route(args: argparse.Namespace) -> int:
         if type(event.number) is not int or event.number < 1:
             print(annotation("error", "event_unread", msg("forge_no_change", event.number)))
             return 1
-        return launch("review", {"HARNESS_INVALIDATE": str(event.number)}, reference(event), event)
+        return launch(methodology("review.module"), {"HARNESS_INVALIDATE": str(event.number)}, reference(event), event)
     if review:
-        return launch("review", {"HARNESS_REVIEW": str(event.number)}, reference(event), event)
+        return launch(methodology("review.module"), {"HARNESS_REVIEW": str(event.number)}, reference(event), event)
     if agent:
         return wake(event, reference(event))
     print(msg("event_route_idle", event.kind))
@@ -313,8 +284,9 @@ def command_route(args: argparse.Namespace) -> int:
 
 def command_after_round(args: argparse.Namespace) -> int:
     ref = forge.change_ref(args.change)
-    if AGENT not in module_paths():
-        print(msg("event_module_off", AGENT, ref))
+    module = pipeline_engine.agent_entry()[1]["module"]
+    if module not in module_paths():
+        print(msg("event_module_off", module, ref))
         return 0
     try:
         change = forge.change(args.change)
@@ -336,15 +308,7 @@ def command_after_round(args: argparse.Namespace) -> int:
 
 
 def wake(event: forge.Event, ref: str) -> int:
-    return launch(AGENT, {"HARNESS_AGENT": f"{event.target}-{event.number}"}, ref, event)
-
-
-def git(*args: str, cwd: str | None = None, env: dict[str, str] | None = None) -> str:
-    done = subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8")
-    if done.returncode != 0:
-        why = done.stderr.strip().splitlines()
-        raise GitError(why[0] if why else msg("gate_exit_code", done.returncode))
-    return done.stdout.strip()
+    return launch(pipeline_engine.agent_entry()[1]["module"], {"HARNESS_AGENT": f"{event.target}-{event.number}"}, ref, event)
 
 
 def command_workdir(args: argparse.Namespace) -> int:
@@ -357,8 +321,7 @@ def command_workdir(args: argparse.Namespace) -> int:
         git("clone", "--quiet", "--no-tags", "--filter=blob:none", forge.clone_url(), path, env=env)
         if event is None or replying(event, change):
             if change and change.state == "open":
-                if subprocess.run(["git", "cat-file", "-e", change.head_sha + "^{commit}"], cwd=path,
-                                  capture_output=True, check=False).returncode:
+                if git_run("cat-file", "-e", change.head_sha + "^{commit}", cwd=path, check=False).returncode:
                     git("fetch", "--quiet", "origin", change.fetch_ref, cwd=path, env=env)
                 git("checkout", "--quiet", "--detach", change.head_sha, cwd=path, env=env)
             place_trusted(path)
@@ -450,7 +413,7 @@ def command_session(args: argparse.Namespace) -> int:
             data = workspace.read(branch)
             workspace.validate(Path(data["path"]))
             args.workdir = data["path"]
-        fields, prompt = pipeline.agent_session(AGENT, {"EventKind": event.kind, "EventTarget": event.target,
+        fields, prompt = pipeline.agent_session(pipeline_engine.agent_entry()[0], {"EventKind": event.kind, "EventTarget": event.target,
                                                         "EventNumber": str(event.number), "EventRef": reference(event)})
     except (RuntimeError, OSError, ValueError) as error:
         print(forge.annotation("error", str(error)))
@@ -502,10 +465,11 @@ def command_session(args: argparse.Namespace) -> int:
         except forge.ForgeError as error:
             print(forge.annotation("error", str(error)))
             return 1
-    command = [sys.executable, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline", "pipeline-run.py"), "run", "change",
+    command = [sys.executable, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline", "pipeline-run.py"), "run",
+               pipeline_engine.agent_entry()[1]["pipeline"],
                "--task", prompt_file, "--workdir", args.workdir, "--reviewer", args.reviewer,
                "--required-check", check_context(),
-               "--required-check", "pipeline/ready", "--ignore-check", agent_context()]
+               "--required-check", READY_STATUS, "--ignore-check", agent_context()]
     if event.target == "change":
         command += ["--change", str(event.number)]
     else:
@@ -520,18 +484,18 @@ def command_session(args: argparse.Namespace) -> int:
             del ready[task_flag:task_flag + 2]
             code = subprocess.run(ready, cwd=args.workdir, stdout=output, stderr=subprocess.STDOUT, check=False).returncode
         if event.kind != "round" or code == 1:
-            draft, review = stage_ids("change", "draft-pr")
-            for mode, until in (("run", draft), ("verify", draft), ("run", review)):
+            stops = pipeline_engine.agent_entry()[1]["until"]
+            for mode, until in [*((mode, stop) for stop in stops[:-1] for mode in ("run", "verify")), ("run", stops[-1])]:
                 phase = [*command, "--until", until]
                 phase[2] = mode
                 code = subprocess.run(phase, cwd=args.workdir, stdout=output, stderr=subprocess.STDOUT, check=False).returncode
                 if code:
                     break
-    if code not in (0, 2):
+    if code not in (0, UNCHECKED):
         print(log_tail(args.log), end="", file=sys.stderr, flush=True)
-    waiting = code == 2
-    result = {"type": "result", "subtype": "success" if code in (0, 2) else "error",
-              "is_error": code not in (0, 2), "result": msg("event_pipeline_waiting") if waiting else
+    waiting = code == UNCHECKED
+    result = {"type": "result", "subtype": "success" if code in (0, UNCHECKED) else "error",
+              "is_error": code not in (0, UNCHECKED), "result": msg("event_pipeline_waiting") if waiting else
               msg("event_pipeline_verified") if code == 0 else msg("event_pipeline_failed"),
               "duration_ms": (time.monotonic() - started) * 1000, **stage_spent(Path(args.workdir), since)}
     with open(args.log, "a", encoding="utf-8") as output:
@@ -550,32 +514,32 @@ def stage_spent(workdir: Path, since: float) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser = argparse.ArgumentParser(description=msg("event_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
-    gate = commands.add_parser("gate", help="будить ли агента: выходы enabled и number")
-    gate.add_argument("--agent", default="", metavar="LOGIN", help="учетная запись агента; пусто - токен прогона")
+    gate = commands.add_parser("gate", help=msg("event_cli_gate"))
+    gate.add_argument("--agent", default="", metavar="LOGIN", help=msg("event_cli_agent"))
     gate.set_defaults(handler=command_gate)
-    duplicate = commands.add_parser("duplicate", help="выход duplicate: конвейер, который событие подняло раньше")
+    duplicate = commands.add_parser("duplicate", help=msg("event_cli_duplicate"))
     duplicate.set_defaults(handler=command_duplicate)
-    account_parser = commands.add_parser("account", help="учетная запись токена")
-    account_parser.add_argument("--output", default="login", help="имя выхода CI")
+    account_parser = commands.add_parser("account", help=msg("event_cli_account"))
+    account_parser.add_argument("--output", default="login", help=msg("event_cli_output"))
     account_parser.set_defaults(handler=command_account)
-    commands.add_parser("route", help="задание harness-event GitLab").set_defaults(handler=command_route)
-    invalidate = commands.add_parser("invalidate", help="снять актуальность ревью после изменения входов PR")
+    commands.add_parser("route", help=msg("event_cli_route")).set_defaults(handler=command_route)
+    invalidate = commands.add_parser("invalidate", help=msg("event_cli_invalidate"))
     invalidation_source = invalidate.add_mutually_exclusive_group(required=True)
     invalidation_source.add_argument("--change", type=int)
     invalidation_source.add_argument("--source-run", default="")
     invalidate.set_defaults(handler=command_invalidate)
-    after = commands.add_parser("after-round", help="конец круга ревью GitLab")
+    after = commands.add_parser("after-round", help=msg("event_cli_after_round"))
     after.add_argument("--change", type=int, required=True)
     after.set_defaults(handler=command_after_round)
-    workdir = commands.add_parser("workdir", help="клон репозитория для сессии агента")
+    workdir = commands.add_parser("workdir", help=msg("event_cli_workdir"))
     workdir.add_argument("path")
     workdir.set_defaults(handler=command_workdir)
-    session = commands.add_parser("session", help="промпт и сессия агента в рабочей копии")
-    session.add_argument("--workdir", required=True, help="рабочая копия от workdir")
-    session.add_argument("--log", required=True, help="лог сессии; промпт ложится рядом")
-    session.add_argument("--reviewer", required=True, help="учетная запись защищенного публикатора ревью")
+    session = commands.add_parser("session", help=msg("event_cli_session"))
+    session.add_argument("--workdir", required=True, help=msg("event_cli_session_workdir"))
+    session.add_argument("--log", required=True, help=msg("event_cli_log"))
+    session.add_argument("--reviewer", required=True, help=msg("event_cli_reviewer"))
     session.set_defaults(handler=command_session)
     args = parser.parse_args()
     return args.handler(args)

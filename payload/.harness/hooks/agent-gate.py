@@ -8,12 +8,12 @@ from pathlib import Path
 import re
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / ".harness" / "lib")]
-from agent_hook import EDITS, SHELLS, answer, session_file, skill_call, tool as tool_name
+sys.path[:0] = [str(Path(__file__).parents[1] / "lib")]
+from manifest import root as project_root  # noqa: E402
+ROOT = Path(project_root())
+from agent_hook import EDITS, PIPELINE_RUN, SHELLS, answer, session_file, skill_call, tool as tool_name
 FAULT = ".fault"
 PATCH = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
-SETTINGS = re.compile(r"\.harness[/\\\\]+settings\.env\b")
 COMMAND_START = r"(?:^|[;&|(`]|\$\()\s*(?:\S*/)?"
 CLOSE_CLI = re.compile(COMMAND_START + r"(?:gh\s+pr\s+close|glab\s+mr\s+close)\b", re.M)
 API_CLIENT = re.compile(COMMAND_START + r"(?:gh\s+api|glab\s+api|curl|wget|http|https)\b", re.M)
@@ -22,7 +22,9 @@ CLOSE_FIELD = re.compile(r"""\bstate(?:_event)?\\?["']?\s*[=:]\s*\\?["']?close""
 
 
 def emit(agent: str, event: str, text: str = "") -> None:
-    if event == "tool":
+    if event == "read":
+        output = {"permission": "allow"}
+    elif event == "tool":
         output = answer(agent, text)
     elif agent == "cursor":
         output = {"continue": True} if event == "prompt" else {"followup_message": text} if text else {}
@@ -44,8 +46,9 @@ def targets(tool: dict) -> list[Path]:
 
 
 def report(error: Exception) -> str:
+    from platform_messages import msg
     text = f"{type(error).__name__}: {error}"
-    print("agent-gate: " + text, file=sys.stderr)
+    print(msg("gate_report", text), file=sys.stderr)
     return text
 
 
@@ -70,7 +73,7 @@ def fault(event: str, edit: bool, state: Path, error: Exception) -> str:
 
 
 def lead(agent: str, event: str, payload: dict, session: str, tool: dict, starting: bool) -> str:
-    sys.path[:0] = [str(ROOT / ".harness" / "scripts")]
+    sys.path[:0] = [str(Path(__file__).parents[1] / "scripts")]
     import script_paths  # noqa: F401
     import pipeline_next as pipeline
 
@@ -98,10 +101,10 @@ def gate(agent: str, event: str, payload: dict) -> str:
     tool = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     edit = tool_name(payload) in EDITS
     starting = event == "tool" and not edit
-    if not session or starting and "pipeline-run.py" not in json.dumps(tool):
+    if not session or starting and PIPELINE_RUN not in json.dumps(tool):
         return ""
     state = session_file(ROOT, session)
-    entering = event == "prompt" and skill_call(str(payload.get("prompt") or "")) is not None
+    entering = event == "prompt" and skill_call(str(payload.get("prompt") or ""), ROOT) is not None
     if not starting and not entering and not state.is_file():
         return ""
     try:
@@ -112,14 +115,6 @@ def gate(agent: str, event: str, payload: dict) -> str:
         with suppress(OSError):
             state.with_suffix(FAULT).unlink(missing_ok=True)
     return text
-
-
-def secret_read(payload: dict) -> str:
-    tool = payload.get("tool_input")
-    if tool_name(payload) in EDITS or not SETTINGS.search(json.dumps(tool if isinstance(tool, dict) else {})):
-        return ""
-    from platform_messages import msg
-    return msg("gate_settings_read")
 
 
 def closing(payload: dict) -> bool:
@@ -153,7 +148,10 @@ def main() -> int:
     except ValueError as error:
         loaded = error
     payload = loaded if isinstance(loaded, dict) else {}
-    if event == "tool" and (refusal := secret_read(payload) or close_bypass(payload)):
+    if event == "read":
+        emit(agent, event)
+        return 0
+    if event == "tool" and (refusal := close_bypass(payload)):
         emit(agent, event, refusal)
         return 0
     if os.environ.get("HARNESS_AGENT_RUN"):
@@ -172,4 +170,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
