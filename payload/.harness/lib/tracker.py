@@ -302,7 +302,7 @@ def main() -> int:
         try:
             return operate(adapter, args)
         except TrackerError as error:
-            if args.command in ("issue", "notes") and unread(args.key, error):
+            if args.command in ("issue", "notes", "assign") and unread(args.key, error):
                 return 0
             print(error, file=sys.stderr)
             return 1

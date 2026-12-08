@@ -123,7 +123,7 @@ class Pipeline:
             return {"task": self.context, "branch": branch}
         issue, read = tracker.read_issue(key)
         if not read:
-            return {"issue": key, "branch": branch, "assignees": []}
+            return {"task": self.context, "branch": branch}
         if not issue or not issue.open:
             raise Blocked(msg("runtime_task_and_branch_registration_do_not_match"))
         if not getattr(issue, "assignees", ()) or actor and tracker.login() not in issue.assignees:

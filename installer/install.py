@@ -36,7 +36,7 @@ from .resources import (
 )
 from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
-from .verify import run_gate, token_needs, token_state
+from .verify import TOKEN_UNCHECKED, run_gate, token_needs, token_state
 
 KIT_FIELDS = ("name", "version", "repository", "tree")
 PAYLOAD_TOKENS = "payload/.harness/lib/tokens.py"
@@ -261,7 +261,7 @@ def tokens_asked(root: Path, kit: dict, project: dict) -> dict[str, str]:
     script = kit_root() / PAYLOAD_TOKENS
     given, library = {}, None
     for name, required in token_needs(kit, project):
-        if token_state(root, name, script)[0] == 0:
+        if token_state(root, name, script)[0] in (0, TOKEN_UNCHECKED):
             continue
         if not terminal():
             if required:

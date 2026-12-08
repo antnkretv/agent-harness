@@ -28,7 +28,7 @@ def detail(payload) -> str:
 
 def denial(status: int | None, why: str, denied: Callable[[int], str] | None) -> str:
     if denied and status in (401, 403) and not any(part in why.lower() for part in ("rate limit", "/ccr/")):
-        return denied(status)
+        return f"{denied(status)} ({why.strip().splitlines()[0]})"
     return why
 
 
