@@ -241,7 +241,7 @@ def apply(args: argparse.Namespace) -> int:
             say("stage_clean")
     if not args.dry_run and released:
         say("apply_release_next", skill_path(loader().home_of(kit) / SKILL))
-    elif not args.dry_run and not quiet:
+    elif not args.dry_run and not quiet and not args.stage_gates:
         say("apply_next")
     return 0
 
