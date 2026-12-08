@@ -174,14 +174,9 @@ def calls(files: Mapping[str, str], code: re.Pattern = CALL, docs: re.Pattern | 
     return found
 
 
-def templates(files: Mapping[str, str], forms: bool = False, named: frozenset[str] = frozenset()) -> dict[str, tuple[str, str]]:
-    found = {path[len(FOLDER):-len(".md")]: (path, text) for path, text in files.items()
-             if path.startswith(FOLDER) and path.endswith(".md")}
-    return {name: entry for name, entry in found.items() if (name.startswith(FORMS) or name in named) == forms}
-
-
-def form_names(declared: Mapping) -> frozenset[str]:
-    return frozenset(str(entry["form"]) for entry in declared.values() if isinstance(entry, dict) and entry.get("form"))
+def templates(files: Mapping[str, str], forms: bool = False, placed: frozenset[str] = frozenset()) -> dict[str, tuple[str, str]]:
+    return {path[len(FOLDER):-len(".md")]: (path, text) for path, text in files.items()
+            if path.startswith(FOLDER) and path.endswith(".md") and path.startswith(FOLDER + FORMS) == forms and path not in placed}
 
 
 def surface(files: Mapping[str, str]) -> list[Violation]:
@@ -192,9 +187,9 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
     except ValueError as error:
         return [Violation(REGISTRY, 1, msg("template_registry_unread"), str(error))]
     declared = data.get("variables", {})
-    named = form_names(declared)
-    shipped = templates(files, named=named)
-    kit_forms = templates(files, forms=True, named=named)
+    named = {str(entry.get("form")) for entry in declared.values() if isinstance(entry, dict)}
+    shipped = templates(files, placed=text_forms.extension_forms(named))
+    kit_forms = templates(files, forms=True)
     style = data.get("style")
     if style is not None and not requirement(files, str(style)):
         found.append(Violation(REGISTRY, line_of(text, text.find('"style"')), msg("template_style_missing"),
@@ -241,8 +236,10 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
         if prompt is not None and not requirement(files, str(prompt)):
             found.append(Violation(REGISTRY, number, msg("template_prompt_missing"), str(prompt)))
         form = str(entry.get("form", "")) if isinstance(entry, dict) else ""
-        if form and text_forms.FILL not in kit_forms.get(form, ("", ""))[1]:
+        if "/" in form and text_forms.FILL not in kit_forms.get(form, ("", ""))[1]:
             found.append(Violation(REGISTRY, number, msg("template_form_kit_missing"), form))
+        elif form and "/" not in form and not all(form.partition(".")[::2]):
+            found.append(Violation(REGISTRY, number, msg("template_form_spec"), form))
     found += [Violation(path, 1, msg("template_form_unnamed"), name)
               for name, (path, _) in kit_forms.items() if name not in named]
     return found
@@ -291,7 +288,7 @@ def tree() -> dict[str, str]:
 def command_list(_args: argparse.Namespace) -> int:
     files = tree()
     called = calls(files)
-    for template, (_path, text) in sorted(templates(files, named=form_names(variables())).items()):
+    for template, (_path, text) in sorted(templates(files).items()):
         places = ", ".join(f"{path}:{line}" for path, line in called.get(template, []))
         print(msg("template_list_line", template, ", ".join(dict.fromkeys(names(text))) or msg("value_absent"),
                   places or msg("value_absent")))

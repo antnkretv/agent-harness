@@ -12,8 +12,10 @@ from pathlib import Path
 
 from .catalog import (
     docs_target,
+    at_targets,
     enabled,
     holds,
+    installed_path,
     lookup,
     manifest_defaults,
     owner,
@@ -214,16 +216,23 @@ def relink(text: str, path: str, absent: set[str]) -> str:
     return MARKDOWN_LINK.sub(link, text)
 
 
-def absent_entries(kit: dict, paths: frozenset[str]) -> dict[str, dict]:
-    return {path: meta for path, meta in kit["files"].items() if not wanted(meta, paths)}
+def absent_entries(kit: dict, paths: frozenset[str], catalog: dict) -> dict[str, dict]:
+    found = {}
+    for path, meta in kit["files"].items():
+        if "at" in meta:
+            kept = installed_path(path, meta, paths, catalog) if wanted(meta, paths) else None
+            found.update({target: meta for target in at_targets(meta, catalog).values() if target != kept})
+        elif not wanted(meta, paths):
+            found[path] = meta
+    return found
 
 
-def absent_paths(kit: dict, paths: frozenset[str]) -> set[str]:
-    return set(absent_entries(kit, paths)) | set(kit.get("absent", []))
+def absent_paths(kit: dict, paths: frozenset[str], catalog: dict) -> set[str]:
+    return set(absent_entries(kit, paths, catalog)) | set(kit.get("absent", []))
 
 
-def ignored_seeds(kit: dict, project: dict, paths: frozenset[str], root: Path) -> dict[str, str]:
-    seeds = {docs_target(path, project): path for path, meta in kit["files"].items()
+def ignored_seeds(kit: dict, project: dict, paths: frozenset[str], catalog: dict, root: Path) -> dict[str, str]:
+    seeds = {docs_target(installed_path(path, meta, paths, catalog), project): path for path, meta in kit["files"].items()
              if wanted(meta, paths) and document_seed(docs_target(path, project), meta)}
     return {path: seeds[path] for path, *_ in project_ignored(root, sorted(seeds))} if seeds else {}
 
@@ -289,16 +298,16 @@ def fragment_folder(path: str) -> str:
 def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, lock: dict) -> list[Item]:
     paths = enabled(project)
     extra = computed(kit, project)
-    absent = absent_paths(kit, paths)
+    absent = absent_paths(kit, paths, catalog)
     unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
-    hidden = ignored_seeds(kit, project, paths, root)
+    hidden = ignored_seeds(kit, project, paths, catalog, root)
     unplaced = sorted({*unplaced, *hidden.values()})
     absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root) | set(hidden)
     servers = agent_servers(kit, project, paths)
     items = []
     for path, meta in sorted(kit["files"].items()):
-        if not wanted(meta, paths) or docs_target(path, project) in hidden:
+        if not wanted(meta, paths) or docs_target(installed_path(path, meta, paths, catalog), project) in hidden:
             continue
         data = shipped_bytes(kit_dir, kit, path, meta)
         executable = bool(meta.get("executable"))
@@ -319,7 +328,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
             if path == CLAUDE_SETTINGS and servers:
                 merged = merge_json(merged, claude_servers(servers))
             data = json_text(merged, json_indent(data)).encode("utf-8")
-        for destination in destinations(path, meta, project):
+        for destination in destinations(path, meta, paths, catalog, project):
             placed = source_of(destination)
             items.append(Item(placed, meta.get("role", "managed"), owner(meta), data, executable,
                               meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else ""))
@@ -332,11 +341,11 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     return items
 
 
-def destinations(path: str, meta: dict, project: dict) -> list[str]:
+def destinations(path: str, meta: dict, paths: frozenset[str], catalog: dict, project: dict) -> list[str]:
     if "app" in meta:
         return list(dict.fromkeys(manifest_defaults().app_prefix(app["path"]) + path for app in project.get("apps", [])
                                   if isinstance(app, dict) and app.get("stack") == meta["app"]))
-    return [docs_target(path, project)]
+    return [docs_target(installed_path(path, meta, paths, catalog), project)]
 
 
 def shell_state(items: list[Item]) -> dict:

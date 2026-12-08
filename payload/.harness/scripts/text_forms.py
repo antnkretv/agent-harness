@@ -4,7 +4,8 @@ import hashlib
 import os
 import re
 
-from ci_common import msg
+from ci_common import ROOT, msg
+import manifest
 
 FILL = "<!-- fill -->"
 RULE = re.compile(r"^<!-- (optional|pick: (?:some|any|all)) -->$")
@@ -19,8 +20,22 @@ FORMS = "forms/"
 TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates")
 
 
+def kit_form(spec: str) -> bool:
+    return spec.startswith(FORMS)
+
+
+def extension_forms(specs: set[str]) -> frozenset[str]:
+    return frozenset(filter(None, (manifest.extension_value(*spec.partition(".")[::2]) for spec in specs
+                                   if "." in spec and not kit_form(spec))))
+
+
 def located(spec: str) -> tuple[str, str, str]:
-    path, full = FOLDER + spec + ".md", os.path.join(TEMPLATES, *spec.split("/")) + ".md"
+    if kit_form(spec):
+        path, full = FOLDER + spec + ".md", os.path.join(TEMPLATES, *spec.split("/")) + ".md"
+    else:
+        module, _, field = spec.partition(".")
+        path = manifest.extension_value(module, field)
+        full = os.path.join(ROOT, path)
     try:
         with open(full, "rb") as handle:
             data = handle.read()
