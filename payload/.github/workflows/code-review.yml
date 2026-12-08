@@ -337,7 +337,7 @@ jobs:
           VAR_NAME_1: ${{ steps.slots.outputs.var-1 }}
           VAR_VALUE_1: ${{ vars[steps.slots.outputs.var-1] }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/pipeline-run.py audit change --change "$PR" --report .review-round/pipeline-audit.json{{#if module:ci}} --required-check check{{/if}}
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/pipeline-run.py audit change --change "$PR" --report .review-round/pipeline-audit.json --required-check check
 
       - name: upload-process-audit
         if: always()
@@ -436,4 +436,4 @@ jobs:
           VAR_NAME_1: ${{ steps.slots.outputs.var-1 }}
           VAR_VALUE_1: ${{ vars[steps.slots.outputs.var-1] }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/pipeline-run.py check-ready change --change "$PR" --report .review-round/pipeline-audit.json{{#if module:ci}} --required-check check{{/if}} --ignore-check pipeline-readiness --wait-minutes "$WAIT_MINUTES" --publish-context pipeline/ready
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/pipeline/pipeline-run.py check-ready change --change "$PR" --report .review-round/pipeline-audit.json --required-check check --ignore-check pipeline-readiness --wait-minutes "$WAIT_MINUTES" --publish-context pipeline/ready

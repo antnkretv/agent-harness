@@ -11,7 +11,7 @@ import sys
 import tempfile
 import shutil
 
-from ci_common import BASE_BRANCH, ROOT, UNCHECKED, forge, tracker, msg, workflow
+from ci_common import BASE_BRANCH, ROOT, UNCHECKED, forge, tracker, msg, required_checks, workflow
 from pipeline_execution import Pipeline
 import pipeline_engine as engine
 from pipeline_state import Blocked, Pending, locked
@@ -50,6 +50,7 @@ def main() -> int:
     parser.add_argument("--required-check", action="append", default=[])
     parser.add_argument("--timeout-minutes", type=float, default=25)
     args = parser.parse_args()
+    args.required_check = required_checks(args.required_check)
     worktree = ROOT
     temporary = ""
     try:

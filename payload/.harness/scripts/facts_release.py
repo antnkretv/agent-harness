@@ -126,14 +126,14 @@ def release_ready(context, stage: dict, step: dict):
     sha = pull.head_sha
     base = branches(context)[1]
     local = checks_default("origin/" + base) != "ci"
-    checks_found = {} if local else checks_of(context, sha, False)
+    checks_found = checks_of(context, sha, False)
     check = checks_found.get(check_context())
     if getattr(check, "state", "") == "failure":
         return act("fix", {"FailedChecks": failed(checks_found)}, head=sha)
     state = checks_state(checks_found, skipped)
     if state == "failure":
         return waiting(sha, msg("gate_release_red", failed(checks_found)))
-    checked = local or getattr(check, "state", "") == "success" and green(checks_found) and not state
+    checked = not state and (local or getattr(check, "state", "") == "success" and green(checks_found))
     if checked and pull.draft:
         if not cut_of(sha, base):
             return end("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), base))
@@ -165,7 +165,7 @@ def merged(context, stage: dict, step: dict):
         return awaited(context, step)
     pull = context.subject
     local = checks_default("origin/" + branches(context)[1]) != "ci"
-    found = {} if local else checks_of(context, pull.head_sha, False)
+    found = checks_of(context, pull.head_sha, False)
     if not pull.draft and not checks_state(found, skipped) and (local or green(found)) \
             and context.state.get("entry", {}).get("merge") == "agent" and not back_merge(step):
         return act("merge", head=pull.head_sha)

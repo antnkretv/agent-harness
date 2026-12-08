@@ -52,7 +52,7 @@ pipeline-run.py run change --task <файл> --change <номер> --base origin
 pipeline-run.py verify change ...
 ```
 
-- `--required-check` - каждый обязательный контекст CI.
+- `--required-check` - каждый обязательный контекст CI; Check комплекта без модуля `ci` команда отбрасывает.
 - `--reviewer` - логин доверенного публикатора, обязателен вне CI.
 - `--until` - процесс или шаг остановки, по умолчанию `merge/ready`. Мерж команда не выполняет.
 
