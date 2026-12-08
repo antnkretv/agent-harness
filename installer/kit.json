@@ -178,7 +178,7 @@
     ".harness/templates/comment/alert-episode.md": {"module": "alert-triage"},
     ".harness/templates/comment/alert-note.md": {"module": "alert-triage"},
     ".harness/templates/comment/reply-rejected.md": {"module": "forge"},
-        ".harness/templates/issue/alert.md": {"module": "alert-triage"},
+    ".harness/templates/issue/alert.md": {"module": "alert-triage"},
     ".harness/templates/issue/request.md": {"module": "tracker", "at": "issueTemplate", "place": "shell"},
     ".harness/templates/issue/task.md": {"module": "tracker"},
     ".harness/templates/notify/release.md": {"module": "release/tag-flow"},

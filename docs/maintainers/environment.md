@@ -172,7 +172,7 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 
 | Скрипт | Путь | Что ставит | Источник версии |
 | --- | --- | --- | --- |
-| `ensure-tools.sh` | `core` | программы гейтов включенных правил: зовет `ensure-vale.sh`, `ensure-shellcheck.sh` и `ensure-gitleaks.sh`, которые есть в слое; его зовут старт сессии, `cloud-setup.sh`, Check GitHub и CI GitLab | - |
+| `ensure-tools.sh` | `core` | программы гейтов включенных модулей: зовет `ensure-vale.sh`, `ensure-shellcheck.sh` и `ensure-gitleaks.sh`, которые есть в слое; его зовут старт сессии, `cloud-setup.sh`, Check GitHub и CI GitLab | - |
 | `ensure-vale.sh` | `prose` | Vale в `~/.local/bin` | `VALE_VERSION` скрипта |
 | `ensure-shellcheck.sh` | `shell-scripts` | shellcheck в `~/.local/bin` | `SHELLCHECK_VERSION` скрипта |
 | `ensure-gitleaks.sh` | `secret-scan` | gitleaks в `~/.local/bin` для скана секретов | `GITLEAKS_VERSION` скрипта |
