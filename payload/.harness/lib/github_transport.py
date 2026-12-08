@@ -82,8 +82,10 @@ class Api:
             raise self.refused(msg("github_gh_timeout", TIMEOUT)) from None
         if done.returncode != 0:
             why = done.stderr.strip() or done.stdout.strip() or msg("github_gh_failed")
-            code = HTTP.search(why)
-            raise self.refused(why, int(code.group(1)) if code else None)
+            code = int(found.group(1)) if (found := HTTP.search(why)) else None
+            if code in (401, 403) and not any(part in why.lower() for part in ("rate limit", "/ccr/")):
+                why = self.denied(code)
+            raise self.refused(why, code)
         return done.stdout
 
     def gh_graphql(self, query: str, *, read_only: bool = False, **variables: object) -> dict:
@@ -94,13 +96,18 @@ class Api:
             args += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
         return json.loads(self.gh(*args, read_only=read_only)).get("data") or {}
 
-    def denied(self, status: int) -> str:
+    def rights(self) -> str:
         from manifest import module_paths
 
         paths = module_paths()
-        rights = [right for right, needed in (("Issues", "tracker/github-issues" in paths),
-                                              ("Workflows", any(path.startswith("release/") for path in paths))) if needed]
-        return msg(f"github_denied_{status}", self.repo, ", ".join(["Contents", "Pull requests", *rights]))
+        extra = [right for right, needed in (("Issues", "tracker/github-issues" in paths),
+                                             ("Workflows", any(path.startswith("release/") for path in paths))) if needed]
+        return msg("github_rights", self.repo, ", ".join(["Contents", "Pull requests", *extra]))
+
+    def denied(self, status: int) -> str:
+        if status == 401:
+            return msg("github_denied_401", self.rights())
+        return msg("github_denied_403", self.rights())
 
     def token(self) -> str:
         from manifest import environ

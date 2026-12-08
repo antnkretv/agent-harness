@@ -618,8 +618,13 @@ class GitLabForge(forge.Forge):
         return rest.request(method, f"{self._api()}/{resource}", headers, forge.ForgeError, payload, ok, raw=raw,
                             denied=self.denied)
 
+    def rights(self) -> str:
+        return msg("gitlab_rights", self.repo())
+
     def denied(self, status: int) -> str:
-        return msg(f"gitlab_denied_{status}", self.repo())
+        if status == 401:
+            return msg("gitlab_denied_401", self.rights())
+        return msg("gitlab_denied_403", self.rights())
 
     def _request(self, method: str, path: str, payload=None, ok: tuple[int, ...] = (200,), raw: bool = False):
         project = f"projects/{quoted(self.repo())}"
