@@ -25,7 +25,7 @@ from .catalog import (
     waived,
     wanted,
 )
-from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json
+from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
 from .links import target_of
 from .resources import (
     RULE,
@@ -134,6 +134,7 @@ def render(text: str, project: dict, extra: dict[str, str], where: str) -> str:
 AGENT_SERVERS = {".mcp.json": "claude-code", ".cursor/mcp.json": "cursor", ".codex/config.toml": "codex"}
 CLAUDE_SETTINGS = ".claude/settings.json"
 VALE_CONFIG = ".vale.ini"
+VALE_GLOSSARY = ".vale/styles/HumanizedText/Glossary.yml"
 TOML_KEY = re.compile(r"[A-Za-z0-9_-]+")
 LSP_BRIDGE = ".harness/utils/provisioning/scripts/lsp-mcp.mjs"
 LSP_SERVER = {"script": kit_path(LSP_BRIDGE), "timeout": 300}
@@ -361,6 +362,8 @@ def shell_state(items: list[Item]) -> dict:
         entry = {"role": item.role, "module": item.module}
         if item.role == "managed":
             entry["sha256"] = sha256(item.content)
+        elif item.role == "seed":
+            entry["sha256"] = sha256(seed_bytes(item.path, item.content))
         elif item.role == "json":
             entry["lists"] = kit_lists(json.loads(item.content))
         elif item.role == "block":

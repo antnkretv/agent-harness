@@ -127,6 +127,7 @@ def dispatcher():
     return payload_module("harness_dispatch", ".harness/hooks/dispatch.py")
 
 
+GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
 RULES_OFF = ("prose", "secret-scan", "comment-layer", "shell-scripts", "simplify")
 
@@ -424,6 +425,14 @@ class Smoke:
         self.expect(msg("smoke_kit_weakening"), [sys.executable, ".harness/kit/scripts/check/check-diagnostic-integrity.py",
                                                  "--base", self.installed_head], -1, reason="CA1000")
         self.restore()
+        seed = "src/.csharpierignore"
+        placed = (self.repo / seed).is_file()
+        project = self.read_json(PROJECT)
+        project["rules"] = {"dotnet-format": {"off": {"reason": "раскладку держит IDE", "replacement": "раскладку проверяет ревью"}}}
+        self.write_json(PROJECT, project)
+        self.expect(msg("smoke_dotnet_format_off"), self.apply())
+        self.check(msg("smoke_seed_retired"), placed and not (self.repo / seed).exists())
+        self.restore()
 
     def gitlab_jira(self) -> None:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, verify проходит, повторный apply ничего не
@@ -498,7 +507,7 @@ class Smoke:
         owned = (".vale.ini", ".gitleaks.toml", ".harness/kit/hooks/comments-file.sh",
                  ".harness/kit/utils/provisioning/scripts/ensure-vale.sh", ".harness/kit/utils/provisioning/scripts/ensure-gitleaks.sh",
                  ".harness/kit/utils/provisioning/scripts/ensure-shellcheck.sh", ".agents/skills/ah-code-simplifier/SKILL.md")
-        self.check(msg("smoke_rules_owned"), all((self.repo / path).is_file() for path in owned))
+        self.check(msg("smoke_rules_owned"), all((self.repo / path).is_file() for path in (*owned, GLOSSARY_FILE)))
         project = self.read_json(PROJECT)
         off = {"reason": "в проекте нет текстов", "replacement": "не требуется, проверять нечего"}
         project["rules"] = {rule: {"off": dict(off)} for rule in RULES_OFF}
@@ -507,7 +516,7 @@ class Smoke:
             return
         unplaced = self.read_json(INSTALLED_ABSENT)
         prompt = self.read(".harness/kit/prompts/steps/simplification/simplify.md")
-        self.check(msg("smoke_rules_retired"), not any((self.repo / path).exists() for path in owned)
+        self.check(msg("smoke_rules_retired"), not any((self.repo / path).exists() for path in (*owned, GLOSSARY_FILE))
                    and all(source_of(path) in unplaced for path in owned if not path.startswith(".agents/"))
                    and ".vale-work/" not in self.read(".gitignore") and ".vale/**" not in self.read(".gitattributes")
                    and "ah-code-simplifier" not in prompt
@@ -574,7 +583,8 @@ class Smoke:
 
     def matrix(self, full: bool) -> None:
         """Матрица модулей: вариант каталога ставится с нуля, проходит verify и повторный apply без изменений, а
-        change его выключения и включения дает то же дерево, что установка с нуля, и оставляет проекту заготовки.
+        change его выключения и включения дает то же дерево, что установка с нуля: заготовку без правок проекта
+        выключение снимает.
         Без full все модули вне базы идут одним вариантом с первым расширением."""
         self.bootstrap()
         base = pairs(("modules.agents=cursor", *FORGE_ANSWERS))
@@ -591,14 +601,12 @@ class Smoke:
             if not installed:
                 continue
             trees["on"] = self.snapshot()
-            seeds = {path: trees["on"][path] for path, entry in self.read_json(INSTALLED_FILES).items()
-                     if entry.get("role") == "seed" and path in trees["on"]}
             self.expect(msg("smoke_matrix_verify", name), self.harness("verify"))
             self.settled(name)
             for state, answers in (("off", off), ("on", on)):
                 self.owner_answers = answers
                 self.answered(msg("smoke_matrix_change", f"{name} {state}"), self.change())
-                tree, wanted = self.snapshot(), {**trees[state], **seeds}
+                tree, wanted = self.snapshot(), trees[state]
                 self.check(msg("smoke_matrix_tree", f"{name} {state}"), tree == wanted)
                 if tree != wanted:
                     print(sorted(set(tree.items()) ^ set(wanted.items())), flush=True)

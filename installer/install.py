@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .catalog import effective, enabled, load_catalog, load_kit, stripped, validate
 from .documents import json_indent, json_text
-from .render import VALE_CONFIG, plan, remediation
+from .render import VALE_CONFIG, VALE_GLOSSARY, plan, remediation
 from .resources import (
     LOADER,
     LOCK,
@@ -132,6 +132,10 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
     layer_checked(root, planned)
     installer = Installer(root, False, placed)
     installer.shell(planned, lock)
+    glossary = root / VALE_GLOSSARY
+    if glossary.is_file() and VALE_CONFIG not in {item.path for item in planned}:
+        installer.remove(glossary)
+        installer.report.append((VALE_GLOSSARY, msg("state_retired")))
     outside = {item.path for item in planned if item.place != "shell"}
     untracked = sorted(path for path in index_modes(root) if path in outside)
     if untracked:

@@ -21,6 +21,7 @@ from .resources import (
     git_run,
     index_modes,
     msg,
+    sha256,
     prune,
     tracks_modes,
 )
@@ -55,8 +56,23 @@ class Installer:
                 self.set_mode(item.path, item.executable)
         done = {item.path for item in planned}
         for path, entry in prior.items():
-            if path not in done and path not in kept and entry.get("role") != "seed":
+            if path in done or path in kept:
+                continue
+            if entry.get("role") == "seed":
+                self.retire_seed(path, entry)
+            else:
                 self.retire(path, entry)
+
+    def retire_seed(self, path: str, entry: dict) -> None:
+        target = self.root / path
+        if not target.is_file() or target.is_symlink():
+            return
+        if entry.get("sha256") != sha256(target.read_bytes()):
+            self.notes.append((path, msg("state_seed_edited")))
+            return
+        if not self.dry_run:
+            self.remove(target)
+        self.report.append((path, msg("state_retired")))
 
     def write(self, path: str, data: bytes, executable: bool) -> None:
         if self.dry_run:
