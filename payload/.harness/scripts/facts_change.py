@@ -223,7 +223,7 @@ def observe_closed(pipeline) -> dict:
     key = pipeline.related_issue(change.head, change)
     issue, read = tracker.read_issue(key) if key else (None, True)
     if not read:
-        key = 
+        key = ''
     closing = bool(key and review_evidence.task_references(change).get(key))
     if change.state != 'merged' or (key and (issue is None or (closing and issue.open))):
         raise Blocked(msg('runtime_merged_pr_and_any_linked_task_closure_have_not_both_been_observed'))
