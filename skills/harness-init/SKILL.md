@@ -88,7 +88,7 @@ git switch -c chore/harness-install origin/<base>
 
 ## 7. PR накатки
 
-Добавь в индекс проверенные пути установки, затем `verify --no-gates`. Индекс, сообщение коммита, PR черновиком
+Установка сама кладет в индекс свои пути: просмотри индекс, затем `verify --no-gates`. Индекс, сообщение коммита, PR черновиком
 и описание - по `.harness/kit/CONTRIBUTING.md` §4, §1 и §3: PR открывает `forge.py open-change --draft`, тело собирает
 `text_templates.py render change/description`; заголовок `chore: установка harness <версия>`
 пиши в файл инструментом записи файла, а не аргументом: в PowerShell кавычки и кириллица обрезают сообщение.

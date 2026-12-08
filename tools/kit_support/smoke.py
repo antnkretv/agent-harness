@@ -596,8 +596,15 @@ class Smoke:
         rule = "---\ndescription: coding\nglobs: README.md\npaths: README.md\nalwaysApply: false\n---\n\n# Coding\n"
         self.write(".cursor/rules/backend/coding.mdc", rule)
         self.commit("chore: правило Cursor")
+        self.write("notes.txt", "own\n")
+        self.write("README.md", "# smoke own\n")
         if not self.answered(msg("smoke_rule_init"), self.init()):
             return
+        listed = run(["git", "status", "--porcelain", "--no-renames", "--untracked-files=all"], self.repo).stdout.splitlines()
+        self.check(msg("smoke_index_staged"), sorted(line for line in listed if line[1] != " ") == [" M README.md", "?? notes.txt"]
+                   and {"A  .agents/rules/backend/coding.md", "A  " + PROJECT, "A  " + LOCK} <= set(listed))
+        (self.repo / "notes.txt").unlink()
+        run(["git", "checkout", "-q", "--", "README.md"], self.repo)
         moved, link = self.repo / ".agents/rules/backend/coding.md", self.repo / ".cursor/rules/backend/coding.mdc"
         status = run(["git", "status", "--porcelain", "--", ".cursor/rules"], self.repo).stdout.splitlines()
         self.check(msg("smoke_rule_linked"), moved.is_file() and link.is_file() and link.read_bytes() == moved.read_bytes()

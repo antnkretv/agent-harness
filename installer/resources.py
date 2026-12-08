@@ -139,6 +139,26 @@ def index_modes(root: Path) -> dict[str, str]:
     return modes
 
 
+def worktree_state(root: Path, unstaged: bool = False) -> dict[str, str]:
+    listed = git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", check=False).split("\0")
+    return {entry[3:]: fingerprint(root / entry[3:]) for entry in listed if len(entry) > 3 and not (unstaged and entry[1] == " ")}
+
+
+def fingerprint(path: Path) -> str:
+    if path.is_symlink():
+        return "link:" + os.readlink(path)
+    if path.is_file():
+        return sha256(path.read_bytes()) + str(int(os.access(path, os.X_OK)))
+    return ""
+
+
+def stage_changed(root: Path, before: dict[str, str]) -> None:
+    changed = [path for path, state in worktree_state(root, unstaged=True).items() if before.get(path) != state]
+    if changed:
+        git(root, "--literal-pathspecs", "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul",
+            input="".join(path + "\0" for path in changed))
+
+
 def repository(target: str) -> Path:
     root = Path(target).resolve()
     if not root.is_dir():

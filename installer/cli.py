@@ -8,9 +8,12 @@ from .catalog import load_catalog
 from .install import apply
 from .lifecycle import change, init, upgrade
 from .lock_install import install
-from .resources import Refusal, msg
+from .resources import Refusal, msg, repository, stage_changed, worktree_state
 from .review import providers, review
 from .verify import doctor, status, verify
+
+
+STAGED = {"init", "change", "upgrade", "apply", "install"}
 
 
 def parser() -> argparse.ArgumentParser:
@@ -75,7 +78,14 @@ def archive_commands() -> set[str]:
 def main() -> int:
     try:
         args = parser().parse_args()
-        return args.handler(args)
+        if args.command not in STAGED or getattr(args, "dry_run", False):
+            return args.handler(args)
+        root = repository(args.target)
+        before = worktree_state(root)
+        code = args.handler(args)
+        if code == 0:
+            stage_changed(root, before)
+        return code
     except Refusal as refusal:
         print(str(refusal), file=sys.stderr)
         return 1
