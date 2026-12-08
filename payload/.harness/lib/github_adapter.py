@@ -780,6 +780,9 @@ class GitHubForge(forge.Forge):
     def create_tag(self, tag: str, sha: str) -> None:
         self._call("POST", "git", "refs", payload={"ref": f"refs/tags/{tag}", "sha": sha})
 
+    def probe(self) -> None:
+        self.api.rest("GET", self.api.path())
+
     def labels(self) -> set[str]:
         return set(self.api.gh("api", self.api.path("labels"), "--paginate", "--jq", ".[].name",
                                read_only=True).splitlines())

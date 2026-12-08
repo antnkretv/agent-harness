@@ -66,11 +66,12 @@ class Api:
     def gh(self, *args: str, payload: str | None = None, read_only: bool = False, token: str | None = None) -> str:
         if shutil.which("gh") is None:
             raise self.unavailable(msg("github_no_gh"))
-        env = {name: value for name, value in os.environ.items() if name not in (TOKEN, "GH_ENTERPRISE_TOKEN")}
+        env = {name: value for name, value in os.environ.items() if name not in (TOKEN, "GH_ENTERPRISE_TOKEN", "GITHUB_TOKEN")}
         env["GH_HOST"] = self.host
         token = token or self.token()
-        if token:
-            env.update(GH_TOKEN=token, GH_ENTERPRISE_TOKEN=token)
+        if not token:
+            raise self.unavailable(msg("forge_no_token", TOKEN))
+        env.update(GH_TOKEN=token, GH_ENTERPRISE_TOKEN=token)
         return self._request(lambda: self._gh(args, payload, env), read_only)
 
     def _gh(self, args: tuple[str, ...], payload: str | None, env: dict[str, str]) -> str:

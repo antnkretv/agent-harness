@@ -22,7 +22,7 @@ def checked(name: str) -> tuple[int, str]:
     own = name in forge.token_names
     try:
         if own:
-            forge.labels()
+            forge.probe()
         else:
             tracker.login()
     except (forge.ForgeError, tracker.TrackerError) as error:

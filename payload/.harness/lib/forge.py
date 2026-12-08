@@ -443,6 +443,9 @@ class Forge:
     def create_tag(self, tag: str, sha: str) -> None:
         self._refuse()
 
+    def probe(self) -> None:
+        self.labels()
+
     def labels(self) -> set[str]:
         self._refuse()
 
