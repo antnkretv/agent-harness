@@ -13,7 +13,7 @@ from manifest import environ  # noqa: E402
 from platform_messages import msg  # noqa: E402
 
 
-UNSET = 2
+UNSET, UNCHECKED = 2, 3
 
 
 def checked(name: str) -> tuple[int, str]:
@@ -31,7 +31,7 @@ def checked(name: str) -> tuple[int, str]:
             return 1, msg("token_invalid")
         if status in (403, 404):
             return 1, msg("token_forbidden", forge.repo() if own else msg("token_tracker"))
-        return 1, msg("token_unchecked", error)
+        return UNCHECKED, msg("token_unchecked", error)
     return 0, msg("token_ok")
 
 

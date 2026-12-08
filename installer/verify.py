@@ -146,7 +146,7 @@ QUIET = {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
 STATUS_SECONDS = 30
 
 
-TOKENS, TOKEN_UNSET = ".harness/kit/lib/tokens.py", 2
+TOKENS, TOKEN_UNSET, TOKEN_UNCHECKED = ".harness/kit/lib/tokens.py", 2, 3
 
 
 def token_name(project: dict, token: str) -> str:
@@ -169,7 +169,7 @@ def token_state(root: Path, name: str) -> tuple[int, str]:
     try:
         done = run_gate(root, [sys.executable, str(script), name], timeout=STATUS_SECONDS)
     except subprocess.TimeoutExpired:
-        return 1, msg("doctor_timeout", STATUS_SECONDS)
+        return TOKEN_UNCHECKED, msg("doctor_timeout", STATUS_SECONDS)
     return done.returncode, (done.stdout.strip() or done.stderr.strip()).removeprefix(f"{name}: ")
 
 
@@ -221,7 +221,7 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             name = token_name(project, item["token"])
             code, detail = token_state(root or Path.cwd(), name)
             rows.append(Requirement(name, need, "-", msg("token_missing") if code == TOKEN_UNSET else msg("token_set"),
-                                    "ok" if code == 0 else miss, purpose, detail))
+                                    "ok" if code == 0 else "warning" if code == TOKEN_UNCHECKED else miss, purpose, detail))
             continue
         if "env" in item:
             names = [name for name in item["env"] if os.environ.get(name)]
