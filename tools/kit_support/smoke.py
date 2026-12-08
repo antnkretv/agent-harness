@@ -290,6 +290,8 @@ class Smoke:
         rules = [path for path, meta in files.items() if path.startswith(".agents/rules/ah-") and meta.get("module") == "core"]
         excluded = (self.repo / ".git/info/exclude").read_text(encoding="utf-8").splitlines()
         tracked = run(["git", "ls-files", "--cached", "--", ".agents/rules"], self.repo).stdout.splitlines()
+        self.check(msg("smoke_stack_actions_on"), all((self.repo / f".github/actions/setup-{adapter}/action.yml").is_file()
+                                                      for adapter in self.adapters))
         self.check(msg("smoke_rules_untracked"), bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
         self.commit("chore: установка комплекта")
@@ -524,6 +526,7 @@ class Smoke:
         unplaced = self.read_json(INSTALLED_ABSENT)
         self.check(msg("smoke_stack_absent", stack), all(not (self.repo / path).exists() and source_of(path) in unplaced
                                                          for path in absent))
+        self.check(msg("smoke_stack_actions_off", stack), not (self.repo / ".github/actions").exists())
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stack_verify", stack), self.harness("verify"))
         self.settled(stack)
