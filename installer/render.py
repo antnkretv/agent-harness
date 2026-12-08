@@ -16,7 +16,6 @@ from .catalog import (
     enabled,
     holds,
     installed_path,
-    load_catalog,
     lookup,
     manifest_defaults,
     owner,
