@@ -560,8 +560,14 @@ class Smoke:
         self.answered(msg("smoke_script_sha"), self.terminal(script, env=env), 1, "sha256")
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
         self.seed(pairs(self.answers()))
-        if self.answered(msg("smoke_script"), self.terminal(script, env=env)):
+        done = self.terminal(script, env=env)
+        if self.answered(msg("smoke_script"), done):
             self.check(msg("smoke_script_state"), self.linked() and (self.repo / PROJECT).is_file())
+            last = [line.strip() for line in done.output.splitlines() if line.strip()][-1]
+            wanted = f"Теперь попросите агента: Выполни инструкцию из ~/.cache/{shipped['name']}-{shipped['version']}/kit/skills/harness-init/SKILL.md"
+            self.check(msg("smoke_script_next"), last == wanted and "Дальше:" not in done.output)
+            if last != wanted:
+                print(done.output[-2000:], flush=True)
 
     def linked(self) -> bool:
         """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""

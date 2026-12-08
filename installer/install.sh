@@ -44,4 +44,4 @@ python=(bash "$kit/payload/.harness/hooks/python.cmd")
 "${python[@]}" -c 'import sys; sys.exit(sys.version_info < (3, 11, 4))' 2>/dev/null \
   || fail "нужен Python 3.11.4 или новее: интерпретатор, который выбирает .harness/hooks/python.cmd, не найден или старше"
 
-"${python[@]}" -B "$kit/installer/ah.py" init --target "$root" --archive "$archive" </dev/tty
+AGENT_HARNESS_ENTRY=release "${python[@]}" -B "$kit/installer/ah.py" init --target "$root" --archive "$archive" </dev/tty
