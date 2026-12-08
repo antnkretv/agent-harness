@@ -12,7 +12,7 @@
     },
     "ChangeBody": {
       "about": "описание PR по разделам формы площадки",
-      "form": "forge.changeTemplate",
+      "form": "change/request",
       "prompt": ".harness/kit/CONTRIBUTING.md#3-pull-requests"
     },
     "CloseKept": {
@@ -50,7 +50,7 @@
     },
     "IssueText": {
       "about": "тело задачи по разделам формы задачи",
-      "form": "tracker.issueTemplate",
+      "form": "issue/request",
       "prompt": ".harness/kit/CONTRIBUTING.md#12-задачи"
     },
     "MergeNote": {

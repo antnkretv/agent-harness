@@ -364,11 +364,6 @@ def problems(raw: dict | None = None, catalog: dict | None = None) -> list[str]:
     return shape_problems(raw, manifest_shape(_data(CATALOG) if catalog is None else catalog, _data(METHODOLOGY)), "")
 
 
-def extension_value(module: str, field: str) -> str:
-    known = catalog_module(module).get("extensions") or {}
-    return next((str(known[name][field]) for name in extensions(module) if field in (known.get(name) or {})), "")
-
-
 def adapter(module: str):
     known = catalog_module(module).get("extensions") or {}
     for name, settings in extensions(module).items():

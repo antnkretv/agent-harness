@@ -292,9 +292,13 @@ class Smoke:
         tracked = run(["git", "ls-files", "--cached", "--", ".agents/rules"], self.repo).stdout.splitlines()
         self.check(msg("smoke_stack_actions_on"), all((self.repo / f".github/actions/setup-{adapter}/action.yml").is_file()
                                                       for adapter in self.adapters))
+        forms = (".harness/kit/templates/change/request.md", ".harness/kit/templates/issue/request.md")
         visible = run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], self.repo).stdout.splitlines()
-        self.check(msg("smoke_forms_tracked"), not any(path.startswith((".harness/templates/", ".harness/kit/templates/")) for path in visible)
-                   and {".github/pull_request_template.md", ".github/ISSUE_TEMPLATE.md"} <= set(visible))
+        platform = (".github/pull_request_template.md", ".github/ISSUE_TEMPLATE.md", ".gitlab/merge_request_templates/")
+        self.check(msg("smoke_forms_untracked"), all((self.repo / path).is_file() and path not in visible for path in forms)
+                   and not any(path.startswith((*platform, ".harness/templates/", ".harness/kit/templates/")) for path in visible))
+        self.expect(msg("smoke_forms_read"), [sys.executable, ".harness/kit/scripts/text_templates.py", "form", "ChangeBody"],
+                    reason="<!-- fill -->")
         self.check(msg("smoke_rules_untracked"), bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
         self.commit("chore: установка комплекта")
