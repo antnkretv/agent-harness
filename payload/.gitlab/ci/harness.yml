@@ -23,4 +23,4 @@ harness-check:
       export HARNESS_BASE="origin/$base_branch" HARNESS_TARGET="origin/$target_branch"
       scope=(--gates-only)
       [ "$HARNESS_TARGET" = "$HARNESS_BASE" ] || scope+=(--since "$HARNESS_TARGET")
-      ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base "$HARNESS_BASE" ${scope[@]+"${scope[@]}"}
+      ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base "$HARNESS_BASE" "${scope[@]}"
