@@ -1,11 +1,10 @@
 # harness:begin core
 include:
-  - local: .gitlab/ci/harness.yml
-{{#if module:review|issue-agent}}  - local: .gitlab/ci/events.yml
-{{/if}}  - local: .gitlab/ci/project-check.yml
-{{#if module:review}}  - local: .gitlab/ci/review.yml
+  - local: .gitlab/ci/common.yml
+{{#if module:ci}}  - local: .gitlab/ci/harness.yml
+{{/if}}{{#if module:review|issue-agent}}  - local: .gitlab/ci/events.yml
+{{/if}}{{#if module:review}}  - local: .gitlab/ci/review.yml
 {{/if}}{{#if module:issue-agent}}  - local: .gitlab/ci/agent.yml
-{{/if}}{{#if module:tracker}}  - local: .gitlab/ci/tracker.yml
 {{/if}}{{#if module:release}}  - local: .gitlab/ci/release.yml
 {{/if}}
 # harness:end core

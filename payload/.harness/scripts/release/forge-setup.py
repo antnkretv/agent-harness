@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import UNCHECKED, forge, module_paths, msg, policy, release_branches, secrets, setting, title  # noqa: E402
-from manifest import event_readers, secrets_use  # noqa: E402
+from manifest import catalog_module, event_readers, secrets_use  # noqa: E402
 
 
 def wanted_labels() -> dict[str, str]:
@@ -24,11 +24,14 @@ def wanted_labels() -> dict[str, str]:
 
 def required_secrets() -> dict[str, str]:
     needed: dict[str, str] = {}
-    for path in module_paths():
+    paths = module_paths()
+    readers = [path for path in paths if catalog_module(path).get("readsIssues")]
+    for path in paths:
         if path.startswith("agents/"):
             continue
-        for secret in secrets(path):
-            needed.setdefault(secret, path)
+        owner = path if path.partition("/")[0] != "tracker" else (readers or [""])[0]
+        for secret in secrets(path) if owner else []:
+            needed.setdefault(secret, owner)
     return needed
 
 

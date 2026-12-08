@@ -190,7 +190,7 @@ def relinked(items: list) -> list:
             if re.match(r"[a-z][a-z0-9+.-]*:", target) or target.startswith("/") or "${" in target:
                 return match.group(0)
             resolved = posixpath.normpath(posixpath.join(here, target))
-            if resolved.startswith(".."):
+            if resolved.startswith("..") or (here == there and visible(resolved) == resolved):
                 return match.group(0)
             found = posixpath.relpath(visible(resolved), there or ".")
             return match.group(1) + found + ("/" if target.endswith("/") and not found.endswith("/") else "")
@@ -296,7 +296,8 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
         installer.report.append((link, msg("state_updated")))
     files = {visible_path(item.path): sha256(item.content) for item in items}
     text = json_text({"kit": tree, "build": build.name,
-                      "files": dict(sorted(files.items())), "links": {link: kit_path(link) for link in links}})
+                      "files": dict(sorted(files.items())), "links": {link: kit_path(link) for link in links},
+                      "extend": {visible_path(item.path): item.extend for item in sorted(items, key=lambda item: item.path) if item.extend}})
     if previous.get("build") != build.name:
         installer.report.append((KIT_LINK, msg("state_updated")))
     else:
@@ -320,7 +321,7 @@ def layer_checked(root: Path, every: list) -> None:
         raise Refusal(planned.stderr.strip())
 
 
-def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False) -> Installer:
+def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False, warned: bool = True) -> Installer:
     with serialized(root):
         installer = place_files(root, every, kit, tree)
         moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -328,6 +329,8 @@ def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = Fa
             print(moved.stdout, end="")
         if moved.returncode:
             raise Refusal(moved.stderr.strip())
+        if not quiet and warned:
+            print(moved.stderr, end="")
         agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if agents.returncode:
             print(agents.stderr.strip(), file=sys.stderr)

@@ -24,6 +24,11 @@ def kit_form(spec: str) -> bool:
     return spec.startswith(FORMS)
 
 
+def extension_forms(specs: set[str]) -> frozenset[str]:
+    return frozenset(filter(None, (manifest.extension_value(*spec.partition(".")[::2]) for spec in specs
+                                   if "." in spec and not kit_form(spec))))
+
+
 def located(spec: str) -> tuple[str, str, str]:
     if kit_form(spec):
         path, full = FOLDER + spec + ".md", os.path.join(TEMPLATES, *spec.split("/")) + ".md"

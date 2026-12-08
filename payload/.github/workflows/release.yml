@@ -123,20 +123,13 @@ jobs:
       - *checkout-history
       - *install-kit
 
-      - name: Resolve release token
-        id: token
-        run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py slots release/tag-flow --slots 1 >> "$GITHUB_OUTPUT"
-
       - name: Open back-merge PR
         env:
           TAG: ${{ needs.plan.outputs.tag }}
           SHA: ${{ needs.plan.outputs.sha }}
-          GH_TOKEN: ${{ github.token }}
-          SECRET_NAME_1: ${{ steps.token.outputs.secret-1 }}
-          SECRET_VALUE_1: ${{ secrets[steps.token.outputs.secret-1] }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py back-merge --release-token --tag "$TAG" --ref "$SHA"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py back-merge --tag "$TAG" --ref "$SHA"
 
   report:
     needs: [plan, deploy, tag, back-merge]

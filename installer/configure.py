@@ -119,6 +119,7 @@ def configured(s: Session) -> dict:
         meta, holder = s.catalog["modules"]["agents"]["settings"][key], "modules.agents.settings"
         titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
         s.ask(Question(f"{holder}.{key}", "single", meta["question"], titles, agents[0], one_of(agents)))
+    s.ask(yesno("modules.ci", s.catalog["modules"]["ci"]["question"], OFF))
     review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
     mode = "ci" if review == ON else "local"
     if "modules.review" in s.incoming:

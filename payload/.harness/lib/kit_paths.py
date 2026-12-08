@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 KIT_LINK = ".harness/kit"
-KIT_PLACES = ((".harness/", ""), (".agents/skills/", "skills/"), (".specify/", "specify/"), (".vale/styles/", "vale/styles/"),
-              (".githooks/", "githooks/"))
-LINK_DEPTH = {".agents/skills/": 1, ".specify/memory/": 1, ".specify/": 1, ".vale/styles/": 2}
+KIT_PLACES = ((".harness/", ""), (".agents/skills/", "skills/"), (".agents/rules/", "rules/"), (".specify/", "specify/"),
+              (".vale/styles/", "vale/styles/"), (".githooks/", "githooks/"))
+LINK_DEPTH = {".agents/skills/": 1, ".agents/rules/": 1, ".specify/memory/": 1, ".specify/": 1, ".vale/styles/": 2}
 GITHOOKS = KIT_LINK + "/githooks"
 GITHOOKS_TASK = GITHOOKS + "/task"
 

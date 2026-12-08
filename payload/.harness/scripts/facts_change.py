@@ -11,11 +11,11 @@ from task_workspace import Workspace
 
 
 def terms(context) -> str:
-    from facts_review import review_default, round_limit
+    from facts_review import checks_default, review_default, round_limit
 
     entry = context.state.get("entry", {})
     base = entry.get("base") or BASE_BRANCH
-    checks = entry.get("checks") or "ci"
+    checks = entry.get("checks") or checks_default(base)
     found = msg("gate_entry", base.removeprefix("origin/"), entry.get("review") or review_default(base),
                 entry.get("rounds") or round_limit(context, context.step_of("reviewed")) or "max",
                 entry.get("merge") or "human", checks)

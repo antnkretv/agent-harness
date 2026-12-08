@@ -1,9 +1,6 @@
 # Machine-local Spec Kit state — not meant to be shared.
 # Managed by the Specify CLI; safe to edit (your changes are preserved on refresh).
 
-# feature.json проект хранит в git: указатель активного трека общий для веток и
-# ревью (.harness/kit/methodology.json, review.prose.also).
-
 # Per-machine extension config overrides.
 extensions/*/local-config.yml
 

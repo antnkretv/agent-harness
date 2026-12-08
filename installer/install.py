@@ -36,7 +36,7 @@ from .resources import (
 )
 from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
-from .verify import run_gate
+from .verify import run_gate, token_names, token_state
 
 KIT_FIELDS = ("name", "version", "repository", "tree")
 CHECK_ALL = kit_path(".harness/scripts/check/check-all.py")
@@ -129,7 +129,8 @@ def uncommitted(root: Path) -> list[str]:
     return sorted(entry[3:] for entry in listed if len(entry) > 3 and not entry[3:].startswith(".harness/"))
 
 
-def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, tree: str, quiet: bool) -> tuple[Installer, Installer]:
+def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, tree: str, quiet: bool,
+                warned: bool) -> tuple[Installer, Installer]:
     layer_checked(root, planned)
     installer = Installer(root, False, placed)
     installer.shell(planned, lock)
@@ -141,7 +142,7 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
     untracked = sorted(path for path in index_modes(root) if path in outside)
     if untracked:
         git(root, "rm", "-q", "--cached", "--", *untracked)
-    return installer, placed_layer(root, planned, kit, tree, quiet)
+    return installer, placed_layer(root, planned, kit, tree, quiet, warned)
 
 
 def apply(args: argparse.Namespace) -> int:
@@ -162,8 +163,9 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("packed_beyond", ", ".join(beyond)))
     lock = read_lock(root)
     installed = lock.get("kit", {})
-    pending = uncommitted(root)
+    pending = uncommitted(root) if args.stage_gates else []
     released = os.environ.get(ENTRY) == RELEASE_ENTRY
+    shown = not quiet and not released
     tree = kit_tree()
     if args.archive:
         _, shipped, packed = archive_build(Path(args.archive).resolve())
@@ -194,7 +196,7 @@ def apply(args: argparse.Namespace) -> int:
             print("  - " + line)
         raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
-        installer, moved = write_layer(root, planned, lock, placed, kit, tree, quiet)
+        installer, moved = write_layer(root, planned, lock, placed, kit, tree, quiet, not released)
         installer.report += moved.report + [(path, msg("state_updated")) for path in trimmed]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
@@ -208,26 +210,26 @@ def apply(args: argparse.Namespace) -> int:
         git(root, "config", "core.hooksPath", GITHOOKS, check=False)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])
-            if not quiet:
+            if shown:
                 print(loaded.stdout, end="")
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
-        if (not installed or args.stage_gates) and not pending:
+        if args.stage_gates and not pending:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
             write_lock(root, kit, tree)
-    for path, state in ([] if quiet else installer.report) + installer.notes:
+    for path, state in [] if released else (installer.report if shown else []) + installer.notes:
         print(f"  {state:<14} {path}")
-    if not quiet:
+    if shown:
         say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
-    remedies = installer.warnings + (remediation(root, project))
+    remedies = [] if released else installer.warnings + remediation(root, project)
     if remedies:
         say("apply_remediation")
         for line in remedies:
             print("  - " + line)
-    if not args.dry_run and (not installed or args.stage_gates) and pending:
+    if not args.dry_run and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
-    elif not args.dry_run and (not installed or args.stage_gates) and not released:
+    elif not args.dry_run and args.stage_gates:
         if disabled := staged["failed"] + staged["roles"]:
             say("stage_disabled", ", ".join(disabled))
         for kind in ("unchecked", "left"):
@@ -238,10 +240,42 @@ def apply(args: argparse.Namespace) -> int:
         if not any(staged.values()):
             say("stage_clean")
     if not args.dry_run and released:
+        if args.archive:
+            kept(Path(args.archive), loader().home_of(kit).parent)
+        tokens_asked(root, token_names(kit, project))
         say("apply_release_next", skill_path(loader().home_of(kit) / SKILL))
-    elif not args.dry_run and not quiet:
+    elif not args.dry_run and not quiet and not args.stage_gates:
         say("apply_next")
     return 0
+
+
+def tokens_asked(root: Path, names: list[str]) -> None:
+    from .prompt import questionary, terminal
+
+    if not names or not terminal():
+        return
+    library = questionary()
+    for name in names:
+        try:
+            value = library.password(msg("token_prompt", name)).unsafe_ask()
+        except KeyboardInterrupt:
+            return
+        if not value:
+            continue
+        stored(root / SETTINGS, name, value)
+        print(f"{name}: {token_state(root, name)[1]}")
+
+
+def stored(path: Path, name: str, value: str) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    kept = [line for line in lines if line.partition("=")[0].strip() != name]
+    path.write_text("\n".join([*kept, f"{name}={value}"]) + "\n", encoding="utf-8", newline="\n")
+    path.chmod(0o600)
+
+
+def kept(archive: Path, home: Path) -> None:
+    for source in (archive, archive.with_name(archive.name + ".sha256")):
+        shutil.copyfile(source, home / source.name)
 
 
 def skill_path(path: Path) -> str:

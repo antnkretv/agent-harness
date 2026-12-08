@@ -389,7 +389,23 @@ def _reference(spec: dict, value) -> str:
 _SLOTS = {"secret": "SECRET", "env": "VAR"}
 
 
+def in_ci() -> bool:
+    return os.environ.get("CI") == "true"
+
+
+def local_settings() -> dict[str, str]:
+    try:
+        with open(harness_file("settings.env"), encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return {}
+    pairs = (line.partition("=") for line in lines if not line.lstrip().startswith("#"))
+    return {key.strip(): value.strip() for key, sign, value in pairs if sign and key.strip()}
+
+
 def environ(name: str, kind: str = "secret") -> str:
+    if kind == "secret" and not in_ci():
+        return local_settings().get(name, "")
     if os.environ.get(name):
         return os.environ[name]
     prefix = _SLOTS[kind]

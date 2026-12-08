@@ -50,6 +50,7 @@ class Outcome:
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
+BUILD_GATES = ("build-diagnostics",)
 NOT_RUN = (UNCHECKED, 126, 127)
 
 
@@ -307,6 +308,7 @@ def main() -> int:
         gates = [gate for gate in gates if gate.rule in CHANGE_GATES]
     if args.gates_only or args.tree or args.docs or args.change:
         apps = []
+        gates = [gate for gate in gates if gate.rule not in BUILD_GATES]
     if args.list:
         planned = {"changed": len(changed), "since": since, "gates": [g.rule or g.title for g in gates if g.unset is None],
                    "apps": [app["id"] for app in apps], "unset": {g.title: g.unset for g in gates if g.unset is not None}}

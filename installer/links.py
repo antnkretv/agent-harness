@@ -8,6 +8,7 @@ LINK = re.compile(r"(?<!!)\[([^\]\n]+)\]\(([^)\s#]*)")
 SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 FENCE = re.compile(r"^[ \t]*(```|~~~)")
 ENTRY = ("AGENTS.md", ".harness/kit/AGENTS.md")
+KIT_RULE = re.compile(r"\.agents/rules/ah-[^/]+\.md")
 
 
 def target_of(source: str, target: str) -> str | None:
@@ -41,7 +42,8 @@ def folders(paths: set[str]) -> set[str]:
 
 def installed_test(tracked: set[str], placed: set[str]) -> Callable[[str], bool]:
     held, kit = folders(tracked), folders(placed)
-    return lambda target: target not in tracked and target not in held and (target in placed or target in kit)
+    return lambda target: (not KIT_RULE.fullmatch(target) and target not in tracked and target not in held
+                           and (target in placed or target in kit))
 
 
 def allowed(source: str, target: str) -> bool:

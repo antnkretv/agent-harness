@@ -11,13 +11,12 @@ import script_paths  # noqa: E402,F401
 import text_templates  # noqa: E402
 from areas import deploy_areas, load_map, resolve  # noqa: E402
 from ci_common import (BACK_PREFIX, BASE_BRANCH, CUT_PREFIX, GitError, annotation, fail, forge, git,  # noqa: E402
-                       msg, opened_from, opened_into, release_branches, release_flow, secrets, setting, tracker, unchecked)
+                       msg, opened_from, opened_into, release_branches, release_flow, tracker, unchecked)
 
 PREFIX = "v"
 FEAT = re.compile(r"^feat(\([^)]*\))?!?:\s")
 LISTED_ISSUES = 20
 DEPLOY_JOB, TAG_JOB = "harness-release-deploy", "harness-release-tag"
-EXTENSION = "release/tag-flow"
 
 
 def versions(prefix: str, *extra: str) -> list[tuple[tuple[int, int, int], str]]:
@@ -229,18 +228,8 @@ def back_merge_change(tag: str) -> forge.Change | None:
         return None
 
 
-def release_token() -> None:
-    token = setting(EXTENSION, "token", "")
-    if not token:
-        fail("release_token_missing", ", ".join(secrets(EXTENSION)))
-    for name in forge.token_names:
-        os.environ[name] = token
-
-
-def publish(branch: str, sha: str, base: str, title: str, body: str, *, draft: bool, own: bool,
+def publish(branch: str, sha: str, base: str, title: str, body: str, *, draft: bool,
             single: str = "") -> forge.Change:
-    if own:
-        release_token()
     try:
         for change in opened_into(base, single) if single else ():
             if (change.head, change.head_sha) != (branch, sha):
@@ -287,7 +276,7 @@ def command_cut(args: argparse.Namespace) -> None:
     print()
     print(body)
     if args.push:
-        opened = publish(branch, ref, release, title, body, draft=True, own=args.release_token, single=CUT_PREFIX)
+        opened = publish(branch, ref, release, title, body, draft=True, single=CUT_PREFIX)
         print(msg("release_opened", forge.change_ref(opened.number), opened.url))
 
 
@@ -300,7 +289,7 @@ def command_back_merge(args: argparse.Namespace) -> None:
     title = msg("release_back_merge_title", args.tag, base)
     body = text_templates.render("change/back-merge", {
         "Tag": args.tag, "SHA": args.ref, "CommitCount": behind, "BaseBranch": base})
-    opened = publish(BACK_PREFIX + args.tag, args.ref, base, title, body, draft=False, own=args.release_token)
+    opened = publish(BACK_PREFIX + args.tag, args.ref, base, title, body, draft=False)
     print(msg("release_opened", forge.change_ref(opened.number), opened.url))
 
 
@@ -346,10 +335,6 @@ def main() -> int:
     back.add_argument("--tag", required=True)
     back.add_argument("--ref", required=True, help=msg("release_cli_ref"))
     back.set_defaults(handler=command_back_merge)
-
-    for command in (cut, back):
-        command.add_argument("--release-token", action="store_true",
-                             help=msg("release_cli_token"))
 
     args = parser.parse_args()
     try:

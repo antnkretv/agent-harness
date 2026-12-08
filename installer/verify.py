@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, validate, wanted
+from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, setting_or_default, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, plan
 from .resources import (
@@ -146,6 +146,33 @@ QUIET = {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
 STATUS_SECONDS = 30
 
 
+TOKENS, TOKEN_UNSET, TOKEN_UNCHECKED = ".harness/kit/lib/tokens.py", 2, 3
+
+
+def token_name(project: dict, token: str) -> str:
+    if "/" not in token:
+        return token
+    path, _, key = token.rpartition(".")
+    value = setting_or_default(project, path, key)
+    return str(value.get("secret") or "") if isinstance(value, dict) else ""
+
+
+def token_names(kit: dict, project: dict) -> list[str]:
+    paths = enabled(project)
+    return [token_name(project, item["token"]) for item in kit.get("dependencies", []) if "token" in item and wanted(item, paths)]
+
+
+def token_state(root: Path, name: str) -> tuple[int, str]:
+    script = root / TOKENS
+    if not script.is_file():
+        return TOKEN_UNSET, msg("token_no_layer", TOKENS)
+    try:
+        done = run_gate(root, [sys.executable, str(script), name], timeout=STATUS_SECONDS)
+    except subprocess.TimeoutExpired:
+        return TOKEN_UNCHECKED, msg("doctor_timeout", STATUS_SECONDS)
+    return done.returncode, (done.stdout.strip() or done.stderr.strip()).removeprefix(f"{name}: ")
+
+
 def status_of(command: list[str], root: Path) -> tuple[bool, str]:
     path = located(command[0])
     if path is None:
@@ -190,6 +217,12 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
         hard = need == "required" or (need == "ci" and ci)
         miss = "error" if hard else ("warning" if need == "ci" else "info")
         purpose = msg(purpose_key(item["name"]))
+        if "token" in item:
+            name = token_name(project, item["token"])
+            code, detail = token_state(root or Path.cwd(), name)
+            rows.append(Requirement(name, need, "-", msg("token_missing") if code == TOKEN_UNSET else msg("token_set"),
+                                    "ok" if code == 0 else "warning" if code == TOKEN_UNCHECKED else miss, purpose, detail))
+            continue
         if "env" in item:
             names = [name for name in item["env"] if os.environ.get(name)]
             rows.append(Requirement(item["name"], need, " | ".join(item["env"]), names[0] if names else "-",

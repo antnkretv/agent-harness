@@ -2,15 +2,15 @@
 @setlocal
 @set "PYTHONUTF8=1"
 @set "PYTHONIOENCODING=utf-8"
+@if /i not "%CI%"=="true" @if exist "%~dp0..\kit\settings.defaults.env" @for /f "usebackq eol=# tokens=1 delims==" %%A in ("%~dp0..\kit\settings.defaults.env") do @set "%%A="
 @for %%F in ("%~dp0..\settings.env" "%~dp0..\kit\settings.defaults.env") do @if exist %%F @for /f "usebackq eol=# tokens=1,* delims==" %%A in (%%F) do @if not "%%B"=="" @if not defined %%A @set "%%A=%%B"
-@if defined HARNESS_PYTHON goto configured
 @where py >nul 2>&1 && goto launcher
-@for /f "delims=" %%P in ('where python 2^>nul ^| findstr /v /i /l "WindowsApps"') do @(set "HARNESS_PYTHON=%%P" & goto configured)
+@for /f "delims=" %%P in ('where python 2^>nul ^| findstr /v /i /l "WindowsApps"') do @(set "found=%%P" & goto found)
 @python %*
 @exit /b %errorlevel%
 :launcher
 @py -3 %*
 @exit /b %errorlevel%
-:configured
-@"%HARNESS_PYTHON%" %*
+:found
+@"%found%" %*
 @exit /b %errorlevel%
