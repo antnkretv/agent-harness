@@ -1,6 +1,6 @@
 {
   "rules": [
-    {"id": "secret-scan", "module": "core", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".gitleaks.toml"},
+    {"id": "secret-scan", "module": "secret-scan", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".gitleaks.toml"},
     {
       "id": "diagnostic-integrity",
       "module": "core",
@@ -12,7 +12,7 @@
     {"id": "agent-signature", "module": "forge", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {
       "id": "prose",
-      "module": "core",
+      "module": "prose",
       "doc": ".agents/rules/ah-text.md",
       "gate": ".harness/kit/scripts/check/vale-lint.py",
       "settings": {
@@ -101,7 +101,7 @@
     },
     {
       "id": "shell-scripts",
-      "module": "core",
+      "module": "shell-scripts",
       "doc": "{{harness.docs}}/gates.md#гейт-скриптов",
       "gate": ".harness/kit/scripts/check/check-shell.sh"
     },
@@ -110,7 +110,6 @@
     {"id": "sdd-market", "module": "sdd/speckit", "doc": ".agents/skills/speckit-market/SKILL.md"},
     {"id": "sdd-clarify", "module": "sdd/speckit", "doc": ".agents/skills/speckit-clarify/SKILL.md"},
     {"id": "issue-pipeline", "module": "core", "doc": ".agents/skills/ah-issue-dev/SKILL.md"},
-    {"id": "simplify", "module": "core", "doc": ".agents/skills/ah-code-simplifier/SKILL.md"},
     {"id": "pre-draft-audit", "module": "core", "doc": ".harness/kit/prompts/steps/verification/pre-draft-audit.md"},
     {
       "id": "pipeline",
@@ -167,10 +166,7 @@
       "module": "stack/dotnet",
       "doc": "{{harness.docs}}/gates.md#форматирование-c",
       "gate": ".harness/kit/scripts/check/check-dotnet-format.py"
-    },
-    {"id": "docs-text", "module": "core", "doc": ".agents/skills/ah-docs-text/SKILL.md"},
-    {"id": "code-docs", "module": "core", "doc": ".agents/skills/ah-code-docs/SKILL.md"},
-    {"id": "log-inventory", "module": "core", "doc": ".agents/skills/ah-log-inventory/SKILL.md"}
+    }
   ],
   "runner": "issue-agent",
   "auditRunner": "review-requirements",

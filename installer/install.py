@@ -129,17 +129,6 @@ def uncommitted(root: Path) -> list[str]:
     return sorted(entry[3:] for entry in listed if len(entry) > 3 and not entry[3:].startswith(".harness/"))
 
 
-def merged_report(first: list[tuple[str, str]], second: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    created, retired = msg("state_created"), msg("state_retired")
-    final = dict(first)
-    for path, state in second:
-        if final.get(path) == created and state == retired:
-            del final[path]
-        elif final.get(path) != created:
-            final[path] = state
-    return list(final.items())
-
-
 def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, tree: str, quiet: bool) -> tuple[Installer, Installer]:
     layer_checked(root, planned)
     installer = Installer(root, False, placed)
@@ -226,13 +215,6 @@ def apply(args: argparse.Namespace) -> int:
         if (not installed or args.stage_gates) and not pending:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
-            if staged["failed"]:
-                project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
-                lock = read_lock(root)
-                again = list(plan(kit_dir, kit, catalog, project, root, lock))
-                placed = set(recorded(record_path(root)).get("files", {}))
-                rewritten, moved = write_layer(root, again, lock, placed, kit, tree, True)
-                installer.report = merged_report(installer.report, rewritten.report + moved.report)
             write_lock(root, kit, tree)
     for path, state in ([] if quiet else installer.report) + installer.notes:
         print(f"  {state:<14} {path}")

@@ -129,7 +129,13 @@ def dispatcher():
 
 GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
-RULES_OFF = ("prose", "secret-scan", "comment-layer", "shell-scripts", "simplify")
+RULES_OFF = ("comment-layer",)
+PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
+MODULE_FILES = (".vale.ini", ".vale", ".gitleaks.toml", PROVISIONING + "ensure-vale.sh", PROVISIONING + "ensure-gitleaks.sh",
+                PROVISIONING + "ensure-shellcheck.sh")
+CORE_FILES = (".harness/kit/hooks/comments-file.sh", *(f".agents/skills/{name}/SKILL.md"
+                                                       for name in ("ah-code-simplifier", "ah-docs-text", "ah-code-docs", "ah-log-inventory")))
+EXTRA_MODULES = ("prose", "secret-scan", "shell-scripts")
 
 
 class Smoke:
@@ -431,7 +437,7 @@ class Smoke:
         project["rules"] = {"dotnet-format": {"off": {"reason": "раскладку держит IDE", "replacement": "раскладку проверяет ревью"}}}
         self.write_json(PROJECT, project)
         self.expect(msg("smoke_dotnet_format_off"), self.apply())
-        self.check(msg("smoke_seed_retired"), placed and not (self.repo / seed).exists())
+        self.check(msg("smoke_seed_kept"), placed and (self.repo / seed).is_file())
         self.restore()
 
     def gitlab_jira(self) -> None:
@@ -518,30 +524,24 @@ class Smoke:
         if not self.answered(msg("smoke_bare_init"), self.init()):
             return
         self.commit("chore: установка комплекта")
-        owned = (".vale.ini", ".gitleaks.toml", ".harness/kit/hooks/comments-file.sh",
-                 ".harness/kit/utils/provisioning/scripts/ensure-vale.sh", ".harness/kit/utils/provisioning/scripts/ensure-gitleaks.sh",
-                 ".harness/kit/utils/provisioning/scripts/ensure-shellcheck.sh", ".agents/skills/ah-code-simplifier/SKILL.md")
-        self.check(msg("smoke_rules_owned"), all((self.repo / path).is_file() for path in (*owned, GLOSSARY_FILE)))
+        self.check(msg("smoke_modules_unpicked"), not any((self.repo / path).exists() for path in MODULE_FILES)
+                   and all((self.repo / path).is_file() for path in CORE_FILES))
         project = self.read_json(PROJECT)
         off = {"reason": "в проекте нет текстов", "replacement": "не требуется, проверять нечего"}
         project["rules"] = {rule: {"off": dict(off)} for rule in RULES_OFF}
         self.write_json(PROJECT, project)
         if not self.expect(msg("smoke_rules_off"), self.apply()):
             return
-        unplaced = self.read_json(INSTALLED_ABSENT)
         prompt = self.read(".harness/kit/prompts/steps/simplification/simplify.md")
-        self.check(msg("smoke_rules_retired"), not any((self.repo / path).exists() for path in (*owned, GLOSSARY_FILE))
-                   and all(source_of(path) in unplaced for path in owned if not path.startswith(".agents/"))
-                   and ".vale-work/" not in self.read(".gitignore") and ".vale/**" not in self.read(".gitattributes")
-                   and "ah-code-simplifier" not in prompt
-                   and "vale-lint.py" not in self.read(".agents/skills/ah-docs-text/SKILL.md")
-                   and not any("comments-file" in self.read(path) for path in AGENT_HOOKS if (self.repo / path).is_file()))
+        self.check(msg("smoke_rules_kept"), all((self.repo / path).is_file() for path in CORE_FILES) and "ah-code-simplifier" in prompt
+                   and all("comments-file" in self.read(path) for path in AGENT_HOOKS if (self.repo / path).is_file()))
         self.commit("chore: правила выключены")
         self.expect(msg("smoke_rules_verify"), self.harness("verify"))
-        project["rules"] = {}
-        self.write_json(PROJECT, project)
-        self.expect(msg("smoke_rules_on"), self.apply())
-        self.check(msg("smoke_rules_back"), all((self.repo / path).is_file() for path in owned))
+        self.owner_answers.update({f"modules.{name}": "on" for name in EXTRA_MODULES})
+        if not self.answered(msg("smoke_modules_on"), self.change()):
+            return
+        self.check(msg("smoke_modules_placed"), all((self.repo / path).exists() for path in (*MODULE_FILES, GLOSSARY_FILE))
+                   and ".vale-work/" in self.read(".gitignore") and ".vale/**" in self.read(".gitattributes"))
 
     def scripted(self) -> None:
         """install.sh выпуска: архив с чужим sha256 отклоняет, а с верным ставит проект через ah init."""

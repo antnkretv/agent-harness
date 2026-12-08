@@ -262,10 +262,9 @@ exit 0
   выключается расширение. Причину каталога и текст неприменимости читатель выводит сам, в файл они не
   пишутся. По умолчанию выключены все модули без значения каталога `default`: кандидатов модулей
   установщик по дереву не ищет. Поставщика кода `ah init` берет из хоста `git remote get-url origin`.
-- **Включенные пути:** `core`, `<модуль>`, `<модуль>/<расширение>`, `stack/<стек>` каждого стека из `apps` и
-  `rule/<id>` каждого правила реестра, чей путь `module` включен и у которого в манифесте нет `rules.<id>.off`.
-  Путь ставит файлы комплекта и включает записи реестра правил, чье поле `module` называет этот путь; путь
-  `rule/<id>` ставит файлы самого правила ([анализаторы и линтеры](#анализаторы-и-линтеры)).
+- **Включенные пути:** `core`, `<модуль>`, `<модуль>/<расширение>` и `stack/<стек>` каждого стека из `apps`.
+  Путь ставит файлы комплекта и включает записи реестра правил, чье поле `module` называет этот путь
+  ([анализаторы и линтеры](#анализаторы-и-линтеры)).
   Правило невключенного пути читатель реестра снимает при чтении с причиной и заменой из записи `off` или
   текстов выключения каталога; в файлы это не пишется.
 - **Приемка:** форму раздела сверяет схема манифеста: модуль, расширение и настройка известны, форма и
@@ -675,13 +674,28 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 | `notifications/slack.onFailure` | `decision` | `choice` | отказ доставки: `fatal` роняет шаг, `warn` печатает предупреждение |
 | `notifications/slack.thread` | `decision` | `text` | регулярное выражение сообщения, в тред которого идет уведомление с ключом треда, `{}` - ключ: у разбора алертов - имя алерта с группой ошибки; тред ищется только в публичном канале; пусто - отдельное сообщение |
 
+### `prose`
+
+Проверка текста Vale: `.vale.ini`, `.vale/`, `vale-lint.py`, `ensure-vale.sh` и гейт `prose`
+([анализаторы и линтеры](#анализаторы-и-линтеры)); реестры, которые читает Vale, и настройки гейта -
+[настройки правил](#настройки-правил). Выключен - язык текстов проверяют автор и ревью.
+
+### `secret-scan`
+
+Скан секретов gitleaks: `.gitleaks.toml`, `ensure-gitleaks.sh` и гейт `secret-scan`. Выключен - секреты в
+изменениях ищут ревью и защита поставщика кода.
+
+### `shell-scripts`
+
+Проверка shell-скриптов shellcheck: `check-shell.sh`, `ensure-shellcheck.sh` и гейт `shell-scripts`. Выключен -
+shell-скрипты проверяет ревью.
+
 ## Как снять правило
 
 Правила комплекта - в `.harness/kit/methodology.json`, решения проекта - в разделе `rules` манифеста.
 
-- Снять правило: `rules.<id>.off` с `reason` и `replacement`. Вернуть: удалить запись. Снятое правило снимает
-  и свои файлы, программу гейта и скилл ([анализаторы и линтеры](#анализаторы-и-линтеры)): `apply` ставит
-  проект так, как поставила бы установка с нуля.
+- Снять правило: `rules.<id>.off` с `reason` и `replacement`. Вернуть: удалить запись. Запись временно выключает
+  красный гейт, файлы правила остаются; их снимает выключение модуля ([анализаторы и линтеры](#анализаторы-и-линтеры)).
 - Свое правило: `rules.<id>` с `doc`, `gate`, `command`, по желанию `copies` и `base: true`. Без `gate` правило
   живет документом или скиллом.
 - Заменить правило комплекта: `off` у него и свое правило.
@@ -701,17 +715,17 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 ## Анализаторы и линтеры
 
-Гейты анализаторов и линтеров комплект ставит, пока их правило включено, вместе с их файлами и программами.
-Правило - владелец своих файлов: ненужный проекту гейт снимает запись `rules.<id>.off` манифеста
-([как снять правило](#как-снять-правило)), и `apply` снимает файлы правила, строки `.gitignore` и
-`.gitattributes`, скилл и программу гейта. Первая установка сама снимает так гейты, красные на дереве проекта, и
-сразу перестраивает установку без их файлов. Программу гейта ставит `ensure-tools.sh` подготовки окружения:
-старт сессии, `cloud-setup.sh`, задание Check GitHub и CI GitLab; программу выключенного правила он не ставит.
+Vale, gitleaks и shellcheck ставят модули `prose`, `secret-scan` и `shell-scripts`: пункты вопроса "Что еще
+включить?", по умолчанию не отмеченные. Без модуля нет ни конфига, ни `ensure-*.sh`, ни гейта, ни записи в
+`dependencies`; включает модуль `ah change`. Запись `rules.<id>.off` манифеста только временно выключает красный
+гейт ([как снять правило](#как-снять-правило)); первая установка так выключает гейты, красные на дереве проекта.
+Программу гейта ставит `ensure-tools.sh` подготовки окружения: старт сессии, `cloud-setup.sh`, задание Check
+GitHub и CI GitLab; программу выключенного модуля он не ставит.
 Без программы гейт падает отказом с ее установщиком, а не пропускается.
 
 | Гейт | Что ставит | Программа |
 | --- | --- | --- |
-| `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py`. При выключенном `prose` Vale и его файлы не ставятся, а скиллы `ah-docs-text` и `ah-log-inventory` не зовут `vale-lint.py` | Vale, `ensure-vale.sh` |
+| `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py`. Без модуля `prose` Vale и его файлы не ставятся, а скиллы `ah-docs-text` и `ah-log-inventory` не зовут `vale-lint.py` | Vale, `ensure-vale.sh` |
 | `secret-scan` | `.gitleaks.toml` с блоком комплекта (правила gitleaks по умолчанию, исключение `bin`, `obj`, `node_modules`) и блоком проекта: поиск секретов в дереве и истории ветки | gitleaks, `ensure-gitleaks.sh` |
 | `shell-scripts` | `check-shell.sh`: синтаксис и shellcheck shell-скриптов | shellcheck, `ensure-shellcheck.sh` |
 | `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git и содержимого шаблонов `dotnet new` (каталог с `.template.config/template.json`), структура `docs/`, имена кода и ADR в документах. Проект без живых документов `doc-symbols` проходит; код 3 он дает, только когда пути `docs.paths.features` или `docs.liveDocPrefixes` из манифеста в дереве не найдены | - |
@@ -724,10 +738,8 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 `dotnet-format` - CSharpier: `.config/dotnet-tools.json` и `.csharpierignore` в каталоге каждого приложения
 `dotnet`, настройки `.vscode` в корне и шаг CSharpier хука `code-cleanup`.
 
-Правила без гейта снимают свой скилл: `simplify` - `ah-code-simplifier`, `docs-text` - `ah-docs-text`,
-`code-docs` - `ah-code-docs`, `log-inventory` - `ah-log-inventory`. Промпты и правила, которые зовут скилл,
-при снятом правиле его не называют. Скиллы входов конвейера (`ah-issue-dev`, `ah-release`), ревью `ah-review` и
-`ah-architecture-review` и скиллы Spec Kit остаются: их зовут конвейер, локальный круг и проход ревью.
+Скиллы `ah-code-simplifier` (шаг `simplify` конвейера), `ah-docs-text`, `ah-code-docs` и `ah-log-inventory` -
+часть ядра и ставятся всегда.
 
 ### Настройки правил
 
@@ -842,12 +854,12 @@ Vale проверяет только реестры текста, который
 | Зависимость | Путь | Источник версии |
 | --- | --- | --- |
 | git, bash, Python | `core` | минимум - `dependencies` в `kit.json` архива комплекта |
-| Vale | `rule/prose` | `VALE_VERSION` в `ensure-vale.sh` |
-| shellcheck | `rule/shell-scripts` | `SHELLCHECK_VERSION` в `ensure-shellcheck.sh` |
-| gitleaks | `rule/secret-scan` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
+| Vale | `prose` | `VALE_VERSION` в `ensure-vale.sh` |
+| shellcheck | `shell-scripts` | `SHELLCHECK_VERSION` в `ensure-shellcheck.sh` |
+| gitleaks | `secret-scan` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
 | Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version` приложения, `devEngines` и `devDependencies` `package.json` каталога установки приложения |
 | .NET SDK | `stack/dotnet` | `global.json` решения |
-| CSharpier | `rule/dotnet-format` | `CSHARPIER` в `tool_pins.py`: запись `csharpier` в `.config/dotnet-tools.json` каталога приложения ставит комплект, гейт `tool-pins` сверяет с ней каждую копию; остальные инструменты манифеста - проектные |
+| CSharpier | `stack/dotnet` | `CSHARPIER` в `tool_pins.py`: запись `csharpier` в `.config/dotnet-tools.json` каталога приложения ставит комплект, гейт `tool-pins` сверяет с ней каждую копию; остальные инструменты манифеста - проектные |
 | PowerShell | `stack/dotnet` | `PWSH_VERSION` в `ensure-pwsh.sh`; нужен только хуку очистки кода .NET перед коммитом |
 | GitHub CLI `gh` | `forge/github` | не закреплена: адаптер GitHub берет `gh` с PATH |
 | Spec Kit CLI | `sdd/speckit` | `.specify/init-options.json`; нужен только обновлению поставки `.specify/` |

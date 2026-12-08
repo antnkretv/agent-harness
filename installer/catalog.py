@@ -75,7 +75,7 @@ def is_on(entry) -> bool:
 
 
 def enabled(project: dict) -> frozenset[str]:
-    return manifest_defaults().enabled(project, load_methodology().get("rules", []))
+    return manifest_defaults().enabled(project)
 
 
 def setting(project: dict, path: str, key: str, missing=None):
