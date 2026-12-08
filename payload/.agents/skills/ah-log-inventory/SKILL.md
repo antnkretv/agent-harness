@@ -63,7 +63,7 @@ description: Инвентаризация реестров сообщений - 
 
 ```bash
 ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-text-registry.py
-{{#if module:rule/prose}}./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py
+{{#if module:prose}}./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py
 {{/if}}```
 
 PR перечисляет снятые и измененные сообщения по признакам и называет причину каждой группы правок.

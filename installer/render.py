@@ -28,7 +28,7 @@ from .catalog import (
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
 from .links import target_of
 from .resources import (
-    RULE,
+    DOTNET_STACK,
     KIT_LINK,
     document_seed,
     project_ignored,
@@ -334,7 +334,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
                               meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "")))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
-    if f"{RULE}/build-diagnostics" in paths:
+    if DOTNET_STACK in paths:
         items += {item.path: item for item in (dotnet_wiring(root, posixpath.dirname(solution))
                                                for solution in manifest_defaults().dotnet_solutions(project))}.values()
     items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
@@ -385,7 +385,7 @@ def dotnet_wiring(root: Path, folder: str) -> Item:
     imported = f"$(MSBuildThisFileDirectory){prefix}.harness/dotnet/Harness.Build.targets"
     own = "\n  ".join(markers(path, PROJECT_BLOCK))
     text = f'<Project>\n  {own}\n  {begin}\n  <Import Project="{imported}" />\n  {end}\n</Project>\n'
-    return Item(path, "block", f"{RULE}/build-diagnostics", text.encode("utf-8"), False, "dotnet")
+    return Item(path, "block", DOTNET_STACK, text.encode("utf-8"), False, "dotnet")
 
 
 NODE_ADAPTER = "layerBoundaries"

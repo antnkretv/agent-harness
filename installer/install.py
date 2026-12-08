@@ -27,6 +27,7 @@ from .resources import (
     prefixes,
     kit_root,
     load_json,
+    loader,
     manifest_rewritten,
     msg,
     read_lock,
@@ -117,6 +118,8 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
 
 
 STAGE_SHOWN = 5
+ENTRY, RELEASE_ENTRY = "AGENT_HARNESS_ENTRY", "release"
+SKILL = "skills/harness-init/SKILL.md"
 
 
 def uncommitted(root: Path) -> list[str]:
@@ -160,6 +163,7 @@ def apply(args: argparse.Namespace) -> int:
     lock = read_lock(root)
     installed = lock.get("kit", {})
     pending = uncommitted(root)
+    released = os.environ.get(ENTRY) == RELEASE_ENTRY
     tree = kit_tree()
     if args.archive:
         _, shipped, packed = archive_build(Path(args.archive).resolve())
@@ -211,13 +215,6 @@ def apply(args: argparse.Namespace) -> int:
         if (not installed or args.stage_gates) and not pending:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
-            if staged["failed"]:
-                project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
-                lock = read_lock(root)
-                again = list(plan(kit_dir, kit, catalog, project, root, lock))
-                placed = set(recorded(record_path(root)).get("files", {}))
-                rewritten, moved = write_layer(root, again, lock, placed, kit, tree, True)
-                installer.report += rewritten.report + moved.report
             write_lock(root, kit, tree)
     for path, state in ([] if quiet else installer.report) + installer.notes:
         print(f"  {state:<14} {path}")
@@ -230,7 +227,7 @@ def apply(args: argparse.Namespace) -> int:
             print("  - " + line)
     if not args.dry_run and (not installed or args.stage_gates) and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
-    elif not args.dry_run and (not installed or args.stage_gates):
+    elif not args.dry_run and (not installed or args.stage_gates) and not released:
         if disabled := staged["failed"] + staged["roles"]:
             say("stage_disabled", ", ".join(disabled))
         for kind in ("unchecked", "left"):
@@ -240,6 +237,15 @@ def apply(args: argparse.Namespace) -> int:
                     print("  - " + line)
         if not any(staged.values()):
             say("stage_clean")
-    if not args.dry_run and not quiet:
+    if not args.dry_run and released:
+        say("apply_release_next", skill_path(loader().home_of(kit) / SKILL))
+    elif not args.dry_run and not quiet:
         say("apply_next")
     return 0
+
+
+def skill_path(path: Path) -> str:
+    home = Path.home()
+    if os.name != "nt" and path.is_relative_to(home):
+        return "~/" + path.relative_to(home).as_posix()
+    return str(path)

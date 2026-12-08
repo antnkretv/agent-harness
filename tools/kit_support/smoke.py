@@ -12,7 +12,7 @@ from pathlib import Path
 
 from installer.archive import archive
 from installer.documents import json_text, markers
-from installer.resources import INSTALLED_ABSENT, INSTALLED_FILES, LOADER, LOCK, PROJECT, SETTINGS, sha256
+from installer.resources import INSTALLED_ABSENT, LOADER, LOCK, PROJECT, SETTINGS, sha256
 from installer.resources import KIT_ENTRY, KIT_MANIFEST, payload_module, source_of
 from installer.lock_install import archive_build, loader, record_path
 from installer.verify import run_gate
@@ -129,7 +129,13 @@ def dispatcher():
 
 GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
-RULES_OFF = ("prose", "secret-scan", "comment-layer", "shell-scripts", "simplify")
+RULES_OFF = ("comment-layer",)
+PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
+MODULE_FILES = (".vale.ini", ".vale", ".gitleaks.toml", PROVISIONING + "ensure-vale.sh", PROVISIONING + "ensure-gitleaks.sh",
+                PROVISIONING + "ensure-shellcheck.sh")
+CORE_FILES = (".harness/kit/hooks/comments-file.sh", *(f".agents/skills/{name}/SKILL.md"
+                                                       for name in ("ah-code-simplifier", "ah-docs-text", "ah-code-docs", "ah-log-inventory")))
+EXTRA_MODULES = ("prose", "secret-scan", "shell-scripts")
 
 
 class Smoke:
@@ -431,7 +437,7 @@ class Smoke:
         project["rules"] = {"dotnet-format": {"off": {"reason": "раскладку держит IDE", "replacement": "раскладку проверяет ревью"}}}
         self.write_json(PROJECT, project)
         self.expect(msg("smoke_dotnet_format_off"), self.apply())
-        self.check(msg("smoke_seed_retired"), placed and not (self.repo / seed).exists())
+        self.check(msg("smoke_seed_kept"), placed and (self.repo / seed).is_file())
         self.restore()
 
     def gitlab_jira(self) -> None:
@@ -496,35 +502,74 @@ class Smoke:
         if not passed:
             print(done.output[-4000:], flush=True)
 
+    def reported(self) -> None:
+        self.bootstrap()
+        self.write("scripts/smoke/messages.env", "MSG_smoke_dash='Строка — с тире'\n")
+        self.write(".cursor/rules/bare.mdc", "---\ndescription: bare\nalwaysApply: false\n---\n\n# Bare\n")
+        template = "src/Template/content/Generated"
+        rule = "---\ndescription: map\nglobs: src/**\nalwaysApply: false\n---\n\n# Map\n\nСм. `.cursor/rules/bare.mdc`.\n"
+        self.write(f"{template}/.template.config/template.json", "{}\n")
+        self.write(f"{template}/.cursor/rules/map.mdc", rule)
+        self.commit("chore: дерево")
+        done = self.init()
+        listed = [line.split()[-1] for line in done.output.splitlines() if line.startswith("  ") and not line.startswith("  - ")]
+        self.check(msg("smoke_report_once"), done.code == 0 and len(listed) == len(set(listed)) and ".vale.ini" not in listed)
+        self.check(msg("smoke_report_reasons"), "правила без матчеров" in done.output and "doc-symbols" not in done.output)
+        self.check(msg("smoke_template_untouched"), self.read(f"{template}/.cursor/rules/map.mdc") == rule)
+        if done.code:
+            print(done.output[-4000:], flush=True)
+
+    def relinked(self) -> None:
+        self.bootstrap()
+        rule = "---\ndescription: coding\nglobs: README.md\npaths: README.md\nalwaysApply: false\n---\n\n# Coding\n"
+        self.write(".cursor/rules/backend/coding.mdc", rule)
+        self.commit("chore: правило Cursor")
+        if not self.answered(msg("smoke_rule_init"), self.init()):
+            return
+        moved, link = self.repo / ".agents/rules/backend/coding.md", self.repo / ".cursor/rules/backend/coding.mdc"
+        status = run(["git", "status", "--porcelain", "--", ".cursor/rules"], self.repo).stdout.splitlines()
+        self.check(msg("smoke_rule_linked"), moved.is_file() and link.is_file() and link.read_bytes() == moved.read_bytes()
+                   and sorted(path.name for path in link.parent.iterdir()) == ["coding.mdc"]
+                   and status == ["D  .cursor/rules/backend/coding.mdc"])
+        for key, path, text, reason in (
+                ("smoke_rule_clash", ".cursor/rules/backend/Coding.mdc", rule,
+                 ".cursor/rules/backend/Coding.mdc и .agents/rules/backend/coding.md"),
+                ("smoke_rule_kit_name", ".cursor/rules/ah-specs.mdc", rule, ".cursor/rules/ah-specs.mdc и .agents/rules/ah-specs.md"),
+                ("smoke_rule_cursor_md", ".cursor/rules/notes.md", "# Notes\n", ".cursor/rules/notes.md: Cursor")):
+            self.write(path, text)
+            run(["git", "add", "-f", "--", path], self.repo)
+            self.expect(msg(key), self.apply(), -1, reason=reason)
+            run(["git", "rm", "-q", "-f", "--", path], self.repo)
+        copied = link.read_bytes()
+        link.unlink()
+        link.write_bytes(copied)
+        moved.unlink()
+        self.expect(msg("smoke_rule_copy_apply"), self.apply())
+        self.check(msg("smoke_rule_copy_retired"), not moved.exists() and not link.exists())
+
     def ruled(self) -> None:
         self.bootstrap()
         if not self.answered(msg("smoke_bare_init"), self.init()):
             return
         self.commit("chore: установка комплекта")
-        owned = (".vale.ini", ".gitleaks.toml", ".harness/kit/hooks/comments-file.sh",
-                 ".harness/kit/utils/provisioning/scripts/ensure-vale.sh", ".harness/kit/utils/provisioning/scripts/ensure-gitleaks.sh",
-                 ".harness/kit/utils/provisioning/scripts/ensure-shellcheck.sh", ".agents/skills/ah-code-simplifier/SKILL.md")
-        self.check(msg("smoke_rules_owned"), all((self.repo / path).is_file() for path in (*owned, GLOSSARY_FILE)))
+        self.check(msg("smoke_modules_unpicked"), not any((self.repo / path).exists() for path in MODULE_FILES)
+                   and all((self.repo / path).is_file() for path in CORE_FILES))
         project = self.read_json(PROJECT)
         off = {"reason": "в проекте нет текстов", "replacement": "не требуется, проверять нечего"}
         project["rules"] = {rule: {"off": dict(off)} for rule in RULES_OFF}
         self.write_json(PROJECT, project)
         if not self.expect(msg("smoke_rules_off"), self.apply()):
             return
-        unplaced = self.read_json(INSTALLED_ABSENT)
         prompt = self.read(".harness/kit/prompts/steps/simplification/simplify.md")
-        self.check(msg("smoke_rules_retired"), not any((self.repo / path).exists() for path in (*owned, GLOSSARY_FILE))
-                   and all(source_of(path) in unplaced for path in owned if not path.startswith(".agents/"))
-                   and ".vale-work/" not in self.read(".gitignore") and ".vale/**" not in self.read(".gitattributes")
-                   and "ah-code-simplifier" not in prompt
-                   and "vale-lint.py" not in self.read(".agents/skills/ah-docs-text/SKILL.md")
-                   and not any("comments-file" in self.read(path) for path in AGENT_HOOKS if (self.repo / path).is_file()))
+        self.check(msg("smoke_rules_kept"), all((self.repo / path).is_file() for path in CORE_FILES) and "ah-code-simplifier" in prompt
+                   and all("comments-file" in self.read(path) for path in AGENT_HOOKS if (self.repo / path).is_file()))
         self.commit("chore: правила выключены")
         self.expect(msg("smoke_rules_verify"), self.harness("verify"))
-        project["rules"] = {}
-        self.write_json(PROJECT, project)
-        self.expect(msg("smoke_rules_on"), self.apply())
-        self.check(msg("smoke_rules_back"), all((self.repo / path).is_file() for path in owned))
+        self.owner_answers.update({f"modules.{name}": "on" for name in EXTRA_MODULES})
+        if not self.answered(msg("smoke_modules_on"), self.change()):
+            return
+        self.check(msg("smoke_modules_placed"), all((self.repo / path).exists() for path in (*MODULE_FILES, GLOSSARY_FILE))
+                   and ".vale-work/" in self.read(".gitignore") and ".vale/**" in self.read(".gitattributes"))
 
     def scripted(self) -> None:
         """install.sh выпуска: архив с чужим sha256 отклоняет, а с верным ставит проект через ah init."""
@@ -543,8 +588,14 @@ class Smoke:
         self.answered(msg("smoke_script_sha"), self.terminal(script, env=env), 1, "sha256")
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
         self.seed(pairs(self.answers()))
-        if self.answered(msg("smoke_script"), self.terminal(script, env=env)):
+        done = self.terminal(script, env=env)
+        if self.answered(msg("smoke_script"), done):
             self.check(msg("smoke_script_state"), self.linked() and (self.repo / PROJECT).is_file())
+            last = [line.strip() for line in done.output.splitlines() if line.strip()][-1]
+            wanted = f"Теперь попросите агента: Выполни инструкцию из ~/.cache/{shipped['name']}-{shipped['version']}/kit/skills/harness-init/SKILL.md"
+            self.check(msg("smoke_script_next"), last == wanted and "Дальше:" not in done.output)
+            if last != wanted:
+                print(done.output[-2000:], flush=True)
 
     def linked(self) -> bool:
         """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""
@@ -622,10 +673,14 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         root = Path(folder)
         bare = Smoke(kit_folder, [], root / "bare")
         bare.bare()
+        report = Smoke(kit_folder, [], root / "reported")
+        report.reported()
         fresh = Smoke(kit_folder, [], root / "fresh")
         fresh.fresh()
         ruled = Smoke(kit_folder, [], root / "ruled")
         ruled.ruled()
+        relinked = Smoke(kit_folder, [], root / "relinked")
+        relinked.relinked()
         script = Smoke(kit_folder, [], root / "script")
         script.scripted()
         matrix = Smoke(kit_folder, [], root / "matrix")
@@ -640,6 +695,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, fresh, ruled, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, report, fresh, ruled, relinked, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
