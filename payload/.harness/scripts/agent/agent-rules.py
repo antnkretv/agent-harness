@@ -146,6 +146,10 @@ def raw(path: str) -> bytes | None:
         return None
 
 
+def lf(data: bytes | None) -> bytes | None:
+    return data.replace(b"\r\n", b"\n") if data is not None and b"\0" not in data else data
+
+
 class Plan:
     def __init__(self, files: list[str], owned: set[str], layer: set[str], refused: dict[str, list[str]]) -> None:
         self.files = files
@@ -194,8 +198,8 @@ class Plan:
             targets = set(own_tree(target)) if os.path.isdir(os.path.join(ROOT, target)) else {target}
             diverged = sorted(path for path in set(sources) ^ targets)
             for final in sorted(set(sources) & targets):
-                have, original = raw(final), raw(sources[final])
-                composed = written[final].encode("utf-8") if final in written else original
+                have, original = lf(raw(final)), lf(raw(sources[final]))
+                composed = lf(written[final].encode("utf-8")) if final in written else original
                 if have not in (original, composed):
                     diverged.append(final)
             if diverged:
@@ -423,7 +427,7 @@ def compose(plan: Plan) -> dict[str, str]:
         markdown = path.endswith((".md", ".mdc"))
         text = rewrite_links(original, path, final, plan) if markdown else original
         rule = markdown and final.startswith(agent_links.RULES + "/")
-        crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
+        bom = rule and text.startswith("\ufeff")
         if rule:
             text = text.removeprefix("\ufeff").replace("\r\n", "\n")
             keys, _, body = front_matter(text)
@@ -443,8 +447,6 @@ def compose(plan: Plan) -> dict[str, str]:
                     plan.unmatched.append(final)
             else:
                 text = text[:len(text) - len(front_matter(text)[2])] + body
-            if crlf:
-                text = text.replace("\n", "\r\n")
             if bom and path == final:
                 text = "\ufeff" + text
         else:
@@ -460,11 +462,15 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
     for old, new in plan.moves.items():
         if new not in written and new not in twins:
             os.makedirs(os.path.dirname(os.path.join(ROOT, new)), exist_ok=True)
-            shutil.copy2(os.path.join(ROOT, old), os.path.join(ROOT, new))
+            text = textual(old)
+            if text is None:
+                shutil.copy2(os.path.join(ROOT, old), os.path.join(ROOT, new))
+            else:
+                written[new] = text
     for path, text in written.items():
         os.makedirs(os.path.dirname(os.path.join(ROOT, path)), exist_ok=True)
         with open(os.path.join(ROOT, path), "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
+            handle.write(text.replace("\r\n", "\n"))
     gone = [old for old, new in plan.moves.items() if old != new] + plan.removed
     for path in gone:
         target = os.path.join(ROOT, path)

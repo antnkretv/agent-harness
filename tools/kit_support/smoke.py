@@ -332,6 +332,13 @@ class Smoke:
         self.expect(msg("smoke_cursor_agents_rule"), [sys.executable, check + "check-agent-files.py"], -1,
                     reason=".agents/rules/legacy.mdc")
         self.restore()
+        skill = "---\nname: demo-eol\ndescription: demo\n---\n\n# Demo\n"
+        self.write(".agents/skills/demo-eol/SKILL.md", skill)
+        (self.repo / ".cursor/skills/demo-eol").mkdir(parents=True)
+        (self.repo / ".cursor/skills/demo-eol/SKILL.md").write_bytes(skill.replace("\n", "\r\n").encode("utf-8"))
+        moved = run([sys.executable, ".harness/kit/scripts/agent/agent-rules.py"], self.repo)
+        self.check(msg("smoke_skill_twin_eol"), moved.returncode == 0 and not (self.repo / ".cursor/skills/demo-eol").exists())
+        self.restore()
         manifest = self.read_json(PROJECT)
         manifest["rules"] = {"adr-reference": {"off": {}}}
         self.write_json(PROJECT, manifest)
