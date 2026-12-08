@@ -190,7 +190,7 @@ def relinked(items: list) -> list:
             if re.match(r"[a-z][a-z0-9+.-]*:", target) or target.startswith("/") or "${" in target:
                 return match.group(0)
             resolved = posixpath.normpath(posixpath.join(here, target))
-            if resolved.startswith(".."):
+            if resolved.startswith("..") or (here == there and visible(resolved) == resolved):
                 return match.group(0)
             found = posixpath.relpath(visible(resolved), there or ".")
             return match.group(1) + found + ("/" if target.endswith("/") and not found.endswith("/") else "")

@@ -285,6 +285,12 @@ class Smoke:
         self.seed(pairs(self.answers()))
         if not self.answered(msg("smoke_configure"), self.init()):
             return False
+        files = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))["files"]
+        rules = [path for path, meta in files.items() if path.startswith(".agents/rules/ah-") and meta.get("module") == "core"]
+        excluded = (self.repo / ".git/info/exclude").read_text(encoding="utf-8").splitlines()
+        tracked = run(["git", "ls-files", "--cached", "--", ".agents/rules"], self.repo).stdout.splitlines()
+        self.check(msg("smoke_rules_untracked"), bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
+                                                                     and path not in tracked for path in rules))
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="check-all.py --stage")
         project = self.read_json(PROJECT)

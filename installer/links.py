@@ -8,6 +8,7 @@ LINK = re.compile(r"(?<!!)\[([^\]\n]+)\]\(([^)\s#]*)")
 SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 FENCE = re.compile(r"^[ \t]*(```|~~~)")
 ENTRY = ("AGENTS.md", ".harness/kit/AGENTS.md")
+KIT_RULE = re.compile(r"\.agents/rules/ah-[^/]+\.md")
 
 
 def target_of(source: str, target: str) -> str | None:
@@ -45,7 +46,7 @@ def installed_test(tracked: set[str], placed: set[str]) -> Callable[[str], bool]
 
 
 def allowed(source: str, target: str) -> bool:
-    return (source, target) == ENTRY
+    return (source, target) == ENTRY or bool(KIT_RULE.fullmatch(target))
 
 
 def installed_links(source: str, text: str, installed: Callable[[str], bool]) -> list[tuple[int, str]]:
