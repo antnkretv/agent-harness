@@ -19,12 +19,11 @@ if "--root" in sys.argv[:-1]:
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg, template_content  # noqa: E402
 from git_command import git_run  # noqa: E402
 
-ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.AGENT_FOLDERS.values()))
+ADAPTER_RULES = agent_links.RULE_FOLDERS
 ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 RULE_SUFFIXES = (".md", ".mdc")
 CURSOR_RULES = ".cursor/rules"
 KIT_RULE = "ah-"
-SKILL_COPY = "harness-"
 CURSOR_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
 MANIFEST = ".harness/project/manifest.json"
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
@@ -159,9 +158,9 @@ class Plan:
         self.twins: dict[str, str] = {}
         self.moves: dict[str, str] = {}
         self.folders: dict[str, str] = {}
-        self.removed: list[str] = []
         self.unmatched: list[str] = []
         self.problems: list[str] = []
+        self.tracked = agent_links.tracked_rules(Path(ROOT))
         self.taken = {path.casefold(): path for path in own_tree(agent_links.RULES) + sorted(layer)
                       if path.startswith(agent_links.RULES + "/") and path.endswith(".md")}
 
@@ -215,7 +214,7 @@ class Plan:
     def rules(self) -> None:
         for directory in ADAPTER_RULES:
             for path in own_tree(directory):
-                if not path.endswith(RULE_SUFFIXES) or agent_links.placed(Path(ROOT, path), Path(ROOT)):
+                if not path.endswith(RULE_SUFFIXES) or path not in self.tracked:
                     continue
                 if directory == CURSOR_RULES and path.endswith(".md"):
                     self.problems.append(msg("agent_rules_cursor_md", path, agent_links.RULES))
@@ -233,9 +232,6 @@ class Plan:
             for name in sorted(os.listdir(root)):
                 source = f"{directory}/{name}"
                 if not os.path.isdir(os.path.join(ROOT, source)) or linked(source):
-                    continue
-                if name.startswith(SKILL_COPY):
-                    self.removed.append(source)
                     continue
                 target = f"{agent_links.SKILLS}/{name}"
                 if target in self.refused:
@@ -345,7 +341,7 @@ class Mentions:
                              if old != new and not old.startswith(ADAPTER_RULES + ADAPTER_SKILLS)),
                             key=lambda pair: -len(pair[0]))
         self.vacated = {root for root in ADAPTER_RULES + ADAPTER_SKILLS
-                        if not any(path.startswith(root + "/") and not agent_links.placed(Path(ROOT, path), Path(ROOT)) for path in after)
+                        if not any(path.startswith(root + "/") and (path in plan.tracked or not root.startswith(ADAPTER_RULES)) for path in after)
                         and any(old.startswith(root + "/") for old in self.olds)}
 
     def path(self, found: re.Match) -> str:
@@ -469,7 +465,7 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
         os.makedirs(os.path.dirname(os.path.join(ROOT, path)), exist_ok=True)
         with open(os.path.join(ROOT, path), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
-    gone = [old for old, new in plan.moves.items() if old != new] + plan.removed
+    gone = [old for old, new in plan.moves.items() if old != new]
     linked_paths = [path for path in gone if path.startswith(tuple(f"{folder}/" for folder in ADAPTER_RULES))]
     if linked_paths:
         git_run("rm", "--cached", "-q", "--ignore-unmatch", "--", *linked_paths, cwd=ROOT)
@@ -509,14 +505,12 @@ def main() -> int:
     if plan.problems:
         print(msg("agent_rules_stopped", len(plan.problems)), file=sys.stderr)
         return 1
-    if not (plan.moves or plan.removed):
+    if not plan.moves:
         return 0
     written = compose(plan)
     twins = plan.twin_files()
     for old, new in sorted(plan.moves.items()):
         print(msg("agent_rules_twin", old, new) if new in twins else msg("agent_rules_moved", old, new))
-    for path in plan.removed:
-        print(msg("agent_rules_removed", path))
     changed = sorted(path for path in written if path not in plan.moves.values() and path not in twins)
     for path in changed:
         print(msg("agent_rules_links", path))

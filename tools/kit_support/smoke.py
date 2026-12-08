@@ -537,8 +537,15 @@ class Smoke:
                 ("smoke_rule_kit_name", ".cursor/rules/ah-specs.mdc", rule, ".cursor/rules/ah-specs.mdc и .agents/rules/ah-specs.md"),
                 ("smoke_rule_cursor_md", ".cursor/rules/notes.md", "# Notes\n", ".cursor/rules/notes.md: Cursor")):
             self.write(path, text)
+            run(["git", "add", "-f", "--", path], self.repo)
             self.expect(msg(key), self.apply(), -1, reason=reason)
-            (self.repo / path).unlink()
+            run(["git", "rm", "-q", "-f", "--", path], self.repo)
+        copied = link.read_bytes()
+        link.unlink()
+        link.write_bytes(copied)
+        moved.unlink()
+        self.expect(msg("smoke_rule_copy_apply"), self.apply())
+        self.check(msg("smoke_rule_copy_retired"), not moved.exists() and not link.exists())
 
     def ruled(self) -> None:
         self.bootstrap()
