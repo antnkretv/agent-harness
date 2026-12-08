@@ -182,7 +182,7 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 | `ensure-npm.sh` | `stack/node` | npm из `devEngines.packageManager` или `packageManager` каталога установки приложения | `package.json` каталога установки |
 | `ensure-lsp.sh` | `stack/dotnet`, `stack/node` | мост MCP `lsp-mcp.mjs` и языковые серверы из `.lsp-mcp.json`: npm-пакеты и `csharp-ls` в `HARNESS_LSP_HOME`, по умолчанию `~/.local/share/harness-lsp` | `.lsp-mcp.json` |
 | `ensure-agent-cli.sh` | `review`, `issue-agent`, `alert-triage` | CLI агента CI `claude-code`, `codex` или `cursor`: npm-пакет или архив выпуска со сверкой sha256; без npm сначала Node через `ensure-node.sh`, затем установка CLI в npm prefix окружения | `agents.cli` в `.harness/project/manifest.json` |
-| `ensure-stack.sh` | `core` | инструменты стеков приложений: `ensure-dotnet-sdk.sh` по решению каждого приложения, `ensure-node.sh` и `ensure-npm.sh` при приложении стека `node`; общий шаг снапшота, старта удаленной сессии, CI GitLab и первого `apply` до гейтов | скрипты, которые он зовет |
+| `ensure-stack.sh` | `core` | инструменты стеков приложений: `ensure-dotnet-sdk.sh` по решению каждого приложения, `ensure-node.sh` и `ensure-npm.sh` при приложении стека `node`; общий шаг снапшота, старта удаленной сессии, CI GitLab и `apply --stage-gates` до гейтов | скрипты, которые он зовет |
 | `ensure-repo-deps.sh` | `core` | `npm ci` в каталоге установки каждого приложения стека node, `dotnet restore` при решении | lock-файлы |
 | `toolchain-env.sh` | `core` | PATH и `DOTNET_ROOT` для поставленного тулчейна; `VSTEST_ARTIFACTS_BASE_DIRECTORY` там, где нет `/run/user/<uid>` | - |
 | `ensure-toolchain-profile.sh` | `core` | подключение окружения сессии `session-env.sh` в файлах старта Bash | - |

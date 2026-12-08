@@ -162,7 +162,7 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("packed_beyond", ", ".join(beyond)))
     lock = read_lock(root)
     installed = lock.get("kit", {})
-    pending = uncommitted(root)
+    pending = uncommitted(root) if args.stage_gates else []
     released = os.environ.get(ENTRY) == RELEASE_ENTRY
     tree = kit_tree()
     if args.archive:
@@ -212,7 +212,7 @@ def apply(args: argparse.Namespace) -> int:
                 print(loaded.stdout, end="")
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
-        if (not installed or args.stage_gates) and not pending:
+        if args.stage_gates and not pending:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
             write_lock(root, kit, tree)
@@ -225,9 +225,9 @@ def apply(args: argparse.Namespace) -> int:
         say("apply_remediation")
         for line in remedies:
             print("  - " + line)
-    if not args.dry_run and (not installed or args.stage_gates) and pending:
+    if not args.dry_run and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
-    elif not args.dry_run and (not installed or args.stage_gates) and not released:
+    elif not args.dry_run and args.stage_gates:
         if disabled := staged["failed"] + staged["roles"]:
             say("stage_disabled", ", ".join(disabled))
         for kind in ("unchecked", "left"):

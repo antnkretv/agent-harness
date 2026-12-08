@@ -285,9 +285,11 @@ class Smoke:
         self.seed(pairs(self.answers()))
         if not self.answered(msg("smoke_configure"), self.init()):
             return False
+        self.commit("chore: установка комплекта")
+        self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="check-all.py --stage")
         project = self.read_json(PROJECT)
         self.check(msg("smoke_stage_clean"), not any("off" in entry for entry in project.get("rules", {}).values()))
-        self.commit("chore: установка комплекта")
+        self.commit("chore: гейты на коде проекта")
         self.installed_head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
         return self.expect(msg("smoke_verify"), self.harness("verify"))
 
@@ -497,10 +499,17 @@ class Smoke:
         run(["git", "remote", "add", "origin", "https://github.com/example/smoke.git"], self.repo)
         self.write("README.md", "# smoke\n")
         done = self.init()
-        passed = done.code == 0 and "apply --stage-gates" in done.output and "check-all.py --stage" not in done.output
-        self.check(msg("smoke_fresh_hint"), passed)
+        passed = done.code == 0 and "--stage" not in done.output
+        self.check(msg("smoke_fresh_init"), passed)
         if not passed:
             print(done.output[-4000:], flush=True)
+        self.expect(msg("smoke_fresh_hint"), self.apply() + ["--stage-gates"], reason="apply --stage-gates")
+        self.check(msg("smoke_fresh_unstaged"), "rules" not in self.read_json(PROJECT))
+        self.write("docs/broken.md", "# Ссылка\n\n[Битая](gone.md).\n")
+        self.commit("chore: установка комплекта")
+        self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="check-all.py --stage")
+        rules = self.read_json(PROJECT).get("rules", {})
+        self.check(msg("smoke_stage_off"), any(entry.get("off", {}).get("reason") == "включается отдельным PR" for entry in rules.values()))
 
     def reported(self) -> None:
         self.bootstrap()
@@ -514,10 +523,12 @@ class Smoke:
         done = self.init()
         listed = [line.split()[-1] for line in done.output.splitlines() if line.startswith("  ") and not line.startswith("  - ")]
         self.check(msg("smoke_report_once"), done.code == 0 and len(listed) == len(set(listed)) and ".vale.ini" not in listed)
-        self.check(msg("smoke_report_reasons"), "правила без матчеров" in done.output and "doc-symbols" not in done.output)
         self.check(msg("smoke_template_untouched"), self.read(f"{template}/.cursor/rules/map.mdc") == rule)
         if done.code:
             print(done.output[-4000:], flush=True)
+        self.commit("chore: установка комплекта")
+        staged = run(self.apply() + ["--stage-gates"], self.repo)
+        self.check(msg("smoke_report_reasons"), "правила без матчеров" in staged.stdout and "doc-symbols" not in staged.stdout)
 
     def relinked(self) -> None:
         self.bootstrap()
