@@ -671,6 +671,10 @@ class Smoke:
             if last != wanted:
                 print(done.output[-2000:], flush=True)
             self.expect(msg("smoke_script_manual"), self.apply(), reason="Установка не готова")
+            cached = kit_cache() / f"{shipped['name']}-{shipped['version']}" / published.name
+            sums = cached.with_name(cached.name + ".sha256")
+            self.check(msg("smoke_script_archive"), cached.is_file() and sums.is_file()
+                       and sums.read_text(encoding="utf-8").split()[0] == sha256(cached.read_bytes()) == sha256(data))
 
     def linked(self) -> bool:
         """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""

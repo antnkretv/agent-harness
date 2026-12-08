@@ -240,10 +240,17 @@ def apply(args: argparse.Namespace) -> int:
         if not any(staged.values()):
             say("stage_clean")
     if not args.dry_run and released:
+        if args.archive:
+            kept(Path(args.archive), loader().home_of(kit).parent)
         say("apply_release_next", skill_path(loader().home_of(kit) / SKILL))
     elif not args.dry_run and not quiet and not args.stage_gates:
         say("apply_next")
     return 0
+
+
+def kept(archive: Path, home: Path) -> None:
+    for source in (archive, archive.with_name(archive.name + ".sha256")):
+        shutil.copyfile(source, home / source.name)
 
 
 def skill_path(path: Path) -> str:
