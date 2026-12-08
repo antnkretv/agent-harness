@@ -723,7 +723,7 @@ def agents() -> int:
         (msg("docs_title_root_only"), check_instruction_locations(every), msg("docs_hint_root_only")),
     ]
     if unmatched and not any(problems for _, problems, _ in sections):
-        print(f"  {msg('docs_rules_unmatched')}")
+        print(f"  {msg('docs_rules_unmatched', len(unmatched))}", file=sys.stderr)
         for item in unmatched:
             print(f"         {item}")
         return UNCHECKED
