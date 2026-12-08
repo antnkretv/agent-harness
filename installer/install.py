@@ -256,7 +256,10 @@ def tokens_asked(root: Path, names: list[str]) -> None:
         return
     library = questionary()
     for name in names:
-        value = library.password(msg("token_prompt", name)).unsafe_ask()
+        try:
+            value = library.password(msg("token_prompt", name)).unsafe_ask()
+        except KeyboardInterrupt:
+            return
         if not value:
             continue
         stored(root / SETTINGS, name, value)
@@ -267,6 +270,7 @@ def stored(path: Path, name: str, value: str) -> None:
     lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
     kept = [line for line in lines if line.partition("=")[0].strip() != name]
     path.write_text("\n".join([*kept, f"{name}={value}"]) + "\n", encoding="utf-8", newline="\n")
+    path.chmod(0o600)
 
 
 def kept(archive: Path, home: Path) -> None:
