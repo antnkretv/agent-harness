@@ -499,9 +499,23 @@ class Smoke:
                     reason="<!-- fill -->")
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
+        self.token_source()
         self.settled("gitlab+jira")
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect(msg("smoke_gitlab_change"), [sys.executable, ".harness/tests/gitlab-change.py"])
+
+    def token_source(self) -> None:
+        """Токен площадки локально берется только из .harness/settings.env, а в CI - только из переменной окружения."""
+        read = [sys.executable, "-c", "import sys; sys.path.insert(0, '.harness/kit/lib'); import manifest; "
+                                      "print(manifest.environ('GITLAB_TOKEN') or '-')"]
+        settings = self.repo / SETTINGS
+        kept = settings.read_text(encoding="utf-8")
+        settings.write_text(kept + "GITLAB_TOKEN=from-settings\n", encoding="utf-8")
+        for name, env, said in (("local", {"GITLAB_TOKEN": "from-os", "CI": ""}, "from-settings"),
+                                ("ci", {"GITLAB_TOKEN": "from-os", "CI": "true"}, "from-os")):
+            done = run(read, self.repo, env)
+            self.check(msg("smoke_token_source", name), done.stdout.strip() == said)
+        settings.write_text(kept, encoding="utf-8")
 
     def stacked(self, stack: str, absent: tuple[str, ...]) -> None:
         """Проект одного стека: адаптер и гейты другого стека не ставятся, verify проходит, повторный apply ничего

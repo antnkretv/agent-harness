@@ -66,7 +66,9 @@ class Api:
     def gh(self, *args: str, payload: str | None = None, read_only: bool = False, token: str | None = None) -> str:
         if shutil.which("gh") is None:
             raise self.unavailable(msg("github_no_gh"))
-        env = {**os.environ, "GH_HOST": self.host}
+        env = {name: value for name, value in os.environ.items() if name not in (TOKEN, "GH_ENTERPRISE_TOKEN")}
+        env["GH_HOST"] = self.host
+        token = token or self.token()
         if token:
             env.update(GH_TOKEN=token, GH_ENTERPRISE_TOKEN=token)
         return self._request(lambda: self._gh(args, payload, env), read_only)
@@ -92,7 +94,9 @@ class Api:
         return json.loads(self.gh(*args, read_only=read_only)).get("data") or {}
 
     def token(self) -> str:
-        return os.environ.get(TOKEN, "")
+        from manifest import environ
+
+        return environ(TOKEN)
 
     def _headers(self) -> dict[str, str]:
         token = self.token()
