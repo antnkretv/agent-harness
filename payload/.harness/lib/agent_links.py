@@ -95,13 +95,12 @@ def inside(path: str, folder: str) -> bool:
 
 
 def placed(path: Path, root: Path) -> bool:
-    rules = os.path.realpath(root / RULES)
     if linked(path):
         try:
             target = os.path.join(path.parent, os.readlink(path))
         except OSError:
             return False
-        return inside(os.path.realpath(target), rules)
+        return inside(os.path.realpath(target), os.path.realpath(root / RULES))
     parts = path.relative_to(root).parts
     if len(parts) < 3 or parts[1] != "rules" or not path.is_file():
         return False

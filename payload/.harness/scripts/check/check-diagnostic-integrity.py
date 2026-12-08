@@ -67,8 +67,6 @@ def packaging_only(value: str) -> bool:
     return bool(codes) and all(NUGET_CODE.fullmatch(code) for code in codes)
 
 
-
-
 def show(base: str, path: str) -> str:
     return (ci_common.base_read(base, path) or b"").decode("utf-8", "replace")
 

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from installer.archive import archive
 from installer.documents import json_text, markers
-from installer.resources import INSTALLED_ABSENT, INSTALLED_FILES, LOADER, LOCK, PROJECT, SETTINGS, sha256
+from installer.resources import INSTALLED_ABSENT, LOADER, LOCK, PROJECT, SETTINGS, sha256
 from installer.resources import KIT_ENTRY, KIT_MANIFEST, payload_module, source_of
 from installer.lock_install import archive_build, loader, record_path
 from installer.verify import run_gate

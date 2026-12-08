@@ -342,7 +342,7 @@ class Mentions:
                              if old != new and not old.startswith(ADAPTER_RULES + ADAPTER_SKILLS)),
                             key=lambda pair: -len(pair[0]))
         self.vacated = {root for root in ADAPTER_RULES + ADAPTER_SKILLS
-                        if not any(path.startswith(root + "/") and not linked_link(path) for path in after)
+                        if not any(path.startswith(root + "/") and not agent_links.placed(Path(ROOT, path), Path(ROOT)) for path in after)
                         and any(old.startswith(root + "/") for old in self.olds)}
 
     def path(self, found: re.Match) -> str:
@@ -388,10 +388,6 @@ class Mentions:
             if not any(agent_links.glob_matches(pattern, new) for pattern in result):
                 result.append(new)
         return list(dict.fromkeys(result))
-
-
-def linked_link(path: str) -> bool:
-    return agent_links.placed(Path(ROOT, path), Path(ROOT))
 
 
 def textual(path: str) -> str | None:
