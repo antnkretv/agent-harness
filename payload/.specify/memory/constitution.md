@@ -12,9 +12,9 @@
 
 - архитектурный контроль и гейт у конвенции - `{{harness.docs}}/gates.md`;
 - SoT, DRY, KISS, безопасность и приватность - `.harness/kit/CONTRIBUTING.md` §13;
-- полезность теста - [test-usefulness](../../.agents/rules/ah-test-usefulness.md);
-- комментарии и запрет пометок `FR-NNN` в них - [code-comments](../../.agents/rules/ah-code-comments.md);
-- документ фичи и роли документов - [documentation](../../.agents/rules/ah-documentation.md).
+- полезность теста - `ah-test-usefulness`;
+- комментарии и запрет пометок `FR-NNN` в них - `ah-code-comments`;
+- документ фичи и роли документов - `ah-documentation`.
 
 ## Core Principles
 
@@ -26,7 +26,7 @@
 Делай фичу в объеме MVP: то, что заказано. Функцию без пользы, подтвержденной оценкой, не
 делай: фича ради фичи недопустима. Спека называет пользу до реализации, а не после. Попутная
 находка объем фичи не расширяет: с ней поступают по
-[scope-findings](../../.agents/rules/ah-scope-findings.md).
+`ah-scope-findings`.
 **Гейт:** проход требований ревью (`.harness/kit/prompts/review/requirements.md`).
 
 ## Дельта проекта
@@ -42,7 +42,7 @@
 
 Язык спек и docs - **русский**. Источник архитектурных решений -
 [`{{docs.paths.adr}}/`](../../{{docs.paths.adr}}/README.md); правила ADR -
-[documentation](../../.agents/rules/ah-documentation.md#архитектурные-решения).
+`ah-documentation`, раздел "Архитектурные решения".
 Карта SDD-артефактов - `.agents/rules/ah-specs.md`. Базовая ветка -
 `{{git.baseBranch}}` (ключ `git.baseBranch` манифеста).
 
