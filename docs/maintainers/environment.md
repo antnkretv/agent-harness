@@ -17,11 +17,7 @@ gitleaks, приходят с модулями и стеками, которым
 launcher без потерь, включая кавычки, пустые строки и кириллицу, и возвращает код завершения Python. В проект
 он не ставится.
 
-`HARNESS_PYTHON` задает явный путь к интерпретатору, например к Python виртуального окружения.
-Переменная сохраняется в режимах `review`, `reply` и при переходе через `--read-only-fallback`;
-учетные данные фильтруются как прежде.
-
-Без `HARNESS_PYTHON` Windows берет `py -3`, а без Python Launcher - первый `python` из PATH вне
+Windows берет `py -3`, а без Python Launcher - первый `python` из PATH вне
 WindowsApps; Linux и macOS берут `python3`. Заглушку WindowsApps Windows берет, только когда
 другого `python` нет: она сама сообщает, что Python не установлен.
 

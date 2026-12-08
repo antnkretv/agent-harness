@@ -39,10 +39,6 @@ harness_python() {
   export PYTHONUTF8 PYTHONIOENCODING
   local runner='command'
   if [ "${1:-}" = --exec ]; then runner='exec'; shift; fi
-  if [ -n "${HARNESS_PYTHON:-}" ]; then
-    "$runner" "$HARNESS_PYTHON" "$@"
-    return $?
-  fi
   case "${OS:-}:${OSTYPE:-}" in
     Windows_NT:*|*:msys*|*:cygwin*)
       if command -v py >/dev/null 2>&1; then "$runner" py -3 "$@"; return $?; fi

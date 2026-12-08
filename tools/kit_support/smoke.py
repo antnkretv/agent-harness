@@ -313,6 +313,24 @@ class Smoke:
             self.expect(msg(key), command)
         self.restore()
 
+    def interpreter(self) -> None:
+        """Обертка Python находит интерпретатор сама: python3 на POSIX, на Windows - py -3, а без лаунчера первый
+        python из PATH вне WindowsApps."""
+        stubs = self.work / "python-stubs"
+        for folder, name in (("launcher", "py"), ("WindowsApps", "python"), ("installed", "python")):
+            (stubs / folder).mkdir(parents=True, exist_ok=True)
+            (stubs / folder / name).write_text(f'#!/bin/sh\necho "{folder} $*"\n', encoding="utf-8")
+            (stubs / folder / name).chmod(0o755)
+        system = os.path.dirname(shutil.which("bash"))
+        probe = ". .harness/kit/lib/python.sh && harness_python -c pass"
+        cases = (("posix", {}, sys.executable.rsplit("/", 1)[0], "", 0),
+                 ("windows-py", {"OS": "Windows_NT"}, f"{stubs / 'launcher'}{os.pathsep}{system}", "launcher -3 -c pass", 0),
+                 ("windows-path", {"OS": "Windows_NT"},
+                  f"{stubs / 'WindowsApps'}{os.pathsep}{stubs / 'installed'}{os.pathsep}{system}", "installed -c pass", 0))
+        for name, env, path, said, code in cases:
+            self.expect(msg("smoke_python_search", name), ["bash", "-c", probe], code, reason=said,
+                        env={**env, "PATH": f"{path}{os.pathsep}{system}"})
+
     def refusals(self) -> None:
         """Каждый класс гейта отказывает на заведомом нарушении и называет его."""
         check = ".harness/kit/scripts/check/"
@@ -723,6 +741,7 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         scenario = Smoke(kit_folder, adapters, Path(folder))
         if scenario.install():
             scenario.gates()
+            scenario.interpreter()
             scenario.refusals()
             scenario.update()
             for adapter in adapters:
