@@ -6,8 +6,7 @@
    `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=<файл> --session <id> --out <файл>`:
    разделы заполняешь по [`.harness/kit/CONTRIBUTING.md` §3](../../../CONTRIBUTING.md#3-pull-requests), разметку формы
    соблюдаешь по [`templates.md`]({{harness.docs}}/templates.md#где-лежат), а затраты разработки команда подставит сама. С issue добавь
-   {{#if module:tracker/jira}}`--issue PROJ-123` (строка `Closes PROJ-123`), а если приемка задачи продолжается после этого PR - `--refs PROJ-123`.
-   Задачу закрывает задание закрытия после мержа в базовую ветку.{{else}}`--issue N` (строка `Closes #N`), а если приемка задачи продолжается после этого PR - `--refs N`.{{/if}}
+   {{#if module:tracker/jira}}`--issue PROJ-123` (строка `Closes PROJ-123`), а если приемка задачи продолжается после этого PR - `--refs PROJ-123`.{{else}}`--issue N` (строка `Closes #N`), а если приемка задачи продолжается после этого PR - `--refs N`.{{/if}}
    Правленое описание собери той же командой с `--change <PR>` из заполненной заготовки: сохрани файл
    заготовки или возьми новую и перенеси в слоты разделы опубликованного описания. `--issue` и `--refs` оставь,
    только если меняешь связи с задачей: что команда переносит из опубликованного описания, называет

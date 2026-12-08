@@ -338,7 +338,7 @@ Check в CI идет на каждом запросе; Ready ждет его з�
 | `review` | `code-review.yml` | задачи `.gitlab/ci/review-round.yml`, `harness-invalidate` |
 | `agent` | `issue-agent.yml` | `harness-agent-duplicate`, `harness-agent` |
 | `triage` | `alert-triage.yml` | - |
-| `release` | `release.yml`, `release-cut.yml`, `project-deploy.yml`, `close-issues.yml` | задачи `.gitlab/ci/release-pipeline.yml`, `.gitlab/ci/project-deploy.yml`, `harness-release-cut`, `harness-close-issues` |
+| `release` | `release.yml`, `release-cut.yml`, `project-deploy.yml` | задачи `.gitlab/ci/release-pipeline.yml`, `.gitlab/ci/project-deploy.yml`, `harness-release-cut` |
 
 Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/auth.json` лежит в его томе.
 
@@ -353,9 +353,8 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 ### `tracker`
 
 Трекер задач, отдельно от поставщика кода. Модуль ставит гейт связи PR с задачей
-`check-pr-issue-link.py` и [задание закрытия задач](#закрытие-задач)
-после мержа в `git.baseBranch`. Выключен - ветки задач и связь PR с задачей не проверяются, а задачи после
-мержа не закрываются.
+`check-pr-issue-link.py`; задачи после мержа комплект не закрывает. Выключен - ветки задач и связь PR с
+задачей не проверяются.
 
 | Расширение | Что ставит |
 | --- | --- |
@@ -370,33 +369,11 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | `tracker/jira.user` | `decision` | `text` | учетная запись Jira Cloud - почта владельца классического токена API, значение или переменная окружения; пусто (по умолчанию) - почту несет секрет токена `почта:токен`, а токен без `:` идет персональным токеном Jira Data Center в заголовке `Bearer` |
 | `tracker/jira.token` | `decision` | `text` | секрет токена: `почта:токен` API Jira Cloud или персональный токен Jira Data Center; по умолчанию `JIRA_TOKEN` |
 | `tracker/jira.issueType` | `decision` | `text` | тип задач, которые заводит конвейер; по умолчанию `Task` |
-| `tracker/jira.doneTransition` | `decision` | `text` | имя перехода, которым задание закрытия закрывает задачу; пусто - единственный переход задачи в статус категории `done` |
 
 Задача трекера Jira - ключ `PROJ-123`, ветка задачи по конвенции `git.branchConvention`, например
 `feat/PROJ-123-слаг` или `feature/PROJ-123-слаг`. Связь запроса с задачей - ключ в описании: `Closes PROJ-123`
-закрывает задачу после мержа запроса в `git.baseBranch`, `Refs PROJ-123` ее называет. Задачу закрывает не
-поставщик кода, а [задание закрытия](#закрытие-задач) переходом `tracker/jira.doneTransition`.
-Без этой настройки - единственный переход задачи в статус категории `done`. Ветку и запрос
+называет завершающий запрос, `Refs PROJ-123` - промежуточный; задачу комплект не закрывает. Ветку и запрос
 Jira связывает с задачей сама по ключу; `link-branch.py` с Jira не ставится.
-
-#### Закрытие задач
-
-Задачу трекера закрывает задание после мержа запроса в `git.baseBranch`: у GitHub - `close-issues.yml`, у
-GitLab - задача `harness-close-issues` файла `.gitlab/ci/tracker.yml`. Задание разбирает каждый коммит
-первого родителя, который принес push: push с несколькими мержами закрывает ссылки каждого. Без головы до
-push (новая ветка) или после переписанной истории разбирается только последний коммит. Конвейер push в
-`git.baseBranch` у GitLab следующим push не отменяется.
-
-Для каждого коммита задание находит запрос по сообщению и берет закрывающие ссылки из его описания и из
-описаний запросов, которые этот мерж принес в базовую ветку. Поэтому мерж обратного слияния
-`back-merge/vX.Y.Z` закрывает задачи хотфиксов, а мерж ветки этапа - задачи запросов, влитых в нее. На мерж
-в `git.releaseBranch` задание не запускается. Задачи GitHub Issues того же репозитория по нему закрывает сам
-GitHub, если `git.releaseBranch` - ветка по умолчанию.
-
-Номер запроса задание берет из сообщения коммита: у GitHub - из заголовка squash `(#N)` или коммита
-слияния `Merge pull request #N`, у GitLab - из строки `See merge request <проект>!N` коммита слияния или
-`(!N)` в конце заголовка squash. Мерж fast-forward или squash без коммита слияния, чей шаблон сообщения
-номера не несет (`%{title}`), задач не закрывает: задание печатает, что коммит запроса не влил.
 
 Открытая задача закрывается, закрытая остается как есть. Ссылки самого запроса задание пропускает, только
 когда задачи ведет GitHub Issues того же репозитория, а `git.baseBranch` - ветка по умолчанию: такие задачи

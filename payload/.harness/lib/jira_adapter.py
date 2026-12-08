@@ -34,10 +34,6 @@ def issue_path(key: str, *parts: str) -> str:
     return "/".join(["issue", urllib.parse.quote(key, safe=""), *parts])
 
 
-def transition_names(transitions: list[dict]) -> str:
-    return ", ".join(str(item.get("name") or item.get("id")) for item in transitions) or msg("jira_value_empty")
-
-
 def author(person: dict) -> str:
     return str(person.get("accountId") or person.get("name") or person.get("emailAddress")
                or person.get("displayName") or "")
@@ -168,20 +164,6 @@ class JiraTracker(tracker.Tracker):
             if error.status == 404:
                 return None
             raise
-
-    def _close(self, key: str) -> None:
-        transitions = self._request("GET", issue_path(key, "transitions")).get("transitions") or []
-        named = rest.literal(self.settings, "doneTransition")
-        chosen = [item for item in transitions if (item.get("name") == named if named else
-                  ((item.get("to") or {}).get("statusCategory") or {}).get("key") == "done")]
-        if not chosen and named:
-            raise tracker.TrackerError(msg("jira_transition_missing", key, named, transition_names(transitions)))
-        if not chosen:
-            raise tracker.TrackerError(msg("jira_no_done_transition", key, transition_names(transitions)))
-        if len(chosen) > 1:
-            raise tracker.TrackerError(msg("jira_done_ambiguous", key, transition_names(chosen)))
-        self._request("POST", issue_path(key, "transitions"), payload={"transition": {"id": str(chosen[0].get("id"))}},
-                      ok=(200, 204))
 
     def find_issues(self, label: str, open_only: bool = True, closed_pages: int | None = None) -> list[tracker.Issue]:
         clauses = [f"project in ({', '.join(map(quoted, self.projects()))})", f"labels = {quoted(label)}"]

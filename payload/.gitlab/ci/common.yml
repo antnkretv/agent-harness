@@ -1,15 +1,12 @@
 variables:
   HARNESS_CI_IMAGE: python:3.13-bookworm
 
-{{#if module:review|issue-agent|release|tracker}}workflow:
+{{#if module:review|issue-agent|release}}workflow:
   rules:
     - if: $HARNESS_PIPELINE || $HARNESS_RELEASE
       auto_cancel:
         on_new_commit: none
-{{/if}}{{#if module:tracker}}    - if: $CI_COMMIT_BRANCH == "{{git.baseBranch}}" && $CI_PIPELINE_SOURCE == "push"
-      auto_cancel:
-        on_new_commit: none
-{{/if}}{{#if module:review|issue-agent|release|tracker}}    - when: always
+{{/if}}{{#if module:review|issue-agent|release}}    - when: always
 
 {{/if}}.harness-install:
   before_script:

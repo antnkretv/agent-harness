@@ -79,7 +79,7 @@
           "origin": "gitlab",
           "changeTemplate": ".gitlab/merge_request_templates/Default.md",
           "secrets": ["GITLAB_TOKEN"],
-          "secretsUse": "события, публикация круга ревью и закрытие задач в конвейере GitLab; нужен с первого из них",
+          "secretsUse": "события и публикация круга ревью в конвейере GitLab; нужен с первого из них",
           "settings": {
             "project": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+", "origin": "path", "title": "Проект GitLab"},
             "url": {
@@ -104,12 +104,11 @@
     },
     "tracker": {
       "title": "Трекер задач",
-      "secretsUse": "закрытие задач после мержа; нужен с первого мержа, который закрывает задачу ссылкой Closes",
       "question": "Трекер задач?",
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "в проекте нет трекера задач",
-        "replacement": "ветки задач, связь PR с задачей и закрытие задач после мержа ведет автор PR вручную, без гейта"
+        "replacement": "ветки задач и связь PR с задачей ведет автор PR вручную, без гейта"
       },
       "extensions": {
         "github-issues": {
@@ -137,8 +136,7 @@
             "projects": {"shape": "texts", "kind": "decision", "required": true, "title": "Ключи проектов Jira", "question": "Ключ проекта Jira?"},
             "user": {"shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": "", "title": "Учетная запись Jira"},
             "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "JIRA_TOKEN"}, "title": "Токен Jira"},
-            "issueType": {"shape": "text", "kind": "decision", "default": "Task", "title": "Тип новых задач Jira"},
-            "doneTransition": {"shape": "text", "kind": "decision", "default": "", "title": "Переход закрытия задачи Jira"}
+            "issueType": {"shape": "text", "kind": "decision", "default": "Task", "title": "Тип новых задач Jira"}
           }
         }
       }

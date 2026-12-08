@@ -294,8 +294,7 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
 ## Конвейеры, гейты и хуки агентов
 
 - **Вид раннера и токен записи:** задание, где код базовой ветки получает токен записи трекера или
-  поставщика кода, идет на раннере вида `release`: `close-issues.yml`, `harness-close-issues` в
-  `.gitlab/ci/tracker.yml`, срез релиза. Раннер вида `check` исполняет и код PR или MR.
+  поставщика кода, идет на раннере вида `release`: срез релиза. Раннер вида `check` исполняет и код PR или MR.
 - **Имя прогона круга:** `run-name` в `code-review.yml` (`code-review <метка> #<номер>`) совпадает с
   `round_title` в `github_adapter.py`: по нему прогоны круга находят `issue-agent.yml` и `github_evidence.py`.
 - **Интерфейс `link-branch.py`:** ветка `hotfix/*` от ветки релиза запускает `link-branch.yml` своего выпуска

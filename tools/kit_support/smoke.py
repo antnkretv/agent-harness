@@ -501,7 +501,6 @@ class Smoke:
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
         self.settled("gitlab+jira")
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
-        self.expect(msg("smoke_jira_close"), [sys.executable, ".harness/tests/tracker-close.py"])
         self.expect(msg("smoke_gitlab_change"), [sys.executable, ".harness/tests/gitlab-change.py"])
 
     def stacked(self, stack: str, absent: tuple[str, ...]) -> None:

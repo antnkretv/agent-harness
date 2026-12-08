@@ -903,13 +903,6 @@ class GitHubIssues(tracker.Tracker):
     def update_issue(self, key: str, body: str, reopen: bool = False) -> None:
         self.api.rest("PATCH", self._issue(key), {"state": "open", "body": body} if reopen else {"body": body})
 
-    def _close(self, key: str) -> None:
-        self.api.rest("PATCH", self._issue(key), {"state": "closed", "state_reason": "completed"})
-
-    def closes_natively(self, base: str) -> bool:
-        code = self._code()
-        return code is not None and same_repo(code.repo(), self.repo()) and code.default_branch() == base
-
     def comment_issue(self, key: str, body: str) -> None:
         self.api.rest("POST", self._issue(key, "comments"), {"body": body}, ok=(201,))
 

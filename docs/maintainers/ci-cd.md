@@ -20,8 +20,6 @@
 | [`issue-agent.yml`](../../payload/.github/workflows/issue-agent.yml) | `issue-agent` | обращение `@claude`, `@codex` или `@cursor` в начале комментария или ревью, конец прогона `code-review` | сессия агента задач или ответ на комментарий ([Кто раздает задачи](#кто-раздает-задачи)) |
 | [`agent.yml`](../../payload/.gitlab/ci/agent.yml), задачи `harness-agent-duplicate` и `harness-agent` | `issue-agent` | конвейер с `HARNESS_AGENT` и `HARNESS_EVENT` | сессия агента задач ([Кто раздает задачи](#кто-раздает-задачи)) |
 | [`link-branch.yml`](../../payload/.github/workflows/link-branch.yml) | `tracker/github-issues` | создание ветки | [связь ветки с задачей](#привязка-ветки-к-задаче) |
-| [`close-issues.yml`](../../payload/.github/workflows/close-issues.yml) | `tracker` | push в `git.baseBranch` | [закрытие задач](#закрытие-задач) влитого PR |
-| [`tracker.yml`](../../payload/.gitlab/ci/tracker.yml), задача `harness-close-issues` | `tracker` | push в `git.baseBranch` | [закрытие задач](#закрытие-задач) влитого MR |
 | [`release.yml`](../../payload/.github/workflows/release.yml) | `release/tag-flow` | push в `git.releaseBranch`, ручной запуск | [релиз](#релиз): версия, выкладка проекта, тег, обратное слияние, отчет |
 | [`release-cut.yml`](../../payload/.github/workflows/release-cut.yml) | `release/tag-flow` | ручной запуск на `git.baseBranch` | [срез релиза](#релиз): ветка `release/vX.Y.Z` и черновой PR в `git.releaseBranch` |
 | [`project-deploy.yml`](../../payload/.github/workflows/project-deploy.yml) | `release/tag-flow` | вызов из `release.yml` | выкладка проекта; файл принадлежит проекту |
@@ -224,7 +222,7 @@ OAuth экземпляра ([mcp-stand](../reference/mcp-stand.md)).
 Actions получает слотами: `./.harness/hooks/python.cmd .harness/kit/lib/manifest.py slots <путь>...
 [--slots N]` печатает `secret-<n>=ИМЯ` и `var-<n>=ИМЯ`, шаг берет пары `SECRET_NAME_<n>`/`SECRET_VALUE_<n>` из `secrets[...]` и `VAR_NAME_<n>`/`VAR_VALUE_<n>` из
 `vars[...]`. Если переменной с именем ссылки нет, значение ссылки настройки читается из пары слота.
-Слоты используют проход требований, агент задач и [задание закрытия задач](#закрытие-задач) - для `tracker`. Секреты разбора алертов
+Слоты используют проход требований и агент задач - для `tracker`. Секреты разбора алертов
 (`alert-triage.auth`) установщик пишет в `alert-triage.yml` по имени.
 
 ## События GitLab
@@ -630,18 +628,6 @@ Ready не получает метку мержа без зеленых пров
 основное issue маркером `alert-duplicate` и закрыт с прежней меткой. Новые срабатывания и ручной
 разбор дубля идут в основное issue, окно и лимит считаются по нему, а начало последнего срабатывания
 у каждого ключа свое. Неверная ссылка дубля останавливает отбор.
-
-## Закрытие задач
-
-Что и когда закрывает задание закрытия задач - [справка](../reference/harness-parameters.md#закрытие-задач).
-Оба задания ([`close-issues.yml`](../../payload/.github/workflows/close-issues.yml), задача `harness-close-issues`
-файла [`tracker.yml`](../../payload/.gitlab/ci/tracker.yml)) вызывают
-`tracker.py close-merged --sha <голова после push> --before <голова до push>`. Номера запросов, влитых
-мержем, несут коммиты от первого родителя коммита до головы запроса.
-
-Конвейер push в базовую ветку у GitLab не отменяется (`auto_cancel: on_new_commit: none` в `workflow` файла
-[`common.yml`](../../payload/.gitlab/ci/common.yml)): иначе мерж, чье задание еще ждало раннер, терял бы свои
-задачи. Отказ трекера `close-merged` отдает кодом 3: у GitLab его пропускает `allow_failure: exit_codes: [3]`.
 
 ## Привязка ветки к задаче
 
