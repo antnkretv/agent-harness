@@ -32,7 +32,7 @@ STANDARD_ROWS = {
 MODULE_FIELDS = frozenset({"title", "question", "item", "requires", "events", "readsIssues", "forgeSecrets", "agent", "secretsUse",
                            "select", "default", "required", "off", "settings", "extensions"})
 EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
-                              "changeTemplate", "issueTemplate", "origin", "workflows", "policies"})
+                              "origin", "workflows", "policies"})
 SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "kind", "sources", "required", "default",
                             "pattern", "minimum", "title", "question", "labels", "requires", "secrets", "origin"})
 CATALOG_SCHEMA = "docs/maintainers/harness.md"

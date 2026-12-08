@@ -516,7 +516,7 @@ def verify(args: argparse.Namespace) -> int:
     if HARNESS_FILES not in off:
         findings += edited(root, every, lock)
     findings += project_files(root, every, project)
-    absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
+    absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project)))
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:

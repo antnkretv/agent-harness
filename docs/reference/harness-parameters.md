@@ -358,7 +358,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 | Расширение | Что ставит |
 | --- | --- |
-| `tracker/github-issues` | GitHub Issues: форма задачи `.github/ISSUE_TEMPLATE.md` |
+| `tracker/github-issues` | GitHub Issues: форма задачи `.harness/kit/templates/issue/request.md` |
 | `tracker/jira` | Jira Cloud или Jira Data Center: форма задачи `.harness/kit/templates/issue/request.md`, адаптер `jira_adapter.py` |
 
 | Настройка | Вид | Форма | Что задает |

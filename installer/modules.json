@@ -47,7 +47,6 @@
           "title": "GitHub",
           "adapter": "github_adapter.GitHubForge",
           "origin": "github",
-          "changeTemplate": ".github/pull_request_template.md",
           "settings": {
             "repo": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path", "title": "Репозиторий GitHub"},
             "url": {"shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+", "title": "Адрес сервера GitHub"},
@@ -77,7 +76,6 @@
           "title": "GitLab",
           "adapter": "gitlab_adapter.GitLabForge",
           "origin": "gitlab",
-          "changeTemplate": ".gitlab/merge_request_templates/Default.md",
           "secrets": ["GITLAB_TOKEN"],
           "secretsUse": "события и публикация круга ревью в конвейере GitLab; нужен с первого из них",
           "settings": {
@@ -114,7 +112,6 @@
         "github-issues": {
           "title": "GitHub Issues",
           "adapter": "github_adapter.GitHubIssues",
-          "issueTemplate": ".github/ISSUE_TEMPLATE.md",
           "settings": {
             "repo": {
               "shape": "text",
@@ -130,7 +127,6 @@
         "jira": {
           "title": "Jira",
           "adapter": "jira_adapter.JiraTracker",
-          "issueTemplate": ".harness/kit/templates/issue/request.md",
           "settings": {
             "url": {"shape": "text", "kind": "decision", "required": true, "pattern": "https?://\\S+", "title": "Адрес Jira", "question": "Адрес Jira?"},
             "projects": {"shape": "texts", "kind": "decision", "required": true, "title": "Ключи проектов Jira", "question": "Ключ проекта Jira?"},
