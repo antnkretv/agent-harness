@@ -92,12 +92,6 @@ class JiraTracker(tracker.Tracker):
     def issue_branches(self, number: str) -> tracker.IssueBranches | None:
         raise tracker.TrackerUnavailable(msg("jira_branch_link"))
 
-    def link_branch(self, issue: str, sha: str, name: str) -> tuple[str, str]:
-        raise tracker.TrackerUnavailable(msg("jira_branch_link"))
-
-    def unlink_branch(self, link: str) -> None:
-        raise tracker.TrackerUnavailable(msg("jira_branch_link"))
-
     def _auth(self) -> str:
         token, user = configured("token"), configured("user")
         if user:

@@ -17,7 +17,6 @@
 | [`review-round.yml`](../../payload/.gitlab/ci/review-round.yml), задачи `review-*` | `review` | задача `harness-review` | [круг ревью](#проходы-ревью), страж `review-guard`; с модулем `issue-agent` - задача `review-after-round` |
 | [`issue-agent.yml`](../../payload/.github/workflows/issue-agent.yml) | `issue-agent` | обращение `@claude`, `@codex` или `@cursor` в начале комментария или ревью, конец прогона `code-review` | сессия агента задач или ответ на комментарий ([Кто раздает задачи](#кто-раздает-задачи)) |
 | [`agent.yml`](../../payload/.gitlab/ci/agent.yml), задачи `harness-agent-duplicate` и `harness-agent` | `issue-agent` | конвейер с `HARNESS_AGENT` и `HARNESS_EVENT` | сессия агента задач ([Кто раздает задачи](#кто-раздает-задачи)) |
-| [`link-branch.yml`](../../payload/.github/workflows/link-branch.yml) | `tracker/github-issues` | создание ветки | [связь ветки с задачей](#привязка-ветки-к-задаче) |
 | [`release.yml`](../../payload/.github/workflows/release.yml) | `release/tag-flow` | push в `git.releaseBranch`, ручной запуск | [релиз](#релиз): версия, выкладка проекта, тег, обратное слияние, отчет |
 | [`release-cut.yml`](../../payload/.github/workflows/release-cut.yml) | `release/tag-flow` | ручной запуск на `git.baseBranch` | [срез релиза](#релиз): ветка `release/vX.Y.Z` и черновой PR в `git.releaseBranch` |
 | [`project-deploy.yml`](../../payload/.github/workflows/project-deploy.yml) | `release/tag-flow` | вызов из `release.yml` | выкладка проекта; файл принадлежит проекту |
@@ -639,8 +638,4 @@ Ready не получает метку мержа без зеленых пров
 номером задачи этот шаг не отличает. Ветку без номера задачи `claim` отклоняет, если трекер не держит
 ее связь; `Refs` или `Closes` обязателен и для нее. Автозакрытие задачи для `Refs` не нужно.
 
-[`link-branch.yml`](../../payload/.github/workflows/link-branch.yml) связывает созданную ветку с задачей в панели Development. Номер задачи из имени ветки определяет трекер ([`tracker.py`](../../payload/.harness/lib/tracker.py)); ветки без номера пропускаются. Связь PR с задачей в теле ([`Refs` и `Closes`](../../payload/.harness/CONTRIBUTING.md#2-ветки)) проверяет [`check-pr-issue-link.py`](../../payload/.harness/scripts/check/check-pr-issue-link.py). Задачу репозитория, отличного от репозитория кода, тело PR называет `owner/name#N`; голое `#N` - задача репозитория кода.
-
-GraphQL-операция `createLinkedBranch` создает связь только вместе с ref. Для существующей ветки [`link-branch.py`](../../payload/.harness/scripts/pipeline/link-branch.py) пересоздает ref на том же коммите через пробную ветку `link-probe/<прогон>-<попытка>`. При отказе шаг `Restore branch` с `if: always()` восстанавливает ref по записи. Ветку мутация создает в репозитории кода (`repositoryId`), а не задачи.
-
-Если после привязки ветки у поставщика кода нет, связь снимается, прогон падает, а ветку по записи возвращает `Restore branch`. Ветки head и base открытого PR не трогаются. Если прав `GITHUB_TOKEN` недостаточно, секрет `ISSUE_LINK_TOKEN` содержит fine-grained PAT с Contents, Issues и Workflows на запись и Pull requests на чтение.
+Номер задачи из имени ветки определяет трекер ([`tracker.py`](../../payload/.harness/lib/tracker.py)). Связь PR с задачей в теле ([`Refs` и `Closes`](../../payload/.harness/CONTRIBUTING.md#2-ветки)) проверяет [`check-pr-issue-link.py`](../../payload/.harness/scripts/check/check-pr-issue-link.py). Задачу репозитория, отличного от репозитория кода, тело PR называет `owner/name#N`; голое `#N` - задача репозитория кода.

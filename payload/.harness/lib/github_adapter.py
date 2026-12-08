@@ -94,26 +94,6 @@ query($owner: String!, $name: String!, $number: Int!) {
 }
 """
 
-REPOSITORY = """
-query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id } }
-"""
-
-LINK = """
-mutation($issueId: ID!, $oid: GitObjectID!, $name: String!, $repositoryId: ID!) {
-  createLinkedBranch(input: {issueId: $issueId, oid: $oid, name: $name, repositoryId: $repositoryId}) {
-    linkedBranch { id ref { name } }
-  }
-}
-"""
-
-UNLINK = """
-mutation($linkedBranchId: ID!) {
-  deleteLinkedBranch(input: {linkedBranchId: $linkedBranchId}) {
-    issue { number }
-  }
-}
-"""
-
 
 def same_repo(left: str, right: str) -> bool:
     return left.lower() == right.lower()
@@ -803,7 +783,6 @@ class GitHubIssues(tracker.Tracker):
     def __init__(self, settings: dict):
         self.settings = settings
         self.api = Api(self.repo(), tracker.TrackerError, tracker.TrackerUnavailable, self._server())
-        self.code_repository = ""
 
     def missing(self) -> str:
         return self.api.missing() or ("" if self.api.token() else msg("forge_no_token", TOKEN))
@@ -853,23 +832,6 @@ class GitHubIssues(tracker.Tracker):
             if ref.get("name") and in_repo(ref, code):
                 linked[ref["name"]] = node.get("id") or ""
         return tracker.IssueBranches(issue.get("id") or "", linked)
-
-    def _code_repository(self) -> str:
-        if not self.code_repository:
-            owner, name = Api(self._code_repo(), tracker.TrackerError, tracker.TrackerUnavailable).slug()
-            found = (self.api.graphql(REPOSITORY, {"owner": owner, "name": name}, read_only=True).get("repository") or {}).get("id")
-            if not found:
-                raise tracker.TrackerError(msg("github_repo_unknown", f"{owner}/{name}"))
-            self.code_repository = found
-        return self.code_repository
-
-    def link_branch(self, issue: str, sha: str, name: str) -> tuple[str, str]:
-        variables = {"issueId": issue, "oid": sha, "name": name, "repositoryId": self._code_repository()}
-        created = (self.api.graphql(LINK, variables).get("createLinkedBranch") or {}).get("linkedBranch") or {}
-        return (created.get("ref") or {}).get("name") or "", created.get("id") or ""
-
-    def unlink_branch(self, link: str) -> None:
-        self.api.graphql(UNLINK, {"linkedBranchId": link})
 
     def _issue(self, key: str, *parts: str) -> str:
         if not re.fullmatch(self.key, key):

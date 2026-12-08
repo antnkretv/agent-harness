@@ -334,7 +334,7 @@ Check в CI идет на каждом запросе; Ready ждет его з�
 
 | Вид | GitHub Actions | GitLab CI |
 | --- | --- | --- |
-| `check` | `check.yml`, `link-branch.yml`, `review-inputs.yml` | `harness-check`, `harness-event` |
+| `check` | `check.yml`, `review-inputs.yml` | `harness-check`, `harness-event` |
 | `review` | `code-review.yml` | задачи `.gitlab/ci/review-round.yml`, `harness-invalidate` |
 | `agent` | `issue-agent.yml` | `harness-agent-duplicate`, `harness-agent` |
 | `triage` | `alert-triage.yml` | - |
@@ -358,7 +358,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 | Расширение | Что ставит |
 | --- | --- |
-| `tracker/github-issues` | GitHub Issues: форма задачи `.github/ISSUE_TEMPLATE.md`, `link-branch.py` и, при `forge/github`, воркфлоу привязки ветки `link-branch.yml` |
+| `tracker/github-issues` | GitHub Issues: форма задачи `.github/ISSUE_TEMPLATE.md` |
 | `tracker/jira` | Jira Cloud или Jira Data Center: форма задачи `.harness/kit/templates/issue/request.md`, адаптер `jira_adapter.py` |
 
 | Настройка | Вид | Форма | Что задает |
@@ -373,7 +373,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 Задача трекера Jira - ключ `PROJ-123`, ветка задачи по конвенции `git.branchConvention`, например
 `feat/PROJ-123-слаг` или `feature/PROJ-123-слаг`. Связь запроса с задачей - ключ в описании: `Closes PROJ-123`
 называет завершающий запрос, `Refs PROJ-123` - промежуточный; задачу комплект не закрывает. Ветку и запрос
-Jira связывает с задачей сама по ключу; `link-branch.py` с Jira не ставится.
+Jira связывает с задачей сама по ключу.
 
 ### `agents`
 
@@ -862,7 +862,6 @@ CI - в `agents` манифеста проекта. Связи сверяет
 | секрет `AGENT_GITHUB_TOKEN` | правки, комментарии, метки и PR агента задач и разбора алертов: права `contents`, `pull-requests` и `issues` на запись |
 | секрет `GH_TOKEN` | с модулем `release` - ветки и PR среза и обратного слияния от учетной записи владельца токена; fine-grained PAT с правами `contents`, `pull-requests` и `workflows` на запись ([токен записи](release.md#конвейер-релиза)) |
 | секреты разбора алертов | с модулем `alert-triage` - `alert-triage.auth` и токен канала `notifications` (ссылка на issue), в окружении `alert-triage.environment`, если оно задано; переменная `alert-triage.selectRunnerVar` - метки раннеров отбора в JSON |
-| секрет `ISSUE_LINK_TOKEN` | привязка ветки к задаче; без него воркфлоу берет `GITHUB_TOKEN`, и при нехватке его прав привязка отказывает в журнале прогона |
 | защита ветки | ставит владелец по списку, который печатает `forge-setup.py` |
 
 | Настройка GitLab | Значение |

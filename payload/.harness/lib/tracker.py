@@ -180,12 +180,6 @@ class Tracker:
     def issue_branches(self, number: str) -> IssueBranches | None:
         self._refuse()
 
-    def link_branch(self, issue: str, sha: str, name: str) -> tuple[str, str]:
-        self._refuse()
-
-    def unlink_branch(self, link: str) -> None:
-        self._refuse()
-
     def issue(self, key: str) -> Issue | None:
         self._refuse()
 
