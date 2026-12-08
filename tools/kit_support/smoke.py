@@ -496,6 +496,23 @@ class Smoke:
         if not passed:
             print(done.output[-4000:], flush=True)
 
+    def reported(self) -> None:
+        self.bootstrap()
+        self.write("scripts/smoke/messages.env", "MSG_smoke_dash='Строка — с тире'\n")
+        self.write(".cursor/rules/bare.mdc", "---\ndescription: bare\nalwaysApply: false\n---\n\n# Bare\n")
+        template = "src/Template/content/Generated"
+        rule = "---\ndescription: map\nglobs: src/**\nalwaysApply: false\n---\n\n# Map\n\nСм. `.cursor/rules/bare.mdc`.\n"
+        self.write(f"{template}/.template.config/template.json", "{}\n")
+        self.write(f"{template}/.cursor/rules/map.mdc", rule)
+        self.commit("chore: дерево")
+        done = self.init()
+        listed = [line.split()[-1] for line in done.output.splitlines() if line.startswith("  ") and not line.startswith("  - ")]
+        self.check(msg("smoke_report_once"), done.code == 0 and len(listed) == len(set(listed)) and ".vale.ini" not in listed)
+        self.check(msg("smoke_report_reasons"), "правила без матчеров" in done.output and "doc-symbols" not in done.output)
+        self.check(msg("smoke_template_untouched"), self.read(f"{template}/.cursor/rules/map.mdc") == rule)
+        if done.code:
+            print(done.output[-4000:], flush=True)
+
     def ruled(self) -> None:
         self.bootstrap()
         if not self.answered(msg("smoke_bare_init"), self.init()):
@@ -622,6 +639,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         root = Path(folder)
         bare = Smoke(kit_folder, [], root / "bare")
         bare.bare()
+        report = Smoke(kit_folder, [], root / "reported")
+        report.reported()
         fresh = Smoke(kit_folder, [], root / "fresh")
         fresh.fresh()
         ruled = Smoke(kit_folder, [], root / "ruled")
@@ -640,6 +659,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, fresh, ruled, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, report, fresh, ruled, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
