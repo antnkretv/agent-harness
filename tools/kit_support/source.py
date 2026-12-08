@@ -12,42 +12,31 @@ from .catalog_checks import catalog_paths
 from .context import KIT, REFERENCE, TREES, catalog, msg
 
 
-def git(*args: str, data: bytes | None = None, accept: tuple[int, ...] = (0,)) -> bytes:
-    """Git от каталога комплекта: пути состава не зависят от того, где лежит checkout."""
-    done = subprocess.run(["git", *args], cwd=KIT, input=data, capture_output=True)
-    if done.returncode not in accept:
-        raise SystemExit(msg("kit_git_failed", " ".join(args), done.stderr.decode("utf-8", "replace").strip()))
+def git(*args: str, cwd: Path = KIT) -> str:
+    """Git по умолчанию от каталога комплекта: пути состава не зависят от того, где лежит checkout."""
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if done.returncode:
+        raise SystemExit(msg("kit_git_failed", " ".join(args), done.stderr.strip()))
     return done.stdout
-
-
-def commit() -> str:
-    """Коммит checkout без правок: по нему загрузчик проекта получит исходник и соберет тот же комплект."""
-    if git("status", "--porcelain", "--untracked-files=all").strip():
-        return ""
-    return git("rev-parse", "HEAD").decode("utf-8").strip()
 
 
 @functools.cache
 def tree_files() -> tuple[str, ...]:
     """Файлы деревьев комплекта по правилам .gitignore: кеш интерпретатора и выход сборки в состав не входят."""
-    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *TREES).decode("utf-8").split("\0")
+    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *TREES).split("\0")
     return tuple(sorted(path for path in listed if path and (KIT / path).is_file()))
 
 
-def leak_rules(kit: dict, installed: bool) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:
-    """В установленном дереве пути исключений читаются от корня проекта, а шаблоны со scope kit (пути
-    приложений, номера задач) законны и не применяются. Путь каталога комплекта на машине сборки - след везде.
-    Имя технологии законно в каталоге и в файлах расширения, которое ее несет (modules правила)."""
+def leak_rules(kit: dict) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:
+    """Путь каталога комплекта на машине сборки - след везде. Имя технологии законно в каталоге и в файлах
+    расширения, которое ее несет (modules правила)."""
     rules = [(re.compile(re.escape(str(KIT))), ())]
     for rule in kit["leaks"]:
-        if installed and rule.get("scope") == "kit":
-            continue
-        allow = [p.removeprefix("payload/") if installed else p for p in rule.get("allow", [])]
+        allow = list(rule.get("allow", []))
         if rule.get("modules"):
             # Справочник параметров - человеческая копия каталога: имена расширений законны и в нем.
-            prefix = "" if installed else "payload/"
-            allow += [(".harness/state/" if installed else "") + CATALOG, prefix + REFERENCE]
-            allow += [prefix + path for path, meta in kit["files"].items() if owner(meta) in rule["modules"]]
+            allow += [CATALOG, REFERENCE]
+            allow += ["payload/" + path for path, meta in kit["files"].items() if owner(meta) in rule["modules"]]
         rules.append((re.compile(rule["pattern"]), tuple(allow)))
     return rules
 

@@ -18,7 +18,7 @@ permissions:
   actions: read
 
 env:
-  AGENT_PROVIDER: '{{harness.extension.ci-agent}}'
+  AGENT_PROVIDER: '{{modules.agents.settings.developer}}'
 
 jobs:
   gate:
@@ -34,27 +34,27 @@ jobs:
       publisher_login: ${{ steps.publisher.outputs.publisher_login }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: {{git.baseBranch}}
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: publisher-account
         id: publisher
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/agent/agent-event.py account --output publisher_login
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/agent-event.py account --output publisher_login
 
       - name: agent-account
         id: account
         env:
           GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/agent/agent-event.py account
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/agent-event.py account
 
       - name: gate
         id: gate
@@ -62,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AGENT_LOGIN: ${{ steps.account.outputs.login }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/agent/agent-event.py gate --agent "$AGENT_LOGIN"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/agent-event.py gate --agent "$AGENT_LOGIN"
 
   react:
     needs: gate
@@ -84,32 +84,32 @@ jobs:
       GITHUB_CHECKS_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: {{git.baseBranch}}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Install harness kit
-        run: python3 .harness/ah.py install || git ls-files --error-unmatch .harness/methodology.json
+        run: python3 .harness/ah.py install
 
       - name: agent-provider
         run: |
           set -euo pipefail
-          provider=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/check/check-pipeline.py --emit-provider issue-agent)
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/forge.py export-env "AGENT_PROVIDER=$provider"
+          provider=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-provider issue-agent)
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/forge.py export-env "AGENT_PROVIDER=$provider"
 
       - name: agent-cli
-        run: bash .harness/provisioning/scripts/ensure-agent-cli.sh "$AGENT_PROVIDER" --ci
+        run: bash .harness/kit/utils/provisioning/scripts/ensure-agent-cli.sh "$AGENT_PROVIDER" --ci
 
       - name: workdir
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/agent/agent-event.py workdir "$RUNNER_TEMP/agent-work"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/agent-event.py workdir "$RUNNER_TEMP/agent-work"
 
       - name: secret-slots
         id: slots
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/lib/manifest.py --secret-slots tracker --slots 1 >> "$GITHUB_OUTPUT"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py slots tracker --slots 1 >> "$GITHUB_OUTPUT"
 
       - name: agent
         id: session
@@ -124,7 +124,7 @@ jobs:
           CODEX_API_KEY: ${{ secrets.CODEX_API_KEY }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
         run: |
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/agent/agent-event.py session --workdir "$RUNNER_TEMP/agent-work" \
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/agent-event.py session --workdir "$RUNNER_TEMP/agent-work" \
             --log "$RUNNER_TEMP/agent-session.jsonl" --reviewer "$PUBLISHER_LOGIN"
 
       - name: session-digest
@@ -132,4 +132,4 @@ jobs:
         env:
           PASS: issue-agent
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/scripts/agent/session-log-digest.py "$RUNNER_TEMP/agent-session.jsonl" "$AGENT_PROVIDER"
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/session-log-digest.py "$RUNNER_TEMP/agent-session.jsonl" "$AGENT_PROVIDER"

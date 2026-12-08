@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import re
+import xml.etree.ElementTree as ET
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -41,17 +44,36 @@ def pin_folder(folder: Path, root: Path) -> Pin:
     return Pin(found, version, sdk.get("rollForward") in EXACT, "")
 
 
-def main(argv: list[str]) -> int:
+SOLUTION_PROJECT = re.compile(r'^Project\("[^"]*"\)\s*=\s*"[^"]*",\s*"([^"]+\.csproj)"', re.MULTILINE)
+
+
+def solution_projects(solution: Path) -> list[Path]:
+    text = solution.read_text(encoding="utf-8-sig")
+    if solution.suffix == ".slnx":
+        listed = [node.get("Path", "") for node in ET.fromstring(text).iter() if node.tag.rsplit("}", 1)[-1] == "Project"]
+    else:
+        listed = SOLUTION_PROJECT.findall(text)
+    return [Path(os.path.normpath(solution.parent / item.replace("\\", "/"))) for item in listed if item.endswith(".csproj")]
+
+
+def main() -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from platform_messages import msg
 
-    if argv[1:2] == ["--folder"]:
-        folder = Path(argv[2]).resolve()
-        root = Path(argv[3]).resolve() if len(argv) > 3 else folder
+    parser = argparse.ArgumentParser(description=msg("dotnet_sdk_cli"))
+    parser.add_argument("--folder", action="store_true", help=msg("dotnet_sdk_cli_folder"))
+    parser.add_argument("path", help=msg("dotnet_sdk_cli_path"))
+    parser.add_argument("root", nargs="?", help=msg("dotnet_sdk_cli_root"))
+    args = parser.parse_args()
+    if args.root and not args.folder:
+        parser.error(msg("dotnet_sdk_cli_root_folder"))
+    if args.folder:
+        folder = Path(args.path).resolve()
+        root = Path(args.root).resolve() if args.root else folder
         found = pin_folder(folder, root)
     else:
         root = Path.cwd()
-        found = pin(root / argv[1], root)
+        found = pin(root / args.path, root)
     if found.problem:
         where = found.path.relative_to(root).as_posix()
         if found.problem == "form":
@@ -69,4 +91,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    sys.exit(main())

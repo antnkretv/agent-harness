@@ -8,4 +8,4 @@ import script_paths  # noqa: E402,F401
 from review_round import main  # noqa: E402
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

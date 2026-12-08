@@ -1,43 +1,32 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import json
+import argparse
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, forge, module_paths, msg, release_branches, secrets, setting  # noqa: E402
-from manifest import secrets_use  # noqa: E402
-
-METHODOLOGY = os.path.join(ROOT, ".harness", "methodology.json")
-EVENT_READERS = {"review", "issue-agent"}
-
-
-def load(path: str) -> dict:
-    try:
-        with open(path, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+from ci_common import UNCHECKED, forge, module_paths, msg, policy, release_branches, secrets, setting, title  # noqa: E402
+from manifest import event_readers, secrets_use  # noqa: E402
 
 
 def wanted_labels() -> dict[str, str]:
-    data = load(METHODOLOGY)
-    labels = dict.fromkeys(forge.declared_labels(data), msg("setup_label_description"))
+    labels = dict.fromkeys(forge.declared_labels(), msg("setup_label_description"))
     if "alert-triage" in module_paths():
-        labels[str(setting("alert-triage", "label", "alert"))] = msg("setup_label_description")
+        labels[str(setting("alert-triage", "label"))] = msg("setup_label_description")
     if "tracker/github-issues" in module_paths():
-        issues = data.get("policies", {}).get("issues", {})
-        labels.update({**{name: label["about"] for name, label in issues.get("types", {}).items()},
-                       **issues.get("priorities", {})})
+        issues = policy("issues")
+        labels.update({**{name: title("issue_type", name) for name in issues["types"]},
+                       **{name: title("priority", name) for name in issues["priorities"]}})
     return labels
 
 
 def required_secrets() -> dict[str, str]:
     needed: dict[str, str] = {}
     for path in module_paths():
+        if path.startswith("agents/"):
+            continue
         for secret in secrets(path):
             needed.setdefault(secret, path)
     return needed
@@ -46,18 +35,18 @@ def required_secrets() -> dict[str, str]:
 def ensure_labels() -> int:
     present = forge.labels()
     wanted = wanted_labels()
-    failed = found = 0
+    failed = found = created = 0
     for label, about in sorted(wanted.items()):
         if label in present:
             found += 1
             continue
         try:
             forge.create_label(label, about)
-            print(msg("setup_label_created", label))
+            created += 1
         except forge.ForgeError as error:
             failed += 1
             print(msg("setup_label_failed", label, error), file=sys.stderr)
-    print(msg("setup_labels_checked", found, len(wanted)))
+    print(msg("setup_labels_checked", found, len(wanted), created))
     return failed
 
 
@@ -68,6 +57,8 @@ def print_secrets() -> None:
     print(msg("setup_secrets_plan"))
     for secret, owner in sorted(needed.items()):
         print(msg("setup_secret_use", secret, owner, secrets_use(owner) or msg("value_absent")))
+    if where := forge.secrets_where():
+        print(where)
 
 
 def check_secrets() -> int:
@@ -101,7 +92,7 @@ def check_secrets() -> int:
 
 
 def ensure_event_hook() -> int:
-    if not EVENT_READERS & set(module_paths()):
+    if not set(event_readers()) & set(module_paths()):
         return 0
     try:
         status = forge.ensure_event_hook()
@@ -115,15 +106,16 @@ def ensure_event_hook() -> int:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=msg("setup_cli")).parse_args()
     print_secrets()
     if forge.missing():
         print(msg("setup_unavailable", forge.missing()), file=sys.stderr)
-        return 3
+        return UNCHECKED
     try:
         failed = ensure_labels()
     except forge.ForgeError as error:
         print(msg("setup_unavailable", error), file=sys.stderr)
-        return 3 if isinstance(error, forge.ForgeUnavailable) else 1
+        return UNCHECKED if isinstance(error, forge.ForgeUnavailable) else 1
     secrets_missing = check_secrets()
     failed += ensure_event_hook()
     release, base = release_branches()
@@ -138,7 +130,9 @@ def main() -> int:
     if steps:
         print()
         print(steps)
-    return 1 if failed else 4 if secrets_missing else 0
+    if secrets_missing:
+        print(msg("setup_secrets_owner"), file=sys.stderr)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

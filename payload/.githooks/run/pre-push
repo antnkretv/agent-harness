@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# shellcheck source=../../scripts/ci-common.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/ci-common.sh"
+root="$(harness_project_root)"
+cd "$root"
+
+base="$(harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --push --print-base | tr -d '\r')"
+if [ -z "$base" ]; then
+  base="origin/$(manifest_get '.git.baseBranch' 'develop')"
+fi
+if git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+  whitespace="$(git config core.whitespace || true)"
+  git -c core.whitespace="${whitespace:+$whitespace,}cr-at-eol" diff --check "$base"...HEAD -- . ':(exclude).agents/skills/'
+fi
