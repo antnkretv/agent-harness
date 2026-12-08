@@ -216,7 +216,7 @@ Git-хуки комплект ставит всегда. Вне конвейер
 - Не переименовывай термины, заголовки и имена без функциональной необходимости.
 
 Смысл, адресат, ошибки, оформление и объем - по [стандарту текста](../.agents/rules/ah-text.md), в том числе
-в коде, скриптах и публикациях.{{#if module:rule/docs-text}} Вычитка - скилл [ah-docs-text](../.agents/skills/ah-docs-text/SKILL.md).{{/if}} Машинные файлы - `docs.machineTextPrefixes` [манифеста](project/manifest.json).
+в коде, скриптах и публикациях. Вычитка - скилл [ah-docs-text](../.agents/skills/ah-docs-text/SKILL.md). Машинные файлы - `docs.machineTextPrefixes` [манифеста](project/manifest.json).
 
 ## 8. Тесты: бюджет и критерий полезности
 

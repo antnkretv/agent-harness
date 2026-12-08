@@ -29,9 +29,11 @@ try {
     $python = Join-Path $kit.FullName 'payload\.harness\hooks\python.cmd'
     & $python -c 'import sys; sys.exit(sys.version_info < (3, 11, 4))' 2>$null
     if ($LASTEXITCODE -ne 0) { throw "agent-harness: нужен Python 3.11.4 или новее: интерпретатор, который выбирает .harness\hooks\python.cmd, не найден или старше" }
+    $env:AGENT_HARNESS_ENTRY = 'release'
     & $python -B (Join-Path $kit.FullName 'installer/ah.py') init --target $root --archive $archive
     if ($LASTEXITCODE -ne 0) { throw "agent-harness: ah init завершился с кодом $LASTEXITCODE" }
 }
 finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+    Remove-Item Env:AGENT_HARNESS_ENTRY -ErrorAction SilentlyContinue
 }

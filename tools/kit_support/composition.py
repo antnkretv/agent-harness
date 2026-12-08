@@ -130,7 +130,7 @@ def composition(kit: dict) -> list[str]:
         meta = kit["files"].get(source_of(record.get("gate") or ""))
         if record["module"] not in paths:
             problems.append(msg("kit_rule_module_unknown", record["id"], record["module"]))
-        elif meta is not None and not {record["module"], f"rule/{record['id']}"} & set(file_modules(meta)):
+        elif meta is not None and record["module"] not in file_modules(meta):
             problems.append(msg("kit_rule_module_file", record["id"], record["module"], record["gate"],
                                 ", ".join(file_modules(meta))))
     folders = {fragment_folder(path) for path in paths}

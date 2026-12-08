@@ -33,6 +33,7 @@ from ci_common import (  # noqa: E402
     linked,
     msg,
     rule_setting,
+    template_content,
     tracked as listed,
     skill_path,
 )
@@ -87,7 +88,7 @@ EXTERNAL = re.compile(r"^(https?:|mailto:|#)")
 
 
 def tracked() -> list[str]:
-    return [p for p in listed() if os.path.exists(p)]
+    return [p for p in listed() if os.path.exists(p) and not template_content(p)]
 
 
 @functools.cache
@@ -587,10 +588,10 @@ def own_files(directory: str) -> list[str]:
 
 def check_rules() -> tuple[list[str], list[str]]:
     problems, unmatched = [], []
+    own = agent_links.tracked_rules(Path(ROOT))
     for directory in RULE_ADAPTER_DIRS:
         for path in own_files(directory):
-            link = agent_links.placed(Path(ROOT, path), Path(ROOT, directory))
-            if path.endswith((".md", ".mdc")) and not link:
+            if path.endswith((".md", ".mdc")) and path in own:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))
     for link, target in agent_links.wanted(Path(ROOT)).items():
         place = link.relative_to(ROOT).as_posix()
@@ -723,7 +724,7 @@ def agents() -> int:
         (msg("docs_title_root_only"), check_instruction_locations(every), msg("docs_hint_root_only")),
     ]
     if unmatched and not any(problems for _, problems, _ in sections):
-        print(f"  {msg('docs_rules_unmatched')}")
+        print(f"  {msg('docs_rules_unmatched', len(unmatched))}", file=sys.stderr)
         for item in unmatched:
             print(f"         {item}")
         return UNCHECKED

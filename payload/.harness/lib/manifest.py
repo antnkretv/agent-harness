@@ -210,7 +210,7 @@ def methodology(path: str = ""):
 
 
 def enabled(project: dict) -> frozenset[str]:
-    return manifest_defaults.enabled(project, _data(METHODOLOGY).get("rules", []))
+    return manifest_defaults.enabled(project)
 
 
 def skills() -> dict[str, dict]:

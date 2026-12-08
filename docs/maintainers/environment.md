@@ -85,7 +85,7 @@ Bash. Поэтому хук старта дописывает то же окру
 - **`ah install`:** после файлов слоя; хуки агента работают и без ссылок;
 - **`session-start.sh`:** первым шагом каждого старта сессии: `SessionStart` Claude Code и Codex,
   `sessionStart` и `workspaceOpen` Cursor. Отказ останавливает старт с кодом 1, и тулчейн с зависимостями
-  не ставятся. Копии скиллов `harness-*` установка не переносит, а удаляет: они живут только в архиве комплекта;
+  не ставятся;
 - **`.cursor/start.sh`:** на старте машины Cursor Cloud, где `sessionStart` не срабатывает; отказ
   в `start.sh` старт машины не останавливает;
 - **`agent_runtime`:** перед сессией агента в CI. Отказ завершает сессию с причиной. Исключение:
@@ -172,10 +172,10 @@ shellcheck, gitleaks, PowerShell), `nodejs.org` (Node.js), для .NET SDK - `do
 
 | Скрипт | Путь | Что ставит | Источник версии |
 | --- | --- | --- | --- |
-| `ensure-tools.sh` | `core` | программы гейтов включенных правил: зовет `ensure-vale.sh`, `ensure-shellcheck.sh` и `ensure-gitleaks.sh`, которые есть в слое; его зовут старт сессии, `cloud-setup.sh`, Check GitHub и CI GitLab | - |
-| `ensure-vale.sh` | `rule/prose` | Vale в `~/.local/bin` | `VALE_VERSION` скрипта |
-| `ensure-shellcheck.sh` | `rule/shell-scripts` | shellcheck в `~/.local/bin` | `SHELLCHECK_VERSION` скрипта |
-| `ensure-gitleaks.sh` | `rule/secret-scan` | gitleaks в `~/.local/bin` для скана секретов | `GITLEAKS_VERSION` скрипта |
+| `ensure-tools.sh` | `core` | программы гейтов включенных модулей: зовет `ensure-vale.sh`, `ensure-shellcheck.sh` и `ensure-gitleaks.sh`, которые есть в слое; его зовут старт сессии, `cloud-setup.sh`, Check GitHub и CI GitLab | - |
+| `ensure-vale.sh` | `prose` | Vale в `~/.local/bin` | `VALE_VERSION` скрипта |
+| `ensure-shellcheck.sh` | `shell-scripts` | shellcheck в `~/.local/bin` | `SHELLCHECK_VERSION` скрипта |
+| `ensure-gitleaks.sh` | `secret-scan` | gitleaks в `~/.local/bin` для скана секретов | `GITLEAKS_VERSION` скрипта |
 | `ensure-dotnet-sdk.sh` | `stack/dotnet` | .NET SDK официальным `dotnet-install.sh` с проверкой подписи | ближайший вверх от решения `global.json` |
 | `ensure-pwsh.sh` | `stack/dotnet` | PowerShell для хука очистки кода .NET | `PWSH_VERSION` скрипта |
 | `ensure-node.sh` | `stack/node`, `review`, `issue-agent`, `alert-triage` | Node.js через NVM образа или архив nodejs.org | `node_stack.py version`: ближайший к приложению `.node-version`, без него - корневой, иначе `agents.cli.nodeVersion` |

@@ -455,6 +455,17 @@ def kit_layer(path: str) -> bool:
     return path.startswith(KIT_LINK + "/")
 
 
+@functools.cache
+def template_folder(folder: str) -> bool:
+    if folder in ("", "."):
+        return False
+    return Path(ROOT, folder, ".template.config", "template.json").is_file() or template_folder(os.path.dirname(folder))
+
+
+def template_content(path: str) -> bool:
+    return template_folder(os.path.dirname(path))
+
+
 def listed() -> list[str]:
     found = gate_git("ls-files", "-z", "--cached", "--others", "--exclude-standard",
                      unread=msg("gate_tree_unread")).split("\0")
