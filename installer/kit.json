@@ -21,7 +21,7 @@
     {"name": "gh", "need": "optional", "module": "forge/github", "probe": ["gh", "--version"]},
     {"name": "GH_TOKEN", "need": "required", "local": true, "module": "forge/github", "token": "GH_TOKEN"},
     {"name": "GITLAB_TOKEN", "need": "required", "local": true, "module": "forge/gitlab", "token": "GITLAB_TOKEN"},
-    {"name": "JIRA_TOKEN", "need": "required", "local": true, "module": "tracker/jira", "token": "JIRA_TOKEN"},
+    {"name": "JIRA_TOKEN", "need": "required", "local": true, "module": "tracker/jira", "token": "tracker/jira.token"},
     {"name": "specify", "need": "optional", "module": "sdd/speckit", "pinned": "1.4.5", "pinFile": ".specify/init-options.json", "pinPattern": "\"speckit_version\": \"([0-9.]+)\""},
     {"name": "claude", "need": "optional", "module": "agents/claude-code", "pinned": "2.1.280", "probe": ["claude", "--version"], "pinSetting": "modules.agents.settings.cli.claudeVersion"},
     {"name": "codex", "need": "optional", "module": "agents/codex", "pinned": "0.162.1", "probe": ["codex", "--version"], "pinSetting": "modules.agents.settings.cli.codexVersion"},

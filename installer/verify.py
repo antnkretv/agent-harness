@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, validate, wanted
+from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, setting_or_default, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, plan
 from .resources import (
@@ -149,9 +149,17 @@ STATUS_SECONDS = 30
 TOKENS, TOKEN_UNSET = ".harness/kit/lib/tokens.py", 2
 
 
+def token_name(project: dict, token: str) -> str:
+    if "/" not in token:
+        return token
+    path, _, key = token.rpartition(".")
+    value = setting_or_default(project, path, key)
+    return str(value.get("secret") or "") if isinstance(value, dict) else ""
+
+
 def token_names(kit: dict, project: dict) -> list[str]:
     paths = enabled(project)
-    return [item["token"] for item in kit.get("dependencies", []) if "token" in item and wanted(item, paths)]
+    return [token_name(project, item["token"]) for item in kit.get("dependencies", []) if "token" in item and wanted(item, paths)]
 
 
 def token_state(root: Path, name: str) -> tuple[int, str]:
@@ -210,8 +218,9 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
         miss = "error" if hard else ("warning" if need == "ci" else "info")
         purpose = msg(purpose_key(item["name"]))
         if "token" in item:
-            code, detail = token_state(root or Path.cwd(), item["token"])
-            rows.append(Requirement(item["name"], need, "-", msg("token_missing") if code == TOKEN_UNSET else msg("token_set"),
+            name = token_name(project, item["token"])
+            code, detail = token_state(root or Path.cwd(), name)
+            rows.append(Requirement(name, need, "-", msg("token_missing") if code == TOKEN_UNSET else msg("token_set"),
                                     "ok" if code == 0 else miss, purpose, detail))
             continue
         if "env" in item:
