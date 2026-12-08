@@ -497,6 +497,13 @@ class Smoke:
                     reason="<!-- fill -->")
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
+        doctor = run(self.harness("doctor"), self.repo).stdout.splitlines()
+        levels = {words[1]: words[0] for words in map(str.split, doctor) if words[1:2] in (["JIRA_TOKEN"], ["GITLAB_TOKEN"])}
+        self.check(msg("smoke_tracker_token_optional"), levels == {"JIRA_TOKEN": "warning", "GITLAB_TOKEN": "error"})
+        read = run([sys.executable, ".harness/kit/lib/tracker.py", "issue", "PROJ-1"], self.repo)
+        said = read.stderr.strip().splitlines()
+        self.check(msg("smoke_tracker_unreadable"), read.returncode == 0 and len(said) == 1
+                   and said[0].startswith("задачу PROJ-1 не прочитать (") and said[0].endswith("опишите постановку словами"))
         self.token_source()
         self.settled("gitlab+jira")
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
@@ -680,7 +687,15 @@ class Smoke:
         traced.mkdir()
         (traced / "bash").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{self.work / "bash.log"}"\nexec "{shutil.which("bash")}" "$@"\n')
         (traced / "bash").chmod(0o755)
-        done = self.terminal(script, env={**env, "PATH": f"{traced}{os.pathsep}{ENV['PATH']}"})
+        traced_env = {**env, "PATH": f"{traced}{os.pathsep}{ENV['PATH']}"}
+        refused = self.terminal(script, env=traced_env)
+        asked = [title for title in refused.asked if title.startswith("Введите GH_TOKEN")]
+        self.check(msg("smoke_token_required"), refused.code == 1 and len(asked) == 2 and "не введен" in refused.output
+                   and "Установка прервана" in refused.output
+                   and not any((self.repo / path).exists() for path in (PROJECT, LOCK, ".harness/kit", SETTINGS)))
+        secret = "smoke-token-value"
+        done = dialog(script, self.repo, {**ENV, **traced_env, "HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9"},
+                      keys={"Введите GH_TOKEN": (secret + "\r").encode()})
         if self.answered(msg("smoke_script"), done):
             self.check(msg("smoke_script_state"), self.linked() and (self.repo / PROJECT).is_file())
             calls = (self.work / "bash.log").read_text(encoding="utf-8")
@@ -698,15 +713,10 @@ class Smoke:
             sums = cached.with_name(cached.name + ".sha256")
             self.check(msg("smoke_script_archive"), cached.is_file() and sums.is_file()
                        and sums.read_text(encoding="utf-8").split()[0] == sha256(cached.read_bytes()) == sha256(data))
-            self.check(msg("smoke_token_skipped"), "GH_TOKEN=" in self.read(SETTINGS).splitlines())
+            self.check(msg("smoke_token_stored"), f"GH_TOKEN={secret}" in self.read(SETTINGS).splitlines()
+                       and secret not in done.output and "GH_TOKEN: " in done.output)
+            self.write(SETTINGS, "GH_TOKEN=\n")
             self.expect(msg("smoke_token_doctor"), self.harness("doctor"), 1, reason="GH_TOKEN")
-            secret = "smoke-token-value"
-            again = dialog(script, self.repo, {**ENV, **env, "HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9"},
-                           keys={"Введите GH_TOKEN": (secret + "\r").encode()})
-            self.check(msg("smoke_token_stored"), again.code == 0 and f"GH_TOKEN={secret}" in self.read(SETTINGS).splitlines()
-                       and secret not in again.output and "GH_TOKEN: " in again.output)
-            if again.code:
-                print(again.output[-3000:], flush=True)
 
     def linked(self) -> bool:
         """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""

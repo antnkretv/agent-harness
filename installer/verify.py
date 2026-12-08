@@ -157,17 +157,20 @@ def token_name(project: dict, token: str) -> str:
     return str(value.get("secret") or "") if isinstance(value, dict) else ""
 
 
-def token_names(kit: dict, project: dict) -> list[str]:
+def token_needs(kit: dict, project: dict) -> list[tuple[str, bool]]:
     paths = enabled(project)
-    return [token_name(project, item["token"]) for item in kit.get("dependencies", []) if "token" in item and wanted(item, paths)]
+    return [(token_name(project, item["token"]), item["need"] == "required") for item in kit.get("dependencies", [])
+            if "token" in item and wanted(item, paths)]
 
 
-def token_state(root: Path, name: str) -> tuple[int, str]:
-    script = root / TOKENS
+def token_state(root: Path, name: str, script: Path | None = None, value: str | None = None) -> tuple[int, str]:
+    script = script or root / TOKENS
     if not script.is_file():
         return TOKEN_UNSET, msg("token_no_layer", TOKENS)
+    given = [] if value is None else ["--stdin"]
     try:
-        done = run_gate(root, [sys.executable, str(script), name], timeout=STATUS_SECONDS)
+        done = run_gate(root, [sys.executable, str(script), *given, name], timeout=STATUS_SECONDS,
+                        input=None if value is None else value + "\n")
     except subprocess.TimeoutExpired:
         return TOKEN_UNCHECKED, msg("doctor_timeout", STATUS_SECONDS)
     return done.returncode, (done.stdout.strip() or done.stderr.strip()).removeprefix(f"{name}: ")
@@ -220,8 +223,9 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
         if "token" in item:
             name = token_name(project, item["token"])
             code, detail = token_state(root or Path.cwd(), name)
+            level = "ok" if code == 0 else "warning" if code == TOKEN_UNCHECKED or need == "optional" else miss
             rows.append(Requirement(name, need, "-", msg("token_missing") if code == TOKEN_UNSET else msg("token_set"),
-                                    "ok" if code == 0 else "warning" if code == TOKEN_UNCHECKED else miss, purpose, detail))
+                                    level, purpose, detail))
             continue
         if "env" in item:
             names = [name for name in item["env"] if os.environ.get(name)]

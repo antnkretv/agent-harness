@@ -65,7 +65,12 @@ def task_context(number: int) -> str:
     text = change.title + "\n\n" + change_cost.authored(change.body)
     text += "\n\n" + comment_context(forge.task_notes(number))
     for key in sorted(task_references(change)):
-        issue = tracker.issue(key)
+        try:
+            issue = tracker.issue(key)
+        except tracker.TrackerError as error:
+            if not tracker.unread(key, error):
+                raise
+            continue
         if issue is None:
             raise RuntimeError(msg("runtime_linked_task_context_is_unavailable") + str(key))
         text += "\n\n" + str(key) + "\n" + issue.title + "\n\n" + issue.body

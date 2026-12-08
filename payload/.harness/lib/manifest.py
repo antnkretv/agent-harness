@@ -18,6 +18,7 @@ METHODOLOGY = "methodology.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
+GIVEN: dict[str, str] = {}
 
 
 def project_root() -> str:
@@ -398,9 +399,9 @@ def local_settings() -> dict[str, str]:
         with open(harness_file("settings.env"), encoding="utf-8") as handle:
             lines = handle.read().splitlines()
     except OSError:
-        return {}
+        lines = []
     pairs = (line.partition("=") for line in lines if not line.lstrip().startswith("#"))
-    return {key.strip(): value.strip() for key, sign, value in pairs if sign and key.strip()}
+    return {**{key.strip(): value.strip() for key, sign, value in pairs if sign and key.strip()}, **GIVEN}
 
 
 def environ(name: str, kind: str = "secret") -> str:
