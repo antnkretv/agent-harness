@@ -104,8 +104,9 @@ def placed(path: Path, root: Path) -> bool:
     parts = path.relative_to(root).parts
     if len(parts) < 3 or parts[1] != "rules" or not path.is_file():
         return False
-    source = root.joinpath(RULES, *parts[2:]).with_suffix(".md")
-    return source.is_file() and os.path.samefile(path, source)
+    if os.name == "nt" and root.joinpath(RULES, *parts[2:]).with_suffix(".md").is_file():
+        return True
+    return any(os.path.samefile(path, rule) for rule in rule_files(root))
 
 
 def current(link: Path, target: Path) -> bool:

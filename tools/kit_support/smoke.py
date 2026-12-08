@@ -527,11 +527,14 @@ class Smoke:
         if not self.answered(msg("smoke_rule_init"), self.init()):
             return
         moved, link = self.repo / ".agents/rules/backend/coding.md", self.repo / ".cursor/rules/backend/coding.mdc"
+        status = run(["git", "status", "--porcelain", "--", ".cursor/rules"], self.repo).stdout.splitlines()
         self.check(msg("smoke_rule_linked"), moved.is_file() and link.is_file() and link.read_bytes() == moved.read_bytes()
-                   and sorted(path.name for path in link.parent.iterdir()) == ["coding.mdc"])
+                   and sorted(path.name for path in link.parent.iterdir()) == ["coding.mdc"]
+                   and status == ["D  .cursor/rules/backend/coding.mdc"])
         for key, path, text, reason in (
                 ("smoke_rule_clash", ".cursor/rules/backend/Coding.mdc", rule,
                  ".cursor/rules/backend/Coding.mdc и .agents/rules/backend/coding.md"),
+                ("smoke_rule_kit_name", ".cursor/rules/ah-specs.mdc", rule, ".cursor/rules/ah-specs.mdc и .agents/rules/ah-specs.md"),
                 ("smoke_rule_cursor_md", ".cursor/rules/notes.md", "# Notes\n", ".cursor/rules/notes.md: Cursor")):
             self.write(path, text)
             self.expect(msg(key), self.apply(), -1, reason=reason)

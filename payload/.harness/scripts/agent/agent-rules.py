@@ -17,11 +17,13 @@ import manifest  # noqa: E402
 if "--root" in sys.argv[:-1]:
     manifest.set_root(sys.argv[sys.argv.index("--root") + 1])
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg, template_content  # noqa: E402
+from git_command import git_run  # noqa: E402
 
 ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.AGENT_FOLDERS.values()))
 ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 RULE_SUFFIXES = (".md", ".mdc")
 CURSOR_RULES = ".cursor/rules"
+KIT_RULE = "ah-"
 SKILL_COPY = "harness-"
 CURSOR_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
 MANIFEST = ".harness/project/manifest.json"
@@ -171,7 +173,8 @@ class Plan:
         if self.twin(path, target, os.path.isfile):
             self.moves[path] = target
             return
-        claimant = self.taken.setdefault(target.casefold(), path)
+        kit = place == agent_links.RULES and stem.casefold().startswith(KIT_RULE)
+        claimant = target if kit else self.taken.setdefault(target.casefold(), path)
         if claimant == path:
             self.moves[path] = target
         else:
@@ -467,6 +470,9 @@ def apply(plan: Plan, written: dict[str, str]) -> None:
         with open(os.path.join(ROOT, path), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
     gone = [old for old, new in plan.moves.items() if old != new] + plan.removed
+    linked_paths = [path for path in gone if path.startswith(tuple(f"{folder}/" for folder in ADAPTER_RULES))]
+    if linked_paths:
+        git_run("rm", "--cached", "-q", "--ignore-unmatch", "--", *linked_paths, cwd=ROOT)
     for path in gone:
         target = os.path.join(ROOT, path)
         if os.path.isdir(target) and not agent_links.linked(target):
