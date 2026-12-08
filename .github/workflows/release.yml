@@ -2,7 +2,8 @@ name: release
 
 on:
   push:
-    branches: [master, "integration/**"]
+    branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: write
