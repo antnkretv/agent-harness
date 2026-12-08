@@ -688,6 +688,15 @@ class Smoke:
             sums = cached.with_name(cached.name + ".sha256")
             self.check(msg("smoke_script_archive"), cached.is_file() and sums.is_file()
                        and sums.read_text(encoding="utf-8").split()[0] == sha256(cached.read_bytes()) == sha256(data))
+            self.check(msg("smoke_token_skipped"), "GH_TOKEN=" in self.read(SETTINGS).splitlines())
+            self.expect(msg("smoke_token_doctor"), self.harness("doctor"), 1, reason="GH_TOKEN")
+            secret = "smoke-token-value"
+            again = dialog(script, self.repo, {**ENV, **env, "HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9"},
+                           keys={"Введите GH_TOKEN": (secret + "\r").encode()})
+            self.check(msg("smoke_token_stored"), again.code == 0 and f"GH_TOKEN={secret}" in self.read(SETTINGS).splitlines()
+                       and secret not in again.output and "GH_TOKEN: " in again.output)
+            if again.code:
+                print(again.output[-3000:], flush=True)
 
     def linked(self) -> bool:
         """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""

@@ -275,8 +275,9 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
   от `~`, на Windows полным путем - инструменты агента там `~` не раскрывают.
 - **Git-хуки на `/bin/sh`:** `#!/usr/bin/env bash` из IDE на Windows находит по PATH запускатель WSL
   `System32\bash.exe` без дистрибутива, хук не стартует, и `reference-transaction` отменяет checkout и pull.
-- **Зависимость `gh auth`** проверяет вход REST `gh api user`, а не `gh auth status`: тот ходит в GraphQL,
-  который облачная сессия Claude Code закрывает. Проба спрашивает только хост `gh` по умолчанию.
+- **Зависимости токенов** (`GH_TOKEN`, `GITLAB_TOKEN`, `JIRA_TOKEN`) проверяет `lib/tokens.py` запросом REST к меткам
+  репозитория или к пользователю трекера, а не `gh auth status`: тот ходит в GraphQL, который облачная сессия
+  Claude Code закрывает.
 - **Вход Codex:** `forge-setup.py` сверяет только секреты значения `auth`, но шаблоны CI передают
   `CODEX_API_KEY` всегда: вход выбирает `agent-run.py` во время прогона, а `CODEX_HOME/auth.json` раннера главнее
   ключа.

@@ -36,7 +36,7 @@ from .resources import (
 )
 from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
-from .verify import run_gate
+from .verify import run_gate, token_names, token_state
 
 KIT_FIELDS = ("name", "version", "repository", "tree")
 CHECK_ALL = kit_path(".harness/scripts/check/check-all.py")
@@ -242,10 +242,31 @@ def apply(args: argparse.Namespace) -> int:
     if not args.dry_run and released:
         if args.archive:
             kept(Path(args.archive), loader().home_of(kit).parent)
+        tokens_asked(root, token_names(kit, project))
         say("apply_release_next", skill_path(loader().home_of(kit) / SKILL))
     elif not args.dry_run and not quiet and not args.stage_gates:
         say("apply_next")
     return 0
+
+
+def tokens_asked(root: Path, names: list[str]) -> None:
+    from .prompt import questionary, terminal
+
+    if not names or not terminal():
+        return
+    library = questionary()
+    for name in names:
+        value = library.password(msg("token_prompt", name)).unsafe_ask()
+        if not value:
+            continue
+        stored(root / SETTINGS, name, value)
+        print(f"{name}: {token_state(root, name)[1]}")
+
+
+def stored(path: Path, name: str, value: str) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    kept = [line for line in lines if line.partition("=")[0].strip() != name]
+    path.write_text("\n".join([*kept, f"{name}={value}"]) + "\n", encoding="utf-8", newline="\n")
 
 
 def kept(archive: Path, home: Path) -> None:
