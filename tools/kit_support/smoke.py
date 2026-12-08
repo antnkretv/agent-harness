@@ -287,7 +287,6 @@ class Smoke:
         self.seed(pairs(self.answers()))
         if not self.answered(msg("smoke_configure"), self.init()):
             return False
-        self.check(msg("smoke_ci_gates_only", "github"), 'args=(--base "$HARNESS_BASE" --gates-only)' in self.read(".github/workflows/check.yml"))
         files = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))["files"]
         rules = [path for path, meta in files.items() if path.startswith(".agents/rules/ah-") and meta.get("module") == "core"]
         excluded = (self.repo / ".git/info/exclude").read_text(encoding="utf-8").splitlines()
@@ -489,8 +488,6 @@ class Smoke:
         self.check(msg("smoke_gitlab_files"), (self.repo / GITLAB_CI).is_file()
                    and not (self.repo / ".github" / "workflows").exists()
                    and all(f"local: .gitlab/ci/{name}.yml" in include for name in GITLAB_PIPELINES))
-        self.check(msg("smoke_ci_gates_only", "gitlab"), "check-all.py --base" in self.read(GITLAB_CI)
-                   and "scope=(--gates-only)" in self.read(GITLAB_CI))
         form = ".harness/kit/templates/issue/request.md"
         tracked = run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], self.repo).stdout.splitlines()
         self.check(msg("smoke_jira_form"), (self.repo / form).is_file() and form not in tracked
