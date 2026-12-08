@@ -17,7 +17,6 @@ from platform_messages import msg
 
 SKILLS = ".agents/skills"
 RULES = ".agents/rules"
-PREFIX = "harness-"
 ADAPTERS = ((".claude", ".md", True), (".cursor", ".mdc", False))
 AGENT_FOLDERS = {"agents/claude-code": ".claude", "agents/codex": ".codex", "agents/cursor": ".cursor"}
 
@@ -84,14 +83,30 @@ def wanted(root: Path) -> dict[Path, Path]:
             links[root / folder / "skills"] = root / SKILLS
         for rule in rules:
             place = rule.parent.relative_to(root / RULES)
-            links[root / folder / "rules" / place / (PREFIX + rule.stem + suffix)] = rule
+            links[root / folder / "rules" / place / (rule.stem + suffix)] = rule
     return links
 
 
-def placed(path: Path, top: Path) -> bool:
-    if not path.name.startswith(PREFIX):
+def inside(path: str, folder: str) -> bool:
+    try:
+        return os.path.commonpath([path, folder]) == folder
+    except ValueError:
         return False
-    return path.parent == top or linked(path) or os.name == "nt"
+
+
+def placed(path: Path, root: Path) -> bool:
+    rules = os.path.realpath(root / RULES)
+    if linked(path):
+        try:
+            target = os.path.join(path.parent, os.readlink(path))
+        except OSError:
+            return False
+        return inside(os.path.realpath(target), rules)
+    parts = path.relative_to(root).parts
+    if len(parts) < 3 or parts[1] != "rules" or not path.is_file():
+        return False
+    source = root.joinpath(RULES, *parts[2:]).with_suffix(".md")
+    return source.is_file() and os.path.samefile(path, source)
 
 
 def current(link: Path, target: Path) -> bool:
@@ -135,7 +150,7 @@ def stale(root: Path, keep: set[Path]) -> list[Path]:
         for walked, folders, names in os.walk(rules) if rules.is_dir() and not linked(rules) else ():
             folders[:] = [name for name in folders if not linked(os.path.join(walked, name))]
             found += [Path(walked, name) for name in names if name.endswith(suffix)
-                      and placed(Path(walked, name), rules) and Path(walked, name) not in keep]
+                      and placed(Path(walked, name), root) and Path(walked, name) not in keep]
     return found
 
 

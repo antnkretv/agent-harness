@@ -519,6 +519,24 @@ class Smoke:
         if done.code:
             print(done.output[-4000:], flush=True)
 
+    def relinked(self) -> None:
+        self.bootstrap()
+        rule = "---\ndescription: coding\nglobs: README.md\npaths: README.md\nalwaysApply: false\n---\n\n# Coding\n"
+        self.write(".cursor/rules/backend/coding.mdc", rule)
+        self.commit("chore: правило Cursor")
+        if not self.answered(msg("smoke_rule_init"), self.init()):
+            return
+        moved, link = self.repo / ".agents/rules/backend/coding.md", self.repo / ".cursor/rules/backend/coding.mdc"
+        self.check(msg("smoke_rule_linked"), moved.is_file() and link.is_file() and link.read_bytes() == moved.read_bytes()
+                   and sorted(path.name for path in link.parent.iterdir()) == ["coding.mdc"])
+        for key, path, text, reason in (
+                ("smoke_rule_clash", ".cursor/rules/backend/Coding.mdc", rule,
+                 ".cursor/rules/backend/Coding.mdc и .agents/rules/backend/coding.md"),
+                ("smoke_rule_cursor_md", ".cursor/rules/notes.md", "# Notes\n", ".cursor/rules/notes.md: Cursor")):
+            self.write(path, text)
+            self.expect(msg(key), self.apply(), -1, reason=reason)
+            (self.repo / path).unlink()
+
     def ruled(self) -> None:
         self.bootstrap()
         if not self.answered(msg("smoke_bare_init"), self.init()):
@@ -651,6 +669,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         fresh.fresh()
         ruled = Smoke(kit_folder, [], root / "ruled")
         ruled.ruled()
+        relinked = Smoke(kit_folder, [], root / "relinked")
+        relinked.relinked()
         script = Smoke(kit_folder, [], root / "script")
         script.scripted()
         matrix = Smoke(kit_folder, [], root / "matrix")
@@ -665,6 +685,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, report, fresh, ruled, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, report, fresh, ruled, relinked, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

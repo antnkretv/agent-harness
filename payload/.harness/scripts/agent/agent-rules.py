@@ -21,6 +21,8 @@ from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg, template_content 
 ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.AGENT_FOLDERS.values()))
 ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 RULE_SUFFIXES = (".md", ".mdc")
+CURSOR_RULES = ".cursor/rules"
+SKILL_COPY = "harness-"
 CURSOR_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
 MANIFEST = ".harness/project/manifest.json"
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
@@ -158,23 +160,22 @@ class Plan:
         self.removed: list[str] = []
         self.unmatched: list[str] = []
         self.problems: list[str] = []
-        self.taken = {path for path in own_tree(agent_links.RULES) + sorted(layer)
+        self.taken = {path.casefold(): path for path in own_tree(agent_links.RULES) + sorted(layer)
                       if path.startswith(agent_links.RULES + "/") and path.endswith(".md")}
 
     def place_rule(self, path: str, root: str) -> None:
         folder, name = posixpath.split(path)
         stem = posixpath.splitext(name)[0]
         place = posixpath.join(agent_links.RULES, posixpath.relpath(folder, root)).removesuffix("/.")
-        for candidate in (f"{stem}.md", f"{posixpath.basename(folder)}-{stem}.md"):
-            target = f"{place}/{candidate}"
-            if self.twin(path, target, os.path.isfile):
-                self.moves[path] = target
-                return
-            if target not in self.taken:
-                self.taken.add(target)
-                self.moves[path] = target
-                return
-        self.problems.append(msg("agent_rules_name_taken", path, place, stem))
+        target = f"{place}/{stem}.md"
+        if self.twin(path, target, os.path.isfile):
+            self.moves[path] = target
+            return
+        claimant = self.taken.setdefault(target.casefold(), path)
+        if claimant == path:
+            self.moves[path] = target
+        else:
+            self.problems.append(msg("agent_rules_name_taken", path, claimant, target))
 
     def twin(self, source: str, target: str, present) -> bool:
         if target in self.refused or linked(target) or not present(os.path.join(ROOT, target)) \
@@ -211,7 +212,11 @@ class Plan:
     def rules(self) -> None:
         for directory in ADAPTER_RULES:
             for path in own_tree(directory):
-                if path.endswith(RULE_SUFFIXES) and not agent_links.placed(Path(ROOT, path), Path(ROOT, directory)):
+                if not path.endswith(RULE_SUFFIXES) or agent_links.placed(Path(ROOT, path), Path(ROOT)):
+                    continue
+                if directory == CURSOR_RULES and path.endswith(".md"):
+                    self.problems.append(msg("agent_rules_cursor_md", path, agent_links.RULES))
+                else:
                     self.place_rule(path, directory)
         for path in own_tree(agent_links.RULES):
             if path.endswith(".mdc") and path not in self.owned:
@@ -226,7 +231,7 @@ class Plan:
                 source = f"{directory}/{name}"
                 if not os.path.isdir(os.path.join(ROOT, source)) or linked(source):
                     continue
-                if name.startswith(agent_links.PREFIX):
+                if name.startswith(SKILL_COPY):
                     self.removed.append(source)
                     continue
                 target = f"{agent_links.SKILLS}/{name}"
@@ -386,7 +391,7 @@ class Mentions:
 
 
 def linked_link(path: str) -> bool:
-    return posixpath.basename(path).startswith(agent_links.PREFIX)
+    return agent_links.placed(Path(ROOT, path), Path(ROOT))
 
 
 def textual(path: str) -> str | None:

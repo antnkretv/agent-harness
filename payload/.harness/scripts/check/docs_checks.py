@@ -590,7 +590,7 @@ def check_rules() -> tuple[list[str], list[str]]:
     problems, unmatched = [], []
     for directory in RULE_ADAPTER_DIRS:
         for path in own_files(directory):
-            link = agent_links.placed(Path(ROOT, path), Path(ROOT, directory))
+            link = agent_links.placed(Path(ROOT, path), Path(ROOT))
             if path.endswith((".md", ".mdc")) and not link:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))
     for link, target in agent_links.wanted(Path(ROOT)).items():
