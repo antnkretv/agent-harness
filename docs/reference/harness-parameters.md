@@ -240,6 +240,13 @@ done
 exit 0
 ```
 
+- **Один репозиторий в окружении:** с несколькими агент стартует над клонами, не видит хуков и навыков
+  проекта, и комплект не ставится.
+- **Разрешенные хосты:** `github.com` (Vale, gitleaks, PowerShell), `nodejs.org`, для .NET SDK - `dot.net`,
+  `builds.dotnet.microsoft.com`, `ci.dot.net` и `aka.ms`. Без хоста снапшот собирается без инструмента.
+- **Зеркало .NET:** `DOTNET_INSTALL_URL`, подпись и ключ - `DOTNET_INSTALL_SIG_URL`, `DOTNET_INSTALL_KEY_URL`,
+  отпечаток - `DOTNET_INSTALL_KEY_FPR`.
+
 ## Модули
 
 Каталог `.harness/kit/state/modules.json` объявляет модули, их расширения, схему настроек и тексты
