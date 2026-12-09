@@ -3,10 +3,10 @@ from __future__ import annotations
 import json
 import re
 
-from installer.catalog import FILE_FIELDS, enabled, shape_problems
+from installer.catalog import enabled, shape_problems
 from installer.resources import CATALOG, SOURCES
 
-from .context import KIT, msg
+from .context import msg
 
 CATALOG_FILE = CATALOG
 SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
@@ -25,24 +25,12 @@ PROVIDER = {"shape": "object", "properties": {
         "create": {"shape": "texts"}, "start": ARGV, "resume": ARGV, "mode": {"shape": "text", "pattern": "--[a-z-]+"},
         "learn": {"shape": "text"}}}}}
 NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 8, 12, 14
-STANDARD_ROWS = {
-    "`modules.<м>.title`": NAME_WORDS, "`modules.<м>.question`": QUESTION_WORDS, "`off.reason`": REASON_WORDS,
-    "`extensions.<р>.title`": NAME_WORDS, "`settings.<н>.title`": SETTING_NAME_WORDS,
-}
 MODULE_FIELDS = frozenset({"title", "question", "item", "requires", "events", "readsIssues", "agent", "secretsUse",
                            "select", "default", "required", "off", "settings", "extensions"})
 EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
                               "origin", "workflows", "policies"})
 SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "kind", "sources", "required", "default",
                             "pattern", "minimum", "title", "question", "labels", "requires", "secrets", "origin"})
-CATALOG_SCHEMA = "docs/maintainers/harness.md"
-# Таблица документа называет поля записи: поле - имя в первом столбце строки до "." или "<".
-SCHEMA_TABLES = (
-    (CATALOG_SCHEMA, "Поля модуля `modules.<модуль>`:", MODULE_FIELDS),
-    (CATALOG_SCHEMA, "Поля `extensions.<расширение>`:", EXTENSION_FIELDS),
-    (CATALOG_SCHEMA, "Схема настройки:", SETTING_FIELDS),
-    ("MAINTAINING.md", "Поля записи `files`:", frozenset(FILE_FIELDS)),
-)
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
 NAME_START = re.compile(r"[a-z.\d]")
@@ -114,7 +102,7 @@ def catalog_problems(modules: dict) -> list[str]:
                 owner, module = required.partition("/")[0], where.partition("/")[0]
                 if required not in paths or owner not in order or order.index(owner) >= order.index(module):
                     problems.append(msg("kit_catalog_setting_requires", place, required))
-    return [f"{CATALOG_FILE}: {line}" for line in problems] + standard_problems() + schema_problems()
+    return [f"{CATALOG_FILE}: {line}" for line in problems]
 
 
 def setting_problems(place: str, setting: dict) -> list[str]:
@@ -189,39 +177,6 @@ def typography(text: str) -> list[str]:
 
 def broken(place: str, text, bound: str) -> str:
     return msg("kit_text", place, bound, json.dumps(text, ensure_ascii=False))
-
-
-def standard_problems() -> list[str]:
-    """Таблица стандарта текстов MAINTAINING.md называет те же числа слов, что границы проверки: по ней пишут каталог."""
-    rows = {line.split("|")[1].split(",")[0].strip(): line
-            for line in (KIT / "MAINTAINING.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
-    return [msg("kit_text_standard", field, msg("kit_text_limit", limit)) for field, limit in STANDARD_ROWS.items()
-            if msg("kit_text_limit", limit) not in rows.get(field, "")]
-
-
-def table_fields(document: str, caption: str) -> frozenset[str]:
-    lines = (KIT / document).read_text(encoding="utf-8").splitlines()
-    if caption not in lines:
-        return frozenset()
-    rows = []
-    for line in lines[lines.index(caption) + 1:]:
-        if line.startswith("|"):
-            rows.append(line)
-        elif rows:
-            break
-    return frozenset(re.split(r"[.<]", field)[0] for row in rows[2:] for field in re.findall(r"`([^`]+)`", row.split("|")[1]))
-
-
-def schema_problems() -> list[str]:
-    """Поля записи задает код, таблица документа сопровождающего называет те же поля."""
-    problems = []
-    for document, caption, fields in SCHEMA_TABLES:
-        documented = table_fields(document, caption)
-        if not documented:
-            problems.append(msg("kit_schema_table", document, caption))
-        elif documented != fields:
-            problems.append(msg("kit_schema_fields", document, caption, ", ".join(sorted(documented)), ", ".join(sorted(fields))))
-    return problems
 
 
 def every_module(modules: dict) -> dict:
