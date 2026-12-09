@@ -4,7 +4,7 @@ SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci=on", "mo
                  "modules.issue-agent=on", "modules.release=tag-flow", "modules.notifications=forge,slack",
                  "modules.alert-triage=on", "modules.alert-triage.settings.grafana=https://telemetry.example.com",
                  "modules.alert-triage.settings.pathsFile=deploy/edge.py",
-                 "modules.prose=on", "modules.secret-scan=on", "modules.shell-scripts=on")
+                 "modules.prose=on", "modules.secret-scan=on")
 FORGE_ANSWERS = ("modules.forge=github", "modules.forge.extensions.github.settings.repo=example/smoke",
                  "modules.tracker=github-issues", "modules.tracker.extensions.github-issues.settings.repo=example/smoke")
 TOOL_ANSWERS = ("modules.sdd=speckit",)

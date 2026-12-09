@@ -84,7 +84,7 @@ jobs:
             fi
           fi
           if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" dist/*.tar.gz dist/*.tar.gz.sha256 dist/install.sh dist/install.ps1 --target "$GITHUB_SHA" --title "$TAG" --generate-notes ${PRERELEASE:-}
+            gh release create "$TAG" dist/*.tar.gz dist/*.tar.gz.sha256 dist/install.sh dist/install.ps1 --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest=false ${PRERELEASE:-}
             exit 0
           fi
           mkdir -p published
@@ -107,4 +107,6 @@ jobs:
           for script in install.sh install.ps1; do
             [ -f "published/$script" ] || gh release upload "$TAG" "dist/$script"
           done
-          gh release edit "$TAG" --draft=false
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ]; then
+            gh release edit "$TAG" --draft=false --latest=false
+          fi

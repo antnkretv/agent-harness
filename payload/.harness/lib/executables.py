@@ -19,6 +19,11 @@ def bash(*, path: str | None = None) -> str:
     return shutil.which("bash", path=path) or "bash"
 
 
+def tool_path() -> str:
+    homes = ("~/.local/bin", os.environ.get("DOTNET_ROOT", ""), os.environ.get("DOTNET_INSTALL_DIR") or "~/.dotnet")
+    return os.pathsep.join([os.environ.get("PATH", ""), *(os.path.expanduser(home) for home in homes if home)])
+
+
 def executable(program: str, *, path: str | None = None) -> str:
     if program == "bash":
         return bash(path=path)

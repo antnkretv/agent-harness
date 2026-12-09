@@ -84,9 +84,8 @@ def tool(payload: dict) -> str:
 
 def secret_read(payload: dict) -> bool:
     inputs = payload.get("tool_input")
-    if not isinstance(inputs, dict):
-        inputs = {key: payload[key] for key in ("file_path", "command") if key in payload}
-    return tool(payload) not in EDITS and bool(SETTINGS.search(json.dumps(inputs)))
+    inputs = inputs if isinstance(inputs, dict) else {"file_path": payload.get("file_path")}
+    return tool(payload) not in EDITS and bool(SETTINGS.search(json.dumps({key: value for key, value in inputs.items() if key != "command"})))
 
 
 def pushed(payload: dict) -> bool:

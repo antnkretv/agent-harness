@@ -37,7 +37,7 @@ paths:
 {{/if}}| `.agents/skills/ah-issue-dev/pipeline.md` | устройство конвейера: стадии, сессия, рабочая копия задачи |
 | `.harness/kit/AGENTS.md`, `.harness/kit/CONTRIBUTING.md` | правила комплекта harness: проект их не правит, обновление комплекта их перезаписывает; справка комплекта - `{{harness.docs}}/README.md` |
 | `.harness/project/manifest.json`, `.harness/kit/methodology.json` | исполняемые величины конвейера |
-| `.harness/kit/templates/` (форма описания PR - `changeTemplate` поставщика кода{{#if module:tracker}}, форма задачи - `issueTemplate` трекера{{/if}}) | шаблоны публикуемых текстов, формы тела PR{{#if module:tracker}} и задачи{{/if}} и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
+| `.harness/kit/templates/` (форма описания PR - `change/request.md`{{#if module:tracker}}, форма задачи - `issue/request.md`{{/if}}) | шаблоны публикуемых текстов, формы тела PR{{#if module:tracker}} и задачи{{/if}} и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
 {{#if module:stands/mcp-stand}}| `.harness/kit/utils/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
 {{/if}}| `.agents/skills/<имя>/SKILL.md`, его `references/` и соседние файлы скилла | шаги агента в своей задаче: команда и ссылка на документ механизма, без объяснения механизма |
 | {{#if module:agents/claude-code}}`.claude/`, {{/if}}{{#if module:agents/cursor}}`.cursor/`, {{/if}}{{#if module:agents/codex}}`.codex/`, {{/if}}`.harness/kit/prompts/`, `.harness/kit/hooks/` | агентские активы: настройки агентов, промпты и правила ревью исполнителей, хуки |

@@ -207,6 +207,19 @@ class Tracker:
     def login(self) -> str:
         self._refuse()
 
+    def rights(self) -> str:
+        self._refuse()
+
+
+def readable(key: str, read=None) -> tuple[object, bool]:
+    try:
+        return (read or (lambda: active().issue(key)))(), True
+    except TrackerError as error:
+        if not isinstance(error, TrackerUnavailable) and error.status not in (401, 403):
+            raise
+        print(msg("tracker_issue_unreadable", key, error), file=sys.stderr)
+        return None, False
+
 
 @functools.lru_cache(maxsize=None)
 def active() -> Tracker:
@@ -281,8 +294,14 @@ def main() -> int:
     adapter = active()
     if args.command in ("issue", "notes", "find", "comment", "update", "create", "login", "assign"):
         try:
-            return operate(adapter, args)
-        except (TrackerError, OSError) as error:
+            if args.command not in ("issue", "notes", "assign"):
+                return operate(adapter, args)
+            code, read = readable(args.key, lambda: operate(adapter, args))
+            return code if read else 0
+        except TrackerError as error:
+            print(error, file=sys.stderr)
+            return 1
+        except OSError as error:
             print(error, file=sys.stderr)
             return 1
     if args.command == "branch-issue":

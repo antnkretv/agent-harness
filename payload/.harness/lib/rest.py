@@ -26,6 +26,12 @@ def detail(payload) -> str:
                                       or json.dumps(payload, ensure_ascii=False)[:300])
 
 
+def denial(status: int | None, why: str, denied: Callable[[int], str] | None) -> str:
+    if denied and status in (401, 403) and not any(part in why.lower() for part in ("rate limit", "/ccr/")):
+        return f"{denied(status)} ({why.strip().splitlines()[0]})"
+    return why
+
+
 def utc(text: str) -> str:
     for form in FORMS:
         try:
@@ -37,7 +43,7 @@ def utc(text: str) -> str:
 
 def request(method: str, url: str, headers: Mapping[str, str], error: type[Exception], payload=None,
             ok: Collection[int] = (200,), raw: bool = False,
-            private: Mapping[str, str] | None = None):
+            private: Mapping[str, str] | None = None, denied: Callable[[int], str] | None = None):
     import urllib.error
     import urllib.request
 
@@ -60,7 +66,7 @@ def request(method: str, url: str, headers: Mapping[str, str], error: type[Excep
     except ValueError:
         parsed = {"message": body[:300]}
     if status not in ok:
-        raise error(f"HTTP {status}: {detail(parsed)}", status)
+        raise error(denial(status, f"HTTP {status}: {detail(parsed)}", denied), status)
     return parsed
 
 
