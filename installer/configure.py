@@ -234,7 +234,7 @@ def module_question(s: Session, ident: str, name: str, kind: str, default, names
 def found_files(root: Path | None, wanted) -> list[str]:
     if root is None:
         return []
-    listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", check=False).split("\0")
+    listed = git(root, "ls-files", "-z", "--cached", check=False).split("\0")
     return sorted(path for path in set(listed) if path and "node_modules/" not in path and wanted(path))
 
 
