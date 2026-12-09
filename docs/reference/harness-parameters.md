@@ -868,9 +868,6 @@ CI - в `agents` манифеста проекта. Связи сверяет
 | версия | GitLab 16.10 и новее: `workflow:rules:auto_cancel` |
 | свои задания и `workflow` проекта | с модулем `review` или `issue-agent` - в файлах `include` с правилом `if: $HARNESS_PIPELINE == null`, не в `.gitlab-ci.yml`; без них в `.gitlab-ci.yml` вне блока комплекта нельзя только `workflow`, когда он есть у комплекта ([свои задания](#события-и-свои-задания-gitlab)) |
 
-Роль Maintainer видит значения переменных CI/CD: учетные записи `AGENT_GITLAB_TOKEN` и `GITLAB_READ_TOKEN`
-ее не получают.
-
 ### События и свои задания GitLab
 
 События MR и комментариев приходят одним вебхуком проекта (Merge request events и Comments) на адрес
