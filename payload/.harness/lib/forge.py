@@ -331,7 +331,7 @@ class Forge:
     def start_pipeline(self, variables: dict[str, str], event: Event | None = None) -> str:
         self._refuse()
 
-    def setup_problems(self, base: str, release: str) -> list[str]:
+    def setup_problems(self) -> list[str]:
         return []
 
     def earlier_run(self) -> str:
@@ -340,7 +340,7 @@ class Forge:
     def ensure_event_hook(self) -> str:
         return ""
 
-    def owner_steps(self, base: str, release: str) -> str:
+    def owner_steps(self) -> str:
         return ""
 
     def secrets_where(self) -> str:
@@ -445,6 +445,9 @@ class Forge:
 
     def probe(self) -> None:
         self.labels()
+
+    def rights(self) -> str:
+        self._refuse()
 
     def labels(self) -> set[str]:
         self._refuse()

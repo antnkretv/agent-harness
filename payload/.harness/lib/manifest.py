@@ -18,6 +18,7 @@ METHODOLOGY = "methodology.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
+GIVEN: dict[str, str] = {}
 
 
 def project_root() -> str:
@@ -363,11 +364,6 @@ def problems(raw: dict | None = None, catalog: dict | None = None) -> list[str]:
     return shape_problems(raw, manifest_shape(_data(CATALOG) if catalog is None else catalog, _data(METHODOLOGY)), "")
 
 
-def extension_value(module: str, field: str) -> str:
-    known = catalog_module(module).get("extensions") or {}
-    return next((str(known[name][field]) for name in extensions(module) if field in (known.get(name) or {})), "")
-
-
 def adapter(module: str):
     known = catalog_module(module).get("extensions") or {}
     for name, settings in extensions(module).items():
@@ -398,9 +394,9 @@ def local_settings() -> dict[str, str]:
         with open(harness_file("settings.env"), encoding="utf-8") as handle:
             lines = handle.read().splitlines()
     except OSError:
-        return {}
+        lines = []
     pairs = (line.partition("=") for line in lines if not line.lstrip().startswith("#"))
-    return {key.strip(): value.strip() for key, sign, value in pairs if sign and key.strip()}
+    return {**{key.strip(): value.strip() for key, sign, value in pairs if sign and key.strip()}, **GIVEN}
 
 
 def environ(name: str, kind: str = "secret") -> str:

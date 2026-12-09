@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ставит программы гейтов включенных модулей: Vale, shellcheck и gitleaks. Скрипт программы лежит в
+# Ставит программы гейтов включенных модулей: Vale и gitleaks. Скрипт программы лежит в
 # слое, только пока включен модуль-владелец из kit.json. Один список для всех потребителей:
 # снапшот cloud-setup.sh, хук старта удаленной сессии, Check GitHub и CI GitLab.
 #
@@ -21,7 +21,7 @@ esac
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 status=0
 
-for tool in vale shellcheck gitleaks; do
+for tool in vale gitleaks; do
   [ -f "$scripts/ensure-$tool.sh" ] || continue
   say @tools_installing "$tool"
   bash "$scripts/ensure-$tool.sh" "$@" >/dev/null || { warn @stack_failed "$tool" "ensure-$tool.sh"; status=1; }

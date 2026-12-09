@@ -221,11 +221,11 @@ def authorized(context, stage: dict, step: dict):
 def observe_closed(pipeline) -> dict:
     change = pipeline.change()
     key = pipeline.related_issue(change.head, change)
-    issue = tracker.issue(key) if key else None
+    issue, read = tracker.readable(key) if key else (None, True)
     closing = bool(key and review_evidence.task_references(change).get(key))
-    if change.state != 'merged' or (key and (issue is None or (closing and issue.open))):
+    if change.state != 'merged' or (key and read and (issue is None or (closing and issue.open))):
         raise Blocked(msg('runtime_merged_pr_and_any_linked_task_closure_have_not_both_been_observed'))
-    return {'change': change.number, 'issue': issue.key if issue else '', 'closing': closing, 'open': issue.open if issue else None}
+    return {'change': change.number, 'issue': issue.key if issue else key, 'closing': closing, 'open': issue.open if issue else None}
 
 
 def retired(context, stage: dict, step: dict):

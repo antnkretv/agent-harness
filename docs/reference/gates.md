@@ -229,7 +229,7 @@ export default defineConfig(
 
 Прогон не останавливается на первом отказе и в конце печатает таблицу всех гейтов. Под GitHub Actions каждый гейт - своя группа журнала, а отказы - аннотации. Под GitLab CI гейт - сворачиваемая секция журнала.
 
-Программу гейт берет из PATH или `~/.local/bin`, а без нее сам ставит ее скриптом `ensure-<программа>.sh` комплекта: `secret-scan` - `gitleaks`, `prose` - Vale, `shell-scripts` - shellcheck. Если скрипт программу не поставил, гейт отказывает и называет скрипт. Правила и исключения - [`.gitleaks.toml`](../../payload/.gitleaks.toml): блок комплекта включает правила gitleaks по умолчанию и исключает `bin`, `obj` и `node_modules`, исключения проекта пишутся в блок проекта и точно называют файл и строку. Скан рабочего дерева пропускает файлы, которые git игнорирует: журналы сессий `.sessions/`, локальный `.env` и выходы сборки в коммит не попадают, а скан истории их и так не видит.
+Программу гейт берет из PATH или `~/.local/bin`, а без нее сам ставит ее скриптом `ensure-<программа>.sh` комплекта: `secret-scan` - `gitleaks`, `prose` - Vale. Если скрипт программу не поставил, гейт отказывает и называет скрипт. Правила и исключения - [`.gitleaks.toml`](../../payload/.gitleaks.toml): блок комплекта включает правила gitleaks по умолчанию и исключает `bin`, `obj` и `node_modules`, исключения проекта пишутся в блок проекта и точно называют файл и строку. Скан рабочего дерева пропускает файлы, которые git игнорирует: журналы сессий `.sessions/`, локальный `.env` и выходы сборки в коммит не попадают, а скан истории их и так не видит.
 
 ## Области
 
@@ -278,7 +278,6 @@ export default defineConfig(
 | `secret-scan` | Секрет удаляется из кода и отзывается у владельца. Ложная находка - исключение в `.gitleaks.toml` с файлом и строкой |
 | `dotnet-format` | `dotnet tool restore && dotnet tool run csharpier format .` в каталоге каждого приложения `dotnet`; в PR только раскладка |
 | `tool-pins` | Node.js - у каждого приложения стека node полная версия в ближайшем `.node-version` (без файла - `agents.cli.nodeVersion`), одна на все приложения, `engines.node` `package.json` его каталога установки в значении из вывода гейта и одно требование npm у всех каталогов установки; пакеты NuGet - версии из `.csproj` в `Directory.Packages.props` (`ManagePackageVersionsCentrally`), неиспользуемые `PackageVersion` удаляются; SDK .NET - полная `sdk.version` в `global.json` каталога решения. Список расхождений печатает гейт |
-| `shell-scripts` | Замечания `shellcheck` из вывода гейта чинятся в скриптах |
 | `build-diagnostics` | `dotnet build <решение> -c Release` пишет журнал анализаторов. Предупреждение чинится по месту, однотипные - `dotnet format analyzers <решение> --diagnostics <код>` по одному правилу |
 | `diagnostic-integrity` | Подавления снимаются: `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `NoWarn` и выключенные анализаторы в `.csproj` и `.props`; код чинится под правило. Правило, которое проекту не подходит, выключает конфиг проверок приложения из `apps[].configs`, а не исходник |
 | `node-adapter` | Конфиг ESLint приложения подключает правила адаптера: недостающее правило и слой называет гейт |
@@ -459,13 +458,7 @@ GitLab конвейер круга и инвалидации идет на це�
 
 Имена шагов, различающиеся только регистром, пробелами или знаками, пиши буква в букву: у GitHub это проверяет [`check-workflow-names.py`](../../payload/.harness/scripts/check/check-workflow-names.py). Шаги `code-review.yml` названы идентификаторами в нижнем регистре (`checkout-base`, `secret-slots`, `pass`, `verdict-guard`). Поиск без совпадения не роняет шаг: подстановку команды с `grep` и `find` под `set -e` в шагах `run` GitHub и в `script` GitLab ловит [`check-workflow-shell.py`](../../payload/.harness/scripts/check/check-workflow-shell.py): гейт `workflow-shell` идет при каждой проверке, без отбора по области.
 
-## Гейт скриптов
-
-Скрипты проверяются `bash -n` и `shellcheck` ([`check-shell.sh`](../../payload/.harness/scripts/check/check-shell.sh)). Порог - `warning` и выше; исключение - SC2251 уровня info. Каталог `.specify/` из проверки исключен.
-
-Исключенные коды - SC1090 и SC2153.
-
-Ложное срабатывание другого кода подавляй точечно, с причиной рядом. Версия анализатора закреплена в [`ensure-shellcheck.sh`](../../payload/.harness/utils/provisioning/scripts/ensure-shellcheck.sh) с контрольной суммой.
+## Текст скриптов
 
 Текст скриптов, воркфлоу и хуков идет через реестры корня: держит [`check-text-registry.py`](../../payload/.harness/scripts/check/check-text-registry.py) по всему дереву (гейт `text-registry`).
 

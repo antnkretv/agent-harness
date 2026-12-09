@@ -220,7 +220,7 @@ C# - .NET SDK проекта.
 | --- | --- | --- |
 | `GH_TOKEN` | `forge/github` | токен GitHub для вызовов поставщика кода |
 | `GITLAB_TOKEN` | `forge/gitlab` | токен GitLab с правом `api` для вызовов поставщика кода |
-| `JIRA_TOKEN` | `tracker/jira` | токен Jira: почта:токен API у Jira Cloud, персональный токен у Jira Data Center; секрет с другим именем из манифеста задается строкой с этим именем |
+| `JIRA_TOKEN` | `tracker/jira` | необязательный токен Jira: почта:токен API у Jira Cloud, персональный токен у Jira Data Center; без него агент не читает задачи и просит постановку словами; секрет с другим именем из манифеста задается строкой с этим именем |
 
 Секрет модуля, которому манифест дал свое имя, проект добавляет в `settings.env` строкой с этим именем.
 
@@ -358,7 +358,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 | Расширение | Что ставит |
 | --- | --- |
-| `tracker/github-issues` | GitHub Issues: форма задачи `.github/ISSUE_TEMPLATE.md` |
+| `tracker/github-issues` | GitHub Issues: форма задачи `.harness/kit/templates/issue/request.md` |
 | `tracker/jira` | Jira Cloud или Jira Data Center: форма задачи `.harness/kit/templates/issue/request.md`, адаптер `jira_adapter.py` |
 
 | Настройка | Вид | Форма | Что задает |
@@ -448,8 +448,8 @@ Cursor Cloud. На Windows без права на символическую с�
 Отказ ссылок в `ah install` называется и установку не останавливает. Отказ на старте сессии останавливает
 старт до подготовки удаленной сессии. Такой отказ дает, например, каталог на месте ссылки - копия скиллов в
 `.claude/skills/`: перенесите свои скиллы в `.agents/skills/` и удалите каталог. Правила и скиллы из
-каталогов агентов в `.agents/` переносит `.harness/kit/scripts/agent/agent-rules.py`: он перемещает файл,
-дописывает фронтматтер обоих агентов и переписывает следы старого пути. Из каталогов правил агентов он берет
+каталогов выбранных агентов в `.agents/` переносит (каталоги невыбранных агентов перенос и `.gitignore` не трогают) `.harness/kit/scripts/agent/agent-rules.py`: он перемещает файл,
+дописывает фронтматтер обоих агентов, дополняет матчеры переведенной копией и переписывает полный путь перенесенного файла; упоминания каталога и расширения он называет списком `файл:строка (упоминание)`. Из каталогов правил агентов он берет
 только файлы в git: остальное там - ссылки и копии комплекта, их ставит и снимает `agent_links.py`. Имя и
 подкаталог правила перенос сохраняет: два файла на один путь в `.agents/rules` (в том числе с разницей только в регистре), имя правила
 комплекта `ah-*` и `.md` в `.cursor/rules`, которое Cursor не применяет, дают отказ до записи. Ссылки правил на правила ведут через
@@ -657,11 +657,6 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 Скан секретов gitleaks: `.gitleaks.toml`, `ensure-gitleaks.sh` и гейт `secret-scan`. Выключен - секреты в
 изменениях ищут ревью и защита поставщика кода.
 
-### `shell-scripts`
-
-Проверка shell-скриптов shellcheck: `check-shell.sh`, `ensure-shellcheck.sh` и гейт `shell-scripts`. Выключен -
-shell-скрипты проверяет ревью.
-
 ## Как снять правило
 
 Правила комплекта - в `.harness/kit/methodology.json`, решения проекта - в разделе `rules` манифеста.
@@ -687,7 +682,7 @@ shell-скрипты проверяет ревью.
 
 ## Анализаторы и линтеры
 
-Vale, gitleaks и shellcheck ставят модули `prose`, `secret-scan` и `shell-scripts`: пункты вопроса "Что еще
+Vale и gitleaks ставят модули `prose` и `secret-scan`: пункты вопроса "Что еще
 включить?", по умолчанию не отмеченные. Без модуля нет ни конфига, ни `ensure-*.sh`, ни гейта, ни записи в
 `dependencies`; включает модуль `ah change`. Запись `rules.<id>.off` манифеста только временно выключает красный
 гейт ([как снять правило](#как-снять-правило)); `apply --stage-gates` так выключает гейты, красные на дереве проекта.
@@ -699,7 +694,6 @@ GitHub и CI GitLab; программу выключенного модуля о
 | --- | --- | --- |
 | `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py`. Без модуля `prose` Vale и его файлы не ставятся, а скиллы `ah-docs-text` и `ah-log-inventory` не зовут `vale-lint.py` | Vale, `ensure-vale.sh` |
 | `secret-scan` | `.gitleaks.toml` с блоком комплекта (правила gitleaks по умолчанию, исключение `bin`, `obj`, `node_modules`) и блоком проекта: поиск секретов в дереве и истории ветки | gitleaks, `ensure-gitleaks.sh` |
-| `shell-scripts` | `check-shell.sh`: синтаксис и shellcheck shell-скриптов | shellcheck, `ensure-shellcheck.sh` |
 | `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git и содержимого шаблонов `dotnet new` (каталог с `.template.config/template.json`), структура `docs/`, имена кода и ADR в документах. Проект без живых документов `doc-symbols` проходит; код 3 он дает, только когда пути `docs.paths.features` или `docs.liveDocPrefixes` из манифеста в дереве не найдены | - |
 | `text-registry` | `check-text-registry.py`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](gates.md#реестры-текста)); язык текста гейт не проверяет | - |
 | `comment-layer` | `check-comments.py` и хук правки `comments-file` у Claude Code и Cursor | - |
@@ -825,7 +819,6 @@ Vale проверяет только реестры текста, который
 | --- | --- | --- |
 | git, bash, Python | `core` | минимум - `dependencies` в `kit.json` архива комплекта |
 | Vale | `prose` | `VALE_VERSION` в `ensure-vale.sh` |
-| shellcheck | `shell-scripts` | `SHELLCHECK_VERSION` в `ensure-shellcheck.sh` |
 | gitleaks | `secret-scan` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
 | Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version` приложения, `devEngines` и `devDependencies` `package.json` каталога установки приложения |
 | .NET SDK | `stack/dotnet` | `global.json` решения |
@@ -862,12 +855,11 @@ CI - в `agents` манифеста проекта. Связи сверяет
 | секрет `AGENT_GITHUB_TOKEN` | правки, комментарии, метки и PR агента задач и разбора алертов: права `contents`, `pull-requests` и `issues` на запись |
 | секрет `GH_TOKEN` | с модулем `release` - ветки и PR среза и обратного слияния от учетной записи владельца токена; fine-grained PAT с правами `contents`, `pull-requests` и `workflows` на запись ([токен записи](release.md#конвейер-релиза)) |
 | секреты разбора алертов | с модулем `alert-triage` - `alert-triage.auth` и токен канала `notifications` (ссылка на issue), в окружении `alert-triage.environment`, если оно задано; переменная `alert-triage.selectRunnerVar` - метки раннеров отбора в JSON |
-| защита ветки | ставит владелец по списку, который печатает `forge-setup.py` |
 
 | Настройка GitLab | Значение |
 | --- | --- |
 | метки | те же, что у GitHub |
-| переменная `GITLAB_TOKEN` | токен конвейера с правом `api`: круг ревью, события, релиз; protected и masked с окружением `harness`; с ролью Maintainer `forge-setup.py` заводит вебхук событий |
+| переменная `GITLAB_TOKEN` | токен конвейера с правом `api`: круг ревью, события, релиз; protected и masked с окружением `harness`; им `forge-setup.py` заводит вебхук событий |
 | переменная `AGENT_GITLAB_TOKEN` | с модулем `issue-agent` - токен учетной записи агента с правом `api` и ролью Developer: правки, комментарии и MR агента; protected и masked с окружением `harness*` |
 | переменная `GITLAB_READ_TOKEN` | с модулем `review` - токен с правами `read_api` и `read_repository` и ролью Reporter, masked: задания проходов круга читают им запрос, его голову и результаты на ней; `harness-check` токена не берет и данных запроса не читает |
 | переменная секрета трекера | с `tracker/jira` и ревью или агентом задач в CI - секрет `tracker/jira.token`, по умолчанию `JIRA_TOKEN`, protected и masked, значения по окружениям: `harness-agent` - отдельный токен учетной записи агента, `review-read` - токен только для чтения задач для проходов круга. |
@@ -876,15 +868,12 @@ CI - в `agents` манифеста проекта. Связи сверяет
 | версия | GitLab 16.10 и новее: `workflow:rules:auto_cancel` |
 | свои задания и `workflow` проекта | с модулем `review` или `issue-agent` - в файлах `include` с правилом `if: $HARNESS_PIPELINE == null`, не в `.gitlab-ci.yml`; без них в `.gitlab-ci.yml` вне блока комплекта нельзя только `workflow`, когда он есть у комплекта ([свои задания](#события-и-свои-задания-gitlab)) |
 
-Роль Maintainer видит значения переменных CI/CD: учетные записи `AGENT_GITLAB_TOKEN` и `GITLAB_READ_TOKEN`
-ее не получают.
-
 ### События и свои задания GitLab
 
 События MR и комментариев приходят одним вебхуком проекта (Merge request events и Comments) на адрес
 триггера конвейера `<адрес API>/projects/<id>/ref/<git.baseBranch>/trigger/pipeline?token=<токен>`. Вебхук и
-токен триггера с описанием `harness-events` заводит `forge-setup.py`, когда у `GITLAB_TOKEN` есть права
-Maintainer; без них он печатает шаги владельцу. Задача `harness-event` поднимает по метке
+токен триггера с описанием `harness-events` заводит `forge-setup.py`, когда GitLab разрешает это `GITLAB_TOKEN`;
+иначе он печатает шаги владельцу. Задача `harness-event` поднимает по метке
 `review.labels.request` конвейер круга, по обращению к агенту участника проекта - конвейер агента.
 
 Конвейеры событий и работ комплекта несут переменную `HARNESS_PIPELINE`. С модулем `review` или
@@ -906,9 +895,9 @@ Maintainer; без них он печатает шаги владельцу. З�
 иначе `check-pipeline.py` отказывает.
 
 Рабочие конвейеры несут переменные `HARNESS_*`. Минимальная роль переменных конвейера ("Minimum role to
-use pipeline variables" в Settings => CI/CD => Variables) - `maintainer` или `owner`: иначе Developer,
+use pipeline variables" в Settings => CI/CD => Variables) - выше `Developer`: иначе Developer,
 включая агента, поднимет конвейер комплекта с подложным событием. `forge-setup.py` сверяет эту роль
-и защиту базовой ветки и ветки релиза.
+при модулях `ci`, `review`, `issue-agent` или `release`.
 
 ## Архив под решения
 

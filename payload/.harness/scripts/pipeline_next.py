@@ -790,7 +790,7 @@ def evaluate(root: Path, state: dict, reporting: bool = False) -> Step:
             step = replace(step, report=report(flow, pull, known, msg("gate_stall", step.id, STALL)))
         return step
     except forge.ForgeError as error:
-        return final(flow, "blocked", None, None, msg("gate_blocked", error), head=flow.head)
+        return Step("forge", msg("gate_forge_paused", error), terminal=True, head=flow.head, counted=False)
 
 
 def before_edit(root: Path, state: dict, paths: list[Path]) -> str:

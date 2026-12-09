@@ -69,14 +69,12 @@ def asked(library, question: Question):
     return library.text(text, default=value_text(question.default), validate=validator(question)).unsafe_ask()
 
 
-def answered(root: Path, change: bool = False, scripted: dict | None = None) -> list[str]:
-    library, alone = None, not terminal()
-    command = "change" if change else os.environ.get("AGENT_HARNESS_COMMAND") or "init"
+def rollback(root: Path):
     manifest = root / PROJECT
     kept = manifest.read_bytes() if manifest.is_file() else None
-    folders = [folder for folder in (root / PROJECT).parents if folder != root and root in folder.parents and not folder.exists()]
+    folders = [folder for folder in manifest.parents if folder != root and root in folder.parents and not folder.exists()]
 
-    def refused(pending: Question | None = None) -> Refusal:
+    def restore() -> None:
         if kept is None:
             manifest.unlink(missing_ok=True)
         else:
@@ -84,6 +82,14 @@ def answered(root: Path, change: bool = False, scripted: dict | None = None) -> 
         for folder in folders:
             with suppress(OSError):
                 folder.rmdir()
+    return restore
+
+
+def answered(root: Path, change: bool = False, scripted: dict | None = None) -> list[str]:
+    library, alone = None, not terminal()
+    command = "change" if change else os.environ.get("AGENT_HARNESS_COMMAND") or "init"
+
+    def refused(pending: Question | None = None) -> Refusal:
         if pending is None:
             return Refusal(msg("prompt_terminal", command))
         values = ", ".join(str(entry["value"]) for entry in pending.options) or "-"

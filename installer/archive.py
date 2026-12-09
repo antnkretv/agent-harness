@@ -117,7 +117,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     shipped["files"] = files
     shipped["dependencies"] = [item for item in kit.get("dependencies", []) if wanted(item, paths)]
     shipped["absent"] = {path: {key: meta[key] for key in ("module", "also") if key in meta}
-                         for path, meta in sorted(absent_entries(kit, paths, catalog).items())}
+                         for path, meta in sorted(absent_entries(kit, paths).items())}
     shipped["packed"] = {"config": digest, "paths": sorted(paths)}
     put(folder / KIT_MANIFEST, json_text(shipped).encode("utf-8"), False)
     return archive(folder)

@@ -119,8 +119,7 @@ def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) ->
 
 
 def located(tool: str) -> str | None:
-    local = os.path.expanduser(f"~/.local/bin/{tool}")
-    return shutil.which(executable_resolver()(tool)) or (local if os.path.exists(local) else None)
+    return shutil.which(tool, path=shipped_module("lib/executables.py").tool_path())
 
 
 def shipped(relative: str) -> str:
@@ -157,17 +156,21 @@ def token_name(project: dict, token: str) -> str:
     return str(value.get("secret") or "") if isinstance(value, dict) else ""
 
 
-def token_names(kit: dict, project: dict) -> list[str]:
+def token_needs(kit: dict, project: dict) -> list[tuple[str, bool]]:
     paths = enabled(project)
-    return [token_name(project, item["token"]) for item in kit.get("dependencies", []) if "token" in item and wanted(item, paths)]
+    return [(token_name(project, item["token"]), item["need"] == "required") for item in kit.get("dependencies", [])
+            if "token" in item and wanted(item, paths)]
 
 
-def token_state(root: Path, name: str) -> tuple[int, str]:
-    script = root / TOKENS
+def token_state(root: Path, name: str, script: Path | None = None, value: str | None = None) -> tuple[int, str]:
+    script = script or root / TOKENS
     if not script.is_file():
         return TOKEN_UNSET, msg("token_no_layer", TOKENS)
+    command, given = [sys.executable, str(script), name], None
+    if value is not None:
+        command, given = [sys.executable, str(script), "--stdin", name], value + "\n"
     try:
-        done = run_gate(root, [sys.executable, str(script), name], timeout=STATUS_SECONDS)
+        done = run_gate(root, command, timeout=STATUS_SECONDS, input=given)
     except subprocess.TimeoutExpired:
         return TOKEN_UNCHECKED, msg("doctor_timeout", STATUS_SECONDS)
     return done.returncode, (done.stdout.strip() or done.stderr.strip()).removeprefix(f"{name}: ")
@@ -220,8 +223,9 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
         if "token" in item:
             name = token_name(project, item["token"])
             code, detail = token_state(root or Path.cwd(), name)
+            level = "ok" if code == 0 else "warning" if code == TOKEN_UNCHECKED or need == "optional" else miss
             rows.append(Requirement(name, need, "-", msg("token_missing") if code == TOKEN_UNSET else msg("token_set"),
-                                    "ok" if code == 0 else "warning" if code == TOKEN_UNCHECKED else miss, purpose, detail))
+                                    level, purpose, detail))
             continue
         if "env" in item:
             names = [name for name in item["env"] if os.environ.get(name)]
@@ -241,7 +245,7 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             level = miss
         elif item.get("minimum") and version != "?" and version_tuple(version) < version_tuple(item["minimum"]):
             level = "error" if hard else "warning"
-        elif item.get("pinned") and version != item["pinned"]:
+        elif item.get("pinned") and version != "?" and version_tuple(version) < version_tuple(item["pinned"]):
             level = "warning"
         else:
             level = "ok"
@@ -278,7 +282,7 @@ def doctor(args: argparse.Namespace) -> int:
 
 
 def app_entries(root: Path, project: dict) -> list[Finding]:
-    layer, executable = layer_manifest(), executable_resolver()
+    layer = layer_manifest()
     found = []
     for app in project.get("apps", []) if isinstance(project.get("apps"), list) else []:
         if not isinstance(app, dict):
@@ -291,7 +295,7 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
             program = next((word for word in words if not re.fullmatch(r"\w+=.*", word)), "")
             if program in SHELL_BUILTINS:
                 continue
-            if not (Path(executable(program)).is_file() or (root / entry["cwd"] / program).is_file()):
+            if not (located(program) or (root / entry["cwd"] / program).is_file()):
                 found.append(Finding("error", msg("verify_entry_program", app.get("id"), role, program)))
         if unset := layer["unset_roles"](app):
             found.append(Finding("error", msg("verify_entries_unset", app.get("id"), ", ".join(unset))))
@@ -512,7 +516,7 @@ def verify(args: argparse.Namespace) -> int:
     if HARNESS_FILES not in off:
         findings += edited(root, every, lock)
     findings += project_files(root, every, project)
-    absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project), catalog))
+    absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project)))
     if not args.no_gates:
         findings += gates(root, off, absent)
         if not args.no_probes:

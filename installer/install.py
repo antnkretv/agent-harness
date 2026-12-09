@@ -36,9 +36,10 @@ from .resources import (
 )
 from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
-from .verify import run_gate, token_names, token_state
+from .verify import TOKEN_UNCHECKED, run_gate, token_needs, token_state
 
 KIT_FIELDS = ("name", "version", "repository", "tree")
+PAYLOAD_TOKENS = "payload/.harness/lib/tokens.py"
 CHECK_ALL = kit_path(".harness/scripts/check/check-all.py")
 GLOSSARY_RULE = kit_path(".harness/scripts/check/vale-lint.py")
 PROVISIONING = kit_path(".harness/utils/provisioning/scripts/")
@@ -164,7 +165,7 @@ def apply(args: argparse.Namespace) -> int:
     lock = read_lock(root)
     installed = lock.get("kit", {})
     pending = uncommitted(root) if args.stage_gates else []
-    released = os.environ.get(ENTRY) == RELEASE_ENTRY
+    released = released_entry()
     shown = not quiet and not released
     tree = kit_tree()
     if args.archive:
@@ -242,28 +243,55 @@ def apply(args: argparse.Namespace) -> int:
     if not args.dry_run and released:
         if args.archive:
             kept(Path(args.archive), loader().home_of(kit).parent)
-        tokens_asked(root, token_names(kit, project))
+        for name, value in getattr(args, "tokens", {}).items():
+            stored(root / SETTINGS, name, value)
         say("apply_release_next", skill_path(loader().home_of(kit) / SKILL))
-    elif not args.dry_run and not quiet and not args.stage_gates:
-        say("apply_next")
     return 0
 
 
-def tokens_asked(root: Path, names: list[str]) -> None:
+def released_entry() -> bool:
+    return os.environ.get(ENTRY) == RELEASE_ENTRY
+
+
+def tokens_asked(root: Path, kit: dict, project: dict) -> dict[str, str]:
     from .prompt import questionary, terminal
 
-    if not names or not terminal():
-        return
-    library = questionary()
-    for name in names:
-        try:
-            value = library.password(msg("token_prompt", name)).unsafe_ask()
-        except KeyboardInterrupt:
-            return
-        if not value:
+    script = kit_root() / PAYLOAD_TOKENS
+    given, library = {}, None
+    for name, required in token_needs(kit, project):
+        if token_state(root, name, script)[0] in (0, TOKEN_UNCHECKED):
             continue
-        stored(root / SETTINGS, name, value)
-        print(f"{name}: {token_state(root, name)[1]}")
+        if not terminal():
+            if required:
+                raise Refusal(msg("token_terminal", name))
+            continue
+        library = library or questionary()
+        value = token_asked(library, root, script, name, required)
+        if value:
+            given[name] = value
+    return given
+
+
+def token_asked(library, root: Path, script: Path, name: str, required: bool) -> str:
+    empty = False
+    while True:
+        try:
+            value = (library.password(msg("token_prompt", name)).unsafe_ask() or "").strip()
+        except KeyboardInterrupt:
+            value = None
+        if value is None or not value and (empty or not required):
+            if required:
+                raise Refusal(msg("token_aborted", name))
+            return ""
+        if not value:
+            empty = True
+            rights = run_gate(root, [sys.executable, str(script), "--rights", name]).stdout.strip()
+            print(f"{name}: {msg('token_empty', rights)}")
+            continue
+        code, text = token_state(root, name, script, value)
+        print(f"{name}: {text}")
+        if code != 1:
+            return value
 
 
 def stored(path: Path, name: str, value: str) -> None:

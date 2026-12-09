@@ -21,15 +21,11 @@
   затраты сессии `parts/cost` и затраты разработки PR `parts/dev-cost`. Часть не публикуется сама:
   публикатор рендерит ее вызовом `text_templates.render("parts/<имя>", ...)` и передает значением
   переменной шаблона.
-- **Форма описания PR:** `.harness/templates/change/request.md` в комплекте, ее заполняет автор.
-  Ее рендерит установщик (условия `{{#if}}` модулей), а не движок `${Name}`, и
-  ставит ее по пути `changeTemplate` поставщика кода: `.github/pull_request_template.md` или
-  `.gitlab/merge_request_templates/Default.md`. В установленном проекте в `templates/` ее нет.
+- **Форма описания PR:** `.harness/kit/templates/change/request.md` вне git проекта, ее заполняет автор.
+  Ее рендерит установщик (условия `{{#if}}` модулей), а не движок `${Name}`.
   Агент пишет ее разделы в `${ChangeBody}` шаблона `change/description`, а строки связи с задачей и
   затраты подставляет команда `render`.
-- **Форма задачи:** `.harness/templates/issue/request.md` в комплекте. Установщик ставит ее по пути
-  `issueTemplate` трекера: `.github/ISSUE_TEMPLATE.md` в git у GitHub Issues, `.harness/kit/templates/issue/request.md`
-  вне git у Jira. Агент пишет ее разделы в `${IssueText}` шаблона `issue/task`.
+- **Форма задачи:** `.harness/kit/templates/issue/request.md` вне git проекта. Агент пишет ее разделы в `${IssueText}` шаблона `issue/task`.
 - **Формы отчетов:** `.harness/kit/templates/forms/<имя>.md`: `forms/pre-draft-audit` у
   `${AuditReport}`, `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`,
   `forms/delegated` у `${DelegatedReport}`. Форма не публикуется сама: ее называет поле `form`
@@ -48,9 +44,8 @@
   если выше в форме отмечен пункт, чье первое слово - один из ключей, например `feat`. Ключ без
   такого пункта в форме `render` отклоняет, а метку из текста вырезает.
 
-Переменная с полем `form` в `variables.json` называет форму. Путь `forms/<имя>` - форма комплекта из
-`templates/forms/`. `forge.changeTemplate` у `ChangeBody` и `tracker.issueTemplate` у `IssueText` -
-путь включенного расширения.
+Переменная с полем `form` в `variables.json` называет форму комплекта по пути в `templates/`: `forms/<имя>`,
+`change/request` у `ChangeBody` и `issue/request` у `IssueText`.
 
 `text_templates.py form <имя>` выдает заготовку: форму с ее sha первой строкой. Требование к
 переменной и раздел по ссылке `style` команда печатает в stderr, поэтому заготовка в файле `--out` и

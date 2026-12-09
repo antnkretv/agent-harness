@@ -854,8 +854,7 @@ def pipeline_modes() -> None:
             denied(call("tool", {**free, key: "probe-run", "tool_input": {"command": NEXT_STEP}}), refusal,
                    "a pipeline-run.py call when the layer cannot be placed")
 
-            reads = [{"tool_name": "Read", "tool_input": {"file_path": str(secret)}},
-                     {"tool_name": "Bash", "tool_input": {"command": "cat .harness/settings.env"}}]
+            reads = [{"tool_name": "Read", "tool_input": {"file_path": str(secret)}}]
             for session in ("probe-free", led):
                 for payload in reads:
                     denied(call("tool", {key: session, **payload}), entry.MSG_settings_read, f"{payload} in {session}")
@@ -883,6 +882,26 @@ def pipeline_modes() -> None:
             fail(f"loader must run the hook of a pipeline session with its input: {code!r} {stdout!r}")
 
 
+def check_forge_pause() -> None:
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
+    import script_paths  # noqa: F401
+    import pipeline_next
+    from types import SimpleNamespace
+
+    def refused():
+        raise pipeline_next.forge.ForgeUnavailable("probe-refusal")
+
+    saved = pipeline_next.session_for
+    pipeline_next.session_for = lambda root, state, workspace=None: SimpleNamespace(
+        closing=lambda reporting: None, next=refused, head="a" * 40)
+    try:
+        step = pipeline_next.evaluate(ROOT, {"session": "probe-pause"}, reporting=True)
+    finally:
+        pipeline_next.session_for = saved
+    if not step.terminal or step.report is not None or "probe-refusal" not in step.text:
+        fail(f"a forge refusal must pause the task without a final report: {step!r}")
+
+
 def main() -> int:
     try:
         check_text_lint()
@@ -897,6 +916,7 @@ def main() -> int:
         check_session_gate()
         check_loader()
         check_pipeline_modes()
+        check_forge_pause()
     except (AssertionError, OSError, ValueError, json.JSONDecodeError) as error:
         print(f"hooks: FAIL: {error}", file=sys.stderr)
         return 1

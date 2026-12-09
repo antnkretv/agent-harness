@@ -133,13 +133,14 @@ def make(link: Path, target: Path) -> None:
 
 
 def stale(root: Path, keep: set[Path]) -> list[Path]:
-    own, found = tracked_rules(root), []
+    own, found, chosen = tracked_rules(root), [], agent_folders(root)
     for folder, suffix, _ in ADAPTERS:
         rules = root / folder / "rules"
         for walked, folders, names in os.walk(rules) if rules.is_dir() and not linked(rules) else ():
             folders[:] = [name for name in folders if not linked(os.path.join(walked, name))]
             found += [Path(walked, name) for name in names if name.endswith(suffix) and Path(walked, name) not in keep
-                      and Path(walked, name).relative_to(root).as_posix() not in own]
+                      and Path(walked, name).relative_to(root).as_posix() not in own
+                      and (folder in chosen or linked(Path(walked, name)))]
     return found
 
 

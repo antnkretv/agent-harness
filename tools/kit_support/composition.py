@@ -15,7 +15,6 @@ from installer.catalog import (
     file_modules,
     lookup,
     missing_path,
-    owner,
     path_pattern,
     EXPLICIT_PLACES,
     setting_condition,
@@ -122,10 +121,6 @@ def composition(kit: dict) -> list[str]:
             problems.append(msg("kit_place_unknown", path, meta["place"]))
         if posixpath.basename(path) in GIT_READ and place_of(meta.get("role", "managed"), meta.get("place", "")) != "shell":
             problems.append(msg("kit_git_read_place", path))
-        if "at" in meta:
-            extensions = modules["modules"].get(owner(meta), {}).get("extensions", {})
-            if not extensions or any(meta["at"] not in spec for spec in extensions.values()):
-                problems.append(msg("kit_at_unknown", path, meta["at"]))
     for record in methodology["rules"]:
         meta = kit["files"].get(source_of(record.get("gate") or ""))
         if record["module"] not in paths:

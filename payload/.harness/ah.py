@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OWN_ARCHIVE = ("init", "apply", "review")
+OWN_ARCHIVE = ("init", "apply")
 CACHE = Path.home() / ".cache"
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
 LOCK = ".harness/project/lock.json"
