@@ -162,6 +162,16 @@ run_installer() {
   "$shell" -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$script")" "${args[@]}"
 }
 
+install_sdk() {
+  local log="$installer_dir/install.log" status=0
+  [ ! -x "$INSTALL_DIR/dotnet" ] || "$INSTALL_DIR/dotnet" build-server shutdown >/dev/null 2>&1 || true
+  run_installer "$@" 2>"$log" || status=$?
+  cat "$log" >&2
+  if [ "$status" -ne 0 ] || grep -q '^cp: ' "$log"; then
+    die @dotnet_sdk_copy_failed "$INSTALL_DIR"
+  fi
+}
+
 existing=""
 if [ "$FORCE" = "0" ]; then
   existing="$(resolve_existing_root)"
@@ -175,12 +185,12 @@ else
 
   if [ -n "$VERSION" ]; then
     say @dotnet_sdk_installing "$VERSION" "$INSTALL_DIR"
-    run_installer --version "$VERSION" --install-dir "$INSTALL_DIR" --no-path
+    install_sdk --version "$VERSION" --install-dir "$INSTALL_DIR" --no-path
   else
     quality=()
     [ "$CHANNEL" != preview ] || quality=(--quality preview)
     say @dotnet_sdk_installing_channel "$CHANNEL" "$INSTALL_DIR"
-    run_installer --channel "$CHANNEL" ${quality[@]+"${quality[@]}"} --install-dir "$INSTALL_DIR" --no-path
+    install_sdk --channel "$CHANNEL" ${quality[@]+"${quality[@]}"} --install-dir "$INSTALL_DIR" --no-path
   fi
 
   sdk_is_suitable "$INSTALL_DIR" \
