@@ -13,6 +13,7 @@ from manifest_defaults import STACK, dotnet_solutions, effective, manifest_shape
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
+CI_MODULES = ("ci", "review", "issue-agent", "release")
 CATALOG = "state/modules.json"
 METHODOLOGY = "methodology.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -296,6 +297,10 @@ def extensions(module: str) -> dict[str, dict]:
 
 def module_paths() -> list[str]:
     return sorted(enabled(_data(MANIFEST)) - {"core"})
+
+
+def ci_on() -> bool:
+    return any(path.partition("/")[0] in CI_MODULES for path in module_paths())
 
 
 def modules_at(folder: str) -> set[str]:

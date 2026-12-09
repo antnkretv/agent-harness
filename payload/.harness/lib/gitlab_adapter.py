@@ -34,7 +34,6 @@ REPEAT_LIMIT = 1000
 REPEAT_SKEW = 60
 IDLE_PIPELINES = ("canceled", "skipped")
 TRUSTED_VARIABLE_ROLES = ("maintainer", "owner")
-CI_MODULES = ("ci", "review", "issue-agent", "release")
 HOOK_TIME = "%Y-%m-%d %H:%M:%S UTC"
 
 VERDICT = re.compile(r"^<!-- harness-review: (approve|changes|comment) ([0-9a-f]{7,64}) -->[ \t]*$", re.MULTILINE)
@@ -295,9 +294,9 @@ class GitLabForge(forge.Forge):
         return self.user
 
     def setup_problems(self) -> list[str]:
-        from manifest import module_paths
+        from manifest import ci_on
 
-        if not any(path.partition("/")[0] in CI_MODULES for path in module_paths()):
+        if not ci_on():
             return []
         role = str(self._project().get("ci_pipeline_variables_minimum_override_role") or "")
         return [] if role in TRUSTED_VARIABLE_ROLES else [msg("gitlab_setup_variable_role", role or "-")]
