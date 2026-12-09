@@ -297,12 +297,8 @@ class GitHubForge(forge.Forge):
     def default_branch(self) -> str:
         return str(self._call("GET").get("default_branch") or "")
 
-    def owner_steps(self, base: str, release: str) -> str:
-        from manifest import module_paths
-
-        gated = "ci" in module_paths()
-        return msg("github_owner_steps", base, msg("github_owner_checks_ci") if gated else msg("github_owner_checks_local"), release,
-                   msg("github_owner_release_ci") if gated else msg("github_owner_release_local"))
+    def owner_steps(self) -> str:
+        return msg("github_owner_steps")
 
     def secrets_where(self) -> str:
         return msg("github_secrets_where")

@@ -82,7 +82,7 @@ git switch -c chore/harness-install origin/<base>
 
 ## 6. Поставщик кода
 
-`./.harness/hooks/python.cmd .harness/kit/scripts/release/forge-setup.py`. Защиту веток, права и секреты CI из его
+`./.harness/hooks/python.cmd .harness/kit/scripts/release/forge-setup.py`. Права и секреты CI из его
 вывода выставляет администратор; перечень и ответ 403 идут в отчет действием владельца, установку они не останавливают. Скрипт окружения облачного агента -
 [окружение облачного агента]({{harness.docs}}/harness-parameters.md#окружение-облачного-агента).
 

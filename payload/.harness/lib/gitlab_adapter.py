@@ -35,6 +35,7 @@ REPEAT_LIMIT = 1000
 REPEAT_SKEW = 60
 IDLE_PIPELINES = ("canceled", "skipped")
 TRUSTED_VARIABLE_ROLES = ("maintainer", "owner")
+CI_MODULES = ("ci", "review", "issue-agent", "release")
 HOOK_TIME = "%Y-%m-%d %H:%M:%S UTC"
 
 VERDICT = re.compile(r"^<!-- harness-review: (approve|changes|comment) ([0-9a-f]{7,64}) -->[ \t]*$", re.MULTILINE)
@@ -303,19 +304,16 @@ class GitLabForge(forge.Forge):
                 raise forge.ForgeError(msg("gitlab_login_unknown"))
         return self.agent
 
-    def setup_problems(self, base: str, release: str) -> list[str]:
-        project = self._project()
-        problems = []
-        role = str(project.get("ci_pipeline_variables_minimum_override_role") or "")
-        if role not in TRUSTED_VARIABLE_ROLES:
-            problems.append(msg("gitlab_setup_variable_role", role or "-"))
-        for branch in dict.fromkeys((base, release)):
-            if not self._protected(branch):
-                problems.append(msg("gitlab_setup_unprotected", branch))
-        return problems
+    def setup_problems(self) -> list[str]:
+        from manifest import module_paths
 
-    def owner_steps(self, base: str, release: str) -> str:
-        return msg("gitlab_owner_steps", base, release)
+        if not any(path.partition("/")[0] in CI_MODULES for path in module_paths()):
+            return []
+        role = str(self._project().get("ci_pipeline_variables_minimum_override_role") or "")
+        return [] if role in TRUSTED_VARIABLE_ROLES else [msg("gitlab_setup_variable_role", role or "-")]
+
+    def owner_steps(self) -> str:
+        return msg("gitlab_owner_steps")
 
     def secrets_where(self) -> str:
         return msg("gitlab_secrets_where")

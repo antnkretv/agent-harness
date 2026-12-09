@@ -855,12 +855,11 @@ CI - в `agents` манифеста проекта. Связи сверяет
 | секрет `AGENT_GITHUB_TOKEN` | правки, комментарии, метки и PR агента задач и разбора алертов: права `contents`, `pull-requests` и `issues` на запись |
 | секрет `GH_TOKEN` | с модулем `release` - ветки и PR среза и обратного слияния от учетной записи владельца токена; fine-grained PAT с правами `contents`, `pull-requests` и `workflows` на запись ([токен записи](release.md#конвейер-релиза)) |
 | секреты разбора алертов | с модулем `alert-triage` - `alert-triage.auth` и токен канала `notifications` (ссылка на issue), в окружении `alert-triage.environment`, если оно задано; переменная `alert-triage.selectRunnerVar` - метки раннеров отбора в JSON |
-| защита ветки | ставит владелец по списку, который печатает `forge-setup.py` |
 
 | Настройка GitLab | Значение |
 | --- | --- |
 | метки | те же, что у GitHub |
-| переменная `GITLAB_TOKEN` | токен конвейера с правом `api`: круг ревью, события, релиз; protected и masked с окружением `harness`; с ролью Maintainer `forge-setup.py` заводит вебхук событий |
+| переменная `GITLAB_TOKEN` | токен конвейера с правом `api`: круг ревью, события, релиз; protected и masked с окружением `harness`; им `forge-setup.py` заводит вебхук событий |
 | переменная `AGENT_GITLAB_TOKEN` | с модулем `issue-agent` - токен учетной записи агента с правом `api` и ролью Developer: правки, комментарии и MR агента; protected и masked с окружением `harness*` |
 | переменная `GITLAB_READ_TOKEN` | с модулем `review` - токен с правами `read_api` и `read_repository` и ролью Reporter, masked: задания проходов круга читают им запрос, его голову и результаты на ней; `harness-check` токена не берет и данных запроса не читает |
 | переменная секрета трекера | с `tracker/jira` и ревью или агентом задач в CI - секрет `tracker/jira.token`, по умолчанию `JIRA_TOKEN`, protected и masked, значения по окружениям: `harness-agent` - отдельный токен учетной записи агента, `review-read` - токен только для чтения задач для проходов круга. |
@@ -876,8 +875,8 @@ CI - в `agents` манифеста проекта. Связи сверяет
 
 События MR и комментариев приходят одним вебхуком проекта (Merge request events и Comments) на адрес
 триггера конвейера `<адрес API>/projects/<id>/ref/<git.baseBranch>/trigger/pipeline?token=<токен>`. Вебхук и
-токен триггера с описанием `harness-events` заводит `forge-setup.py`, когда у `GITLAB_TOKEN` есть права
-Maintainer; без них он печатает шаги владельцу. Задача `harness-event` поднимает по метке
+токен триггера с описанием `harness-events` заводит `forge-setup.py`, когда GitLab разрешает это `GITLAB_TOKEN`;
+иначе он печатает шаги владельцу. Задача `harness-event` поднимает по метке
 `review.labels.request` конвейер круга, по обращению к агенту участника проекта - конвейер агента.
 
 Конвейеры событий и работ комплекта несут переменную `HARNESS_PIPELINE`. С модулем `review` или
@@ -901,7 +900,7 @@ Maintainer; без них он печатает шаги владельцу. З�
 Рабочие конвейеры несут переменные `HARNESS_*`. Минимальная роль переменных конвейера ("Minimum role to
 use pipeline variables" в Settings => CI/CD => Variables) - `maintainer` или `owner`: иначе Developer,
 включая агента, поднимет конвейер комплекта с подложным событием. `forge-setup.py` сверяет эту роль
-и защиту базовой ветки и ветки релиза.
+при модулях `ci`, `review`, `issue-agent` или `release`.
 
 ## Архив под решения
 
