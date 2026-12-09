@@ -570,28 +570,6 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_ciless_verify", forge), self.harness("verify"))
 
-    def reviewed(self) -> None:
-        """Локальный круг ревью из доверенного архива готовит копию и слой комплекта до обращения к площадке."""
-        self.bootstrap("git@github.com:example/smoke.git")
-        origin, transport = self.work / "origin.git", self.work / "transport.sh"
-        run(["git", "init", "-q", "--bare", str(origin)], self.work)
-        transport.write_text(f'#!/bin/sh\nfor last; do :; done\nexec ${{last%% *}} "{origin}"\n', encoding="utf-8")
-        transport.chmod(0o755)
-        local = {"CI": "", "GIT_SSH_COMMAND": str(transport), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_COUNT": "0"}
-        run(["git", "push", "-q", "origin", "develop"], self.repo, local)
-        run(["git", "checkout", "-q", "-b", "feat/review"], self.repo)
-        if not self.configure(msg("smoke_review_init"), *FORGE_ANSWERS, "modules.agents=claude-code"):
-            return
-        self.commit("chore: установка комплекта")
-        run(["git", "push", "-q", "origin", "feat/review"], self.repo, local)
-        archive = self.archive_of(self.kit)
-        done = run(self.harness("review", "--archive", str(archive), "--sha256", sha256(archive.read_bytes()), "--pr", "1",
-                                "--work", str(self.work / "review"), "--provider", "claude-code"), self.repo, local)
-        said = done.stdout + done.stderr
-        self.check(msg("smoke_review_prepared"), "No such file" not in said and (self.work / "review/control/.review-admin/.harness/project/manifest.json").is_file())
-        if "No such file" in said:
-            print(said[-2000:], flush=True)
-
     def bare(self) -> None:
         """Голая установка: ah init на пустом репозитории без ответов ставит только ядро, verify - без ошибок."""
         self.bootstrap()
@@ -845,8 +823,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         root = Path(folder)
         bare = Smoke(kit_folder, [], root / "bare")
         bare.bare()
-        reviewer = Smoke(kit_folder, [], root / "reviewed")
-        reviewer.reviewed()
         ciless = [Smoke(kit_folder, [], root / f"ciless-{forge}") for forge in CILESS]
         for each, forge in zip(ciless, CILESS):
             each.ciless(forge)
@@ -874,6 +850,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, reviewer, *ciless, report, fresh, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

@@ -4,12 +4,10 @@ import argparse
 import sys
 
 from .archive import pack
-from .catalog import load_catalog
 from .install import apply
 from .lifecycle import change, init, upgrade
 from .lock_install import install
 from .resources import Refusal, msg, repository, stage_changed, worktree_state
-from .review import providers, review
 from .verify import doctor, status, verify
 
 
@@ -36,18 +34,6 @@ def parser() -> argparse.ArgumentParser:
     packed.add_argument("--config", required=True, help=msg("cli_pack_config"))
     packed.add_argument("--out", default=".", help=msg("cli_pack_out"))
     packed.set_defaults(handler=pack)
-    reviewed = commands.add_parser("review", help=msg("cli_review"))
-    reviewed.add_argument("--archive", required=True, help=msg("cli_review_archive"))
-    reviewed.add_argument("--sha256", required=True, help=msg("cli_review_sha"))
-    reviewed.add_argument("--pr", required=True, type=int, help=msg("cli_review_pr"))
-    reviewed.add_argument("--base", default="origin/develop", help=msg("cli_review_base", "%(default)s"))
-    reviewed.add_argument("--work", required=True, help=msg("cli_review_work"))
-    reviewed.add_argument("--provider", choices=providers(load_catalog()), required=True, help=msg("cli_review_provider"))
-    reviewed.add_argument("--reason", default="unavailable", help=msg("cli_review_reason"))
-    reviewed.add_argument("--context", default="", help=msg("cli_review_context"))
-    reviewed.add_argument("--pass", dest="passes", action="append", metavar="ID", help=msg("cli_review_pass"))
-    reviewed.add_argument("--collect", action="store_true", help=msg("cli_review_collect"))
-    reviewed.set_defaults(handler=review)
     applied = commands.add_parser("apply", help=msg("cli_apply"))
     applied.add_argument("--dry-run", action="store_true", help=msg("cli_apply_dry_run"))
     applied.add_argument("--archive", help=msg("cli_apply_archive"))
