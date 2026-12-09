@@ -285,7 +285,7 @@ def doctor(args: argparse.Namespace) -> int:
 
 
 def app_entries(root: Path, project: dict) -> list[Finding]:
-    layer, executable = layer_manifest(), executable_resolver()
+    layer = layer_manifest()
     found = []
     for app in project.get("apps", []) if isinstance(project.get("apps"), list) else []:
         if not isinstance(app, dict):
@@ -298,7 +298,7 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
             program = next((word for word in words if not re.fullmatch(r"\w+=.*", word)), "")
             if program in SHELL_BUILTINS:
                 continue
-            if not (Path(executable(program)).is_file() or (root / entry["cwd"] / program).is_file()):
+            if not (located(program) or (root / entry["cwd"] / program).is_file()):
                 found.append(Finding("error", msg("verify_entry_program", app.get("id"), role, program)))
         if unset := layer["unset_roles"](app):
             found.append(Finding("error", msg("verify_entries_unset", app.get("id"), ", ".join(unset))))
