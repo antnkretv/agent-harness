@@ -27,7 +27,6 @@ DOTENV = "harness.env"
 CARRIED = ("api", "web", "pipeline")
 CARRIED_BODY = 1000
 EVENT_ID = "HARNESS_EVENT_ID"
-AGENT_TOKEN = "AGENT_GITLAB_TOKEN"
 MARK = "HARNESS_PIPELINE"
 EVENT_PIPELINE = "HARNESS_EVENT_PIPELINE"
 EVENT_PIPELINE_AT = "HARNESS_EVENT_PIPELINE_AT"
@@ -191,7 +190,6 @@ class GitLabForge(forge.Forge):
         self.settings = settings
         self.sections: list[str] = []
         self.user = ""
-        self.agent = ""
         self.members: dict[int, bool] = {}
         self.project: dict | None = None
         self.merge_requests: dict[int, dict] = {}
@@ -295,14 +293,6 @@ class GitLabForge(forge.Forge):
             if not self.user:
                 raise forge.ForgeError(msg("gitlab_login_unknown"))
         return self.user
-
-    def agent_login(self) -> str:
-        token = os.environ.get(AGENT_TOKEN, "")
-        if token and not self.agent:
-            self.agent = str(self._call("GET", "user", token=token).get("username") or "")
-            if not self.agent:
-                raise forge.ForgeError(msg("gitlab_login_unknown"))
-        return self.agent
 
     def setup_problems(self) -> list[str]:
         from manifest import module_paths

@@ -29,7 +29,7 @@ STANDARD_ROWS = {
     "`modules.<м>.title`": NAME_WORDS, "`modules.<м>.question`": QUESTION_WORDS, "`off.reason`": REASON_WORDS,
     "`extensions.<р>.title`": NAME_WORDS, "`settings.<н>.title`": SETTING_NAME_WORDS,
 }
-MODULE_FIELDS = frozenset({"title", "question", "item", "requires", "events", "readsIssues", "forgeSecrets", "agent", "secretsUse",
+MODULE_FIELDS = frozenset({"title", "question", "item", "requires", "events", "readsIssues", "agent", "secretsUse",
                            "select", "default", "required", "off", "settings", "extensions"})
 EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
                               "origin", "workflows", "policies"})

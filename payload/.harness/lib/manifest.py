@@ -459,8 +459,6 @@ def secrets(path: str) -> list[str]:
     for key, spec in (entry.get("settings") or {}).items():
         chosen = spec.get("secrets") if isinstance(spec.get("secrets"), dict) else {}
         names += [str(name) for name in chosen.get(str(values.get(key, spec.get("default")))) or []]
-    for forge in extensions("forge"):
-        names += [str(name) for name in (entry.get("forgeSecrets") or {}).get(forge) or []]
     return list(dict.fromkeys(names + references(path, "secret")))
 
 

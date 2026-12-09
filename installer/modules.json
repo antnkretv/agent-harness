@@ -47,6 +47,8 @@
           "title": "GitHub",
           "adapter": "github_adapter.GitHubForge",
           "origin": "github",
+          "secrets": ["GH_TOKEN"],
+          "secretsUse": "агент задач, разбор алертов и выпуск в GitHub Actions; нужен с первого из них",
           "settings": {
             "repo": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path", "title": "Репозиторий GitHub"},
             "url": {"shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+", "title": "Адрес сервера GitHub"},
@@ -273,7 +275,6 @@
       "agent": "reviewer",
       "events": true,
       "readsIssues": true,
-      "forgeSecrets": {"gitlab": ["GITLAB_READ_TOKEN"]},
       "select": {"max": 0},
       "off": {"reason": "круг ревью в CI не подключен"}
     },
@@ -285,7 +286,6 @@
       "agent": "developer",
       "events": true,
       "readsIssues": true,
-      "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"], "gitlab": ["AGENT_GITLAB_TOKEN"]},
       "select": {"max": 0},
       "off": {"reason": "агент задач в CI не подключен"},
       "settings": {
@@ -325,7 +325,6 @@
       "item": "Разбор алертов",
       "requires": ["forge/github", "tracker/github-issues"],
       "agent": "developer",
-      "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"]},
       "select": {"max": 0},
       "off": {"reason": "разбор алертов агентом в CI не подключен"},
       "settings": {
@@ -375,7 +374,6 @@
     "release": {
       "title": "Релиз",
       "secretsUse": "срез релиза и обратное слияние токеном площадки: у GitHub - Contents, Pull requests и Workflows на запись, у GitLab - api; нужен с первого релиза",
-      "forgeSecrets": {"github": ["GH_TOKEN"]},
       "item": "Релизы",
       "select": {"min": 1, "max": 1},
       "off": {"reason": "релиз идет вне конвейера harness"},

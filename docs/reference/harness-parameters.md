@@ -492,8 +492,8 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 конвейера; требует `tracker`. Модуль ставит воркфлоу агента у площадки - `issue-agent.yml`
 у GitHub, `.gitlab/ci/agent.yml` у GitLab, - и промпт агента; событие GitLab разбирает задача
 `harness-event` из `.gitlab/ci/events.yml`. Выключен - задачу и PR ведет агент разработчика скиллом
-`ah-issue-dev`. Токен записи агента: секрет `AGENT_GITHUB_TOKEN` у GitHub, переменная
-`AGENT_GITLAB_TOKEN` у GitLab. Исполнителя задает `agents.developer` ([агенты в CI](#агенты-в-ci)).
+`ah-issue-dev`. Токен записи агента: секрет `GH_TOKEN` у GitHub, переменная
+`GITLAB_TOKEN` у GitLab. Исполнителя задает `agents.developer` ([агенты в CI](#агенты-в-ci)).
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -530,7 +530,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 читает алерты через Grafana и ведет issue на ключ алерта; агент читает Prometheus, Loki и Tempo
 через прокси источников той же Grafana по путям маршрута раннера разбора
 ([как идет разбор](#как-идет-разбор)). Выключен - алерты разбирает дежурный. Токен записи
-агента - секрет `AGENT_GITHUB_TOKEN`. Исполнителя задает `agents.developer` ([агенты в CI](#агенты-в-ci)).
+агента - секрет `GH_TOKEN`. Исполнителя задает `agents.developer` ([агенты в CI](#агенты-в-ci)).
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -580,8 +580,8 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
    `<!-- alert-analysis: N -->` после начала сессии. В нем подтвержденная внешняя причина
    (`alert-result: external`) или PR (`alert-result: pr` и `alert-pr`) со ссылкой на issue в описании
    PR агента либо в комментарии агента после начала сессии. PR смержен либо открыт под меткой
-   `review.labels.managed` с запросом круга: меткой `review.labels.request` или прогоном ревью на текущей голове. Учетную запись агента дает `AGENT_GITHUB_TOKEN`. Без него отбор
-   считает агента выключенным. При той же учетной записи, что у отбора, разбор не засчитывается.
+   `review.labels.managed` с запросом круга: меткой `review.labels.request` или прогоном ревью на текущей голове. Учетную запись агента дает `GH_TOKEN`. Без него отбор
+   считает агента выключенным.
    Неизвестная причина оставляет разбор незавершенным. Итог - комментарий-подтверждение с маркером
    `alert-completed` или `alert-failed`.
 
@@ -851,17 +851,14 @@ CI - в `agents` манифеста проекта. Связи сверяет
 | секрет `CLAUDE_CODE_OAUTH_TOKEN` | исполнитель `claude-code` ревью, агента задач и разбора алертов |
 | секрет `CURSOR_API_KEY` | исполнитель `cursor` |
 | секрет `CODEX_API_KEY` | исполнитель `codex` с `auth` = `api-key` |
-| секрет `AGENT_GITHUB_TOKEN` | правки, комментарии, метки и PR агента задач и разбора алертов: права `contents`, `pull-requests` и `issues` на запись |
-| секрет `GH_TOKEN` | с модулем `release` - ветки и PR среза и обратного слияния от учетной записи владельца токена; fine-grained PAT с правами `contents`, `pull-requests` и `workflows` на запись ([токен записи](release.md#конвейер-релиза)) |
+| секрет `GH_TOKEN` | правки, комментарии, метки и PR агента задач и разбора алертов, с модулем `release` - ветки и PR среза и обратного слияния от учетной записи владельца токена; fine-grained PAT с правами `contents`, `pull-requests`, `issues` и `workflows` на запись ([токен записи](release.md#конвейер-релиза)) |
 | секреты разбора алертов | с модулем `alert-triage` - `alert-triage.auth` и токен канала `notifications` (ссылка на issue), в окружении `alert-triage.environment`, если оно задано; переменная `alert-triage.selectRunnerVar` - метки раннеров отбора в JSON |
 
 | Настройка GitLab | Значение |
 | --- | --- |
 | метки | те же, что у GitHub |
-| переменная `GITLAB_TOKEN` | токен конвейера с правом `api`: круг ревью, события, релиз; protected и masked с окружением `harness`; им `forge-setup.py` заводит вебхук событий |
-| переменная `AGENT_GITLAB_TOKEN` | с модулем `issue-agent` - токен учетной записи агента с правом `api` и ролью Developer: правки, комментарии и MR агента; protected и masked с окружением `harness*` |
-| переменная `GITLAB_READ_TOKEN` | с модулем `review` - токен с правами `read_api` и `read_repository` и ролью Reporter, masked: задания проходов круга читают им запрос, его голову и результаты на ней; `harness-check` токена не берет и данных запроса не читает |
-| переменная секрета трекера | с `tracker/jira` и ревью или агентом задач в CI - секрет `tracker/jira.token`, по умолчанию `JIRA_TOKEN`, protected и masked, значения по окружениям: `harness-agent` - отдельный токен учетной записи агента, `review-read` - токен только для чтения задач для проходов круга. |
+| переменная `GITLAB_TOKEN` | токен конвейера с правом `api` и ролью Developer: круг ревью, события, релиз, правки, комментарии и MR агента; protected и masked с окружением `harness`; им `forge-setup.py` заводит вебхук событий; `harness-check` токена не берет и данных запроса не читает |
+| переменная секрета трекера | с `tracker/jira` и ревью или агентом задач в CI - секрет `tracker/jira.token`, по умолчанию `JIRA_TOKEN`, protected и masked с окружением `harness`. |
 | переменные исполнителя | `CLAUDE_CODE_OAUTH_TOKEN`, `CURSOR_API_KEY` или `CODEX_API_KEY` (у `codex` с `auth` = `api-key`) по агенту модуля CI ([агенты в CI](#агенты-в-ci)) |
 | вебхук событий | события Merge request и Comments на адрес триггера конвейера ветки `git.baseBranch` ([события GitLab](#события-и-свои-задания-gitlab)); `forge-setup.py` переносит прежний вебхук комплекта с другой ветки |
 | версия | GitLab 16.10 и новее: `workflow:rules:auto_cancel` |

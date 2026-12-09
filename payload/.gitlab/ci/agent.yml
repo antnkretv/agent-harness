@@ -20,7 +20,7 @@ harness-agent-duplicate:
       dotenv: harness.env
 
 harness-agent:
-  extends: [.harness-toolchain, .harness-agent, .harness-agent-account]
+  extends: [.harness-toolchain, .harness-agent, .harness-pipeline-account]
   timeout: 60m
   resource_group: harness-agent-$HARNESS_AGENT
   needs:
