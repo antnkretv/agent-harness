@@ -119,7 +119,9 @@ def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) ->
 
 
 def located(tool: str) -> str | None:
-    return shutil.which(tool, path=shipped_module("lib/executables.py").tool_path())
+    executables = shipped_module("lib/executables.py")
+    path = executables.tool_path()
+    return shutil.which(executables.bash(path=path) if tool == "bash" else tool, path=path)
 
 
 def shipped(relative: str) -> str:
