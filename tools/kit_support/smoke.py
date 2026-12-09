@@ -620,11 +620,19 @@ class Smoke:
         self.bootstrap()
         rule = "---\ndescription: coding\nglobs: README.md\npaths: README.md\nalwaysApply: false\n---\n\n# Coding\n"
         self.write(".cursor/rules/backend/coding.mdc", rule)
+        self.write(".cursor/rules/backend/style.mdc", "---\ndescription: style\nglobs: \"**/coding*.mdc\"\nalwaysApply: false\n---\n\n"
+                                                      "# Style\n\nПравила лежат в .cursor/rules/ рядом.\n")
         self.commit("chore: правило Cursor")
         self.write("notes.txt", "own\n")
         self.write("README.md", "# smoke own\n")
-        if not self.answered(msg("smoke_rule_init"), self.init()):
+        done = self.init()
+        if not self.answered(msg("smoke_rule_init"), done):
             return
+        style = self.read(".agents/rules/backend/style.md")
+        head = style.split("\n---\n", 1)[0]
+        self.check(msg("smoke_rule_matchers_kept"), "**/coding*.mdc" in head and "**/coding*.md\"" in head.replace("'", '"')
+                   and "в .cursor/rules/ рядом" in style
+                   and any(line.startswith(".agents/rules/backend/style.md:") and "(.cursor/rules/)" in line for line in done.output.splitlines()))
         listed = run(["git", "status", "--porcelain", "--no-renames", "--untracked-files=all"], self.repo).stdout.splitlines()
         self.check(msg("smoke_index_staged"), sorted(line for line in listed if line[1] != " ") == [" M README.md", "?? notes.txt"]
                    and {"A  .agents/rules/backend/coding.md", "A  " + PROJECT, "A  " + LOCK} <= set(listed))
@@ -633,8 +641,8 @@ class Smoke:
         moved, link = self.repo / ".agents/rules/backend/coding.md", self.repo / ".cursor/rules/backend/coding.mdc"
         status = run(["git", "status", "--porcelain", "--", ".cursor/rules"], self.repo).stdout.splitlines()
         self.check(msg("smoke_rule_linked"), moved.is_file() and link.is_file() and link.read_bytes() == moved.read_bytes()
-                   and sorted(path.name for path in link.parent.iterdir()) == ["coding.mdc"]
-                   and status == ["D  .cursor/rules/backend/coding.mdc"])
+                   and sorted(path.name for path in link.parent.iterdir()) == ["coding.mdc", "style.mdc"]
+                   and sorted(status) == ["D  .cursor/rules/backend/coding.mdc", "D  .cursor/rules/backend/style.mdc"])
         for key, path, text, reason in (
                 ("smoke_rule_clash", ".cursor/rules/backend/Coding.mdc", rule,
                  ".cursor/rules/backend/Coding.mdc и .agents/rules/backend/coding.md"),
