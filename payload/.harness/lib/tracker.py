@@ -13,7 +13,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
-from manifest import adapter, in_ci, required  # noqa: E402
+from manifest import adapter, required  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
@@ -211,19 +211,13 @@ class Tracker:
         self._refuse()
 
 
-def unread(key: str, error: TrackerError) -> bool:
-    if in_ci() or not isinstance(error, TrackerUnavailable) and error.status not in (401, 403):
-        return False
-    print(msg("tracker_issue_unreadable", key, error), file=sys.stderr)
-    return True
-
-
-def read_issue(key: str) -> tuple[Issue | None, bool]:
+def readable(key: str, read=None) -> tuple[object, bool]:
     try:
-        return active().issue(key), True
+        return (read or (lambda: active().issue(key)))(), True
     except TrackerError as error:
-        if not unread(key, error):
+        if not isinstance(error, TrackerUnavailable) and error.status not in (401, 403):
             raise
+        print(msg("tracker_issue_unreadable", key, error), file=sys.stderr)
         return None, False
 
 
@@ -300,10 +294,11 @@ def main() -> int:
     adapter = active()
     if args.command in ("issue", "notes", "find", "comment", "update", "create", "login", "assign"):
         try:
-            return operate(adapter, args)
+            if args.command not in ("issue", "notes", "assign"):
+                return operate(adapter, args)
+            code, read = readable(args.key, lambda: operate(adapter, args))
+            return code if read else 0
         except TrackerError as error:
-            if args.command in ("issue", "notes", "assign") and unread(args.key, error):
-                return 0
             print(error, file=sys.stderr)
             return 1
         except OSError as error:

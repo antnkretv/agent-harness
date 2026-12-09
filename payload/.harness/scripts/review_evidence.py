@@ -65,7 +65,7 @@ def task_context(number: int) -> str:
     text = change.title + "\n\n" + change_cost.authored(change.body)
     text += "\n\n" + comment_context(forge.task_notes(number))
     for key in sorted(task_references(change)):
-        issue, read = tracker.read_issue(key)
+        issue, read = tracker.readable(key)
         if not read:
             continue
         if issue is None:

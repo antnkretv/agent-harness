@@ -355,7 +355,7 @@ class Workspace:
         if issue:
             if not tracker.valid_key(issue):
                 raise Blocked(msg("workspace_issue_invalid", issue))
-            found, read = tracker.read_issue(issue)
+            found, read = tracker.readable(issue)
             if read and not found:
                 raise Blocked(msg("workspace_issue_unavailable", issue))
             if found and not found.open:
