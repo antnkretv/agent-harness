@@ -368,8 +368,8 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
                  for role, program in DOTNET_ROLES.items()}
     else:
         found = {}
-    waivers, entries = app.get("waivers", {}), app.get("entries", {})
-    added = {role: entry for role, entry in found.items() if role not in entries and role not in waivers}
+    entries = app.get("entries", {})
+    added = {role: entry for role, entry in found.items() if role not in entries}
     return {**entries, **added} if added else {}
 
 
@@ -596,7 +596,7 @@ def app_parser(field: str):
 
 
 APP_PARSERS = {"path": matching(r"[^\s/][^\s]*"), "stack": one_of(list(KNOWN_STACKS)), "check": present,
-               "entries": app_parser("entries"), "configs": docs_list, "uses": docs_list, "waivers": app_parser("waivers")}
+               "entries": app_parser("entries"), "configs": docs_list, "uses": docs_list}
 
 
 def holder_answers(prefix: str, holder: dict) -> dict:

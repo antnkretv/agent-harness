@@ -189,14 +189,14 @@ def own_entries(app: dict) -> dict[str, dict]:
     return own
 
 
-def waived(app: dict, role: str) -> bool:
-    waivers = app.get("waivers") if isinstance(app.get("waivers"), dict) else {}
-    return isinstance(waivers.get(role), str) and bool(waivers[role].strip())
+def role_off(app: dict, role: str) -> bool:
+    entries = app.get("entries") if isinstance(app.get("entries"), dict) else {}
+    return isinstance(entry := entries.get(role), dict) and isinstance(entry.get("off"), dict)
 
 
 def unset_roles(app: dict) -> list[str]:
     entries = app_entries(app)
-    return [role for role in APP_ROLES if role not in entries and not waived(app, role)]
+    return [role for role in APP_ROLES if role not in entries and not role_off(app, role)]
 
 
 def methodology(path: str = ""):
