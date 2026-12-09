@@ -62,11 +62,22 @@ if pin="$(harness_python "$HARNESS_HOME/lib/dotnet_sdk.py" --folder "$SOLUTION_D
   PINNED="$(printf '%s\n' "$pin" | sed -n 's/^version=//p')"
 fi
 
+runtime_channels_from_repo() {
+  local repo="$1"
+  [ -d "$repo" ] || return 0
+  (grep -rhoE --include='*.csproj' --include='*.props' --include='*.targets' \
+       '<TargetFrameworks?>[^<]+</TargetFrameworks?>' "$repo" 2>/dev/null || true) \
+    | sed -E 's/<[^>]+>//g' | tr ';' '\n' \
+    | sed -nE 's/^[[:space:]]*net([0-9]+)\.0[[:space:]]*$/\1.0/p' \
+    | sort -u
+}
+
 if [ -z "$VERSION" ] && [ -z "$CHANNEL" ]; then
   VERSION="$PINNED"
   if [ -z "$VERSION" ]; then
-    CHANNEL="preview"
-    warn @dotnet_sdk_no_global_json
+    CHANNEL="$(runtime_channels_from_repo "$SOLUTION_DIR" | sort -t. -k1,1n | tail -n 1)"
+    CHANNEL="${CHANNEL:-LTS}"
+    warn @dotnet_sdk_no_global_json "$CHANNEL"
   fi
 fi
 
@@ -166,8 +177,10 @@ else
     say @dotnet_sdk_installing "$VERSION" "$INSTALL_DIR"
     run_installer --version "$VERSION" --install-dir "$INSTALL_DIR" --no-path
   else
-    say @dotnet_sdk_installing_channel "${CHANNEL:-preview}" "$INSTALL_DIR"
-    run_installer --channel "${CHANNEL:-preview}" --quality preview --install-dir "$INSTALL_DIR" --no-path
+    quality=()
+    [ "$CHANNEL" != preview ] || quality=(--quality preview)
+    say @dotnet_sdk_installing_channel "$CHANNEL" "$INSTALL_DIR"
+    run_installer --channel "$CHANNEL" ${quality[@]+"${quality[@]}"} --install-dir "$INSTALL_DIR" --no-path
   fi
 
   sdk_is_suitable "$INSTALL_DIR" \
@@ -177,16 +190,6 @@ else
   say @dotnet_sdk_installed "$( (cd "$SOLUTION_DIR" && "$INSTALL_DIR/dotnet" --version) 2>/dev/null )"
 fi
 
-
-runtime_channels_from_repo() {
-  local repo="$1"
-  [ -d "$repo" ] || return 0
-  (grep -rhoE --include='*.csproj' --include='*.props' --include='*.targets' \
-       '<TargetFrameworks?>[^<]+</TargetFrameworks?>' "$repo" 2>/dev/null || true) \
-    | sed -E 's/<[^>]+>//g' | tr ';' '\n' \
-    | sed -nE 's/^[[:space:]]*net([0-9]+)\.0[[:space:]]*$/\1.0/p' \
-    | sort -u
-}
 
 runtime_present() {
   local major="${1%%.*}" versions
