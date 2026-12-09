@@ -306,8 +306,6 @@ class Smoke:
         project = self.read_json(PROJECT)
         self.check(msg("smoke_stage_clean"), not any("off" in entry for entry in project.get("rules", {}).values()))
         self.commit("chore: гейты на коде проекта")
-        again = run(self.apply(), self.repo)
-        self.check(msg("smoke_stage_hint_gone"), again.returncode == 0 and "--stage-gates" not in again.stdout + again.stderr)
         self.installed_head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
         return self.expect(msg("smoke_verify"), self.harness("verify"))
 

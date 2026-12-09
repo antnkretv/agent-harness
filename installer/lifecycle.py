@@ -57,8 +57,11 @@ def configured(args: argparse.Namespace, change: bool) -> int:
         return apply(argparse.Namespace(target=args.target, dry_run=False, archive=None, stage_gates=False))
     archive = Path(given).resolve() if given else released(kit, kit["version"])
     try:
-        return apply(argparse.Namespace(target=args.target, dry_run=False, archive=str(archive), stage_gates=False, quiet=quiet,
+        code = apply(argparse.Namespace(target=args.target, dry_run=False, archive=str(archive), stage_gates=False, quiet=quiet,
                                         tokens=tokens))
+        if code == 0 and not change and not quiet and not released_entry():
+            say("apply_next")
+        return code
     finally:
         if not given:
             archive.unlink(missing_ok=True)
