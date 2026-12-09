@@ -101,19 +101,16 @@ def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) ->
     known = {rule["id"] for rule in methodology.get("rules", [])}
     given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     found = [Finding("error", msg("verify_disabled_unknown", name)) for name, entry in given.items()
-             if isinstance(entry, dict) and "off" in entry and name not in known]
+             if isinstance(entry, dict) and entry.get("enabled") is False and name not in known]
     found += [Finding("error", msg("verify_module_twice", name)) for name in twice(rules)]
     for rule in rules:
         command = rule.get("command")
         if command is not None and not (isinstance(command, list) and command and all(isinstance(a, str) for a in command)
                                         and rule.get("gate") in command):
             found.append(Finding("error", msg("verify_command_invalid", rule.get("id"))))
-        if "off" not in rule:
-            gate = rule.get("gate")
-            if gate and not (root / gate).exists():
-                found.append(Finding("error", msg("verify_gate_missing", rule.get("id"), gate)))
-        elif not rule["off"]["reason"]:
-            found.append(Finding("error", msg("verify_disabled_silent", rule.get("id"))))
+        gate = rule.get("gate")
+        if "off" not in rule and gate and not (root / gate).exists():
+            found.append(Finding("error", msg("verify_gate_missing", rule.get("id"), gate)))
     found += [Finding("error", msg("verify_module_missing", rule["id"])) for rule in load_methodology()["rules"] if rule["id"] not in known]
     return found
 

@@ -104,15 +104,13 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
                     "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]}
         result = json.loads(out.read_text(encoding="utf-8"))
     result["unchecked"] = missing + result["unchecked"]
-    off = {"reason": msg("stage_reason")}
-
     def edit(data: dict) -> dict | None:
         holders = [data.setdefault("rules", {}).setdefault(name, {}) for name in result["failed"]]
         apps = {app.get("id"): app for app in data.get("apps", []) if isinstance(app, dict)}
         holders += [apps[app]["entries"][role] for app, role in (item.split("/") for item in result["roles"])]
-        added = [holder for holder in holders if "off" not in holder]
+        added = [holder for holder in holders if holder.get("enabled") is not False]
         for holder in added:
-            holder["off"] = dict(off)
+            holder["enabled"] = False
         return added or None
 
     manifest_rewritten(root, edit)

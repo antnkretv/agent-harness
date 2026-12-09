@@ -302,7 +302,7 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="check-all.py --stage")
         project = self.read_json(PROJECT)
-        self.check(msg("smoke_stage_clean"), not any("off" in entry for entry in project.get("rules", {}).values()))
+        self.check(msg("smoke_stage_clean"), not any("enabled" in entry for entry in project.get("rules", {}).values()))
         self.commit("chore: гейты на коде проекта")
         self.installed_head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
         return self.expect(msg("smoke_verify"), self.harness("verify"))
@@ -378,7 +378,7 @@ class Smoke:
                     reason=".agents/rules/legacy.mdc")
         self.restore()
         manifest = self.read_json(PROJECT)
-        manifest["rules"] = {"adr-reference": {"off": {}}}
+        manifest["rules"] = {"adr-reference": {"enabled": True}}
         self.write_json(PROJECT, manifest)
         self.expect(msg("smoke_silent_disable"), self.harness("verify", "--no-gates"), -1, reason="adr-reference")
         self.restore()
@@ -473,7 +473,7 @@ class Smoke:
         seed = "src/.csharpierignore"
         placed = (self.repo / seed).is_file()
         project = self.read_json(PROJECT)
-        project["rules"] = {"dotnet-format": {"off": {"reason": "раскладку держит IDE"}}}
+        project["rules"] = {"dotnet-format": {"enabled": False}}
         self.write_json(PROJECT, project)
         self.expect(msg("smoke_dotnet_format_off"), self.apply())
         self.check(msg("smoke_seed_kept"), placed and (self.repo / seed).is_file())
@@ -592,7 +592,7 @@ class Smoke:
         self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="check-all.py --stage")
         rules = self.read_json(PROJECT).get("rules", {})
         staged = run(["git", "diff", "--cached", "--name-only"], self.repo).stdout.split()
-        self.check(msg("smoke_stage_off"), any(entry.get("off", {}).get("reason") == "включается отдельным PR" for entry in rules.values())
+        self.check(msg("smoke_stage_off"), any(entry == {"enabled": False} for entry in rules.values())
                    and PROJECT in staged and set(staged) <= {PROJECT, ".harness/project/lock.json"})
 
     def reported(self) -> None:
@@ -678,8 +678,7 @@ class Smoke:
         self.check(msg("smoke_modules_unpicked"), not any((self.repo / path).exists() for path in MODULE_FILES)
                    and all((self.repo / path).is_file() for path in CORE_FILES))
         project = self.read_json(PROJECT)
-        off = {"reason": "в проекте нет текстов"}
-        project["rules"] = {rule: {"off": dict(off)} for rule in RULES_OFF}
+        project["rules"] = {rule: {"enabled": False} for rule in RULES_OFF}
         self.write_json(PROJECT, project)
         if not self.expect(msg("smoke_rules_off"), self.apply()):
             return

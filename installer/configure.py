@@ -541,26 +541,26 @@ def module_entries(s: Session, apps: list[dict]) -> dict:
         picked = s.value(f"modules.{name}", lenient(name, spec, values, multi, bounds), default if multi else default[0])
         picked = picked if isinstance(picked, list) else [picked]
         if OFF in picked:
-            off = own_off(s, f"modules.{name}")
-            if off:
-                entries[name] = {"off": off}
+            if own_off(s, f"modules.{name}"):
+                entries[name] = {"enabled": False}
             continue
-        for field in OFF_FIELDS:
-            s.answers.pop(f"modules.{name}.off.{field}", None)
+        s.answers.pop(f"modules.{name}.enabled", None)
         chosen = [extension for extension in spec.get("extensions", {}) if extension in picked]
         entries[name] = module_settings(s, name, spec, chosen, entries)
         for extension in spec.get("extensions", {}):
-            if extension not in chosen and (off := own_off(s, f"modules.{name}.extensions.{extension}")):
-                entries[name].setdefault("extensions", {})[extension] = {"off": off}
+            if extension not in chosen and own_off(s, f"modules.{name}.extensions.{extension}"):
+                entries[name].setdefault("extensions", {})[extension] = {"enabled": False}
     return entries
 
 
-OFF_FIELDS = ("reason",)
+def off_flag(raw) -> bool:
+    if raw is False or raw == "false":
+        return False
+    raise ValueError(msg("answer_not_option", raw, "false"))
 
 
-def own_off(s: Session, holder: str) -> dict:
-    found = {field: s.value(f"{holder}.off.{field}", present, MISSING, decision=False) for field in OFF_FIELDS}
-    return {field: value for field, value in found.items() if value is not MISSING} if found["reason"] is not MISSING else {}
+def own_off(s: Session, holder: str) -> bool:
+    return s.value(f"{holder}.enabled", off_flag, MISSING, decision=False) is False
 
 
 def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entries: dict) -> dict:
@@ -601,8 +601,8 @@ APP_PARSERS = {"path": matching(r"[^\s/][^\s]*"), "stack": one_of(list(KNOWN_STA
 
 def holder_answers(prefix: str, holder: dict) -> dict:
     found = {f"{prefix}.settings.{key}": value for key, value in (holder.get("settings") or {}).items()}
-    off = holder.get("off") if isinstance(holder.get("off"), dict) else {}
-    found.update({f"{prefix}.off.{field}": off[field] for field in OFF_FIELDS if field in off})
+    if holder.get("enabled") is False:
+        found[f"{prefix}.enabled"] = False
     return found
 
 
@@ -653,7 +653,7 @@ def known_id(key: str, catalog: dict) -> None:
     rest = parts[2:]
     if spec is not None and rest[:1] == ["extensions"] and len(rest) > 1:
         spec, rest = spec.get("extensions", {}).get(rest[1]), rest[2:]
-    if spec is not None and (not rest or rest == ["off", "reason"]
+    if spec is not None and (not rest or rest == ["enabled"]
                              or len(rest) == 2 and rest[0] == "settings" and rest[1] in spec.get("settings", {})):
         return
     raise Refusal(msg("configure_unknown_id", key))
