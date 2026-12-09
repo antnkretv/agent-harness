@@ -305,14 +305,15 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
 
 
 def stack_files(root: Path, project: dict) -> list[Finding]:
-    return [finding for solution in manifest_defaults().dotnet_solutions(project) for finding in solution_pin(root, solution)]
+    folders = dict.fromkeys(str(app.get("path") or ".") for app in manifest_defaults().dotnet_apps(project))
+    return [finding for folder in folders for finding in app_pin(root, folder)]
 
 
-def solution_pin(root: Path, solution: str) -> list[Finding]:
-    found = shipped_module("lib/dotnet_sdk.py").pin(root / solution, root)
-    where = found.path.relative_to(root).as_posix()
+def app_pin(root: Path, folder: str) -> list[Finding]:
+    found = shipped_module("lib/dotnet_sdk.py").pin_folder((root / folder).resolve(), root.resolve())
+    where = found.path.relative_to(root.resolve()).as_posix()
     if found.problem == "missing":
-        return [Finding("error", msg("verify_global_json", solution, where))]
+        return [Finding("error", msg("verify_global_json", folder, where))]
     if found.problem == "unreadable":
         return [Finding("error", msg("verify_global_json_unreadable", where))]
     if found.problem:
