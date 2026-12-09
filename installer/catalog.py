@@ -142,17 +142,6 @@ def shipped_bytes(kit_dir: Path, kit: dict, path: str, meta: dict) -> bytes:
     return data
 
 
-def at_targets(meta: dict, catalog: dict) -> dict[str, str]:
-    module = owner(meta)
-    return {f"{module}/{name}": spec[meta["at"]] for name, spec in catalog["modules"][module]["extensions"].items()}
-
-
-def installed_path(path: str, meta: dict, paths: frozenset[str], catalog: dict) -> str:
-    if "at" not in meta:
-        return path
-    return next(target for extension, target in at_targets(meta, catalog).items() if extension in paths)
-
-
 @functools.cache
 def docs_defaults() -> tuple[tuple[str, str], ...]:
     return tuple(sorted(load_catalog()["docs"]["defaults"]["paths"].items(), key=lambda pair: -len(pair[1])))
@@ -175,7 +164,7 @@ def file_modules(meta: dict) -> list[str]:
     return [module] if isinstance(module, str) else list(module)
 
 
-FILE_FIELDS = ("module", "also", "at", "app", "role", "place", "render", "extend", "executable")
+FILE_FIELDS = ("module", "also", "app", "role", "place", "render", "extend", "executable")
 SOURCE_KEYS = ("leaks",)
 
 

@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import UNCHECKED, forge, module_paths, msg, policy, release_branches, secrets, setting, title  # noqa: E402
+from ci_common import UNCHECKED, forge, module_paths, msg, policy, secrets, setting, title  # noqa: E402
 from manifest import catalog_module, event_readers, secrets_use  # noqa: E402
 
 
@@ -121,15 +121,14 @@ def main() -> int:
         return UNCHECKED if isinstance(error, forge.ForgeUnavailable) else 1
     secrets_missing = check_secrets()
     failed += ensure_event_hook()
-    release, base = release_branches()
     try:
-        problems = forge.setup_problems(base, release)
+        problems = forge.setup_problems()
     except forge.ForgeError as error:
         problems = [msg("setup_settings_unread", error)]
     for problem in problems:
         print(problem, file=sys.stderr)
     failed += len(problems)
-    steps = forge.owner_steps(base, release)
+    steps = forge.owner_steps()
     if steps:
         print()
         print(steps)

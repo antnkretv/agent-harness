@@ -11,10 +11,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .catalog import load_kit
+from .catalog import effective, load_kit
 from .configure import origin_url
-from .prompt import answered
-from .install import apply
+from .prompt import answered, rollback
+from .install import apply, released_entry, tokens_asked
 from .lock_install import archive_build, loader
 from .resources import KIT_ENTRY, LOADER, LOCK, PROJECT, Refusal, git, kit_root, kit_tree, msg, read_lock, repository, say, sha256
 
@@ -38,20 +38,30 @@ def configured(args: argparse.Namespace, change: bool) -> int:
         if not sign or not key.strip():
             raise Refusal(msg("configure_answer_shape", pair))
         scripted[key.strip()] = value
-    problems = answered(root, change, scripted)
-    if problems:
-        for line in problems:
-            print("  - " + line)
-        raise Refusal(msg("configure_invalid", PROJECT))
+    kit, restore = own_kit(), rollback(root)
+    try:
+        problems = answered(root, change, scripted)
+        if problems:
+            for line in problems:
+                print("  - " + line)
+            raise Refusal(msg("configure_invalid", PROJECT))
+        tokens = tokens_asked(root, kit, effective(json.loads((root / PROJECT).read_text(encoding="utf-8")))) \
+            if released_entry() and not change and not quiet else {}
+    except Refusal:
+        restore()
+        raise
     if not quiet:
         say("configure_done", PROJECT)
     given = getattr(args, "archive", None)
     if change and not given:
         return apply(argparse.Namespace(target=args.target, dry_run=False, archive=None, stage_gates=False))
-    kit = own_kit()
     archive = Path(given).resolve() if given else released(kit, kit["version"])
     try:
-        return apply(argparse.Namespace(target=args.target, dry_run=False, archive=str(archive), stage_gates=False, quiet=quiet))
+        code = apply(argparse.Namespace(target=args.target, dry_run=False, archive=str(archive), stage_gates=False, quiet=quiet,
+                                        tokens=tokens))
+        if code == 0 and not change and not quiet and not released_entry():
+            say("apply_next")
+        return code
     finally:
         if not given:
             archive.unlink(missing_ok=True)

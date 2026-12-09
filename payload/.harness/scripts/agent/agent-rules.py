@@ -19,7 +19,7 @@ if "--root" in sys.argv[:-1]:
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg, template_content  # noqa: E402
 from git_command import git_run  # noqa: E402
 
-ADAPTER_RULES = agent_links.RULE_FOLDERS
+ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 RULE_SUFFIXES = (".md", ".mdc")
 CURSOR_RULES = ".cursor/rules"
@@ -159,6 +159,7 @@ class Plan:
         self.moves: dict[str, str] = {}
         self.folders: dict[str, str] = {}
         self.unmatched: list[str] = []
+        self.mentions: list[str] = []
         self.problems: list[str] = []
         self.tracked = agent_links.tracked_rules(Path(ROOT))
         self.taken = {path.casefold(): path for path in own_tree(agent_links.RULES) + sorted(layer)
@@ -321,71 +322,46 @@ def outside_code(text: str, change) -> str:
 
 class Mentions:
 
-    ADAPTER_PATH = re.compile(r"(?<![\w./@-])((?:\.cursor|\.claude|\.codex)/(?:rules|skills)(?:/(?:[\w.@+*?-]|\{[^{}/\s]*\})+)*)")
+    ADAPTER_PATH = re.compile(r"(?<![\w./@-])((?:\.cursor|\.claude|\.codex)/(?:rules|skills)(?:/(?:[\w.@+*?-]|\{[^{}/\s]*\})+)*/?)")
 
-    def __init__(self, plan: Plan, after: set[str]) -> None:
-        self.plan = plan
-        self.after = after
+    def __init__(self, plan: Plan) -> None:
         self.olds = dict(plan.moves)
-        rules = {old: new for old, new in self.olds.items() if old.startswith(ADAPTER_RULES + (agent_links.RULES,))
-                 and new.startswith(agent_links.RULES + "/")}
-        names: dict[str, list[str]] = {}
-        for old, new in rules.items():
-            names.setdefault(posixpath.basename(old), []).append(new)
-        remaining = {posixpath.basename(path) for path in after}
-        self.names = {name: news[0] for name, news in names.items()
-                      if len(news) == 1 and name not in remaining and name != posixpath.basename(news[0])}
-        self.rules_moved = any(old.startswith(ADAPTER_RULES) for old in self.olds)
         pairs = {**plan.moves, **{old: new for old, new in plan.folders.items() if new.endswith(".md")}}
-        self.exact = sorted(((old, new) for old, new in pairs.items()
-                             if old != new and not old.startswith(ADAPTER_RULES + ADAPTER_SKILLS)),
-                            key=lambda pair: -len(pair[0]))
-        self.vacated = {root for root in ADAPTER_RULES + ADAPTER_SKILLS
-                        if not any(path.startswith(root + "/") and (path in plan.tracked or not root.startswith(ADAPTER_RULES)) for path in after)
-                        and any(old.startswith(root + "/") for old in self.olds)}
-
-    def path(self, found: re.Match) -> str:
-        place = found.group(1)
-        tail = place[len(place.rstrip(".,")):]
-        return self.place(place[:len(place) - len(tail)]) + tail
-
-    def place(self, place: str) -> str:
-        bare = place.rstrip("/")
-        moved = self.plan.moved(bare)
-        if moved != bare:
-            return moved + place[len(bare):]
-        if bare in self.vacated:
-            return (agent_links.RULES if bare.endswith("rules") else agent_links.SKILLS) + place[len(bare):]
-        if self.rules_moved and bare.startswith(ADAPTER_RULES):
-            if any(char in bare for char in "*?{"):
-                root = next(root for root in ADAPTER_RULES if bare.startswith(root))
-                return agent_links.RULES + re.sub(r"\.mdc\b", ".md", bare[len(root):]) + place[len(bare):]
-            named = self.names.get(posixpath.basename(bare))
-            if named:
-                return named
-        return place
+        self.exact = sorted(((old, new) for old, new in pairs.items() if old != new), key=lambda pair: -len(pair[0]))
+        self.roots = ADAPTER_RULES + ADAPTER_SKILLS
+        self.moved = any(old.startswith(self.roots) for old in self.olds)
 
     def __call__(self, text: str) -> str:
-        text = self.ADAPTER_PATH.sub(self.path, text)
         for old, new in self.exact:
             text = re.sub(r"(?<![\w./@-])" + re.escape(old) + r"(?![\w-]|\.\w)", new, text)
-        for name, new in self.names.items():
-            text = re.sub(r"(?<![\w./@-])" + re.escape(name) + r"(?![\w-]|\.\w)", posixpath.basename(new), text)
         return text
+
+    def left(self, path: str, text: str) -> list[str]:
+        if not self.moved:
+            return []
+        found, head = [], FRONT_MATTER.match(text)
+        skipped = head.group(0).count("\n") if head else 0
+        for number, line in enumerate(text.splitlines()[skipped:], skipped + 1):
+            places = [place for place in self.ADAPTER_PATH.findall(line) if place.rstrip("/").startswith(self.roots)
+                      or place.rstrip("/") in self.roots]
+            found += [msg("agent_rules_mention", path, number, place) for place in places]
+            if any(old.endswith(".mdc") for old in self.olds):
+                found += [msg("agent_rules_mention", path, number, ".mdc") for _ in CURSOR_FORMAT.finditer(line)]
+        return found
+
+    def translated(self, pattern: str) -> str:
+        for root in ADAPTER_RULES:
+            pattern = pattern.replace(root, agent_links.RULES)
+        for root in ADAPTER_SKILLS:
+            pattern = pattern.replace(root, agent_links.SKILLS)
+        return re.sub(r"\.mdc\b", ".md", pattern)
 
     def matchers(self, values: list[str]) -> list[str]:
         result: list[str] = []
-        added: list[str] = []
         for pattern in values:
-            hits = [old for old in self.olds if agent_links.glob_matches(pattern, old)]
-            rewritten = self(pattern)
-            alive = any(agent_links.glob_matches(rewritten, path) for path in self.after)
-            if alive or not hits:
-                result.append(rewritten)
-            added += [self.olds[old] for old in hits]
-        for new in added:
-            if not any(agent_links.glob_matches(pattern, new) for pattern in result):
-                result.append(new)
+            result.append(pattern)
+            if any(agent_links.glob_matches(pattern, old) for old in self.olds if old != self.olds[old]):
+                result.append(self.translated(pattern))
         return list(dict.fromkeys(result))
 
 
@@ -406,10 +382,8 @@ def textual(path: str) -> str | None:
 
 
 def compose(plan: Plan) -> dict[str, str]:
-    plan.unmatched = []
-    olds = {old for old in plan.moves}
-    after = (set(plan.files) - olds) | set(plan.moves.values())
-    mentions = Mentions(plan, after)
+    plan.unmatched, plan.mentions = [], []
+    mentions = Mentions(plan)
     written: dict[str, str] = {}
     twins = plan.twin_files()
     for path in sorted(set(plan.files) | set(plan.moves)):
@@ -429,8 +403,6 @@ def compose(plan: Plan) -> dict[str, str]:
             keys, _, body = front_matter(text)
             fallback = posixpath.splitext(posixpath.basename(final))[0]
             body = mentions(body)
-            if path != final:
-                body = CURSOR_FORMAT.sub(".md", body)
             before = matchers_of(keys)
             matchers = mentions.matchers(before)
             if path != final or matchers != before:
@@ -449,6 +421,7 @@ def compose(plan: Plan) -> dict[str, str]:
                 text = "\ufeff" + text
         else:
             text = mentions(text)
+        plan.mentions += mentions.left(final, text)
         if text != original or final != path:
             written[final] = text
     return written
@@ -516,6 +489,8 @@ def main() -> int:
         print(msg("agent_rules_links", path))
     for path in plan.unmatched:
         print(msg("agent_rules_no_matchers", path), file=sys.stderr)
+    for line in plan.mentions:
+        print(line)
     if args.dry_run:
         print(msg("agent_rules_dry_run"))
         return 0

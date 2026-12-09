@@ -82,8 +82,8 @@ class Api:
             raise self.refused(msg("github_gh_timeout", TIMEOUT)) from None
         if done.returncode != 0:
             why = done.stderr.strip() or done.stdout.strip() or msg("github_gh_failed")
-            code = HTTP.search(why)
-            raise self.refused(why, int(code.group(1)) if code else None)
+            code = int(found.group(1)) if (found := HTTP.search(why)) else None
+            raise self.refused(rest.denial(code, why, self.denied), code)
         return done.stdout
 
     def gh_graphql(self, query: str, *, read_only: bool = False, **variables: object) -> dict:
@@ -93,6 +93,19 @@ class Api:
                 continue
             args += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
         return json.loads(self.gh(*args, read_only=read_only)).get("data") or {}
+
+    def rights(self) -> str:
+        from manifest import module_paths
+
+        paths = module_paths()
+        extra = [right for right, needed in (("Issues", "tracker/github-issues" in paths),
+                                             ("Workflows", any(path.startswith("release/") for path in paths))) if needed]
+        return msg("github_rights", self.repo, ", ".join(["Contents", "Pull requests", *extra]))
+
+    def denied(self, status: int) -> str:
+        if status == 401:
+            return msg("github_denied_401", self.rights())
+        return msg("github_denied_403", self.rights())
 
     def token(self) -> str:
         from manifest import environ
@@ -108,11 +121,11 @@ class Api:
 
     def rest(self, method: str, path: str, payload=None, ok: tuple[int, ...] = (200,)):
         return self._request(lambda: rest.request(method, f"{self.rest_url.rstrip('/')}/{path}",
-                                                  self._headers(), self.refused, payload, ok), method == "GET")
+                                                  self._headers(), self.refused, payload, ok, denied=self.denied), method == "GET")
 
     def graphql(self, query: str, variables: dict, *, read_only: bool = False) -> dict:
         payload = self._request(lambda: rest.request("POST", self.graphql_url, self._headers(), self.refused,
-                                                     {"query": query, "variables": variables}), read_only)
+                                                     {"query": query, "variables": variables}, denied=self.denied), read_only)
         problems = [f"{item.get('type') or 'ERROR'}: {item.get('message') or ''}".strip()
                     for item in (payload.get("errors") or [])]
         if problems:
