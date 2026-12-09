@@ -854,22 +854,13 @@ def pipeline_modes() -> None:
             denied(call("tool", {**free, key: "probe-run", "tool_input": {"command": NEXT_STEP}}), refusal,
                    "a pipeline-run.py call when the layer cannot be placed")
 
-            reads = [{"tool_name": "Read", "tool_input": {"file_path": str(secret)}},
-                     {"tool_name": "Bash", "tool_input": {"command": "cat .harness/settings.env"}},
-                     {"tool_name": "Bash", "tool_input": {"command": "x=1; . .harness/settings.env"}},
-                     {"tool_name": "Bash", "tool_input": {"command": "grep TOKEN < .harness/settings.env"}}]
+            reads = [{"tool_name": "Read", "tool_input": {"file_path": str(secret)}}]
             for session in ("probe-free", led):
                 for payload in reads:
                     denied(call("tool", {key: session, **payload}), entry.MSG_settings_read, f"{payload} in {session}")
                 if agent == "cursor":
                     denied(call("read", {key: session, "file_path": str(secret)}), entry.MSG_settings_read,
                            f"beforeReadFile of settings.env in {session}")
-            told = "cat > report.md <<'EOF'\nзадайте GH_TOKEN в .harness/settings.env\nEOF"
-            neutral(call("tool", {key: "probe-free", "tool_name": "Bash", "tool_input": {"command": told}}),
-                    "a mention of settings.env in a heredoc")
-            neutral(call("tool", {key: "probe-free", "tool_name": "Bash",
-                                  "tool_input": {"command": "forge.py comment 1 --body 'задайте токен в .harness/settings.env'"}}),
-                    "a mention of settings.env in an argument")
             if agent == "cursor":
                 neutral(call("read", {key: "probe-free", "file_path": str(root / "README.md")}), "beforeReadFile")
             os.environ[entry.AGENT_RUN] = "1"

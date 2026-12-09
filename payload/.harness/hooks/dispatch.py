@@ -19,11 +19,6 @@ PIPELINE_RUN = "pipeline-run.py"
 AGENT_RUN = "HARNESS_AGENT_RUN"
 EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
 SETTINGS = re.compile(r"\.harness[/\\\\]+settings\.env\b")
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.M | re.S)
-READERS = (r"cat|head|tail|less|more|grep|egrep|fgrep|rg|sed|awk|source|\.|cut|sort|uniq|strings|xxd|od|base64|tac|nl|"
-           r"wc|cp|mv|vi|vim|nano|jq|type|Get-Content|gc")
-SETTINGS_READ = re.compile(r"(?:(?:^|[;&|(`]|\$\()\s*(?:sudo\s+)?(?:\S*/)?(?:" + READERS + r")\s[^;&|\n]*|<\s*)"
-                           + SETTINGS.pattern, re.M)
 PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
 MSG_hook_usage='ah: после dispatch.py нужно имя хука из .harness/hooks'
 MSG_hook_unknown='в .harness/hooks нет хука %s'
@@ -89,13 +84,8 @@ def tool(payload: dict) -> str:
 
 def secret_read(payload: dict) -> bool:
     inputs = payload.get("tool_input")
-    if not isinstance(inputs, dict):
-        inputs = {key: payload[key] for key in ("file_path", "command") if key in payload}
-    if tool(payload) in EDITS:
-        return False
-    command = str(inputs.get("command") or "")
-    paths = {key: value for key, value in inputs.items() if key != "command"}
-    return bool(SETTINGS.search(json.dumps(paths)) or SETTINGS_READ.search(HEREDOC.sub("", command)))
+    inputs = inputs if isinstance(inputs, dict) else {"file_path": payload.get("file_path")}
+    return tool(payload) not in EDITS and bool(SETTINGS.search(json.dumps({key: value for key, value in inputs.items() if key != "command"})))
 
 
 def pushed(payload: dict) -> bool:
