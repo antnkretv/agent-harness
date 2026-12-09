@@ -116,7 +116,7 @@ def overlay(kit: Path, target: Path, config: dict, layer: dict) -> None:
         raise Refusal(msg("review_bootstrap_symlink"))
     if platform.exists():
         shutil.rmtree(intended)
-    shutil.copytree(kit / "payload/.harness/project", intended / "project")
+    (intended / "project").mkdir(parents=True)
     for path, item in layer.items():
         destination = target / path
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -128,7 +128,6 @@ def overlay(kit: Path, target: Path, config: dict, layer: dict) -> None:
 
 def overlaid(kit: Path, config: dict, layer: dict) -> dict[str, str]:
     files = {path: sha256(item.content) for path, item in layer.items()}
-    files |= {f".harness/project/{path}": value for path, value in inventory(kit / "payload/.harness/project").items()}
     files[PROJECT] = sha256(json_text(config).encode())
     return files
 
