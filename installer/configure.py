@@ -555,7 +555,7 @@ def module_entries(s: Session, apps: list[dict]) -> dict:
     return entries
 
 
-OFF_FIELDS = ("reason", "replacement")
+OFF_FIELDS = ("reason",)
 
 
 def own_off(s: Session, holder: str) -> dict:
@@ -653,7 +653,7 @@ def known_id(key: str, catalog: dict) -> None:
     rest = parts[2:]
     if spec is not None and rest[:1] == ["extensions"] and len(rest) > 1:
         spec, rest = spec.get("extensions", {}).get(rest[1]), rest[2:]
-    if spec is not None and (not rest or rest[:1] == ["off"] and rest[1:] in (["reason"], ["replacement"])
+    if spec is not None and (not rest or rest == ["off", "reason"]
                              or len(rest) == 2 and rest[0] == "settings" and rest[1] in spec.get("settings", {})):
         return
     raise Refusal(msg("configure_unknown_id", key))

@@ -176,7 +176,7 @@ export default defineConfig(
 ## Стек без адаптера
 
 Для `python`, `go`, `jvm` и `other` комплект своих архитектурных тестов не несет. Правило не
-снимается молча: приложение обязано назвать замену.
+снимается молча: приложение обязано назвать причину.
 
 - **`entries.architecture`:** точка входа гейта, который держит границы приложения: тест импортов
   (`import-linter` у Python, `go-arch-lint` или `depguard` у Go, ArchUnit у JVM) или свой скрипт.
@@ -287,7 +287,7 @@ export default defineConfig(
 | `comment-layer` | Комментарии чинятся по [стандарту комментариев](../../payload/.agents/rules/ah-code-comments.md); пределы - [настройки правила](harness-parameters.md#comment-layer) |
 | `test-usefulness` | Сценарии без своего правила удаляются по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) |
 
-Правило, не применимое к проекту, остается снятым: запись `rules.<id>.off` с `reason` и `replacement`
+Правило, не применимое к проекту, остается снятым: запись `rules.<id>.off` с `reason`
 ([как снять правило](harness-parameters.md#как-снять-правило)).
 
 ## Коды выхода

@@ -249,14 +249,13 @@ def off_texts(catalog: dict, project: dict, path: str) -> dict:
     entry = (project.get("modules") or {}).get(name)
     holder = ((entry.get("extensions") or {}).get(extension) if extension else entry) if isinstance(entry, dict) else None
     if isinstance(holder, dict) and isinstance(holder.get("off"), dict):
-        return {"reason": holder["off"].get("reason", ""), "replacement": holder["off"].get("replacement", ""), "module": path}
+        return {"reason": holder["off"].get("reason", ""), "module": path}
     if name == STACK:
-        return {"reason": msg("off_stack", extension), "replacement": msg("off_stack_replacement"), "module": path}
+        return {"reason": msg("off_stack", extension), "module": path}
     if extension and module_on(entry):
-        return {"reason": msg("off_extension", extension, name), "replacement": msg("off_extension_replacement"),
-                "module": path}
+        return {"reason": msg("off_extension", extension, name), "module": path}
     off = ((catalog.get("modules") or {}).get(name) or {}).get("off") or {}
-    return {"reason": off.get("reason", msg("off_module", name)), "replacement": off.get("replacement", ""), "module": path}
+    return {"reason": off.get("reason", msg("off_module", name)), "module": path}
 
 
 def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
@@ -268,8 +267,7 @@ def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
         known.add(record.get("id"))
         entry = given.get(record.get("id"))
         if isinstance(entry, dict) and isinstance(entry.get("off"), dict):
-            record["off"] = {"reason": entry["off"].get("reason", ""), "replacement": entry["off"].get("replacement", ""),
-                             "module": ""}
+            record["off"] = {"reason": entry["off"].get("reason", ""), "module": ""}
         elif record.get("module") not in paths:
             record["off"] = off_texts(catalog, project, str(record.get("module")))
         records.append(record)

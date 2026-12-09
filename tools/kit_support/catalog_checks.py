@@ -24,10 +24,10 @@ PROVIDER = {"shape": "object", "properties": {
     "delegate": {"shape": "object", "required": True, "properties": {
         "create": {"shape": "texts"}, "start": ARGV, "resume": ARGV, "mode": {"shape": "text", "pattern": "--[a-z-]+"},
         "learn": {"shape": "text"}}}}}
-NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS, REASON_WORDS, REPLACEMENT_WORDS = 5, 8, 12, 14, 30
+NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 8, 12, 14
 STANDARD_ROWS = {
     "`modules.<м>.title`": NAME_WORDS, "`modules.<м>.question`": QUESTION_WORDS, "`off.reason`": REASON_WORDS,
-    "`off.replacement`": REPLACEMENT_WORDS, "`extensions.<р>.title`": NAME_WORDS, "`settings.<н>.title`": SETTING_NAME_WORDS,
+    "`extensions.<р>.title`": NAME_WORDS, "`settings.<н>.title`": SETTING_NAME_WORDS,
 }
 MODULE_FIELDS = frozenset({"title", "question", "item", "requires", "events", "readsIssues", "forgeSecrets", "agent", "secretsUse",
                            "select", "default", "required", "off", "settings", "extensions"})
@@ -47,7 +47,6 @@ SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
 NAME_START = re.compile(r"[a-z.\d]")
 PHRASE_CAPITAL = re.compile(r"[А-ЯЁ](?![А-ЯЁ])")
-OFF_ADVICE = re.compile(r"\bconfigure\b|\bah (?:init|change)\b|ah\.py|<комплект>|install\.py|--reopen|включите|подключите", re.I)
 TYPOGRAPHY = re.compile(r"[—–«»…→]|кэш", re.I)
 
 
@@ -98,9 +97,6 @@ def catalog_problems(modules: dict) -> list[str]:
         if not spec.get("required"):
             off = spec.get("off", {})
             problems += text_breaks(f"{name}.off.reason", off.get("reason"), REASON_WORDS)
-            problems += text_breaks(f"{name}.off.replacement", off.get("replacement"), REPLACEMENT_WORDS)
-            if OFF_ADVICE.search(str(off.get("replacement", ""))):
-                problems.append(broken(f"{name}.off.replacement", off["replacement"], msg("kit_text_advice")))
         default = spec.get("default")
         if default is not None and not set(default if isinstance(default, list) else [default]) <= set(extensions):
             problems.append(msg("kit_catalog_module_default", name))

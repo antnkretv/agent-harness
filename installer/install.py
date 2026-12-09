@@ -103,7 +103,7 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
                     "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]}
         result = json.loads(out.read_text(encoding="utf-8"))
     result["unchecked"] = missing + result["unchecked"]
-    off = {"reason": msg("stage_reason"), "replacement": msg("stage_replacement")}
+    off = {"reason": msg("stage_reason")}
 
     def edit(data: dict) -> dict | None:
         holders = [data.setdefault("rules", {}).setdefault(name, {}) for name in result["failed"]]
