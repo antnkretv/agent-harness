@@ -33,6 +33,7 @@ from .resources import (
     read_lock,
     repository,
     say,
+    stage_changed,
 )
 from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
@@ -217,8 +218,11 @@ def apply(args: argparse.Namespace) -> int:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
         if args.stage_gates and not pending:
             say("stage_running", CHECK_ALL)
+            stage_changed(root, args.before)
+            args.gated = True
             staged = stage_gates(root, project)
             write_lock(root, kit, tree)
+            git(root, "add", "--", PROJECT, LOCK)
     for path, state in [] if released else (installer.report if shown else []) + installer.notes:
         print(f"  {state:<14} {path}")
     if shown:

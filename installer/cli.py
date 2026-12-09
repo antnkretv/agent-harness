@@ -67,10 +67,10 @@ def main() -> int:
         if args.command not in STAGED or getattr(args, "dry_run", False):
             return args.handler(args)
         root = repository(args.target)
-        before = worktree_state(root)
+        args.before = worktree_state(root)
         code = args.handler(args)
-        if code == 0:
-            stage_changed(root, before)
+        if code == 0 and not getattr(args, "gated", False):
+            stage_changed(root, args.before)
         return code
     except Refusal as refusal:
         print(str(refusal), file=sys.stderr)

@@ -591,7 +591,9 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="check-all.py --stage")
         rules = self.read_json(PROJECT).get("rules", {})
-        self.check(msg("smoke_stage_off"), any(entry.get("off", {}).get("reason") == "включается отдельным PR" for entry in rules.values()))
+        staged = run(["git", "diff", "--cached", "--name-only"], self.repo).stdout.split()
+        self.check(msg("smoke_stage_off"), any(entry.get("off", {}).get("reason") == "включается отдельным PR" for entry in rules.values())
+                   and PROJECT in staged and set(staged) <= {PROJECT, ".harness/project/lock.json"})
 
     def reported(self) -> None:
         self.bootstrap()
