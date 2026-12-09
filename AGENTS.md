@@ -3,7 +3,7 @@
 | Путь | Что это |
 | --- | --- |
 | `payload/` | файлы, которые комплект ставит в проекты |
-| `installer/` | установщик: вход `installer/ah.py`, манифест комплекта `installer/kit.json`, каталог модулей `installer/modules.json` |
+| `installer/` | установщик: вход `installer/ah.py`, состав комплекта `installer/kit.json`, каталог модулей `installer/modules.json` |
 | `tools/kit.py` | сборка, сверка и smoke |
 
 Устройство комплекта, проверка, правка и выпуск - [MAINTAINING.md](MAINTAINING.md).
