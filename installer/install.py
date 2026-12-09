@@ -45,10 +45,11 @@ GLOSSARY_RULE = kit_path(".harness/scripts/check/vale-lint.py")
 PROVISIONING = kit_path(".harness/utils/provisioning/scripts/")
 
 
-def write_lock(root: Path, kit: dict, tree: str) -> None:
+def write_lock(root: Path, kit: dict, tree: str, gates: str = "") -> None:
     lock = {
         "kit": {key: value for key, value in {**kit, "tree": tree}.items() if key in KIT_FIELDS and value},
         "manifest": git(root, "hash-object", "--", PROJECT),
+        **({"gates": gates} if gates else {}),
     }
     (root / LOCK).parent.mkdir(parents=True, exist_ok=True)
     (root / LOCK).write_text(json_text(lock), encoding="utf-8", newline="\n")
@@ -201,7 +202,8 @@ def apply(args: argparse.Namespace) -> int:
         installer.report += moved.report + [(path, msg("state_updated")) for path in trimmed]
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
-        write_lock(root, kit, tree)
+        gates = lock.get("gates", "") if lock.get("gates") == tree else ""
+        write_lock(root, kit, tree, gates)
         if not (root / SETTINGS).exists() and (root / kit_path(SETTINGS_DEFAULTS)).is_file():
             shutil.copyfile(root / kit_path(SETTINGS_DEFAULTS), root / SETTINGS)
             installer.report.append((SETTINGS, msg("state_created")))
@@ -218,7 +220,8 @@ def apply(args: argparse.Namespace) -> int:
         if args.stage_gates and not pending:
             say("stage_running", CHECK_ALL)
             staged = stage_gates(root, project)
-            write_lock(root, kit, tree)
+            gates = tree
+            write_lock(root, kit, tree, gates)
     for path, state in [] if released else (installer.report if shown else []) + installer.notes:
         print(f"  {state:<14} {path}")
     if shown:
@@ -246,7 +249,7 @@ def apply(args: argparse.Namespace) -> int:
         for name, value in getattr(args, "tokens", {}).items():
             stored(root / SETTINGS, name, value)
         say("apply_release_next", skill_path(loader().home_of(kit) / SKILL))
-    elif not args.dry_run and not quiet and not args.stage_gates:
+    elif not args.dry_run and not quiet and not args.stage_gates and not gates:
         say("apply_next")
     return 0
 
