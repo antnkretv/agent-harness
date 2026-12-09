@@ -163,13 +163,8 @@ run_installer() {
 }
 
 install_sdk() {
-  local log="$installer_dir/install.log" status=0
   [ ! -x "$INSTALL_DIR/dotnet" ] || "$INSTALL_DIR/dotnet" build-server shutdown >/dev/null 2>&1 || true
-  run_installer "$@" 2>"$log" || status=$?
-  cat "$log" >&2
-  if [ "$status" -ne 0 ] || grep -q '^cp: ' "$log"; then
-    die @dotnet_sdk_copy_failed "$INSTALL_DIR"
-  fi
+  run_installer "$@" || die @dotnet_sdk_copy_failed "$INSTALL_DIR"
 }
 
 existing=""
