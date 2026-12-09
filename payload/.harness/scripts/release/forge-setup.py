@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import UNCHECKED, forge, module_paths, msg, policy, secrets, setting, title  # noqa: E402
-from manifest import catalog_module, event_readers, secrets_use  # noqa: E402
+from manifest import catalog_module, ci_on, event_readers, secrets_use  # noqa: E402
 
 
 def wanted_labels() -> dict[str, str]:
@@ -24,6 +24,8 @@ def wanted_labels() -> dict[str, str]:
 
 def required_secrets() -> dict[str, str]:
     needed: dict[str, str] = {}
+    if not ci_on():
+        return needed
     paths = module_paths()
     readers = [path for path in paths if catalog_module(path).get("readsIssues")]
     for path in paths:
@@ -128,7 +130,7 @@ def main() -> int:
     for problem in problems:
         print(problem, file=sys.stderr)
     failed += len(problems)
-    steps = forge.owner_steps()
+    steps = forge.owner_steps() if ci_on() else ""
     if steps:
         print()
         print(steps)

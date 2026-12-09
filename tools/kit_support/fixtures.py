@@ -18,8 +18,8 @@ STACK_ANSWERS = {
                'apps.dotnet.entries={"format": {"command": "dotnet tool restore && dotnet tool run csharpier check ."}, '
                '"lint": {"command": "dotnet build Sample.slnx -c Release"}, '
                '"analyze": {"command": "dotnet build Sample.slnx -c Release"}, '
-               '"test": {"command": "dotnet test Sample.slnx -c Release --no-build"}}',
-               'apps.dotnet.waivers={"architecture": "в образце нет архитектурных тестов"}'),
+               '"test": {"command": "dotnet test Sample.slnx -c Release --no-build"}, '
+               '"architecture": {"off": {"reason": "в образце нет архитектурных тестов"}}}'),
     "node": ("apps.web.path=apps/web", "apps.web.stack=node", "apps.web.check=npm run check",
              'apps.web.entries={"format": {"command": "npm run lint"}, "lint": {"command": "npm run lint"}, '
              '"analyze": {"command": "npm run typecheck"}, "architecture": {"command": "npm run lint"}, '

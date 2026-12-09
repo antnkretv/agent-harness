@@ -17,13 +17,6 @@ variables:
     name: harness
     action: access
 
-.harness-agent-account:
-  environment:
-    name: harness-agent
-    action: access
-  variables:
-    GITLAB_TOKEN: $AGENT_GITLAB_TOKEN
-
 .harness-toolchain:
   before_script:
     - python3 .harness/ah.py install

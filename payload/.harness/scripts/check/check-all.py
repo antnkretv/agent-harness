@@ -192,8 +192,7 @@ def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None =
 
 
 def disabled(title: str, off: dict) -> Outcome:
-    note = msg("all_disabled", off["reason"], off["replacement"]) if off.get("replacement") else off["reason"]
-    return Outcome(title, "skipped", note=note, off=off.get("module", ""))
+    return Outcome(title, "skipped", note=off["reason"], off=off.get("module", ""))
 
 
 def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
