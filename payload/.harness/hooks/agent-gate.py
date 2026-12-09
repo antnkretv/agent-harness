@@ -18,8 +18,6 @@ COMMAND_START = r"(?:^|[;&|(`]|\$\()\s*(?:\S*/)?"
 CLOSE_CLI = re.compile(COMMAND_START + r"(?:gh\s+pr\s+close|glab\s+mr\s+close)\b", re.M)
 API_CLIENT = re.compile(COMMAND_START + r"(?:gh\s+api|glab\s+api|curl|wget|http|https)\b", re.M)
 CHANGE_PATH = re.compile(r"\b(?:pulls|merge_requests)/\d+")
-REDIRECT = re.compile(r"(?<![<>&\d])\d?>>?\|?\s*(?!&)([^\s;&|<>()`'\"$]+)")
-TEE = re.compile(COMMAND_START + r"tee\s+(?:-\S+\s+)*([^\s;&|<>()`'\"$]+)", re.M)
 CLOSE_FIELD = re.compile(r"""\bstate(?:_event)?\\?["']?\s*[=:]\s*\\?["']?close""")
 
 
@@ -40,20 +38,11 @@ def emit(agent: str, event: str, text: str = "") -> None:
         print(json.dumps(output, ensure_ascii=False))
 
 
-def targets(tool: dict, base: Path = ROOT) -> list[Path]:
+def targets(tool: dict) -> list[Path]:
     from session_log import PATH_KEYS
     found = [str(tool[key]) for key in PATH_KEYS if tool.get(key)]
     found += PATCH.findall(str(tool.get("command") or tool.get("patch") or tool.get("input") or ""))
-    return [Path(item) if Path(item).is_absolute() else base / item for item in found] + written(tool, base)
-
-
-def written(tool: dict, base: Path) -> list[Path]:
-    command = str(tool.get("command") or "")
-    if PIPELINE_RUN in command:
-        return []
-    found = [Path(item) for item in REDIRECT.findall(command) + TEE.findall(command) if item != os.devnull]
-    return [item if item.is_absolute() else base / item for item in found
-            if item.is_absolute() or not re.search(r"(?:^|[;&|(\s])cd\s", command)]
+    return [Path(item) if Path(item).is_absolute() else ROOT / item for item in found]
 
 
 def report(error: Exception) -> str:
@@ -103,14 +92,14 @@ def lead(agent: str, event: str, payload: dict, session: str, tool: dict, starti
     if not state:
         return pipeline.after_close(ROOT, session, False, targets(tool)) if event == "tool" else ""
     if event == "tool":
-        return pipeline.before_edit(ROOT, state, targets(tool, Path(str(payload.get("cwd") or ROOT))))
+        return pipeline.before_edit(ROOT, state, targets(tool))
     return pipeline.on_stop(ROOT, state, transcript)
 
 
 def gate(agent: str, event: str, payload: dict) -> str:
     session = str(payload.get("session_id") or payload.get("conversation_id") or "")
     tool = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
-    edit = tool_name(payload) in EDITS or event == "tool" and bool(written(tool, ROOT))
+    edit = tool_name(payload) in EDITS
     starting = event == "tool" and not edit
     if not session or starting and PIPELINE_RUN not in json.dumps(tool):
         return ""

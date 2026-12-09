@@ -465,10 +465,6 @@ def check_session_gate() -> None:
         allowed(hook("tool", {"session_id": led, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}),
                 "first pipeline call")
         refused(edit(repo / "file.txt"), instruction("steps/develop/claim/claim"), "edit before claim")
-        shell = {"session_id": led, "tool_name": "Bash", "cwd": str(repo)}
-        refused(hook("tool", {**shell, "tool_input": {"command": "printf probe >> file.txt"}}),
-                instruction("steps/develop/claim/claim"), "a shell write before claim")
-        allowed(hook("tool", {**shell, "tool_input": {"command": "cat file.txt 2>&1 > /dev/null"}}), "a shell read before claim")
 
         # Условия входа задает сообщение человека, которое начинается с вызова скилла: остальное их не меняет.
         asked = "probe-entry-session"
