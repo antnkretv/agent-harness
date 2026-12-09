@@ -200,7 +200,7 @@ class Workspace:
         self.save(data)
 
     def settings(self, path: Path) -> None:
-        source, target = self.common.parent / SETTINGS, path / SETTINGS
+        source, target = self.root / SETTINGS, path / SETTINGS
         if (not source.is_file() or not target.parent.is_dir() or target.exists() or linked(target)
                 or not git("check-ignore", "--", SETTINGS, cwd=path, check=False)):
             return

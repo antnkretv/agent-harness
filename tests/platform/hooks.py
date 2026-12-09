@@ -883,6 +883,32 @@ def pipeline_modes() -> None:
             fail(f"loader must run the hook of a pipeline session with its input: {code!r} {stdout!r}")
 
 
+def check_task_settings() -> None:
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
+    import script_paths  # noqa: F401
+    import task_workspace
+
+    with tempfile.TemporaryDirectory() as work:
+        main, second, task = (Path(work).resolve() / name for name in ("main", "second", "task"))
+        env = probe_env()
+        for argv in (["git", "init", "-q", "-b", "develop", str(main)],
+                     ["git", "-C", str(main), "commit", "-q", "--allow-empty", "-m", "init"]):
+            run(argv, env=env)
+        (main / ".gitignore").write_text("/.harness/settings.env\n", encoding="utf-8")
+        run(["git", "-C", str(main), "add", ".gitignore"], env=env)
+        run(["git", "-C", str(main), "commit", "-q", "-m", "ignore"], env=env)
+        for path, branch in ((second, "second"), (task, "task")):
+            run(["git", "-C", str(main), "worktree", "add", "-q", "-b", branch, str(path)], env=env)
+            (path / ".harness").mkdir()
+        (main / ".harness").mkdir()
+        (main / ".harness" / "settings.env").write_text("GH_TOKEN=main\n", encoding="utf-8")
+        (second / ".harness" / "settings.env").write_text("GH_TOKEN=second\n", encoding="utf-8")
+        task_workspace.Workspace(second).settings(task)
+        placed = task / ".harness" / "settings.env"
+        if not placed.is_file() or placed.read_text(encoding="utf-8") != "GH_TOKEN=second\n":
+            fail("task worktree must take settings.env from the worktree it is allocated from")
+
+
 def main() -> int:
     try:
         check_text_lint()
@@ -897,6 +923,7 @@ def main() -> int:
         check_session_gate()
         check_loader()
         check_pipeline_modes()
+        check_task_settings()
     except (AssertionError, OSError, ValueError, json.JSONDecodeError) as error:
         print(f"hooks: FAIL: {error}", file=sys.stderr)
         return 1
