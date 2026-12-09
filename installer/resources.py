@@ -152,6 +152,18 @@ def fingerprint(path: Path) -> str:
     return ""
 
 
+def staging(handler):
+    @functools.wraps(handler)
+    def staged(args) -> int:
+        root = repository(args.target)
+        before = worktree_state(root)
+        code = handler(args)
+        if code == 0:
+            stage_changed(root, before)
+        return code
+    return staged
+
+
 def stage_changed(root: Path, before: dict[str, str]) -> None:
     changed = [path for path, state in worktree_state(root, unstaged=True).items() if before.get(path) != state]
     if changed:

@@ -34,6 +34,7 @@ from .resources import (
     repository,
     say,
     stage_changed,
+    worktree_state,
 )
 from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
@@ -148,6 +149,8 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
 def apply(args: argparse.Namespace) -> int:
     quiet = getattr(args, "quiet", False)
     root = repository(args.target)
+    before = {} if args.dry_run else worktree_state(root)
+    gated = False
     kit_dir = kit_root()
     kit = load_kit(kit_dir)
     catalog = load_catalog()
@@ -216,8 +219,8 @@ def apply(args: argparse.Namespace) -> int:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
         if args.stage_gates and not pending:
             say("stage_running", CHECK_ALL)
-            stage_changed(root, args.before)
-            args.gated = True
+            stage_changed(root, before)
+            gated = True
             staged = stage_gates(root, project)
             write_lock(root, kit, tree)
             git(root, "add", "--", PROJECT, LOCK)
@@ -248,6 +251,8 @@ def apply(args: argparse.Namespace) -> int:
         for name, value in getattr(args, "tokens", {}).items():
             stored(root / SETTINGS, name, value)
         say("apply_release_next", skill_path(loader().home_of(kit) / SKILL))
+    if not args.dry_run and not gated:
+        stage_changed(root, before)
     return 0
 
 
