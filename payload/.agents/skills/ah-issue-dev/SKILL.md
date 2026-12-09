@@ -8,7 +8,7 @@ description: Разработка задачи до чернового PR, ре�
 
 Issue skill заводит только по просьбе человека. С попутной находкой поступай по политике
 `agents.findings` ([`.agents/rules/ah-scope-findings.md`](../../rules/ah-scope-findings.md)).
-Git-стандарт и имена веток: [`.harness/kit/CONTRIBUTING.md`](../../../.harness/CONTRIBUTING.md).
+Git-стандарт и имена веток: [`.harness/kit/process.md`](../../../.harness/process.md).
 Композиции, определения процессов и параметры review:
 [`.harness/kit/methodology.json`](../../../.harness/methodology.json).
 
@@ -57,14 +57,14 @@ Issue, PR, коммит, комментарий и ответ пиши по ра
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText --out <файл>`, заполни ее слоты и собери
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`.
 Заведи ее коннектором или `tracker.py create --title <заголовок> --body-file <файл> --label <тип>`.
-Заголовок и метки - по [`.harness/kit/CONTRIBUTING.md` §12](../../../.harness/CONTRIBUTING.md#12-задачи).
+Заголовок и метки - по [`.harness/kit/process.md` §12](../../../.harness/process.md#12-задачи).
 {{/if}}
 {{#if module:forge/github}}Предпочитай GitHub connector; `gh` допустим как fallback.{{else}}Предпочитай
 коннектор поставщика кода; запасной путь - `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`.{{/if}}{{#if module:tracker}}
 Запасной путь трекера - `./.harness/hooks/python.cmd .harness/kit/lib/tracker.py`.{{/if}} Перед записью проверь repository, issue/PR, base и head.
 Не публикуй секреты и вывод credential commands.
 PR без мержа закрывай только командой `./.harness/hooks/python.cmd .harness/kit/lib/forge.py close-change <PR> --body-file <файл>`
-с комментарием `text_templates.py render comment/close-note` ([`.harness/kit/CONTRIBUTING.md` §3](../../../.harness/CONTRIBUTING.md#3-pull-requests)).
+с комментарием `text_templates.py render comment/close-note` ([`.harness/kit/process.md` §3](../../../.harness/process.md#3-pull-requests)).
 
 ## План процесса
 

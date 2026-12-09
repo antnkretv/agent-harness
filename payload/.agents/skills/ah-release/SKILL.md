@@ -1,7 +1,7 @@
 ---
 name: ah-release
 argument-hint: "[--merge human|agent]"
-description: Выпуск релиза от среза release PR до итога выката, с правкой сбоя по .harness/kit/CONTRIBUTING.md §11. Использовать, когда человек просит выпустить релиз.
+description: Выпуск релиза от среза release PR до итога выката, с правкой сбоя по .harness/kit/process.md §11. Использовать, когда человек просит выпустить релиз.
 ---
 
 # Релиз
@@ -10,7 +10,7 @@ description: Выпуск релиза от среза release PR до итог�
 `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next release` и выполняй шаги, которые
 он называет: срез, Ready release PR по зеленому Check, мерж release PR, прогон релиза, итог в release PR.
 Правила веток -
-[`.harness/kit/CONTRIBUTING.md` §11](../../../.harness/CONTRIBUTING.md#11-релиз-и-хотфикс).
+[`.harness/kit/process.md` §11](../../../.harness/process.md#11-релиз-и-хотфикс).
 
 Шаг называет свой промпт `.harness/kit/prompts/steps/<процесс>/<шаг>.md`: срез, Ready, мерж, выкатка,
 обратное слияние и объезды правки сбоя `release-fix` и `release-hotfix`. Номер PR правки передай флагом

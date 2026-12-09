@@ -473,7 +473,7 @@ class Smoke:
         seed = "src/.csharpierignore"
         placed = (self.repo / seed).is_file()
         project = self.read_json(PROJECT)
-        project["rules"] = {"dotnet-format": {"off": {"reason": "раскладку держит IDE", "replacement": "раскладку проверяет ревью"}}}
+        project["rules"] = {"dotnet-format": {"off": {"reason": "раскладку держит IDE"}}}
         self.write_json(PROJECT, project)
         self.expect(msg("smoke_dotnet_format_off"), self.apply())
         self.check(msg("smoke_seed_kept"), placed and (self.repo / seed).is_file())
@@ -676,7 +676,7 @@ class Smoke:
         self.check(msg("smoke_modules_unpicked"), not any((self.repo / path).exists() for path in MODULE_FILES)
                    and all((self.repo / path).is_file() for path in CORE_FILES))
         project = self.read_json(PROJECT)
-        off = {"reason": "в проекте нет текстов", "replacement": "не требуется, проверять нечего"}
+        off = {"reason": "в проекте нет текстов"}
         project["rules"] = {rule: {"off": dict(off)} for rule in RULES_OFF}
         self.write_json(PROJECT, project)
         if not self.expect(msg("smoke_rules_off"), self.apply()):
