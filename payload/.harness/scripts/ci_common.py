@@ -35,7 +35,7 @@ import script_paths  # noqa: E402,F401
 import platform_messages  # noqa: E402
 from platform_messages import say, title, title_key  # noqa: E402,F401
 from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E402
-from executables import bash, executable  # noqa: E402,F401
+from executables import bash, executable, tool_path  # noqa: E402,F401
 from git_command import GitError, git, git_run  # noqa: E402,F401
 from text_data import file_hash  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
@@ -440,7 +440,7 @@ def provisioning(tool: str) -> str:
 
 
 def installed_program(tool: str) -> str | None:
-    return shutil.which(tool) or shutil.which(tool, path=os.path.expanduser("~/.local/bin"))
+    return shutil.which(tool, path=tool_path())
 
 
 @functools.cache

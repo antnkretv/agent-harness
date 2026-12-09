@@ -119,10 +119,7 @@ def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) ->
 
 
 def located(tool: str) -> str | None:
-    homes = ("~/.local/bin", os.environ.get("DOTNET_ROOT", ""), os.environ.get("DOTNET_INSTALL_DIR") or "~/.dotnet")
-    name = tool + (".exe" if os.name == "nt" and not tool.endswith(".exe") else "")
-    found = (os.path.join(os.path.expanduser(home), name) for home in homes if home)
-    return shutil.which(executable_resolver()(tool)) or next((path for path in found if os.path.exists(path)), None)
+    return shutil.which(tool, path=shipped_module("lib/executables.py").tool_path())
 
 
 def shipped(relative: str) -> str:

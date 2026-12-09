@@ -14,7 +14,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402
 from areas import load_map, resolve  # noqa: E402
-from ci_common import TASK_BASE, ROOT, UNCHECKED, annotation, bash, changed_since, executable, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id  # noqa: E402
+from ci_common import TASK_BASE, ROOT, UNCHECKED, annotation, bash, changed_since, executable, tool_path, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id  # noqa: E402
 from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
 from manifest_defaults import dotnet_apps  # noqa: E402
 from node_stack import install_roots  # noqa: E402
@@ -294,6 +294,7 @@ def main() -> int:
         print(msg("all_no_base", args.base), file=sys.stderr)
         return UNCHECKED
     os.environ["HARNESS_BASE"] = args.base
+    os.environ["PATH"] = tool_path()
     changed = changed_since(args.base)
     since = args.since if args.since and descends(args.since) else None
     if args.since and not since:
