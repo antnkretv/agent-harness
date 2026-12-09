@@ -507,6 +507,15 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
         doctor = run(self.harness("doctor"), self.repo, {"CI": ""}).stdout.splitlines()
+        fake = self.work / "versions"
+        fake.mkdir()
+        levels_of = {}
+        for version in ("99.0.0", "0.0.1"):
+            (fake / "claude").write_text(f"#!/bin/sh\necho '{version} (Claude Code)'\n", encoding="utf-8")
+            (fake / "claude").chmod(0o755)
+            lines = run(self.harness("doctor"), self.repo, {"CI": "", "PATH": f"{fake}{os.pathsep}{ENV['PATH']}"}).stdout.splitlines()
+            levels_of[version] = next((words[0] for words in map(str.split, lines) if words[1:2] == ["claude"]), "")
+        self.check(msg("smoke_doctor_newer"), levels_of == {"99.0.0": "ok", "0.0.1": "warning"})
         levels = {words[1]: words[0] for words in map(str.split, doctor) if words[1:2] in (["JIRA_TOKEN"], ["GITLAB_TOKEN"])}
         self.check(msg("smoke_tracker_token_optional"), levels == {"JIRA_TOKEN": "warning", "GITLAB_TOKEN": "error"})
         read = run([sys.executable, ".harness/kit/lib/tracker.py", "issue", "PROJ-1"], self.repo, {"CI": ""})

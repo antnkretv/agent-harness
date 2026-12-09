@@ -248,7 +248,7 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             level = miss
         elif item.get("minimum") and version != "?" and version_tuple(version) < version_tuple(item["minimum"]):
             level = "error" if hard else "warning"
-        elif item.get("pinned") and version != item["pinned"]:
+        elif item.get("pinned") and version != "?" and version_tuple(version) < version_tuple(item["pinned"]):
             level = "warning"
         else:
             level = "ok"
