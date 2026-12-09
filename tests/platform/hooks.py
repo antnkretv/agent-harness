@@ -883,6 +883,26 @@ def pipeline_modes() -> None:
             fail(f"loader must run the hook of a pipeline session with its input: {code!r} {stdout!r}")
 
 
+def check_forge_pause() -> None:
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
+    import script_paths  # noqa: F401
+    import pipeline_next
+    from types import SimpleNamespace
+
+    def refused():
+        raise pipeline_next.forge.ForgeUnavailable("probe-refusal")
+
+    saved = pipeline_next.session_for
+    pipeline_next.session_for = lambda root, state, workspace=None: SimpleNamespace(
+        closing=lambda reporting: None, next=refused, head="a" * 40)
+    try:
+        step = pipeline_next.evaluate(ROOT, {"session": "probe-pause"}, reporting=True)
+    finally:
+        pipeline_next.session_for = saved
+    if not step.terminal or step.report is not None or "probe-refusal" not in step.text:
+        fail(f"a forge refusal must pause the task without a final report: {step!r}")
+
+
 def check_task_settings() -> None:
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
     import script_paths  # noqa: F401
@@ -924,6 +944,7 @@ def main() -> int:
         check_loader()
         check_pipeline_modes()
         check_task_settings()
+        check_forge_pause()
     except (AssertionError, OSError, ValueError, json.JSONDecodeError) as error:
         print(f"hooks: FAIL: {error}", file=sys.stderr)
         return 1
