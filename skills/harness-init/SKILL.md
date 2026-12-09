@@ -106,7 +106,7 @@ git switch -c chore/harness-install origin/<base>
 - [ ] `ah init` пройден: есть `.harness/project/lock.json`;
 - [ ] повторный `apply` печатает `изменено: 0`;
 - [ ] `verify --no-gates`: ошибок 0;
-- [ ] `check-all.py --base origin/<base>` без отказов, с модулем `ci` и Check на голове PR зеленый;
+- [ ] `check-all.py --base origin/<base>` без отказов; только при модуле `ci` - еще и Check на голове PR зеленый;
 - [ ] PR установки открыт черновиком;
 - [ ] доступы и секреты CI из вывода `forge-setup.py` названы в отчете действием владельца.
 
