@@ -19,7 +19,7 @@ if "--root" in sys.argv[:-1]:
 from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg, template_content  # noqa: E402
 from git_command import git_run  # noqa: E402
 
-ADAPTER_RULES = agent_links.RULE_FOLDERS
+ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 RULE_SUFFIXES = (".md", ".mdc")
 CURSOR_RULES = ".cursor/rules"

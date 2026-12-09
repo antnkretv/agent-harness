@@ -666,6 +666,18 @@ class Smoke:
         self.expect(msg("smoke_rule_copy_apply"), self.apply())
         self.check(msg("smoke_rule_copy_retired"), not moved.exists() and not link.exists())
 
+    def foreign(self) -> None:
+        """Каталог правил невыбранного агента установка не трогает и в .gitignore не вносит."""
+        self.bootstrap()
+        rule = "---\ndescription: ide\nglobs: README.md\nalwaysApply: false\n---\n\n# IDE\n"
+        self.write(".cursor/rules/ide.mdc", rule)
+        self.commit("chore: правило Cursor IDE")
+        if not self.configure(msg("smoke_foreign_init"), "modules.agents=claude-code"):
+            return
+        tracked = run(["git", "ls-files", "--", ".cursor/rules"], self.repo).stdout.split()
+        self.check(msg("smoke_foreign_kept"), tracked == [".cursor/rules/ide.mdc"] and self.read(".cursor/rules/ide.mdc") == rule
+                   and not (self.repo / ".agents/rules/ide.md").exists() and "/.cursor/rules/" not in self.read(".gitignore"))
+
     def ruled(self) -> None:
         self.bootstrap()
         if not self.answered(msg("smoke_bare_init"), self.init()):
@@ -837,6 +849,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         fresh.fresh()
         ruled = Smoke(kit_folder, [], root / "ruled")
         ruled.ruled()
+        foreign = Smoke(kit_folder, [], root / "foreign")
+        foreign.foreign()
         relinked = Smoke(kit_folder, [], root / "relinked")
         relinked.relinked()
         script = Smoke(kit_folder, [], root / "script")
@@ -853,6 +867,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, reviewer, *ciless, report, fresh, ruled, relinked, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, reviewer, *ciless, report, fresh, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
