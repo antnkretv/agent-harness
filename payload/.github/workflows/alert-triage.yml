@@ -55,7 +55,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ inputs.issue }}
-          AGENT_SECRET: {{#if setting:agents.developer=codex}}${{ secrets.AGENT_GITHUB_TOKEN != '' }}{{/if}}{{#if setting:agents.developer=claude-code}}${{ secrets.AGENT_GITHUB_TOKEN != '' && (secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '') }}{{/if}}{{#if setting:agents.developer=cursor}}${{ secrets.AGENT_GITHUB_TOKEN != '' && secrets.CURSOR_API_KEY != '' }}{{/if}}
+          AGENT_SECRET: {{#if setting:agents.developer=codex}}${{ secrets.GH_TOKEN != '' }}{{/if}}{{#if setting:agents.developer=claude-code}}${{ secrets.GH_TOKEN != '' && (secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '') }}{{/if}}{{#if setting:agents.developer=cursor}}${{ secrets.GH_TOKEN != '' && secrets.CURSOR_API_KEY != '' }}{{/if}}
         run: >-
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/alert-triage.py select
 
@@ -137,7 +137,7 @@ jobs:
       - name: session-start
         id: session
         env:
-          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
           set -euo pipefail
           echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
@@ -159,9 +159,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CODEX_API_KEY: ${{ secrets.CODEX_API_KEY }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
-          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           GITHUB_CHECKS_TOKEN: ${{ github.token }}
-          AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           ISSUE: ${{ matrix.issue }}
         run: |
           .harness/kit/utils/provisioning/scripts/ensure-agent-cli.sh "$PROVIDER" --ci

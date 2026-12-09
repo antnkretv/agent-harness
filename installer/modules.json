@@ -47,6 +47,8 @@
           "title": "GitHub",
           "adapter": "github_adapter.GitHubForge",
           "origin": "github",
+          "secrets": ["GH_TOKEN"],
+          "secretsUse": "агент задач, разбор алертов и выпуск в GitHub Actions; нужен с первого из них",
           "settings": {
             "repo": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path", "title": "Репозиторий GitHub"},
             "url": {"shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+", "title": "Адрес сервера GitHub"},
@@ -105,8 +107,7 @@
       "question": "Трекер задач?",
       "select": {"min": 1, "max": 1},
       "off": {
-        "reason": "в проекте нет трекера задач",
-        "replacement": "ветки задач и связь PR с задачей ведет автор PR вручную, без гейта"
+        "reason": "в проекте нет трекера задач"
       },
       "extensions": {
         "github-issues": {
@@ -265,7 +266,7 @@
       "title": "Гейты в CI",
       "question": "Включить гейты в CI?",
       "select": {"max": 0},
-      "off": {"reason": "гейты в CI не подключены", "replacement": "гейты запускает локальный check-all.py: хуки, конвейер с --checks local и apply --stage-gates"}
+      "off": {"reason": "гейты в CI не подключены"}
     },
     "review": {
       "title": "Ревью PR агентами в CI",
@@ -274,9 +275,8 @@
       "agent": "reviewer",
       "events": true,
       "readsIssues": true,
-      "forgeSecrets": {"gitlab": ["GITLAB_READ_TOKEN"]},
       "select": {"max": 0},
-      "off": {"reason": "круг ревью в CI не подключен", "replacement": "ревью идет локальным кругом скилла ah-review независимыми агентами"}
+      "off": {"reason": "круг ревью в CI не подключен"}
     },
     "issue-agent": {
       "title": "Агент задач в CI",
@@ -286,9 +286,8 @@
       "agent": "developer",
       "events": true,
       "readsIssues": true,
-      "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"], "gitlab": ["AGENT_GITLAB_TOKEN"]},
       "select": {"max": 0},
-      "off": {"reason": "агент задач в CI не подключен", "replacement": "задачу и PR ведет агент разработчика скиллом ah-issue-dev"},
+      "off": {"reason": "агент задач в CI не подключен"},
       "settings": {
         "tools": {
           "shape": "object",
@@ -304,7 +303,7 @@
       "secretsUse": "серверы MCP стендов у агентов CI; нужны с первого задания, которое читает стенд",
       "item": "Стенды",
       "select": {"min": 1, "max": 1},
-      "off": {"reason": "агенты не читают стенды через MCP", "replacement": "журналы и телеметрию стенда агенту передает человек"},
+      "off": {"reason": "агенты не читают стенды через MCP"},
       "extensions": {
         "mcp-stand": {
           "title": "mcp-stand",
@@ -326,9 +325,8 @@
       "item": "Разбор алертов",
       "requires": ["forge/github", "tracker/github-issues"],
       "agent": "developer",
-      "forgeSecrets": {"github": ["AGENT_GITHUB_TOKEN"]},
       "select": {"max": 0},
-      "off": {"reason": "разбор алертов агентом в CI не подключен", "replacement": "алерты разбирает дежурный по уведомлениям"},
+      "off": {"reason": "разбор алертов агентом в CI не подключен"},
       "settings": {
         "grafana": {
           "shape": "text",
@@ -370,16 +368,15 @@
       "title": "Разработка от спецификации",
       "item": "Spec Kit",
       "select": {"min": 1, "max": 1},
-      "off": {"reason": "фичи ведутся без спецификаций", "replacement": "постановку несет задача трекера"},
+      "off": {"reason": "фичи ведутся без спецификаций"},
       "extensions": {"speckit": {"title": "Spec Kit"}}
     },
     "release": {
       "title": "Релиз",
       "secretsUse": "срез релиза и обратное слияние токеном площадки: у GitHub - Contents, Pull requests и Workflows на запись, у GitLab - api; нужен с первого релиза",
-      "forgeSecrets": {"github": ["GH_TOKEN"]},
       "item": "Релизы",
       "select": {"min": 1, "max": 1},
-      "off": {"reason": "релиз идет вне конвейера harness", "replacement": "версию и тег ставит процесс проекта"},
+      "off": {"reason": "релиз идет вне конвейера harness"},
       "extensions": {
         "tag-flow": {
           "title": "Процесс релизов"
@@ -390,13 +387,13 @@
       "title": "Проверка текста Vale",
       "item": "Vale",
       "select": {"max": 0},
-      "off": {"reason": "тексты проекта не проверяет Vale", "replacement": "язык текстов проверяют автор и ревью по стандарту текста"}
+      "off": {"reason": "тексты проекта не проверяет Vale"}
     },
     "secret-scan": {
       "title": "Скан секретов gitleaks",
       "item": "gitleaks",
       "select": {"max": 0},
-      "off": {"reason": "скан секретов gitleaks не подключен", "replacement": "секреты в изменениях ищут ревью и защита поставщика кода"}
+      "off": {"reason": "скан секретов gitleaks не подключен"}
     },
     "notifications": {
       "title": "Уведомления",
@@ -405,7 +402,7 @@
       "question": "Канал уведомлений?",
       "item": "Уведомления",
       "select": {"min": 1},
-      "off": {"reason": "уведомления не подключены", "replacement": "итог релиза остается в сводке прогона CI"},
+      "off": {"reason": "уведомления не подключены"},
       "settings": {
         "events": {"shape": "object", "kind": "decision", "default": {}, "title": "Каналы по видам уведомлений"}
       },

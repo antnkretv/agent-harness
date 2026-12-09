@@ -19,7 +19,7 @@ from .catalog import (
     owner,
     setting_or_default,
     shipped_bytes,
-    waived,
+    role_off,
     wanted,
 )
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
@@ -421,6 +421,6 @@ def remediation(root: Path, project: dict) -> list[str]:
             continue
         found = [wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*"))]
         lines += [msg("remediation_node_import", app["id"], item) for _, lost in found for item in lost]
-        if NODE_ADAPTER not in "".join(text for text, _ in found) and not waived(app, "architecture"):
+        if NODE_ADAPTER not in "".join(text for text, _ in found) and not role_off(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
     return lines

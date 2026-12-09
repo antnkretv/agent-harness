@@ -720,9 +720,8 @@ def published(_: argparse.Namespace) -> int:
     if field(issue.body, RUN) != forge.run_id():
         raise Refused(msg("triage_superseded", number))
     agent = os.environ.get("AGENT_LOGIN", "").strip()
-    shared = not agent or agent == author()
     complete = False
-    if os.environ.get("AGENT_OUTCOME") == "success" and not shared:
+    if os.environ.get("AGENT_OUTCOME") == "success" and agent:
         for note in tracker.issue_notes(number, since=since):
             if (note.author != agent or moment(note.updated or note.created) < moment(since)
                     or field(note.body, ANALYSIS) != number):
@@ -733,8 +732,7 @@ def published(_: argparse.Namespace) -> int:
                 break
     asked = field(issue.body, ASKED) or since
     url = forge.run_url()
-    receipt = note_text(msg("triage_completed", url) if complete
-                        else msg("triage_agent_shared", url) if shared else msg("triage_unpublished", url))
+    receipt = note_text(msg("triage_completed", url) if complete else msg("triage_unpublished", url))
     for name, value in ((ASKED, asked), (RUN, field(issue.body, RUN)),
                         (COMPLETED if complete else FAILED, asked if complete else iso(now()))):
         receipt += "\n" + MARK.format(name, value)

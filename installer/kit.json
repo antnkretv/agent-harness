@@ -104,7 +104,7 @@
     ".gitleaks.toml": {"module": "secret-scan", "role": "block"},
     ".harness/AGENTS.md": {"render": true},
     ".harness/CLAUDE.md": {"module": "agents/claude-code"},
-    ".harness/CONTRIBUTING.md": {"render": true},
+    ".harness/process.md": {"render": true},
     ".harness/ah.py": {"place": "shell"},
     ".harness/dotnet/Harness.Build.targets": {"module": "stack/dotnet", "place": "shell"},
     ".harness/hooks/code-cleanup.ps1": {"module": "stack/dotnet"},

@@ -7,8 +7,8 @@
       "doc": "{{harness.docs}}/gates.md#целостность-диагностики",
       "gate": ".harness/kit/scripts/check/check-diagnostic-integrity.py"
     },
-    {"id": "commit-format", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
-    {"id": "findings-in-pr", "module": "forge", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
+    {"id": "commit-format", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
+    {"id": "findings-in-pr", "module": "forge", "doc": ".harness/kit/process.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {"id": "agent-signature", "module": "forge", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {
       "id": "prose",
@@ -99,7 +99,7 @@
       "doc": ".agents/rules/ah-test-usefulness.md",
       "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
-    {"id": "area-profiles", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-area-profiles.py"},
+    {"id": "area-profiles", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-area-profiles.py"},
     {"id": "sdd", "module": "sdd/speckit", "doc": ".agents/rules/ah-specs.md"},
     {"id": "sdd-market", "module": "sdd/speckit", "doc": ".agents/skills/speckit-market/SKILL.md"},
     {"id": "sdd-clarify", "module": "sdd/speckit", "doc": ".agents/skills/speckit-clarify/SKILL.md"},
@@ -112,7 +112,7 @@
       "gate": ".harness/kit/scripts/check/check-pipeline.py",
       "copies": [
         ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md",
-        "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/CONTRIBUTING.md",
+        "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/process.md",
         "{{docs.paths.delivery}}/*.md", "{{docs.paths.operations}}/*.md", ".agents/skills/ah-issue-dev/pipeline.md",".harness/kit/prompts/*/*.md",
         ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md",
         ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*/messages.env", ".harness/kit/scripts/*.py",
@@ -136,8 +136,8 @@
       "doc": "{{harness.docs}}/gates.md#отказ-круга-виден-на-pr",
       "gate": ".harness/kit/scripts/check/check-review-label.py"
     },
-    {"id": "pr-issue-link", "module": "tracker", "doc": ".harness/kit/CONTRIBUTING.md", "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"},
-    {"id": "pr-size", "module": "core", "doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests", "gate": ".harness/kit/scripts/check/check-pr-size.py"},
+    {"id": "pr-issue-link", "module": "tracker", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"},
+    {"id": "pr-size", "module": "core", "doc": ".harness/kit/process.md#3-pull-requests", "gate": ".harness/kit/scripts/check/check-pr-size.py"},
     {"id": "architecture-node", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".harness/kit/lib/eslint-boundaries.js"},
     {
       "id": "node-adapter",
@@ -373,11 +373,11 @@
       ]
     },
     "release-cut": {
-      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
       "steps": [{"id": "cut", "executor": "script", "done": ["release-pr"], "prompts": {"cut": {"id": "release-cut", "ack": "release-cut"}}}]
     },
     "release-merge": {
-      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
       "steps": [
         {
           "id": "ready",
@@ -439,7 +439,7 @@
       ]
     },
     "release-back-merge": {
-      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
       "steps": [
         {"id": "back-merge", "executor": "script", "needs": ["release-delivered"], "workflow": "release"},
         {
@@ -452,7 +452,7 @@
       ]
     },
     "release-fix": {
-      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
       "steps": [
         {"id": "checks", "executor": "agent", "done": ["fix-green"], "prompts": {"fix": {"id": "release-fix-checks"}}},
         {
@@ -473,7 +473,7 @@
       ]
     },
     "release-close": {
-      "doc": ".harness/kit/CONTRIBUTING.md#11-релиз-и-хотфикс",
+      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
       "steps": [
         {
           "id": "close",
@@ -539,7 +539,7 @@
   },
   "policies": {
     "issues": {
-      "doc": ".harness/kit/CONTRIBUTING.md#12-задачи",
+      "doc": ".harness/kit/process.md#12-задачи",
       "types": {
         "bug": {"commit": "fix"},
         "enhancement": {"commit": "feat"},
@@ -558,7 +558,7 @@
         "в следующей итерации", "follow-up"
       ]
     },
-    "size": {"doc": ".harness/kit/CONTRIBUTING.md#3-pull-requests", "files": 50, "lines": 1500, "exclude": ["*.lock", ".harness/project/lock.json"]},
+    "size": {"doc": ".harness/kit/process.md#3-pull-requests", "files": 50, "lines": 1500, "exclude": ["*.lock", ".harness/project/lock.json"]},
     "authorship": {"doc": "{{harness.docs}}/templates.md#тексты-агента", "signatures": ["<!-- agent -->"]},
     "permissions": {
       "deny": [

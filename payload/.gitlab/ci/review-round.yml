@@ -24,13 +24,11 @@ workflow:
   extends: .review-job
   timeout: 30m
   environment:
-    name: review-read
+    name: harness
     action: access
   needs:
     - job: review-prepare
       artifacts: true
-  variables:
-    GITLAB_TOKEN: $GITLAB_READ_TOKEN
   artifacts:
     when: always
     expire_in: 7 days

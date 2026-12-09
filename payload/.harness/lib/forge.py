@@ -228,9 +228,6 @@ class Forge:
     def clone_url(self) -> str:
         self._refuse()
 
-    def agent_login(self) -> str:
-        return ""
-
     def login(self) -> str:
         self._refuse()
 

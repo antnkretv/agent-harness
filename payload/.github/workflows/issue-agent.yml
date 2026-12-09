@@ -52,7 +52,7 @@ jobs:
       - name: agent-account
         id: account
         env:
-          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: >-
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/agent-event.py account
 
@@ -80,7 +80,7 @@ jobs:
       checks: read
       statuses: read
     env:
-      GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GH_TOKEN }}
       GITHUB_CHECKS_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout

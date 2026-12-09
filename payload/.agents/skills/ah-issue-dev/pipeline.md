@@ -14,10 +14,10 @@
 | Политика | Что задает |
 | --- | --- |
 | `findings` | слова отсрочки [попутных находок](../../rules/ah-scope-findings.md) |
-| `size` | пределы размера PR ([CONTRIBUTING §3](../../../.harness/CONTRIBUTING.md#3-pull-requests)) |
+| `size` | пределы размера PR ([process.md §3](../../../.harness/process.md#3-pull-requests)) |
 | `authorship` | подписи агента |
-| `permissions` | [запреты](../../../.harness/CONTRIBUTING.md#14-два-разных-отказа) |
-| `issues` | метки типа и приоритета задачи ([CONTRIBUTING §12](../../../.harness/CONTRIBUTING.md#12-задачи)) |
+| `permissions` | [запреты](../../../.harness/process.md#14-два-разных-отказа) |
+| `issues` | метки типа и приоритета задачи ([process.md §12](../../../.harness/process.md#12-задачи)) |
 
 Хук `forge-text-lint.py` сверяет тексты агента на площадке со [стандартом текста](../../rules/ah-text.md) и
 отклоняет мерж PR без трейлера `PR` в теле коммита.

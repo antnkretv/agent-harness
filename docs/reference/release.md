@@ -4,8 +4,8 @@
 
 Релиз конвейером harness ставит модуль `release/tag-flow`, уведомления - модуль `notifications`
 ([параметры](harness-parameters.md#release)). Без модуля `release` порядок публикации задают CI проекта и
-его инструкция релиза. Шаги веток релиза и хотфикса - `.harness/kit/CONTRIBUTING.md` §11
-([CONTRIBUTING §11](../../payload/.harness/CONTRIBUTING.md#11-релиз-и-хотфикс)).
+его инструкция релиза. Шаги веток релиза и хотфикса - `.harness/kit/process.md` §11
+([process.md §11](../../payload/.harness/process.md#11-релиз-и-хотфикс)).
 
 ## Конвейер релиза
 
@@ -91,7 +91,7 @@ PAT с правами записи Contents, Pull requests и Workflows. Workflo
 
 Шаги сессии, правку сбоя, флаг `--merge` и правило одной сессии описывают skill
 [`ah-release`](../../payload/.agents/skills/ah-release/SKILL.md) и
-[CONTRIBUTING §11](../../payload/.harness/CONTRIBUTING.md#11-релиз-и-хотфикс). Здесь - условия, по которым
+[process.md §11](../../payload/.harness/process.md#11-релиз-и-хотфикс). Здесь - условия, по которым
 команда `pipeline-run.py next release` выбирает шаг.
 
 - **Ready:** у чернового release PR нет упавших и незавершенных проверок, кроме статусов ревью и контекста

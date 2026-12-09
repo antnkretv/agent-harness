@@ -12,7 +12,7 @@ import script_paths  # noqa: E402,F401
 from ci_common import ROOT, app_prefix, get_records, msg, kit_record  # noqa: E402
 
 MANIFEST = ".harness/project/manifest.json"
-PROFILE_TABLE = ".harness/kit/CONTRIBUTING.md"
+PROFILE_TABLE = ".harness/kit/process.md"
 PROFILE_COLUMN = r"Локальный verify-гейт"
 SKIP_DIRS = {"node_modules", "dist", "bin", "obj", ".design-sync", ".vale-work"}
 

@@ -133,4 +133,4 @@ smoke. Ради нового правила не создавай такой п�
 | --- | --- |
 | Архитектурные гейты по стекам | `{{harness.docs}}/gates.md` |
 | Объем entry-документов и CI docs-гейт | гейты `agent-files` и `docs-structure` ([гейты]({{harness.docs}}/gates.md)) |
-| Verify-гейт области | `.harness/kit/CONTRIBUTING.md` §6 |
+| Verify-гейт области | `.harness/kit/process.md` §6 |

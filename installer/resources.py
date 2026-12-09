@@ -296,7 +296,7 @@ CONFIG = "config.json"
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
 BRANCH_CONVENTIONS = ("conventional", "gitflow")
-APP_FIELDS = ("path", "stack", "check", "solution", "entries", "configs", "uses", "waivers", "doc", "skill")
+APP_FIELDS = ("path", "stack", "check", "solution", "entries", "configs", "uses", "doc", "skill")
 
 
 @functools.cache

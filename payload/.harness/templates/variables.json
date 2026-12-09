@@ -13,7 +13,7 @@
     "ChangeBody": {
       "about": "описание PR по разделам формы площадки",
       "form": "change/request",
-      "prompt": ".harness/kit/CONTRIBUTING.md#3-pull-requests"
+      "prompt": ".harness/kit/process.md#3-pull-requests"
     },
     "CloseKept": {
       "about": "что из сделанного сохранено и где, что потеряно",
@@ -41,7 +41,7 @@
     },
     "CommitSubject": {
       "about": "заголовок коммита",
-      "prompt": ".harness/kit/CONTRIBUTING.md#1-сообщения-коммитов"
+      "prompt": ".harness/kit/process.md#1-сообщения-коммитов"
     },
     "DelegatedReport": {
       "about": "ответ исполнителя постановки",
@@ -51,7 +51,7 @@
     "IssueText": {
       "about": "тело задачи по разделам формы задачи",
       "form": "issue/request",
-      "prompt": ".harness/kit/CONTRIBUTING.md#12-задачи"
+      "prompt": ".harness/kit/process.md#12-задачи"
     },
     "MergeNote": {
       "about": "заметка агента в задаче после мержа промежуточного PR",

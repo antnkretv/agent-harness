@@ -12,7 +12,7 @@ paths:
 > **Тип (Diataxis):** Справочник
 
 Документ задает структуру и проверяемые свойства документации. Правила языка и ошибок - в [стандарте текста](../../.agents/rules/ah-text.md), порядок вычитки - в скилле
-`ah-docs-text`, комментарии - в [`ah-code-comments.md`](../../.agents/rules/ah-code-comments.md), git и PR - в `.harness/kit/CONTRIBUTING.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
+`ah-docs-text`, комментарии - в [`ah-code-comments.md`](../../.agents/rules/ah-code-comments.md), git и PR - в `.harness/kit/process.md` и корневом `CONTRIBUTING.md` проекта, если он есть.
 
 ## Карта ролей
 
@@ -35,7 +35,7 @@ paths:
 | `.specify/memory/constitution.md` | принципы проекта |
 | `.specify/templates/` | шаблоны артефактов Spec Kit |
 {{/if}}| `.agents/skills/ah-issue-dev/pipeline.md` | устройство конвейера: стадии, сессия, рабочая копия задачи |
-| `.harness/kit/AGENTS.md`, `.harness/kit/CONTRIBUTING.md` | правила комплекта harness: проект их не правит, обновление комплекта их перезаписывает; справка комплекта - `{{harness.docs}}/README.md` |
+| `.harness/kit/AGENTS.md`, `.harness/kit/process.md` | правила комплекта harness: проект их не правит, обновление комплекта их перезаписывает; справка комплекта - `{{harness.docs}}/README.md` |
 | `.harness/project/manifest.json`, `.harness/kit/methodology.json` | исполняемые величины конвейера |
 | `.harness/kit/templates/` (форма описания PR - `change/request.md`{{#if module:tracker}}, форма задачи - `issue/request.md`{{/if}}) | шаблоны публикуемых текстов, формы тела PR{{#if module:tracker}} и задачи{{/if}} и формы отчетов агента (`templates/forms/`): разделы и отметки автора |
 {{#if module:stands/mcp-stand}}| `.harness/kit/utils/mcp-stand/README.md` | развертывание и эксплуатация стенда MCP |
@@ -48,6 +48,21 @@ paths:
 {{/if}}| `.agents/rules/` | нормы, которые агент соблюдает при правке путей под матчером: текст, документация, комментарии, тесты, глоссарий и правила проекта |
 
 Требования к содержанию и терминологии - [стандарт текста](../../.agents/rules/ah-text.md).
+
+### Текст для агента
+
+| Где | Что лежит | Когда агент получает |
+| --- | --- | --- |
+| `AGENTS.md`, правило с `alwaysApply: true` | нормы каждой задачи: стек, команды проверки, запреты, карта ссылок | в начале каждой сессии |
+| правило по путям в `.agents/rules/` | норма правки путей под матчером | при работе с файлом под матчером |
+| `docs/`, `CONTRIBUTING.md`, справка комплекта | описание системы | по ссылке |
+| скилл в `.agents/skills/` | шаги повторяющейся задачи | по вызову скилла |
+
+Правило - норма, документ - описание системы. Постоянные инструкции агентов лежат только в корне:
+в каталогах приложений и `docs/` нет своих `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `CONTRIBUTING.md`,
+rules и skills. Корневой `AGENTS.md` держит только решения, которые агент принимает до выбора
+документа; составные процедуры, версии, списки работ и история правила в нем не живут. Общее правило
+комплекта в корневой файл не копируют: его держит `.harness/kit/AGENTS.md`.
 
 ## Приложения
 

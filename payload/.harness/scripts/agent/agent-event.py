@@ -77,7 +77,7 @@ def called(event: forge.Event | None, agent: str = "") -> bool:
 
 
 def account(agent: str = "") -> str:
-    return agent or forge.agent_login() or forge.login()
+    return agent or forge.login()
 
 
 def guard_job() -> str:

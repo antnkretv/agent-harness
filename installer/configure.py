@@ -234,7 +234,7 @@ def module_question(s: Session, ident: str, name: str, kind: str, default, names
 def found_files(root: Path | None, wanted) -> list[str]:
     if root is None:
         return []
-    listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", check=False).split("\0")
+    listed = git(root, "ls-files", "-z", "--cached", check=False).split("\0")
     return sorted(path for path in set(listed) if path and "node_modules/" not in path and wanted(path))
 
 
@@ -368,8 +368,8 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
                  for role, program in DOTNET_ROLES.items()}
     else:
         found = {}
-    waivers, entries = app.get("waivers", {}), app.get("entries", {})
-    added = {role: entry for role, entry in found.items() if role not in entries and role not in waivers}
+    entries = app.get("entries", {})
+    added = {role: entry for role, entry in found.items() if role not in entries}
     return {**entries, **added} if added else {}
 
 
@@ -555,7 +555,7 @@ def module_entries(s: Session, apps: list[dict]) -> dict:
     return entries
 
 
-OFF_FIELDS = ("reason", "replacement")
+OFF_FIELDS = ("reason",)
 
 
 def own_off(s: Session, holder: str) -> dict:
@@ -596,7 +596,7 @@ def app_parser(field: str):
 
 
 APP_PARSERS = {"path": matching(r"[^\s/][^\s]*"), "stack": one_of(list(KNOWN_STACKS)), "check": present,
-               "entries": app_parser("entries"), "configs": docs_list, "uses": docs_list, "waivers": app_parser("waivers")}
+               "entries": app_parser("entries"), "configs": docs_list, "uses": docs_list}
 
 
 def holder_answers(prefix: str, holder: dict) -> dict:
@@ -653,7 +653,7 @@ def known_id(key: str, catalog: dict) -> None:
     rest = parts[2:]
     if spec is not None and rest[:1] == ["extensions"] and len(rest) > 1:
         spec, rest = spec.get("extensions", {}).get(rest[1]), rest[2:]
-    if spec is not None and (not rest or rest[:1] == ["off"] and rest[1:] in (["reason"], ["replacement"])
+    if spec is not None and (not rest or rest == ["off", "reason"]
                              or len(rest) == 2 and rest[0] == "settings" and rest[1] in spec.get("settings", {})):
         return
     raise Refusal(msg("configure_unknown_id", key))

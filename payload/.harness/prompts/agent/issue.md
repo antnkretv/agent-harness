@@ -34,7 +34,7 @@
 
 Задача трекера - `./.harness/hooks/python.cmd .harness/kit/lib/tracker.py`: `issue <ключ>`,
 `notes <ключ>`, `comment <ключ> --body-file <файл>`, `create --title <заголовок> --body-file <файл> --label <тип>`;
-заголовок и метки задачи - по `.harness/kit/CONTRIBUTING.md` §12.
+заголовок и метки задачи - по `.harness/kit/process.md` §12.
 
 Файл комментария собирает `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/note --set NoteType=<тип> --set-file AgentReply=<файл> --commit <SHA> --out <файл>`:
 тип - ключ из `text_templates.py show comment/note`, SHA - коммит, о котором комментарий;

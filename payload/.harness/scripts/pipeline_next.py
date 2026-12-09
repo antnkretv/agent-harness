@@ -388,7 +388,8 @@ def summary(root: Path, state: dict, text: str) -> str:
         raise RuntimeError(msg("gate_report_none", state["session"]))
     text = text_templates.render("report/session", {**step.report, "SessionSummary": text_data.inert(text.strip()),
                                                     **session_cost.cost(change_cost.transcript(state))})
-    close(root, state)
+    if step.anchor:
+        close(root, state)
     return text
 
 

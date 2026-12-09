@@ -332,19 +332,21 @@ def app_problems(app: dict, root: Path) -> list[str]:
     entries = app.get("entries", {})
     for role, entry in entries.items():
         cwd = entry.get("cwd", path)
-        if not full_check(entry["command"]):
+        if "command" not in entry:
+            if "off" not in entry:
+                problems.append(msg("param_app_entry_empty", where, role))
+        elif not full_check(entry["command"]):
             problems.append(msg("param_app_check", where))
         elif not inside(root, cwd, Path.is_dir):
             problems.append(msg("param_app_entry_cwd", where, role, cwd))
         elif entry["command"].startswith("npm run ") and (
                 problem := check_problem("node", entry["command"], package_scripts(root / cwd / "package.json") or {})):
             problems.append(msg("param_app_entry_script", where, role, cwd, problem))
-    problems += [msg("param_app_entry_waiver", where, role) for role in app.get("waivers", {}) if role in entries]
     problems += [msg("param_app_config_missing", where, config) for config in app.get("configs", [])
                  if not inside(root, config, Path.is_file)]
     problems += [msg("param_app_uses_missing", where, folder) for folder in app.get("uses", [])
                  if not inside(root, folder, Path.is_dir)]
-    if stack not in STACKS_WITH_ADAPTER and "architecture" not in entries and not waived(app, "architecture"):
+    if stack not in STACKS_WITH_ADAPTER and "architecture" not in entries:
         problems.append(msg("param_architecture", where, stack))
     return problems
 
@@ -364,8 +366,8 @@ def inside(root: Path, value, present) -> bool:
         and (root / value).resolve().is_relative_to(root.resolve()) and present(root / value)
 
 
-def waived(app: dict, role: str) -> bool:
-    return layer_manifest()["waived"](app, role)
+def role_off(app: dict, role: str) -> bool:
+    return layer_manifest()["role_off"](app, role)
 
 
 def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
