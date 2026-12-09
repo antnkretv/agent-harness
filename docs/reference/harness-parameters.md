@@ -895,7 +895,7 @@ CI - в `agents` манифеста проекта. Связи сверяет
 иначе `check-pipeline.py` отказывает.
 
 Рабочие конвейеры несут переменные `HARNESS_*`. Минимальная роль переменных конвейера ("Minimum role to
-use pipeline variables" в Settings => CI/CD => Variables) - `maintainer` или `owner`: иначе Developer,
+use pipeline variables" в Settings => CI/CD => Variables) - выше `Developer`: иначе Developer,
 включая агента, поднимет конвейер комплекта с подложным событием. `forge-setup.py` сверяет эту роль
 при модулях `ci`, `review`, `issue-agent` или `release`.
 

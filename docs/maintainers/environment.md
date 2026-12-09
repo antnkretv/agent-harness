@@ -33,7 +33,7 @@ WindowsApps; Linux и macOS берут `python3`. Заглушку WindowsApps W
 
 | Фаза | Скрипт | Когда идет | Что делает |
 | --- | --- | --- | --- |
-| снапшот окружения | [`cloud-setup.sh`](../../payload/.harness/utils/provisioning/scripts/cloud-setup.sh) | один раз при сборке окружения облачного агента, после `install` комплекта по lock | Vale, shellcheck; .NET SDK и PowerShell при решении .NET; Node и npm при приложении стека node; языковые серверы стеков `dotnet` и `node`; затем шаги проекта `setup.snapshot` манифеста |
+| снапшот окружения | [`cloud-setup.sh`](../../payload/.harness/utils/provisioning/scripts/cloud-setup.sh) | один раз при сборке окружения облачного агента, после `install` комплекта по lock | Vale; .NET SDK и PowerShell при решении .NET; Node и npm при приложении стека node; языковые серверы стеков `dotnet` и `node`; затем шаги проекта `setup.snapshot` манифеста |
 | старт сессии | [`session-start.sh`](../../payload/.harness/hooks/session-start.sh) | каждый старт сессии: [ссылки агентов](#ссылки-агентов) и уборка задач в фоне; остальное - только удаленной | тулчейн по манифесту, окружение сессии с расширением `agents.envScript`, языковые серверы стеков, зависимости репозитория, затем шаги проекта `setup.session` манифеста |
 
 `session-start.sh` пишет вывод шагов в журнал `.git/harness/session-start.log`, а в сессию отдает
