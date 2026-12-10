@@ -10,7 +10,7 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from ci_common import REVIEW_SCHEMA, ROOT, forge, git, linked, msg, warn
-from manifest import catalog_module
+from manifest import catalog_module, in_ci
 from executables import command as executable_command
 from agent_models import Session, SessionError
 from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_denies
@@ -154,7 +154,7 @@ def deny_hook(session: Session, kind: str) -> str:
 
 def claude_command(session: Session) -> list[str]:
     args, env = session.args, session.env
-    if env.get("CI") == "true" and not any(env.get(name) for name in CREDENTIALS["claude-code"]):
+    if in_ci() and not any(env.get(name) for name in CREDENTIALS["claude-code"]):
         raise SessionError(msg("agent_run_no_auth_claude"))
     command = [*executable_command("claude", path=env.get("PATH")), "-p", "--output-format", "stream-json", "--verbose", "--model", args.model,
                "--permission-mode", "dontAsk", "--no-session-persistence", "--strict-mcp-config"]
@@ -246,7 +246,7 @@ def codex_probe(env: dict[str, str], workdir: Path, sandbox_options: list[str]) 
 
 def cursor_command(session: Session) -> list[str]:
     args = session.args
-    if session.env.get("CI") == "true" and not session.env.get("CURSOR_API_KEY"):
+    if in_ci() and not session.env.get("CURSOR_API_KEY"):
         raise SessionError(msg("agent_run_no_auth_cursor"))
     model = args.model
     if args.effort and "[" not in model and model != "auto":
