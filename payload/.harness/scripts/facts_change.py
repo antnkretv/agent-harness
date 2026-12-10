@@ -258,10 +258,8 @@ def reported(context, template: str, items: list[str]) -> None:
 def simplified(context) -> None:
     from generated_sources import authored_files
 
-    skill = (context.path / processes()["simplification"]["doc"]).read_text(encoding="utf-8")
-    angles = [line[4:].strip() for line in skill.splitlines() if line.startswith("### ")]
     fork = git_run("merge-base", context.data["base"], "HEAD", cwd=context.path).stdout.strip()
-    reported(context, "report/simplify", angles + authored_files(fork, context.path))
+    reported(context, "report/simplify", processes()["simplification"]["angles"] + authored_files(fork, context.path))
 
 
 def self_checked(context) -> None:

@@ -263,6 +263,7 @@
     "simplification": {
       "doc": ".agents/skills/ah-code-simplifier/SKILL.md",
       "audit": true,
+      "angles": ["Повторное использование", "Упрощение", "Эффективность", "Уровень правки"],
       "steps": [
         {"id": "simplify", "executor": "agent", "needs": ["committed"], "done": ["simplified"], "scope": "round"},
         {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]},

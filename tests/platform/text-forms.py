@@ -110,8 +110,7 @@ def report_cases(work: Path) -> None:
     path, body = text_templates.head_report(str(ROOT), "report/simplify", head)
     report("отчет упрощения найден для текущей головы", done.returncode == 0 and path == done.stdout.strip(), refusal or done.stderr)
     report("отчет называет непокрытый файл списка", text_templates.uncovered(body, ["kept.py", "missed.py"]) == ["missed.py"], body)
-    skill = (ROOT / ".agents/skills/ah-code-simplifier/SKILL.md").read_text(encoding="utf-8")
-    angles = [line[4:].strip() for line in skill.splitlines() if line.startswith("### ")]
+    angles = facts_change.processes()["simplification"]["angles"]
     changed = SimpleNamespace(path=ROOT, head=head, data={"base": "HEAD"})
     files = ["kept.py", *generated_sources.authored_files("HEAD", ROOT)]
     for kept, label in ((angles[1:], "упрощение без строки одного из четырех агентов отклонено"),
@@ -119,7 +118,7 @@ def report_cases(work: Path) -> None:
         lines = [f"- {angle}: находок нет" for angle in kept] + [f"- `{path}`: правок нет" for path in files]
         source.write_text(blank.replace(FILL, "\n".join(lines)), encoding="utf-8")
         text("render", "report/simplify", "--set-file", f"SimplifyReport={source}")
-        report(label, len(angles) == 4 and accepted(facts_change.simplified, changed) == (kept == angles), str(angles))
+        report(label, accepted(facts_change.simplified, changed) == (kept == angles), str(angles))
     checked_form, _ = skeleton("SelfCheckReport")
     numbers = agent_results.classes((ROOT / ".harness/kit/prompts/steps/simplification/self-check.md").read_text(encoding="utf-8"))
     for kept, label in ((numbers[:-1], "самопроверка без строки на пункт self-check.md отклонена"),
