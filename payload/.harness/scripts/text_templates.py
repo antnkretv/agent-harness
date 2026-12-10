@@ -140,8 +140,12 @@ def choices() -> dict[str, dict[str, str]]:
                          "review": msg("note_type_review"), "alert": msg("note_type_alert"),
                          "release": msg("note_type_release")},
             "RoundResult": {"approve": msg("round_result_approve"), "changes": msg("round_result_changes")},
-            "LocalReason": {"direct": msg("local_reason_direct"), "unavailable": msg("local_reason_unavailable"),
-                            "timeout": msg("local_reason_timeout")}}
+            "LocalReason": {"direct": "", "unavailable": msg("local_reason_unavailable")}}
+
+
+def local_round(mark: str, key: str) -> str:
+    reason = choice("LocalReason", key)
+    return msg("local_review_mode", mark, reason) if reason else mark
 
 
 def choice(name: str, key: str) -> str:

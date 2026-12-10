@@ -151,7 +151,7 @@ def local_head(state: str) -> str:
     вердикт, которого круг уже не пишет.
     """
     stamp = {"SHA": HEAD, "Task": "0" * 64, "Provider": "claude-code"}
-    return plan.headline(local.verdict_body({"marker": "Ревью архитектуры"}, MARK, "", state, "", stamp,
+    return plan.headline(local.verdict_body({"marker": "Ревью архитектуры"}, MARK, MARK, state, "", stamp,
                                                      session_cost.values({}, None)))
 
 

@@ -188,7 +188,7 @@ def stop(jobs: list) -> None:
 
 def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, stamp: dict, cost: dict) -> str:
     head = {"ReviewType": entry.get("marker", ""), "ReviewVerdict": STATE_WORD.get(state, state),
-            "ReviewMode": msg("local_review_mode", mark, reason), "SHA": stamp["SHA"],
+            "ReviewMode": reason, "SHA": stamp["SHA"],
             "ReviewRound": stamp.get("Round", "")}
     values = {**head, **cost, "ReviewIcon": review_policy.icon(state),
               "ReviewWorkflow": forge.run_url()}
@@ -331,8 +331,8 @@ def run(args: argparse.Namespace) -> int:
 
 
 def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, jobs: list) -> int:
-    reason = text_templates.choice("LocalReason", args.reason)
     values = local_config(base_reader(base), base)
+    reason = text_templates.local_round(values["mark"], args.reason)
     entries = values["passes"]
     if not entries:
         say(TOOL, msg("local_no_passes"), sys.stderr)

@@ -140,10 +140,9 @@ def review_report(context, live) -> dict:
                                         for name, item in sorted(found.items())) or msg("value_no")}
 
 
-def local_reason(last: dict, wait: int) -> tuple[str, str]:
-    key = last.get("reason") or "timeout"
-    return key, last.get("error") or (msg("gate_local_timeout", wait) if key == "timeout"
-                                      else text_templates.choice("LocalReason", key))
+def local_reason(last: dict) -> tuple[str, str]:
+    key = last.get("reason") or "unavailable"
+    return key, text_templates.local_round(methodology("tokens.localRound"), key)
 
 
 def carried(head: str, current: dict) -> bool:
@@ -163,7 +162,7 @@ def carry(context) -> Outcome:
         return wait("wait", values)
     if not rounds or last["mode"] == "remote" and len(rounds) <= fallback("retries"):
         return act("carry", values)
-    return end("blocked", msg("gate_carry_failed", local_reason(last, wait_minutes)[1]))
+    return end("blocked", msg("gate_carry_failed", last.get("error") or local_reason(last)[1]))
 
 
 def round_outcome(context, step: dict) -> Outcome | None:
@@ -205,8 +204,8 @@ def round_outcome(context, step: dict) -> Outcome | None:
         return act("retry", values)
     path = context.state_path(f".{head[:9]}.context.md")
     path.write_text(task(), encoding="utf-8")
-    key, why = local_reason(last, wait_minutes)
-    return act("local", {**values, "RoundReason": why.splitlines()[0][:160], "WorkTree": context.data["path"],
+    key, why = local_reason(last)
+    return act("local", {**values, "RoundReason": why, "WorkTree": context.data["path"],
                          "ChangeNumber": pull.number, "LocalReasonKey": key, "LocalContext": path,
                          "PassFlags": " ".join("--pass " + entry["id"] for entry in waiting)})
 
