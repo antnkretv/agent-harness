@@ -212,7 +212,7 @@
 | `ReviewReport` | итог skill ah-review |
 | `ReviewResult` | суждение прохода ревью: поле body ответа |
 | `Scope` | область заголовка коммита; не нужна - пусто |
-| `SelfCheckReport` | итог самопроверки по классам проходов ревью |
+| `SelfCheckReport` | итог самопроверки по пунктам self-check |
 | `SessionSummary` | итог сессии агента |
 | `Slug` | кебаб-кейс по смыслу задачи для имени ветки |
 | `SimplifyReport` | итог упрощения |

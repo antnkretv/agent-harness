@@ -4,7 +4,7 @@ import argparse
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, forge, git, git_run, kit_owned, msg, tracker
+from ci_common import BASE_BRANCH, forge, git, git_run, kit_owned, msg, processes, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -268,10 +268,9 @@ def simplified(context) -> None:
 
 def self_checked(context) -> None:
     import agent_results
-    from review_policy import passes
 
-    reported(context, "report/self-check", [f"{entry['id']}.{number}" for entry in passes() for number in
-                                            agent_results.classes((context.path / entry["prompt"]).read_text(encoding="utf-8"))])
+    doc = next(step["doc"] for step in processes()["simplification"]["steps"] if step["id"] == "self-check")
+    reported(context, "report/self-check", agent_results.classes((context.path / doc).read_text(encoding="utf-8")))
 
 
 FACTS = {

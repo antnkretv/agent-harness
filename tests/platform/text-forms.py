@@ -12,6 +12,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -87,7 +88,17 @@ def checklist_cases(work: Path) -> None:
            done.stderr)
 
 
+def accepted(fact, context) -> bool:
+    try:
+        fact(context)
+    except RuntimeError:
+        return False
+    return True
+
+
 def report_cases(work: Path) -> None:
+    import agent_results
+    import facts_change
     import text_templates
 
     blank, refusal = skeleton("SimplifyReport")
@@ -99,15 +110,18 @@ def report_cases(work: Path) -> None:
     report("отчет упрощения найден для текущей головы", done.returncode == 0 and path == done.stdout.strip(), refusal or done.stderr)
     report("отчет называет непокрытый файл списка", text_templates.uncovered(body, ["kept.py", "missed.py"]) == ["missed.py"], body)
     checked_form, _ = skeleton("SelfCheckReport")
-    source.write_text(checked_form.replace(FILL, "- code.1: нет находок"), encoding="utf-8")
-    text("render", "report/self-check", "--set-file", f"SelfCheckReport={source}")
-    _, body = text_templates.head_report(str(ROOT), "report/self-check", head)
-    report("самопроверка называет номер класса без строки", text_templates.uncovered(body, ["code.1", "code.2"]) == ["code.2"], body)
+    numbers = agent_results.classes((ROOT / ".harness/kit/prompts/steps/simplification/self-check.md").read_text(encoding="utf-8"))
+    context = SimpleNamespace(path=ROOT, head=head)
+    for kept, label in ((numbers[:-1], "самопроверка без строки на пункт self-check.md отклонена"),
+                        (numbers, "самопроверка со строкой на каждый пункт self-check.md принята")):
+        source.write_text(checked_form.replace(FILL, "\n".join(f"- {number}: нет находок" for number in kept)), encoding="utf-8")
+        text("render", "report/self-check", "--set-file", f"SelfCheckReport={source}")
+        report(label, accepted(facts_change.self_checked, context) == (kept == numbers), str(numbers))
     form, _ = skeleton("ChangeBody")
     source.write_text(filled(form), encoding="utf-8")
     done = text("render", "change/description", "--set-file", f"ChangeBody={source}")
     described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
-    report("описание PR берет отчеты текущей головы и метку ее SHA", "- `kept.py`: правок нет" in described and "- code.1: нет находок" in described
+    report("описание PR берет отчеты текущей головы и метку ее SHA", "- `kept.py`: правок нет" in described and "- 1: нет находок" in described
            and f'"SHA": "{head}"' in described, described)
 
 
