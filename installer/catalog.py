@@ -57,7 +57,7 @@ def lookup(data: dict, path: str, missing=None):
     return node
 
 
-GIT = "git"
+GIT = manifest_defaults().GIT
 
 
 def modules_of(project: dict) -> dict:

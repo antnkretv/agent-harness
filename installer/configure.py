@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from .catalog import (
+    GIT,
     load_methodology,
     app_shape,
     shape_problems,
@@ -68,7 +69,7 @@ from .resources import (
     slug,
 )
 
-GIT, IGNORED = "git", "ignored"
+IGNORED = "ignored"
 ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::(?P<port>\d+))?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
 
 
