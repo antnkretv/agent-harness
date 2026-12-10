@@ -15,11 +15,11 @@ ${Type}(${Scope})${Breaking}: ${Summary}
 
 - `Type` - один из {{harness.commitTypes}}.
 - `Scope` - область, модуль или ADR; нужна, если без нее заголовок неоднозначен.
-- `Breaking` - `!` у несовместимого изменения, или футер `BREAKING CHANGE:`; пустая переменная снимает свою часть заголовка.
+- `Breaking` - `!` у несовместимого изменения или футер `BREAKING CHANGE:`.
 - `Summary` - по-русски, по существу; заголовок целиком - до 72 символов.
 - Тело - по [стандарту текста](../.agents/rules/ah-text.md).
-- Агент собирает заголовок командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=<тип> --set Scope=<область> --set Summary=<итог>` (ключ задачи `IssueKey` команда берет из ветки), сообщение - командой
-  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<напечатанный заголовок> --set-file CommitBody=<файл>`
+- Агент собирает заголовок командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=<тип> --set Summary=<итог>`, сообщение - командой
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text
@@ -46,8 +46,8 @@ arch(storage): отделить контракт хранилища от EF Core
 числе коммиту слияния (`Merge ...`); в основном клоне формат проверяет {{#if module:ci}}Check{{else}}локальный `check-all.py`{{/if}} (§5). Состав трейлеров -
 [git-хуки]({{harness.docs}}/harness-parameters.md#githooks), ключи номеров задачи и PR за веткой -
 префикс из `project.name` ([манифест]({{harness.docs}}/harness-parameters.md#манифест-проекта)). Номер PR, открытого
-вне конвейера, записывает `git config branch.<ветка>.<префикс>-pr <номер>`, где `<префикс>` печатает
-`./.harness/hooks/python.cmd .harness/kit/lib/manifest.py prefix`. Первые коммиты могут остаться без трейлера PR: ради него историю не переписывают.
+вне конвейера, записывает `git config branch.<ветка>.<префикс>-pr <номер>`, префикс печатает `.harness/kit/lib/manifest.py prefix`.
+Первые коммиты могут остаться без трейлера PR: ради него историю не переписывают.
 
 ## 2. Ветки
 
@@ -265,8 +265,8 @@ Git-хуки комплект ставит всегда. Вне конвейер
 ## 12. Задачи
 
 {{#if module:tracker}}
-- Заголовок задает шаблон `issue/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)), в комплекте - одна фраза о проблеме или результате прикладным языком, без префиксов: тип и приоритет
-  несут метки. Агент собирает его командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/title --set Summary=<итог> --set Type=<метка типа> --set Priority=<метка приоритета>`.
+- Заголовок по шаблону `issue/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)) - одна фраза о проблеме или результате прикладным языком: тип и приоритет
+  несут метки; собирает его `text_templates.py render issue/title --set Summary=<итог>`.
 - Метка типа - ровно один тип Conventional Commits из §1, метка приоритета - из
   `modules.tracker.settings.priorities` манифеста, когда приоритет известен; в GitHub Issues
   метки создает `forge-setup.py`.

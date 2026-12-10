@@ -297,8 +297,8 @@ exit 0
 
 ### `git`
 
-Ветки и поставщик кода - ядро: у `git` и его расширения нет `enabled`; префикс ключей `branch.<ветка>.<префикс>-pr` выводится из `project.name`. Расширение `ah init` берет
-из хоста `git remote get-url origin`; `verify` предупреждает, если `repo`, `project` или `url` расходятся с ним. Хук текстов `forge-text-lint.py` и `pr-threads.py` ставит ядро.
+Ветки и поставщик кода - ядро: у `git` и его расширения нет `enabled`. Расширение `ah init` берет
+из хоста `git remote get-url origin`. Хук текстов `forge-text-lint.py` и `pr-threads.py` ставит ядро.
 
 | Расширение | Что ставит |
 | --- | --- |
