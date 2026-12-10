@@ -203,10 +203,6 @@ def manifest_off(path: str = "") -> dict:
     return {"reason": msg("off_manifest"), "module": path}
 
 
-def gated_roles(stack: str) -> dict[str, str]:
-    return dict(((_data(CATALOG).get("stacks") or {}).get(stack) or {}).get("roles") or {})
-
-
 def unset_roles(app: dict) -> list[str]:
     entries = app_entries(app)
     return [role for role in APP_ROLES if role not in entries and not role_off(app, role)]

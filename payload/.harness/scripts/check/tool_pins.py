@@ -10,7 +10,7 @@ from pathlib import Path
 import ci_common
 import dotnet_sdk
 import node_stack
-from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, dated, doc_path, get_list, project_solutions, get_records, msg, tracked, workflow_files
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, dated, doc_path, project_solutions, get_records, msg, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)

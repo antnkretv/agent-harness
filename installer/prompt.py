@@ -12,7 +12,7 @@ from pathlib import Path
 from .configure import settle
 from .lock_install import loader
 from .questions import Question, value_text
-from .resources import HERE, KIT_MANIFEST, NONE, PROJECT, Refusal, msg, say
+from .resources import HERE, KIT_MANIFEST, NONE, PROJECT, Refusal, msg
 
 REQUIREMENTS = HERE / "installer" / "requirements.txt"
 

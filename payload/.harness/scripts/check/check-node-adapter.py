@@ -11,7 +11,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import ROOT, UNCHECKED, app_prefix, generated_path, get_records, harness_file, msg, tracked  # noqa: E402
-from manifest import gated_roles, role_off  # noqa: E402
 
 CONFIGS = ("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts")
 SOURCE = re.compile(r"\.(ts|tsx|mts|cts)$")
@@ -80,8 +79,7 @@ def check_app(app: dict, files: list[str]) -> list[str]:
         source = prefix + group["file"]
         problems += [msg("node_adapter_rule_weakened", app["id"], source, name)
                      for name, rule in (group["imports"] or {}).items() if not holds(rule["wanted"], rule["given"])]
-    role = next(name for name, gate in gated_roles(str(app["stack"])).items() if gate == "node-adapter")
-    if not found["layers"] and not role_off(app, role):
+    if not found["layers"]:
         problems.append(msg("node_adapter_no_layers", app["id"], config))
     problems += [msg("node_adapter_rule_weakened", app["id"], probe, name)
                  for probe, rules in found["layers"].items()

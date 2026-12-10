@@ -15,7 +15,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from git_command import git, git_run  # noqa: E402
-from manifest import adapter, get, git_prefix, methodology  # noqa: E402
+from manifest import adapter, git_prefix, methodology  # noqa: E402
 from manifest_defaults import GIT  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402

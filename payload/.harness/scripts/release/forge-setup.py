@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import UNCHECKED, forge, module_paths, msg, policy, secrets, setting, title  # noqa: E402
+from ci_common import UNCHECKED, forge, module_paths, msg, secrets, setting, title  # noqa: E402
 from manifest import catalog_module, ci_on, event_readers, secrets_use  # noqa: E402
 from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 

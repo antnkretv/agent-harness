@@ -12,7 +12,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 from manifest import adapter, required  # noqa: E402
 from template_files import SLUG, branch_pattern, render_branch  # noqa: E402
 from platform_messages import msg  # noqa: E402

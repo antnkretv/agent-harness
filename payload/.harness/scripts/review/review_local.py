@@ -22,9 +22,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import AGENT_RUN, TASK_BASE, ROOT, SCRIPT_TREE, agent_run_command, forge, get, git, methodology, msg, say, setting
+from ci_common import AGENT_RUN, TASK_BASE, ROOT, SCRIPT_TREE, agent_run_command, forge, git, methodology, msg, say, setting
 from manifest import git_prefix
-from process_config import RUNNER_KINDS, phrases
+from process_config import phrases
 from authorship import sign
 from review_inputs import BASE_CONFIG, snapshot
 from review_trust import RUNNER, SCRIPTS, FETCH_TIMEOUT, TOOL, fetch, install_kit, pushed
@@ -407,7 +407,7 @@ def pass_prompt(text: str, base: str, prompt_path: str, base_ref: str, reason: s
 def raise_passes(args, reason, entries, base, base_ref, work, head,
                  context, prompt_path, allowed, disallowed, jobs: list, missing: str, minutes: int,
                  data: str) -> str:
-    kind = args.provider or setting("agents", "reviewer")
+    kind = setting("agents", "reviewer")
     for entry in entries:
         name = entry["id"]
         fields = emit_pass(base, name, str(args.pr), kind, data)
@@ -456,7 +456,6 @@ def main() -> int:
     parser.add_argument("--context", metavar="FILE", help=msg("local_cli_context"))
     parser.add_argument("--base", metavar="REF", help=msg("local_cli_base"))
     parser.add_argument("--work", metavar="DIR", help=msg("local_cli_work"))
-    parser.add_argument("--provider", default="", choices=("", *RUNNER_KINDS), help=msg("local_cli_provider"))
     parser.add_argument("--keep", action="store_true", help=msg("local_cli_keep"))
     parser.add_argument("--publish", action="store_true",
                         help=msg("local_cli_publish"))

@@ -338,7 +338,7 @@ def app_problems(app: dict, root: Path) -> list[str]:
                  if not inside(root, config, Path.is_file)]
     problems += [msg("param_app_uses_missing", where, folder) for folder in app.get("uses", [])
                  if not inside(root, folder, Path.is_dir)]
-    if "architecture" not in layer_manifest()["gated_roles"](stack) and "architecture" not in entries:
+    if "architecture" not in (load_catalog()["stacks"].get(stack) or {}).get("roles", {}) and "architecture" not in entries:
         problems.append(msg("param_architecture", where, stack))
     return problems
 

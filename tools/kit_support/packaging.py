@@ -42,7 +42,7 @@ def reference_text(path: str, text: str, kit: dict) -> str:
     return REFERENCE_LINK.sub(linked, text)
 
 
-def local_docs(path: str, meta: dict) -> str:
+def local_docs(path: str) -> str:
     if path.startswith("payload/"):
         own = path.removeprefix("payload/")
         local = kit_paths().kit_path(REFERENCE_PLACE + "/")
@@ -75,7 +75,7 @@ def stage(kit: dict, out: Path) -> Path:
     for path in tree_files():
         meta = kit["files"].get(path.removeprefix("payload/"), {}) if path.startswith("payload/") else {}
         tracked = path.startswith("fragments/") or bool(meta) and tracked_meta(meta)
-        ship(path, folder, stable if tracked else local_docs(path, meta), docs)
+        ship(path, folder, stable if tracked else local_docs(path), docs)
     files = dict(kit["files"])
     for path in reference_files():
         placed = REFERENCE_PLACE + path.removeprefix(REFERENCE)

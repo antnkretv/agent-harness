@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from .catalog import effective, enabled, load_catalog, load_kit, load_methodology, unmet, validate
-from .documents import json_indent, json_text
+from .documents import json_text
 from .render import VALE_CONFIG, VALE_GLOSSARY, plan, remediation
 from .resources import (
     LOADER,

@@ -36,7 +36,6 @@ WATCH_SECONDS = 300
 WATCH_DAYS = 14
 WAIT_SECONDS = 100
 STALL = 2
-PIPELINE_COMMANDS = ("pipeline-run.py", "review-local.py")
 
 @dataclass(frozen=True)
 class Step:

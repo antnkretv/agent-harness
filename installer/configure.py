@@ -680,8 +680,6 @@ def known_id(key: str, catalog: dict) -> None:
         return
     if parts[0] == "apps" and len(parts) == 3 and NAME.match(parts[1]) and parts[2] in (*APP_FIELDS, "build"):
         return
-    if parts[0] == "apps" and parts[-1] == "architectureGate":
-        raise Refusal(msg("configure_architecture_gate", key, parts[1]))
     spec = catalog["modules"].get(parts[1]) if parts[0] == "modules" and len(parts) > 1 else catalog[GIT] if parts[0] == GIT else None
     rest = parts[2:] if parts[0] == "modules" else parts[1:]
     if spec is not None and rest[:1] == ["extensions"] and len(rest) > 1:
