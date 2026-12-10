@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from ci_common import REVIEW_SCHEMA, ROOT, forge, git, linked, msg, warn
 from manifest import catalog_module, in_ci
-from executables import command as executable_command
+from executables import command as executable_command, launchable
 from agent_models import Session, SessionError
 from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_denies
 
@@ -238,7 +238,7 @@ def codex_rules(folder: Path, spec: str) -> Callable[[], None]:
 def codex_probe(env: dict[str, str], workdir: Path, sandbox_options: list[str]) -> None:
     probe = [env["COMSPEC"], "/d", "/c", "exit", "0"] if os.name == "nt" else [shutil.which("true") or "/bin/true"]
     try:
-        subprocess.run([*executable_command("codex", path=env.get("PATH")), "sandbox", *sandbox_options, "--config", 'sandbox_mode="read-only"', "--", *probe],
+        subprocess.run(launchable([*executable_command("codex", path=env.get("PATH")), "sandbox", *sandbox_options, "--config", 'sandbox_mode="read-only"', "--", *probe]),
                        cwd=workdir, env=env, check=True, timeout=PROBE_SECONDS, stdout=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as error:
         raise SessionError(msg("agent_run_codex_sandbox", error)) from error
