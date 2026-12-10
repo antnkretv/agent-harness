@@ -12,6 +12,7 @@ from .catalog import effective, enabled, is_on, load_catalog, load_kit, load_met
 from .documents import json_text
 from .render import VALE_CONFIG, VALE_GLOSSARY, plan, remediation
 from .resources import (
+    agent_links,
     LOADER,
     LOCK,
     PROJECT,
@@ -212,6 +213,7 @@ def apply(args: argparse.Namespace) -> int:
         if built and built.returncode:
             installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE, (built.stderr or built.stdout).strip()))
         git(root, "config", "core.hooksPath", GITHOOKS, check=False)
+        agent_links().retire(root)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])
             if shown:

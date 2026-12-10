@@ -25,6 +25,7 @@ from .catalog import (
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
 from .links import target_of
 from .resources import (
+    agent_links,
     DOTNET_STACK,
     KIT_LINK,
     document_seed,
@@ -103,6 +104,7 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.dotnetAttributes": "".join(dict.fromkeys(f"{manifest_defaults().app_prefix(app['path'])}.config/** text=auto eol=lf\n"
                                                           for app in apps if app.get("stack") == "dotnet")),
         "harness.valeIgnore": ".vale-work/\n" if vale else "",
+        "harness.agentLinks": agent_links().ignore_lines(paths),
         "harness.valeAttributes": ".vale/** text=auto eol=lf\n" if vale else "",
         "docs.platform": manifest_defaults().doc_places(project["docs"])["platform"],
         **runner_pools(project),

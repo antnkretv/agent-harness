@@ -2,10 +2,7 @@
 /.harness/kit
 *.harness-new
 /.harness/settings.env
-{{#if module:agents/claude-code}}/.claude/skills
-/.claude/rules/
-{{/if}}{{#if module:agents/cursor}}/.cursor/rules/
-{{/if}}.claude/worktrees/
+{{harness.agentLinks}}.claude/worktrees/
 {{harness.valeIgnore}}__pycache__/
 *.py[cod]
 .env

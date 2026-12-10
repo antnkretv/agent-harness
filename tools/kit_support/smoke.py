@@ -710,6 +710,13 @@ class Smoke:
         if stack == "node":
             analyze = next(app for app in self.read_json(PROJECT)["apps"] if app["id"] == "web")["entries"]["analyze"]
             self.check("node_build", analyze == {"enabled": True, "command": "npm run build:all"})
+            skills = self.repo / ".claude" / "skills"
+            self.check("cursor_only_links", not os.path.lexists(skills) and "/.claude/" not in self.read(".gitignore"))
+            skills.parent.mkdir()
+            skills.symlink_to("../.agents/skills", target_is_directory=True)
+            self.expect("cursor_only_apply", self.apply())
+            self.check("cursor_only_retired", not os.path.lexists(skills))
+            skills.parent.rmdir()
         unplaced = self.read_json(INSTALLED_ABSENT)
         self.check(step("stack_absent", stack), all(not (self.repo / path).exists() and source_of(path) in unplaced
                                                          for path in absent))
