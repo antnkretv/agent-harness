@@ -209,18 +209,15 @@ class Smoke:
             self.archives[kit] = self.built(kit, str(len(self.archives)))
         return self.archives[kit]
 
-    def upgrade(self, title: str, kit: Path, reason: str = "") -> bool:
-        """Обновление: дальше verify и status идут установщиком новой версии."""
-        passed = self.expect(title, self.apply(kit), reason=reason)
-        if passed:
-            self.installed = kit
-        return passed
+    def upgrade(self, kit: Path) -> list[str]:
+        return [*self.installer(kit), "upgrade", "--target", str(self.repo), "--new-archive", str(self.archive_of(kit))]
 
     def expect(self, title: str, command: list[str], code: int = 0, cwd: Path | None = None, reason: str = "",
-               env: dict[str, str] | None = None) -> bool:
+               env: dict[str, str] | None = None, written: tuple[Path, bool] | None = None) -> bool:
         """Отказ засчитывается, только если вывод называет ожидаемую причину: иначе отказал бы не тот гейт."""
         done = run(command, cwd or self.repo, env)
-        passed = (done.returncode == code if code >= 0 else done.returncode != 0) and reason in done.stdout + done.stderr
+        passed = (done.returncode == code if code >= 0 else done.returncode != 0) and reason in done.stdout + done.stderr \
+            and (written is None or written[0].is_file() == written[1])
         self.steps += 1
         if not passed:
             self.failed += 1
@@ -308,10 +305,8 @@ class Smoke:
         message = self.work / "commit-message.txt"
         render = [sys.executable, ".harness/kit/scripts/text_templates.py", "render", "commit/message",
                   "--set", "CommitSubject=chore: установка комплекта", "--out", str(message), "--set"]
-        self.expect("commit_render_refused", render + ["CommitBody=" + " ".join(["слово"] * 101)], -1)
-        self.check("commit_render_unwritten", not message.exists())
-        self.expect("commit_render", render + ["CommitBody=установка комплекта"])
-        self.check("commit_render_written", message.is_file())
+        self.expect("commit_render_refused", render + ["CommitBody=" + " ".join(["слово"] * 101)], -1, written=(message, False))
+        self.expect("commit_render", render + ["CommitBody=установка комплекта"], written=(message, True))
         refused = run([sys.executable, ".harness/kit/scripts/text_templates.py", "render", "change/description",
                        "--set", "FirstUnknown=1", "--set", "SecondUnknown=2"], self.repo)
         self.check("render_all_problems", refused.returncode != 0
@@ -377,8 +372,9 @@ class Smoke:
         self.check("pr_size_files", "docs/README.md" in listed and LOCK not in listed
                    and not any(path.startswith(".harness/hooks/") for path in listed))
         uncalled = uncalled_prompts(self.repo, run)
-        self.problems += uncalled
         self.check("prompts_called", not uncalled)
+        if uncalled:
+            print("\n".join(uncalled), flush=True)
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         for key, command in SELF_TESTS:
             self.expect(key, command)
@@ -484,10 +480,33 @@ class Smoke:
 
     def update(self) -> None:
         """Обновление до следующей версии ставит ее файлы, а повторный apply ничего не меняет."""
+        written = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
+        self.check("defaults_written", {"files", "lines", "exclude"} <= set(written))
+
+        def edited(text: str) -> str:
+            data = json.loads(text)
+            rule = next(rule for rule in data["rules"] if rule["id"] == "pr-size")
+            rule["settings"]["files"]["default"] = written["files"] + 10
+            rule["settings"]["extra"] = {"shape": "number", "default": 7}
+            del rule["settings"]["exclude"]
+            return json_text(data)
+
         version = following(self.kit)
         newer = variant(self.kit, self.work, version, lambda text: text + "\nsmoke-kit-line\n")
-        self.upgrade("update", newer)
+        methodology = newer / "payload" / ".harness" / "methodology.json"
+        methodology.write_text(edited(methodology.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+        done = run(self.upgrade(newer), self.repo)
+        output = done.stdout + done.stderr
+        self.check("update", done.returncode == 0)
+        if done.returncode:
+            print(output[-3000:], flush=True)
+            return
+        self.installed = newer
+        after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
+        self.check("defaults_upgrade", after.get("files") == written["files"] and after.get("extra") == 7 and "exclude" not in after
+                   and f"rules.pr-size.settings.files: {written['files']} -> {written['files'] + 10}" in output
+                   and "rules.pr-size.settings.exclude" in output)
         self.commit(f"chore: установка комплекта {version}")
         self.settled("update")
 
@@ -518,8 +537,7 @@ class Smoke:
         self.repo = before / "project"
         self.commit(f"chore: harness {tag}")
         newer = variant(self.kit, self.work, following(self.kit), lambda text: text)
-        upgrade = [*self.installer(newer), "upgrade", "--target", str(self.repo), "--new-archive", str(self.archive_of(newer))]
-        if not self.expect(step("released_upgrade", tag), upgrade):
+        if not self.expect(step("released_upgrade", tag), self.upgrade(newer)):
             return
         self.installed = newer
         self.expect(step("released_verify", tag), self.harness("verify", "--no-gates"))
@@ -829,40 +847,6 @@ class Smoke:
         self.expect("rule_copy_apply", self.apply())
         self.check("rule_copy_retired", not moved.exists() and not link.exists())
 
-    def drifted(self) -> None:
-        self.bootstrap()
-        up, down = b"\x1b[A", b"\x1b[B"
-        done = self.init(keys={installer_msg("q_extras"): [up, b" ", down, b" ", ENTER, b" ", ENTER]})
-        alone = installer_msg("answer_alone", installer_msg("option_nothing"))
-        self.check("extras_alone", alone in done.output)
-        if not self.answered("defaults_init", done):
-            return
-        written = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
-        self.check("defaults_written", {"files", "lines", "exclude"} <= set(written))
-        self.commit("chore: установка комплекта")
-
-        def edited(text: str) -> str:
-            data = json.loads(text)
-            rule = next(rule for rule in data["rules"] if rule["id"] == "pr-size")
-            rule["settings"]["files"]["default"] = written["files"] + 10
-            rule["settings"]["extra"] = {"shape": "number", "default": 7}
-            del rule["settings"]["exclude"]
-            return json_text(data)
-
-        newer = variant(self.kit, self.work, following(self.kit), lambda text: text)
-        methodology = newer / "payload" / ".harness" / "methodology.json"
-        methodology.write_text(edited(methodology.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
-        done = run([*self.installer(newer), "upgrade", "--target", str(self.repo), "--new-archive", str(self.archive_of(newer))],
-                   self.repo)
-        after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
-        output = done.stdout + done.stderr
-        self.check("defaults_upgrade", done.returncode == 0 and after.get("files") == written["files"]
-                   and after.get("extra") == 7 and "exclude" not in after
-                   and f"rules.pr-size.settings.files: {written['files']} -> {written['files'] + 10}" in output
-                   and "rules.pr-size.settings.exclude" in output)
-        if done.returncode:
-            print(output[-3000:], flush=True)
-
     def foreign(self) -> None:
         """Каталог правил невыбранного агента установка не трогает и в .gitignore не вносит."""
         self.bootstrap()
@@ -879,7 +863,10 @@ class Smoke:
 
     def ruled(self) -> None:
         self.bootstrap()
-        if not self.answered("bare_init", self.init()):
+        up, down = b"\x1b[A", b"\x1b[B"
+        done = self.init(keys={installer_msg("q_extras"): [up, b" ", down, b" ", ENTER, b" ", ENTER]})
+        self.check("extras_alone", installer_msg("answer_alone", installer_msg("option_nothing")) in done.output)
+        if not self.answered("bare_init", done):
             return
         self.commit("chore: установка комплекта")
         self.check("modules_unpicked", not any((self.repo / path).exists() for path in MODULE_FILES)
@@ -1060,8 +1047,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         foreign.foreign()
         relinked = Smoke(kit_folder, [], root / "relinked")
         relinked.relinked()
-        drifted = Smoke(kit_folder, [], root / "drifted")
-        drifted.drifted()
         script = Smoke(kit_folder, [], root / "script")
         script.scripted()
         matrix = Smoke(kit_folder, [], root / "matrix")
@@ -1076,6 +1061,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, relocated, ruled, foreign, relinked, drifted, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, relocated, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
