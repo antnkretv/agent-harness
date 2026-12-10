@@ -126,7 +126,7 @@ class Tracker:
                 and not (issue.isdecimal() and (int(issue) == 0 or str(int(issue)) != issue)))
 
     def branch_parts(self, branch: str) -> tuple[str, str] | None:
-        found = template_pattern(BRANCH_NAME, value_patterns(BRANCH_NAME, self.key)).fullmatch(branch) if self.key else None
+        found = template_pattern(BRANCH_NAME, {**value_patterns(BRANCH_NAME), "IssueKey": self.key}).fullmatch(branch) if self.key else None
         if found and found.group("IssueKey") and self.valid_key(found.group("IssueKey")) and valid_slug(found.group("Slug")):
             return found.group("IssueKey"), found.group("Slug")
         found = template_pattern(BRANCH_NAME, value_patterns(BRANCH_NAME)).fullmatch(branch)

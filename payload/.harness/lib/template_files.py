@@ -74,13 +74,12 @@ def render_title(name: str, values: dict[str, str]) -> str:
                    for piece, variable in parts(read(name)) if not variable or values.get(variable)).strip()
 
 
-def value_patterns(name: str, key: str = "") -> dict[str, str]:
+def value_patterns(name: str) -> dict[str, str]:
     from manifest import setting
     from manifest_defaults import COMMITS
 
     if name == BRANCH_NAME:
-        return {"Type": "|".join(map(re.escape, COMMITS)), "Flow": "|".join((*FLOWS.values(), "hotfix", "chore")), "Slug": SLUG,
-                **({"IssueKey": key} if key else {})}
+        return {"Type": "|".join(map(re.escape, COMMITS)), "Flow": "|".join((*FLOWS.values(), "hotfix", "chore")), "Slug": SLUG}
     if name == COMMIT_TITLE:
         import tracker
 
