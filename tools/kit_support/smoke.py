@@ -696,6 +696,9 @@ class Smoke:
         run(["git", "init", "-q", "-b", "develop"], self.repo)
         run(["git", "remote", "add", "origin", "https://github.com/example/smoke.git"], self.repo)
         self.write("README.md", "# smoke\n")
+        stray = self.terminal(self.installer(self.kit) + ["init", "--archive", str(self.archive_of(self.kit)), "--target", str(self.repo),
+                                                          *self.flags(), '--answer=apps.cream.entries={"architecture": {"enabled": false}}'])
+        self.check(msg("smoke_app_stray"), stray.code != 0 and "apps.cream.path" in stray.output and not (self.repo / PROJECT).exists())
         done = self.init()
         passed = done.code == 0 and "check-all.py --stage" not in done.output
         self.check(msg("smoke_fresh_init"), passed)

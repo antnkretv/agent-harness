@@ -352,7 +352,17 @@ def apps_of(s: Session, project: str) -> list[dict]:
             check = s.ask(Question(f"apps.{name}.check", "single", msg("q_app_check", path),
                                    [option(command, script) for command, script in zip(commands, scripts)], first, one_of(commands)))
             app = {"id": name, "path": path, "stack": "node", "check": check}
+        for key in APP_FIELDS:
+            if key not in app and (found := s.stored(f"apps.{name}.{key}", APP_PARSERS.get(key, optional_text))) not in (MISSING, "", None, [], {}):
+                app[key] = found
         apps.append(app)
+    placed = {app["id"] for app in apps}
+    stray = sorted({key.split(".")[1] for key in s.incoming if key.startswith("apps.") and key.count(".") == 2
+                    and key.split(".")[1] not in placed})
+    if stray:
+        needed = [key for name in stray for key in ("apps", f"apps.{name}.path", f"apps.{name}.stack", f"apps.{name}.check")
+                  if key not in s.incoming]
+        raise Refusal(msg("configure_app_stray", ", ".join(stray), ", ".join(dict.fromkeys(needed or ["apps"]))))
     for app in known:
         if app not in apps:
             for key in APP_FIELDS:
