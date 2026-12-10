@@ -265,15 +265,15 @@ def heading_slugs(path: str) -> set[str]:
 KIT_LINK_ENTRY = ("AGENTS.md", os.path.normpath(KIT_LINK + "/AGENTS.md"))
 
 
-def kit_link(path: str, resolved: str) -> bool:
+def kit_link(path: str, resolved: str, owned: set[str]) -> bool:
     kit = os.path.normpath(KIT_LINK)
-    if path.startswith((KIT_LINK + "/", ".agents/rules/ah-")) or skill_path(path) or (path, resolved) == KIT_LINK_ENTRY:
+    if path.startswith(KIT_LINK + "/") or path in owned or skill_path(path) or (path, resolved) == KIT_LINK_ENTRY:
         return False
     return resolved == kit or resolved.startswith(kit + os.sep)
 
 
 def check_anchors(files: list[str]) -> list[str]:
-    problems = []
+    problems, owned = [], kit_owned()
     for path in files:
         base = os.path.dirname(path)
         for target in LINK.findall(prose(readable(path))):
@@ -282,7 +282,7 @@ def check_anchors(files: list[str]) -> list[str]:
                 continue
             head, _, anchor = target.partition("#")
             anchor = unquote(anchor.split("?")[0])
-            if head and kit_link(path, os.path.normpath(rooted(base, unquote(head.split("?")[0])))):
+            if head and kit_link(path, os.path.normpath(rooted(base, unquote(head.split("?")[0]))), owned):
                 problems.append(msg("docs_kit_link", path, target))
                 continue
             if not anchor:
