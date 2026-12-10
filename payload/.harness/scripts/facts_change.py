@@ -4,7 +4,7 @@ import argparse
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, forge, git, git_run, kit_owned, msg, processes, tracker
+from ci_common import BASE_BRANCH, forge, git, git_run, msg, processes, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -255,20 +255,13 @@ def reported(context, template: str, items: list[str]) -> None:
         raise RuntimeError(msg("gate_report_uncovered", path, ", ".join(missing)))
 
 
-def authored_files(context) -> list[str]:
-    from generated_sources import authored
-    from manifest import rule_setting
-
-    fork = git_run("merge-base", context.data["base"], "HEAD", cwd=context.path).stdout.strip()
-    owned, exclude = kit_owned(), rule_setting("pr-size", "exclude")
-    changed = git_run("diff", "--name-only", "-M", "-z", fork, cwd=context.path).stdout.split("\0")
-    return [path for path in changed if path and authored(path, owned, exclude)]
-
-
 def simplified(context) -> None:
+    from generated_sources import authored_files
+
     skill = (context.path / processes()["simplification"]["doc"]).read_text(encoding="utf-8")
     angles = [line[4:].strip() for line in skill.splitlines() if line.startswith("### ")]
-    reported(context, "report/simplify", angles + authored_files(context))
+    fork = git_run("merge-base", context.data["base"], "HEAD", cwd=context.path).stdout.strip()
+    reported(context, "report/simplify", angles + authored_files(fork, context.path))
 
 
 def self_checked(context) -> None:

@@ -99,6 +99,7 @@ def accepted(fact, context) -> bool:
 def report_cases(work: Path) -> None:
     import agent_results
     import facts_change
+    import generated_sources
     import text_templates
 
     blank, refusal = skeleton("SimplifyReport")
@@ -112,7 +113,7 @@ def report_cases(work: Path) -> None:
     skill = (ROOT / ".agents/skills/ah-code-simplifier/SKILL.md").read_text(encoding="utf-8")
     angles = [line[4:].strip() for line in skill.splitlines() if line.startswith("### ")]
     changed = SimpleNamespace(path=ROOT, head=head, data={"base": "HEAD"})
-    files = ["kept.py", *facts_change.authored_files(changed)]
+    files = ["kept.py", *generated_sources.authored_files("HEAD", ROOT)]
     for kept, label in ((angles[1:], "упрощение без строки одного из четырех агентов отклонено"),
                         (angles, "упрощение со строкой каждого агента и файла принято")):
         lines = [f"- {angle}: находок нет" for angle in kept] + [f"- `{path}`: правок нет" for path in files]

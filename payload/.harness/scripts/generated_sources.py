@@ -2,7 +2,7 @@ import fnmatch
 from pathlib import Path
 import re
 
-from ci_common import IGNORED, ROOT, generated_path, ignored_path
+from ci_common import IGNORED, ROOT, generated_path, git_run, ignored_path, kit_owned, rule_setting
 
 VENDORED = (".specify/",)
 
@@ -11,6 +11,12 @@ def authored(path: str, owned: set[str], patterns: list[str] = ()) -> bool:
     return not (path in owned or generated_path(path)
                 or path.startswith(VENDORED)
                 or any(fnmatch.fnmatch(path, pattern) for pattern in patterns))
+
+
+def authored_files(fork: str, cwd: str | Path = ROOT) -> list[str]:
+    owned, exclude = kit_owned(), rule_setting("pr-size", "exclude")
+    changed = git_run("diff", "--name-only", "-M", "-z", fork, cwd=str(cwd)).stdout.split("\0")
+    return [path for path in changed if path and authored(path, owned, exclude)]
 
 
 def generated(path: str) -> bool:
