@@ -250,6 +250,15 @@ readied = SimpleNamespace(pull=SimpleNamespace(draft=False, body="", number=7), 
 report("после Ready шаг PR не требует черновик", False, getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft")
 stale = SimpleNamespace(pull=SimpleNamespace(draft=True, body="", number=7), state={"rounds": [], "session": "s"}, head=HEAD)
 report("перед Ready описание пересобирается на текущей голове", "describe", getattr(facts_review.ready(stale, {}, {}), "variant", ""))
+import agent_provider
+import shlex
+
+hook = shlex.split(agent_provider.deny_hook(SimpleNamespace(workdir=Path(ROOT), args=SimpleNamespace(disallowed_tools="Bash(git push:*)")), "cursor"))
+with tempfile.TemporaryDirectory() as outside:
+    called = subprocess.run(hook, input=json.dumps({"tool_name": "Read", "tool_input": {}}), capture_output=True, text=True, cwd=outside)
+report("хук запретов сессии агента находит слой из рабочего каталога, откуда бы его ни звал агент",
+       (0, ""), (called.returncode, called.stderr.strip()))
+
 facts_review.base_manifest = lambda base, name: {"modules": {"agents": {"enabled": True, "settings": {"rounds": 3}}}}
 defaulted, flagged = {}, {"entry": {"rounds": "2"}}
 for state in (defaulted, flagged):

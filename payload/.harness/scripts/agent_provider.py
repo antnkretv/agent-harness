@@ -148,8 +148,9 @@ def write_private(path: Path, data: dict) -> None:
 
 
 def deny_hook(session: Session, kind: str) -> str:
-    return shlex.join([sys.executable, str(HERE.parent / "hooks" / "agent-deny.py"), kind,
-                       session.args.disallowed_tools])
+    placed = Path(session.workdir) / ".harness" / "kit" / "hooks" / "agent-deny.py"
+    hook = placed if placed.is_file() else HERE.parent / "hooks" / "agent-deny.py"
+    return shlex.join([sys.executable, str(hook), kind, session.args.disallowed_tools])
 
 
 def claude_command(session: Session) -> list[str]:
