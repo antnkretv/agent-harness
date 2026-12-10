@@ -16,7 +16,7 @@
 | [`ci-cd.md`](ci-cd.md) | сопровождающий | конвейеры, модель доверия CI, круг ревью |
 | [`environment.md`](environment.md) | сопровождающий | подготовка сессии агента и раннера |
 | [`prompts.md`](prompts.md) | сопровождающий | промпты исполнителей |
-| [`docs/reference/`](../reference/README.md) | команда проекта | справка по тегу версии; файлы поставки называют ее меткой `{{harness.docs}}` |
+| [`docs/reference/`](../reference/README.md) | команда проекта | справка в архиве и по тегу версии; файлы поставки называют ее меткой `{{harness.docs}}` |
 | [`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#карта-ролей) | агент проекта | роли документов проекта |
 | [`harness-init`](../../skills/harness-init/SKILL.md), [`harness-sync`](../../skills/harness-sync/SKILL.md) | агент | установка и обновление проекта из архива |
 
