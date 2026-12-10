@@ -491,9 +491,6 @@ def main() -> int:
     if not plan.moves:
         return 0
     written = compose(plan)
-    twins = plan.twin_files()
-    changed = [path for path in written if path not in plan.moves.values() and path not in twins]
-    print(msg("agent_rules_moved", len(plan.moves), len(changed)))
     for path in plan.unmatched:
         print(msg("agent_rules_no_matchers", path), file=sys.stderr)
     for line in plan.mentions:
