@@ -69,9 +69,13 @@ def windows(spent: dict, rounds: list[dict]) -> tuple[tuple[float, float], ...]:
 
 
 def own(state: dict, spent: dict, known: dict | None = None) -> dict:
+    from agent_provider import journaled_agents
+
     path = transcript(state)
     since = min((str(value) for value in (state.get("since"), (known or {}).get("since")) if value),
                 key=moment, default="")
+    if state.get("agent") and state["agent"] not in journaled_agents():
+        return {**ZERO, "since": since, "journal": True}
     dev = session_cost.session(path, spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
         if path else None
     if not dev or not dev["read"]:
