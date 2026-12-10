@@ -395,7 +395,6 @@ def publish(number: int, results: list[dict], label: str) -> None:
             posted += 1
     if posted and label:
         forge.add_label(number, label)
-    say(TOOL, msg("local_published", posted, number))
 
 
 def pass_prompt(text: str, base: str, prompt_path: str, base_ref: str, reason: str, context: str,
@@ -414,7 +413,6 @@ def raise_passes(args, reason, entries, base, base_ref, work, head,
         entry = dict(entry, kind=fields["kind"], model=fields["model"], effort=fields["effort"])
         given = context if entry.get("context") else ""
         prompt = pass_prompt(fields["prompt"], base, prompt_path, base_ref, reason, given, missing, data)
-        say(TOOL, msg("local_pass_start", name, entry['model'], entry['effort']))
         jobs.append(start(entry, prompt, head, allowed, disallowed, work, given, minutes, data))
     return kind
 

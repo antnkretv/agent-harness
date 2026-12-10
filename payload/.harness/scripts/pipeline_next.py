@@ -1104,8 +1104,7 @@ def await_merge(root: Path, change: int, detach: bool) -> int:
             write_json(beat, {"pid": os.getpid(), "beat": now()})
             try:
                 pull = forge.change(change)
-            except forge.ForgeError as error:
-                print(msg("gate_watch_retry", WATCH_SECONDS // 60, error), file=sys.stderr, flush=True)
+            except forge.ForgeError:
                 pull = None
             if pull and pull.state in ("merged", "closed"):
                 if pull.state == "merged":

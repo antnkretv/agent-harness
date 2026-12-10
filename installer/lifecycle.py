@@ -53,9 +53,7 @@ def configured(args: argparse.Namespace, change: bool) -> int:
     except Refusal:
         restore()
         raise
-    if not quiet:
-        say("configure_done", PROJECT)
-    elif before is not None:
+    if quiet and before is not None:
         say("upgrade_settings", *drift(before, json.loads((root / PROJECT).read_text(encoding="utf-8"))))
     given = getattr(args, "archive", None)
     if change and not given:

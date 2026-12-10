@@ -330,7 +330,7 @@ def checkout(tree: str, plan: dict) -> str:
         git("fetch", "--quiet", "--no-tags", f"--depth={FETCH_DEPTH}", "origin", *refs, cwd=tree, env=env)
 
     try:
-        retried(f"git fetch {plan['fetch']}", fetch, pause=15)
+        retried(fetch, pause=15)
     except (RoundError, GitError):
         raise RoundError(msg("round_tree_failed", TRIES, plan["fetch"])) from None
 
@@ -351,21 +351,20 @@ def checkout(tree: str, plan: dict) -> str:
     return base
 
 
-def retried(what: str, call, pause: int = 5):
+def retried(call, pause: int = 5):
     for number in range(1, TRIES):
         try:
             return call()
         except (forge.ForgeUnavailable, tracker.TrackerUnavailable):
             raise
-        except (forge.ForgeError, tracker.TrackerError, RoundError, GitError) as error:
-            report("warning", msg("round_input_retry", what, number, TRIES, error, number * pause))
+        except (forge.ForgeError, tracker.TrackerError, RoundError, GitError):
             time.sleep(number * pause)
     return call()
 
 
 def context_text(number: int, chars: int, full: str) -> str:
     try:
-        raw = retried(forge.change_ref(number), lambda: review_evidence.task_context(number))
+        raw = retried(lambda: review_evidence.task_context(number))
     except RuntimeError as error:
         raise RoundError(str(error)) from None
     with open(full, "w", encoding="utf-8") as handle:
@@ -397,7 +396,6 @@ def converse(name: str, found: dict, tree: str, data: str, work: str, log: str) 
                                 allowed=",".join(found["tools"]["allow"]),
                                 disallowed=",".join(found["tools"]["deny"]),
                                 minutes=SESSION_MINUTES, inputs=data)
-    say(TOOL, msg("round_session_start", name, found["kind"], found["model"], found.get("effort") or "-"))
     return subprocess.run(command, check=False).returncode
 
 
@@ -584,7 +582,7 @@ def job_results() -> dict[str, str] | None:
     if given:
         return {job: str(info.get("result") or "") for job, info in given.items() if isinstance(info, dict)}
     try:
-        return retried(msg("round_what_jobs"), forge.run_jobs)
+        return retried(forge.run_jobs)
     except forge.ForgeError:
         return None
 
@@ -624,7 +622,7 @@ def newer_on(url: str, head: str) -> str:
 
 def read_change(number: int, refusal: RoundError):
     try:
-        change = retried(forge.change_ref(number), lambda: forge.change(number))
+        change = retried(lambda: forge.change(number))
     except forge.ForgeError:
         change = None
     if change is None:
@@ -639,7 +637,7 @@ def round_number(url: str) -> int:
 
 def head_results(head: str) -> dict[str, forge.Check] | None:
     try:
-        return retried(msg("round_what_results", head[:7]), lambda: forge.commit_results(head))
+        return retried(lambda: forge.commit_results(head))
     except forge.ForgeError:
         return None
 

@@ -247,7 +247,8 @@ def report(outcomes: list[Outcome]) -> int:
             print(annotation("error", "value_pair", outcome.title, outcome.note))
         forge.step_summary("\n".join(["```", *lines, "```", ""]))
     ran = [o for o in outcomes if o.status != "unset"]
-    print(msg("all_failed", len(failed), len(ran)) if failed else msg("all_passed", len(ran)))
+    if failed:
+        print(msg("all_failed", len(failed), len(ran)))
     return 1 if failed else 0
 
 

@@ -100,7 +100,6 @@ def write_glossary_rule() -> None:
     else:
         with open(path, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(expected)
-    say(TOOL, msg("vale_glossary_written", GLOSSARY_RULE, expected.count("\n  ") if expected else 0), sys.stderr)
 
 
 def gate_inputs() -> tuple[str, ...]:

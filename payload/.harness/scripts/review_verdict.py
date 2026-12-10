@@ -303,7 +303,6 @@ def publish(target: Target, name: str, log: str) -> bool:
     told = review(target, name, decision, compose(), comments, compose)
     posted = told and current(target) and decide(target, name, decision)
     if posted and told:
-        say(TOOL, msg("verdict_published", name, word, context(name), target.head[:7]))
         return True
     if not posted:
         print(annotation("error", "verdict_status_failed", name, word))

@@ -248,11 +248,10 @@ def launch(module: str, variables: dict[str, str], ref: str, event: forge.Event)
         print(msg("event_module_off", module, ref))
         return 0
     try:
-        url = forge.start_pipeline(variables, event=event)
+        forge.start_pipeline(variables, event=event)
     except forge.ForgeError as error:
         print(annotation("error", "event_start_failed", ref, error))
         return 1
-    print(msg("event_started", module, ref, url))
     return 0
 
 

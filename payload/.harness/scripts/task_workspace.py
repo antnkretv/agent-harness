@@ -698,7 +698,6 @@ class Workspace:
             if not fetched:
                 git("fetch", "--prune", "origin", cwd=self.root, auth=True)
             self.cleanup(number, observed=pull, fetched=True)
-            results.append(msg("workspace_removed", data["branch"]))
             return True
         return fetched
 
