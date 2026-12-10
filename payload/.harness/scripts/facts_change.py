@@ -136,12 +136,16 @@ def pushed(context, stage: dict, step: dict):
     return act("rewritten" if remote and ancestor(context, remote, "HEAD") is False else "push", {"TaskBranch": context.data["branch"]})
 
 
+def description_flags(context, number: int = 0) -> str:
+    return (f"--change {number} " if number else "") + "--session " + context.state["session"]
+
+
 def draft_values(context) -> dict:
     off = context.state.get("entry", {}).get("checks") == "none"
     base = context.data["base"].removeprefix("origin/")
     action = msg("gate_draft_open", base) if not context.pull else msg("gate_draft_convert", context.pull.number)
     return {"DraftAction": action,
-            "DescriptionFlags": "--session " + context.state["session"],
+            "DescriptionFlags": description_flags(context),
             "DescriptionChecks": msg("gate_checks_off_description") if off else ""}
 
 
@@ -151,8 +155,7 @@ def opened(context, stage: dict, step: dict):
     kept = change_cost.kept(context.pull.body)
     if not kept or kept[0] == context.state["session"] and change_cost.missing(kept[1]) and change_cost.journaled(context.state):
         number = context.pull.number
-        return act("stats", {"ChangeNumber": number,
-                             "DescriptionFlags": f"--change {number} --session {context.state['session']}"})
+        return act("stats", {"ChangeNumber": number, "DescriptionFlags": description_flags(context, number)})
     return None
 
 

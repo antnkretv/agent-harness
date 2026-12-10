@@ -9,7 +9,7 @@ import change_cost
 import text_data
 from ci_common import (BASE_BRANCH, READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
                        protected_status, threads_resolved)
-from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
+from facts_change import authorized, description_flags, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
 from pipeline_state import Blocked, Pending, base_manifest
 from process_config import fallback
@@ -343,7 +343,7 @@ def ready(context, stage: dict, step: dict):
         return None
     values = {"ChangeNumber": context.pull.number}
     if text_data.marked(context.pull.body or "", "change/description").get("SHA") != context.head:
-        return act("describe", {**values, "DescriptionFlags": f"--change {context.pull.number} --session {context.state['session']}"})
+        return act("describe", {**values, "DescriptionFlags": description_flags(context, context.pull.number)})
     skipped = unreviewed(context)
     if not skipped and all(item["source"] == "remote" for item in current(context).values()):
         return act("ready", values)
