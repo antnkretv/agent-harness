@@ -70,21 +70,19 @@ def main() -> int:
     parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
     parser.add_argument("--files", action="store_true", help=msg("size_cli_files"))
     args = parser.parse_args()
-    if args.files:
-        fork = gate_git("merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
-        owned, exclude = kit_owned(shell_files()), rule_setting("pr-size", "exclude")
-        print("\n".join(path for path, _ in numstat(fork) if authored(path, owned, exclude)))
-        return 0
-
     branch = os.environ.get("PR_BRANCH", "").strip()
-    if release_change(branch, args.base):
+    if not args.files and release_change(branch, args.base):
         print(msg("size_release", branch, args.base.removeprefix("origin/")))
         return 0
-    files, lines, label = rule_setting("pr-size", "files"), rule_setting("pr-size", "lines"), methodology("tokens.sizeReason")
     fork = gate_git("merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
     entries = shell_files()
+    owned, exclude = kit_owned(entries), rule_setting("pr-size", "exclude")
+    rows = [row for row in numstat(fork, *(() if args.files else ("HEAD",))) if authored(row[0], owned, exclude)]
+    if args.files:
+        print("\n".join(path for path, _ in rows))
+        return 0
+    files, lines, label = rule_setting("pr-size", "files"), rule_setting("pr-size", "lines"), methodology("tokens.sizeReason")
     blocks = {path for path, entry in entries.items() if entry.get("role") == "block"}
-    rows = [row for row in numstat(fork, "HEAD") if authored(row[0], kit_owned(entries), rule_setting("pr-size", "exclude"))]
     project = project_lines(fork, [path for path, _ in rows if path in blocks])
     rows = [(path, project.get(path, count)) for path, count in rows if path not in project or project[path]]
     total = sum(count for _, count in rows)

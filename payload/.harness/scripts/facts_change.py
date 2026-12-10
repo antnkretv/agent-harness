@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, forge, git, git_run, msg, tracker
+from ci_common import BASE_BRANCH, forge, git, git_run, kit_owned, msg, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -256,11 +255,13 @@ def reported(context, template: str, items: list[str]) -> None:
 
 
 def authored_files(context) -> list[str]:
-    done = subprocess.run([sys.executable, str(context.path / ".harness/kit/scripts/check/check-pr-size.py"), "--files",
-                           "--base", context.data["base"]], cwd=context.path, capture_output=True, text=True, encoding="utf-8")
-    if done.returncode:
-        raise RuntimeError(done.stderr.strip() or done.stdout.strip())
-    return done.stdout.split()
+    from generated_sources import authored
+    from manifest import rule_setting
+
+    fork = git_run("merge-base", context.data["base"], "HEAD", cwd=context.path).stdout.strip()
+    owned, exclude = kit_owned(), rule_setting("pr-size", "exclude")
+    changed = git_run("diff", "--name-only", "-M", "-z", fork, cwd=context.path).stdout.split("\0")
+    return [path for path in changed if path and authored(path, owned, exclude)]
 
 
 def simplified(context) -> None:
