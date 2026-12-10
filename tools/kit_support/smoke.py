@@ -35,6 +35,7 @@ from .fixtures import (
     NODE_FILES,
     SMOKE_ANSWERS,
 )
+from .prompt_checks import uncalled_prompts
 from .terminal import Dialog, dialog
 
 # Выпуски с другой разметкой архива, с которых проект обновляется установщиком нового архива.
@@ -320,6 +321,9 @@ class Smoke:
         self.settled("gates")
         self.expect(msg("smoke_check_all"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base])
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
+        uncalled = uncalled_prompts(self.repo, run)
+        self.problems += uncalled
+        self.check(msg("smoke_prompts_called"), not uncalled)
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         for key, command in SELF_TESTS:
             self.expect(msg(key), command)
