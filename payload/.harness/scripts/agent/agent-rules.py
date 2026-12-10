@@ -260,9 +260,10 @@ def resolve(folder: str, target: str) -> str:
     return posixpath.normpath(target.lstrip("/") if target.startswith("/") else posixpath.join(folder, target))
 
 
-def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
+def rewrite_links(text: str, origin: str, final: str, plan: Plan, lost: list[str]) -> str:
     origin_dir, final_dir = posixpath.dirname(origin), posixpath.dirname(final)
     rule = final.startswith(agent_links.RULES + "/")
+    placed = set(plan.moves.values())
 
     def replace(found: re.Match) -> str:
         opening, target, closing = found.groups()
@@ -274,22 +275,26 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
         resolved = resolve(origin_dir, unquote(path))
         moved = plan.moved(resolved) if resolved in plan.moves or os.path.exists(os.path.join(ROOT, resolved)) else settled(resolved)
         if moved == resolved and origin_dir == final_dir:
-            return found.group(0)
-        if moved == final and anchor:
-            return f"{opening}#{anchor}{closing}"
-        if path.startswith("/"):
-            written = "/" + moved
-        elif rule and (origin != final or moved != resolved and moved.startswith(agent_links.RULES + "/")):
-            written = "../" * final_dir.count("/") + "../" + moved
+            link = found.group(0)
+        elif moved == final and anchor:
+            link = f"{opening}#{anchor}{closing}"
         else:
-            written = posixpath.relpath(moved, final_dir or ".")
-        if path.endswith("/") and not written.endswith("/"):
-            written += "/"
-        if path != unquote(path) or " " in written:
-            written = quote(written, safe="/")
-        if moved != resolved:
-            opening = "[" + renamed_text(opening[1:-2], resolved, moved) + "]("
-        return f"{opening}{written}{separator}{anchor}{closing}"
+            if path.startswith("/"):
+                written = "/" + moved
+            elif rule and (origin != final or moved != resolved and moved.startswith(agent_links.RULES + "/")):
+                written = "../" * final_dir.count("/") + "../" + moved
+            else:
+                written = posixpath.relpath(moved, final_dir or ".")
+            if path.endswith("/") and not written.endswith("/"):
+                written += "/"
+            if path != unquote(path) or " " in written:
+                written = quote(written, safe="/")
+            if moved != resolved:
+                opening = "[" + renamed_text(opening[1:-2], resolved, moved) + "]("
+            link = f"{opening}{written}{separator}{anchor}{closing}"
+        if origin != final and moved not in placed and not os.path.exists(os.path.join(ROOT, moved)):
+            lost.append(LINK.match(link)[2])
+        return link
 
     def outside_spans(found: re.Match) -> str:
         return found.group(0) if found.group(0).startswith("`") else replace(LINK.match(found.group(0)))
@@ -365,20 +370,6 @@ class Mentions:
         return list(dict.fromkeys(result))
 
 
-def unresolved(final: str, text: str, plan: Plan) -> list[str]:
-    folder, placed, found = posixpath.dirname(final), set(plan.moves.values()), []
-    fenced = FENCE.sub(lambda block: "\n" * block.group(0).count("\n"), text)
-    for number, line in enumerate(fenced.splitlines(), 1):
-        for opening, target, _ in LINK.findall(CODE_SPAN.sub(" ", line)):
-            path = unquote(target.partition("#")[0])
-            if not path or EXTERNAL.match(target):
-                continue
-            resolved = resolve(folder, path).rstrip("/")
-            if resolved not in placed and not os.path.exists(os.path.join(ROOT, resolved)):
-                found.append(msg("agent_rules_mention", final, number, target))
-    return found
-
-
 def textual(path: str) -> str | None:
     try:
         if os.path.getsize(os.path.join(ROOT, path)) > 2 * 1024 * 1024:
@@ -409,7 +400,8 @@ def compose(plan: Plan) -> dict[str, str]:
             continue
         final = plan.moved(path)
         markdown = path.endswith((".md", ".mdc"))
-        text = rewrite_links(original, path, final, plan) if markdown else original
+        lost: list[str] = []
+        text = rewrite_links(original, path, final, plan, lost) if markdown else original
         rule = markdown and final.startswith(agent_links.RULES + "/")
         crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
         if rule:
@@ -436,8 +428,10 @@ def compose(plan: Plan) -> dict[str, str]:
         else:
             text = mentions(text)
         plan.mentions += mentions.left(final, text)
-        if markdown and final != path:
-            plan.mentions += unresolved(final, text, plan)
+        at = 0
+        for target in lost:
+            at = text.find("(" + target, at) + 1
+            plan.mentions.append(msg("agent_rules_mention", final, text.count("\n", 0, at) + 1, target))
         if text != original or final != path:
             written[final] = text
     return written
