@@ -299,7 +299,8 @@ def stored(path: Path, name: str, value: str) -> None:
 
 def kept(archive: Path, home: Path) -> None:
     for source in (archive, archive.with_name(archive.name + ".sha256")):
-        shutil.copyfile(source, home / source.name)
+        if (home / source.name).resolve() != source.resolve():
+            shutil.copyfile(source, home / source.name)
 
 
 def skill_path(path: Path) -> str:

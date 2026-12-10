@@ -835,6 +835,9 @@ class Smoke:
         self.check(msg("smoke_token_required"), refused.code == 1 and len(asked) == 2 and "не введен" in refused.output
                    and "Установка прервана" in refused.output
                    and not any((self.repo / path).exists() for path in (PROJECT, LOCK, ".harness/kit", SETTINGS)))
+        kept = kit_cache() / f"{shipped['name']}-{shipped['version']}" / published.name
+        retry = next((line for line in refused.output.splitlines() if str(kept) in line and " init " in line), "")
+        self.check(msg("smoke_script_retry"), kept.is_file() and sha256(kept.read_bytes()) == sha256(data) and bool(retry))
         secret = "smoke-token-value"
         done = dialog(script, self.repo, {**ENV, **traced_env, "HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9"},
                       keys={"Введите GH_TOKEN": (secret + "\r").encode()})
