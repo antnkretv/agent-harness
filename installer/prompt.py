@@ -12,7 +12,7 @@ from pathlib import Path
 from .configure import settle
 from .lock_install import loader
 from .questions import Question, value_text
-from .resources import HERE, KIT_MANIFEST, PROJECT, Refusal, msg, say
+from .resources import HERE, KIT_MANIFEST, NONE, PROJECT, Refusal, msg, say
 
 REQUIREMENTS = HERE / "installer" / "requirements.txt"
 
@@ -43,10 +43,16 @@ def questionary():
     return importlib.import_module("questionary")
 
 
+def picked(question: Question, value):
+    if question.kind == "multi" and value == [] and any(entry["value"] == NONE for entry in question.options):
+        return [NONE]
+    return value
+
+
 def validator(question: Question):
     def check(value) -> bool | str:
         try:
-            question.parse(value)
+            question.parse(picked(question, value))
         except ValueError as error:
             return str(error)
         return True
@@ -62,10 +68,15 @@ def asked(library, question: Question):
         default = question.default if question.default in values else None
         return library.select(text, choices=choices, default=default, instruction=" ").unsafe_ask()
     if question.kind == "multi":
-        chosen = set(question.default) if isinstance(question.default, list) else {question.default}
-        choices = [library.Choice(entry["label"], value=entry["value"], checked=entry["value"] in chosen)
-                   for entry in question.options]
-        return library.checkbox(text, choices=choices, validate=validator(question), instruction=" ").unsafe_ask()
+        chosen = set(question.default if isinstance(question.default, list) else [question.default]) - {NONE}
+        while True:
+            choices = [library.Choice(entry["label"], value=entry["value"], checked=entry["value"] in chosen)
+                       for entry in question.options]
+            value = picked(question, library.checkbox(text, choices=choices, instruction=" ").unsafe_ask())
+            if (problem := validator(question)(value)) is True:
+                return value
+            print(problem, flush=True)
+            chosen = set(value)
     return library.text(text, default=value_text(question.default), validate=validator(question)).unsafe_ask()
 
 

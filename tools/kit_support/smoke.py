@@ -14,6 +14,7 @@ from installer.archive import archive
 from installer.documents import json_text, markers
 from installer.resources import INSTALLED_ABSENT, LOADER, LOCK, PROJECT, SETTINGS, sha256
 from installer.resources import KIT_ENTRY, KIT_MANIFEST, payload_module, source_of
+from installer.resources import msg as installer_msg
 from installer.lock_install import archive_build, loader, record_path
 from installer.verify import run_gate
 
@@ -36,7 +37,7 @@ from .fixtures import (
     SMOKE_ANSWERS,
 )
 from .prompt_checks import uncalled_prompts
-from .terminal import Dialog, dialog
+from .terminal import ENTER, Dialog, dialog
 
 # Выпуски с другой разметкой архива, с которых проект обновляется установщиком нового архива.
 RELEASED: tuple[str, ...] = ()
@@ -172,14 +173,14 @@ class Smoke:
         self.seed(pairs(answers))
         return self.answered(title, self.init(kit))
 
-    def terminal(self, command: list[str], env: dict[str, str] | None = None) -> Dialog:
-        return dialog(command, self.repo, {**ENV, **(env or {})})
+    def terminal(self, command: list[str], env: dict[str, str] | None = None, keys: dict | None = None) -> Dialog:
+        return dialog(command, self.repo, {**ENV, **(env or {})}, keys)
 
-    def init(self, kit: Path | None = None) -> Dialog:
+    def init(self, kit: Path | None = None, keys: dict | None = None) -> Dialog:
         """ah init архивом сборки в терминале."""
         kit = kit or self.kit
         return self.terminal(self.installer(kit) + ["init", "--archive", str(self.archive_of(kit)), "--target", str(self.repo),
-                                                    *self.flags()])
+                                                    *self.flags()], keys=keys)
 
     def flags(self) -> list[str]:
         return [f"--answer={key}={value}" for key, value in self.owner_answers.items()]
@@ -832,7 +833,11 @@ class Smoke:
         """init пишет умолчания правил, а upgrade сохраняет значение проекта, называет расхождение с новым умолчанием,
         дописывает новую настройку и снимает убранную."""
         self.bootstrap()
-        if not self.answered(msg("smoke_defaults_init"), self.init()):
+        up, down = b"\x1b[A", b"\x1b[B"
+        done = self.init(keys={installer_msg("q_extras"): [up, b" ", down, b" ", ENTER, b" ", ENTER]})
+        alone = installer_msg("answer_alone", installer_msg("option_nothing"))
+        self.check(msg("smoke_extras_alone"), alone in done.output)
+        if not self.answered(msg("smoke_defaults_init"), done):
             return
         written = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check(msg("smoke_defaults_written"), {"files", "lines", "exclude"} <= set(written))
