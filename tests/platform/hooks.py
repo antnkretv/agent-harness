@@ -579,7 +579,6 @@ def check_session_gate() -> None:
                 if done.returncode or called not in received.read_text(encoding="utf-8").split("\n"):
                     fail(f"{agent} executor after {prompt!r} must get {called!r}: {done.stderr!r}")
 
-        # Пока идет команда шага --run, ее метка с живым PID держит остановку; мертвый PID метку снимает.
         implement = instruction("steps/develop/implement/implement")
         stop = {"session_id": led}
         if not implement.fullmatch(hook("stop", stop)[0].get("reason", "")):
