@@ -209,8 +209,6 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
     if record is None:
         return Outcome(title, "error", note=msg("all_module_missing", gate.rule))
     if "off" in record:
-        if not record["off"]["reason"]:
-            return Outcome(title, "error", note=msg("all_disabled_no_reason", gate.rule))
         return disabled(title, record["off"])
     if gate.tool:
         found = program(gate.tool)

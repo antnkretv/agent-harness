@@ -589,7 +589,8 @@ def own_files(directory: str) -> list[str]:
 def check_rules() -> tuple[list[str], list[str]]:
     problems, unmatched = [], []
     own = agent_links.tracked_rules(Path(ROOT))
-    for directory in RULE_ADAPTER_DIRS:
+    chosen = agent_links.agent_folders(Path(ROOT))
+    for directory in (folder + "/rules" for folder in sorted(chosen)):
         for path in own_files(directory):
             if path.endswith((".md", ".mdc")) and path in own:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))

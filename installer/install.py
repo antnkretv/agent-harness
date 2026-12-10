@@ -33,6 +33,8 @@ from .resources import (
     read_lock,
     repository,
     say,
+    stage_changed,
+    worktree_state,
 )
 from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
@@ -103,15 +105,13 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
                     "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]}
         result = json.loads(out.read_text(encoding="utf-8"))
     result["unchecked"] = missing + result["unchecked"]
-    off = {"reason": msg("stage_reason")}
-
     def edit(data: dict) -> dict | None:
         holders = [data.setdefault("rules", {}).setdefault(name, {}) for name in result["failed"]]
         apps = {app.get("id"): app for app in data.get("apps", []) if isinstance(app, dict)}
         holders += [apps[app]["entries"][role] for app, role in (item.split("/") for item in result["roles"])]
-        added = [holder for holder in holders if "off" not in holder]
+        added = [holder for holder in holders if holder.get("enabled") is not False]
         for holder in added:
-            holder["off"] = dict(off)
+            holder["enabled"] = False
         return added or None
 
     manifest_rewritten(root, edit)
@@ -149,6 +149,8 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
 def apply(args: argparse.Namespace) -> int:
     quiet = getattr(args, "quiet", False)
     root = repository(args.target)
+    before = {} if args.dry_run else worktree_state(root)
+    gated = False
     kit_dir = kit_root()
     kit = load_kit(kit_dir)
     catalog = load_catalog()
@@ -217,8 +219,11 @@ def apply(args: argparse.Namespace) -> int:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
         if args.stage_gates and not pending:
             say("stage_running", CHECK_ALL)
+            stage_changed(root, before)
+            gated = True
             staged = stage_gates(root, project)
             write_lock(root, kit, tree)
+            git(root, "add", "--", PROJECT, LOCK)
     for path, state in [] if released else (installer.report if shown else []) + installer.notes:
         print(f"  {state:<14} {path}")
     if shown:
@@ -246,6 +251,8 @@ def apply(args: argparse.Namespace) -> int:
         for name, value in getattr(args, "tokens", {}).items():
             stored(root / SETTINGS, name, value)
         say("apply_release_next", skill_path(loader().home_of(kit) / SKILL))
+    if not args.dry_run and not gated:
+        stage_changed(root, before)
     return 0
 
 

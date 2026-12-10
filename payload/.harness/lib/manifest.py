@@ -9,7 +9,7 @@ import sys
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import manifest_defaults  # noqa: E402
-from manifest_defaults import STACK, dotnet_solutions, effective, manifest_shape, merged, module_on, shape_problems  # noqa: E402
+from manifest_defaults import STACK, dotnet_solutions, effective, manifest_shape, merged, module_on, shape_problems, switched_off  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
@@ -156,7 +156,7 @@ def app_entries(app: dict) -> dict[str, dict]:
     entries = app.get("entries") if isinstance(app.get("entries"), dict) else {}
     folder = str(app.get("path") or ".")
     return {role: {"command": entry["command"].strip(), "cwd": str(entry.get("cwd") or folder),
-                   **({"off": entry["off"]} if isinstance(entry.get("off"), dict) else {})}
+                   **({"off": manifest_off()} if switched_off(entry) else {})}
             for role in APP_ROLES if isinstance(entry := entries.get(role), dict)
             and isinstance(entry.get("command"), str) and entry["command"].strip()}
 
@@ -192,7 +192,13 @@ def own_entries(app: dict) -> dict[str, dict]:
 
 def role_off(app: dict, role: str) -> bool:
     entries = app.get("entries") if isinstance(app.get("entries"), dict) else {}
-    return isinstance(entry := entries.get(role), dict) and isinstance(entry.get("off"), dict)
+    return switched_off(entries.get(role))
+
+
+def manifest_off(path: str = "") -> dict:
+    from platform_messages import msg
+
+    return {"reason": msg("off_manifest"), "module": path}
 
 
 def unset_roles(app: dict) -> list[str]:
@@ -249,8 +255,8 @@ def off_texts(catalog: dict, project: dict, path: str) -> dict:
     name, _, extension = path.partition("/")
     entry = (project.get("modules") or {}).get(name)
     holder = ((entry.get("extensions") or {}).get(extension) if extension else entry) if isinstance(entry, dict) else None
-    if isinstance(holder, dict) and isinstance(holder.get("off"), dict):
-        return {"reason": holder["off"].get("reason", ""), "module": path}
+    if switched_off(holder):
+        return manifest_off(path)
     if name == STACK:
         return {"reason": msg("off_stack", extension), "module": path}
     if extension and module_on(entry):
@@ -267,13 +273,13 @@ def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
         record = dict(record)
         known.add(record.get("id"))
         entry = given.get(record.get("id"))
-        if isinstance(entry, dict) and isinstance(entry.get("off"), dict):
-            record["off"] = {"reason": entry["off"].get("reason", ""), "module": ""}
+        if switched_off(entry):
+            record["off"] = manifest_off()
         elif record.get("module") not in paths:
             record["off"] = off_texts(catalog, project, str(record.get("module")))
         records.append(record)
     return records + [{"id": name, **record} for name, record in given.items()
-                      if name not in known and isinstance(record, dict) and "off" not in record]
+                      if name not in known and isinstance(record, dict) and not switched_off(record)]
 
 
 def rules() -> list[dict]:

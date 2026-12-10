@@ -8,8 +8,12 @@ import re
 STACK = "stack"
 
 
+def switched_off(entry: object) -> bool:
+    return isinstance(entry, dict) and entry.get("enabled") is False
+
+
 def module_on(entry: object) -> bool:
-    return isinstance(entry, dict) and "off" not in entry
+    return isinstance(entry, dict) and not switched_off(entry)
 
 
 def _modules(project: dict) -> dict:
@@ -177,8 +181,6 @@ def defaulted(project: dict, catalog: dict) -> list[str]:
 ENV_NAME = "[A-Z][A-Z0-9_]*"
 KINDS = {"text": str, "texts": list, "number": (int, float), "records": list, "choice": str, "choices": list,
          "flag": bool, "object": dict}
-OFF = {"shape": "object", "required": True, "properties": {
-    "reason": {"shape": "text", "required": True}}}
 
 
 def _item(spec: dict) -> dict:
@@ -217,9 +219,14 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
         return found + [msg("shape_value", where, key, spec["key"]) for key in {key for key in keys if keys.count(key) > 1}]
     if shape != "object":
         return []
-    if spec.get("off") and "off" in value:
-        kept = {"settings": spec["properties"]["settings"]} if spec["off"] == "settings" else {}
-        return shape_problems(value, {"shape": "object", "properties": {"off": OFF, **kept}}, where)
+    if spec.get("off") and "enabled" in value:
+        place = f"{where}.enabled" if where else "enabled"
+        if value["enabled"] is not False:
+            return [msg("shape_value", place, json.dumps(value["enabled"]), "false")]
+        kept = {"settings": spec["properties"]["settings"]} if spec["off"] == "settings" \
+            else spec["properties"] if spec["off"] == "entry" else {}
+        return shape_problems({key: item for key, item in value.items() if key != "enabled"},
+                              {"shape": "object", "properties": kept}, where)
     properties, each = spec.get("properties"), spec.get("each")
     if each is not None and isinstance(spec.get("default"), dict) and spec["default"]:
         properties, each = dict.fromkeys(spec["default"], each), None
@@ -262,8 +269,8 @@ DOC_KEYS = ("instructionRoots", "machineTextPrefixes", "liveDocPrefixes", "typed
 APP = {
     "id": {"shape": "text", "pattern": "[a-z0-9][a-z0-9-]*", "required": True}, "path": {**TEXT, "required": True},
     "stack": {"shape": "choice", "values": STACKS, "required": True}, "check": COMMAND,
-    "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "properties": {"command": {**COMMAND, "required": False}, "cwd": TEXT,
-                                                                                      "off": {**OFF, "required": False}}}},
+    "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "off": "entry",
+                                                            "properties": {"command": {**COMMAND, "required": False}, "cwd": TEXT}}},
     "configs": TEXTS, "uses": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,
 }
 MANIFEST = {
