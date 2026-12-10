@@ -16,13 +16,15 @@ from .configure import origin_url
 from .prompt import answered, rollback
 from .install import apply, released_entry, tokens_asked
 from .lock_install import archive_build, loader
-from .resources import KIT_ENTRY, LOADER, LOCK, PROJECT, Refusal, git, kit_root, kit_tree, msg, read_lock, repository, say, sha256
+from .resources import KIT_ENTRY, LOADER, LOCK, PROJECT, Refusal, git, kit_root, kit_tree, msg, read_lock, repository, say, sha256, staging
 
 
+@staging
 def init(args: argparse.Namespace) -> int:
     return configured(args, change=False)
 
 
+@staging
 def change(args: argparse.Namespace) -> int:
     return configured(args, change=True)
 
@@ -67,6 +69,7 @@ def configured(args: argparse.Namespace, change: bool) -> int:
             archive.unlink(missing_ok=True)
 
 
+@staging
 def upgrade(args: argparse.Namespace) -> int:
     root = repository(args.target)
     installed = read_lock(root).get("kit", {})

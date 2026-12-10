@@ -333,7 +333,7 @@ def app_problems(app: dict, root: Path) -> list[str]:
     for role, entry in entries.items():
         cwd = entry.get("cwd", path)
         if "command" not in entry:
-            if "off" not in entry:
+            if entry.get("enabled") is not False:
                 problems.append(msg("param_app_entry_empty", where, role))
         elif not full_check(entry["command"]):
             problems.append(msg("param_app_check", where))
