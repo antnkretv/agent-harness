@@ -99,13 +99,11 @@ def ensure_event_hook() -> int:
     if not set(event_readers()) & set(module_paths()):
         return 0
     try:
-        status = forge.ensure_event_hook()
+        forge.ensure_event_hook()
     except forge.ForgeError as error:
         print(msg("setup_hook_failed", error), file=sys.stderr)
         print(msg("setup_hook_manual"), file=sys.stderr)
         return 1
-    if status:
-        print(status)
     return 0
 
 
