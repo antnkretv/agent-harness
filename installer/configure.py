@@ -4,7 +4,7 @@ import json
 import os
 import posixpath
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .catalog import (
     GIT,
@@ -107,6 +107,8 @@ SCRIPTS_FIRST = ("check", "test", "lint", "build")
 ROLE_SCRIPTS = {"format": ("format:check",), "lint": ("lint",), "architecture": ("lint:architecture",), "test": ("test", "test:unit")}
 DOTNET_ROLES = {"lint": "dotnet format style {solution} --verify-no-changes", "analyze": "dotnet build {solution} -c Release",
                 "test": "dotnet test {solution} -c Release"}
+DOTNET_FORMAT = "dotnet csharpier check ."
+DOTNET_TOOLS = ".config/dotnet-tools.json"
 
 
 def configured(s: Session) -> dict:
@@ -378,6 +380,8 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
         own = {} if folder == app["path"] else {"cwd": folder}
         found = {role: {"command": template.format(solution=posixpath.basename(app["solution"])), **own}
                  for role, template in DOTNET_ROLES.items()}
+        if root and local_formatter(root, folder):
+            found["format"] = {"command": DOTNET_FORMAT, **own}
     else:
         found = {}
     gates = (load_catalog()["stacks"].get(app["stack"]) or {}).get("roles", {})
@@ -388,6 +392,17 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
     added = {role: {"enabled": True, **entry} for role, entry in found.items() if role not in entries}
     missing = {role: {"enabled": False} for role in manifest_defaults().ROLES.split("|") if role not in entries and role not in added}
     return {**entries, **added, **missing}
+
+
+def local_formatter(root: Path, folder: str) -> bool:
+    for step in (folder, *(str(parent) for parent in PurePosixPath(folder).parents)):
+        try:
+            tools = json.loads((root / step / DOTNET_TOOLS).read_text(encoding="utf-8")).get("tools")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(tools, dict) and "csharpier" in tools:
+            return True
+    return False
 
 
 def build_script(s: Session, name: str, path: str) -> str:

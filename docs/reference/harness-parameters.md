@@ -102,7 +102,7 @@
 Настройка сама дописывает точки входа ролям, которых нет в `entries`: по `scripts` в
 `package.json` приложения (`format` - `format:check`, `lint` - `lint`, `analyze` - ответ на вопрос «Скрипт сборки <путь>?», `architecture` -
 `lint:architecture`, `test` - `test` или `test:unit`) и по решению .NET (`lint` - `dotnet format style <решение> --verify-no-changes`, `analyze` - `dotnet build <решение> -c Release`,
-`test` - `dotnet test <решение> -c Release --no-build`; все в каталоге решения). Роль без команды и гейта стека она пишет `{"enabled": false}`, и роль попадает в отчет установки. Других вопросов об этом нет; записанное
+`test` - `dotnet test <решение> -c Release --no-build`, `format` - `dotnet csharpier check .` при csharpier в `.config/dotnet-tools.json` каталога решения или выше; все в каталоге решения). Роль без команды и гейта стека она пишет `{"enabled": false}`, и роль попадает в отчет установки. Других вопросов об этом нет; записанное
 владельцем она не меняет, а `init` при `ah upgrade` дописывает пропущенное. `configs` она не пишет: файл в списке
 разрешает `NoWarn` и свои входы компиляции мимо `diagnostic-integrity`, и это решение владельца, а не вывод по имени файла.
 
