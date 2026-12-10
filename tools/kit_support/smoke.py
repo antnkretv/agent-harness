@@ -12,7 +12,7 @@ from pathlib import Path
 
 from installer.archive import archive
 from installer.documents import json_text
-from installer.resources import INSTALLED_ABSENT, LOADER, LOCK, PROJECT, SETTINGS, sha256
+from installer.resources import INSTALLED_ABSENT, INSTALLED_FILES, LOADER, LOCK, PROJECT, SETTINGS, sha256
 from installer.resources import KIT_ENTRY, KIT_MANIFEST, payload_module, source_of
 from installer.resources import msg as installer_msg
 from installer.lock_install import archive_build, loader, record_path
@@ -508,7 +508,24 @@ class Smoke:
                    and f"rules.pr-size.settings.files: {written['files']} -> {written['files'] + 10}" in output
                    and "rules.pr-size.settings.exclude" in output)
         self.commit(f"chore: установка комплекта {version}")
+        self.released(newer)
         self.settled("update")
+
+    def released(self, newer: Path) -> None:
+        """Файл в дереве проекта, который прежняя версия ставила, а новая не ставит, apply оставляет проекту."""
+        path = ".config/dotnet-tools.json"
+        older = variant(newer, self.work / "older", following(self.kit), lambda text: text)
+        shipped = json.loads((older / KIT_MANIFEST).read_text(encoding="utf-8"))
+        shipped["files"][path] = {"module": "core", "role": "json"}
+        (older / KIT_MANIFEST).write_text(json_text(shipped), encoding="utf-8", newline="\n")
+        (older / "payload" / path).parent.mkdir(parents=True, exist_ok=True)
+        (older / "payload" / path).write_text(json_text({"version": 1, "isRoot": True, "tools": {}}), encoding="utf-8", newline="\n")
+        self.expect("released_placed", self.apply(older))
+        placed = (self.repo / path).is_file() and path in self.read_json(INSTALLED_FILES)
+        self.commit("chore: файл прежней версии")
+        self.expect("released_apply", self.apply(newer))
+        self.check("released_kept", placed and (self.repo / path).is_file() and path not in self.read_json(INSTALLED_FILES))
+        self.commit("chore: файл комплекта стал файлом проекта")
 
     def from_release(self, tag: str) -> None:
         """Проект, поставленный выпуском tag, обновляет установщик собранного архива командой upgrade --target, а
@@ -564,11 +581,26 @@ class Smoke:
         self.restore()
 
     def dotnet(self) -> None:
-        """Журнал SARIF блока комплекта ловит предупреждение компилятора, а гейт целостности диагностики - ослабление
+        """Форматтер C# комплект не ставит: роль format без локального CSharpier выключена, с ним - его проверка.
+        Журнал SARIF блока комплекта ловит предупреждение компилятора, а гейт целостности диагностики - ослабление
         severity в .editorconfig."""
         apps = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
         self.check("dotnet_architecture_off", bool(apps) and all(app["entries"].get("architecture") == {"enabled": False}
                                                                            for app in apps))
+        self.check("dotnet_format_off", all(app["entries"].get("format") == {"enabled": False} for app in apps)
+                   and not any((self.repo / path).exists() for path in (".vscode", ".editorconfig", "src/.editorconfig")))
+        project = self.read_json(PROJECT)
+        for app in project["apps"]:
+            if app["stack"] == "dotnet":
+                app["entries"].pop("format", None)
+        self.write_json(PROJECT, project)
+        self.write(".config/dotnet-tools.json", json_text({"version": 1, "isRoot": True, "tools": {"csharpier": {
+            "version": "1.4.2", "commands": ["csharpier"], "rollForward": False}}}))
+        if self.answered("dotnet_format_change", self.change()):
+            found = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
+            self.check("dotnet_format_found", bool(found) and all(app["entries"].get("format", {}).get("command")
+                                                                    == "dotnet csharpier check ." for app in found))
+        self.restore()
         self.plant("Unused.cs", "src/Modules/Sample/Sample.Domain/Shared/Services/Unused.cs")
         run(["dotnet", "build", "Sample.slnx", "-c", "Release"], self.repo / "src")
         self.expect("dotnet_diagnostics", [sys.executable, ".harness/kit/scripts/check/check-build-diagnostics.py",
