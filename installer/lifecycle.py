@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .catalog import effective, load_kit
+from .catalog import effective, load_catalog, load_kit, load_methodology
 from .configure import origin_url
 from .prompt import answered, rollback
 from .install import apply, released_entry, tokens_asked
@@ -41,6 +41,7 @@ def configured(args: argparse.Namespace, change: bool) -> int:
             raise Refusal(msg("configure_answer_shape", pair))
         scripted[key.strip()] = value
     kit, restore = own_kit(), rollback(root)
+    before = json.loads((root / PROJECT).read_text(encoding="utf-8")) if quiet and (root / PROJECT).is_file() else None
     try:
         problems = answered(root, change, scripted)
         if problems:
@@ -54,6 +55,8 @@ def configured(args: argparse.Namespace, change: bool) -> int:
         raise
     if not quiet:
         say("configure_done", PROJECT)
+    elif before is not None:
+        say("upgrade_settings", *drift(before, json.loads((root / PROJECT).read_text(encoding="utf-8"))))
     given = getattr(args, "archive", None)
     if change and not given:
         return apply(argparse.Namespace(target=args.target, dry_run=False, archive=None, stage_gates=False))
@@ -67,6 +70,47 @@ def configured(args: argparse.Namespace, change: bool) -> int:
     finally:
         if not given:
             archive.unlink(missing_ok=True)
+
+
+def setting_specs() -> dict[str, dict]:
+    found = {}
+    for name, spec in load_catalog()["modules"].items():
+        found[f"modules.{name}.settings"] = spec.get("settings", {})
+        for extension, part in spec.get("extensions", {}).items():
+            found[f"modules.{name}.extensions.{extension}.settings"] = part.get("settings", {})
+    for rule in load_methodology()["rules"]:
+        found[f"rules.{rule['id']}.settings"] = rule.get("settings") or {}
+    return found
+
+
+def settings_of(project: dict) -> dict[str, object]:
+    found = {}
+
+    def walk(prefix: str, holder: dict) -> None:
+        if isinstance(holder.get("settings"), dict):
+            found.update({f"{prefix}.settings.{key}": value for key, value in holder["settings"].items()})
+        for extension, part in (holder.get("extensions") or {}).items():
+            if isinstance(part, dict):
+                walk(f"{prefix}.extensions.{extension}", part)
+
+    for group in ("modules", "rules"):
+        for name, holder in (project.get(group) or {}).items():
+            if isinstance(holder, dict):
+                walk(f"{group}.{name}", holder)
+    return found
+
+
+def drift(before: dict, after: dict) -> tuple[str, str]:
+    specs, now = setting_specs(), settings_of(after)
+    shown = lambda value: json.dumps(value, ensure_ascii=False)
+    diverged = []
+    for path, value in now.items():
+        holder, _, key = path.rpartition(".")
+        meta = specs.get(holder, {}).get(key, {})
+        if "default" in meta and meta["default"] != value:
+            diverged.append(f"{path}: {shown(value)} -> {shown(meta['default'])}")
+    removed = [path for path in settings_of(before) if path not in now and path.rpartition(".")[0] in specs]
+    return "; ".join(diverged) or msg("option_none"), ", ".join(removed) or msg("option_none")
 
 
 @staging

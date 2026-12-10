@@ -144,7 +144,8 @@ def rule_entries(s: Session, paths: frozenset[str], given: dict) -> dict:
             continue
         entry = given.get(rule["id"]) if isinstance(given.get(rule["id"]), dict) else {}
         settings = {key: meta["default"] for key, meta in (rule.get("settings") or {}).items() if "default" in meta}
-        own = entry.get("settings") if isinstance(entry.get("settings"), dict) else {}
+        own = {key: value for key, value in (entry.get("settings") if isinstance(entry.get("settings"), dict) else {}).items()
+               if key in (rule.get("settings") or {})}
         found[rule["id"]] = {**entry, "enabled": entry.get("enabled") is not False,
                              **({"settings": {**settings, **own}} if settings or own else {})}
     return {**found, **{name: entry for name, entry in given.items() if name not in known}}
