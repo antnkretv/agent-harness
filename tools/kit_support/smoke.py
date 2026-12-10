@@ -307,6 +307,10 @@ class Smoke:
         self.check(msg("smoke_commit_render_unwritten"), not message.exists())
         self.expect(msg("smoke_commit_render"), render + ["CommitBody=установка комплекта"])
         self.check(msg("smoke_commit_render_written"), message.is_file())
+        refused = run([sys.executable, ".harness/kit/scripts/text_templates.py", "render", "change/description",
+                       "--set", "FirstUnknown=1", "--set", "SecondUnknown=2"], self.repo)
+        self.check(msg("smoke_render_all_problems"), refused.returncode != 0
+                   and all(name in refused.stdout + refused.stderr for name in ("FirstUnknown", "SecondUnknown")))
         self.check(msg("smoke_rules_untracked"), bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
         self.commit("chore: установка комплекта")

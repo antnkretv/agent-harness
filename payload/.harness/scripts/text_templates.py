@@ -505,11 +505,11 @@ def commit_refusal(text: str) -> str:
 def command_title(args: argparse.Namespace) -> int:
     allowed, declared = template_files.overrides()[args.template], variables()
     given = {**pairs(args.set, False), **pairs(args.set_file, True)}
-    for name, value in given.items():
-        if name not in allowed or name not in declared:
-            raise ValueError(msg("template_value_agent", args.template, name))
-        if declared[name].get("required") and not value:
-            raise ValueError(msg("template_value_empty", args.template, name))
+    problems = [msg("template_value_agent", args.template, name) for name in given if name not in allowed or name not in declared]
+    problems += [msg("template_value_empty", args.template, name) for name, value in given.items()
+                 if name in allowed and declared.get(name, {}).get("required") and not value]
+    if problems:
+        raise ValueError("\n".join(problems))
     if args.template == template_files.COMMIT_TITLE:
         given["IssueKey"] = template_files.branch_issue() or ""
     title = template_files.render_title(args.template, given)
@@ -525,17 +525,26 @@ def command_render(args: argparse.Namespace) -> int:
     used = set(names(source(args.template)))
     declared = variables()
     given = {**pairs(args.set, False), **pairs(args.set_file, True)}
+    problems = []
     for name in given:
         entry = declared.get(name, {})
         if name not in used or not (entry or name in choices()):
-            raise ValueError(msg("template_value_agent", args.template, name))
+            problems.append(msg("template_value_agent", args.template, name))
+            continue
         if entry.get("required") and not given[name]:
-            raise ValueError(msg("template_value_empty", args.template, name))
-        if name in choices():
-            given[name] = choice(name, given[name])
-        elif entry.get("form"):
-            given[name] = text_forms.conform(name, entry["form"], given[name])
+            problems.append(msg("template_value_empty", args.template, name))
+            continue
+        try:
+            if name in choices():
+                given[name] = choice(name, given[name])
+            elif entry.get("form"):
+                given[name] = text_forms.conform(name, entry["form"], given[name])
+        except ValueError as error:
+            problems.append(str(error))
+            continue
         given[name] = text_data.inert(given[name])
+    if problems:
+        raise ValueError("\n".join(problems))
     known, data, tail = runtime(args, used)
     values = {**{name: "" for name in used & RUNTIME}, **known, **given}
     text = render(args.template, values)
