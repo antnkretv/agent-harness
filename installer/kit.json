@@ -1,6 +1,6 @@
 {
   "name": "agent-harness",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "repository": "https://github.com/antnkretv/agent-harness",
   "dependencies": [
     {"name": "python", "need": "required", "minimum": "3.11.4", "probe": ["bash", "{platform}/hooks/python.cmd", "--version"]},
