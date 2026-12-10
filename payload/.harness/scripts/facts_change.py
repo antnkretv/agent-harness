@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import subprocess
 import sys
 
@@ -49,6 +50,12 @@ def clarified(context, stage: dict, step: dict):
     if clarify.get("questions"):
         return act("answered", values, edits=track)
     return act("ask", values, edits=track)
+
+
+def stated(text: str) -> str:
+    if not text.strip():
+        raise argparse.ArgumentTypeError(msg("gate_assume_empty"))
+    return text.strip()
 
 
 def note_clarify(context, step, args, head: str = ""):
@@ -243,7 +250,7 @@ def retire(pipeline, step: dict) -> None:
 def reported(context, template: str, items: list[str]) -> None:
     path, text = text_templates.head_report(str(context.path), template, context.head)
     if not path:
-        raise RuntimeError(msg("gate_report_missing", template, context.head[:12]))
+        raise RuntimeError(msg("gate_report_missing", template, context.head[:12], ", ".join(items) or "-"))
     if missing := text_templates.uncovered(text, items):
         raise RuntimeError(msg("gate_report_uncovered", path, ", ".join(missing)))
 
@@ -287,7 +294,7 @@ FACTS = {
 }
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
-                                           ("assume", {"action": "append", "default": []}),
+                                           ("assume", {"action": "append", "default": [], "type": stated}),
                                            ("clarified", {"action": "store_true"}), ("sdd", {"default": ""}))),
     "retire-workspace": Action(apply=retire),
 }

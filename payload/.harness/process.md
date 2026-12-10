@@ -19,7 +19,7 @@ ${Type}(${Scope})${Breaking}: ${Summary}
 - `Summary` - по-русски, по существу; заголовок целиком - до 72 символов.
 - Тело - по [стандарту текста](../.agents/rules/ah-text.md).
 - Агент собирает заголовок командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=<тип> --set Scope=<область> --set Summary=<итог>` (ключ задачи `IssueKey` команда берет из ветки), сообщение - командой
-  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set-file CommitBody=<файл>`
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<напечатанный заголовок> --set-file CommitBody=<файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text

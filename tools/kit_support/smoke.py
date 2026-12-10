@@ -362,6 +362,8 @@ class Smoke:
         limited["docs"]["features"] = "docs/absent-features"
         self.write_json(PROJECT, limited)
         self.expect(msg("smoke_symbols_scope_empty"), [sys.executable, ".harness/kit/scripts/check/check-doc-symbols.py"])
+        self.expect(msg("smoke_assume_empty"), [sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py", "next", "change",
+                                                "--assume", " "], -1, reason="--assume")
         self.expect(msg("smoke_pr_size_over"), [sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--base", self.base],
                     1, reason=".harness/kit/process.md#3-pull-requests")
         (self.repo / PROJECT).write_text(saved, encoding="utf-8")
@@ -632,6 +634,8 @@ class Smoke:
         self.expect(msg("smoke_title_render"), templates + ["commit/title", "--set", "Type=feat", "--set", "Scope=pms",
                                                             "--set", "Summary=проверка", "--out", str(title)])
         self.check(msg("smoke_title_issue_key"), title.is_file() and title.read_text(encoding="utf-8").startswith("PROJ-1 feat(pms)"))
+        printed = run(templates + ["commit/title", "--set", "Type=feat", "--set", "Summary=проверка"], self.repo).stdout.strip()
+        self.check(msg("smoke_title_printed"), printed == "PROJ-1 feat: проверка")
         for subject, code in (("PROJ-1 feat(pms): проверка", 0), ("feat: проверка", -1)):
             render = templates + ["commit/message", "--set", f"CommitSubject={subject}", "--set", "CommitBody=", "--out", str(message)]
             self.expect(msg("smoke_title_message", subject), render, code)

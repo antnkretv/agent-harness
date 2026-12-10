@@ -544,14 +544,14 @@ def command_title(args: argparse.Namespace) -> int:
         name = tracker.branch_name(given.get("Type", ""), given.get("Slug", ""), given.get("IssueKey", ""))
         if (tracker.active().branch_issue(name) or "") != given.get("IssueKey", "") or tracker.active().branch_parts(name) is None:
             raise ValueError(msg("template_title_mismatch", args.template, name))
-        emit(args.out, name + "\n", args.template)
+        emit(args.out, name + "\n", args.template) if args.out else print(name)
         return 0
     if args.template == template_files.COMMIT_TITLE:
         given["IssueKey"] = template_files.branch_issue() or ""
     title = template_files.render_title(args.template, given)
     if not template_files.title_match(args.template, title, stored=False):
         raise ValueError(msg("template_title_mismatch", args.template, title))
-    emit(args.out, title + "\n", args.template)
+    emit(args.out, title + "\n", args.template) if args.out else print(title)
     return 0
 
 
