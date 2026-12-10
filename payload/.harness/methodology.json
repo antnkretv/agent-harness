@@ -107,7 +107,6 @@
     {"id": "sdd-market", "module": "sdd/speckit", "doc": ".agents/skills/speckit-market/SKILL.md"},
     {"id": "sdd-clarify", "module": "sdd/speckit", "doc": ".agents/skills/speckit-clarify/SKILL.md"},
     {"id": "issue-pipeline", "module": "core", "doc": ".agents/skills/ah-issue-dev/SKILL.md"},
-    {"id": "pre-draft-audit", "module": "core", "doc": ".harness/kit/prompts/steps/verification/pre-draft-audit.md"},
     {
       "id": "pipeline",
       "module": "core",
@@ -260,7 +259,7 @@
     "release-wait": {"id": "release-wait"}
   },
   "pipelines": {
-    "change": ["develop", "verification", "simplification", "verification", "draft-pr", "review", "final-gates", "merge"],
+    "change": ["develop", "simplification", "draft-pr", "review", "final-gates", "merge"],
     "release": ["release-cut", "release-merge", "release-deliver", "release-back-merge"],
     "release-fix": ["release-fix", "release-close"],
     "release-hotfix": ["release-fix"]
@@ -282,15 +281,6 @@
         },
         {"id": "sync-base", "executor": "agent", "needs": ["clarified"], "done": ["base-merged"]},
         {"id": "implement", "executor": "agent", "needs": ["base-merged"], "done": ["committed"], "gates": ["commit-format"]}
-      ]
-    },
-    "verification": {
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
-      "audit": true,
-      "steps": [
-        {"id": "test-audit", "executor": "agent", "needs": ["committed"]},
-        {"id": "finding-audit", "executor": "agent", "needs": ["committed"]},
-        {"id": "pre-draft-audit", "executor": "agent", "needs": ["committed"]}
       ]
     },
     "simplification": {

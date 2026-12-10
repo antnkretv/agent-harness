@@ -26,8 +26,8 @@
   Агент пишет ее разделы в `${ChangeBody}` шаблона `change/description`, а строки связи с задачей и
   затраты подставляет команда `render`.
 - **Форма задачи:** `.harness/kit/templates/issue/request.md` вне git проекта. Агент пишет ее разделы в `${IssueText}` шаблона `issue/task`.
-- **Формы отчетов:** `.harness/kit/templates/forms/<имя>.md`: `forms/pre-draft-audit` у
-  `${AuditReport}`, `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`,
+- **Формы отчетов:** `.harness/kit/templates/forms/<имя>.md`:
+  `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`,
   `forms/delegated` у `${DelegatedReport}`. Форма не публикуется сама: ее называет поле `form`
   переменной. Форму, не названную полем `form`, гейт шаблонов отклоняет.
 - `.harness/kit/scripts/text_templates.py` - рендер, справка и гейт; [`template_files.py`](../../payload/.harness/lib/template_files.py) - место шаблона и один разбор заголовков `commit/title` (коммит и PR) и `issue/title` (задача): пустая переменная снимает свою часть вместе со скобками и пробелом, `Type` и `Summary` обязательны, `IssueKey` - ключ задачи из ветки. По нему сверяют заголовок `render`, гейт `commit-format`, проверка текста агента и `tracker.py create`; заголовок задачи алерта шаблон не задает.
@@ -170,7 +170,7 @@
 | `issue/alert`, `comment/alert-episode`, `comment/alert-note` | issue алерта, срабатывание и запись конвейера разбора | `alert-triage.py` через адаптер трекера, маркеры состояния дописывает скрипт |
 | `commit/message` | сообщение коммита агента и коммита слияния | агент: `git commit -F`; при мерже - по `.harness/kit/process.md` §3 |
 | `change/description` | описание PR: разделы формы, связь с задачей (`--issue`, `--refs`), блок "Статистика сессии" (`--session`), маркер данных | агент: тело PR коннектором, `forge.py open-change` или `forge.py edit-change` |
-| `report/review`, `report/simplify`, `report/pre-draft-audit`, `report/delegated` | итог skill ревью, упрощения, аудита перед PR, ответ исполнителя постановки | агент: последнее сообщение сессии |
+| `report/review`, `report/simplify`, `report/delegated` | итог skill ревью, упрощения, ответ исполнителя постановки | агент: последнее сообщение сессии |
 | `report/session` | итоговый отчет сессии конвейера | агент: последнее сообщение сессии, вывод `pipeline-run.py next change --session <id> --report -` с итогом на входе |
 
 Сообщение коммита и отчет площадка не публикует: `render` и гейт выводят их без маркера данных и без
@@ -196,7 +196,6 @@
 | Переменная | Что это |
 | --- | --- |
 | `AgentReply` | текст комментария агента |
-| `AuditReport` | итог аудита перед PR |
 | `Breaking` | знак несовместимого изменения `!`; совместимое - пусто |
 | `ChangeBody` | описание PR по разделам формы площадки |
 | `CloseKept` | что из сделанного сохранено и где, что потеряно |

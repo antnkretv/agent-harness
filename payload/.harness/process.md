@@ -221,8 +221,8 @@ Git-хуки комплект ставит всегда. Вне конвейер
 ## 8. Тесты: бюджет и критерий полезности
 
 Бюджет и критерий новых тестов, включая исключения для корпуса контрактов анализаторов и самопроверок
-поставки, - [test-usefulness](../.agents/rules/ah-test-usefulness.md); аудит -
-[`test-audit`](prompts/steps/verification/test-audit.md).
+поставки, - [test-usefulness](../.agents/rules/ah-test-usefulness.md); полезность каждого теста -
+проход [`code`](prompts/review/code.md) круга ревью.
 
 ## 9. Верификация: чем она меряется
 

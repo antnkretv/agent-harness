@@ -15,11 +15,6 @@
       "about": "текст комментария агента",
       "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
     },
-    "AuditReport": {
-      "about": "итог аудита перед PR",
-      "form": "forms/pre-draft-audit",
-      "prompt": ".harness/kit/prompts/steps/verification/pre-draft-audit.md#итог"
-    },
     "ChangeBody": {
       "about": "описание PR по разделам формы площадки",
       "form": "change/request",
