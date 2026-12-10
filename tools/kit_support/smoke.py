@@ -330,6 +330,10 @@ class Smoke:
         self.expect(msg("smoke_pr_size_over"), [sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--base", self.base],
                     1, reason=".harness/kit/process.md#3-pull-requests")
         (self.repo / PROJECT).write_text(saved, encoding="utf-8")
+        listed = run([sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--files", "--base", self.base],
+                     self.repo).stdout.splitlines()
+        self.check(msg("smoke_pr_size_files"), "docs/README.md" in listed and LOCK not in listed
+                   and not any(path.startswith(".harness/hooks/") for path in listed))
         uncalled = uncalled_prompts(self.repo, run)
         self.problems += uncalled
         self.check(msg("smoke_prompts_called"), not uncalled)

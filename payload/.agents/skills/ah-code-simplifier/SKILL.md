@@ -9,8 +9,8 @@ description: Упрощение диффа ветки - четыре агент�
 
 ## 1. Дифф
 
-Охват - весь дифф ветки против базы вместе с незакоммиченными правками:
-`git diff --merge-base <база>`, где база - база задачи, которую печатает
+Охват - авторские файлы ветки против базы вместе с незакоммиченными правками, тот же список, что у ревью:
+`./.harness/hooks/python.cmd .harness/kit/scripts/check/check-pr-size.py --files --base <база>`, дифф - `git diff --merge-base <база> -- <файлы>`, где база - база задачи, которую печатает
 `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py check --print-base` (уже с `origin/`), а вне
 копии задачи - `origin/<git.settings.baseBranch>` из [`.harness/project/manifest.json`](../../../.harness/project/manifest.json).
 

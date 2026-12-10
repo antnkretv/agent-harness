@@ -18,8 +18,8 @@ LARGEST = 5
 HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
-def numstat(fork: str) -> list[tuple[str, int]]:
-    parts = gate_git("diff", "--numstat", "-M", "-z", fork, "HEAD", unread=msg("size_no_diff", fork)).split("\0")
+def numstat(fork: str, *target: str) -> list[tuple[str, int]]:
+    parts = gate_git("diff", "--numstat", "-M", "-z", fork, *target, unread=msg("size_no_diff", fork)).split("\0")
     rows, index = [], 0
     while index < len(parts):
         head, index = parts[index], index + 1
@@ -68,7 +68,13 @@ def reason(body: str, label: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("size_cli"))
     parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
+    parser.add_argument("--files", action="store_true", help=msg("size_cli_files"))
     args = parser.parse_args()
+    if args.files:
+        fork = gate_git("merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
+        owned, exclude = kit_owned(shell_files()), rule_setting("pr-size", "exclude")
+        print("\n".join(path for path, _ in numstat(fork) if authored(path, owned, exclude)))
+        return 0
 
     branch = os.environ.get("PR_BRANCH", "").strip()
     if release_change(branch, args.base):
@@ -78,7 +84,7 @@ def main() -> int:
     fork = gate_git("merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
     entries = shell_files()
     blocks = {path for path, entry in entries.items() if entry.get("role") == "block"}
-    rows = [row for row in numstat(fork) if authored(row[0], kit_owned(entries), rule_setting("pr-size", "exclude"))]
+    rows = [row for row in numstat(fork, "HEAD") if authored(row[0], kit_owned(entries), rule_setting("pr-size", "exclude"))]
     project = project_lines(fork, [path for path, _ in rows if path in blocks])
     rows = [(path, project.get(path, count)) for path, count in rows if path not in project or project[path]]
     total = sum(count for _, count in rows)
