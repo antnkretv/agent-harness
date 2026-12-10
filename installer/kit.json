@@ -126,6 +126,7 @@
     ".harness/prompts/agent/issue.md": {"module": "issue-agent"},
     ".harness/prompts/agent/unattended-codex.md": {"module": ["review", "issue-agent", "alert-triage"]},
     ".harness/prompts/agent/unattended.md": {"module": ["review", "issue-agent", "alert-triage"]},
+    ".harness/prompts/session/command.md": {"render": true},
     ".harness/prompts/steps/develop/claim.md": {"render": true},
     ".harness/prompts/steps/develop/clarify.md": {"render": true},
     ".harness/prompts/steps/develop/sync-base.md": {"render": true},

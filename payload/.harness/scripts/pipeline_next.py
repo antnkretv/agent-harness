@@ -36,9 +36,7 @@ WATCH_SECONDS = 300
 WATCH_DAYS = 14
 WAIT_SECONDS = 100
 STALL = 2
-BACKGROUND_HOURS = 2
 PIPELINE_COMMANDS = ("pipeline-run.py", "review-local.py")
-NOTIFIED = re.compile(r"<tool-use-id>([^<\\]+)</tool-use-id>")
 
 @dataclass(frozen=True)
 class Step:
@@ -154,39 +152,6 @@ def engage(root: Path, session: str, agent: str, transcript: str = "") -> dict:
 def remember(root: Path, state: dict, transcript: str) -> None:
     if transcript and state.get("transcript") != transcript:
         pin(root, state, transcript=transcript)
-
-
-def background(transcript: str) -> bool:
-    commands, launched, notified = set(), set(), set()
-    since = time.time() - BACKGROUND_HOURS * 3600
-    try:
-        with open(transcript, encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                if "<task-notification>" in line:
-                    notified.update(NOTIFIED.findall(line))
-                call = '"tool_use"' in line and any(name in line for name in PIPELINE_COMMANDS)
-                if not call and '"backgroundTaskId"' not in line and '"isAsync"' not in line:
-                    continue
-                try:
-                    item = json.loads(line)
-                    blocks = [block for block in item["message"]["content"] if isinstance(block, dict)]
-                except (ValueError, KeyError, TypeError):
-                    continue
-                for block in blocks:
-                    command = str((block.get("input") or {}).get("command", ""))
-                    if block.get("type") == "tool_use" and any(name in command for name in PIPELINE_COMMANDS):
-                        commands.add(block.get("id"))
-                result = item.get("toolUseResult")
-                if not isinstance(result, dict) or moment(str(item.get("timestamp", ""))) < since:
-                    continue
-                for use in filter(None, (block.get("tool_use_id") for block in blocks)):
-                    if result.get("isAsync") is True:
-                        launched.add(use)
-                    elif result.get("backgroundTaskId") and use in commands:
-                        launched.add(use)
-    except OSError:
-        return False
-    return bool(launched - notified)
 
 
 pipeline_of = engine.pipeline_of
@@ -692,8 +657,13 @@ class TaskSession(Session):
             green = state["acks"].get(name, {}).get("green", "")
             self.placed_kit()
             clean = not dirty(Path(data["path"]))
-            outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green,
-                                  state.get("entry", {}).get("checks") == "local")
+            marker = running_file(root, state["session"])
+            marker.write_text(json.dumps({"pid": os.getpid(), "step": args.run}), encoding="utf-8")
+            try:
+                outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green,
+                                      state.get("entry", {}).get("checks") == "local")
+            finally:
+                marker.unlink(missing_ok=True)
             changes.append(lambda fresh: fresh["acks"].update(
                 {name: {"head": head, **outcome, "green": head if outcome["ok"] and clean else green}}))
 
@@ -936,9 +906,21 @@ def pin_closed(root: Path, state: dict, **fields) -> None:
         save(root, {**(read_json(state_file(root, state["session"]), {}) or state), **fields})
 
 
+def running_file(root: Path, session: str) -> Path:
+    return state_file(root, session).with_suffix(".running")
+
+
+def running(root: Path, state: dict) -> bool:
+    marker = running_file(root, state["session"])
+    if alive(int(read_json(marker, {}).get("pid") or 0)):
+        return True
+    marker.unlink(missing_ok=True)
+    return False
+
+
 def on_stop(root: Path, state: dict, transcript: str = "") -> str:
     remember(root, state, transcript)
-    if background(transcript or change_cost.transcript(state)):
+    if running(root, state):
         return ""
     step = evaluate(root, state)
     key = key_of(step)

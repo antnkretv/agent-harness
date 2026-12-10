@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import contextlib
-from datetime import datetime, timezone
 import importlib.util
 import io
 import json
@@ -580,30 +579,19 @@ def check_session_gate() -> None:
                 if done.returncode or called not in received.read_text(encoding="utf-8").split("\n"):
                     fail(f"{agent} executor after {prompt!r} must get {called!r}: {done.stderr!r}")
 
-        # Гейты идут фоновой командой: остановка ждет ее уведомления, фоновый сервер ее не держит.
-        journal = Path(work) / "transcript.jsonl"
-        stamp = datetime.now(timezone.utc).isoformat()
-
-        def launch(use: str, command: str) -> str:
-            call = {"type": "assistant", "message": {"content": [
-                {"type": "tool_use", "id": use, "name": "Bash", "input": {"command": command}}]}}
-            done = {"type": "user", "timestamp": stamp, "toolUseResult": {"backgroundTaskId": use},
-                    "message": {"content": [{"type": "tool_result", "tool_use_id": use}]}}
-            return json.dumps(call) + "\n" + json.dumps(done) + "\n"
-
+        # Пока идет команда шага --run, ее метка с живым PID держит остановку; мертвый PID метку снимает.
         implement = instruction("steps/develop/implement/implement")
-        stop = {"session_id": led, "transcript_path": str(journal)}
-        journal.write_text(launch("toolu_server", "npm run dev"), encoding="utf-8")
+        stop = {"session_id": led}
         if not implement.fullmatch(hook("stop", stop)[0].get("reason", "")):
-            fail("session gate must lead to the step while only a background server runs")
-        with journal.open("a", encoding="utf-8") as handle:
-            handle.write(launch("toolu_gates", NEXT_STEP + " --run gates"))
-        allowed(hook("stop", stop), "stop while pipeline gates run in the background")
-        notice = "<task-notification>\n<tool-use-id>toolu_gates</tool-use-id>\n<status>completed</status>"
-        with journal.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"type": "user", "message": {"content": notice}}) + "\n")
-        if not implement.match(hook("stop", stop)[0].get("reason", "")):
-            fail("session gate must lead to the step once the background gates have finished")
+            fail("session gate must lead to the step without a running step command")
+        marker = session_file(repo, led).with_suffix(".running")
+        marker.write_text(json.dumps({"pid": os.getpid(), "step": "gates"}), encoding="utf-8")
+        allowed(hook("stop", stop), "stop while a step command runs")
+        finished = subprocess.Popen([sys.executable, "-c", ""])
+        finished.wait()
+        marker.write_text(json.dumps({"pid": finished.pid, "step": "gates"}), encoding="utf-8")
+        if not implement.match(hook("stop", stop)[0].get("reason", "")) or marker.exists():
+            fail("session gate must lead to the step and drop the marker once the step command is gone")
 
         fault = registry(".harness/kit/messages.env", "gate_fault")
         engine = repo / ".harness" / "kit" / "scripts" / "pipeline_next.py"

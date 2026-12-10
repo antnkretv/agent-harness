@@ -581,6 +581,8 @@ class Smoke:
         self.check(msg("smoke_jira_form_read"), self.drafted("IssueText"))
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
+        command = self.read(".harness/kit/prompts/session/command.md")
+        self.check(msg("smoke_command_foreground"), "timeout_ms" in command and "фоновой задачей" not in command)
         self.titled()
         doctor = run(self.harness("doctor"), self.repo, {"CI": ""}).stdout.splitlines()
         fake = self.work / "versions"
