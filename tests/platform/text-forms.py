@@ -109,14 +109,23 @@ def report_cases(work: Path) -> None:
     path, body = text_templates.head_report(str(ROOT), "report/simplify", head)
     report("отчет упрощения найден для текущей головы", done.returncode == 0 and path == done.stdout.strip(), refusal or done.stderr)
     report("отчет называет непокрытый файл списка", text_templates.uncovered(body, ["kept.py", "missed.py"]) == ["missed.py"], body)
+    skill = (ROOT / ".agents/skills/ah-code-simplifier/SKILL.md").read_text(encoding="utf-8")
+    angles = [line[4:].strip() for line in skill.splitlines() if line.startswith("### ")]
+    changed = SimpleNamespace(path=ROOT, head=head, data={"base": "HEAD"})
+    files = ["kept.py", *facts_change.authored_files(changed)]
+    for kept, label in ((angles[1:], "упрощение без строки одного из четырех агентов отклонено"),
+                        (angles, "упрощение со строкой каждого агента и файла принято")):
+        lines = [f"- {angle}: находок нет" for angle in kept] + [f"- `{path}`: правок нет" for path in files]
+        source.write_text(blank.replace(FILL, "\n".join(lines)), encoding="utf-8")
+        text("render", "report/simplify", "--set-file", f"SimplifyReport={source}")
+        report(label, len(angles) == 4 and accepted(facts_change.simplified, changed) == (kept == angles), str(angles))
     checked_form, _ = skeleton("SelfCheckReport")
     numbers = agent_results.classes((ROOT / ".harness/kit/prompts/steps/simplification/self-check.md").read_text(encoding="utf-8"))
-    context = SimpleNamespace(path=ROOT, head=head)
     for kept, label in ((numbers[:-1], "самопроверка без строки на пункт self-check.md отклонена"),
                         (numbers, "самопроверка со строкой на каждый пункт self-check.md принята")):
         source.write_text(checked_form.replace(FILL, "\n".join(f"- {number}: нет находок" for number in kept)), encoding="utf-8")
         text("render", "report/self-check", "--set-file", f"SelfCheckReport={source}")
-        report(label, accepted(facts_change.self_checked, context) == (kept == numbers), str(numbers))
+        report(label, accepted(facts_change.self_checked, changed) == (kept == numbers), str(numbers))
     form, _ = skeleton("ChangeBody")
     source.write_text(filled(form), encoding="utf-8")
     done = text("render", "change/description", "--set-file", f"ChangeBody={source}")

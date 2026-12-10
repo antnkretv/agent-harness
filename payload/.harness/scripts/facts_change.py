@@ -263,7 +263,9 @@ def authored_files(context) -> list[str]:
 
 
 def simplified(context) -> None:
-    reported(context, "report/simplify", authored_files(context))
+    skill = (context.path / processes()["simplification"]["doc"]).read_text(encoding="utf-8")
+    angles = [line[4:].strip() for line in skill.splitlines() if line.startswith("### ")]
+    reported(context, "report/simplify", angles + authored_files(context))
 
 
 def self_checked(context) -> None:
