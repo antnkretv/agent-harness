@@ -7,12 +7,14 @@ import json
 import os
 import re
 import string
+import subprocess
 import sys
+import tempfile
 from collections.abc import Mapping
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, git, git_run, msg, required  # noqa: E402
+from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, msg, required  # noqa: E402
 import text_data  # noqa: E402
 import text_forms  # noqa: E402
 from text_primitives import Violation, line_of  # noqa: E402
@@ -451,6 +453,19 @@ def trailed(text: str, key: str, value: str) -> str:
     return git("interpret-trailers", "--if-exists", "doNothing", "--trailer", f"{key}: {value}", input=text + "\n")
 
 
+def commit_refusal(text: str) -> str:
+    with tempfile.TemporaryDirectory() as folder:
+        message = os.path.join(folder, "COMMIT_EDITMSG")
+        with open(message, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+        done = subprocess.run([bash(), harness_file("scripts/check/commit-format.sh"), message], cwd=ROOT,
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if done.returncode in (0, UNCHECKED):
+        sys.stderr.write(done.stderr)
+        return ""
+    return done.stderr.strip()
+
+
 def command_render(args: argparse.Namespace) -> int:
     used = set(names(source(args.template)))
     declared = variables()
@@ -482,6 +497,8 @@ def command_render(args: argparse.Namespace) -> int:
     elif args.template == DESCRIPTION:
         record = mark(args.template, {**data, "Digest": text_data.digest(text)})
         body = text + "\n\n" + record + ("\n\n" + tail if tail else "") + "\n"
+    if args.template == COMMIT and (refusal := commit_refusal(body)):
+        raise ValueError(refusal)
     emit(args.out, body)
     return 0
 

@@ -297,6 +297,13 @@ class Smoke:
                    and not any(path.startswith((*platform, ".harness/templates/", ".harness/kit/templates/")) for path in visible))
         self.expect(msg("smoke_forms_read"), [sys.executable, ".harness/kit/scripts/text_templates.py", "form", "ChangeBody"],
                     reason="<!-- fill -->")
+        message = self.work / "commit-message.txt"
+        render = [sys.executable, ".harness/kit/scripts/text_templates.py", "render", "commit/message",
+                  "--set", "CommitSubject=chore: установка комплекта", "--out", str(message), "--set"]
+        self.expect(msg("smoke_commit_render_refused"), render + ["CommitBody=" + " ".join(["слово"] * 101)], -1)
+        self.check(msg("smoke_commit_render_unwritten"), not message.exists())
+        self.expect(msg("smoke_commit_render"), render + ["CommitBody=установка комплекта"])
+        self.check(msg("smoke_commit_render_written"), message.is_file())
         self.check(msg("smoke_rules_untracked"), bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
         self.commit("chore: установка комплекта")
