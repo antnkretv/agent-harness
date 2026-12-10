@@ -267,7 +267,7 @@ KIT_LINK_ENTRY = ("AGENTS.md", os.path.normpath(KIT_LINK + "/AGENTS.md"))
 
 def kit_link(path: str, resolved: str) -> bool:
     kit = os.path.normpath(KIT_LINK)
-    if path.startswith(KIT_LINK + "/") or skill_path(path) or (path, resolved) == KIT_LINK_ENTRY:
+    if path.startswith((KIT_LINK + "/", ".agents/rules/ah-")) or skill_path(path) or (path, resolved) == KIT_LINK_ENTRY:
         return False
     return resolved == kit or resolved.startswith(kit + os.sep)
 

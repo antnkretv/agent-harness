@@ -327,6 +327,10 @@ class Smoke:
         self.settled("gates")
         self.expect(msg("smoke_check_all"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base])
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
+        tracked = run(["git", "ls-files", "--", ".harness"], self.repo).stdout.split()
+        self.check(msg("smoke_reference_local"), (self.repo / ".harness/kit/reference/gates.md").is_file()
+                   and not any(path.startswith(".harness/kit/") for path in tracked)
+                   and "](reference/" in self.read(".harness/kit/process.md"))
         saved = (self.repo / PROJECT).read_text(encoding="utf-8")
         limited = self.read_json(PROJECT)
         limited.setdefault("rules", {})["pr-size"] = {"enabled": True, "settings": {"files": 1, "lines": 1}}

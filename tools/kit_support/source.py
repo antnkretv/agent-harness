@@ -35,7 +35,7 @@ def leak_rules(kit: dict) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:
         allow = list(rule.get("allow", []))
         if rule.get("modules"):
             # Справочник параметров - человеческая копия каталога: имена расширений законны и в нем.
-            allow += [CATALOG, REFERENCE]
+            allow += [CATALOG, REFERENCE, "payload/.harness/reference/" + REFERENCE.rsplit("/", 1)[1]]
             allow += ["payload/" + path for path, meta in kit["files"].items() if owner(meta) in rule["modules"]]
         rules.append((re.compile(rule["pattern"]), tuple(allow)))
     return rules
