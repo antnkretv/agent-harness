@@ -82,7 +82,7 @@ def check_app(app: dict, files: list[str]) -> list[str]:
                      for name, rule in (group["imports"] or {}).items() if not holds(rule["wanted"], rule["given"])]
     role = next(name for name, gate in gated_roles(str(app["stack"])).items() if gate == "node-adapter")
     if not found["layers"] and not role_off(app, role):
-        problems.append(msg("node_adapter_no_layers", app["id"], config, role, role))
+        problems.append(msg("node_adapter_no_layers", app["id"], config))
     problems += [msg("node_adapter_rule_weakened", app["id"], probe, name)
                  for probe, rules in found["layers"].items()
                  for name, rule in rules.items() if not holds(rule["wanted"], rule["given"])]

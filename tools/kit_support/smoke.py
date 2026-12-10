@@ -366,7 +366,7 @@ class Smoke:
         limited.setdefault("rules", {})["pr-size"] = {"enabled": True, "settings": {"files": 1, "lines": 1}}
         limited["docs"]["features"] = "docs/absent-features"
         self.write_json(PROJECT, limited)
-        self.expect("symbols_scope_empty", [sys.executable, ".harness/kit/scripts/check/check-doc-symbols.py"])
+        self.expect("symbols_nothing", [sys.executable, ".harness/kit/scripts/check/check-doc-symbols.py"])
         self.expect("assume_empty", [sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py", "next", "change",
                                                 "--assume", " "], -1, reason="--assume")
         self.expect("pr_size_over", [sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--base", self.base],

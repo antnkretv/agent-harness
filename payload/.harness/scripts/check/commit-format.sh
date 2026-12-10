@@ -7,15 +7,12 @@ case "${1:-}" in -h|--help) printf '%s\n' "$(msg @commit_format_help)"; exit 0 ;
 msg_file="$1"
 root="$(harness_project_root)"
 
-project="$(manifest_get '.project.name' '')"
-[ -n "$project" ] || die @commit_no_identity
-
 header="$(grep -vE '^[[:space:]]*#' "$msg_file" | grep -vE '^[[:space:]]*$' | head -n1)" || header=""
 
 fault="$(harness_python "$root/.harness/kit/lib/commit_text.py" header ${2:+"$2"} -- "$header" 2>/dev/null | tr -d '\r')" || fault=""
 case "$fault" in
   exempt) printf 'exempt\n'; exit 0 ;;
-  format) die @commit_bad_header "$project" "${header:-$(msg @value_empty)}" ;;
+  format) die @commit_bad_header "${header:-$(msg @value_empty)}" ;;
   "long "*)
     if [ "${2-}" = --stored ]; then
       warn @commit_header_long_stored "${fault#long }"
