@@ -28,6 +28,8 @@ def check(args: argparse.Namespace) -> int:
         folder = stage(kit, Path(first))
         shipped = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
         problems += leaks(leak_rules(kit), folder, [path for path in shipped if path != KIT_MANIFEST])
+        problems += [msg("kit_skill_unlinked", path) for path in shipped
+                     if path.startswith("skills/") and b"{{harness" in (folder / path).read_bytes()]
         packed = [archive(folder), archive(stage(kit, Path(second)))]
         digests = {sha256(path.read_bytes()) for path in packed}
         if len(digests) != 1:
