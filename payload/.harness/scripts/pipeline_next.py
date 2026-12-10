@@ -35,7 +35,7 @@ NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.p
 WATCH_SECONDS = 300
 WATCH_DAYS = 14
 WAIT_SECONDS = 100
-STALL = 3
+STALL = 2
 BACKGROUND_HOURS = 2
 PIPELINE_COMMANDS = ("pipeline-run.py", "review-local.py")
 NOTIFIED = re.compile(r"<tool-use-id>([^<\\]+)</tool-use-id>")
@@ -46,7 +46,6 @@ class Step:
     text: str
     terminal: bool = False
     head: str = ""
-    counted: bool = True
     anchor: str = ""
     report: dict | None = None
     poll: bool = False
@@ -510,7 +509,6 @@ class Session(Course):
         waiting = outcome.kind == "wait"
         return Step(spec.get("id", step["id"]), text + ("\n" + outcome.tail if outcome.tail else ""),
                     terminal=outcome.kind == "pause", head=head,
-                    counted=(not waiting) if outcome.counted is None else outcome.counted,
                     poll=waiting if outcome.poll is None else outcome.poll, key=engine.key(stage, step), spec=spec)
 
     def outcome(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
@@ -788,10 +786,10 @@ def evaluate(root: Path, state: dict, reporting: bool = False) -> Step:
         step = flow.next()
         if reporting and step.report is None and stalled(state, step):
             pull, known = flow.report_parts()
-            step = replace(step, report=report(flow, pull, known, msg("gate_stall", step.id, STALL)))
+            step = replace(step, report=report(flow, pull, known, msg("gate_stall", step.id, STALL, next_command(state) + " --leave")))
         return step
     except forge.ForgeError as error:
-        return Step("forge", msg("gate_forge_paused", error), terminal=True, head=flow.head, counted=False)
+        return Step("forge", msg("gate_forge_paused", error), terminal=True, head=flow.head)
 
 
 def before_edit(root: Path, state: dict, paths: list[Path]) -> str:
@@ -963,9 +961,9 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
             fresh["reported"] = key
             return
         stall = fresh.get("stall", {})
-        count = stall.get("count", 0) + 1 if stall.get("key") == key and step.counted else 1
+        count = stall.get("count", 0) + 1 if stall.get("key") == key else 1
         fresh["stall"] = {"key": key, "count": count}
-        told = "\n\n" + reported(fresh, msg("gate_stall", step.id, STALL)) if count == STALL else ""
+        told = "\n\n" + reported(fresh, msg("gate_stall", step.id, STALL, next_command(state) + " --leave")) if count == STALL else ""
         reply.append("" if count > STALL else step.text + told)
 
     update(root, state["session"], change)

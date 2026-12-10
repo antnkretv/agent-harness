@@ -330,7 +330,7 @@ def verified(context, stage: dict, step: dict):
     if state == "pending":
         return wait("wait", values)
     if state in ("", "skipped", "success"):
-        return wait("missing", values, counted=True)
+        return wait("missing", values)
     failed = failures(context.head)
     if failed and context.pull.base_sha and failed <= failures(context.pull.base_sha):
         return end("blocked", msg("gate_check_base_red", check_context(), ", ".join(sorted(failed)), context.pull.base_sha[:12]))

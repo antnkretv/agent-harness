@@ -602,7 +602,7 @@ def check_session_gate() -> None:
         notice = "<task-notification>\n<tool-use-id>toolu_gates</tool-use-id>\n<status>completed</status>"
         with journal.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps({"type": "user", "message": {"content": notice}}) + "\n")
-        if not implement.fullmatch(hook("stop", stop)[0].get("reason", "")):
+        if not implement.match(hook("stop", stop)[0].get("reason", "")):
             fail("session gate must lead to the step once the background gates have finished")
 
         fault = registry(".harness/kit/messages.env", "gate_fault")

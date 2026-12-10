@@ -13,7 +13,6 @@ class Outcome:
     variant: str = ""
     values: dict = field(default_factory=dict)
     head: str | None = None
-    counted: bool | None = None
     poll: bool | None = None
     verdict: str = ""
     reason: str = ""
