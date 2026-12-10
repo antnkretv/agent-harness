@@ -19,7 +19,7 @@ REQUIRED = ("Type", "Flow", "Summary", "Slug")
 SCOPE = r"[a-zA-Z0-9 ._/-]+"
 SUMMARY = r"\S.*"
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-FLOWS = {"feat": "feature", "fix": "bugfix", "hotfix": "hotfix", "chore": "chore"}
+FLOWS = {"feat": "feature", "fix": "bugfix"}
 
 
 def kit_file(name: str) -> str:
@@ -79,7 +79,7 @@ def value_patterns(name: str, key: str = "") -> dict[str, str]:
     from manifest_defaults import COMMITS
 
     if name == BRANCH_NAME:
-        return {"Type": "|".join(map(re.escape, COMMITS)), "Flow": "|".join(FLOWS.values()), "Slug": SLUG,
+        return {"Type": "|".join(map(re.escape, COMMITS)), "Flow": "|".join((*FLOWS.values(), "hotfix", "chore")), "Slug": SLUG,
                 **({"IssueKey": key} if key else {})}
     if name == COMMIT_TITLE:
         import tracker

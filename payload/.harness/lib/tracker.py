@@ -36,8 +36,8 @@ CYRILLIC = dict(zip(map(chr, (*range(0x430, 0x450), 0x451)),
 
 def flow(commit_type: str, base: str = "") -> str:
     if commit_type == "fix" and base.removeprefix("origin/") == required("git.settings.releaseBranch"):
-        return FLOWS["hotfix"]
-    return FLOWS.get(commit_type, FLOWS["chore"])
+        return "hotfix"
+    return FLOWS.get(commit_type, "chore")
 
 
 def valid_slug(slug: str) -> bool:
