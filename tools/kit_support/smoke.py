@@ -792,8 +792,7 @@ class Smoke:
         self.write(f"{template}/.cursor/rules/map.mdc", rule)
         self.commit("chore: дерево")
         done = self.init()
-        listed = [line.split()[-1] for line in done.output.splitlines() if line[:2] == "  " and line[2:3] not in (" ", "-")]
-        self.check("report_once", done.code == 0 and len(listed) == len(set(listed)) and ".vale.ini" not in listed)
+        self.check("report_once", done.code == 0 and not (self.repo / ".vale.ini").exists())
         self.check("template_untouched", self.read(f"{template}/.cursor/rules/map.mdc") == rule)
         self.check("report_unmatched", ".agents/rules/bare.md:" in done.output)
         if done.code:
@@ -934,8 +933,8 @@ class Smoke:
             self.check("script_state", self.linked() and (self.repo / PROJECT).is_file())
             calls = (self.work / "bash.log").read_text(encoding="utf-8")
             self.check("script_no_gates", "install.sh" in calls and "ensure-stack.sh" not in calls and "check-all.py" not in calls)
-            self.check("script_quiet", "перенесен: .cursor/rules/bare.mdc" in done.output
-                       and "у правила нет матчеров" not in done.output and "Установка не готова" not in done.output
+            self.check("script_quiet", (self.repo / ".agents/rules/bare.md").is_file()
+                       and "нет globs и paths" not in done.output and "Установка не готова" not in done.output
                        and "Файлов:" not in done.output and ".harness/settings.env" not in done.output)
             last = [line.strip() for line in done.output.splitlines() if line.strip()][-1]
             wanted = f"Теперь попросите агента: Выполни инструкцию из ~/.cache/{shipped['name']}-{shipped['version']}/kit/skills/harness-init/SKILL.md"

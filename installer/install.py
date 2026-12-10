@@ -224,8 +224,6 @@ def apply(args: argparse.Namespace) -> int:
             staged = stage_gates(root, project)
             write_lock(root, kit, tree)
             git(root, "add", "--", PROJECT, LOCK)
-    for path, state in [] if released else (installer.report if shown else []) + installer.notes:
-        print(f"  {state:<14} {path}")
     if shown:
         say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
     remedies = [] if released else installer.warnings + remediation(root, project)
