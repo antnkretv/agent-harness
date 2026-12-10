@@ -15,7 +15,6 @@ REPO_ROOT="$(harness_project_root)"
 cd "$REPO_ROOT" || { warn @cd_failed "$REPO_ROOT"; exit 1; }
 
 scripts=.harness/kit/utils/provisioning/scripts
-solutions="$(manifest_list '.apps[].solution' '')"
 steps="$(manifest_list '.setup.snapshot' '')"
 
 failed=0
@@ -23,10 +22,6 @@ failed=0
 "$scripts/ensure-tools.sh" || { warn @check_failed ensure-tools.sh; failed=1; }
 
 "$scripts/ensure-stack.sh" || { warn @check_failed ensure-stack.sh; failed=1; }
-if [ -n "$solutions" ]; then
-  say @web_setup_pwsh
-  "$scripts/ensure-pwsh.sh" >/dev/null || warn @web_setup_optional_failed ensure-pwsh.sh
-fi
 
 if [ -x "$scripts/ensure-lsp.sh" ]; then
   "$scripts/ensure-lsp.sh" || warn @web_setup_optional_failed ensure-lsp.sh

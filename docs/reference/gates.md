@@ -15,7 +15,7 @@
 
 | Стек | Границы слоев | Целевая архитектура и подавления | Где идет |
 | --- | --- | --- | --- |
-| `dotnet` | точка входа `entries.architecture` приложения | анализаторы и политика сборки проекта, журнал SARIF | гейты `build-diagnostics`, `dotnet-format` и роль `architecture` приложения |
+| `dotnet` | точка входа `entries.architecture` приложения | анализаторы и политика сборки проекта, журнал SARIF | гейт `build-diagnostics` и роль `architecture` приложения |
 | `node` | `layerBoundaries` в ESLint приложения | конфиг ESLint проекта | роль `lint` приложения; подключение сверяет гейт `node-adapter` |
 | без адаптера | точка входа `entries.architecture` приложения | гейты дерева | роль `architecture` приложения |
 
@@ -38,7 +38,7 @@
 
 Журнал диагностик гейт читает по каждому приложению .NET: проекты его решения `apps[].solution` в
 конфигурации из `-c` или `--configuration` его роли `analyze`, без них - `Debug`; идет после `analyze`,
-которая собирает их. Роль `format` приложения `dotnet` закрывает гейт [`dotnet-format`](#форматирование-c) в поле `gate`, роль `analyze` - команда сборки и гейт `build-diagnostics`.
+которая собирает их. Роль `analyze` приложения `dotnet` - команда сборки и гейт `build-diagnostics`.
 
 ## node
 
@@ -257,7 +257,6 @@ export default defineConfig(
 | Гейт | Рецепт |
 | --- | --- |
 | `secret-scan` | Секрет удаляется из кода и отзывается у владельца. Ложная находка - исключение в `.gitleaks.toml` с файлом и строкой |
-| `dotnet-format` | `dotnet tool restore && dotnet tool run csharpier format .` в каталоге каждого приложения `dotnet`; в PR только раскладка |
 | `tool-pins` | Node.js - у каждого приложения стека node полная версия в ближайшем `.node-version` (без файла - версия стека node комплекта), одна на все приложения, `engines.node` `package.json` его каталога установки в значении из вывода гейта и одно требование npm у всех каталогов установки; пакеты NuGet - версии из `.csproj` в `Directory.Packages.props` (`ManagePackageVersionsCentrally`), неиспользуемые `PackageVersion` удаляются; SDK .NET - полная `sdk.version` в `global.json` каталога решения. Список расхождений печатает гейт |
 | `build-diagnostics` | `dotnet build <решение> -c Release` пишет журнал анализаторов. Предупреждение чинится по месту, однотипные - `dotnet format analyzers <решение> --diagnostics <код>` по одному правилу |
 | `diagnostic-integrity` | Подавления снимаются: `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `NoWarn` и выключенные анализаторы в `.csproj` и `.props`; код чинится под правило. Правило, которое проекту не подходит, выключает конфиг проверок приложения из `apps[].configs`, а не исходник |
@@ -448,13 +447,3 @@ GitLab конвейер круга и инвалидации идет на це�
 Для стека .NET строгость сборки задает политика проекта в конфигах `apps[].configs`. Ослабление вне них ловит гейт [`check-diagnostic-integrity.py`](../../payload/.harness/scripts/check/check-diagnostic-integrity.py) ([целостность диагностики](#целостность-диагностики)). Сообщения info считает [`check-build-diagnostics.py`](../../payload/.harness/scripts/check/check-build-diagnostics.py) по журналу SARIF, который компилятор пишет по `ErrorLog` из [`Harness.Build.targets`](../../payload/.harness/dotnet/Harness.Build.targets). Журналов должно быть больше нуля.
 
 Новое предупреждение чини по месту: рукописные подавления запрещены. Подавитель Roslyn снимает только правило из своих `SupportedSuppressions` - это проверяет компилятор, - поэтому гейт `build-diagnostics` засчитывает подавление типа `DiagnosticSuppressor` в журнале без сверки пар.
-
-## Форматирование C#
-
-Переносы и отступы C# задает CSharpier. Форматтер Roslyn длинные строки не переносит и хранит переносы автора, поэтому с ним раскладка файла зависит от того, кто его писал. CSharpier раскладывает выражение заново по ширине строки - `max_line_length` раздела `[*.cs]` в `.editorconfig` приложения.
-
-Файлы форматирования лежат в каталоге `apps[].path` каждого приложения `dotnet`: исключения задает [`.csharpierignore`](../../payload/.csharpierignore), версию - манифест `.config/dotnet-tools.json`, запись `csharpier` в него ставит комплект для роли `format` с гейтом `dotnet-format`, а гейт `tool-pins` сверяет каждую копию с версией комплекта. Настройки редактора `.vscode` лежат в корне: VS Code читает их только там. Правило форматирования Roslyn IDE0055 блок `dotnet` комплекта в `.editorconfig` приложения выключает: оно требует раскладки Roslyn и валило бы сборку на выводе CSharpier. Ширину строки и остальные правила C# задает проект.
-
-- **Редактор:** форматирует файл при сохранении расширением CSharpier. В VS Code и Cursor - `csharpier.csharpier-vscode`: его выбор форматтером C# и рекомендацию ставит комплект в `.vscode/settings.json` и `.vscode/extensions.json`. В Visual Studio - расширение CSharpier с флажком Reformat with CSharpier on Save.
-- **Хук перед коммитом:** [`code-cleanup.ps1`](../../payload/.harness/hooks/code-cleanup.ps1) прогоняет `dotnet format style` и `dotnet format analyzers` по решению, затем CSharpier в каталоге каждого приложения `dotnet`. Исправления `dotnet format` выходят в раскладке Roslyn, и CSharpier возвращает их к своей во всех файлах, а не только в индексе. Проход `whitespace` хук не зовет: он переписал бы раскладку CSharpier во всем решении.
-- **Гейт `dotnet-format`:** [`check-dotnet-format.py`](../../payload/.harness/scripts/check/check-dotnet-format.py) валит Check, когда файл расходится с выводом `csharpier check` в каталоге своего приложения, и называет каталог. Он идет при объявленном решении .NET, если изменение задевает приложение стека `dotnet` или вход форматтера: файл `.cs`, `.csharpierignore`, `.editorconfig` или `dotnet-tools.json`.

@@ -21,7 +21,6 @@ if [ "${AGENT_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
-solutions="$(manifest_list '.apps[].solution' '')"
 
 scripts=.harness/kit/utils/provisioning/scripts
 status=0
@@ -49,9 +48,6 @@ run() {
 }
 
 run hard "$scripts/ensure-stack.sh"
-if [ -n "$solutions" ]; then
-  run @session_pwsh_failed "$scripts/ensure-pwsh.sh"
-fi
 
 run @session_tools_failed "$scripts/ensure-tools.sh"
 

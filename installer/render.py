@@ -101,8 +101,6 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.changeTypes": "\n".join(f"- [ ] {kind}" for kind in manifest_defaults().COMMITS),
         "harness.commitTypes": ", ".join(f"`{kind}`" for kind in manifest_defaults().COMMITS),
         "harness.installDate": datetime.date.today().isoformat(),
-        "harness.dotnetAttributes": "".join(dict.fromkeys(f"{manifest_defaults().app_prefix(app['path'])}.config/** text=auto eol=lf\n"
-                                                          for app in apps if app.get("stack") == "dotnet")),
         "harness.valeIgnore": ".vale-work/\n" if vale else "",
         "harness.agentLinks": agent_links().ignore_lines(paths),
         "harness.valeAttributes": ".vale/** text=auto eol=lf\n" if vale else "",

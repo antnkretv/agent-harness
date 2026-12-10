@@ -16,8 +16,6 @@ from generated_sources import generated
 ROOT = Path(ci_common.ROOT)
 SETUP_NODE_ACTION = ROOT / ".github" / "actions" / "setup-node" / "action.yml"
 
-CSHARPIER = "1.4.2"
-DOTNET_TOOLS = ".config/dotnet-tools.json"
 AGENT_SECRETS = ("claude_code_oauth_token:", "claude-oauth-token:")
 COMMIT_DIGEST = re.compile(r"^[0-9a-f]{40}$")
 ACTION_REF = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
@@ -279,21 +277,6 @@ def package_contracts(solutions: list[Path]) -> tuple[list[str], int]:
     return findings, sum(map(len, declared.values()))
 
 
-def formatter_pins() -> list[str]:
-    findings = []
-    for folder in dict.fromkeys(app_prefix(str(app.get("path", "."))) for app in get_records("apps", [])
-                                if app.get("stack") == "dotnet" and (app.get("entries") or {}).get("format", {}).get("gate")
-                                and (app.get("entries") or {})["format"].get("enabled") is not False):
-        path = ROOT / folder / DOTNET_TOOLS
-        try:
-            version = json.loads(read(path)).get("tools", {}).get("csharpier", {}).get("version")
-        except (OSError, ValueError, AttributeError):
-            version = None
-        if version != CSHARPIER:
-            findings.append(msg("pins_csharpier", relative(path), version or msg("value_absent"), CSHARPIER))
-    return findings
-
-
 def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pattern, ...]) -> list[str]:
     locations = []
     owned = ci_common.kit_owned()
@@ -340,7 +323,6 @@ def main() -> int:
         findings, sdk = sdk_contract(solution)
         failures.extend(findings)
         print(f"  .NET SDK: {relative(dotnet_sdk.pin(solution, ROOT).path)} = {sdk}")
-    failures.extend(formatter_pins())
     if present:
         findings, count = package_contracts(present)
         failures.extend(findings)

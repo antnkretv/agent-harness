@@ -116,8 +116,7 @@ Git проекта хранит только то, чем владеет про�
 ## Инварианты без проверки
 
 - Версию SDK .NET определяет только `lib/dotnet_sdk.py`: второй поиск `global.json` разошелся бы с ним.
-- Инструменты .NET ищут `.config/dotnet-tools.json`, `.csharpierignore` и `.editorconfig` вверх от
-  рабочего каталога: файлы стека ставятся в `apps[].path`, гейты .NET идут оттуда.
+- Инструменты .NET ищут конфиги вверх от рабочего каталога: гейты .NET идут из `apps[].path`.
 - Токены проверяет `lib/tokens.py` запросом REST: `gh auth status` ходит в GraphQL, который облачная
   сессия Claude Code закрывает.
 - Шаблоны CI передают `CODEX_API_KEY` всегда: вход выбирает `agent-run.py`, `CODEX_HOME/auth.json` главнее.

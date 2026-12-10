@@ -135,7 +135,7 @@ def placed_tree() -> str:
 
 
 def script_of(name: str) -> "Path | None":
-    return next((HOOKS / (name + suffix) for suffix in (".py", ".sh", ".ps1") if (HOOKS / (name + suffix)).is_file()), None)
+    return next((HOOKS / (name + suffix) for suffix in (".py", ".sh") if (HOOKS / (name + suffix)).is_file()), None)
 
 
 def pinned_tree() -> str:
@@ -178,12 +178,9 @@ def run(script: Path, name: str, rest: list[str], given: "bytes | None") -> int:
         sys.argv, sys.path[0] = [str(script), *rest], str(script.parent)
         runpy.run_path(str(script), run_name="__main__")
         return 0
-    if script.suffix == ".sh":
-        sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
-        from executables import bash
-        command = [bash(), str(script), *rest]
-    else:
-        command = ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), *rest]
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
+    from executables import bash
+    command = [bash(), str(script), *rest]
     try:
         return subprocess.run(command, cwd=ROOT, input=given).returncode
     except OSError as error:

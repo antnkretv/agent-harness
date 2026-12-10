@@ -95,7 +95,7 @@
 каталоге идут один раз. Сборку приложения закрывает роль `analyze`, тесты - роль `test`;
 отдельного полного гейта у приложения нет.
 
-Гейт стека роли задают `stacks.<стек>.roles` каталога модулей: `architecture` у `node` - гейт `node-adapter`, `format` у `dotnet` - `dotnet-format`, `analyze` у `dotnet` - `build-diagnostics` вместе с командой сборки; `init` пишет эти роли с `gate` в `entries` каждого приложения стека, и каждая включается и выключается в своем приложении. Роль без `command`, `gate` и `"enabled": false` - отказ `verify` и строка отчета `apply`. `check-all.py` пишет
+Гейт стека роли задают `stacks.<стек>.roles` каталога модулей: `architecture` у `node` - гейт `node-adapter`, `analyze` у `dotnet` - `build-diagnostics` вместе с командой сборки; `init` пишет эти роли с `gate` в `entries` каждого приложения стека, и каждая включается и выключается в своем приложении. Роль без `command`, `gate` и `"enabled": false` - отказ `verify` и строка отчета `apply`. `check-all.py` пишет
 ее строкой `NONE` таблицы итога с перечнем "не настроено", а не "прошло": проверка, которой в проекте
 нет, не засчитывается пройденной и не роняет прогон.
 
@@ -130,7 +130,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 
 | Путь | Что ставит |
 | --- | --- |
-| `stack/dotnet` | блок `.editorconfig`, хук `code-cleanup`, журнал SARIF и CSharpier ([.NET](gates.md#net)) |
+| `stack/dotnet` | журнал SARIF ([.NET](gates.md#net)) |
 | `stack/node` | границы слоев ESLint, хук ESLint по файлу, гейт `node-adapter` |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
@@ -226,7 +226,7 @@ exit 0
 
 - **Один репозиторий в окружении:** с несколькими агент стартует над клонами, не видит хуков и навыков
   проекта, и комплект не ставится.
-- **Разрешенные хосты:** `github.com` (Vale, gitleaks, PowerShell), `nodejs.org`, для .NET SDK - `dot.net`,
+- **Разрешенные хосты:** `github.com` (Vale, gitleaks), `nodejs.org`, для .NET SDK - `dot.net`,
   `builds.dotnet.microsoft.com`, `ci.dot.net` и `aka.ms`. Без хоста снапшот собирается без инструмента.
 - **Зеркало .NET:** `DOTNET_INSTALL_URL`, подпись и ключ - `DOTNET_INSTALL_SIG_URL`, `DOTNET_INSTALL_KEY_URL`,
   отпечаток - `DOTNET_INSTALL_KEY_FPR`.
@@ -691,10 +691,8 @@ GitHub и CI GitLab; программу выключенного модуля о
 | `comment-layer` | `check-comments.py` и хук правки `comments-file` у Claude Code и Cursor | - |
 | `test-usefulness` | `check-test-budget.py`: бюджет новых тестов PR по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) | - |
 
-Гейты стеков `build-diagnostics`, `dotnet-format` и `node-adapter` - поле `gate` ролей приложения, а не записи `rules` ([точки входа](#точки-входа-приложения)).
-`build-diagnostics` ставит `.harness/dotnet/Harness.Build.targets` и блок `dotnet` в `Directory.Build.targets`,
-`dotnet-format` - CSharpier: `.config/dotnet-tools.json` и `.csharpierignore` в каталоге каждого приложения
-`dotnet`, настройки `.vscode` в корне и шаг CSharpier хука `code-cleanup`.
+Гейты стеков `build-diagnostics` и `node-adapter` - поле `gate` ролей приложения, а не записи `rules` ([точки входа](#точки-входа-приложения)).
+`build-diagnostics` ставит `.harness/dotnet/Harness.Build.targets` и блок `dotnet` в `Directory.Build.targets`.
 
 Скиллы `ah-code-simplifier` (шаг `simplify` конвейера), `ah-docs-text`, `ah-code-docs` и `ah-log-inventory` -
 часть ядра и ставятся всегда.
@@ -817,8 +815,6 @@ Vale проверяет только реестры текста, который
 | gitleaks | `secret-scan` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
 | Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version`, `devEngines` и `devDependencies` `package.json` приложения |
 | .NET SDK | `stack/dotnet` | `global.json` решения |
-| CSharpier | `stack/dotnet` | `CSHARPIER` в `tool_pins.py`, копии сверяет гейт `tool-pins` |
-| PowerShell | `stack/dotnet` | `PWSH_VERSION` в `ensure-pwsh.sh`, только для хука очистки .NET |
 | GitHub CLI `gh` | `git/github` | не закреплена, `gh` с PATH |
 | Spec Kit CLI | `sdd/speckit` | `.specify/init-options.json`, только для обновления `.specify/` |
 | Claude Code CLI | `agents/claude-code` | `agents.extensions.claude-code.settings.cli`, ставит `ensure-agent-cli.sh` |

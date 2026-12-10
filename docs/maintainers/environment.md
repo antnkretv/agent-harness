@@ -18,7 +18,7 @@ WindowsApps. Дочерние процессы идут через `sys.executab
 | Фаза | Скрипт | Когда | Отказ |
 | --- | --- | --- | --- |
 | снапшот окружения | [`cloud-setup.sh`](../../payload/.harness/utils/provisioning/scripts/cloud-setup.sh) | при сборке окружения облачного агента | ненулевой код на обязательном инструменте |
-| старт сессии | [`session-start.sh`](../../payload/.harness/hooks/session-start.sh) | каждый старт удаленной сессии | ненулевой код на `ensure-stack.sh` и профиле Bash; PowerShell и LSP необязательны |
+| старт сессии | [`session-start.sh`](../../payload/.harness/hooks/session-start.sh) | каждый старт удаленной сессии | ненулевой код на `ensure-stack.sh` и профиле Bash; LSP необязателен |
 
 - **Обязательное** - то, без чего гейты стека не проверяют код: SDK .NET, Node, npm, профиль Bash.
 - **Снапшот не переносит экспорт переменных**, поэтому `session-env.sh` подключается в `~/.bashrc` и

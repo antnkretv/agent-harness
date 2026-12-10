@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from installer.archive import archive
-from installer.documents import json_text, markers
+from installer.documents import json_text
 from installer.resources import INSTALLED_ABSENT, LOADER, LOCK, PROJECT, SETTINGS, sha256
 from installer.resources import KIT_ENTRY, KIT_MANIFEST, payload_module, source_of
 from installer.resources import msg as installer_msg
@@ -565,7 +565,7 @@ class Smoke:
 
     def dotnet(self) -> None:
         """Журнал SARIF блока комплекта ловит предупреждение компилятора, а гейт целостности диагностики - ослабление
-        severity в блоке комплекта."""
+        severity в .editorconfig."""
         apps = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
         self.check("dotnet_architecture_off", bool(apps) and all(app["entries"].get("architecture") == {"enabled": False}
                                                                            for app in apps))
@@ -574,22 +574,9 @@ class Smoke:
         self.expect("dotnet_diagnostics", [sys.executable, ".harness/kit/scripts/check/check-build-diagnostics.py",
                                                        "--configuration", "Release", "--solution", "src/Sample.slnx"], -1, reason="CS0168")
         self.restore()
-        end = markers(".editorconfig", "dotnet")[1]
-        text = self.read("src/.editorconfig")
-        stop = text.index(end)
-        self.write("src/.editorconfig", text[:stop] + "dotnet_diagnostic.CA1000.severity = none\n" + text[stop:])
-        self.expect("kit_weakening", [sys.executable, ".harness/kit/scripts/check/check-diagnostic-integrity.py",
-                                                 "--base", self.installed_head], -1, reason="CA1000")
-        self.restore()
-        seed = "src/.csharpierignore"
-        placed = (self.repo / seed).is_file()
-        project = self.read_json(PROJECT)
-        for app in project["apps"]:
-            if app["stack"] == "dotnet":
-                app["entries"]["format"] = {**app["entries"].get("format", {}), "enabled": False}
-        self.write_json(PROJECT, project)
-        self.expect("dotnet_format_off", self.apply())
-        self.check("seed_kept", placed and (self.repo / seed).is_file())
+        self.write("src/.editorconfig", "[*.cs]\ndotnet_diagnostic.CA1000.severity = none\n")
+        self.expect("editorconfig_weakening", [sys.executable, ".harness/kit/scripts/check/check-diagnostic-integrity.py",
+                                                         "--base", self.installed_head], -1, reason="CA1000")
         self.restore()
 
     def gitlab_jira(self) -> None:
