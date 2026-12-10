@@ -12,7 +12,7 @@ project="$(manifest_get '.project.name' '')"
 
 header="$(grep -vE '^[[:space:]]*#' "$msg_file" | grep -vE '^[[:space:]]*$' | head -n1)" || header=""
 
-fault="$(harness_python "$root/.harness/kit/lib/commit_text.py" header -- "$header" 2>/dev/null | tr -d '\r')" || fault=""
+fault="$(harness_python "$root/.harness/kit/lib/commit_text.py" header ${2:+"$2"} -- "$header" 2>/dev/null | tr -d '\r')" || fault=""
 case "$fault" in
   exempt) printf 'exempt\n'; exit 0 ;;
   format) die @commit_bad_header "$project" "${header:-$(msg @value_empty)}" ;;

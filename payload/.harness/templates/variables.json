@@ -2,9 +2,11 @@
   "style": ".agents/rules/ah-text.md#язык-описаний-задач-и-комментариев",
   "overrides": {
     "change/request": [],
+    "commit/title": ["Type", "Scope", "Breaking", "Summary", "IssueKey"],
     "commit/message": ["CommitSubject", "CommitBody"],
     "issue/task": ["IssueText"],
     "issue/request": [],
+    "issue/title": ["Summary", "Type", "Priority"],
     "notify/release": ["CompareLink", "ChangeCount", "Areas", "Issues", "PendingIssues", "FailedStage", "ReleaseBranch",
                        "BaseBranch", "CommitCount", "BackMergeChange", "RunLink"]
   },
@@ -43,6 +45,10 @@
       "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
+    "Breaking": {
+      "about": "знак несовместимого изменения `!`; совместимое - пусто",
+      "prompt": ".harness/kit/process.md#1-сообщения-коммитов"
+    },
     "CommitBody": {
       "about": "тело коммита; не нужно - пусто",
       "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
@@ -65,6 +71,10 @@
       "about": "заметка агента в задаче после мержа промежуточного PR",
       "prompt": ".harness/kit/prompts/steps/merge/after-merge.md#after-merge"
     },
+    "Priority": {
+      "about": "метка приоритета задачи из policies.issues.priorities; неизвестен - пусто",
+      "prompt": ".harness/kit/process.md#12-задачи"
+    },
     "ReviewReport": {
       "about": "итог skill ah-review",
       "form": "forms/review",
@@ -73,6 +83,10 @@
     "ReviewResult": {
       "about": "суждение прохода ревью: поле body ответа",
       "prompt": ".harness/kit/prompts/review/common.md#ответ"
+    },
+    "Scope": {
+      "about": "область заголовка коммита; не нужна - пусто",
+      "prompt": ".harness/kit/process.md#1-сообщения-коммитов"
     },
     "SessionSummary": {
       "about": "итог сессии агента",
@@ -83,9 +97,19 @@
       "form": "forms/simplify",
       "prompt": ".agents/skills/ah-code-simplifier/SKILL.md#3-правки"
     },
+    "Summary": {
+      "about": "итог заголовка коммита или задачи без типа и префиксов",
+      "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента",
+      "required": true
+    },
     "ThreadReply": {
       "about": "ответ агента в треде ревью",
       "prompt": ".harness/kit/prompts/steps/review/review.md#review-comments"
+    },
+    "Type": {
+      "about": "тип: у коммита - из типов комплекта, у задачи - метка из policies.issues.types",
+      "prompt": ".harness/kit/process.md#1-сообщения-коммитов",
+      "required": true
     }
   }
 }

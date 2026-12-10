@@ -7,19 +7,19 @@
 
 ## 1. Сообщения коммитов
 
-Используй Conventional Commits:
+Заголовок задает шаблон `commit/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)), в комплекте - Conventional Commits:
 
 ```text
-<type>(<scope>)?<!>?: <краткое описание>
+${Type}(${Scope})${Breaking}: ${Summary}
 ```
 
-- `type` - один из {{harness.commitTypes}}.
-- `scope` - область, модуль или ADR; нужен, если без него заголовок неоднозначен.
-- `!` или футер `BREAKING CHANGE:` - несовместимое изменение.
-- Описание - по-русски, по существу; заголовок целиком - до 72 символов.
+- `Type` - один из {{harness.commitTypes}}.
+- `Scope` - область, модуль или ADR; нужна, если без нее заголовок неоднозначен.
+- `Breaking` - `!` у несовместимого изменения, или футер `BREAKING CHANGE:`; пустая переменная снимает свою часть заголовка.
+- `Summary` - по-русски, по существу; заголовок целиком - до 72 символов.
 - Тело - по [стандарту текста](../.agents/rules/ah-text.md).
-- Агент собирает сообщение командой
-  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл> --out <файл>`
+- Агент собирает заголовок командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=<тип> --set Scope=<область> --set Summary=<итог> --out <файл>` (ключ задачи `IssueKey` команда берет из ветки), сообщение - командой
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set-file CommitBody=<файл> --out <файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text
@@ -108,7 +108,7 @@ arch(storage): отделить контракт хранилища от EF Core
     `agents.findings` оставляет в этом PR, - такая причина: предел не выводит находку из PR вопреки политике.
   - Предел проверяет гейт `pr-size` локальным прогоном гейтов конвейера на стадии `draft-pr` по текущему
     телу с площадки по номеру запроса; Check в CI данных запроса не читает.
-- PR открывается черновиком. Заголовок - одна строка по правилу заголовка коммита из §1: он станет
+- PR открывается черновиком. Заголовок - одна строка по шаблону `commit/title` из §1: он станет
   заголовком коммита слияния, и проверка текста агента отклоняет другой. Разделы тела задает форма
   описания площадки ([где лежит]({{harness.docs}}/templates.md#где-лежат)), текст - по
   [стандарту текста](../.agents/rules/ah-text.md#задачи-изменения-и-ответы-агента). Связь с задачей, ссылку
@@ -264,8 +264,8 @@ Git-хуки комплект ставит всегда. Вне конвейер
 ## 12. Задачи
 
 {{#if module:tracker}}
-- Заголовок - одна фраза о проблеме или результате прикладным языком, без префиксов: тип и приоритет
-  несут метки.
+- Заголовок задает шаблон `issue/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)), в комплекте - одна фраза о проблеме или результате прикладным языком, без префиксов: тип и приоритет
+  несут метки. Агент собирает его командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/title --set Summary=<итог> --set Type=<метка типа> --set Priority=<метка приоритета> --out <файл>`.
 - Метка типа - ровно одна из `policies.issues.types` методологии, метка приоритета - из
   `policies.issues.priorities`, когда приоритет известен. Там же значение каждой метки; в GitHub Issues
   метки создает `forge-setup.py`.

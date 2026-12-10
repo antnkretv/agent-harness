@@ -42,6 +42,7 @@ RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "ChangeAttributio
 PUBLISHED = ("comment/", "issue/")
 DESCRIPTION = "change/description"
 COMMIT = "commit/message"
+TITLES = (template_files.COMMIT_TITLE, template_files.ISSUE_TITLE)
 FORBIDDEN = ("%s", "{{", "<!--", "](${")
 
 ROOTED = re.compile(r"\]\(/([^)\s#]+)")
@@ -205,7 +206,7 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
     for template, places in called.items():
         if template not in shipped:
             found += [Violation(path, line, msg("template_call_missing"), template) for path, line in places]
-    used = set()
+    used = {name for given in data.get("overrides", {}).values() for name in given}
     keys = {key for path, body in files.items() if path.endswith(".py") for key in KEY.findall(body)}
     for template, (path, body) in shipped.items():
         if template not in called:
@@ -495,7 +496,26 @@ def commit_refusal(text: str) -> str:
     return done.stderr.strip()
 
 
+def command_title(args: argparse.Namespace) -> int:
+    allowed, declared = template_files.overrides()[args.template], variables()
+    given = {**pairs(args.set, False), **pairs(args.set_file, True)}
+    for name, value in given.items():
+        if name not in allowed or name not in declared:
+            raise ValueError(msg("template_value_agent", args.template, name))
+        if declared[name].get("required") and not value:
+            raise ValueError(msg("template_value_empty", args.template, name))
+    if args.template == template_files.COMMIT_TITLE:
+        given["IssueKey"] = template_files.branch_issue() or ""
+    title = template_files.render_title(args.template, given)
+    if not template_files.title_match(args.template, title, stored=False):
+        raise ValueError(msg("template_title_mismatch", args.template, title))
+    emit(args.out, title + "\n")
+    return 0
+
+
 def command_render(args: argparse.Namespace) -> int:
+    if args.template in TITLES:
+        return command_title(args)
     used = set(names(source(args.template)))
     declared = variables()
     given = {**pairs(args.set, False), **pairs(args.set_file, True)}

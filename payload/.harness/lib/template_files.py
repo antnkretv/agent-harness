@@ -13,6 +13,11 @@ from manifest import KIT, root  # noqa: E402
 PROJECT = ".harness/project/templates/"
 NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
 VARIABLE = re.compile(r"\$\{(" + NAME.pattern + r")\}")
+OPENERS, CLOSERS = "([{", ")]}"
+COMMIT_TITLE, ISSUE_TITLE = "commit/title", "issue/title"
+REQUIRED = {COMMIT_TITLE: ("Type", "Summary"), ISSUE_TITLE: ("Type", "Summary")}
+SCOPE = r"[a-zA-Z0-9 ._/-]+"
+SUMMARY = r"\S.*"
 
 
 def kit_file(name: str) -> str:
@@ -42,3 +47,73 @@ def read(name: str) -> str:
 
 def names(text: str) -> list[str]:
     return VARIABLE.findall(text)
+
+
+def parts(text: str) -> list[tuple[str, str]]:
+    found, start = [], 0
+    for match in VARIABLE.finditer(text):
+        left, right = match.start(), match.end()
+        while left > start and text[left - 1] in OPENERS:
+            left -= 1
+        while right < len(text) and text[right] in CLOSERS:
+            right += 1
+        if right < len(text) and text[right] == " ":
+            right += 1
+        elif left > start and text[left - 1] == " ":
+            left -= 1
+        found += [(text[start:left], ""), (text[left:right], match.group(1))]
+        start = right
+    found.append((text[start:], ""))
+    return [part for part in found if part[0]]
+
+
+def render_title(name: str, values: dict[str, str]) -> str:
+    return "".join(piece if not variable else piece.replace("${%s}" % variable, values[variable])
+                   for piece, variable in parts(read(name)) if not variable or values.get(variable)).strip()
+
+
+def value_patterns(name: str) -> dict[str, str]:
+    from manifest import policy
+    from manifest_defaults import COMMITS
+
+    if name == COMMIT_TITLE:
+        import tracker
+
+        key = tracker.active().key
+        return {"Type": "|".join(map(re.escape, COMMITS)), "Scope": SCOPE, "Breaking": "!", "Summary": SUMMARY,
+                **({"IssueKey": key} if key else {})}
+    return {"Type": "|".join(map(re.escape, policy("issues.types"))), "Summary": SUMMARY,
+            "Priority": "|".join(map(re.escape, policy("issues.priorities")))}
+
+
+def branch_issue() -> str | None:
+    import tracker
+    from git_command import git_run
+
+    done = git_run("symbolic-ref", "--short", "-q", "HEAD", check=False)
+    branch = done.stdout.strip() if done.returncode == 0 else ""
+    return (tracker.branch_issue(branch) or "") if branch else None
+
+
+def title_pattern(name: str, fixed: dict[str, str]) -> re.Pattern:
+    values, required = value_patterns(name), REQUIRED[name]
+    pattern = ""
+    for piece, variable in parts(read(name)):
+        if not variable:
+            pattern += re.escape(piece)
+            continue
+        if variable in fixed and not fixed[variable] or variable not in values:
+            continue
+        before, _, after = piece.partition("${%s}" % variable)
+        value = re.escape(fixed[variable]) if variable in fixed else f"(?:{values[variable]})"
+        group = re.escape(before) + f"(?P<{variable}>{value})" + re.escape(after) if f"(?P<{variable}>" not in pattern \
+            else re.escape(before) + f"(?P={variable})" + re.escape(after)
+        pattern += group if variable in required or variable in fixed else f"(?:{group})?"
+    return re.compile(pattern)
+
+
+def title_match(name: str, title: str, stored: bool = True) -> re.Match | None:
+    fixed = {}
+    if name == COMMIT_TITLE and not stored and (issue := branch_issue()) is not None:
+        fixed["IssueKey"] = issue
+    return title_pattern(name, fixed).fullmatch(title)

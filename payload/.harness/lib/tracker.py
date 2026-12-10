@@ -249,6 +249,7 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
         adapter.assign(args.key)
     else:
         from authorship import sign, unsigned
+        from template_files import ISSUE_TITLE, title_match
         from text_data import unmarked
         from text_gate import refusal
 
@@ -256,6 +257,9 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
             body = handle.read()
         if args.command == "comment":
             body = sign(body)
+        if args.command == "create" and not title_match(ISSUE_TITLE, args.title.strip()):
+            print(msg("textlint_issue_title", args.title.strip()), file=sys.stderr)
+            return 1
         if reason := refusal(body, document=args.command != "comment"):
             print(reason, file=sys.stderr)
             return 1

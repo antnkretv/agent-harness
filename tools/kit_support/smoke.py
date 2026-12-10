@@ -529,6 +529,7 @@ class Smoke:
                     reason="<!-- fill -->")
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
+        self.titled()
         doctor = run(self.harness("doctor"), self.repo, {"CI": ""}).stdout.splitlines()
         fake = self.work / "versions"
         fake.mkdir()
@@ -549,6 +550,35 @@ class Smoke:
         self.settled("gitlab+jira")
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect(msg("smoke_gitlab_change"), [sys.executable, ".harness/tests/gitlab-change.py"])
+
+    def linted(self, tool: str, title: str) -> str:
+        payload = json.dumps({"tool_name": "mcp__gitlab__" + tool, "tool_input": {"title": title}}, ensure_ascii=False)
+        done = run(["bash", "-c", f"printf '%s' '{payload}' | {sys.executable} .harness/kit/hooks/forge-text-lint.py"], self.repo)
+        return done.stdout.strip() if done.returncode == 0 else "-"
+
+    def titled(self) -> None:
+        """Заголовок коммита и задачи сверяется с шаблоном проекта: ключ задачи ветки обязателен, если шаблон его
+        берет, а задача без префикса шаблона отклоняется."""
+        folder = ".harness/project/templates/"
+        self.write(folder + "commit/title.md", "${IssueKey} ${Type}(${Scope}): ${Summary}\n")
+        self.write(folder + "issue/title.md", "[${Type}] ${Summary}\n")
+        run(["git", "switch", "-qc", "feat/PROJ-1-smoke"], self.repo)
+        templates = [sys.executable, ".harness/kit/scripts/text_templates.py", "render"]
+        message, title = self.work / "titled-message.txt", self.work / "titled-title.txt"
+        self.expect(msg("smoke_title_render"), templates + ["commit/title", "--set", "Type=feat", "--set", "Scope=pms",
+                                                            "--set", "Summary=проверка", "--out", str(title)])
+        self.check(msg("smoke_title_issue_key"), title.is_file() and title.read_text(encoding="utf-8").startswith("PROJ-1 feat(pms)"))
+        for subject, code in (("PROJ-1 feat(pms): проверка", 0), ("feat: проверка", -1)):
+            render = templates + ["commit/message", "--set", f"CommitSubject={subject}", "--set", "CommitBody=", "--out", str(message)]
+            self.expect(msg("smoke_title_message", subject), render, code)
+            message.write_text(subject + "\n", encoding="utf-8")
+            self.expect(msg("smoke_title_format", subject), ["bash", ".harness/kit/scripts/check/commit-format.sh", str(message)], code)
+            said = self.linted("update_merge_request", subject)
+            self.check(msg("smoke_title_lint", subject), not said if code == 0 else "commit/title" in said)
+        self.check(msg("smoke_issue_title", "[bug] проверка"), not self.linted("create_issue", "[bug] проверка"))
+        self.check(msg("smoke_issue_title_bare"), "issue/title" in self.linted("create_issue", "проверка"))
+        run(["git", "switch", "-q", "-"], self.repo)
+        self.restore()
 
     def token_source(self) -> None:
         """Токен площадки локально берется только из .harness/settings.env, а в CI - только из переменной окружения."""

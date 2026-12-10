@@ -9,6 +9,7 @@ from commit_text import foreign as commit_foreign
 from markdown_text import foreign
 from manifest import get, methodology, policy, rules_by_id, setting
 from platform_messages import msg
+from template_files import ISSUE_TITLE, title_match
 from text_data import altered, marked, rendered
 
 TEXT_FIELDS = ("body", "title", "message", "commit_message", "description")
@@ -129,6 +130,8 @@ def evaluate(payload: dict) -> str | None:
             unsigned.append(msg("textlint_unmarked", field))
         if field == "title" and action in tools.changes:
             unsigned.extend(title_faults(text))
+        elif field == "title" and action in tools.documents and not title_match(ISSUE_TITLE, text.strip()):
+            unsigned.append(msg("textlint_issue_title", text.strip()))
         if foreign_field(field, text):
             unsigned.append(msg("textlint_language", field))
         if template := altered(text):
