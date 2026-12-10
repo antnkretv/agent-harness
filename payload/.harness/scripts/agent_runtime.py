@@ -95,22 +95,22 @@ def run(args: argparse.Namespace) -> int:
                 except OSError as error:
                     raise SessionError(msg("agent_run_links_failed", error)) from None
             code = execute(session, COMMANDS[args.provider](session), log)
-        outcome = OUTCOMES[args.provider](session, log, code)
-        if not outcome.ok:
-            raise SessionError(outcome.text.strip() or msg("agent_run_failed", args.provider, code))
-        if args.mode == "review":
+        for attempt in range(2):
+            outcome = OUTCOMES[args.provider](session, log, code)
+            if not outcome.ok:
+                raise SessionError(outcome.text.strip() or msg("agent_run_failed", args.provider, code))
+            if args.mode != "review":
+                text, comments = outcome.text, []
+                break
             try:
                 text, comments = verdict(args.provider, outcome, purpose=args.review_purpose, numbers=numbers)
+                break
             except Refused as refusal:
+                if attempt:
+                    raise
                 print(refusal, file=sys.stderr, flush=True)
                 session.prompt += "\n\n" + text_templates.prompt("review/retry", {"Refusal": str(refusal)})
                 code = execute(session, COMMANDS[args.provider](session), log)
-                outcome = OUTCOMES[args.provider](session, log, code)
-                if not outcome.ok:
-                    raise SessionError(outcome.text.strip() or msg("agent_run_failed", args.provider, code)) from None
-                text, comments = verdict(args.provider, outcome, purpose=args.review_purpose, numbers=numbers)
-        else:
-            text, comments = outcome.text, []
         if args.mode == "review":
             covered = coverage(log, session.workdir, args.inputs, f"{args.provider} {log}",
                                required=args.review_purpose != "process-audit")
