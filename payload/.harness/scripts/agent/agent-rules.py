@@ -365,6 +365,20 @@ class Mentions:
         return list(dict.fromkeys(result))
 
 
+def unresolved(final: str, text: str, plan: Plan) -> list[str]:
+    folder, placed, found = posixpath.dirname(final), set(plan.moves.values()), []
+    fenced = FENCE.sub(lambda block: "\n" * block.group(0).count("\n"), text)
+    for number, line in enumerate(fenced.splitlines(), 1):
+        for opening, target, _ in LINK.findall(CODE_SPAN.sub(" ", line)):
+            path = unquote(target.partition("#")[0])
+            if not path or EXTERNAL.match(target):
+                continue
+            resolved = resolve(folder, path).rstrip("/")
+            if resolved not in placed and not os.path.exists(os.path.join(ROOT, resolved)):
+                found.append(msg("agent_rules_mention", final, number, target))
+    return found
+
+
 def textual(path: str) -> str | None:
     try:
         if os.path.getsize(os.path.join(ROOT, path)) > 2 * 1024 * 1024:
@@ -422,6 +436,8 @@ def compose(plan: Plan) -> dict[str, str]:
         else:
             text = mentions(text)
         plan.mentions += mentions.left(final, text)
+        if markdown and final != path:
+            plan.mentions += unresolved(final, text, plan)
         if text != original or final != path:
             written[final] = text
     return written

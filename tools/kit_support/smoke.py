@@ -723,7 +723,7 @@ class Smoke:
         rule = "---\ndescription: coding\nglobs: README.md\npaths: README.md\nalwaysApply: false\n---\n\n# Coding\n"
         self.write(".cursor/rules/backend/coding.mdc", rule)
         self.write(".cursor/rules/backend/style.mdc", "---\ndescription: style\nglobs: \"**/coding*.mdc\"\nalwaysApply: false\n---\n\n"
-                                                      "# Style\n\nПравила лежат в .cursor/rules/ рядом.\n")
+                                                      "# Style\n\nПравила лежат в .cursor/rules/ рядом.\n\n[Нет](../shared/gone.md)\n")
         self.commit("chore: правило Cursor")
         self.write("notes.txt", "own\n")
         self.write("README.md", "# smoke own\n")
@@ -732,6 +732,8 @@ class Smoke:
             return
         style = self.read(".agents/rules/backend/style.md")
         head = style.split("\n---\n", 1)[0]
+        self.check(msg("smoke_rule_unresolved"), any(line.startswith(".agents/rules/backend/style.md:") and "/shared/gone.md)" in line
+                                                     for line in done.output.splitlines()))
         self.check(msg("smoke_rule_matchers_kept"), "**/coding*.mdc" in head and "**/coding*.md\"" in head.replace("'", '"')
                    and "в .cursor/rules/ рядом" in style
                    and any(line.startswith(".agents/rules/backend/style.md:") and "(.cursor/rules/)" in line for line in done.output.splitlines()))
