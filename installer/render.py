@@ -269,7 +269,7 @@ def registry_pruner(kit_dir: Path, kit: dict, paths: frozenset[str]):
     text_scan, templates = payload_scripts(kit_dir)
     keys = absent_only(kit_dir, kit, paths, lambda path, text: () if os.path.basename(path) == "messages.env"
                        or path.endswith(".md") else [key for key, _ in text_scan.uses(path, text())])
-    variables = absent_only(kit_dir, kit, paths, lambda path, text: templates.names(text())
+    variables = absent_only(kit_dir, kit, paths, lambda path, text: templates.template_files.names(text())
                             if path.startswith((templates.FOLDER, templates.PROMPTS)) and path.endswith(".md") else ())
 
     def prune(path: str, data: bytes) -> bytes:

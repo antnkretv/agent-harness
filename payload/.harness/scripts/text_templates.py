@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Mapping
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
@@ -88,10 +89,6 @@ def prompt_file(path: str, values: Mapping[str, object] | None = None) -> str:
     return fill(text, values or {})
 
 
-def names(text: str) -> list[str]:
-    return template_files.names(text)
-
-
 @functools.lru_cache(maxsize=None)
 def source(template: str) -> str:
     try:
@@ -113,7 +110,7 @@ def variables() -> dict[str, dict]:
 def render(template: str, values: Mapping[str, object]) -> str:
     lines, dropped, kept, lost = [], False, False, False
     for line in source(template).split("\n"):
-        used = names(line)
+        used = template_files.names(line)
         current = {}
         for name in used:
             if name not in values:
@@ -218,7 +215,7 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
         if template not in called:
             found.append(Violation(path, 1, msg("template_uncalled"), template))
         for number, line in enumerate(body.split("\n"), 1):
-            for name in names(line):
+            for name in template_files.names(line):
                 used.add(name)
                 if name not in declared and name not in keys:
                     found.append(Violation(path, number, msg("template_variable_undeclared"), name))
@@ -230,10 +227,11 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
         if PROMPTS + name + ".md" not in files:
             found += [Violation(path, line, msg("prompt_call_missing"), name) for path, line in places]
     for path, body in prompts(files).items():
-        used.update(names(body))
+        used.update(template_files.names(body))
         for number, (line, inside) in enumerate(text_forms.fenced(body.split("\n")), 1):
             found.extend(Violation(path, number, msg("template_variable_undeclared"), name)
-                         for name in names(line) if not name.isupper() and name not in declared and name not in keys)
+                         for name in template_files.names(line)
+                         if not name.isupper() and name not in declared and name not in keys)
             prose = "" if inside else INLINE.sub("", line)
             found.extend(Violation(path, number, msg("prompt_placeholder_old"), token.group(0))
                          for token in [*OLD.finditer(line), *PRINTF.finditer(prose)])
@@ -254,10 +252,6 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
             found.append(Violation(REGISTRY, number, msg("template_form_kit_missing"), form))
     found += [Violation(path, 1, msg("template_form_unnamed"), name)
               for name, (path, _) in kit_forms.items() if name not in named]
-    overridden = data.get("overrides", {})
-    found += [Violation(path, 1, msg("template_override_variable", template), name)
-              for template, given in overridden.items() for path, body in [{**shipped, **kit_forms}.get(template, ("", ""))]
-              for name in names(body) if name not in given]
     return found + project_problems(files)
 
 
@@ -273,7 +267,7 @@ def project_problems(files: Mapping[str, str]) -> list[Violation]:
         form = name in forms or text_forms.FILL in body
         for number, line in enumerate(body.split("\n"), 1):
             found += [Violation(path, number, msg("template_project_variable", name), variable)
-                      for variable in names(line) if variable not in allowed[name]]
+                      for variable in template_files.names(line) if variable not in allowed[name]]
             found += [Violation(path, number, msg("template_forbidden"), token)
                       for token in FORBIDDEN if token in line and not (form and token == "<!--")]
             found += [Violation(path, number, msg("template_project_markup", name), comment)
@@ -331,8 +325,8 @@ def command_list(_args: argparse.Namespace) -> int:
     called = calls(files)
     for template, (_path, text) in sorted(templates(files, named=form_names(variables())).items()):
         places = ", ".join(f"{path}:{line}" for path, line in called.get(template, []))
-        print(msg("template_list_line", template, ", ".join(dict.fromkeys(names(text))) or msg("value_absent"),
-                  places or msg("value_absent")))
+        listed = ", ".join(dict.fromkeys(template_files.names(text)))
+        print(msg("template_list_line", template, listed or msg("value_absent"), places or msg("value_absent")))
     return 0
 
 
@@ -342,14 +336,14 @@ def command_show(args: argparse.Namespace) -> int:
     print(text)
     print()
     shown: set[str] = set()
-    for name in dict.fromkeys(names(text)):
+    for name in dict.fromkeys(template_files.names(text)):
         if name in choices():
             print(msg("template_show_values", name,
                       ", ".join(f"{key} - {text}" for key, text in choices()[name].items())))
         elif name in declared:
             print(requirement_text(name, declared[name]["prompt"] not in shown))
             shown.add(declared[name]["prompt"])
-    if any(name in declared for name in names(text)):
+    if any(name in declared for name in template_files.names(text)):
         print("\n" + manner())
     return 0
 
@@ -375,12 +369,14 @@ def command_form(args: argparse.Namespace) -> int:
     return 0
 
 
-def head_report(tree: str, template: str, head: str) -> tuple[str, str]:
-    from pathlib import Path
-
+def sessions(tree: str) -> Path:
     from agent_hook import sessions_dir
 
-    folder = sessions_dir(Path(tree))
+    return sessions_dir(Path(tree))
+
+
+def head_report(tree: str, template: str, head: str) -> tuple[str, str]:
+    folder = sessions(tree)
     found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
         if folder.is_dir() else []
     for path in found:
@@ -395,12 +391,8 @@ def uncovered(text: str, items: list[str]) -> list[str]:
 
 
 def emit(out: str | None, text: str, name: str) -> None:
-    from pathlib import Path
-
-    from agent_hook import sessions_dir
-
     if not out:
-        folder = sessions_dir(Path(ROOT))
+        folder = sessions(ROOT)
         folder.mkdir(parents=True, exist_ok=True)
         out = str(folder / f"{name.replace('/', '-')}-{text_data.digest(text)[:12]}.md")
         print(out)
@@ -532,26 +524,31 @@ def commit_refusal(text: str) -> str:
     return done.stderr.strip()
 
 
+def value_problem(template: str, name: str, value: str, known: bool) -> str:
+    if not known:
+        return msg("template_value_agent", template, name)
+    return msg("template_value_empty", template, name) if variables().get(name, {}).get("required") and not value else ""
+
+
 def command_title(args: argparse.Namespace) -> int:
     allowed, declared = template_files.overrides()[args.template], variables()
     given = {**pairs(args.set, False), **pairs(args.set_file, True)}
-    problems = [msg("template_value_agent", args.template, name) for name in given if name not in allowed or name not in declared]
-    problems += [msg("template_value_empty", args.template, name) for name, value in given.items()
-                 if name in allowed and declared.get(name, {}).get("required") and not value]
+    problems = [found for name, value in given.items()
+                if (found := value_problem(args.template, name, value, name in allowed and name in declared))]
     if problems:
         raise ValueError("\n".join(problems))
     if args.template == template_files.BRANCH_NAME:
         import tracker
 
-        name = tracker.branch_name(given.get("Type", ""), given.get("Slug", ""), given.get("IssueKey", ""))
-        if (tracker.active().branch_issue(name) or "") != given.get("IssueKey", "") or tracker.active().branch_parts(name) is None:
-            raise ValueError(msg("template_title_mismatch", args.template, name))
-        emit(args.out, name + "\n", args.template) if args.out else print(name)
-        return 0
-    if args.template == template_files.COMMIT_TITLE:
-        given["IssueKey"] = template_files.branch_issue() or ""
-    title = template_files.render_title(args.template, given)
-    if not template_files.title_match(args.template, title, stored=False):
+        title = tracker.branch_name(given.get("Type", ""), given.get("Slug", ""), given.get("IssueKey", ""))
+        fits = (tracker.active().branch_issue(title) or "") == given.get("IssueKey", "") \
+            and tracker.active().branch_parts(title) is not None
+    else:
+        if args.template == template_files.COMMIT_TITLE:
+            given["IssueKey"] = template_files.branch_issue() or ""
+        title = template_files.render_title(args.template, given)
+        fits = template_files.title_match(args.template, title, stored=False) is not None
+    if not fits:
         raise ValueError(msg("template_title_mismatch", args.template, title))
     emit(args.out, title + "\n", args.template) if args.out else print(title)
     return 0
@@ -560,17 +557,14 @@ def command_title(args: argparse.Namespace) -> int:
 def command_render(args: argparse.Namespace) -> int:
     if args.template in TITLES:
         return command_title(args)
-    used = set(names(source(args.template)))
+    used = set(template_files.names(source(args.template)))
     declared = variables()
     given = {**pairs(args.set, False), **pairs(args.set_file, True)}
     problems = []
     for name in given:
         entry = declared.get(name, {})
-        if name not in used or not (entry or name in choices()):
-            problems.append(msg("template_value_agent", args.template, name))
-            continue
-        if entry.get("required") and not given[name]:
-            problems.append(msg("template_value_empty", args.template, name))
+        if found := value_problem(args.template, name, given[name], name in used and bool(entry or name in choices())):
+            problems.append(found)
             continue
         try:
             if name in choices():

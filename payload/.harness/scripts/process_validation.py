@@ -17,7 +17,7 @@ import pipeline_engine as engine
 import facts_release
 import pipeline_facts
 from pipeline_state import Blocked
-import text_templates
+import template_files
 from agent_provider import KINDS
 from process_config import PHRASES, RUNNER_KINDS, review_prompt, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
 from text_templates import fill
@@ -661,7 +661,7 @@ def check_variant(spec: dict, values: set[str], where: str, actions: dict, probl
         except OSError:
             problems.append(msg("pipeline_path_missing", where, path))
             continue
-        for name in sorted(set(text_templates.names(text)) - values):
+        for name in sorted(set(template_files.names(text)) - values):
             problems.append(msg("pipeline_variant_value", where, path, name))
     action = spec.get("action") or spec.get("run")
     if action and action not in actions:
