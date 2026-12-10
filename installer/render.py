@@ -50,6 +50,7 @@ from .resources import (
     visible_path,
     layer_manifest,
     msg,
+    payload_module,
 )
 
 
@@ -270,7 +271,8 @@ def registry_pruner(kit_dir: Path, kit: dict, paths: frozenset[str]):
     text_scan, templates = payload_scripts(kit_dir)
     keys = absent_only(kit_dir, kit, paths, lambda path, text: () if os.path.basename(path) == "messages.env"
                        or path.endswith(".md") else [key for key, _ in text_scan.uses(path, text())])
-    variables = absent_only(kit_dir, kit, paths, lambda path, text: templates.template_files.names(text())
+    names = payload_module("template_files", ".harness/lib/template_files.py").names
+    variables = absent_only(kit_dir, kit, paths, lambda path, text: names(text())
                             if path.startswith((templates.FOLDER, templates.PROMPTS)) and path.endswith(".md") else ())
 
     def prune(path: str, data: bytes) -> bytes:
