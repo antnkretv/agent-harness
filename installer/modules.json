@@ -26,11 +26,13 @@
   "order": ["forge", "tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan"],
   "stacks": {
     "dotnet": {
+      "roles": {"format": "dotnet-format"},
       "policies": {
         "size": {"exclude": ["*.lock.json"]}
       }
     },
     "node": {
+      "roles": {"architecture": "node-adapter"},
       "policies": {
         "size": {"exclude": ["*-lock.json", "*-lock.yaml"]}
       }
