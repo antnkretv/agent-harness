@@ -260,12 +260,13 @@ def resolve(folder: str, target: str) -> str:
     return posixpath.normpath(target.lstrip("/") if target.startswith("/") else posixpath.join(folder, target))
 
 
-def rewrite_links(text: str, origin: str, final: str, plan: Plan, lost: list[str]) -> str:
+def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> tuple[str, list[tuple[str, int]]]:
     origin_dir, final_dir = posixpath.dirname(origin), posixpath.dirname(final)
     rule = final.startswith(agent_links.RULES + "/")
     placed = set(plan.moves.values())
+    lost: list[tuple[str, int]] = []
 
-    def replace(found: re.Match) -> str:
+    def replace(found: re.Match, at: int) -> str:
         opening, target, closing = found.groups()
         if EXTERNAL.match(target):
             return found.group(0)
@@ -293,13 +294,14 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan, lost: list[str
                 opening = "[" + renamed_text(opening[1:-2], resolved, moved) + "]("
             link = f"{opening}{written}{separator}{anchor}{closing}"
         if origin != final and moved not in placed and not os.path.exists(os.path.join(ROOT, moved)):
-            lost.append(LINK.match(link)[2])
+            lost.append((LINK.match(link)[2], text.count("\n", 0, at) + 1))
         return link
 
-    def outside_spans(found: re.Match) -> str:
-        return found.group(0) if found.group(0).startswith("`") else replace(LINK.match(found.group(0)))
+    def outside_spans(found: re.Match, start: int) -> str:
+        return found.group(0) if found.group(0).startswith("`") else replace(LINK.match(found.group(0)), start + found.start())
 
-    return outside_code(text, lambda part: re.sub(LINK.pattern + "|" + CODE_SPAN.pattern, outside_spans, part))
+    pattern = re.compile(LINK.pattern + "|" + CODE_SPAN.pattern)
+    return outside_code(text, lambda part, start: pattern.sub(lambda found: outside_spans(found, start), part)), lost
 
 
 def settled(path: str) -> str:
@@ -319,9 +321,9 @@ def renamed_text(text: str, old: str, new: str) -> str:
 def outside_code(text: str, change) -> str:
     pieces, last = [], 0
     for code in FENCE.finditer(text):
-        pieces += [change(text[last:code.start()]), code.group(0)]
+        pieces += [change(text[last:code.start()], last), code.group(0)]
         last = code.end()
-    pieces.append(change(text[last:]))
+    pieces.append(change(text[last:], last))
     return "".join(pieces)
 
 
@@ -400,8 +402,7 @@ def compose(plan: Plan) -> dict[str, str]:
             continue
         final = plan.moved(path)
         markdown = path.endswith((".md", ".mdc"))
-        lost: list[str] = []
-        text = rewrite_links(original, path, final, plan, lost) if markdown else original
+        text, lost = rewrite_links(original, path, final, plan) if markdown else (original, [])
         rule = markdown and final.startswith(agent_links.RULES + "/")
         crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
         if rule:
@@ -428,10 +429,7 @@ def compose(plan: Plan) -> dict[str, str]:
         else:
             text = mentions(text)
         plan.mentions += mentions.left(final, text)
-        at = 0
-        for target in lost:
-            at = text.find("(" + target, at) + 1
-            plan.mentions.append(msg("agent_rules_mention", final, text.count("\n", 0, at) + 1, target))
+        plan.mentions += [msg("agent_rules_mention", final, line, target) for target, line in lost]
         if text != original or final != path:
             written[final] = text
     return written
