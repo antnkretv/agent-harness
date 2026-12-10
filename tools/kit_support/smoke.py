@@ -319,7 +319,7 @@ class Smoke:
         self.check("rules_untracked", bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
         self.commit("chore: установка комплекта")
-        self.expect("stage_gates", self.apply() + ["--stage-gates"], reason="check-all.py --stage")
+        self.expect("stage_gates", self.apply() + ["--stage-gates"])
         project = self.read_json(PROJECT)
         self.check("stage_clean", not any(entry.get("enabled") is False for entry in project.get("rules", {}).values()))
         self.commit("chore: гейты на коде проекта")
@@ -749,7 +749,7 @@ class Smoke:
                                                           *self.flags(), '--answer=apps.cream.entries={"architecture": {"enabled": false}}'])
         self.check("app_stray", stray.code != 0 and "apps.cream.path" in stray.output and not (self.repo / PROJECT).exists())
         done = self.init()
-        passed = done.code == 0 and "check-all.py --stage" not in done.output
+        passed = done.code == 0
         self.check("fresh_init", passed)
         if not passed:
             print(done.output[-4000:], flush=True)

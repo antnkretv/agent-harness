@@ -232,7 +232,6 @@ def apply(args: argparse.Namespace) -> int:
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
         if args.stage_gates and not pending:
-            say("stage_running", CHECK_ALL)
             stage_changed(root, before)
             gated = True
             staged = stage_gates(root, project)

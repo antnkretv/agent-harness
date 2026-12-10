@@ -27,7 +27,6 @@ def questionary():
         fresh = folder.with_name(f"{folder.name}.{os.getpid()}.tmp")
         shutil.rmtree(fresh, ignore_errors=True)
         folder.parent.mkdir(parents=True, exist_ok=True)
-        say("prompt_installing", folder)
         done = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
                                "--no-deps", "--only-binary", ":all:", "--require-hashes", "--target", str(fresh),
                                "-r", str(REQUIREMENTS)], capture_output=True, text=True, encoding="utf-8", errors="replace")

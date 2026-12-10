@@ -32,7 +32,7 @@ from .resources import (
 
 @functools.cache
 def load_catalog() -> dict:
-    return load_json(HERE / CATALOG, msg("no_catalog", HERE / CATALOG))
+    return load_json(HERE / CATALOG, msg("no_kit", HERE / CATALOG))
 
 
 @functools.cache

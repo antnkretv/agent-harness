@@ -697,7 +697,7 @@ def owned(root: Path, catalog: dict) -> dict:
     if not target.is_file():
         return {}
     installed = root / INSTALLED_CATALOG
-    known = frozenset(load_json(installed, msg("no_catalog", installed)).get("modules", {})) if installed.is_file() else frozenset()
+    known = frozenset(load_json(installed, msg("no_kit", installed)).get("modules", {})) if installed.is_file() else frozenset()
     found = answers_from(load_json(target, msg("no_project", target)), catalog, known)
     return {key: {"value": value, "by": "owner"} for key, value in found.items()
             if key not in TREE_ONLY and not STAND.fullmatch(key)}
