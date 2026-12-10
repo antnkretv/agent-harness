@@ -227,7 +227,7 @@ def apply(args: argparse.Namespace) -> int:
             write_lock(root, kit, tree)
             git(root, "add", "--", PROJECT, LOCK)
     if shown:
-        say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
+        say("apply_summary", len(installer.report) + installer.notes + installer.unchanged, len(installer.report))
     remedies = [] if released else installer.warnings + remediation(root, project)
     if remedies:
         say("apply_remediation")

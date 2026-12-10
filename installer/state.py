@@ -35,7 +35,7 @@ class Installer:
         self.root = root
         self.dry_run = dry_run
         self.report: list[tuple[str, str]] = []
-        self.notes: list[str] = []
+        self.notes = 0
         self.warnings: list[str] = []
         self.unchanged = 0
         self.moded: set[str] = set()
@@ -69,7 +69,7 @@ class Installer:
         if not target.is_file() or target.is_symlink():
             return
         if entry.get("sha256") != sha256(target.read_bytes()):
-            self.notes.append(path)
+            self.notes += 1
             return
         if not self.dry_run:
             self.remove(target)
@@ -184,7 +184,7 @@ class Installer:
             if previous:
                 self.unchanged += 1
             else:
-                self.notes.append(item.path)
+                self.notes += 1
         elif previous:
             self.unchanged += 1
         else:
