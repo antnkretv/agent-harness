@@ -106,7 +106,8 @@ STAND_LIST = "modules.stands.extensions.mcp-stand.settings.list"
 SCRIPTS_FIRST = ("check", "test", "lint", "build")
 ROLE_SCRIPTS = {"format": ("format:check",), "lint": ("lint",), "analyze": ("typecheck",),
                 "architecture": ("lint:architecture",), "test": ("test", "test:unit")}
-DOTNET_ROLES = {"analyze": "dotnet build", "test": "dotnet test"}
+DOTNET_ROLES = {"lint": "dotnet format style {solution} --verify-no-changes", "analyze": "dotnet build {solution} -c Release",
+                "test": "dotnet test {solution} -c Release"}
 
 
 def configured(s: Session) -> dict:
@@ -363,9 +364,9 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
         links = [link.strip() for link in app["check"].split("&&")]
         folder = folder_of(app["solution"])
         own = {} if folder == app["path"] else {"cwd": folder}
-        found = {role: next(({"command": link} for link in links if link.startswith(program + " ")),
-                            {"command": f"{program} {posixpath.basename(app['solution'])} -c Release", **own})
-                 for role, program in DOTNET_ROLES.items()}
+        found = {role: next(({"command": link} for link in links if link.startswith(template.partition("{solution}")[0])),
+                            {"command": template.format(solution=posixpath.basename(app["solution"])), **own})
+                 for role, template in DOTNET_ROLES.items()}
     else:
         found = {}
     entries = app.get("entries", {})

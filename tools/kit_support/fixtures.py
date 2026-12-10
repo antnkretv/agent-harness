@@ -16,7 +16,7 @@ STACK_ANSWERS = {
     "dotnet": ("apps.dotnet.solution=src/Sample.slnx", "apps.dotnet.path=src", "apps.dotnet.stack=dotnet",
                "apps.dotnet.check=dotnet build Sample.slnx -c Release && dotnet test Sample.slnx -c Release --no-build",
                'apps.dotnet.entries={"format": {"command": "dotnet tool restore && dotnet tool run csharpier check ."}, '
-               '"lint": {"command": "dotnet build Sample.slnx -c Release"}, '
+               '"lint": {"command": "dotnet format style Sample.slnx --verify-no-changes"}, '
                '"analyze": {"command": "dotnet build Sample.slnx -c Release"}, '
                '"test": {"command": "dotnet test Sample.slnx -c Release --no-build"}, '
                '"architecture": {"enabled": false}}'),
