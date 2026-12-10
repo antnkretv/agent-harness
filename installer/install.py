@@ -260,7 +260,7 @@ def apply(args: argparse.Namespace) -> int:
                 say(f"stage_{kind}")
                 for line in staged[kind]:
                     print("  - " + line)
-        if not any(value for key, value in staged.items() if key != "tails"):
+        if not any(staged.values()):
             say("stage_clean")
     if not args.dry_run and released:
         if args.archive:

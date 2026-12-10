@@ -34,6 +34,7 @@ class Gate:
     role: str = ""
     off: dict | None = None
     build: bool = False
+    keep: bool = False
 
 
 @dataclass
@@ -52,9 +53,8 @@ class Outcome:
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
 BUILD_GATES = ("build-diagnostics",)
-STACK_GATES = {"node-adapter": ["check-node-adapter.py", "--app"], "dotnet-format": ["check-dotnet-format.py", "--app"]}
 NOT_RUN = (UNCHECKED, 126, 127)
-TAIL_LINES, TAIL_CHARS = 20, 2000
+TAIL = 2000
 
 
 def kit_env() -> dict[str, str]:
@@ -145,7 +145,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
                 continue
             command = [python, scripts + "check-build-diagnostics.py", "--configuration", build_configuration(app),
                        "--solution", app["solution"]] if entry["gate"] in BUILD_GATES else \
-                [python, scripts + STACK_GATES[entry["gate"]][0], STACK_GATES[entry["gate"]][1], app["id"]]
+                [python, scripts + f"check-{entry['gate']}.py", "--app", app["id"]]
             gates.append(Gate("", command, code=True, role=f"{app['id']}/{role}", off=entry.get("off"),
                               title=msg("all_role_gate_title", app["id"], role, entry["gate"]), build=entry["gate"] in BUILD_GATES))
         gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"], role=f"{app['id']}/{role}",
@@ -181,7 +181,7 @@ def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None =
         if keep:
             sys.stdout.write(done.stdout)
             sys.stdout.flush()
-            tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-TAIL_LINES:])[-TAIL_CHARS:]
+            tail = (done.stdout + done.stderr).strip()[-TAIL:]
         sys.stderr.write(done.stderr)
         sys.stderr.flush()
         code = done.returncode
@@ -197,13 +197,13 @@ def disabled(title: str, off: dict) -> Outcome:
     return Outcome(title, "skipped", note=off["reason"], off=off.get("module", ""))
 
 
-def gate_outcome(gate: Gate, registry: dict[str, dict], keep: bool = False) -> Outcome:
+def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
     if gate.unset is not None:
         return Outcome(gate.title, "unset", note=msg("all_roles_unset", ", ".join(gate.unset)))
     if gate.off:
         return disabled(gate.title, gate.off)
     if not gate.rule:
-        outcome = timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd), keep=keep)
+        outcome = timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd), keep=gate.keep)
         outcome.role = gate.role
         return outcome
     title = f"{gate.rule}: {gate.title or label(gate.command)}"
@@ -224,14 +224,13 @@ def gate_outcome(gate: Gate, registry: dict[str, dict], keep: bool = False) -> O
     return outcome
 
 
-def execute(gates: list[Gate], keep: bool = False) -> list[Outcome]:
+def execute(gates: list[Gate]) -> list[Outcome]:
     registry = rules_by_id()
     outcomes = []
     for place in install_roots():
         if not os.path.isdir(os.path.join(ROOT, place, "node_modules")):
             outcomes.append(timed(msg("all_npm_ci", place), ["npm", "ci", "--no-audit", "--no-fund"], os.path.join(ROOT, place)))
-    outcomes += [gate_outcome(gate, registry) for gate in gates if not gate.code]
-    outcomes += [gate_outcome(gate, registry, keep) for gate in gates if gate.code]
+    outcomes += [gate_outcome(gate, registry) for gate in sorted(gates, key=lambda gate: gate.code)]
     return outcomes
 
 
@@ -319,7 +318,9 @@ def main() -> int:
         for title, missing in planned["unset"].items():
             print(msg("all_list_unset", title, ", ".join(missing)))
         return 0
-    outcomes = execute(gates, bool(args.stage))
+    for gate in gates:
+        gate.keep = gate.code and bool(args.stage)
+    outcomes = execute(gates)
     if args.stage:
         staged(outcomes, args.stage)
     return report(outcomes)
