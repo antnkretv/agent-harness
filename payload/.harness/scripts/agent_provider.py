@@ -15,7 +15,6 @@ from executables import command as executable_command, launchable
 from agent_models import Session, SessionError
 from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_denies
 
-HERE = Path(__file__).resolve().parent
 SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
 def credentials(kind: str) -> tuple[str, ...]:
@@ -148,8 +147,7 @@ def write_private(path: Path, data: dict) -> None:
 
 
 def deny_hook(session: Session, kind: str) -> str:
-    placed = Path(session.workdir) / ".harness" / "kit" / "hooks" / "agent-deny.py"
-    hook = placed if placed.is_file() else HERE.parent / "hooks" / "agent-deny.py"
+    hook = Path(session.workdir) / ".harness" / "kit" / "hooks" / "agent-deny.py"
     return shlex.join([sys.executable, str(hook), kind, session.args.disallowed_tools])
 
 
