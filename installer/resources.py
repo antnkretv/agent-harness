@@ -231,7 +231,7 @@ def payload_module(name: str, path: str):
     return module
 
 
-DOCS_TOKEN = "{{harness.docs}}"
+DOCS_TOKEN, DOCS_URL_TOKEN = "{{harness.docs}}", "{{harness.docsUrl}}"
 
 
 def docs_url(kit: dict, tracked: bool = False) -> str:

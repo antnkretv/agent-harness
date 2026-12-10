@@ -11,7 +11,7 @@ from pathlib import Path
 from installer.archive import archive, pack_kit
 from installer.catalog import SOURCE_KEYS
 from installer.documents import json_text
-from installer.resources import DOCS_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta
+from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta
 
 from .composition import composition
 from .context import KIT, SHIPPED, manifest, msg
@@ -71,11 +71,11 @@ def stage(kit: dict, out: Path) -> Path:
     folder.mkdir(parents=True)
     docs, stable = docs_url(kit), docs_url(kit, True)
     for item in SHIPPED:
-        ship(item, folder, docs)
+        ship(item, folder, docs, docs)
     for path in tree_files():
         meta = kit["files"].get(path.removeprefix("payload/"), {}) if path.startswith("payload/") else {}
         tracked = path.startswith("fragments/") or bool(meta) and tracked_meta(meta)
-        ship(path, folder, stable if tracked else local_docs(path, meta))
+        ship(path, folder, stable if tracked else local_docs(path, meta), docs)
     files = dict(kit["files"])
     for path in reference_files():
         placed = REFERENCE_PLACE + path.removeprefix(REFERENCE)
@@ -112,12 +112,13 @@ def build(args: argparse.Namespace) -> int:
     return 0
 
 
-def ship(path: str, folder: Path, docs: str) -> None:
+def ship(path: str, folder: Path, docs: str, published: str) -> None:
     target = folder / path
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(KIT / path, target)
     data = target.read_bytes()
-    linked = data.replace(DOCS_TOKEN.encode(), docs.encode()).replace(b"](docs/reference/", f"]({docs}/".encode())
+    linked = data.replace(DOCS_TOKEN.encode(), docs.encode()).replace(DOCS_URL_TOKEN.encode(), published.encode())
+    linked = linked.replace(b"](docs/reference/", f"]({docs}/".encode())
     if linked != data:
         target.write_bytes(linked)
 

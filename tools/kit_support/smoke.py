@@ -935,6 +935,9 @@ class Smoke:
             last = [line.strip() for line in done.output.splitlines() if line.strip()][-1]
             wanted = f"Теперь попросите агента: Выполни инструкцию из ~/.cache/{shipped['name']}-{shipped['version']}/kit/skills/harness-init/SKILL.md"
             self.check(msg("smoke_script_next"), last == wanted and "Дальше:" not in done.output)
+            skill = (kit_cache() / f"{shipped['name']}-{shipped['version']}" / "kit/skills/harness-init/SKILL.md").read_text(encoding="utf-8")
+            self.check(msg("smoke_skill_reference_links"), f"/blob/v{shipped['version']}/docs/reference/gates.md#" in skill
+                       and "по .harness/kit/reference/gates.md#" in skill and "{{harness" not in skill)
             if last != wanted:
                 print(done.output[-2000:], flush=True)
             self.expect(msg("smoke_script_manual"), self.apply(), reason="Установка не готова")

@@ -29,6 +29,7 @@ from installer.verify import purpose_key
 from installer.resources import (
     TEMPLATES as INSTALLER_MESSAGES,
     DOCS_TOKEN,
+    DOCS_URL_TOKEN,
     KIT_MANIFEST,
     source_of,
     loader,
@@ -49,7 +50,7 @@ from .source import tree_files
 
 
 INTERNAL_DOCS = ("docs/maintainers/",)
-DOCS_LINK = re.compile(r"(?:" + re.escape(DOCS_TOKEN) + r"|\]\(docs/reference)/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
+DOCS_LINK = re.compile(r"(?:" + re.escape(DOCS_TOKEN) + "|" + re.escape(DOCS_URL_TOKEN) + r"|\]\(docs/reference)/([\w-]+(?:/[\w-]+)*(?:\.md|/))(?:#([\w-]+))?")
 GIT_READ = (".gitignore", ".gitattributes")
 
 
@@ -141,7 +142,7 @@ def composition(kit: dict) -> list[str]:
         source = KIT / "payload" / path
         if not source.is_file():
             continue
-        text = source.read_text(encoding="utf-8", errors="replace").replace(DOCS_TOKEN, "")
+        text = source.read_text(encoding="utf-8", errors="replace").replace(DOCS_TOKEN, "").replace(DOCS_URL_TOKEN, "")
         templated = bool(PLACEHOLDER.search(text) or CONDITION.search(text))
         if templated != bool(meta.get("render")):
             problems.append(msg("kit_render_flag", path, templated))

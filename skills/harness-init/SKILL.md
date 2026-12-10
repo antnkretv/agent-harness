@@ -96,7 +96,7 @@ git switch -c chore/harness-install origin/<base>
 и описание - по `.harness/kit/process.md` §4, §1 и §3: PR открывает `.harness/kit/lib/forge.py open-change --head <ветка> --base <git.settings.baseBranch> --title "chore: установка harness <версия>" --body-file <тело> --draft`;
 тело - файл, путь которого печатает `text_templates.py render change/description --set-file ChangeBody=<файл>` по заполненной заготовке `text_templates.py form ChangeBody`;
 сообщение коммита пиши в файл инструментом записи файла, а не аргументом: в PowerShell кавычки и кириллица обрезают сообщение.
-В разделе "Что не сделано и почему" - ссылка на поэтапное включение гейтов без пересказа.
+В разделе "Что не сделано и почему" - ссылка {{harness.docsUrl}}/gates.md#поэтапное-включение-гейтов без пересказа.
 
 ## 8. Критерии готовности
 
@@ -130,5 +130,5 @@ git switch -c chore/harness-install origin/<base>
 Инструменты, которые требуют интеграции harness с проектом:
 - <app>.entries.<роль> | rules.<id> - по строке
 Для внедрения попросите агента:
-`/ah-issue-dev Включи инструменты <список> по {{harness.docs}}/gates.md#поэтапное-включение-гейтов`
+`/ah-issue-dev Включи инструменты <список> по .harness/kit/reference/gates.md#поэтапное-включение-гейтов`
 ```

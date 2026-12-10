@@ -12,6 +12,7 @@ from .resources import (
     DOTNET_SDK,
     payload_module,
     DOCS_TOKEN,
+    DOCS_URL_TOKEN,
     CATALOG,
     KIT_MANIFEST,
     HERE,
@@ -133,6 +134,7 @@ def shipped_bytes(kit_dir: Path, kit: dict, path: str, meta: dict) -> bytes:
     data = (kit_dir / "payload" / path).read_bytes()
     if DOCS_TOKEN.encode() in data:
         data = data.replace(DOCS_TOKEN.encode(), docs_url(kit, tracked_meta(meta)).encode())
+    data = data.replace(DOCS_URL_TOKEN.encode(), docs_url(kit).encode())
     return data
 
 
