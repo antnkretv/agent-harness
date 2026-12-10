@@ -28,13 +28,13 @@ function Get-PlatformMessage {
 }
 
 $apps = @()
-$formatter = $true
+$formatted = @()
 $manifest = Join-Path $root '.harness/project/manifest.json'
 if (Test-Path $manifest) {
   try {
     $project = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
     $apps = @($project.apps | Where-Object { $_.stack -eq 'dotnet' -and $_.solution })
-    $formatter = -not ($project.rules -and $project.rules.'dotnet-format' -and $project.rules.'dotnet-format'.off)
+    $formatted = @($apps | Where-Object { $_.entries -and $_.entries.format -and $_.entries.format.gate -and $_.entries.format.enabled -ne $false })
   } catch {
     [Console]::Error.WriteLine((Get-PlatformMessage cleanup_manifest_unparsed))
     exit 0
@@ -61,8 +61,8 @@ foreach ($solution in @($apps | ForEach-Object { $_.solution } | Select-Object -
   dotnet format analyzers $sln --no-restore --verbosity quiet | Out-Null
 }
 
-if ($formatter) {
-  foreach ($folder in @($apps | ForEach-Object { $_.path } | Select-Object -Unique)) {
+if ($formatted) {
+  foreach ($folder in @($formatted | ForEach-Object { $_.path } | Select-Object -Unique)) {
     Push-Location (Join-Path $root $folder)
     dotnet tool restore | Out-Null
     dotnet tool run csharpier format . | Out-Null

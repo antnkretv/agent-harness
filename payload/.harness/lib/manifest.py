@@ -177,10 +177,11 @@ APP_ROLES = ("format", "lint", "analyze", "architecture", "test")
 def app_entries(app: dict) -> dict[str, dict]:
     entries = app.get("entries") if isinstance(app.get("entries"), dict) else {}
     folder = str(app.get("path") or ".")
-    return {role: {"command": entry["command"].strip(), "cwd": str(entry.get("cwd") or folder),
+    return {role: {"command": str(entry.get("command") or "").strip(), "cwd": str(entry.get("cwd") or folder),
+                   **({"gate": entry["gate"]} if isinstance(entry.get("gate"), str) and entry["gate"] else {}),
                    **({"off": manifest_off()} if switched_off(entry) else {})}
             for role in APP_ROLES if isinstance(entry := entries.get(role), dict)
-            and isinstance(entry.get("command"), str) and entry["command"].strip()}
+            and (str(entry.get("command") or "").strip() or entry.get("gate"))}
 
 
 def npm_scripts(folder: str) -> dict:
@@ -206,7 +207,7 @@ def own_entries(app: dict) -> dict[str, dict]:
     links = check_links(str(app.get("check") or ""), npm_scripts(folder))
     own: dict[str, dict] = {}
     for role, entry in app_entries(app).items():
-        if (entry["command"] not in links or entry["cwd"] != folder) \
+        if entry["command"] and (entry["command"] not in links or entry["cwd"] != folder) \
                 and (entry["command"], entry["cwd"]) not in {(seen["command"], seen["cwd"]) for seen in own.values()}:
             own[role] = entry
     return own
@@ -228,8 +229,8 @@ def gated_roles(stack: str) -> dict[str, str]:
 
 
 def unset_roles(app: dict) -> list[str]:
-    entries, gated = app_entries(app), gated_roles(str(app.get("stack")))
-    return [role for role in APP_ROLES if role not in entries and role not in gated and not role_off(app, role)]
+    entries = app_entries(app)
+    return [role for role in APP_ROLES if role not in entries and not role_off(app, role)]
 
 
 def methodology(path: str = ""):

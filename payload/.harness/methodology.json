@@ -149,25 +149,6 @@
         "lines": {"shape": "number", "default": 1500, "minimum": 1},
         "exclude": {"shape": "texts", "default": ["*.lock", ".harness/project/lock.json", "*.lock.json", "*-lock.json", "*-lock.yaml"]}
       }
-    },
-    {"id": "architecture-node", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".harness/kit/lib/eslint-boundaries.js"},
-    {
-      "id": "node-adapter",
-      "module": "stack/node",
-      "doc": "{{harness.docs}}/gates.md",
-      "gate": ".harness/kit/scripts/check/check-node-adapter.py"
-    },
-    {
-      "id": "build-diagnostics",
-      "module": "stack/dotnet",
-      "doc": "{{harness.docs}}/gates.md#ноль-предупреждений-и-сообщений-сборки",
-      "gate": ".harness/kit/scripts/check/check-build-diagnostics.py"
-    },
-    {
-      "id": "dotnet-format",
-      "module": "stack/dotnet",
-      "doc": "{{harness.docs}}/gates.md#форматирование-c",
-      "gate": ".harness/kit/scripts/check/check-dotnet-format.py"
     }
   ],
   "runner": "issue-agent",

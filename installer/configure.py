@@ -383,7 +383,11 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
                  for role, template in DOTNET_ROLES.items()}
     else:
         found = {}
-    entries = {role: {"enabled": True, **entry} for role, entry in app.get("entries", {}).items()}
+    gates = (load_catalog()["stacks"].get(app["stack"]) or {}).get("roles", {})
+    for role, gate in gates.items():
+        found[role] = {**found.get(role, {}), "gate": gate}
+    entries = {role: {"enabled": True, **({"gate": gates[role]} if role in gates else {}), **entry}
+               for role, entry in app.get("entries", {}).items()}
     added = {role: {"enabled": True, **entry} for role, entry in found.items() if role not in entries}
     return {**entries, **added}
 

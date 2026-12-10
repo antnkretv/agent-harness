@@ -512,7 +512,9 @@ class Smoke:
         seed = "src/.csharpierignore"
         placed = (self.repo / seed).is_file()
         project = self.read_json(PROJECT)
-        project["rules"] = {"dotnet-format": {"enabled": False}}
+        for app in project["apps"]:
+            if app["stack"] == "dotnet":
+                app["entries"]["format"] = {**app["entries"].get("format", {}), "enabled": False}
         self.write_json(PROJECT, project)
         self.expect(msg("smoke_dotnet_format_off"), self.apply())
         self.check(msg("smoke_seed_kept"), placed and (self.repo / seed).is_file())

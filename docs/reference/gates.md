@@ -21,7 +21,7 @@
 
 ## .NET
 
-**Подключение.** Пока включено правило `build-diagnostics`, установщик пишет блок импорта `.harness/dotnet/Harness.Build.targets` в ближайший к
+**Подключение.** Пока у приложения включена роль `analyze` с гейтом `build-diagnostics`, установщик пишет блок импорта `.harness/dotnet/Harness.Build.targets` в ближайший к
 решению `Directory.Build.targets` (новый файл - в каталоге решения). Каталог без такого файла
 получает импорт повторным `apply`. Цель включает журнал SARIF каждой компиляции: его читает гейт
 `build-diagnostics`, норма - ноль диагностик любого уровня. На каждое нарушение гейт печатает
@@ -38,7 +38,7 @@
 
 Журнал диагностик гейт читает по каждому приложению .NET: проекты его решения `apps[].solution` в
 конфигурации из `-c` или `--configuration` его команды `check`, без них - `Debug`; идет после `check`,
-который собирает их. Роль `format` приложения `dotnet` закрывает гейт [`dotnet-format`](#форматирование-c): точка входа в `entries` ей не нужна.
+который собирает их. Роль `format` приложения `dotnet` закрывает гейт [`dotnet-format`](#форматирование-c) в поле `gate`, роль `analyze` - команда сборки и гейт `build-diagnostics`.
 
 ## node
 
@@ -454,8 +454,8 @@ GitLab конвейер круга и инвалидации идет на це�
 
 Переносы и отступы C# задает CSharpier. Форматтер Roslyn длинные строки не переносит и хранит переносы автора, поэтому с ним раскладка файла зависит от того, кто его писал. CSharpier раскладывает выражение заново по ширине строки - `max_line_length` раздела `[*.cs]` в `.editorconfig` приложения.
 
-Файлы форматирования лежат в каталоге `apps[].path` каждого приложения `dotnet`: исключения задает [`.csharpierignore`](../../payload/.csharpierignore), версию - манифест `.config/dotnet-tools.json`, запись `csharpier` в него ставит правило `dotnet-format`, а гейт `tool-pins` сверяет каждую копию с версией комплекта. Настройки редактора `.vscode` лежат в корне: VS Code читает их только там. Правило форматирования Roslyn IDE0055 блок `dotnet` комплекта в `.editorconfig` приложения выключает: оно требует раскладки Roslyn и валило бы сборку на выводе CSharpier. Ширину строки и остальные правила C# задает проект.
+Файлы форматирования лежат в каталоге `apps[].path` каждого приложения `dotnet`: исключения задает [`.csharpierignore`](../../payload/.csharpierignore), версию - манифест `.config/dotnet-tools.json`, запись `csharpier` в него ставит комплект для роли `format` с гейтом `dotnet-format`, а гейт `tool-pins` сверяет каждую копию с версией комплекта. Настройки редактора `.vscode` лежат в корне: VS Code читает их только там. Правило форматирования Roslyn IDE0055 блок `dotnet` комплекта в `.editorconfig` приложения выключает: оно требует раскладки Roslyn и валило бы сборку на выводе CSharpier. Ширину строки и остальные правила C# задает проект.
 
 - **Редактор:** форматирует файл при сохранении расширением CSharpier. В VS Code и Cursor - `csharpier.csharpier-vscode`: его выбор форматтером C# и рекомендацию ставит комплект в `.vscode/settings.json` и `.vscode/extensions.json`. В Visual Studio - расширение CSharpier с флажком Reformat with CSharpier on Save.
-- **Хук перед коммитом:** [`code-cleanup.ps1`](../../payload/.harness/hooks/code-cleanup.ps1) прогоняет `dotnet format style` и `dotnet format analyzers` по решению, затем, пока правило `dotnet-format` включено, CSharpier в каталоге каждого приложения `dotnet`. Исправления `dotnet format` выходят в раскладке Roslyn, и CSharpier возвращает их к своей во всех файлах, а не только в индексе. Проход `whitespace` хук не зовет: он переписал бы раскладку CSharpier во всем решении.
+- **Хук перед коммитом:** [`code-cleanup.ps1`](../../payload/.harness/hooks/code-cleanup.ps1) прогоняет `dotnet format style` и `dotnet format analyzers` по решению, затем CSharpier в каталоге каждого приложения `dotnet`. Исправления `dotnet format` выходят в раскладке Roslyn, и CSharpier возвращает их к своей во всех файлах, а не только в индексе. Проход `whitespace` хук не зовет: он переписал бы раскладку CSharpier во всем решении.
 - **Гейт `dotnet-format`:** [`check-dotnet-format.py`](../../payload/.harness/scripts/check/check-dotnet-format.py) валит Check, когда файл расходится с выводом `csharpier check` в каталоге своего приложения, и называет каталог. Он идет при объявленном решении .NET, если изменение задевает приложение стека `dotnet` или вход форматтера: файл `.cs`, `.csharpierignore`, `.editorconfig` или `dotnet-tools.json`.

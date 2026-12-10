@@ -287,6 +287,8 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
         if not isinstance(app, dict):
             continue
         for role, entry in layer["app_entries"](app).items():
+            if not entry["command"]:
+                continue
             try:
                 words = shlex.split(entry["command"])
             except ValueError:

@@ -15,8 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402
 from areas import load_map, resolve  # noqa: E402
 from ci_common import TASK_BASE, ROOT, UNCHECKED, annotation, bash, changed_since, executable, tool_path, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id  # noqa: E402
-from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
-from manifest_defaults import dotnet_apps  # noqa: E402
+from manifest import app_entries, own_entries, unset_roles  # noqa: E402
 from node_stack import install_roots  # noqa: E402
 
 
@@ -34,6 +33,7 @@ class Gate:
     env: dict[str, str] | None = None
     role: str = ""
     off: dict | None = None
+    build: bool = False
 
 
 @dataclass
@@ -51,6 +51,7 @@ class Outcome:
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
 BUILD_GATES = ("build-diagnostics",)
+STACK_GATES = {"node-adapter": ["check-node-adapter.py", "--app"], "dotnet-format": ["check-dotnet-format.py", "--app"]}
 NOT_RUN = (UNCHECKED, 126, 127)
 
 
@@ -85,17 +86,12 @@ def tree_scan() -> Gate:
     return gate
 
 
-FORMATTER_INPUTS = (".csharpierignore", ".editorconfig", "dotnet-tools.json")
 CONFIGURATION = re.compile(r"(?:^|\s)(?:-c|--configuration)[\s=]+([\w.-]+)")
 
 
 def build_configuration(app: dict) -> str:
     found = CONFIGURATION.search(app["check"])
     return found[1] if found else "Debug"
-
-
-def formatter_input(path: str) -> bool:
-    return path.endswith(".cs") or os.path.basename(path) in FORMATTER_INPUTS
 
 
 def plan(base: str, changed: list[str], docs: bool = False,
@@ -141,15 +137,15 @@ def plan(base: str, changed: list[str], docs: bool = False,
 
     apps = [app for app in get_records("apps", [])
             if (every or app.get("id") in code_raised) and app.get("check")]
-    stacks = {app.get("stack") for app in apps}
-    if "node" in stacks:
-        gates.append(Gate("node-adapter", [python, scripts + "check-node-adapter.py"], code=True))
-    if project_solutions() and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
-        gates.append(Gate("dotnet-format", [python, scripts + "check-dotnet-format.py"], code=True))
-    gates += [Gate("build-diagnostics", [python, scripts + "check-build-diagnostics.py", "--configuration", build_configuration(app),
-                                         "--solution", app["solution"]], code=True, title=app["solution"])
-              for app in dotnet_apps({"apps": apps})]
     for app in apps:
+        for role, entry in app_entries(app).items():
+            if "gate" not in entry:
+                continue
+            command = [python, scripts + "check-build-diagnostics.py", "--configuration", build_configuration(app),
+                       "--solution", app["solution"]] if entry["gate"] in BUILD_GATES else \
+                [python, scripts + STACK_GATES[entry["gate"]][0], STACK_GATES[entry["gate"]][1], app["id"]]
+            gates.append(Gate("", command, code=True, role=f"{app['id']}/{role}", off=entry.get("off"),
+                              title=msg("all_role_gate_title", app["id"], role, entry["gate"]), build=entry["gate"] in BUILD_GATES))
         gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"], role=f"{app['id']}/{role}",
                        off=entry.get("off"), title=msg("all_role_title", app["id"], role, entry["command"]))
                   for role, entry in own_entries(app).items()]
@@ -305,7 +301,7 @@ def main() -> int:
         gates = [gate for gate in gates if gate.rule in CHANGE_GATES]
     if args.gates_only or args.tree or args.docs or args.change:
         apps = []
-        gates = [gate for gate in gates if gate.rule not in BUILD_GATES]
+        gates = [gate for gate in gates if not gate.build]
     if args.list:
         planned = {"changed": len(changed), "since": since, "gates": [g.rule or g.title for g in gates if g.unset is None],
                    "apps": [app["id"] for app in apps], "unset": {g.title: g.unset for g in gates if g.unset is not None}}

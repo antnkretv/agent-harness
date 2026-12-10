@@ -9,11 +9,15 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import ROOT, app_prefix, get_records, msg, run_strict  # noqa: E402
+from manifest import role_off  # noqa: E402
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("dotnet_format_cli")).parse_args()
-    folders = dict.fromkeys(app_prefix(app["path"]) or "." for app in get_records("apps", []) if app.get("stack") == "dotnet")
+    parser = argparse.ArgumentParser(description=msg("dotnet_format_cli"))
+    parser.add_argument("--app", help=msg("gate_cli_app"))
+    args = parser.parse_args()
+    folders = dict.fromkeys(app_prefix(app["path"]) or "." for app in get_records("apps", [])
+                            if app.get("stack") == "dotnet" and args.app in (None, app.get("id")) and not role_off(app, "format"))
     failed = []
     for folder in folders:
         cwd = os.path.join(ROOT, folder)

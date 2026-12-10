@@ -221,7 +221,8 @@ def apply(args: argparse.Namespace) -> int:
     if not args.dry_run and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
     elif not args.dry_run and args.stage_gates:
-        if disabled := staged["failed"] + staged["roles"]:
+        if disabled := [f"rules.{rule}" for rule in staged["failed"]] + [
+                "apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
             say("stage_disabled", ", ".join(disabled))
         for kind in ("unchecked", "left"):
             if staged[kind]:

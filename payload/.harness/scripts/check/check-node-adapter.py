@@ -90,8 +90,10 @@ def check_app(app: dict, files: list[str]) -> list[str]:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("node_adapter_cli")).parse_args()
-    apps = [app for app in get_records("apps", []) if app.get("stack") == "node"]
+    parser = argparse.ArgumentParser(description=msg("node_adapter_cli"))
+    parser.add_argument("--app", help=msg("gate_cli_app"))
+    args = parser.parse_args()
+    apps = [app for app in get_records("apps", []) if app.get("stack") == "node" and args.app in (None, app.get("id"))]
     files = tracked()
     problems, unread = [], []
     for app in apps:

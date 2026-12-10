@@ -77,7 +77,7 @@
 
 ### Точки входа приложения
 
-`entries` - объект, ключ которого - роль, значение - `{"enabled": true, "command": "<команда Bash>", "cwd": "<каталог от корня>"}`;
+`entries` - объект, ключ которого - роль, значение - `{"enabled": true, "command": "<команда Bash>", "cwd": "<каталог от корня>", "gate": "<гейт комплекта>"}`: роль закрывает команда проекта, гейт комплекта или оба;
 `cwd` по умолчанию - `path` приложения. Запись `"enabled": false`, как у
 [правила](#как-снять-правило), выключает роль: с командой `check-all.py` пишет роль строкой `SKIP` "выключено в манифесте", без
 команды `{"enabled": false}` - проверки этой роли у приложения нет (у стека `node` для `architecture` - вместо слоев `layerBoundaries`). Так `apply --stage-gates` выключает роль, красную на коде проекта, до PR,
@@ -96,7 +96,7 @@
 идет звеном `&&` в `check` и идет в каталоге приложения, роль уже выполнена командой `check`
 и второй раз не запускается.
 
-Роль, которую закрывает гейт стека (`stacks.<стек>.roles` каталога модулей: `architecture` у `node` - гейт `node-adapter`, `format` у `dotnet` - гейт `dotnet-format`), в `entries` не нужна. Другая роль без `command` и без `"enabled": false` - отказ `verify` и строка отчета `apply`. `check-all.py` пишет
+Гейт стека роли задают `stacks.<стек>.roles` каталога модулей: `architecture` у `node` - гейт `node-adapter`, `format` у `dotnet` - `dotnet-format`, `analyze` у `dotnet` - `build-diagnostics` вместе с командой сборки; `init` пишет эти роли с `gate` в `entries` каждого приложения стека, и каждая включается и выключается в своем приложении. Роль без `command`, `gate` и `"enabled": false` - отказ `verify` и строка отчета `apply`. `check-all.py` пишет
 ее строкой `NONE` таблицы итога с перечнем "не настроено", а не "прошло": проверка, которой в проекте
 нет, не засчитывается пройденной и не роняет прогон.
 
@@ -131,7 +131,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 
 | Путь | Что ставит |
 | --- | --- |
-| `stack/dotnet` | блок `dotnet` в `.editorconfig` каталога приложения, хук `code-cleanup`; с правилом `build-diagnostics` - журнал диагностик SARIF `.harness/dotnet/Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`; с правилом `dotnet-format` - CSharpier ([анализаторы и линтеры](#анализаторы-и-линтеры)); анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture`. Гейт `build-diagnostics` идет по каждому приложению `dotnet` и читает журнал его решения в конфигурации из `-c` или `--configuration` его команды `check`, без них - `Debug` |
+| `stack/dotnet` | блок `dotnet` в `.editorconfig` каталога приложения, хук `code-cleanup`; с гейтом `build-diagnostics` роли `analyze` - журнал диагностик SARIF `.harness/dotnet/Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`; с правилом `dotnet-format` - CSharpier ([анализаторы и линтеры](#анализаторы-и-линтеры)); анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture`. Гейт `build-diagnostics` идет по каждому приложению `dotnet` и читает журнал его решения в конфигурации из `-c` или `--configuration` его команды `check`, без них - `Debug` |
 | `stack/node` | границы слоев ESLint `.harness/kit/lib/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](gates.md#node)) |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
@@ -693,7 +693,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 | `comment-layer` | `check-comments.py` и хук правки `comments-file` у Claude Code и Cursor | - |
 | `test-usefulness` | `check-test-budget.py`: бюджет новых тестов PR по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) | - |
 
-Гейты стеков `build-diagnostics`, `dotnet-format` и `node-adapter` идут с путем стека ([стеки приложений](#стеки-приложений)).
+Гейты стеков `build-diagnostics`, `dotnet-format` и `node-adapter` - поле `gate` ролей приложения, а не записи `rules` ([точки входа](#точки-входа-приложения)).
 `build-diagnostics` ставит `.harness/dotnet/Harness.Build.targets` и блок `dotnet` в `Directory.Build.targets`,
 `dotnet-format` - CSharpier: `.config/dotnet-tools.json` и `.csharpierignore` в каталоге каждого приложения
 `dotnet`, настройки `.vscode` в корне и шаг CSharpier хука `code-cleanup`.

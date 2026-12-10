@@ -10,7 +10,7 @@ from pathlib import Path
 import ci_common
 import dotnet_sdk
 import node_stack
-from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, dated, doc_path, get_list, project_solutions, get_records, msg, rules_by_id, tracked, workflow_files
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, dated, doc_path, get_list, project_solutions, get_records, msg, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
@@ -280,10 +280,10 @@ def package_contracts(solutions: list[Path]) -> tuple[list[str], int]:
 
 
 def formatter_pins() -> list[str]:
-    if "off" in rules_by_id().get("dotnet-format", {"off": {}}):
-        return []
     findings = []
-    for folder in dict.fromkeys(app_prefix(str(app.get("path", "."))) for app in get_records("apps", []) if app.get("stack") == "dotnet"):
+    for folder in dict.fromkeys(app_prefix(str(app.get("path", "."))) for app in get_records("apps", [])
+                                if app.get("stack") == "dotnet" and (app.get("entries") or {}).get("format", {}).get("gate")
+                                and (app.get("entries") or {})["format"].get("enabled") is not False):
         path = ROOT / folder / DOTNET_TOOLS
         try:
             version = json.loads(read(path)).get("tools", {}).get("csharpier", {}).get("version")

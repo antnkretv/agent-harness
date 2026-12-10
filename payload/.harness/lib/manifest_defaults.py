@@ -194,7 +194,7 @@ def _holder(spec: dict, extensions: dict | None = None, flag: bool = True) -> di
 
 ID = "[a-z][a-z0-9-]*"
 ENABLED = {"shape": "flag", "required": True}
-OFF_KEPT = {"holder": (), "settings": ("settings",), "entry": ("command", "cwd")}
+OFF_KEPT = {"holder": (), "settings": ("settings",), "entry": ("command", "cwd", "gate")}
 TEXT = {"shape": "text"}
 TEXTS = {"shape": "texts"}
 COMMAND = {"shape": "text", "pattern": r"[^\n]*\S[^\n]*", "required": True}
@@ -211,7 +211,7 @@ APP = {
     "id": {"shape": "text", "pattern": "[a-z0-9][a-z0-9-]*", "required": True}, "path": {**TEXT, "required": True},
     "stack": {"shape": "choice", "values": STACKS, "required": True}, "check": COMMAND,
     "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "off": "entry", "properties": {
-        "enabled": ENABLED, "command": {**COMMAND, "required": False}, "cwd": TEXT}}},
+        "enabled": ENABLED, "command": {**COMMAND, "required": False}, "cwd": TEXT, "gate": TEXT}}},
     "configs": TEXTS, "uses": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,
 }
 MANIFEST = {
@@ -239,5 +239,9 @@ def manifest_shape(catalog: dict, methodology: dict) -> dict:
              for rule in methodology.get("rules", [])}
     rules = {**MANIFEST["rules"], "properties": known}
     docs = {"shape": "object", "properties": {key: DOC_INDEX if key == "index" else DOC_PATH for key in catalog.get("docs") or {}}}
-    return {"shape": "object", "properties": {**MANIFEST, GIT: git, "docs": docs, "rules": rules,
+    gates = sorted({gate for stack in (catalog.get("stacks") or {}).values() for gate in (stack.get("roles") or {}).values()})
+    entry = MANIFEST["apps"]["properties"]["entries"]["each"]
+    apps = {**MANIFEST["apps"], "properties": {**APP, "entries": {**APP["entries"], "each": {**entry, "properties": {
+        **entry["properties"], "gate": {"shape": "choice", "values": gates}}}}}}
+    return {"shape": "object", "properties": {**MANIFEST, GIT: git, "docs": docs, "rules": rules, "apps": apps,
                                               "modules": {"shape": "object", "required": True, "properties": modules}}}

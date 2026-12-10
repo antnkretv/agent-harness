@@ -15,7 +15,7 @@
   "order": ["tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan"],
   "stacks": {
     "dotnet": {
-      "roles": {"format": "dotnet-format"}
+      "roles": {"format": "dotnet-format", "analyze": "build-diagnostics"}
     },
     "node": {
       "roles": {"architecture": "node-adapter"},
