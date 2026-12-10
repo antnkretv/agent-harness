@@ -85,4 +85,3 @@ hash -r 2>/dev/null || true
 installed="$(npm --version 2>/dev/null || true)"
 [ "$(major_of "$installed")" = "$MAJOR" ] \
   || die @npm_path_mismatch "${installed:-$(msg none_value)}" "$RANGE"
-say @tool_installed "$(command -v npm)" "$installed"
