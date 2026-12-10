@@ -524,7 +524,7 @@ def block(fresh: list[dict], note: str) -> str:
 def issue_title(alert: dict) -> str:
     tags, notes = alert["labels"], alert.get("annotations", {})
     summary = notes.get("summary") or tags.get(config("component"), "")
-    return msg("value_pair", tags.get("alertname", ""), summary[:80])
+    return f"{tags.get('alertname', '')}: {summary[:80]}"
 
 
 def issue_body(key: str, alert: dict, episode: str) -> str:

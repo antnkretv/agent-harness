@@ -17,7 +17,7 @@ msg = functools.partial(format_message, TEMPLATES)
 
 
 def say(tool: str, text: str, stream=None) -> None:
-    print(msg("tool_say", tool, text), file=stream or sys.stdout, flush=True)
+    print(f"{tool}: {text}", file=stream or sys.stdout, flush=True)
 
 
 def title_key(kind: str, ident: str) -> str:

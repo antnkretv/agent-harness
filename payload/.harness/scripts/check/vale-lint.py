@@ -244,7 +244,7 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
         if alert.get("Check") == "HumanizedText.Glossary" and (path, key, value) in glossary_exceptions:
             continue
         alert.update(File=path, Line=source_line, Span=[1],
-                     Message=msg("value_pair", key, alert["Message"]))
+                     Message=f"{key}: {alert['Message']}")
         alerts.append(alert)
     return alerts
 

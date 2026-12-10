@@ -14,7 +14,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402
 from areas import load_map, resolve  # noqa: E402
-from ci_common import TASK_BASE, ROOT, UNCHECKED, annotation, bash, changed_since, executable, tool_path, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id  # noqa: E402
+from ci_common import TASK_BASE, ROOT, UNCHECKED, bash, changed_since, executable, tool_path, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id  # noqa: E402
 from manifest import app_entries, own_entries, unset_roles  # noqa: E402
 from node_stack import install_roots  # noqa: E402
 
@@ -244,7 +244,7 @@ def report(outcomes: list[Outcome]) -> int:
     failed = [o for o in outcomes if o.status in ("failed", "error")]
     if forge.in_ci():
         for outcome in failed:
-            print(annotation("error", "value_pair", outcome.title, outcome.note))
+            print(forge.annotation("error", f"{outcome.title}: {outcome.note}"))
         forge.step_summary("\n".join(["```", *lines, "```", ""]))
     ran = [o for o in outcomes if o.status != "unset"]
     if failed:

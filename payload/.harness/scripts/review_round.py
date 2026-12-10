@@ -664,7 +664,7 @@ def why_missing(entry: dict, results: dict[str, str], outputs: dict[str, str]) -
 def verify(args: argparse.Namespace, lines: list[str]) -> str:
     def note(text: str) -> None:
         report("error", msg("round_round_failed", text))
-        lines.append(msg("round_report_line", text))
+        lines.append(f"- {text}")
 
     try:
         plan = load_plan(args.plan)

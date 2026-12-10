@@ -43,7 +43,7 @@ def main() -> int:
                 print((done.stdout + done.stderr).rstrip(), file=sys.stderr)
             elif done.returncode:
                 failed.append(commit)
-                print(msg("commits_bad", commit[:12], text.splitlines()[0] if text.strip() else msg("value_empty")))
+                print(f"x {commit[:12]} {text.splitlines()[0] if text.strip() else msg('value_empty')}")
                 print((done.stdout + done.stderr).rstrip())
     if failed:
         print(msg("commits_failed", len(failed), len(commits)))

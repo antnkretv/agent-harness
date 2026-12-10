@@ -89,7 +89,7 @@ def resolve(changed: list[str], carte: dict) -> tuple[set[str], list[str]]:
             trace.append(msg("areas_unmapped", path))
             continue
         raised |= found
-        trace.append(msg("areas_area", path, ", ".join(sorted(found))))
+        trace.append(f"{path} => {', '.join(sorted(found))}")
 
     return raised, trace
 
