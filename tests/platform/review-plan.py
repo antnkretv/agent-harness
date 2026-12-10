@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import runpy
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = str(Path(__file__).resolve().parents[2])
@@ -27,6 +30,7 @@ import review_local as local
 import agent_results as results
 from agent_models import Outcome, SessionError
 import session_cost
+from session_results import session_result
 
 BLOCK = "changes"
 OK = "approved"
@@ -187,6 +191,34 @@ try:
 except SessionError as error:
     refused = str(error)
 report("ответ без строки на класс отклонен с номером класса", True, numbers[-1] in refused)
+
+with tempfile.TemporaryDirectory() as folder:
+    work = Path(folder)
+    (work / "bin").mkdir()
+    (work / "prompt.md").write_text("Классы:\n\n1. первый\n2. второй\n", encoding="utf-8")
+    replies = [{"verdict": "approve", "body": "1. нет находок", "comments": []},
+               {"verdict": "approve", "body": "1. нет находок\n2. нет находок", "comments": []}]
+    read = {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "r1", "name": "Read", "input": {"file_path": str(Path(ROOT, "AGENTS.md"))}}]}}
+    stub = work / "bin" / "claude"
+    stub.write_text("#!" + sys.executable + "\nimport json, sys\nfrom pathlib import Path\n"
+                    f"calls = Path({str(work / 'calls')!r})\nsys.stdin.read()\n"
+                    "count = int(calls.read_text()) if calls.exists() else 0\ncalls.write_text(str(count + 1))\n"
+                    f"replies = {json.dumps(replies, ensure_ascii=False)!r}\n"
+                    f"print({json.dumps(read, ensure_ascii=False)!r})\n"
+                    "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'result': '',"
+                    " 'structured_output': json.loads(replies)[min(count, 1)]}, ensure_ascii=False))\n",
+                    encoding="utf-8")
+    stub.chmod(0o755)
+    env = {**os.environ, "PATH": f"{work / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}", "CLAUDE_CODE_OAUTH_TOKEN": "probe"}
+    done = subprocess.run([sys.executable, str(Path(ROOT, ".harness", "kit", "scripts", "agent", "agent-run.py")),
+                           "--provider", "claude-code", "--mode", "review", "--model", "probe", "--prompt-file",
+                           str(work / "prompt.md"), "--log", str(work / "log.jsonl"), "--workdir", ROOT],
+                          capture_output=True, text=True, encoding="utf-8", env=env)
+    calls = (work / "calls").read_text() if (work / "calls").exists() else "0"
+    row = session_result(str(work / "log.jsonl")) or {}
+    report("отклоненный ответ прохода перезапускается один раз и дает вердикт", ("0", "2", False),
+           (str(done.returncode), calls, row.get("is_error")))
 
 print()
 if failed:
