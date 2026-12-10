@@ -15,7 +15,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from git_command import git, git_run  # noqa: E402
-from manifest import adapter, get, methodology  # noqa: E402
+from manifest import adapter, get, git_prefix, methodology  # noqa: E402
+from manifest_defaults import GIT  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
@@ -468,15 +469,15 @@ def declared_labels() -> set[str]:
 
 @functools.lru_cache(maxsize=None)
 def active() -> Forge:
-    found = adapter("forge")
+    found = adapter(GIT)
     if found is None:
         sys.exit(msg("forge_unset"))
     return found
 
 
 def remember_change(branch: str, change: int, issue: str = "") -> None:
-    prefix = get("project.gitConfigPrefix", "")
-    if not prefix or not branch or not change:
+    prefix = git_prefix()
+    if not branch or not change:
         return
     for name, value in (("pr", str(change)), ("issue", issue)):
         key = f"branch.{branch}.{prefix}-{name}"

@@ -12,7 +12,7 @@ description: Упрощение диффа ветки - четыре агент�
 Охват - весь дифф ветки против базы вместе с незакоммиченными правками:
 `git diff --merge-base <база>`, где база - база задачи, которую печатает
 `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py check --print-base` (уже с `origin/`), а вне
-копии задачи - `origin/<git.baseBranch>` из [`.harness/project/manifest.json`](../../../.harness/project/manifest.json).
+копии задачи - `origin/<git.settings.baseBranch>` из [`.harness/project/manifest.json`](../../../.harness/project/manifest.json).
 
 ## 2. Четыре агента
 

@@ -49,10 +49,7 @@ STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
 PASS = record({"id": ID, "budget": COUNT, "job": ID, "runner": ID},
               {"threads": FLAG, "context": FLAG, "prose": record({}, {"except": PATHS})})
 POLICIES = record({
-    "issues": record({"doc": PATH, "priorities": {**TEXTS, "pattern": "[A-Za-z][A-Za-z0-9-]*"},
-                      "types": table(record({"commit": choice(*manifest_defaults().COMMITS)}))}),
     "findings": record({"doc": PATH, "defer": {**TEXTS, "pattern": r"[^A-ZА-ЯЁ]*\S"}}),
-    "size": record({"doc": PATH, "files": COUNT, "lines": COUNT, "exclude": TEXTS}),
     "authorship": record({"doc": PATH, "signatures": TEXTS}),
     "permissions": record({"deny": listed(record({"id": ID, "bash": TEXT, "prefix": {"shape": "flag", "required": True}}), "id")}),
 })
@@ -70,7 +67,7 @@ METHODOLOGY = record({
     "review": record({
         "module": ID, "doc": PATH, "workflow": choice("review"), "verdict": PATH,
         "labels": record({name: ID for name in ("request", "failed", "managed", "local")}),
-        "limits": record({"stallRounds": COUNT, "decidedChars": CHARS, "contextChars": CHARS, "bodyChars": CHARS,
+        "limits": record({"decidedChars": CHARS, "contextChars": CHARS, "bodyChars": CHARS,
                           "maps": record({"entries": COUNT, "places": COUNT, "frequent": COUNT})}),
         "prose": record({"suffixes": {**TEXTS, "pattern": r"\.[a-z0-9]+"}},
                         {"also": PATHS, "except": PATHS, "machineTextExcept": PATHS}),

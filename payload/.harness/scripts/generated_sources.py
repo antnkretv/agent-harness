@@ -2,7 +2,7 @@ import fnmatch
 from pathlib import Path
 import re
 
-from ci_common import GENERATED_PREFIXES, GENERATED_SEGMENTS, ROOT, generated_path
+from ci_common import IGNORED, ROOT, generated_path, ignored_path
 
 VENDORED = (".specify/",)
 
@@ -14,9 +14,7 @@ def authored(path: str, owned: set[str], patterns: list[str] = ()) -> bool:
 
 
 def generated(path: str) -> bool:
-    if path.startswith(GENERATED_PREFIXES) or any(
-        segment in f"/{path}" for segment in GENERATED_SEGMENTS if segment.strip("/") != "Migrations"
-    ):
+    if ignored_path(path, [item for item in IGNORED if item.strip("/") != "Migrations"]):
         return True
     if "/Migrations/" not in f"/{path}" or not path.endswith(".cs"):
         return False

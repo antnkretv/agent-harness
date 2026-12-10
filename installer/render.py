@@ -57,11 +57,11 @@ def markdown_cell(text: str) -> str:
 
 
 def runner_pools(project: dict) -> dict[str, str]:
-    forge = next((path.partition("/")[2] for path in enabled(project) if path.startswith("forge/")), None)
+    forge = next((path.partition("/")[2] for path in enabled(project) if path.startswith("git/")), None)
     if forge is None:
         return {}
-    pools = setting_or_default(project, f"forge/{forge}", "runners") or {}
-    variables = setting_or_default(project, f"forge/{forge}", "runnerVariables") or {}
+    pools = setting_or_default(project, f"git/{forge}", "runners") or {}
+    variables = setting_or_default(project, f"git/{forge}", "runnerVariables") or {}
 
     def shown(kind: str, pool) -> str:
         labels = json.dumps([pool] if isinstance(pool, str) else pool, ensure_ascii=False)
@@ -100,6 +100,7 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
                                                           for app in apps if app.get("stack") == "dotnet")),
         "harness.valeIgnore": ".vale-work/\n" if vale else "",
         "harness.valeAttributes": ".vale/** text=auto eol=lf\n" if vale else "",
+        "docs.platform": manifest_defaults().doc_places(project["docs"])["platform"],
         **runner_pools(project),
     }
 
@@ -406,7 +407,7 @@ def wiring_text(root: Path, config: Path) -> tuple[str, list[str]]:
 
 def remediation(root: Path, project: dict) -> list[str]:
     lines = []
-    if "forge/gitlab" in enabled(project):
+    if "git/gitlab" in enabled(project):
         payload_scripts(kit_root())
         import gitlab_workflow
 

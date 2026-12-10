@@ -2,7 +2,7 @@
 
 Правила комплекта harness для коммитов, веток, PR, задач и релиза во всем репозитории; корневой
 `CONTRIBUTING.md` проекта, если он есть, их дополняет. Здесь - порядок работы и критерии готовности,
-изменчивые детали - в исполняемых конфигурациях. Документы проекта - [`{{docs.paths.index}}`](../{{docs.paths.index}}),
+изменчивые детали - в исполняемых конфигурациях. Документы проекта - [`{{docs.index}}`](../{{docs.index}}),
 справка комплекта - [`README.md`]({{harness.docs}}/README.md), SDD - [`ah-specs.md`](../.agents/rules/ah-specs.md).
 
 ## 1. Сообщения коммитов
@@ -39,31 +39,31 @@ arch(storage): отделить контракт хранилища от EF Core
   в том числе коммиты, которыми площадка вливает PR в базовую ветку, проверяются в release PR.
 - О превышении предела длины заголовка Check только предупреждает: squash площадки дописывает к заголовку
   номер запроса, а такой коммит уже не переписать.
-- Текст не по-русски хук и Check отклоняют; коммит, который уже лежит в `{{git.baseBranch}}`, Check в
+- Текст не по-русски хук и Check отклоняют; коммит, который уже лежит в `{{git.settings.baseBranch}}`, Check в
   release PR только называет предупреждением: историю базовой ветки не переписывают.
 
 В рабочей копии задачи конвейера хук `commit-msg` проверяет то же до коммита и добавляет трейлеры, в том
 числе коммиту слияния (`Merge ...`); в основном клоне формат проверяет {{#if module:ci}}Check{{else}}локальный `check-all.py`{{/if}} (§5). Состав трейлеров -
 [git-хуки]({{harness.docs}}/harness-parameters.md#githooks), ключи номеров задачи и PR за веткой -
-[`project.gitConfigPrefix`]({{harness.docs}}/harness-parameters.md#манифест-проекта). Номер PR, открытого
-вне конвейера, записывает `git config branch.<ветка>.<префикс>-pr <номер>`, где `<префикс>` -
-`project.gitConfigPrefix`. Первые коммиты могут остаться без трейлера PR: ради него историю не переписывают.
+префикс из `project.name` ([манифест]({{harness.docs}}/harness-parameters.md#манифест-проекта)). Номер PR, открытого
+вне конвейера, записывает `git config branch.<ветка>.<префикс>-pr <номер>`, где `<префикс>` печатает
+`./.harness/hooks/python.cmd .harness/kit/lib/manifest.py prefix`. Первые коммиты могут остаться без трейлера PR: ради него историю не переписывают.
 
 ## 2. Ветки
 
-- База PR - `{{git.baseBranch}}`; напрямую в `{{git.baseBranch}}` и `{{git.releaseBranch}}` не коммитят.
-  В `{{git.releaseBranch}}` идут только `release/vX.Y.Z` от {{git.baseBranch}} и хотфикс от
-  {{git.releaseBranch}}: push в `{{git.releaseBranch}}` запускает релиз (§11).
+- База PR - `{{git.settings.baseBranch}}`; напрямую в `{{git.settings.baseBranch}}` и `{{git.settings.releaseBranch}}` не коммитят.
+  В `{{git.settings.releaseBranch}}` идут только `release/vX.Y.Z` от {{git.settings.baseBranch}} и хотфикс от
+  {{git.settings.releaseBranch}}: push в `{{git.settings.releaseBranch}}` запускает релиз (§11).
 - Серию связанных PR человек ведет в своей интеграционной ветке: создает ее сам, задает базой задач
-  флагом `--base` при входе в конвейер и сам вливает в `{{git.baseBranch}}`. Задачу с закрывающей
+  флагом `--base` при входе в конвейер и сам вливает в `{{git.settings.baseBranch}}`. Задачу с закрывающей
   ссылкой закрывают после этого слияния, а не после мержа PR в интеграционную ветку.
-- Имя ветки задает конвенция `git.branchConvention` манифеста - сейчас `{{git.branchConvention}}`; ее
+- Имя ветки задает конвенция `git.settings.branchConvention` манифеста - сейчас `{{git.settings.branchConvention}}`; ее
   выбирает владелец при настройке harness, действует она и для агента, и для человека:
 
   | Конвенция | С задачей | Без задачи | Префикс |
   | --- | --- | --- | --- |
   | `conventional` | `{тип}/{задача}-{слаг}` | `{тип}/{слаг}` | тип Conventional Commits заголовка PR из §1 |
-  | `gitflow` | `{поток}/{задача}-{слаг}` | `{поток}/{слаг}` | `feat` - `feature`, `fix` - `bugfix`, исправление в `{{git.releaseBranch}}` - `hotfix`, остальные типы - `chore` |
+  | `gitflow` | `{поток}/{задача}-{слаг}` | `{поток}/{слаг}` | `feat` - `feature`, `fix` - `bugfix`, исправление в `{{git.settings.releaseBranch}}` - `hotfix`, остальные типы - `chore` |
 
   `{задача}` - ключ задачи трекера как есть: {{#if module:tracker/jira}}`PROJ-42`{{else}}номер `123`{{/if}}.
   `{слаг}` - кебаб-кейс по смыслу задачи, до 64 символов: строчная латиница, цифры, одиночные дефисы.
@@ -74,7 +74,7 @@ arch(storage): отделить контракт хранилища от EF Core
 - Ветки `release/vX.Y.Z` и `back-merge/...` задает процесс релиза (§11), конвенция их не меняет.
 - Ветку агента выделяет до запуска и убирает после мержа только `task-worktree.py`:
   [авторская рабочая копия](../.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия). Событие задачи в CI выделяет ветку до
-  сессии: тип - по метке типа задачи (поле `commit` метки в `policies.issues.types` методологии), без
+  сессии: тип - метка типа задачи, тип Conventional Commits из §1, без
   такой метки - `fix`; слаг - по заголовку задачи. Даты и запасные суффиксы не добавляются.
 - В конвейере агент коммитит в ветку конвенции только из выделенной копии; чужую ветку открытого PR
   продолжает копией `task-worktree.py start --change <номер> --json`. Вне конвейера агент коммитит в
@@ -96,9 +96,9 @@ arch(storage): отделить контракт хранилища от EF Core
 
 - PR несет одну тему: новая несвязанная работа идет отдельным PR.
   {{#if setting:agents.findings=same-pr}}Попутная находка остается здесь по [`ah-scope-findings.md`](../.agents/rules/ah-scope-findings.md).{{else}}С попутной находкой поступают по [`ah-scope-findings.md`](../.agents/rules/ah-scope-findings.md).{{/if}}
-- Предел размера PR задает `policies.size` методологии: число файлов и строк диффа без путей
-  `docs.generatedSegments` и `docs.generatedPrefixes`, вендорного `.specify/`, шаблонов
-  `policies.size.exclude`, файлов с ролями `managed` и `json` в `.harness/kit/state/files.json` и
+- Предел размера PR задает правило `pr-size` манифеста: число файлов и строк диффа без путей
+  `ignored`, вендорного `.specify/`, шаблонов
+  `rules.pr-size.settings.exclude`, файлов с ролями `managed` и `json` в `.harness/kit/state/files.json` и
   содержимого блоков harness в файлах с ролью `block`: их пишет установщик из комплекта, а строки блока
   project считаются. Release PR и обратное слияние несут уже проверенные PR и не считаются.
   - PR сверх предела делится в стек: следующий PR открывается с base на head предыдущего и несет свою
@@ -136,7 +136,7 @@ arch(storage): отделить контракт хранилища от EF Core
     изменение выполнить не может, не отмечается и называет причину.
 - Тело коммита, которым вливается PR, не пустое: оно повторяет итог PR - что изменено, зачем, что снято
   и чем заменено. Агент собирает его той же командой `render commit/message` (§1) с `--change <PR>`
-  ([тексты агента]({{harness.docs}}/templates.md#тексты-агента)). {{#if module:forge/gitlab}}Сообщение при мерже GitLab
+  ([тексты агента]({{harness.docs}}/templates.md#тексты-агента)). {{#if module:git/gitlab}}Сообщение при мерже GitLab
   заменяет шаблон проекта целиком, поэтому агент передает вывод целиком, а заголовок заканчивает номером
   запроса `(!N)`.{{else}}При мерже агент передает только тело - строки вывода после заголовка: заголовок
   коммита слияния с номером запроса `(#N)` ставит площадка.{{/if}} По этому номеру релиз находит влитые PR.
@@ -150,9 +150,9 @@ arch(storage): отделить контракт хранилища от EF Core
 
   | Направление | Способ |
   | --- | --- |
-  | задача в `{{git.baseBranch}}`, хотфикс в `{{git.releaseBranch}}` | шаг `merge` процесса `processes.merge` |
-  | `{{git.baseBranch}}` или `release/*` в `{{git.releaseBranch}}` | `processes.release-merge` |
-  | обратное слияние `back-merge/*` в `{{git.baseBranch}}` | `processes.release-back-merge` |
+  | задача в `{{git.settings.baseBranch}}`, хотфикс в `{{git.settings.releaseBranch}}` | шаг `merge` процесса `processes.merge` |
+  | `{{git.settings.baseBranch}}` или `release/*` в `{{git.settings.releaseBranch}}` | `processes.release-merge` |
+  | обратное слияние `back-merge/*` в `{{git.settings.baseBranch}}` | `processes.release-back-merge` |
 
   PR вливается одной простой командой - инструментом мержа площадки или `gh pr merge` с флагом способа;
   `git merge` с пушем в базовую ветку или ветку релиза, обертки и вложенные оболочки для мержа не
@@ -216,7 +216,7 @@ Git-хуки комплект ставит всегда. Вне конвейер
 - Не переименовывай термины, заголовки и имена без функциональной необходимости.
 
 Смысл, адресат, ошибки, оформление и объем - по [стандарту текста](../.agents/rules/ah-text.md), в том числе
-в коде, скриптах и публикациях. Вычитка - скилл [ah-docs-text](../.agents/skills/ah-docs-text/SKILL.md). Машинные файлы - `docs.machineTextPrefixes` [манифеста](project/manifest.json).
+в коде, скриптах и публикациях. Вычитка - скилл [ah-docs-text](../.agents/skills/ah-docs-text/SKILL.md). Машинные файлы - каталоги комплекта, агентов и модуля `sdd`, их объявляет комплект.
 
 ## 8. Тесты: бюджет и критерий полезности
 
@@ -238,23 +238,23 @@ Git-хуки комплект ставит всегда. Вне конвейер
 ## 11. Релиз и хотфикс
 
 {{#if module:release/tag-flow}}
-- Релиз запускает push в `{{git.releaseBranch}}`, код попадает туда только через PR. Срез, обратное
+- Релиз запускает push в `{{git.settings.releaseBranch}}`, код попадает туда только через PR. Срез, обратное
   слияние, версию, major и откат ведет `release.py`; состав и условия Ready печатает
   `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan release`.
-- Обратное слияние в `{{git.baseBranch}}` всегда идет PR из отдельной ветки `back-merge/vX.Y.Z` на SHA
-  выпуска, никогда с head `{{git.releaseBranch}}`: площадка с автоудалением веток после мержа удалила бы
-  `{{git.releaseBranch}}`. Ветку и PR создает `release.py back-merge --tag vX.Y.Z --ref <SHA коммита тега>`
-  через API поставщика кода. После отката и без коммитов выпуска вне `{{git.baseBranch}}` обратного
+- Обратное слияние в `{{git.settings.baseBranch}}` всегда идет PR из отдельной ветки `back-merge/vX.Y.Z` на SHA
+  выпуска, никогда с head `{{git.settings.releaseBranch}}`: площадка с автоудалением веток после мержа удалила бы
+  `{{git.settings.releaseBranch}}`. Ветку и PR создает `release.py back-merge --tag vX.Y.Z --ref <SHA коммита тега>`
+  через API поставщика кода. После отката и без коммитов выпуска вне `{{git.settings.baseBranch}}` обратного
   слияния нет.
-- Баг, найденный в release PR, чинится задачей в {{git.baseBranch}} с обычным ревью. После мержа фикса
+- Баг, найденный в release PR, чинится задачей в {{git.settings.baseBranch}} с обычным ревью. После мержа фикса
   release PR закрывается, ветка удаляется, релиз срезается заново.
-- Хотфикс - ветка `fix` по конвенции (§2) от `origin/{{git.releaseBranch}}` и PR в `{{git.releaseBranch}}`
+- Хотфикс - ветка `fix` по конвенции (§2) от `origin/{{git.settings.releaseBranch}}` и PR в `{{git.settings.releaseBranch}}`
   с обычным ревью; его мерж запускает релиз хотфикса. Задачу хотфикса закрывают после обратного
-  слияния в `{{git.baseBranch}}`, а не после мержа PR в `{{git.releaseBranch}}`.
+  слияния в `{{git.settings.baseBranch}}`, а не после мержа PR в `{{git.settings.releaseBranch}}`.
 - Кто вливает release PR и PR правок, задает флаг `--merge` скилла
   [`ah-release`](../.agents/skills/ah-release/SKILL.md). Мерж release PR запускает выкатку.
 - Сессия релиза (`/ah-release`) ведет обе правки сама, без задачи, из ветки без задачи по конвенции (§2):
-  фикс в {{git.baseBranch}} проходит обычный круг ревью, хотфикс упавшего релиза в `{{git.releaseBranch}}` -
+  фикс в {{git.settings.baseBranch}} проходит обычный круг ревью, хотфикс упавшего релиза в `{{git.settings.releaseBranch}}` -
   без кругов ревью. Гейты PR, в том числе размер, держат обе.
 {{else}}
 Публикацию выполняет конвейер проекта; точки входа и ручные подтверждения задают конфигурация CI и
@@ -266,8 +266,8 @@ Git-хуки комплект ставит всегда. Вне конвейер
 {{#if module:tracker}}
 - Заголовок задает шаблон `issue/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)), в комплекте - одна фраза о проблеме или результате прикладным языком, без префиксов: тип и приоритет
   несут метки. Агент собирает его командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/title --set Summary=<итог> --set Type=<метка типа> --set Priority=<метка приоритета> --out <файл>`.
-- Метка типа - ровно одна из `policies.issues.types` методологии, метка приоритета - из
-  `policies.issues.priorities`, когда приоритет известен. Там же значение каждой метки; в GitHub Issues
+- Метка типа - ровно один тип Conventional Commits из §1, метка приоритета - из
+  `modules.tracker.settings.priorities` манифеста, когда приоритет известен; в GitHub Issues
   метки создает `forge-setup.py`.
 - Разделы тела задает форма задачи ([где лежит]({{harness.docs}}/templates.md#где-лежат)), текст - по
   [стандарту текста](../.agents/rules/ah-text.md#задачи-изменения-и-ответы-агента). Разделы:
@@ -324,7 +324,7 @@ Git-хуки комплект ставит всегда. Вне конвейер
 
 ## 14. Два разных отказа
 
-- **Идентичность проекта обязательна.** Без `project.gitConfigPrefix` и адресов `forge` и `tracker` хук
+- **Идентичность проекта обязательна.** Без `project.name` и адресов `git` и `tracker` хук
   `commit-msg` отклоняет коммит: из них он собирает трейлеры `Issue` и `PR`. Запасных значений нет.
 - **Необязательные настройки имеют запасные значения.** Ненайденный ключ дает значение по умолчанию, поэтому
   опечатку в пути манифеста гейт не отличит от отказа от значения. Форму манифеста проверяет `shape_problems`.

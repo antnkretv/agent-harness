@@ -462,7 +462,7 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
 def linked(text: str, change: bool) -> str:
     import forge
 
-    ref = git("rev-parse", "HEAD") if change else required("git.baseBranch")
+    ref = git("rev-parse", "HEAD") if change else required("git.settings.baseBranch")
     tree = ref if change else f"origin/{ref}"
 
     def absolute(found: re.Match) -> str:

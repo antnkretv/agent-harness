@@ -164,7 +164,7 @@ def composition(kit: dict) -> list[str]:
     problems += listing_problems(kit)
     problems += settings_problems()
     tree = ast.parse((KIT / "payload/.harness/scripts/areas.py").read_text(encoding="utf-8"))
-    service = sorted(next(ast.literal_eval(node.value) for node in tree.body
+    service = sorted(next([ast.literal_eval(key) for key in node.value.keys] for node in tree.body
                           if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SERVICE"))
     if service != sorted(SERVICE_AREAS):
         problems.append(msg("kit_service_areas", ", ".join(service), ", ".join(SERVICE_AREAS)))
@@ -173,7 +173,8 @@ def composition(kit: dict) -> list[str]:
     problems += [msg("kit_dep_purpose_stale", key) for key in INSTALLER_MESSAGES if key.startswith("dep_") and key not in named]
     for item in kit.get("dependencies", []):
         if item.get("pinSetting"):
-            pinned = lookup(effective({"modules": {name: {} for name in modules["modules"]}}), item["pinSetting"])
+            pinned = lookup(effective({"modules": {name: {"extensions": {extension: {} for extension in spec.get("extensions", {})}}
+                                                   for name, spec in modules["modules"].items()}}), item["pinSetting"])
             if pinned != item.get("pinned"):
                 problems.append(msg("kit_pin_drift", item["name"], item.get("pinned"), item["pinSetting"], pinned or "-"))
         if item.get("pinFile"):
@@ -276,7 +277,7 @@ def workflow_role_problems(modules: dict) -> list[str]:
     адаптера поставщика: его файл читает ее вызовом workflow("<роль>")."""
     roles = sorted(METHODOLOGY_FORM["properties"]["processes"]["each"]["properties"]["steps"]["properties"]["workflow"]["values"])
     problems = []
-    for name, spec in sorted(modules["modules"]["forge"]["extensions"].items()):
+    for name, spec in sorted(modules["git"]["extensions"].items()):
         named = spec.get("workflows", {})
         if not set(roles) <= set(named):
             problems.append(msg("kit_workflow_roles", f"forge/{name}", ", ".join(sorted(named)), ", ".join(roles)))
@@ -314,7 +315,7 @@ def notification_problems(kit: dict, modules: dict) -> list[str]:
             problems.append(msg("kit_notify_foreign", path))
     needed = sum("secret" in setting.get("sources", []) for meta in channels.values()
                  for setting in meta.get("settings", {}).values())
-    release = modules["modules"]["forge"]["extensions"]["github"]["workflows"]["release"]
+    release = modules["git"]["extensions"]["github"]["workflows"]["release"]
     slots = len(set(SECRET_SLOT.findall((KIT / "payload" / release).read_text(encoding="utf-8"))))
     if needed > slots:
         problems.append(msg("kit_notify_slots", release, slots, needed))
@@ -330,7 +331,7 @@ def catalog_items(modules: dict) -> dict[str, tuple[str, str] | None]:
     items: dict[str, tuple[str, str] | None] = {}
     for path, settings in setting_holders(modules):
         items[path] = None
-        items |= {f"{path}.{key}": (setting["kind"], setting["shape"]) for key, setting in settings.items()}
+        items |= {f"{path}.{key}": (setting["kind"], setting["shape"]) for key, setting in settings.items() if not setting.get("fixed")}
     return items
 
 

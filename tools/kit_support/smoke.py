@@ -58,17 +58,20 @@ def pairs(answers) -> dict[str, str]:
 def matrix_cases(base: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
     """Варианты матрицы по каталогу поверх базы: каждое расширение модуля, включение модуля без расширений и
     выключение модуля базы. Ответ варианта несет обязательные настройки и модули из requires, которых нет в базе."""
-    modules = catalog()["modules"]
+    modules = {**catalog()["modules"], "git": catalog()["git"]}
+
+    def key(name: str) -> str:
+        return name if name == "git" else f"modules.{name}"
 
     def chosen(name: str, value: str) -> bool:
-        return base.get(f"modules.{name}", "off") not in ("off", "") and (not value or value in base[f"modules.{name}"].split(","))
+        return base.get(key(name), "off") not in ("off", "") and (not value or value in base[key(name)].split(","))
 
     def answered(name: str, value: str) -> dict[str, str]:
-        module, found = modules[name], {f"modules.{name}": value}
+        module, found = modules[name], {key(name): value}
         if value == "off":
             return found
-        for prefix, settings in ((f"modules.{name}.settings", module.get("settings", {})),
-                                 (f"modules.{name}.extensions.{value}.settings",
+        for prefix, settings in ((f"{key(name)}.settings", module.get("settings", {})),
+                                 (f"{key(name)}.extensions.{value}.settings",
                                   module.get("extensions", {}).get(value, {}).get("settings", {}))):
             found |= {f"{prefix}.{key}": MATRIX_VALUES[key] for key, setting in settings.items()
                       if setting.get("required") or key in MATRIX_VALUES}
@@ -79,7 +82,7 @@ def matrix_cases(base: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
         return found
 
     cases = []
-    for name, module in modules.items():
+    for name, module in catalog()["modules"].items():
         values = [*module.get("extensions", {})] or ["on"]
         values += ["off"] if chosen(name, "") and "off" in module else []
         cases += [(f"{name}={value}", answered(name, value)) for value in values if not chosen(name, value)]
@@ -310,7 +313,7 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="check-all.py --stage")
         project = self.read_json(PROJECT)
-        self.check(msg("smoke_stage_clean"), not any("enabled" in entry for entry in project.get("rules", {}).values()))
+        self.check(msg("smoke_stage_clean"), not any(entry.get("enabled") is False for entry in project.get("rules", {}).values()))
         self.commit("chore: гейты на коде проекта")
         self.installed_head = run(["git", "rev-parse", "HEAD"], self.repo).stdout.strip()
         return self.expect(msg("smoke_verify"), self.harness("verify"))
@@ -389,7 +392,7 @@ class Smoke:
                     reason=".agents/rules/legacy.mdc")
         self.restore()
         manifest = self.read_json(PROJECT)
-        manifest["rules"] = {"adr-reference": {"enabled": True}}
+        manifest["rules"] = {"adr-reference": {"enabled": "false"}}
         self.write_json(PROJECT, manifest)
         self.expect(msg("smoke_silent_disable"), self.harness("verify", "--no-gates"), -1, reason="adr-reference")
         self.restore()
@@ -514,9 +517,9 @@ class Smoke:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, verify проходит, повторный apply ничего не
         меняет, а самопроверки адаптеров GitLab и Jira проходят в установленном дереве."""
         self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
-        answers = (SMOKE_ANSWERS[0], "modules.forge=gitlab",
-                   "modules.forge.extensions.gitlab.settings.project=acme/platform/smoke",
-                   "modules.forge.extensions.gitlab.settings.url=https://gitlab.example.com", "modules.tracker=jira",
+        answers = (SMOKE_ANSWERS[0], "git=gitlab",
+                   "git.extensions.gitlab.settings.project=acme/platform/smoke",
+                   "git.extensions.gitlab.settings.url=https://gitlab.example.com", "modules.tracker=jira",
                    "modules.tracker.extensions.jira.settings.url=https://example.atlassian.net",
                    "modules.tracker.extensions.jira.settings.projects=PROJ", *GITLAB_ANSWERS)
         if not self.configure(msg("smoke_gitlab_configure"), *answers):
@@ -579,7 +582,7 @@ class Smoke:
             self.expect(msg("smoke_title_format", subject), ["bash", ".harness/kit/scripts/check/commit-format.sh", str(message)], code)
             said = self.linted("update_merge_request", subject)
             self.check(msg("smoke_title_lint", subject), not said if code == 0 else "commit/title" in said)
-        self.check(msg("smoke_issue_title", "[bug] проверка"), not self.linted("create_issue", "[bug] проверка"))
+        self.check(msg("smoke_issue_title", "[feat] проверка"), not self.linted("create_issue", "[feat] проверка"))
         self.check(msg("smoke_issue_title_bare"), "issue/title" in self.linted("create_issue", "проверка"))
         run(["git", "switch", "-q", "-"], self.repo)
         self.restore()
@@ -636,6 +639,17 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_bare_verify"), self.harness("verify"))
 
+    def relocated(self) -> None:
+        """Пути docs манифеста переносят документы проекта: init кладет заготовки по ним, а гейты и verify читают их."""
+        self.bootstrap()
+        self.owner_answers["docs"] = json.dumps({key: "handbook/" + value.removeprefix("docs/") for key, value in catalog()["docs"].items()})
+        if not self.answered(msg("smoke_docs_init"), self.init()):
+            return
+        self.check(msg("smoke_docs_placed"), (self.repo / "handbook" / "README.md").is_file()
+                   and not (self.repo / "docs" / "README.md").exists())
+        self.commit("chore: установка комплекта")
+        self.expect(msg("smoke_docs_verify"), self.harness("verify"))
+
     def fresh(self) -> None:
         self.repo.mkdir(parents=True)
         run(["git", "init", "-q", "-b", "develop"], self.repo)
@@ -647,13 +661,13 @@ class Smoke:
         if not passed:
             print(done.output[-4000:], flush=True)
         self.expect(msg("smoke_fresh_hint"), self.apply() + ["--stage-gates"], reason="apply --stage-gates")
-        self.check(msg("smoke_fresh_unstaged"), "rules" not in self.read_json(PROJECT))
+        self.check(msg("smoke_fresh_unstaged"), not any(entry.get("enabled") is False for entry in self.read_json(PROJECT).get("rules", {}).values()))
         self.write("docs/broken.md", "# Ссылка\n\n[Битая](gone.md).\n")
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="check-all.py --stage")
         rules = self.read_json(PROJECT).get("rules", {})
         staged = run(["git", "diff", "--cached", "--name-only"], self.repo).stdout.split()
-        self.check(msg("smoke_stage_off"), any(entry == {"enabled": False} for entry in rules.values())
+        self.check(msg("smoke_stage_off"), any(entry.get("enabled") is False for entry in rules.values())
                    and PROJECT in staged and set(staged) <= {PROJECT, ".harness/project/lock.json"})
 
     def reported(self) -> None:
@@ -903,6 +917,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         report.reported()
         fresh = Smoke(kit_folder, [], root / "fresh")
         fresh.fresh()
+        relocated = Smoke(kit_folder, [], root / "relocated")
+        relocated.relocated()
         ruled = Smoke(kit_folder, [], root / "ruled")
         ruled.ruled()
         foreign = Smoke(kit_folder, [], root / "foreign")
@@ -923,6 +939,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, relocated, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

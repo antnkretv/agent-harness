@@ -72,7 +72,7 @@
       "prompt": ".harness/kit/prompts/steps/merge/after-merge.md#after-merge"
     },
     "Priority": {
-      "about": "метка приоритета задачи из policies.issues.priorities; неизвестен - пусто",
+      "about": "метка приоритета задачи из настройки трекера priorities; неизвестен - пусто",
       "prompt": ".harness/kit/process.md#12-задачи"
     },
     "ReviewReport": {
@@ -107,7 +107,7 @@
       "prompt": ".harness/kit/prompts/steps/review/review.md#review-comments"
     },
     "Type": {
-      "about": "тип: у коммита - из типов комплекта, у задачи - метка из policies.issues.types",
+      "about": "тип Conventional Commits из типов комплекта",
       "prompt": ".harness/kit/process.md#1-сообщения-коммитов",
       "required": true
     }

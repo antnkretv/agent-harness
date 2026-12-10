@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, setting_or_default, validate, wanted
+from .catalog import effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, setting_or_default, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, plan
 from .resources import (
@@ -494,7 +494,6 @@ def verify(args: argparse.Namespace) -> int:
     project = effective(raw)
     catalog = load_catalog()
     findings = [Finding("error", line) for line in validate(raw, root, catalog)]
-    findings += [Finding("error", msg("verify_manifest_default", PROJECT, key)) for key in defaulted(raw)]
     if findings:
         return reported(lock, findings)
     if manifest_moved(root, lock):
@@ -508,6 +507,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += app_entries(root, project)
     findings += stack_files(root, project)
     findings += tools(kit, project)
+    findings += remote_facts(root, project)
     hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
     if hooks != GITHOOKS:
         findings.append(Finding("error", msg("verify_hooks_path", hooks or "-")))
@@ -522,6 +522,22 @@ def verify(args: argparse.Namespace) -> int:
         if not args.no_probes:
             findings += probes(root, project, off, absent)
     return reported(lock, findings)
+
+
+def remote_facts(root: Path, project: dict) -> list[Finding]:
+    from .configure import origin_parts
+
+    origin = origin_parts(root)
+    if not origin.get("path"):
+        return []
+    found = []
+    for name, entry in ((project.get("git") or {}).get("extensions") or {}).items():
+        settings = entry.get("settings") if isinstance(entry, dict) and isinstance(entry.get("settings"), dict) else {}
+        server = "https://github.com" if origin["host"] == "github.com" else origin["server"]
+        for key, fact in (("repo" if name == "github" else "project", origin["path"]), ("url", server)):
+            if settings.get(key) and settings[key] != fact:
+                found.append(Finding("warning", msg("verify_remote_fact", name, key, settings[key], fact)))
+    return found
 
 
 def reported(lock: dict, findings: list) -> int:

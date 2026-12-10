@@ -9,8 +9,8 @@
 
 ## Конвейер релиза
 
-Релиз - push в `git.releaseBranch`. Разработка, Check и ревью идут на `git.baseBranch`; в релиз уходит
-только то, что влилось в `git.releaseBranch`. Шаги релиза держит
+Релиз - push в `git.settings.releaseBranch`. Разработка, Check и ревью идут на `git.settings.baseBranch`; в релиз уходит
+только то, что влилось в `git.settings.releaseBranch`. Шаги релиза держит
 [`release.py`](../../payload/.harness/scripts/release.py) над интерфейсом поставщика кода. GitHub
 вызывает его из `release.yml`, GitLab - из задач `harness-release-*` дочернего конвейера
 `.gitlab/ci/release-pipeline.yml`; этот конвейер запускает задача `harness-release` файла
@@ -51,15 +51,15 @@
 приемки после выката; ее видят тело release PR и уведомление. Без модуля `tracker` или при отказе трекера
 релиз идет дальше: прогон получает предупреждение, а текст называет только PR.
 
-**Ветки.** В `git.releaseBranch` приходят `release/vX.Y.Z`, срезанная `release.py cut` с `git.baseBranch`, и
-хотфикс от `git.releaseBranch`. Release PR и PR обратного слияния открывает конвейер, вливает их человек.
+**Ветки.** В `git.settings.releaseBranch` приходят `release/vX.Y.Z`, срезанная `release.py cut` с `git.settings.baseBranch`, и
+хотфикс от `git.settings.releaseBranch`. Release PR и PR обратного слияния открывает конвейер, вливает их человек.
 
-**Срез.** Ручной запуск `release-cut.yml` на `git.baseBranch` (задание `cut`) у GitHub или ручной конвейер на
-`git.baseBranch` с `HARNESS_RELEASE=cut` (задача `harness-release-cut`) у GitLab вызывает
+**Срез.** Ручной запуск `release-cut.yml` на `git.settings.baseBranch` (задание `cut`) у GitHub или ручной конвейер на
+`git.settings.baseBranch` с `HARNESS_RELEASE=cut` (задача `harness-release-cut`) у GitLab вызывает
 `release.py cut --push`. Команда через API поставщика кода создает ветку `release/vX.Y.Z` на голове
-`git.baseBranch` и открывает черновой PR в `git.releaseBranch`. Тело называет PR диапазона по сообщениям
+`git.settings.baseBranch` и открывает черновой PR в `git.settings.releaseBranch`. Тело называет PR диапазона по сообщениям
 коммитов, включая коммиты слияния, кроме PR потока релиза - из `release/*`, `back-merge/*`,
-`git.releaseBranch` и `git.baseBranch`.
+`git.settings.releaseBranch` и `git.settings.baseBranch`.
 
 Без `--push` команда показывает состав; номер в имени ветки - прогноз, окончательный тег считает задача
 плана. Если после последнего тега изменений нет, срез печатает уведомление, и прогон проходит. Повтор
@@ -69,8 +69,8 @@
 **Обратное слияние.** После тега задача обратного слияния (`back-merge` у GitHub,
 `harness-release-back-merge` у GitLab) вызывает `release.py back-merge`. Обратное слияние нужно только при
 правках ветки выпуска или хотфиксе: дерево выпущенного коммита отличается от дерева его точки ветвления с
-`git.baseBranch`, а merge-коммит release PR правкой не считается. Тогда команда создает ветку `back-merge/vX.Y.Z` на точном SHA
-выпуска, сверяет ее голову и открывает PR в `git.baseBranch`. Отчет называет этот PR. Откат и уже
+`git.settings.baseBranch`, а merge-коммит release PR правкой не считается. Тогда команда создает ветку `back-merge/vX.Y.Z` на точном SHA
+выпуска, сверяет ее голову и открывает PR в `git.settings.baseBranch`. Отчет называет этот PR. Откат и уже
 выпущенный коммит обратного слияния не открывают.
 
 **Токен записи.** Задания среза и обратного слияния создают ветку и PR токеном площадки: `GH_TOKEN` у
@@ -84,7 +84,7 @@ PAT с правами записи Contents, Pull requests и Workflows. Workflo
 
 **Ручной запуск и откат.** У GitHub ручной запуск `release.yml` с `major` повышает major, с
 `version=vX.Y.Z` - выкладывает коммит этого тега без нового тега. У GitLab ручной конвейер на
-`git.releaseBranch` несет переменную `HARNESS_RELEASE`: `head` - релиз головы ветки, `major` - релиз с
+`git.settings.releaseBranch` несет переменную `HARNESS_RELEASE`: `head` - релиз головы ветки, `major` - релиз с
 повышением major, `vX.Y.Z` - откат на выпущенную версию.
 
 ## Сессия релиза

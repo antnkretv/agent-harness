@@ -9,7 +9,7 @@ import sys
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import manifest_defaults  # noqa: E402
-from manifest_defaults import STACK, dotnet_solutions, effective, manifest_shape, merged, module_on, shape_problems, switched_off  # noqa: E402
+from manifest_defaults import GIT, STACK, dotnet_solutions, effective, manifest_shape, merged, module_on, shape_problems, switched_off  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
@@ -102,8 +102,30 @@ def get(path: str, default, file: str = MANIFEST):
     return value
 
 
+def machine_text() -> list[str]:
+    paths = enabled(_data(MANIFEST))
+    found = list(catalog().get("machineText") or [])
+    for name, spec in (catalog().get("modules") or {}).items():
+        found += [item for extension, meta in (spec.get("extensions") or {}).items() if f"{name}/{extension}" in paths
+                  for item in meta.get("machineText") or []]
+    return found
+
+
+def ignored_path(path: str, items) -> bool:
+    for item in items:
+        if not isinstance(item, str) or not item:
+            continue
+        if item.endswith("/") and (path.startswith(item) or f"/{item.strip('/')}/" in f"/{path}") or path == item:
+            return True
+    return False
+
+
+def git_prefix() -> str:
+    return manifest_defaults.git_prefix(project())
+
+
 def doc_path(name: str) -> str:
-    return str(required(f"docs.paths.{name}"))
+    return str(manifest_defaults.doc_places(project().get("docs") or {})[name] if name == "platform" else required(f"docs.{name}"))
 
 
 def required(path: str):
@@ -234,7 +256,11 @@ def catalog() -> dict:
 
 
 def catalog_module(name: str) -> dict:
-    return (catalog().get("modules") or {}).get(name) or {}
+    return (catalog().get(GIT) if name == GIT else (catalog().get("modules") or {}).get(name)) or {}
+
+
+def module_entry(project: dict, name: str):
+    return project.get(GIT) if name == GIT else (project.get("modules") or {}).get(name)
 
 
 def event_readers() -> list[str]:
@@ -242,14 +268,14 @@ def event_readers() -> list[str]:
 
 
 def module_setting(project: dict, module: str, key: str):
-    entry = (project.get("modules") or {}).get(module)
+    entry = module_entry(project, module)
     values = entry.get("settings") or {} if module_on(entry) else {}
     return values[key] if key in values else catalog_module(module)["settings"][key]["default"]
 
 
 def workflow(role: str) -> str:
-    known = catalog_module("forge").get("extensions") or {}
-    return next((str(known[name]["workflows"][role]) for name in extensions("forge")
+    known = catalog_module(GIT).get("extensions") or {}
+    return next((str(known[name]["workflows"][role]) for name in extensions(GIT)
                  if role in (known.get(name) or {}).get("workflows", {})), "")
 
 
@@ -302,7 +328,7 @@ def entry_extensions(entry: object) -> dict[str, dict]:
 
 
 def extensions(module: str) -> dict[str, dict]:
-    return entry_extensions(_walk(f"modules.{module}", MANIFEST))
+    return entry_extensions(module_entry(_data(MANIFEST), module))
 
 
 def module_paths() -> list[str]:
@@ -324,7 +350,7 @@ def modules_at(folder: str) -> set[str]:
 
 def _settings(path: str) -> tuple[dict, dict] | None:
     name, _, extension = path.partition("/")
-    entry = _walk(f"modules.{name}", MANIFEST)
+    entry = module_entry(_data(MANIFEST), name)
     if not module_on(entry):
         return None
     spec = catalog_module(name)
@@ -498,6 +524,7 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description=msg("manifest_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("prefix", help=msg("manifest_cli_prefix"))
     got = commands.add_parser("get", help=msg("manifest_cli_get"))
     got.add_argument("file", metavar="ФАЙЛ")
     got.add_argument("path", metavar="ПУТЬ")
@@ -506,6 +533,9 @@ def main() -> int:
     slotted.add_argument("--slots", type=int, default=3, help=msg("manifest_cli_slots"))
     slotted.add_argument("--json", action="store_true", help=msg("help_json"))
     args = parser.parse_args()
+    if args.command == "prefix":
+        print(git_prefix())
+        return 0
     if args.command == "get":
         found = values(args.path, args.file)
         if not found:

@@ -37,7 +37,7 @@ CYRILLIC = dict(zip(map(chr, (*range(0x430, 0x450), 0x451)),
 
 
 def gitflow() -> bool:
-    return required("git.branchConvention") == "gitflow"
+    return required("git.settings.branchConvention") == "gitflow"
 
 
 def branch_kinds() -> tuple[str, ...]:
@@ -47,7 +47,7 @@ def branch_kinds() -> tuple[str, ...]:
 def branch_kind(commit_type: str, base: str = "") -> str:
     if not gitflow():
         return commit_type
-    if commit_type == "fix" and base.removeprefix("origin/") == required("git.releaseBranch"):
+    if commit_type == "fix" and base.removeprefix("origin/") == required("git.settings.releaseBranch"):
         return "hotfix"
     return FLOWS.get(commit_type, "chore")
 

@@ -23,6 +23,7 @@ import sys
 import tempfile
 import time
 from ci_common import AGENT_RUN, TASK_BASE, ROOT, SCRIPT_TREE, agent_run_command, forge, get, git, methodology, msg, say, setting
+from manifest import git_prefix
 from process_config import RUNNER_KINDS, phrases
 from authorship import sign
 from review_inputs import BASE_CONFIG, snapshot
@@ -88,9 +89,7 @@ def phrase(base: str, name: str) -> str:
 
 
 def bound(pr: str) -> str:
-    prefix = get("project.gitConfigPrefix", "")
-    if not prefix:
-        return msg("local_no_identity")
+    prefix = git_prefix()
     branch = git("rev-parse", "--abbrev-ref", "HEAD", check=False)
     registered = git("config", "--get", f"branch.{branch}.{prefix}-pr", check=False)
     if not registered:

@@ -10,7 +10,7 @@ from pathlib import Path
 import ci_common
 import dotnet_sdk
 import node_stack
-from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, doc_path, get_list, project_solutions, get_records, msg, rules_by_id, tracked, workflow_files
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, dated, doc_path, get_list, project_solutions, get_records, msg, rules_by_id, tracked, workflow_files
 from generated_sources import generated
 
 ROOT = Path(ci_common.ROOT)
@@ -33,7 +33,7 @@ DOCUMENTED_IMAGE_VERSION = re.compile(
     rf"(?i)(?:(?:postgres|redis|node|python|aspnet|dotnet|golang|eclipse-temurin):{IMAGE_VERSION_TAG}\b|"
     rf"mcr\.microsoft\.com/[^\s`]+:{IMAGE_VERSION_TAG}\b)")
 DOCUMENTED_TFM_VERSION = re.compile(r"(?i)\bnet\d+\.\d+\b")
-HISTORICAL_PREFIXES = (*get_list("docs.historicalPrefixes", ()), doc_path("adr").rstrip("/") + "/")
+HISTORICAL_PREFIXES = (doc_path("adr").rstrip("/") + "/",)
 
 
 def read(path: Path) -> str:
@@ -298,7 +298,7 @@ def documented_version_locations(scopes: tuple[str, ...], patterns: tuple[re.Pat
     locations = []
     owned = ci_common.kit_owned()
     for path in tracked():
-        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or generated(path) or path in owned \
+        if not path.endswith(".md") or path.startswith(HISTORICAL_PREFIXES) or dated(path) or generated(path) or path in owned \
                 or ci_common.skill_path(path):
             continue
         if path != "README.md" and not path.startswith(scopes):

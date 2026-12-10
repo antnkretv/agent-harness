@@ -120,7 +120,7 @@ export default defineConfig(
   проверок приложения `apps[].configs`: в другом csproj, `.props` или `.targets` гейт их отклоняет.
   Значение `NoWarn` внутри конфигов гейт не сверяет: его проверяет сама политика проекта при сборке.
 - Рукописный файл не объявляется сгенерированным. Сгенерированный файл - путь из
-  `docs.generatedPrefixes` или `docs.generatedSegments` манифеста.
+  `ignored` манифеста.
 - Измененные конфигурации, гейты и анализаторы гейт перечисляет в отчете CI; их проверяет
   независимое ревью.
 - Изменение правила требует изменения исполняемого контракта; текст обоснования исключения не
@@ -206,7 +206,7 @@ export default defineConfig(
 
 Задание `check` файла `check.yml` и задача `harness-check` (модуль `ci`) зовут этот вход с `--gates-only`: только гейты методологии, без команд приложений и без `build-diagnostics`, которому нужна их сборка. Сборка и тесты - CI проекта, `build-diagnostics` идет только локально.
 
-Гейты получают базу гейтов переменной `HARNESS_BASE`. `check-all.py` кладет `HARNESS_BASE` из `--base` в окружение своих команд, и базу видит локальный прогон. База гейтов - целевая ветка запроса. Исключение: у release PR из ветки `release/*` база - `git.baseBranch`: формат коммитов, бюджет тестов и другие гейты политик уже прошли на PR, которые несет релиз.
+Гейты получают базу гейтов переменной `HARNESS_BASE`. `check-all.py` кладет `HARNESS_BASE` из `--base` в окружение своих команд, и базу видит локальный прогон. База гейтов - целевая ветка запроса. Исключение: у release PR из ветки `release/*` база - `git.settings.baseBranch`: формат коммитов, бюджет тестов и другие гейты политик уже прошли на PR, которые несет релиз.
 
 Приложения и гейты кода release PR отбираются по диффу против целевой ветки (`--since`), поэтому сборка и тесты идут на весь состав релиза.
 
@@ -265,7 +265,7 @@ export default defineConfig(
 Один PR - один гейт:
 
 1. Ветка задачи от `<base>`: `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py start --type chore --key harness-<гейт> --base origin/<base>`.
-2. Удали ключ `enabled` у `rules.<id>` гейта или у `apps[].entries.<роль>` в `.harness/project/manifest.json`.
+2. Поставь `"enabled": true` у `rules.<id>` гейта или у `apps[].entries.<роль>` в `.harness/project/manifest.json`.
 3. Чини код по рецепту из таблицы, пока `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<base>`
    не станет зеленым.
 4. PR в `<base>` с манифестом и правками кода готов, когда Check зеленый. После мержа - следующий гейт.
@@ -277,7 +277,7 @@ export default defineConfig(
 | --- | --- |
 | `secret-scan` | Секрет удаляется из кода и отзывается у владельца. Ложная находка - исключение в `.gitleaks.toml` с файлом и строкой |
 | `dotnet-format` | `dotnet tool restore && dotnet tool run csharpier format .` в каталоге каждого приложения `dotnet`; в PR только раскладка |
-| `tool-pins` | Node.js - у каждого приложения стека node полная версия в ближайшем `.node-version` (без файла - `agents.cli.nodeVersion`), одна на все приложения, `engines.node` `package.json` его каталога установки в значении из вывода гейта и одно требование npm у всех каталогов установки; пакеты NuGet - версии из `.csproj` в `Directory.Packages.props` (`ManagePackageVersionsCentrally`), неиспользуемые `PackageVersion` удаляются; SDK .NET - полная `sdk.version` в `global.json` каталога решения. Список расхождений печатает гейт |
+| `tool-pins` | Node.js - у каждого приложения стека node полная версия в ближайшем `.node-version` (без файла - версия стека node комплекта), одна на все приложения, `engines.node` `package.json` его каталога установки в значении из вывода гейта и одно требование npm у всех каталогов установки; пакеты NuGet - версии из `.csproj` в `Directory.Packages.props` (`ManagePackageVersionsCentrally`), неиспользуемые `PackageVersion` удаляются; SDK .NET - полная `sdk.version` в `global.json` каталога решения. Список расхождений печатает гейт |
 | `build-diagnostics` | `dotnet build <решение> -c Release` пишет журнал анализаторов. Предупреждение чинится по месту, однотипные - `dotnet format analyzers <решение> --diagnostics <код>` по одному правилу |
 | `diagnostic-integrity` | Подавления снимаются: `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `NoWarn` и выключенные анализаторы в `.csproj` и `.props`; код чинится под правило. Правило, которое проекту не подходит, выключает конфиг проверок приложения из `apps[].configs`, а не исходник |
 | `node-adapter` | Конфиг ESLint приложения подключает правила адаптера: недостающее правило и слой называет гейт |
@@ -311,7 +311,7 @@ export default defineConfig(
 
 Из охвата выходят запись установки комплекта `.harness/project/lock.json`,
 файлы комплекта (роли `managed` и `json` в `.harness/kit/state/files.json`) и сгенерированные пути
-(`docs.generatedSegments`, `docs.generatedPrefixes`). Ссылки файлов комплекта написаны по правилу
+(`ignored`). Ссылки файлов комплекта написаны по правилу
 GitHub, где живет комплект, и их сверяет сверка комплекта в его репозитории. Каталог закрытого трека
 спек удаляется из дерева, поэтому архиву треков отдельное исключение не нужно.
 

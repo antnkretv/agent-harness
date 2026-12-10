@@ -59,7 +59,7 @@ Issue, PR, коммит, комментарий и ответ пиши по ра
 Заведи ее коннектором или `tracker.py create --title <заголовок> --body-file <файл> --label <тип>`.
 Заголовок и метки - по [`.harness/kit/process.md` §12](../../../.harness/process.md#12-задачи).
 {{/if}}
-{{#if module:forge/github}}Предпочитай GitHub connector; `gh` допустим как fallback.{{else}}Предпочитай
+{{#if module:git/github}}Предпочитай GitHub connector; `gh` допустим как fallback.{{else}}Предпочитай
 коннектор поставщика кода; запасной путь - `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`.{{/if}}{{#if module:tracker}}
 Запасной путь трекера - `./.harness/hooks/python.cmd .harness/kit/lib/tracker.py`.{{/if}} Перед записью проверь repository, issue/PR, base и head.
 Не публикуй секреты и вывод credential commands.
@@ -77,7 +77,7 @@ PR без мержа закрывай только командой `./.harness/
 ### pr-event
 
 Если работа началась из события PR, правь его head branch. Если запись туда запрещена, открой
-stacked PR с base на head исходного PR, а не новый PR в `{{git.baseBranch}}`.
+stacked PR с base на head исходного PR, а не новый PR в `{{git.settings.baseBranch}}`.
 
 ### issue-event
 

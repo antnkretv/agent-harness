@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import UNCHECKED, forge, module_paths, msg, policy, secrets, setting, title  # noqa: E402
 from manifest import catalog_module, ci_on, event_readers, secrets_use  # noqa: E402
+from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 
 
 def wanted_labels() -> dict[str, str]:
@@ -16,9 +17,8 @@ def wanted_labels() -> dict[str, str]:
     if "alert-triage" in module_paths():
         labels[str(setting("alert-triage", "label"))] = msg("setup_label_description")
     if "tracker/github-issues" in module_paths():
-        issues = policy("issues")
-        labels.update({**{name: title("issue_type", name) for name in issues["types"]},
-                       **{name: title("priority", name) for name in issues["priorities"]}})
+        labels.update({**{name: title("issue_type", name) for name in COMMIT_TYPES},
+                       **dict.fromkeys(setting("tracker", "priorities"), msg("setup_label_description"))})
     return labels
 
 

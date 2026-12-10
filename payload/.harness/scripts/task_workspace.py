@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import sys
 
-from ci_common import GitError, forge, git, install_kit, linked, msg, policy, record_files, tracker
+from ci_common import GitError, forge, git, install_kit, linked, msg, record_files, tracker
 from kit_paths import GITHOOKS_TASK
 from manifest import required
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
@@ -72,8 +72,7 @@ def named(branch: str, issue: str = "", key: str = "", kind: str = "", base: str
 
 
 def issue_type(issue) -> str:
-    types = policy("issues.types")
-    return next((types[label]["commit"] for label in getattr(issue, "labels", ()) if label in types), "fix")
+    return next((label for label in getattr(issue, "labels", ()) if label in COMMIT_TYPES), "fix")
 
 
 class Workspace:
@@ -345,7 +344,7 @@ class Workspace:
             raise Blocked(msg("workspace_change_mismatch", str(change)))
         if not (pull or issue or kind and key):
             raise Blocked(msg("workspace_identity_required"))
-        base = base or "origin/" + (pull.base if pull else required("git.baseBranch"))
+        base = base or "origin/" + (pull.base if pull else required("git.settings.baseBranch"))
         if not base.startswith("origin/") or not git("remote", "get-url", "origin", cwd=self.root, check=False):
             raise Blocked(msg("workspace_base_invalid", base))
         git("check-ref-format", "refs/heads/" + base[7:], cwd=self.root)

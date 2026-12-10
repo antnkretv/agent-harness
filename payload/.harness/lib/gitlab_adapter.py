@@ -257,7 +257,7 @@ class GitLabForge(forge.Forge):
             if not self._protected(branch):
                 raise forge.ForgeError(msg("gitlab_target_unprotected", self.change_ref(event.number), branch or "-"))
             return branch
-        return str(required("git.baseBranch"))
+        return str(required("git.settings.baseBranch"))
 
     def _protected(self, branch: str) -> bool:
         if branch and branch not in self.protected:

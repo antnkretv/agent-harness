@@ -2,7 +2,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from ci_common import MACHINE_TEXT_PREFIXES, harness_file, methodology, msg, title, warn
+from ci_common import MACHINE_TEXT_PREFIXES, harness_file, methodology, msg, setting, title, warn
 from review_inputs import prose_suffixes
 from text_data import marked
 import text_templates
@@ -178,7 +178,7 @@ def covered(events: list[tuple[str, str, str]]) -> dict[str, str]:
 
 def route(marks: list[Mark], changed: list[str], head: str, base: str = "", policy: str = "",
           task: str = "") -> list[Route]:
-    stall = methodology("review.limits.stallRounds")
+    stall = setting("agents", "rounds")
     found = []
     for entry in passes():
         name = entry["id"]

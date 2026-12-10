@@ -66,8 +66,8 @@ git switch -c chore/harness-install origin/<base>
    флагами `--answer` (шаг 2). После ответов он ставит комплект. Затем повтори `doctor`.
    После установки командой выпуска `init` пройден, это подтверждает `.harness/project/lock.json`; в другом
    клоне скопируй оттуда `.harness/project/manifest.json` и выполни `apply`.
-2. Сверь манифест с обследованием: пути `docs.*` и `docs.paths`, `apps.<id>.entries`,
-   `git.branchConvention` - [параметры]({{harness.docs}}/harness-parameters.md#манифест-проекта). Команду роли бери
+2. Сверь манифест с обследованием: пути `docs.*` и `ignored`, `apps.<id>.entries`,
+   `git.settings.branchConvention` - [параметры]({{harness.docs}}/harness-parameters.md#манифест-проекта). Команду роли бери
    из `scripts` `package.json` или из настроенного инструмента приложения (конфиг prettier, eslint, tsconfig, vitest
    и подобных) командой через `npx` или `dotnet` без нового скрипта; `entries.<роль>` с `"enabled": false` без `command` - только если
    инструмента для роли в приложении нет; роль, закрытую гейтом стека ([точки входа]({{harness.docs}}/harness-parameters.md#точки-входа-приложения)), агент не заводит. Факт правит агент в манифесте и ставит его `apply`; решение владелец меняет командой

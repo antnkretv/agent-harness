@@ -48,4 +48,4 @@ WindowsApps. Дочерние процессы идут через `sys.executab
 Установщики - [`utils/provisioning/scripts/`](../../payload/.harness/utils/provisioning/scripts/): `ensure-<инструмент>.sh`
 модуля или стека, которому инструмент нужен; раннер GitHub зовет те же скрипты с `--ci`, а Node и .NET
 ставит действиями `.github/actions/setup-*`. Версия инструмента живет в одном машинном источнике
-стека, копии сверяет гейт `tool-pins`. Источник версии CLI агентов - `agents.cli`.
+стека, копии сверяет гейт `tool-pins`. Источник версии CLI агента - `cli` его расширения `agents`.

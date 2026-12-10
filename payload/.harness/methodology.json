@@ -8,8 +8,8 @@
       "gate": ".harness/kit/scripts/check/check-diagnostic-integrity.py"
     },
     {"id": "commit-format", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
-    {"id": "findings-in-pr", "module": "forge", "doc": ".harness/kit/process.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
-    {"id": "agent-signature", "module": "forge", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
+    {"id": "findings-in-pr", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
+    {"id": "agent-signature", "module": "core", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {
       "id": "prose",
       "module": "prose",
@@ -92,7 +92,13 @@
       }
     },
     {"id": "agent-files", "module": "core", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
-    {"id": "doc-symbols", "module": "core", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-doc-symbols.py"},
+    {
+      "id": "doc-symbols",
+      "module": "core",
+      "doc": ".agents/rules/ah-documentation.md",
+      "gate": ".harness/kit/scripts/check/check-doc-symbols.py",
+      "settings": {"live": {"shape": "texts", "default": [], "title": "Документы с живыми именами кода"}}
+    },
     {
       "id": "test-usefulness",
       "module": "core",
@@ -113,7 +119,7 @@
       "copies": [
         ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md",
         "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/process.md",
-        "{{docs.paths.delivery}}/*.md", "{{docs.paths.operations}}/*.md", ".agents/skills/ah-issue-dev/pipeline.md",".harness/kit/prompts/*/*.md",
+        "{{docs.delivery}}/*.md", "{{docs.operations}}/*.md", ".agents/skills/ah-issue-dev/pipeline.md",".harness/kit/prompts/*/*.md",
         ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md",
         ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*/messages.env", ".harness/kit/scripts/*.py",
         ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
@@ -123,10 +129,10 @@
     {"id": "code-review", "module": "review", "doc": ".agents/skills/ah-review/SKILL.md"},
     {"id": "release-session", "module": "release/tag-flow", "doc": ".agents/skills/ah-release/SKILL.md"},
     {"id": "architecture-review", "module": "core", "doc": ".agents/skills/ah-architecture-review/SKILL.md"},
-    {"id": "workflow-shell", "module": "forge", "doc": "{{harness.docs}}/gates.md#имена-шагов", "gate": ".harness/kit/scripts/check/check-workflow-shell.py"},
+    {"id": "workflow-shell", "module": "core", "doc": "{{harness.docs}}/gates.md#имена-шагов", "gate": ".harness/kit/scripts/check/check-workflow-shell.py"},
     {
       "id": "workflow-names",
-      "module": "forge/github",
+      "module": "git/github",
       "doc": "{{harness.docs}}/gates.md#имена-шагов",
       "gate": ".harness/kit/scripts/check/check-workflow-names.py"
     },
@@ -137,7 +143,17 @@
       "gate": ".harness/kit/scripts/check/check-review-label.py"
     },
     {"id": "pr-issue-link", "module": "tracker", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"},
-    {"id": "pr-size", "module": "core", "doc": ".harness/kit/process.md#3-pull-requests", "gate": ".harness/kit/scripts/check/check-pr-size.py"},
+    {
+      "id": "pr-size",
+      "module": "core",
+      "doc": ".harness/kit/process.md#3-pull-requests",
+      "gate": ".harness/kit/scripts/check/check-pr-size.py",
+      "settings": {
+        "files": {"shape": "number", "default": 50, "minimum": 1, "title": "Предел файлов PR"},
+        "lines": {"shape": "number", "default": 1500, "minimum": 1, "title": "Предел строк диффа PR"},
+        "exclude": {"shape": "texts", "default": ["*.lock", ".harness/project/lock.json", "*.lock.json", "*-lock.json", "*-lock.yaml"], "title": "Пути вне размера PR"}
+      }
+    },
     {"id": "architecture-node", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".harness/kit/lib/eslint-boundaries.js"},
     {
       "id": "node-adapter",
@@ -491,7 +507,7 @@
     "workflow": "review",
     "verdict": ".harness/kit/scripts/review_verdict.py",
     "labels": {"request": "run-review", "failed": "review-failed", "managed": "agent-managed", "local": "review-local"},
-    "limits": {"stallRounds": 4, "decidedChars": 800, "contextChars": 6000, "bodyChars": 1500, "maps": {"entries": 200, "places": 3, "frequent": 30}},
+    "limits": {"decidedChars": 800, "contextChars": 6000, "bodyChars": 1500, "maps": {"entries": 200, "places": 3, "frequent": 30}},
     "prose": {"suffixes": [".md", ".mdx", ".txt"], "also": [".specify/feature.json"], "except": [".harness/kit/templates/"], "machineTextExcept": ["specs/"]},
     "passes": [
       {
@@ -515,7 +531,7 @@
         "budget": 1,
         "job": "review-architecture",
         "context": true,
-        "prose": {"except": ["{{docs.paths.adr}}/", "AGENTS.md", "CLAUDE.md"]},
+        "prose": {"except": ["{{docs.adr}}/", "AGENTS.md", "CLAUDE.md"]},
         "runner": "review-architecture"
       }
     ],
@@ -538,17 +554,6 @@
     "sizeReason": "Превышение размера:"
   },
   "policies": {
-    "issues": {
-      "doc": ".harness/kit/process.md#12-задачи",
-      "types": {
-        "bug": {"commit": "fix"},
-        "enhancement": {"commit": "feat"},
-        "research": {"commit": "docs"},
-        "security": {"commit": "fix"},
-        "chore": {"commit": "chore"}
-      },
-      "priorities": ["P1", "P2", "P3"]
-    },
     "findings": {
       "doc": ".agents/rules/ah-scope-findings.md",
       "defer": [
@@ -558,7 +563,6 @@
         "в следующей итерации", "follow-up"
       ]
     },
-    "size": {"doc": ".harness/kit/process.md#3-pull-requests", "files": 50, "lines": 1500, "exclude": ["*.lock", ".harness/project/lock.json"]},
     "authorship": {"doc": "{{harness.docs}}/templates.md#тексты-агента", "signatures": ["<!-- agent -->"]},
     "permissions": {
       "deny": [

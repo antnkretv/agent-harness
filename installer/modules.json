@@ -1,115 +1,104 @@
 {
   "docs": {
-    "defaults": {
-      "paths": {
-        "index": "docs/README.md",
-        "features": "docs/features",
-        "platform": "docs/platform",
-        "adr": "docs/platform/adr",
-        "architecture": "docs/platform/architecture",
-        "delivery": "docs/platform/delivery",
-        "operations": "docs/platform/operations",
-        "requirements": "docs/platform/requirements/registry.md",
-        "product": "docs/product"
-      },
-      "instructionRoots": [""],
-      "machineTextPrefixes": [".agents/", ".claude/", ".codex/", ".cursor/", ".specify/", "specs/", ".harness/hooks/", ".harness/kit/"],
-      "liveDocPrefixes": [],
-      "typedPrefixes": ["docs/"],
-      "generatedSegments": ["/node_modules/", "/bin/", "/obj/", "/dist/", "Migrations/"],
-      "historicalPrefixes": [],
-      "generatedPrefixes": []
-    },
-    "unions": ["generatedSegments", "generatedPrefixes", "machineTextPrefixes", "liveDocPrefixes", "historicalPrefixes"]
+    "index": "docs/README.md",
+    "features": "docs/features",
+    "adr": "docs/platform/adr",
+    "architecture": "docs/platform/architecture",
+    "delivery": "docs/platform/delivery",
+    "operations": "docs/platform/operations",
+    "requirements": "docs/platform/requirements/registry.md",
+    "product": "docs/product"
   },
+  "ignored": ["Migrations/"],
+  "machineText": [".agents/", ".claude/", ".codex/", ".cursor/", ".harness/hooks/", ".harness/kit/"],
   "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan"],
-  "order": ["forge", "tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan"],
+  "order": ["tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan"],
   "stacks": {
     "dotnet": {
-      "roles": {"format": "dotnet-format"},
-      "policies": {
-        "size": {"exclude": ["*.lock.json"]}
-      }
+      "roles": {"format": "dotnet-format"}
     },
     "node": {
       "roles": {"architecture": "node-adapter"},
-      "policies": {
-        "size": {"exclude": ["*-lock.json", "*-lock.yaml"]}
+      "nodeVersion": "24.22.0"
+    }
+  },
+  "git": {
+    "question": "Где репозиторий?",
+    "settings": {
+      "baseBranch": {"shape": "text", "kind": "decision", "default": "develop", "pattern": "[\\w./-]+", "title": "Базовая ветка разработки"},
+      "releaseBranch": {"shape": "text", "kind": "decision", "default": "master", "pattern": "[\\w./-]+", "title": "Ветка релизов"},
+      "branchConvention": {"shape": "choice", "kind": "decision", "values": ["conventional", "gitflow"], "default": "conventional", "title": "Конвенция имен веток"}
+    },
+    "extensions": {
+      "github": {
+        "title": "GitHub",
+        "adapter": "github_adapter.GitHubForge",
+        "origin": "github",
+        "secrets": ["GH_TOKEN"],
+        "secretsUse": "агент задач, разбор алертов и выпуск в GitHub Actions; нужен с первого из них",
+        "settings": {
+          "repo": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path", "title": "Репозиторий GitHub"},
+          "url": {"shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+", "title": "Адрес сервера GitHub"},
+          "runners": {
+            "shape": "object",
+            "kind": "decision",
+            "default": {
+              "check": ["ubuntu-latest"],
+              "review": ["ubuntu-latest"],
+              "agent": ["ubuntu-latest"],
+              "triage": ["ubuntu-latest"],
+              "release": ["ubuntu-latest"]
+            },
+            "each": {"shape": "texts"},
+            "title": "Метки раннеров заданий CI"
+          },
+          "runnerVariables": {"shape": "object", "kind": "decision", "default": {}, "title": "Переменные репозитория с метками раннеров заданий"}
+        },
+        "workflows": {
+          "check": ".github/workflows/check.yml",
+          "review": ".github/workflows/code-review.yml",
+          "release": ".github/workflows/release.yml",
+          "reviewInputs": ".github/workflows/review-inputs.yml"
+        }
+      },
+      "gitlab": {
+        "title": "GitLab",
+        "adapter": "gitlab_adapter.GitLabForge",
+        "origin": "gitlab",
+        "secrets": ["GITLAB_TOKEN"],
+        "secretsUse": "события и публикация круга ревью в конвейере GitLab; нужен с первого из них",
+        "settings": {
+          "project": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+", "origin": "path", "title": "Проект GitLab"},
+          "url": {
+            "shape": "text",
+            "kind": "fact",
+            "default": "https://gitlab.com",
+            "pattern": "https?://\\S+",
+            "origin": "server",
+            "title": "Адрес сервера GitLab"
+          },
+          "runners": {
+            "shape": "object",
+            "kind": "decision",
+            "default": {"check": [], "review": [], "agent": [], "release": []},
+            "each": {"shape": "texts"},
+            "title": "Теги раннеров заданий CI"
+          }
+        },
+        "workflows": {"check": ".gitlab/ci/harness.yml", "review": ".gitlab/ci/review-round.yml", "release": ".gitlab/ci/release.yml"}
       }
     }
   },
   "modules": {
-    "forge": {
-      "title": "Поставщик кода",
-      "question": "Где репозиторий?",
-      "select": {"min": 1, "max": 1},
-      "required": true,
-      "extensions": {
-        "github": {
-          "title": "GitHub",
-          "adapter": "github_adapter.GitHubForge",
-          "origin": "github",
-          "secrets": ["GH_TOKEN"],
-          "secretsUse": "агент задач, разбор алертов и выпуск в GitHub Actions; нужен с первого из них",
-          "settings": {
-            "repo": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path", "title": "Репозиторий GitHub"},
-            "url": {"shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+", "title": "Адрес сервера GitHub"},
-            "runners": {
-              "shape": "object",
-              "kind": "decision",
-              "default": {
-                "check": ["ubuntu-latest"],
-                "review": ["ubuntu-latest"],
-                "agent": ["ubuntu-latest"],
-                "triage": ["ubuntu-latest"],
-                "release": ["ubuntu-latest"]
-              },
-              "each": {"shape": "texts"},
-              "title": "Метки раннеров заданий CI"
-            },
-            "runnerVariables": {"shape": "object", "kind": "decision", "default": {}, "title": "Переменные репозитория с метками раннеров заданий"}
-          },
-          "workflows": {
-            "check": ".github/workflows/check.yml",
-            "review": ".github/workflows/code-review.yml",
-            "release": ".github/workflows/release.yml",
-            "reviewInputs": ".github/workflows/review-inputs.yml"
-          }
-        },
-        "gitlab": {
-          "title": "GitLab",
-          "adapter": "gitlab_adapter.GitLabForge",
-          "origin": "gitlab",
-          "secrets": ["GITLAB_TOKEN"],
-          "secretsUse": "события и публикация круга ревью в конвейере GitLab; нужен с первого из них",
-          "settings": {
-            "project": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+", "origin": "path", "title": "Проект GitLab"},
-            "url": {
-              "shape": "text",
-              "kind": "fact",
-              "default": "https://gitlab.com",
-              "pattern": "https?://\\S+",
-              "origin": "server",
-              "title": "Адрес сервера GitLab"
-            },
-            "runners": {
-              "shape": "object",
-              "kind": "decision",
-              "default": {"check": [], "review": [], "agent": [], "release": []},
-              "each": {"shape": "texts"},
-              "title": "Теги раннеров заданий CI"
-            }
-          },
-          "workflows": {"check": ".gitlab/ci/harness.yml", "review": ".gitlab/ci/review-round.yml", "release": ".gitlab/ci/release.yml"}
-        }
-      }
-    },
     "tracker": {
       "title": "Трекер задач",
       "question": "Трекер задач?",
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "в проекте нет трекера задач"
+      },
+      "settings": {
+        "priorities": {"shape": "texts", "kind": "decision", "default": ["P1", "P2", "P3"], "title": "Метки приоритета задач"}
       },
       "extensions": {
         "github-issues": {
@@ -134,7 +123,7 @@
             "url": {"shape": "text", "kind": "decision", "required": true, "pattern": "https?://\\S+", "title": "Адрес Jira", "question": "Адрес Jira?"},
             "projects": {"shape": "texts", "kind": "decision", "required": true, "title": "Ключи проектов Jira", "question": "Ключ проекта Jira?"},
             "user": {"shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": "", "title": "Учетная запись Jira"},
-            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "JIRA_TOKEN"}, "title": "Токен Jira"},
+            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "fixed": true, "default": {"secret": "JIRA_TOKEN"}, "title": "Токен Jira"},
             "issueType": {"shape": "text", "kind": "decision", "default": "Task", "title": "Тип новых задач Jira"}
           }
         }
@@ -179,17 +168,14 @@
           "title": "Спор агента с постановщиком задачи"
         },
         "envScript": {"shape": "text", "kind": "fact", "default": "", "title": "Скрипт окружения запуска проекта"},
-        "cli": {
-          "shape": "object",
-          "kind": "decision",
-          "default": {"claudeVersion": "2.1.280", "codexVersion": "0.162.1", "cursorVersion": "2026.10.22-27dcf5f", "nodeVersion": "24.22.0"},
-          "title": "Версии CLI агентов и Node.js",
-          "each": {"shape": "text", "pattern": "[A-Za-z0-9_.-]+"}
-        }
+        "rounds": {"shape": "number", "kind": "decision", "default": 4, "minimum": 1, "title": "Кругов правок одного прохода до застоя"}
       },
       "extensions": {
         "claude-code": {
           "title": "Claude Code",
+          "settings": {
+            "cli": {"shape": "text", "kind": "decision", "default": "2.1.280", "pattern": "[A-Za-z0-9_.-]+|latest", "title": "Версия CLI агента"}
+          },
           "secrets": ["CLAUDE_CODE_OAUTH_TOKEN"],
           "credentials": ["ANTHROPIC_API_KEY"],
           "provider": {
@@ -212,6 +198,7 @@
         "codex": {
           "title": "Codex",
           "settings": {
+            "cli": {"shape": "text", "kind": "decision", "default": "0.162.1", "pattern": "[A-Za-z0-9_.-]+|latest", "title": "Версия CLI агента"},
             "auth": {
               "shape": "choice",
               "kind": "decision",
@@ -243,6 +230,9 @@
         },
         "cursor": {
           "title": "Cursor",
+          "settings": {
+            "cli": {"shape": "text", "kind": "decision", "default": "2026.10.22-27dcf5f", "pattern": "[A-Za-z0-9_.-]+|latest", "title": "Версия CLI агента"}
+          },
           "secrets": ["CURSOR_API_KEY"],
           "provider": {
             "binary": "cursor-agent",
@@ -325,7 +315,7 @@
       "title": "Разбор алертов агентом в CI",
       "secretsUse": "отбор и разбор алертов в CI; нужны с первого срабатывания алерта",
       "item": "Разбор алертов",
-      "requires": ["forge/github", "tracker/github-issues"],
+      "requires": ["git/github", "tracker/github-issues"],
       "agent": "developer",
       "select": {"max": 0},
       "off": {"reason": "разбор алертов агентом в CI не подключен"},
@@ -343,6 +333,7 @@
           "shape": "text",
           "kind": "decision",
           "sources": ["secret"],
+          "fixed": true,
           "default": {"secret": "GRAFANA_TRIAGE_AUTH"},
           "title": "Секрет входа раннера разбора в Grafana"
         },
@@ -371,7 +362,7 @@
       "item": "Spec Kit",
       "select": {"min": 1, "max": 1},
       "off": {"reason": "фичи ведутся без спецификаций"},
-      "extensions": {"speckit": {"title": "Spec Kit"}}
+      "extensions": {"speckit": {"title": "Spec Kit", "machineText": [".specify/", "specs/"]}}
     },
     "release": {
       "title": "Релиз",
@@ -426,7 +417,7 @@
               "title": "Канал Slack",
               "question": "Канал Slack?"
             },
-            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "SLACK_BOT_TOKEN"}, "title": "Токен бота Slack"},
+            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "fixed": true, "default": {"secret": "SLACK_BOT_TOKEN"}, "title": "Токен бота Slack"},
             "thread": {"shape": "text", "kind": "decision", "default": "", "title": "Шаблон сообщения треда уведомления"},
             "onFailure": {"shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn", "title": "Отказ доставки"}
           }

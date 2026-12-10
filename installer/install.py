@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .catalog import effective, enabled, load_catalog, load_kit, stripped, validate
+from .catalog import effective, enabled, load_catalog, load_kit, validate
 from .documents import json_indent, json_text
 from .render import VALE_CONFIG, VALE_GLOSSARY, plan, remediation
 from .resources import (
@@ -66,18 +66,6 @@ def case_collisions(root: Path, paths: list[str]) -> list[str]:
                 found.add(msg("apply_case_pair", prefix, mine))
                 break
     return sorted(found)
-
-
-def manifest_trimmed(root: Path) -> list[str]:
-    changed = []
-    target = root / PROJECT
-    raw = target.read_bytes() if target.is_file() else b""
-    project = json.loads(raw) if raw else None
-    trimmed = stripped(project) if isinstance(project, dict) else project
-    if trimmed != project:
-        target.write_text(json_text(trimmed, json_indent(raw)), encoding="utf-8", newline="\n")
-        changed.append(PROJECT)
-    return changed
 
 
 PROJECT_AREAS = (".harness/project/",)
@@ -177,9 +165,6 @@ def apply(args: argparse.Namespace) -> int:
         tree = packed
     elif not tree:
         say("apply_unpinned", LOCK)
-    trimmed = [] if args.dry_run else manifest_trimmed(root)
-    if trimmed:
-        project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     if installed.get("version") == kit.get("version") and installed.get("tree") and tree and installed["tree"] != tree:
         say("apply_same_version", kit["version"], installed["tree"][:12], tree[:12])
     planned = list(plan(kit_dir, kit, catalog, project, root, lock))
@@ -200,7 +185,7 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
         installer, moved = write_layer(root, planned, lock, placed, kit, tree, quiet, not released)
-        installer.report += moved.report + [(path, msg("state_updated")) for path in trimmed]
+        installer.report += moved.report
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, tree)

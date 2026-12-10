@@ -1,7 +1,7 @@
 # pre-draft-audit
 
 Проведи аудит диффа рабочей ветки против актуальной базы задачи: ее печатает
-`./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py check --print-base`, вне копии задачи - `git.baseBranch`
+`./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py check --print-base`, вне копии задачи - `git.settings.baseBranch`
 в `.harness/project/manifest.json`. Охват - то, что дифф трогает: измененные строки, удаленное и их прямые потребители.
 Словарь, реестр или выборку, которых дифф не касается, аудит не проверяет.
 

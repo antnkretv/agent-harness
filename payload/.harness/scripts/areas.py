@@ -7,10 +7,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
-from ci_common import app_prefix, get_records, msg  # noqa: E402
+from ci_common import DOCS_DIR, app_prefix, get_records, msg  # noqa: E402
 
 SERVICE = {
-    "docs": ("docs/", "specs/", "README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md"),
+    "docs": (DOCS_DIR, "specs/", "README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md"),
     "agents": (".agents/", ".claude/", ".codex/", ".specify/", ".cursor/"),
 }
 SHARED = (

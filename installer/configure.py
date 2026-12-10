@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from .catalog import (
+    load_methodology,
     app_shape,
     shape_problems,
     branch_problems,
@@ -17,7 +18,6 @@ from .catalog import (
     manifest_place,
     modules_of,
     package_scripts,
-    stripped,
     unmet,
     validate,
 )
@@ -47,8 +47,6 @@ from .resources import (
     CONFIG,
     DOTNET_SDK,
     DOCS,
-    DOCS_KEYS,
-    GIT_PREFIX,
     HERE,
     INSTALLED_CATALOG,
     IDENTITY,
@@ -70,6 +68,7 @@ from .resources import (
     slug,
 )
 
+GIT, IGNORED = "git", "ignored"
 ORIGIN = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^:/@]+)(?::(?P<port>\d+))?[:/](?P<path>[^:]+?)(?:\.git)?/*$")
 
 
@@ -113,7 +112,8 @@ DOTNET_ROLES = {"lint": "dotnet format style {solution} --verify-no-changes", "a
 def configured(s: Session) -> dict:
     origin = origin_parts(s.root)
     identity = identity_of(s)
-    forge = forge_of(s, origin)
+    forge, place = forge_of(s, origin)
+    identity[GIT]["extensions"] = {forge: {"settings": place}}
     tracker_of(s, forge, origin)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
     for key in ("developer", "reviewer"):
@@ -131,8 +131,23 @@ def configured(s: Session) -> dict:
     extras_of(s, review == ON)
     modules = module_entries(s, apps)
     own = {key: s.value(key, object_parser, {}, decision=False) for key in OWN_SECTIONS}
-    return {**identity, "docs": docs_entries(s), **({"apps": apps} if apps else {}), "modules": modules,
-            **{key: value for key, value in own.items() if value}}
+    project = {**identity, "docs": docs_entries(s), "ignored": s.value(IGNORED, docs_list, list(s.catalog[IGNORED]), decision=False),
+               **({"apps": apps} if apps else {}), "modules": modules}
+    rules = rule_entries(s, enabled(project), own.pop("rules"))
+    return {**project, **({"rules": rules} if rules else {}), **{key: value for key, value in own.items() if value}}
+
+
+def rule_entries(s: Session, paths: frozenset[str], given: dict) -> dict:
+    found, known = {}, {rule["id"] for rule in load_methodology()["rules"]}
+    for rule in load_methodology()["rules"]:
+        if rule.get("module", "core") not in paths:
+            continue
+        entry = given.get(rule["id"]) if isinstance(given.get(rule["id"]), dict) else {}
+        settings = {key: meta["default"] for key, meta in (rule.get("settings") or {}).items() if "default" in meta}
+        own = entry.get("settings") if isinstance(entry.get("settings"), dict) else {}
+        found[rule["id"]] = {**entry, "enabled": entry.get("enabled") is not False,
+                             **({"settings": {**settings, **own}} if settings or own else {})}
+    return {**found, **{name: entry for name, entry in given.items() if name not in known}}
 
 
 def yesno(ident: str, text: str, default: str) -> Question:
@@ -149,7 +164,7 @@ def derive(s: Session, key: str, value) -> None:
 def identity_of(s: Session) -> dict:
     folder = folder_name(s.root)
     name = s.ask(Question("project.name", "text", msg("q_project_name"), [], folder, matching(PROJECT_NAME)))
-    base = s.ask(Question("git.baseBranch", "text", msg("q_base_branch"), [], "develop", matching(BRANCH)))
+    base = s.ask(Question("git.settings.baseBranch", "text", msg("q_base_branch"), [], "develop", matching(BRANCH)))
 
     def release_branch(raw) -> str:
         value = matching(BRANCH)(raw)
@@ -158,31 +173,30 @@ def identity_of(s: Session) -> dict:
             raise ValueError(problems[0])
         return value
 
-    release = s.ask(Question("git.releaseBranch", "text", msg("q_release_branch"), [], "master", release_branch))
-    prefix = s.value("project.gitConfigPrefix", matching(GIT_PREFIX), slug(name).strip("-") or "project", decision=False)
-    convention = s.value("git.branchConvention", one_of(list(BRANCH_CONVENTIONS)), BRANCH_CONVENTIONS[0], decision=False)
-    return {"project": {"name": name, "gitConfigPrefix": prefix},
-            "git": {"baseBranch": base, "releaseBranch": release, "branchConvention": convention}}
+    release = s.ask(Question("git.settings.releaseBranch", "text", msg("q_release_branch"), [], "master", release_branch))
+    convention = s.value("git.settings.branchConvention", one_of(list(BRANCH_CONVENTIONS)), BRANCH_CONVENTIONS[0], decision=False)
+    return {"project": {"name": name},
+            GIT: {"settings": {"baseBranch": base, "releaseBranch": release, "branchConvention": convention}}}
 
 
-def forge_of(s: Session, origin: dict) -> str:
-    spec = s.catalog["modules"]["forge"]
+def forge_of(s: Session, origin: dict) -> tuple[str, dict]:
+    spec = s.catalog[GIT]
     names = list(spec["extensions"])
     host = origin.get("host", "")
     forge = HOSTS.get(host)
     if forge is None:
         guess = next((name for name in names if host and spec["extensions"][name].get("origin", "-") in host), names[0])
-        forge = s.ask(Question("modules.forge", "single", spec["question"],
+        forge = s.ask(Question(GIT, "single", spec["question"],
                                [option(name, spec["extensions"][name]["title"]) for name in names], guess, one_of(names)))
     else:
-        derive(s, "modules.forge", forge)
-        stored = answered(s, "modules.forge")
+        derive(s, GIT, forge)
+        stored = answered(s, GIT)
         forge = stored if stored in names else forge
-    where = f"modules.forge.extensions.{forge}.settings"
+    where = f"{GIT}.extensions.{forge}.settings"
     if origin.get("path"):
         derive(s, f"{where}.{'repo' if forge == 'github' else 'project'}", origin["path"])
         derive(s, f"{where}.url", "https://github.com" if host == "github.com" else origin["server"])
-    return forge
+    return forge, holder_settings(s, where, spec["extensions"][forge].get("settings", {}), frozenset({"core", GIT, f"{GIT}/{forge}"}))
 
 
 def tracker_of(s: Session, forge: str, origin: dict) -> str:
@@ -369,9 +383,9 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
                  for role, template in DOTNET_ROLES.items()}
     else:
         found = {}
-    entries = app.get("entries", {})
-    added = {role: entry for role, entry in found.items() if role not in entries}
-    return {**entries, **added} if added else {}
+    entries = {role: {"enabled": True, **entry} for role, entry in app.get("entries", {}).items()}
+    added = {role: {"enabled": True, **entry} for role, entry in found.items() if role not in entries}
+    return {**entries, **added}
 
 
 def app_id(path: str, project: str, stack: str, taken: set[str]) -> str:
@@ -397,9 +411,9 @@ def module_on(s: Session, name: str) -> bool | None:
 
 def extras_of(s: Session, review: bool) -> list[str]:
     catalog = s.catalog["modules"]
-    paths = {"core", "forge", "tracker"} if module_on(s, "tracker") else {"core", "forge"}
-    for name in ("forge", "tracker"):
-        value = answered(s, f"modules.{name}")
+    paths = {"core", GIT, "tracker"} if module_on(s, "tracker") else {"core", GIT}
+    for name, key in ((GIT, GIT), ("tracker", "modules.tracker")):
+        value = answered(s, key)
         if isinstance(value, str) and value != OFF:
             paths.add(f"{name}/{value}")
     paths = frozenset(paths)
@@ -503,11 +517,7 @@ def stands_of(s: Session) -> None:
 
 
 def docs_entries(s: Session) -> dict:
-    docs = {**json.loads(json.dumps(DOCS)), **s.value("docs", object_parser, {}, decision=False)}
-    for key in DOCS_KEYS:
-        current = docs.get(key, [])
-        docs[key] = s.value(f"docs.{key}", docs_list, list(current) if isinstance(current, list) else [], decision=False)
-    return docs
+    return {**json.loads(json.dumps(DOCS)), **s.value("docs", object_parser, {}, decision=False)}
 
 
 def choice_values(name: str, spec: dict, paths: frozenset[str]) -> tuple[list[str], bool, dict]:
@@ -547,7 +557,7 @@ def module_entries(s: Session, apps: list[dict]) -> dict:
             continue
         s.answers.pop(f"modules.{name}.enabled", None)
         chosen = [extension for extension in spec.get("extensions", {}) if extension in picked]
-        entries[name] = module_settings(s, name, spec, chosen, entries)
+        entries[name] = {"enabled": True, **module_settings(s, name, spec, chosen, entries)}
         for extension in spec.get("extensions", {}):
             if extension not in chosen and own_off(s, f"modules.{name}.extensions.{extension}"):
                 entries[name].setdefault("extensions", {})[extension] = {"enabled": False}
@@ -564,25 +574,28 @@ def own_off(s: Session, holder: str) -> bool:
     return s.value(f"{holder}.enabled", off_flag, MISSING, decision=False) is False
 
 
+def holder_settings(s: Session, prefix: str, specs: dict, paths: frozenset[str]) -> dict:
+    values = {}
+    for key, meta in specs.items():
+        if unmet(meta, paths) or meta.get("fixed"):
+            continue
+        found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
+                        decision=meta["kind"] == "decision")
+        if found is not MISSING and not (found == "" and meta["kind"] == "fact" and "default" not in meta):
+            values[key] = found
+    return values
+
+
 def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entries: dict) -> dict:
-    holders = [(f"modules.{name}.settings", spec.get("settings", {}))]
-    holders += [(f"modules.{name}.extensions.{extension}.settings", spec["extensions"][extension].get("settings", {}))
-                for extension in chosen]
     paths = enabled({"modules": entries})
-    ordered = []
-    for prefix, specs in holders:
-        values = {}
-        for key, meta in specs.items():
-            if unmet(meta, paths):
-                continue
-            found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
-                            decision=meta["kind"] == "decision")
-            if found is not MISSING and not (found == "" and meta["kind"] == "fact" and "default" not in meta):
-                values[key] = found
-        ordered.append(values)
-    entry = {"settings": ordered[0]} if ordered[0] else {}
+    own = holder_settings(s, f"modules.{name}.settings", spec.get("settings", {}), paths)
+    entry = {"settings": own} if own else {}
     if chosen:
-        entry["extensions"] = {extension: {"settings": values} if values else {} for extension, values in zip(chosen, ordered[1:])}
+        entry["extensions"] = {}
+        for extension in chosen:
+            values = holder_settings(s, f"modules.{name}.extensions.{extension}.settings",
+                                     spec["extensions"][extension].get("settings", {}), paths)
+            entry["extensions"][extension] = {"enabled": True, **({"settings": values} if values else {})}
     return entry
 
 
@@ -607,15 +620,26 @@ def holder_answers(prefix: str, holder: dict) -> dict:
     return found
 
 
+def git_answers(project: dict) -> dict:
+    holder = project.get(GIT) if isinstance(project.get(GIT), dict) else {}
+    found = {f"{GIT}.settings.{key}": value for key, value in (holder.get("settings") or {}).items()}
+    extensions = holder.get("extensions") if isinstance(holder.get("extensions"), dict) else {}
+    for name, entry in extensions.items():
+        found[GIT] = name
+        found.update(holder_answers(f"{GIT}.extensions.{name}", entry if isinstance(entry, dict) else {}))
+    return found
+
+
 def answers_from(project: dict, catalog: dict, installed: frozenset[str] = frozenset()) -> dict:
     found: dict = {}
     modules = modules_of(project)
     found.update({key: lookup(project, key) for key in IDENTITY if lookup(project, key) is not None})
+    found.update(git_answers(project))
     docs = project.get("docs") if isinstance(project.get("docs"), dict) else {}
-    found.update({f"docs.{key}": docs[key] for key in DOCS_KEYS if key in docs})
-    if changed := {key: value for key, value in docs.items()
-                   if key not in DOCS_KEYS and DOCS.get(key) != value}:
+    if changed := {key: value for key, value in docs.items() if DOCS.get(key) != value}:
         found["docs"] = changed
+    if isinstance(project.get(IGNORED), list):
+        found[IGNORED] = project[IGNORED]
     found.update({key: project[key] for key in OWN_SECTIONS if isinstance(project.get(key), dict) and project[key]})
     paths = enabled(project)
     for name, spec in catalog["modules"].items():
@@ -643,15 +667,14 @@ def answers_from(project: dict, catalog: dict, installed: frozenset[str] = froze
 
 def known_id(key: str, catalog: dict) -> None:
     parts = key.split(".")
-    if key in ("apps", "docs", *TREE_ONLY, *OWN_SECTIONS) or key in IDENTITY or key.removeprefix("docs.") in DOCS_KEYS \
-            or STAND.fullmatch(key):
+    if key in ("apps", "docs", IGNORED, GIT, *TREE_ONLY, *OWN_SECTIONS) or key in IDENTITY or STAND.fullmatch(key):
         return
     if parts[0] == "apps" and len(parts) == 3 and NAME.match(parts[1]) and parts[2] in APP_FIELDS:
         return
     if parts[0] == "apps" and parts[-1] == "architectureGate":
         raise Refusal(msg("configure_architecture_gate", key, parts[1]))
-    spec = catalog["modules"].get(parts[1]) if parts[0] == "modules" and len(parts) > 1 else None
-    rest = parts[2:]
+    spec = catalog["modules"].get(parts[1]) if parts[0] == "modules" and len(parts) > 1 else catalog[GIT] if parts[0] == GIT else None
+    rest = parts[2:] if parts[0] == "modules" else parts[1:]
     if spec is not None and rest[:1] == ["extensions"] and len(rest) > 1:
         spec, rest = spec.get("extensions", {}).get(rest[1]), rest[2:]
     if spec is not None and (not rest or rest == ["enabled"]
@@ -713,8 +736,8 @@ def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question
     except Pending as stop:
         pending = stop.question
     if project is not None:
-        problems = validate(stripped(project), root, catalog)
-        target, text = root / PROJECT, json_text(stripped(project))
+        problems = validate(project, root, catalog)
+        target, text = root / PROJECT, json_text(project)
         if not problems and (not target.is_file() or target.read_text(encoding="utf-8") != text):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8", newline="\n")

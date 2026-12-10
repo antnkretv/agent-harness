@@ -12,6 +12,7 @@ from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, headi
 from kit_paths import visible_path
 from manifest import METHODOLOGY, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
+from manifest_defaults import COMMITS as COMMIT_TYPES
 import pipeline_engine as engine
 import facts_release
 import pipeline_facts
@@ -159,7 +160,7 @@ def check_paths(problems: list[str]) -> None:
             continue
         for path in (rule["doc"], *([rule["gate"]] if rule.get("gate") else [])):
             check_target(path, msg("pipeline_where_rule", rule["id"]), problems)
-    for name in ("findings", "size", "authorship", "issues"):
+    for name in ("findings", "authorship"):
         check_target(methodology(f"policies.{name}")["doc"], msg("pipeline_where_policy", name), problems)
 
 
@@ -230,7 +231,7 @@ def check_installed_manifest(problems: list[str]) -> None:
 
 def check_gitlab_root(problems: list[str]) -> None:
     paths = module_paths()
-    if "forge/gitlab" not in paths:
+    if "git/gitlab" not in paths:
         return
     try:
         with open(os.path.join(ROOT, ".gitlab-ci.yml"), encoding="utf-8") as handle:
@@ -391,7 +392,6 @@ class Literals(ast.NodeVisitor):
 def process_facts(methodology: dict) -> list[tuple[str, object]]:
     review = methodology["review"]
     facts = [("review.labels." + key, label) for key, label in review["labels"].items()]
-    facts += [("review.limits.stallRounds", review["limits"]["stallRounds"])]
     facts += [(f"review.passes[{entry['id']}].budget", entry["budget"]) for entry in review["passes"]]
     for name, process in methodology["processes"].items():
         for step in process["steps"]:
@@ -432,7 +432,6 @@ def number_words() -> list[str]:
 def fact_contexts() -> dict[str, str]:
     return {"method": platform_messages.msg("pipeline_fact_method"),
             "budget": platform_messages.msg("pipeline_fact_budget"),
-            "stallRounds": platform_messages.msg("pipeline_fact_stallrounds"),
             "retries": platform_messages.msg("pipeline_fact_retries"),
             "waitMinutes": platform_messages.msg("pipeline_fact_waitminutes"),
             "pollMinutes": platform_messages.msg("pipeline_fact_pollminutes"),
@@ -718,8 +717,7 @@ def titled(methodology: dict) -> list[str]:
     keys = [title_key("readiness", item["id"]) for process in methodology["processes"].values()
             for step in process["steps"] for item in step.get("readiness", [])]
     keys += [title_key("pass", entry["id"]) for entry in methodology["review"]["passes"]]
-    keys += [title_key("issue_type", name) for name in methodology["policies"]["issues"]["types"]]
-    keys += [title_key("priority", name) for name in methodology["policies"]["issues"]["priorities"]]
+    keys += [title_key("issue_type", name) for name in COMMIT_TYPES]
     return list(dict.fromkeys(keys))
 
 
@@ -1016,7 +1014,7 @@ def check_review(problems: list[str]) -> None:
         if opened:
             problems.append(msg("pipeline_review_tools_forge", entry["runner"], ", ".join(opened)))
 
-    stall = methodology("review")["limits"]["stallRounds"]
+    stall = manifest_catalog()["modules"]["agents"]["settings"]["rounds"]["default"]
     budgets = [entry["budget"] for entry in passes()]
     if stall <= max(budgets):
         problems.append(msg("pipeline_stall_low", stall, max(budgets)))

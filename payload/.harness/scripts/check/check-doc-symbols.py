@@ -10,10 +10,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import LIVE_DOC_PREFIXES, ROOT, UNCHECKED, generated, get_list, harness_file, kit_owned, methodology, msg, skill_path, tracked  # noqa: E402
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, ROOT, UNCHECKED, generated, get_list, harness_file, kit_owned, methodology, msg, rule_setting, skill_path, tracked  # noqa: E402
 from generated_sources import authored  # noqa: E402
 
-SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/docs/" for path in get_list("apps[].path", [])
+SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/{DOCS_DIR}" for path in get_list("apps[].path", [])
                                 if (root := posixpath.normpath(path)) != ".")
 SPAN = re.compile(r"`([^`\n]{2,80})`")
 UPPER = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
@@ -78,9 +78,8 @@ def declared_scope() -> tuple[str, ...]:
             docs = json.load(handle).get("docs") or {}
     except (OSError, ValueError, AttributeError):
         return ()
-    paths = docs.get("paths") if isinstance(docs.get("paths"), dict) else {}
-    found = [paths["features"]] if isinstance(paths.get("features"), str) else []
-    found += [item for item in docs.get("liveDocPrefixes") or [] if isinstance(item, str)]
+    found = [docs["features"]] if isinstance(docs.get("features"), str) else []
+    found += [item for item in rule_setting("doc-symbols", "live") if isinstance(item, str)]
     return tuple(posixpath.join(item.rstrip("/"), "") for item in found)
 
 

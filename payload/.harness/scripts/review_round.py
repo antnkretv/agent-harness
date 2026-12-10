@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from ci_common import GIT_LOW_SPEED, READY_STATUS, ROOT, UNCHECKED, bash, agent_run_command, forge, harness_file, methodology, title, msg, place_trusted, say, tracker, GitError, git, git_run
+from ci_common import GIT_LOW_SPEED, READY_STATUS, ROOT, UNCHECKED, bash, agent_run_command, forge, harness_file, methodology, setting, title, msg, place_trusted, say, tracker, GitError, git, git_run
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -151,7 +151,7 @@ def newest(lines: list[str], budget: int, cut: str) -> list[str]:
 
 def decided(entry: dict, marks: list, texts: dict[str, str], closed: list[str]) -> str:
     marker = planner.marker(entry)
-    depth = methodology("review.limits.stallRounds")
+    depth = setting("agents", "rounds")
     chars = methodology("review.limits.decidedChars")
     kept = []
     for mark in marks:

@@ -1,7 +1,7 @@
 # draft-pr
 
 1. Push branch и открой draft PR в базу задачи: ее называет инструкция шага и поле `base` вывода
-   `task-worktree.py start`, без флага входа `--base` это `{{git.baseBranch}}` (хотфикс - в `{{git.releaseBranch}}`). Описание начни с заготовки формы
+   `task-worktree.py start`, без флага входа `--base` это `{{git.settings.baseBranch}}` (хотфикс - в `{{git.settings.releaseBranch}}`). Описание начни с заготовки формы
    `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody --out <файл>` и собери командой
    `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=<файл> --session <id> --out <файл>`:
    разделы заполняешь по [`.harness/kit/process.md` §3](../../../process.md#3-pull-requests), разметку формы

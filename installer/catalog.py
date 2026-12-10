@@ -47,14 +47,6 @@ def effective(project: dict) -> dict:
     return manifest_defaults().effective(project, load_catalog())
 
 
-def stripped(project: dict) -> dict:
-    return manifest_defaults().stripped(project, load_catalog())
-
-
-def defaulted(project: dict) -> list[str]:
-    return manifest_defaults().defaulted(project, load_catalog())
-
-
 def lookup(data: dict, path: str, missing=None):
     node = data
     for step in path.split("."):
@@ -62,6 +54,9 @@ def lookup(data: dict, path: str, missing=None):
             return missing
         node = node[step]
     return node
+
+
+GIT = "git"
 
 
 def modules_of(project: dict) -> dict:
@@ -79,7 +74,7 @@ def enabled(project: dict) -> frozenset[str]:
 
 def setting(project: dict, path: str, key: str, missing=None):
     name, _, extension = path.partition("/")
-    entry = modules_of(project).get(name)
+    entry = project.get(GIT) if name == GIT else modules_of(project).get(name)
     if not is_on(entry):
         return missing
     holder = ((entry.get("extensions") or {}).get(extension) or {}).get("settings") if extension else entry.get("settings")
@@ -88,7 +83,7 @@ def setting(project: dict, path: str, key: str, missing=None):
 
 def catalog_setting(path: str, key: str) -> dict:
     name, _, extension = path.partition("/")
-    spec = load_catalog()["modules"].get(name, {})
+    spec = load_catalog()[GIT] if name == GIT else load_catalog()["modules"].get(name, {})
     holder = spec.get("extensions", {}).get(extension, {}) if extension else spec
     return holder.get("settings", {}).get(key, {})
 
@@ -143,11 +138,11 @@ def shipped_bytes(kit_dir: Path, kit: dict, path: str, meta: dict) -> bytes:
 
 @functools.cache
 def docs_defaults() -> tuple[tuple[str, str], ...]:
-    return tuple(sorted(load_catalog()["docs"]["defaults"]["paths"].items(), key=lambda pair: -len(pair[1])))
+    return tuple(sorted(manifest_defaults().doc_places(load_catalog()["docs"]).items(), key=lambda pair: -len(pair[1])))
 
 
 def docs_target(path: str, project: dict) -> str:
-    chosen = project["docs"]["paths"]
+    chosen = manifest_defaults().doc_places(project["docs"])
     for key, default in docs_defaults():
         if path == default or path.startswith(default + "/"):
             return chosen[key] + path[len(default):]
@@ -303,7 +298,7 @@ def validate(raw: dict, root: Path, catalog: dict) -> list[str]:
     if problems:
         return problems
     project = effective(raw)
-    problems += branch_problems(project["git"]["baseBranch"], project["git"]["releaseBranch"])
+    problems += branch_problems(project["git"]["settings"]["baseBranch"], project["git"]["settings"]["releaseBranch"])
     problems += module_problems(project, catalog)
     for app in project.get("apps", []):
         problems += app_problems(app, root)

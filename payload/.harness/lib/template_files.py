@@ -73,7 +73,7 @@ def render_title(name: str, values: dict[str, str]) -> str:
 
 
 def value_patterns(name: str) -> dict[str, str]:
-    from manifest import policy
+    from manifest import setting
     from manifest_defaults import COMMITS
 
     if name == COMMIT_TITLE:
@@ -82,8 +82,8 @@ def value_patterns(name: str) -> dict[str, str]:
         key = tracker.active().key
         return {"Type": "|".join(map(re.escape, COMMITS)), "Scope": SCOPE, "Breaking": "!", "Summary": SUMMARY,
                 **({"IssueKey": key} if key else {})}
-    return {"Type": "|".join(map(re.escape, policy("issues.types"))), "Summary": SUMMARY,
-            "Priority": "|".join(map(re.escape, policy("issues.priorities")))}
+    return {"Type": "|".join(map(re.escape, COMMITS)), "Summary": SUMMARY,
+            "Priority": "|".join(map(re.escape, setting("tracker", "priorities") or []))}
 
 
 def branch_issue() -> str | None:

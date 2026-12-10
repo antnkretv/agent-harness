@@ -6,7 +6,7 @@
 
 | Тема | Где |
 | --- | --- |
-| Документация проекта | [`{{docs.paths.index}}`](../{{docs.paths.index}}) |
+| Документация проекта | [`{{docs.index}}`](../{{docs.index}}) |
 | Справка harness | [`README.md`]({{harness.docs}}/README.md) |
 | Конвейер | ревью PR, упрощение, Ready и [событие PR](../.agents/skills/ah-issue-dev/SKILL.md#pr-event) - только шагами [`ah-issue-dev`](../.agents/skills/ah-issue-dev/SKILL.md); устройство - [`pipeline.md`](../.agents/skills/ah-issue-dev/pipeline.md) |
 | Git, ветки, коммиты и PR | [`.harness/kit/process.md`](process.md) и корневой `CONTRIBUTING.md`, если есть |

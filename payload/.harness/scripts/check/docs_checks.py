@@ -24,6 +24,7 @@ from ci_common import (  # noqa: E402
     MACHINE_TEXT_PREFIXES,
     ROOT,
     app_prefix,
+    dated,
     doc_path,
     generated_path,
     get_list,
@@ -65,7 +66,7 @@ SECRET_PATTERNS = (
 INSTRUCTION_NAMES = ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
 CENTRAL_INSTRUCTION_NAMES = ("AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
 KIT_INSTRUCTIONS = tuple(".harness/kit/" + name for name in CENTRAL_INSTRUCTION_NAMES)
-INSTRUCTION_ROOTS = tuple(get_list("docs.instructionRoots", ("",)))
+INSTRUCTION_ROOTS = ("",)
 
 LIMITS_ROOT = {
     "README.md": {"lines": 25, "words": 350},
@@ -120,7 +121,7 @@ def in_docs_area(path: str) -> bool:
         return True
     for root in (root for root in APP_ROOTS if path.startswith(root)):
         rest = path[len(root):]
-        if rest.startswith("docs/") or ("/" not in rest and rest.endswith(".md")):
+        if rest.startswith(DOCS_DIR) or ("/" not in rest and rest.endswith(".md")):
             return True
     return False
 
@@ -356,8 +357,8 @@ KEBAB_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ADR_NAME = re.compile(r"^\d{4}-")
 PLATFORM_DIR = doc_path("platform") + "/"
 ADR_DIR = doc_path("adr") + "/"
-TYPED_PREFIXES = tuple(get_list("docs.typedPrefixes", (DOCS_DIR,)))
-UNTYPED_PREFIXES = (ADR_DIR, *MACHINE_TEXT_PREFIXES, *get_list("docs.historicalPrefixes", ()))
+TYPED_PREFIXES = (DOCS_DIR,)
+UNTYPED_PREFIXES = (ADR_DIR, *MACHINE_TEXT_PREFIXES)
 DOC_TYPE = re.compile(r"Обучение|Практическое руководство|Справочник|Объяснение")
 TYPE_LINE = re.compile(r"^> \*\*Тип \(Diataxis\):\*\* (.+?)(?:\s+-\s.*)?\s*$")
 DATED_NAME = re.compile(r"-\d{4}-\d{2}(?:-\d{2})?\.md$")
@@ -425,7 +426,7 @@ def check_types(files: list[str]) -> list[str]:
             continue
         declared = declared_type(path)
         if declared is None:
-            exempt = (path.startswith(UNTYPED_PREFIXES) or os.path.basename(path) == "README.md"
+            exempt = (path.startswith(UNTYPED_PREFIXES) or dated(path) or os.path.basename(path) == "README.md"
                       or DATED_NAME.search(path))
             if not exempt:
                 problems.append(msg("docs_type_missing", path))

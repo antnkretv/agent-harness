@@ -6,7 +6,7 @@ import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from manifest import get_records, root, setting  # noqa: E402
+from manifest import catalog, get_records, root  # noqa: E402
 
 LOCK, VERSION, PACKAGE = "package-lock.json", ".node-version", "package.json"
 
@@ -55,7 +55,7 @@ def version() -> str:
             return found
     if os.path.isfile(os.path.join(root(), VERSION)):
         return read(VERSION)
-    return str((setting("agents", "cli") or {}).get("nodeVersion") or "")
+    return str(((catalog().get("stacks") or {}).get("node") or {}).get("nodeVersion") or "")
 
 
 def main() -> int:

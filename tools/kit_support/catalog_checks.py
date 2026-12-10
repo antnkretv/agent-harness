@@ -28,9 +28,9 @@ NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 8, 12, 14
 MODULE_FIELDS = frozenset({"title", "question", "item", "requires", "events", "readsIssues", "agent", "secretsUse",
                            "select", "default", "required", "off", "settings", "extensions"})
 EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
-                              "origin", "workflows", "policies"})
+                              "origin", "workflows", "policies", "machineText"})
 SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "kind", "sources", "required", "default",
-                            "pattern", "minimum", "title", "question", "labels", "requires", "secrets", "origin"})
+                            "pattern", "minimum", "title", "question", "labels", "requires", "secrets", "origin", "fixed"})
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
 NAME_START = re.compile(r"[a-z.\d]")
@@ -45,7 +45,7 @@ def catalog_paths(modules: dict) -> frozenset[str]:
 
 def setting_holders(modules: dict):
     """Носители настроек каталога: модуль и каждое его расширение - путь и схемы настроек."""
-    for name, spec in modules["modules"].items():
+    for name, spec in {**modules["modules"], "git": modules["git"]}.items():
         settings = spec.get("settings", {})
         yield name, settings
         for extension, meta in spec.get("extensions", {}).items():
@@ -183,6 +183,7 @@ def every_module(modules: dict) -> dict:
     """Проект со всеми модулями и расширениями каталога."""
     return {"modules": {name: {"extensions": {extension: {} for extension in spec.get("extensions", {})}}
                         for name, spec in modules["modules"].items()},
+            "git": {"extensions": {extension: {} for extension in modules["git"]["extensions"]}},
             "apps": [{"stack": stack} for stack in modules["stacks"]]}
 
 
