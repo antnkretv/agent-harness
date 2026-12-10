@@ -6,6 +6,7 @@ import re
 import sys
 
 import change_cost
+import text_data
 from ci_common import (BASE_BRANCH, READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
                        protected_status, threads_resolved)
 from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
@@ -353,8 +354,10 @@ def failures(sha: str) -> set[str]:
 def ready(context, stage: dict, step: dict):
     if not context.pull.draft:
         return None
-    skipped = unreviewed(context)
     values = {"ChangeNumber": context.pull.number}
+    if text_data.marked(context.pull.body or "", "change/description").get("SHA") != context.head:
+        return act("describe", {**values, "DescriptionFlags": f"--change {context.pull.number} --session {context.state['session']}"})
+    skipped = unreviewed(context)
     if not skipped and all(item["source"] == "remote" for item in current(context).values()):
         return act("ready", values)
     if skipped or context.state.get("entry", {}).get("review") == "local" and all(
@@ -447,7 +450,8 @@ FACTS = {
                   "PassFlags")}, report=review_report),
     "ci-green": Fact(verified, dict.fromkeys(("fix", "wait", "missing"), (
         "ChangeNumber", "CheckName", "CheckUrl")), delegates=True),
-    "ready": Fact(ready, dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)), observe=observe_ready,
+    "ready": Fact(ready, {**dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)),
+                          "describe": ("ChangeNumber", "DescriptionFlags")}, observe=observe_ready,
                   then="mark-ready"),
     "merge-authorized": Fact(authorized, handed, observe=observe_authorized, history=True),
 }

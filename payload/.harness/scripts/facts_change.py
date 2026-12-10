@@ -149,7 +149,7 @@ def draft_values(context) -> dict:
 
 
 def opened(context, stage: dict, step: dict):
-    if not context.pull or not context.pull.draft:
+    if not context.pull or not context.pull.draft and not context.state.get("rounds"):
         return act("draft", draft_values(context))
     kept = change_cost.kept(context.pull.body)
     if not kept or kept[0] == context.state["session"] and change_cost.missing(kept[1]) and change_cost.journaled(context.state):

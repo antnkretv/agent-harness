@@ -107,8 +107,8 @@ def report_cases(work: Path) -> None:
     source.write_text(filled(form), encoding="utf-8")
     done = text("render", "change/description", "--set-file", f"ChangeBody={source}")
     described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
-    report("описание PR берет отчеты текущей головы", "- `kept.py`: правок нет" in described and "- code.1: нет находок" in described,
-           described)
+    report("описание PR берет отчеты текущей головы и метку ее SHA", "- `kept.py`: правок нет" in described and "- code.1: нет находок" in described
+           and f'"SHA": "{head}"' in described, described)
 
 
 def main() -> int:

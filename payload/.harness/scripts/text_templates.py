@@ -490,6 +490,8 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
             session, item = kept
             found["ChangeStats"] = change_cost.stats(item)
             data.update(Session=session, Dev=json.dumps(item, sort_keys=True))
+    if args.template == DESCRIPTION:
+        data["SHA"] = git("rev-parse", "HEAD")
     return found, data, tail if args.template == DESCRIPTION else ""
 
 

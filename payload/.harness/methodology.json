@@ -337,7 +337,8 @@
           ],
           "prompts": {
             "unreviewed": {"id": "ready-local", "run": "ready", "action": "mark-ready"},
-            "local": {"id": "ready-local", "run": "ready", "action": "mark-ready"}
+            "local": {"id": "ready-local", "run": "ready", "action": "mark-ready"},
+            "describe": {"prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"}
           }
         },
         {"id": "before-merge", "executor": "human", "needs": ["ready"], "done": ["merge-authorized"]},

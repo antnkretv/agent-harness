@@ -221,6 +221,16 @@ with tempfile.TemporaryDirectory() as folder:
     report("проход без ключа агента идет входом CLI, отклоненный ответ перезапускается один раз и дает вердикт", ("0", "2", False),
            (str(done.returncode), calls, row.get("is_error")))
 
+import facts_change
+import facts_review
+from types import SimpleNamespace
+
+readied = SimpleNamespace(pull=SimpleNamespace(draft=False, body="", number=7), state={"rounds": [{"head": HEAD}], "session": "s"},
+                          head=HEAD)
+report("после Ready шаг PR не требует черновик", False, getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft")
+stale = SimpleNamespace(pull=SimpleNamespace(draft=True, body="", number=7), state={"rounds": [], "session": "s"}, head=HEAD)
+report("перед Ready описание пересобирается на текущей голове", "describe", getattr(facts_review.ready(stale, {}, {}), "variant", ""))
+
 print()
 if failed:
     print(f"review-plan: провалено {failed} из {checked}", file=sys.stderr)
