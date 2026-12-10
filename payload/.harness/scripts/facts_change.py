@@ -142,7 +142,7 @@ def pushed(context, stage: dict, step: dict):
 def draft_values(context) -> dict:
     off = context.state.get("entry", {}).get("checks") == "none"
     base = context.data["base"].removeprefix("origin/")
-    action = msg("gate_draft_open", base, base) if not context.pull else msg("gate_draft_convert", context.pull.number, context.pull.number)
+    action = msg("gate_draft_open", base) if not context.pull else msg("gate_draft_convert", context.pull.number)
     return {"DraftAction": action,
             "DescriptionFlags": "--session " + context.state["session"],
             "DescriptionChecks": msg("gate_checks_off_description") if off else ""}

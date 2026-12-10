@@ -84,7 +84,6 @@ def attempt(what: str, call, applied=None) -> tuple[bool, object]:
         if number >= TRIES or not transient(failure):
             say(TOOL, msg("verdict_refused", what, failure), sys.stderr)
             return False, None
-        say(TOOL, msg("verdict_retry", what, number, TRIES, failure, number * 5), sys.stderr)
         time.sleep(number * 5)
     return False, None
 
