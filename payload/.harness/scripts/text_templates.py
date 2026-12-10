@@ -142,7 +142,7 @@ def choices() -> dict[str, dict[str, str]]:
 
 def local_round(mark: str, key: str) -> str:
     reason = choice("LocalReason", key)
-    return msg("local_review_mode", mark, reason) if reason else mark
+    return f"{mark}: {reason}" if reason else mark
 
 
 def choice(name: str, key: str) -> str:
