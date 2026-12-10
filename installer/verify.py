@@ -363,7 +363,7 @@ def gates(root: Path, off: dict[str, str], absent: frozenset[str]) -> list[Findi
         [python, scripts + "check-text-registry.py"],
         [python, scripts + "check-comments.py", "--all"],
         [python, scripts + "check-adr-refs.py"],
-        [python, scripts + "check-area-profiles.py"],
+        [python, scripts + "check-app-hooks.py"],
         [python, scripts + "check-review-label.py"],
     ]
     for command in checks:

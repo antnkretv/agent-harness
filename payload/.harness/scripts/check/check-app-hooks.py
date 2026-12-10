@@ -26,10 +26,10 @@ def app_hook_directories(configured_apps: list[dict[str, str]]) -> list[str]:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("profiles_cli")).parse_args()
-    failures = [msg("profiles_foreign_hooks", directory) for directory in app_hook_directories(get_records("apps", []))]
+    argparse.ArgumentParser(description=msg("app_hooks_cli")).parse_args()
+    failures = [msg("app_hooks_foreign", directory) for directory in app_hook_directories(get_records("apps", []))]
     if failures:
-        print("\n" + msg("profiles_diverged"))
+        print("\n" + msg("app_hooks_diverged"))
         for line in sorted(set(failures)):
             print(f"  {line}")
         return 1
