@@ -684,8 +684,15 @@ class Smoke:
         self.expect(msg("smoke_fresh_hint"), self.apply() + ["--stage-gates"], reason="apply --stage-gates")
         self.check(msg("smoke_fresh_unstaged"), not any(entry.get("enabled") is False for entry in self.read_json(PROJECT).get("rules", {}).values()))
         self.write("docs/broken.md", "# Ссылка\n\n[Битая](gone.md).\n")
+        manifest = self.read_json(PROJECT)
+        manifest["apps"] = [{"id": "svc", "path": ".", "stack": "other", "check": "true",
+                             "entries": {"architecture": {"enabled": True, "command": "echo SMOKE_TAIL_MARK; exit 1"}}}]
+        self.write_json(PROJECT, manifest)
         self.commit("chore: установка комплекта")
-        self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="check-all.py --stage")
+        self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="SMOKE_TAIL_MARK")
+        self.check(msg("smoke_stage_role_off"), any(entry.get("enabled") is False
+                                                    for app in self.read_json(PROJECT).get("apps", [])
+                                                    for entry in app.get("entries", {}).values()))
         rules = self.read_json(PROJECT).get("rules", {})
         staged = run(["git", "diff", "--cached", "--name-only"], self.repo).stdout.split()
         self.check(msg("smoke_stage_off"), any(entry.get("enabled") is False for entry in rules.values())

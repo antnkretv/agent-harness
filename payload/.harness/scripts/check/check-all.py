@@ -47,12 +47,14 @@ class Outcome:
     code: int | None = None
     role: str = ""
     reason: str = ""
+    tail: str = ""
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
 BUILD_GATES = ("build-diagnostics",)
 STACK_GATES = {"node-adapter": ["check-node-adapter.py", "--app"], "dotnet-format": ["check-dotnet-format.py", "--app"]}
 NOT_RUN = (UNCHECKED, 126, 127)
+TAIL_LINES, TAIL_CHARS = 20, 2000
 
 
 def kit_env() -> dict[str, str]:
@@ -169,13 +171,17 @@ def close_group() -> None:
         print(end, flush=True)
 
 
-def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None = None) -> Outcome:
+def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None = None, keep: bool = False) -> Outcome:
     open_group(title)
     started = time.monotonic()
-    reason = ""
+    reason, tail = "", ""
     try:
         done = subprocess.run([executable(command[0]), *command[1:]], cwd=cwd, env=env, check=False, stderr=subprocess.PIPE,
-                              text=True, encoding="utf-8", errors="replace")
+                              stdout=subprocess.PIPE if keep else None, text=True, encoding="utf-8", errors="replace")
+        if keep:
+            sys.stdout.write(done.stdout)
+            sys.stdout.flush()
+            tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-TAIL_LINES:])[-TAIL_CHARS:]
         sys.stderr.write(done.stderr)
         sys.stderr.flush()
         code = done.returncode
@@ -184,20 +190,20 @@ def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None =
     except OSError as error:
         code, status, note = 127, "error", msg("all_not_started", command[0], error.strerror)
     close_group()
-    return Outcome(title, status, time.monotonic() - started, note, code=code, reason=reason)
+    return Outcome(title, status, time.monotonic() - started, note, code=code, reason=reason, tail=tail if code else "")
 
 
 def disabled(title: str, off: dict) -> Outcome:
     return Outcome(title, "skipped", note=off["reason"], off=off.get("module", ""))
 
 
-def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
+def gate_outcome(gate: Gate, registry: dict[str, dict], keep: bool = False) -> Outcome:
     if gate.unset is not None:
         return Outcome(gate.title, "unset", note=msg("all_roles_unset", ", ".join(gate.unset)))
     if gate.off:
         return disabled(gate.title, gate.off)
     if not gate.rule:
-        outcome = timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd))
+        outcome = timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd), keep=keep)
         outcome.role = gate.role
         return outcome
     title = f"{gate.rule}: {gate.title or label(gate.command)}"
@@ -218,7 +224,7 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
     return outcome
 
 
-def execute(gates: list[Gate], apps: list[dict]) -> list[Outcome]:
+def execute(gates: list[Gate], apps: list[dict], keep: bool = False) -> list[Outcome]:
     registry = rules_by_id()
     outcomes = []
     for place in install_roots():
@@ -227,8 +233,8 @@ def execute(gates: list[Gate], apps: list[dict]) -> list[Outcome]:
     outcomes += [gate_outcome(gate, registry) for gate in gates if not gate.code]
     for app in apps:
         outcomes.append(timed(msg("all_app_title", app["id"], app["check"]), [bash(), "-c", app["check"]],
-                              os.path.join(ROOT, app["path"])))
-    outcomes += [gate_outcome(gate, registry) for gate in gates if gate.code]
+                              os.path.join(ROOT, app["path"]), keep=keep))
+    outcomes += [gate_outcome(gate, registry, keep) for gate in gates if gate.code]
     return outcomes
 
 
@@ -257,7 +263,9 @@ def staged(outcomes: list[Outcome], path: str) -> None:
     unchecked = [f"{o.title} - {o.reason or o.note}" for o in rest if o.code in NOT_RUN]
     left = [f"{o.title} - {o.note}" for o in rest if o.code not in NOT_RUN]
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        json.dump({"failed": failed, "roles": roles, "unchecked": unchecked, "left": left}, handle, ensure_ascii=False, indent=2)
+        json.dump({"failed": failed, "roles": roles, "unchecked": unchecked, "left": left,
+                   "tails": {o.role or o.title: o.tail for o in outcomes if o.tail and (o.role in roles or o in rest)}},
+                  handle, ensure_ascii=False, indent=2)
 
 
 def descends(rev: str) -> bool:
@@ -314,7 +322,7 @@ def main() -> int:
         for title, missing in planned["unset"].items():
             print(msg("all_list_unset", title, ", ".join(missing)))
         return 0
-    outcomes = execute(gates, apps)
+    outcomes = execute(gates, apps, bool(args.stage))
     if args.stage:
         staged(outcomes, args.stage)
     return report(outcomes)

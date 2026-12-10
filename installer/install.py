@@ -89,7 +89,7 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
         done = run_gate(root, ["bash", "-c", '. "$1" && shift && exec "$@"', "-", PROVISIONING + "toolchain-env.sh",
                                sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
         if not out.is_file():
-            return {"failed": [], "roles": [], "left": [],
+            return {"failed": [], "roles": [], "left": [], "tails": {},
                     "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]}
         result = json.loads(out.read_text(encoding="utf-8"))
     result["unchecked"] = missing + result["unchecked"]
@@ -224,12 +224,15 @@ def apply(args: argparse.Namespace) -> int:
         if disabled := [f"rules.{rule}" for rule in staged["failed"]] + [
                 "apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
             say("stage_disabled", ", ".join(disabled))
+        for name, tail in staged.get("tails", {}).items():
+            say("stage_tail", name)
+            print("\n".join("    " + line for line in tail.splitlines()))
         for kind in ("unchecked", "left"):
             if staged[kind]:
                 say(f"stage_{kind}")
                 for line in staged[kind]:
                     print("  - " + line)
-        if not any(staged.values()):
+        if not any(value for key, value in staged.items() if key != "tails"):
             say("stage_clean")
     if not args.dry_run and released:
         if args.archive:
