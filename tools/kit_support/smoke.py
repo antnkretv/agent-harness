@@ -327,6 +327,23 @@ class Smoke:
         self.settled("gates")
         self.expect(msg("smoke_check_all"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base])
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
+        where = [sys.executable, "-c", "import sys; from pathlib import Path; sys.path.insert(0, '.harness/kit/lib'); "
+                                       "import agent_hook; print(agent_hook.sessions_dir(Path(sys.argv[1])))"]
+        copy = self.work / "sessions-copy"
+        run(["git", "worktree", "add", "-q", "-b", "smoke-sessions", str(copy)], self.repo)
+        folders = {run(where + [str(tree)], self.repo).stdout.strip() for tree in (self.repo, copy)}
+        kept = Path(next(iter(folders))) / "smoke-kept.txt"
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text("kept\n", encoding="utf-8")
+        self.expect(msg("smoke_sessions_reinstall"), self.apply())
+        self.check(msg("smoke_sessions_shared"), len(folders) == 1 and kept.is_file() and not kept.is_relative_to(self.repo)
+                   and "/sessions/" in kept.as_posix())
+        lock = self.read_json(LOCK)["kit"]
+        allowed = f"~/.cache/{lock['name']}-{lock['version']}/sessions"
+        self.check(msg("smoke_sessions_allowed"), all(allowed in self.read(path) for path in
+                                                      (".claude/settings.json", ".cursor/cli.json", ".codex/config.toml")))
+        run(["git", "worktree", "remove", "--force", str(copy)], self.repo)
+        run(["git", "branch", "-q", "-D", "smoke-sessions"], self.repo)
         tracked = run(["git", "ls-files", "--", ".harness"], self.repo).stdout.split()
         self.check(msg("smoke_reference_local"), (self.repo / ".harness/kit/reference/gates.md").is_file()
                    and not any(path.startswith(".harness/kit/") for path in tracked)
@@ -428,7 +445,7 @@ class Smoke:
         done = run([sys.executable, ".harness/kit/scripts/text_templates.py", "form", name], self.repo)
         draft = Path(done.stdout.strip())
         return done.returncode == 0 and draft.is_file() and "<!-- fill -->" in draft.read_text(encoding="utf-8") \
-            and "harness/sessions" in draft.as_posix()
+            and "/sessions/" in draft.as_posix() and not draft.is_relative_to(self.repo)
 
     def templated(self) -> None:
         """Шаблон проекта заменяет шаблон комплекта в собранном тексте, а шаблон не из списка или с переменной, которой

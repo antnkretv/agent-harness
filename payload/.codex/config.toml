@@ -2,4 +2,6 @@
 # project:end
 
 # harness:begin core
+[sandbox_workspace_write]
+writable_roots = ["~/.cache/agent-harness-{{harness.kitVersion}}/sessions"]
 # harness:end core

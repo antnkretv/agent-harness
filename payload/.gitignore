@@ -1,5 +1,4 @@
 # harness:begin core
-.sessions/
 /.harness/kit
 *.harness-new
 /.harness/settings.env

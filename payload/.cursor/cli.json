@@ -1,3 +1,3 @@
 {
-  "permissions": {"allow": ["Shell(git:push --force-with-lease*)"], "deny": ["Read(.harness/settings.env)"]}
+  "permissions": {"allow": ["Shell(git:push --force-with-lease*)", "Read(~/.cache/agent-harness-{{harness.kitVersion}}/sessions/**)", "Write(~/.cache/agent-harness-{{harness.kitVersion}}/sessions/**)"], "deny": ["Read(.harness/settings.env)"]}
 }

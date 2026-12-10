@@ -291,15 +291,9 @@ def run(args: argparse.Namespace) -> int:
     if args.work:
         work = os.path.abspath(args.work)
     else:
-        from task_workspace import SESSIONS, Workspace
+        from task_workspace import Workspace
 
-        workspace = Workspace(ROOT)
-        exclude = workspace.common / "info" / "exclude"
-        if SESSIONS + "/" not in (exclude.read_text(encoding="utf-8").split() if exclude.is_file() else []):
-            exclude.parent.mkdir(parents=True, exist_ok=True)
-            with exclude.open("a", encoding="utf-8") as handle:
-                handle.write(f"\n{SESSIONS}/\n")
-        sessions = workspace.review(args.pr)
+        sessions = Workspace(ROOT).review(args.pr)
         os.makedirs(sessions, exist_ok=True)
         work = tempfile.mkdtemp(prefix=git("rev-parse", "--short=12", "HEAD") + "-", dir=sessions)
     os.makedirs(work, exist_ok=True)

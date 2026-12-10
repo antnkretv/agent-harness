@@ -7,13 +7,13 @@ from pathlib import Path
 import shutil
 import sys
 
+from agent_hook import sessions_dir
 from ci_common import GitError, forge, git, install_kit, linked, msg, record_files, tracker
 from kit_paths import GITHOOKS_TASK
 from manifest import required
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, digest, locked, write_json
 
-SESSIONS = ".sessions"
 SETTINGS = ".harness/settings.env"
 
 def zero(sha: str) -> bool:
@@ -80,7 +80,7 @@ class Workspace:
         self.root = Path(root).resolve()
         self.common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=self.root)).resolve()
         self.directory = self.common / "harness" / "tasks"
-        self.reviews = self.common.parent / SESSIONS / "review"
+        self.reviews = sessions_dir(self.root) / "review"
         self.directory.mkdir(parents=True, exist_ok=True)
 
     def review(self, change: object) -> Path:
