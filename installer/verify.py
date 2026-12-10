@@ -443,10 +443,10 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
 HARNESS_FILES = ".harness/kit/scripts/check/check-harness-files.py"
 
 
-def edited(root: Path, every: list, lock: dict) -> list[Finding]:
+def edited(root: Path, every: list, lock: dict, kit: dict) -> list[Finding]:
     planned = {item.path: item for item in every if item.place == "shell"}
     installer = Installer(root, True)
-    installer.shell(every, lock)
+    installer.shell(every, lock, kit)
     changed = {path for path, _ in installer.report}
     index = index_modes(root)
     found = [Finding("error", msg("verify_tracked_lock", item.path)) for item in every if item.place != "shell" and item.path in index]
@@ -518,7 +518,7 @@ def verify(args: argparse.Namespace) -> int:
     off = disabled_gates(rules)
     every = plan(HERE, kit, catalog, project, root, lock)
     if HARNESS_FILES not in off:
-        findings += edited(root, every, lock)
+        findings += edited(root, every, lock, kit)
     findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project)))
     if not args.no_gates:
@@ -543,7 +543,7 @@ def status(args: argparse.Namespace) -> int:
     lock, kit = installed_kit(root)
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     installer = Installer(root, True)
-    installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)
+    installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock, kit)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")
     findings = integrity(root, lock)

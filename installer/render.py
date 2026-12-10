@@ -369,6 +369,17 @@ def shell_state(items: list[Item]) -> dict:
 DOTNET_TARGETS = "Directory.Build.targets"
 
 
+def kit_ships(kit: dict):
+    sources = {*kit["files"], *kit.get("absent", []), DOTNET_TARGETS}
+    tails = {"/" + "/".join(parts[index:]) for parts in (source.split("/") for source in sources)
+             for index in (range(1, len(parts)) if parts[0] == "docs" else (0,))}
+
+    def ships(path: str) -> bool:
+        parts = path.split("/")
+        return any("/" + "/".join(parts[index:]) in tails for index in range(len(parts)))
+    return ships
+
+
 def dotnet_wiring(root: Path, folder: str) -> Item:
     chain = [folder]
     while chain[-1]:

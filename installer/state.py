@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .documents import (block_of, compose, converted, entry_markers, json_indent, json_text, layout, markers, merge_json,
                         overlay_json, seed_bytes, unwired)
-from .render import AGENT_SERVERS, server_clashes
+from .render import AGENT_SERVERS, kit_ships, server_clashes
 from .resources import (
     Item,
     POSIX_MODES,
@@ -41,11 +41,11 @@ class Installer:
         self.moded: set[str] = set()
         self.placed = placed
 
-    def shell(self, every: list[Item], lock: dict) -> None:
+    def shell(self, every: list[Item], lock: dict, kit: dict) -> None:
         self.run([item for item in every if item.place == "shell"], lock,
-                        frozenset(item.path for item in every if item.place == "lock"))
+                 frozenset(item.path for item in every if item.place == "lock"), kit_ships(kit))
 
-    def run(self, planned: list[Item], lock: dict, kept: frozenset[str] = frozenset()) -> None:
+    def run(self, planned: list[Item], lock: dict, kept: frozenset[str], ships) -> None:
         handlers = {"managed": self.managed, "json": self.managed, "seed": self.seed, "block": self.block}
         prior = lock["files"]
         for item in planned:
@@ -56,7 +56,10 @@ class Installer:
         for path, entry in prior.items():
             if path in done or path in kept:
                 continue
-            if entry.get("role") == "seed":
+            if not ships(path):
+                if (self.root / path).is_file():
+                    self.report.append((path, msg("state_released")))
+            elif entry.get("role") == "seed":
                 self.retire_seed(path, entry)
             else:
                 self.retire(path, entry)

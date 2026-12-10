@@ -123,7 +123,7 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
                 warned: bool) -> tuple[Installer, Installer]:
     layer_checked(root, planned)
     installer = Installer(root, False, placed)
-    installer.shell(planned, lock)
+    installer.shell(planned, lock, kit)
     glossary = root / VALE_GLOSSARY
     if glossary.is_file() and VALE_CONFIG not in {item.path for item in planned}:
         installer.remove(glossary)
@@ -192,7 +192,7 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("apply_case_collision"))
     placed = set(recorded(record_path(root)).get("files", {}))
     installer = Installer(root, True, placed)
-    installer.shell(planned, lock)
+    installer.shell(planned, lock, kit)
     written = {path for path, _ in installer.report}
     hidden = ignored_lines(root, [item.path for item in planned if item.place == "shell"
                                   and (item.path in written or (root / item.path).is_file())])
