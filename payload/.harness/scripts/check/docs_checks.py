@@ -709,7 +709,6 @@ def report(title: str, problems: list[str], hint: str) -> bool:
 
 
 def agents() -> int:
-    argparse.ArgumentParser().parse_args()
     every = tracked()
     files = [f for f in every if in_agents_area(f) and not skill_path(f)]
     print(msg("docs_area_agents", len(files)))
