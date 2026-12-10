@@ -172,11 +172,6 @@ def retire(root: Path) -> None:
         skills = root / folder / "skills"
         if into(skills, root):
             drop(skills)
-        rules = root / folder / "rules"
-        for walked, _, names in os.walk(rules) if rules.is_dir() and not linked(rules) else ():
-            for name in names:
-                if into(Path(walked, name), root):
-                    Path(walked, name).unlink()
 
 
 def ensure(root: Path) -> None:
@@ -195,7 +190,7 @@ def ensure(root: Path) -> None:
                 continue
             if link.is_dir() and not linked(link):
                 raise OSError(msg("agent_links_occupied", link.relative_to(root)))
-            link.unlink(missing_ok=True)
+            drop(link)
         make(link, target)
 
 
