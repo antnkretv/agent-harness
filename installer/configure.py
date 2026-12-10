@@ -103,7 +103,7 @@ STAND = re.compile(r"stand\.([1-9][0-9]*)\.(name|url|more)")
 YES, NO = "yes", "no"
 CODEX = "codex"
 STAND_LIST = "modules.stands.extensions.mcp-stand.settings.list"
-SCRIPTS_FIRST = ("check", "test", "lint", "build")
+SCRIPTS_FIRST = ("check", "test", "lint")
 ROLE_SCRIPTS = {"format": ("format:check",), "lint": ("lint",), "architecture": ("lint:architecture",), "test": ("test", "test:unit")}
 DOTNET_ROLES = {"lint": "dotnet format style {solution} --verify-no-changes", "analyze": "dotnet build {solution} -c Release",
                 "test": "dotnet test {solution} -c Release"}
@@ -362,7 +362,7 @@ def apps_of(s: Session, project: str) -> list[dict]:
             if key in app:
                 s.answers[f"apps.{app['id']}.{key}"] = s.answers.get(f"apps.{app['id']}.{key}") or {"value": app[key], "by": "owner"}
         if app["stack"] == "node" and "analyze" not in app.get("entries", {}):
-            app["entries"] = {**app.get("entries", {}), "analyze": {"command": "npm run " + build_script(s, app["id"], app["path"])}}
+            app["entries"] = {**app.get("entries", {}), "analyze": build_script(s, app["id"], app["path"])}
         if entries := proposed_entries(s.root, app):
             app["entries"] = entries
             s.answers[f"apps.{app['id']}.entries"] = {"value": entries, "by": "owner"}
@@ -405,12 +405,14 @@ def local_formatter(root: Path, folder: str) -> bool:
     return False
 
 
-def build_script(s: Session, name: str, path: str) -> str:
+def build_script(s: Session, name: str, path: str) -> dict:
     scripts = list(package_scripts(s.root / path / "package.json") or {})
+    if not scripts:
+        return {"enabled": False}
     default = next((script for script in scripts if script.split(":")[0] == "build"), None) \
         or next((script for script in SCRIPTS_FIRST if script in scripts), scripts[0])
-    return s.ask(Question(f"apps.{name}.build", "single", msg("q_app_build", path), [option(script, script) for script in scripts],
-                          default, one_of(scripts)))
+    return {"command": "npm run " + s.ask(Question(f"apps.{name}.build", "single", msg("q_app_build", path),
+                                                   [option(script, script) for script in scripts], default, one_of(scripts)))}
 
 
 def app_id(path: str, project: str, stack: str, taken: set[str]) -> str:
