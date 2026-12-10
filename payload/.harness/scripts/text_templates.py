@@ -15,6 +15,7 @@ from collections.abc import Mapping
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
 from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, msg, required  # noqa: E402
+import template_files  # noqa: E402
 import text_data  # noqa: E402
 import text_forms  # noqa: E402
 from text_primitives import Violation, line_of  # noqa: E402
@@ -29,7 +30,8 @@ INLINE = re.compile(r"`[^`\n]*`")
 INLINE_SPLIT = re.compile(f"({INLINE.pattern})")
 PROMPT_CALL = re.compile(r"""\btext_templates\.prompt\(\s*["']([^"']+)["']""")
 TEMPLATES = text_forms.TEMPLATES
-NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
+NAME = template_files.NAME
+COMMENT = re.compile(r"<!--.*?-->")
 FIELDS = {"about", "form", "prompt", "required"}
 PARTS = "parts/"
 KEY = re.compile(r"""["']([A-Z][A-Za-z0-9]*)["']""")
@@ -84,17 +86,15 @@ def prompt_file(path: str, values: Mapping[str, object] | None = None) -> str:
 
 
 def names(text: str) -> list[str]:
-    return [found.group("braced") for found in Text.pattern.finditer(text)]
+    return template_files.names(text)
 
 
 @functools.lru_cache(maxsize=None)
 def source(template: str) -> str:
     try:
-        with open(os.path.join(TEMPLATES, *template.split("/")) + ".md", encoding="utf-8") as handle:
-            text = handle.read()
+        return template_files.read(template)
     except OSError:
         raise ValueError(msg("template_missing", template)) from None
-    return text[:-1] if text.endswith("\n") else text
 
 
 @functools.lru_cache(maxsize=None)
@@ -247,6 +247,35 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
             found.append(Violation(REGISTRY, number, msg("template_form_kit_missing"), form))
     found += [Violation(path, 1, msg("template_form_unnamed"), name)
               for name, (path, _) in kit_forms.items() if name not in named]
+    overridden = data.get("overrides", {})
+    found += [Violation(path, 1, msg("template_override_variable", template), name)
+              for template, given in overridden.items() for path, body in [{**shipped, **kit_forms}.get(template, ("", ""))]
+              for name in names(body) if name not in given]
+    return found + project_problems(files)
+
+
+def project_problems(files: Mapping[str, str]) -> list[Violation]:
+    allowed, forms, found = template_files.overrides(), form_names(variables()), []
+    for path, body in sorted(files.items()):
+        if not path.startswith(template_files.PROJECT):
+            continue
+        name = path[len(template_files.PROJECT):].removesuffix(".md")
+        if not path.endswith(".md") or name not in allowed:
+            found.append(Violation(path, 1, msg("template_project_path"), ", ".join(allowed)))
+            continue
+        form = name in forms or text_forms.FILL in body
+        for number, line in enumerate(body.split("\n"), 1):
+            found += [Violation(path, number, msg("template_project_variable", name), variable)
+                      for variable in names(line) if variable not in allowed[name]]
+            found += [Violation(path, number, msg("template_forbidden"), token)
+                      for token in FORBIDDEN if token in line and not (form and token == "<!--")]
+            found += [Violation(path, number, msg("template_project_markup", name), comment)
+                      for comment in COMMENT.findall(line) if form and comment != text_forms.FILL
+                      and not text_forms.RULE.match(comment) and not text_forms.WHEN.fullmatch(" " + comment)]
+        if form and text_forms.FILL not in body:
+            found.append(Violation(path, 1, msg("template_form_unmarked", path), name))
+        elif form and (unknown := text_forms.unknown_keys(body)):
+            found.append(Violation(path, 1, msg("template_form_when_unknown", path, ", ".join(sorted(unknown))), name))
     return found
 
 

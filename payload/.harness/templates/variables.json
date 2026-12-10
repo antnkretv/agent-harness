@@ -1,5 +1,13 @@
 {
   "style": ".agents/rules/ah-text.md#язык-описаний-задач-и-комментариев",
+  "overrides": {
+    "change/request": [],
+    "commit/message": ["CommitSubject", "CommitBody"],
+    "issue/task": ["IssueText"],
+    "issue/request": [],
+    "notify/release": ["CompareLink", "ChangeCount", "Areas", "Issues", "PendingIssues", "FailedStage", "ReleaseBranch",
+                       "BaseBranch", "CommitCount", "BackMergeChange", "RunLink"]
+  },
   "variables": {
     "AgentReply": {
       "about": "текст комментария агента",

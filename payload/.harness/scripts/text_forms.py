@@ -5,6 +5,7 @@ import os
 import re
 
 from ci_common import msg
+import template_files
 
 FILL = "<!-- fill -->"
 RULE = re.compile(r"^<!-- (optional|pick: (?:some|any|all)) -->$")
@@ -20,7 +21,8 @@ TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 
 
 def located(spec: str) -> tuple[str, str, str]:
-    path, full = FOLDER + spec + ".md", os.path.join(TEMPLATES, *spec.split("/")) + ".md"
+    full = template_files.template_file(spec)
+    path = (template_files.PROJECT if full != template_files.kit_file(spec) else FOLDER) + spec + ".md"
     try:
         with open(full, "rb") as handle:
             data = handle.read()

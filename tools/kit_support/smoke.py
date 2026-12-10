@@ -399,6 +399,26 @@ class Smoke:
                     reason="trailing whitespace")
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
 
+    def templated(self) -> None:
+        """Шаблон проекта заменяет шаблон комплекта в собранном тексте, а шаблон не из списка или с переменной, которой
+        комплект ему не дает, verify отклоняет."""
+        folder = ".harness/project/templates/"
+        templates = [sys.executable, ".harness/kit/scripts/text_templates.py"]
+        form, body, text = (self.work / name for name in ("form.md", "body.md", "description.md"))
+        self.write(folder + "change/request.md", "## Суть\n\n<!-- fill -->\n")
+        self.expect(msg("smoke_project_form"), templates + ["form", "ChangeBody", "--out", str(form)])
+        body.write_text(form.read_text(encoding="utf-8").replace("<!-- fill -->", "Суть изменения"), encoding="utf-8")
+        self.expect(msg("smoke_project_description"), templates + ["render", "change/description", "--set-file",
+                                                                   f"ChangeBody={body}", "--out", str(text)])
+        self.check(msg("smoke_project_description_form"), text.is_file() and "## Суть" in text.read_text(encoding="utf-8"))
+        self.restore()
+        self.write(folder + "comment/note.md", "${AgentReply}\n")
+        self.expect(msg("smoke_project_template_path"), self.harness("verify", "--no-probes"), -1, reason=folder + "comment/note.md")
+        self.restore()
+        self.write(folder + "commit/message.md", "${CommitSubject}\n\n${AgentReply}\n")
+        self.expect(msg("smoke_project_template_variable"), self.harness("verify", "--no-probes"), -1, reason="AgentReply")
+        self.restore()
+
     def update(self) -> None:
         """Обновление до следующей версии ставит ее файлы, а повторный apply ничего не меняет."""
         version = following(self.kit)
@@ -832,6 +852,7 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
             scenario.gates()
             scenario.interpreter()
             scenario.refusals()
+            scenario.templated()
             scenario.update()
             for adapter in adapters:
                 getattr(scenario, adapter)()
