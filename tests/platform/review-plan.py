@@ -24,6 +24,8 @@ from ci_common import methodology
 import review_policy as plan
 import review_verdict as verdict
 import review_local as local
+import agent_results as results
+from agent_models import Outcome, SessionError
 import session_cost
 
 BLOCK = "changes"
@@ -172,6 +174,19 @@ first, second = plan.passes()[0]["id"], plan.passes()[1]["id"]
 events += [(first, "changes", "H2"), (second, "approve", "H2"), (first, "approve", "H3")]
 report("правки другого прохода не возвращают снятые апрувы", ("H3", "H2", "H1"),
        tuple(plan.covered(events).get(entry["id"]) for entry in plan.passes()))
+
+code_prompt = Path(ROOT, ".harness", "kit", "prompts", "review", "code.md").read_text(encoding="utf-8")
+numbers = results.classes(code_prompt)
+answered = "\n".join(f"{number}. нет находок" for number in numbers)
+outcome = lambda body: Outcome(structured={"verdict": "approve", "body": body, "comments": []})
+report("ответ со строкой на каждый класс принят", True,
+       bool(numbers) and results.verdict("claude-code", outcome(answered), numbers=numbers)[0].startswith(answered))
+try:
+    results.verdict("claude-code", outcome(answered.rsplit("\n", 1)[0]), numbers=numbers)
+    refused = ""
+except SessionError as error:
+    refused = str(error)
+report("ответ без строки на класс отклонен с номером класса", True, numbers[-1] in refused)
 
 print()
 if failed:

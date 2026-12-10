@@ -108,7 +108,20 @@ def coverage_report(found: dict) -> list[str]:
     return lines + [f"  {path}" for path in found["unread"]]
 
 
-def verdict(provider: str, outcome: Outcome, *, purpose: str = "review") -> tuple[str, list[dict]]:
+CLASS = re.compile(r"^(\d+)\. ", re.M)
+ANSWERED = re.compile(r"^\s*(\d+)[.):] +\S", re.M)
+
+
+def classes(prompt: str) -> list[str]:
+    return list(dict.fromkeys(CLASS.findall(prompt)))
+
+
+def unanswered(body: str, numbers: list[str]) -> list[str]:
+    given = set(ANSWERED.findall(body))
+    return [number for number in numbers if number not in given]
+
+
+def verdict(provider: str, outcome: Outcome, *, purpose: str = "review", numbers: list[str] | None = None) -> tuple[str, list[dict]]:
     data = outcome.structured if isinstance(outcome.structured, dict) else json_object(outcome.text)
     if not isinstance(data, dict) or data.get("verdict") not in VERDICTS or not isinstance(data.get("body"), str):
         raise SessionError(msg("agent_run_review_invalid", provider, "verdict, body"))
@@ -122,6 +135,8 @@ def verdict(provider: str, outcome: Outcome, *, purpose: str = "review") -> tupl
         raise SessionError("\n".join(filter(None, (msg("agent_run_review_blocked", provider), body))))
     if purpose == "review":
         check_body(provider, body)
+        if missing := unanswered(body, numbers or []):
+            raise SessionError(msg("agent_run_review_classes", provider, ", ".join(missing)))
     return (body + "\nVERDICT: " + data["verdict"],
             [{"path": item["path"], "line": item["line"], "side": item.get("side", forge.RIGHT), "body": item["body"]}
              for item in comments])
