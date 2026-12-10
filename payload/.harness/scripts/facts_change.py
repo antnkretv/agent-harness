@@ -13,14 +13,12 @@ import text_templates
 
 
 def terms(context) -> str:
-    from facts_review import checks_default, review_default, round_limit
+    from facts_review import task_default
 
     entry = context.state.get("entry", {})
     base = entry.get("base") or BASE_BRANCH
-    checks = entry.get("checks") or checks_default(base)
-    found = msg("gate_entry", base.removeprefix("origin/"), entry.get("review") or review_default(base),
-                entry.get("rounds") or round_limit(context) or "max",
-                entry.get("merge") or "human", checks)
+    review, rounds, checks = (entry.get(key) or task_default(base, key) for key in ("review", "rounds", "checks"))
+    found = msg("gate_entry", base.removeprefix("origin/"), review, rounds, entry.get("merge") or "human", checks)
     return found + (" " + msg("gate_checks_off") if checks == "none" else "")
 
 

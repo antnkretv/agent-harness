@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = str(Path(__file__).resolve().parents[2])
 runpy.run_path(os.path.join(ROOT, ".harness", "kit", "scripts", "script_paths.py"))
-from ci_common import methodology, setting
+from ci_common import methodology
 import review_policy as plan
 import review_verdict as verdict
 import review_local as local
@@ -230,9 +230,14 @@ readied = SimpleNamespace(pull=SimpleNamespace(draft=False, body="", number=7), 
 report("после Ready шаг PR не требует черновик", False, getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft")
 stale = SimpleNamespace(pull=SimpleNamespace(draft=True, body="", number=7), state={"rounds": [], "session": "s"}, head=HEAD)
 report("перед Ready описание пересобирается на текущей голове", "describe", getattr(facts_review.ready(stale, {}, {}), "variant", ""))
-report("предел кругов берется из agents.rounds, флаг --rounds его перекрывает", (setting("agents", "rounds"), 2),
-       (facts_review.round_limit(SimpleNamespace(state={"entry": {}})),
-        facts_review.round_limit(SimpleNamespace(state={"entry": {"rounds": "2"}}))))
+facts_review.base_manifest = lambda base, name: {"modules": {"agents": {"enabled": True, "settings": {"rounds": 3}}}}
+defaulted, flagged = {}, {"entry": {"rounds": "2"}}
+for state in (defaulted, flagged):
+    facts_review.default_terms(state, {"base": "probe-base"}, ["rounds"])
+report("предел кругов берется из манифеста базы в entry, флаг --rounds его перекрывает",
+       (3, ["rounds"], 2, []),
+       (facts_review.round_limit(SimpleNamespace(state=defaulted)), defaulted["defaulted"],
+        facts_review.round_limit(SimpleNamespace(state=flagged)), flagged.get("defaulted", [])))
 
 print()
 if failed:

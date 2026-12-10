@@ -8,7 +8,7 @@ import sys
 import change_cost
 import text_data
 from ci_common import (BASE_BRANCH, READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
-                       protected_status, setting, threads_resolved)
+                       protected_status, threads_resolved)
 from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
 from pipeline_state import Blocked, Pending, base_manifest
@@ -77,43 +77,30 @@ def pending_passes(pull, current: dict, events: list[tuple[str, str, str]]) -> l
 
 
 @cache
-def review_default(base: str) -> str:
+def task_default(base: str, key: str) -> str:
     try:
         project = base_manifest(base, "project/manifest.json")
     except Blocked:
         project = {}
-    if project and not module_on(project.get("modules", {}).get(methodology("review.module"))):
+    modules = project.get("modules", {})
+    if key == "checks":
+        return "local" if project and not module_on(modules.get("ci")) else "ci"
+    if key == "review" and project and not module_on(modules.get(methodology("review.module"))):
         return "local"
-    return module_setting(project, "agents", "review")
+    return str(module_setting(project, "agents", key))
 
 
-def checks_default(base: str) -> str:
-    try:
-        project = base_manifest(base, "project/manifest.json")
-    except Blocked:
-        project = {}
-    return "local" if project and not module_on(project.get("modules", {}).get("ci")) else "ci"
-
-
-def default_checks(state: dict, data: dict) -> None:
+def default_terms(state: dict, data: dict, keys: list[str]) -> None:
     entry = state.setdefault("entry", {})
-    if "checks" not in entry:
-        entry["checks"] = checks_default(data["base"])
-        state["defaulted"] = [*state.get("defaulted", []), "checks"]
-
-
-def default_review(state: dict, data: dict) -> None:
-    entry = state.setdefault("entry", {})
-    if "review" not in entry:
-        entry["review"] = review_default(data["base"])
-        state["defaulted"] = [*state.get("defaulted", []), "review"]
+    for key in keys:
+        if key not in entry:
+            entry[key] = task_default(data["base"], key)
+            state["defaulted"] = [*state.get("defaulted", []), key]
 
 
 def round_limit(context) -> int | None:
-    rounds = context.state.get("entry", {}).get("rounds", "")
-    if rounds:
-        return None if rounds == "max" else int(rounds)
-    return setting("agents", "rounds")
+    rounds = context.state.get("entry", {}).get("rounds", "max")
+    return None if rounds == "max" else int(rounds)
 
 
 def unreviewed(context) -> bool:
@@ -310,7 +297,7 @@ def request_round(context, step, args, head: str = ""):
 
 def verified(context, stage: dict, step: dict):
     entry = context.state.get("entry", {})
-    checks = entry.get("checks") or checks_default(entry.get("base") or BASE_BRANCH)
+    checks = entry.get("checks") or task_default(entry.get("base") or BASE_BRANCH, "checks")
     if checks != "ci":
         return EXECUTOR if checks == "local" else None
     check = head_checks(context.head).get(check_context())
@@ -395,7 +382,7 @@ def confirmed(pull, head: str, local: bool, ci: bool, jobs_off: bool) -> None:
 
 def owned_ready(context, head: str) -> None:
     entry = context.state.get("entry", {})
-    checks = entry.get("checks") or checks_default(entry.get("base") or BASE_BRANCH)
+    checks = entry.get("checks") or task_default(entry.get("base") or BASE_BRANCH, "checks")
     chosen = checks == "none" or checks == "local" and "checks" in entry and "checks" not in context.state.get("defaulted", [])
     confirmed(context.pull, head, entry.get("review") == "local" or unreviewed(context), checks == "ci", chosen)
 

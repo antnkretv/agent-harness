@@ -292,9 +292,8 @@ def attach(root: Path, session: str, data: dict) -> None:
         heard = state.get("heard", {})
         state = {**fresh_state(session, state["agent"], state.get("transcript", "")), "entry": dict(heard), "heard": heard}
     state.update(branch=data["branch"], change=data.get("change", 0))
-    facts_review.default_checks(state, data)
-    if pipeline_facts.produced(pipeline_steps(state), "reviewed"):
-        facts_review.default_review(state, data)
+    reviewed = pipeline_facts.produced(pipeline_steps(state), "reviewed")
+    facts_review.default_terms(state, data, ["checks", *(["review", "rounds"] if reviewed else [])])
     save(root, state)
 
 
