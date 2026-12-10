@@ -14,9 +14,9 @@ def authored(path: str, owned: set[str], patterns: list[str] = ()) -> bool:
 
 
 def generated(path: str) -> bool:
-    if ignored_path(path, [item for item in IGNORED if item.strip("/") != "Migrations"]):
+    if ignored_path(path, IGNORED):
         return True
-    if "/Migrations/" not in f"/{path}" or not path.endswith(".cs"):
+    if not path.endswith(".cs"):
         return False
     file = Path(ROOT, path)
     if file.name.endswith("ModelSnapshot.cs"):

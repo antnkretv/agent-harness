@@ -55,7 +55,7 @@ print(eval(sys.argv[2], {"data": data}))' "$root/.harness/${2:-project/manifest.
 live_apps="$(live '" ".join(a["id"] for a in data.get("apps", []))')"
 live_apps="${live_apps:-ЗАПАСНОЕ}"
 live_name="$(live 'data["project"]["name"]')"
-live_prefixes="$(live '" ".join(data["ignored"])')"
+live_prefixes="$(live '" ".join(data["rules"]["pr-size"]["settings"]["exclude"])')"
 live_passes="$(live '" ".join(entry["id"] for entry in data["review"]["passes"])' kit/methodology.json)"
 
 echo "manifest.sh - манифест на месте:"
@@ -64,7 +64,7 @@ eq "неизвестный ключ отдает запасное" "ЗАПАСН
 eq "список читается" "$live_apps" "$(manifest_list '.apps[].id' 'ЗАПАСНОЕ' | tr '\n' ' ' | sed 's/ $//')"
 eq "пустой путь отдает запасное" "a b" "$(manifest_list '.nope[].id' 'a b' | tr '\n' ' ' | sed 's/ $//')"
 eq "массив без итератора читается по элементу" "$live_prefixes" \
-  "$(manifest_list '.ignored' 'ЗАПАСНОЕ' | tr '\n' ' ' | sed 's/ $//')"
+  "$(manifest_list '.rules.pr-size.settings.exclude' 'ЗАПАСНОЕ' | tr '\n' ' ' | sed 's/ $//')"
 live_doc="$(live 'data["processes"]["develop"]["doc"]' kit/methodology.json)"
 eq "файл комплекта читается из .harness/kit" "$live_doc" "$(manifest_get '.processes.develop.doc' 'ЗАПАСНОЕ' methodology.json)"
 
