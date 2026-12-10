@@ -610,6 +610,19 @@ class Smoke:
         self.check(msg("smoke_issue_title", "[feat] проверка"), not self.linted("create_issue", "[feat] проверка"))
         self.check(msg("smoke_issue_title_bare"), "issue/title" in self.linted("create_issue", "проверка"))
         run(["git", "switch", "-q", "-"], self.repo)
+        self.write(folder + "branch/name.md", "${IssueKey}_${Slug}\n")
+        tracker = [sys.executable, ".harness/kit/lib/tracker.py"]
+        probe = run(tracker + ["probe-branch"], self.repo).stdout.strip()
+        parsed = run(tracker + ["branch-issue", "PROJ-7_smoke-branch"], self.repo).stdout.strip()
+        named = run(templates + ["branch/name", "--set", "Type=feat", "--set", "IssueKey=PROJ-7", "--set", "Slug=smoke-branch",
+                                 "--out", str(title)], self.repo)
+        created = title.read_text(encoding="utf-8").strip() if named.returncode == 0 else ""
+        run(["git", "switch", "-qc", "PROJ-7_smoke-branch"], self.repo)
+        self.expect(msg("smoke_branch_title"), templates + ["commit/title", "--set", "Type=feat", "--set", "Summary=ветка",
+                                                            "--out", str(title)])
+        self.check(msg("smoke_branch_template"), probe == "PROJ-1_probe" and parsed == "PROJ-7" and created == "PROJ-7_smoke-branch"
+                   and title.read_text(encoding="utf-8").startswith("PROJ-7 feat"))
+        run(["git", "switch", "-q", "-"], self.repo)
         self.restore()
 
     def token_source(self) -> None:

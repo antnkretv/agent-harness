@@ -1,6 +1,7 @@
 {
   "style": ".agents/rules/ah-text.md#язык-описаний-задач-и-комментариев",
   "overrides": {
+    "branch/name": ["Type", "Flow", "IssueKey", "Slug"],
     "change/request": [],
     "commit/title": ["Type", "Scope", "Breaking", "Summary", "IssueKey"],
     "commit/message": ["CommitSubject", "CommitBody"],
@@ -91,6 +92,15 @@
       "about": "итог упрощения",
       "form": "forms/simplify",
       "prompt": ".agents/skills/ah-code-simplifier/SKILL.md#3-правки"
+    },
+    "Slug": {
+      "about": "кебаб-кейс по смыслу задачи для имени ветки",
+      "prompt": ".harness/kit/process.md#2-ветки",
+      "required": true
+    },
+    "IssueKey": {
+      "about": "ключ задачи трекера для имени ветки; без задачи - пусто",
+      "prompt": ".harness/kit/process.md#2-ветки"
     },
     "Summary": {
       "about": "итог заголовка коммита или задачи без типа и префиксов",

@@ -57,21 +57,22 @@ arch(storage): отделить контракт хранилища от EF Core
 - Серию связанных PR человек ведет в своей интеграционной ветке: создает ее сам, задает базой задач
   флагом `--base` при входе в конвейер и сам вливает в `{{git.settings.baseBranch}}`. Задачу с закрывающей
   ссылкой закрывают после этого слияния, а не после мержа PR в интеграционную ветку.
-- Имя ветки задает конвенция `git.settings.branchConvention` манифеста - сейчас `{{git.settings.branchConvention}}`; ее
-  выбирает владелец при настройке harness, действует она и для агента, и для человека:
+- Имя ветки задает шаблон `branch/name` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)), проект заменяет его файлом
+  `.harness/project/templates/branch/name.md`; шаблон действует и для агента, и для человека, имя печатает
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render branch/name --set Type=<тип> --set IssueKey=<задача> --set Slug=<слаг>`:
 
-  | Конвенция | С задачей | Без задачи | Префикс |
+  | Шаблон | С задачей | Без задачи | Префикс |
   | --- | --- | --- | --- |
-  | `conventional` | `{тип}/{задача}-{слаг}` | `{тип}/{слаг}` | тип Conventional Commits заголовка PR из §1 |
-  | `gitflow` | `{поток}/{задача}-{слаг}` | `{поток}/{слаг}` | `feat` - `feature`, `fix` - `bugfix`, исправление в `{{git.settings.releaseBranch}}` - `hotfix`, остальные типы - `chore` |
+  | `${Type}/${IssueKey}-${Slug}` комплекта | `{тип}/{задача}-{слаг}` | `{тип}/{слаг}` | тип Conventional Commits заголовка PR из §1 |
+  | `${Flow}/${IssueKey}-${Slug}` gitflow | `{поток}/{задача}-{слаг}` | `{поток}/{слаг}` | `feat` - `feature`, `fix` - `bugfix`, исправление в `{{git.settings.releaseBranch}}` - `hotfix`, остальные типы - `chore` |
 
   `{задача}` - ключ задачи трекера как есть: {{#if module:tracker/jira}}`PROJ-42`{{else}}номер `123`{{/if}}.
   `{слаг}` - кебаб-кейс по смыслу задачи, до 64 символов: строчная латиница, цифры, одиночные дефисы.
   Слаг ветки без задачи не начинается с ключа задачи трекера (у номеров - с `<число>-`): такое имя
   читалось бы как ветка задачи, и `task-worktree.py` его отклоняет.
-  Примеры `conventional`: {{#if module:tracker/jira}}`feat/PROJ-42-form-field-drag`{{else}}`feat/42-form-field-drag`{{/if}}, `chore/harness-1-1-0`;
-  `gitflow`: {{#if module:tracker/jira}}`feature/PROJ-42-form-field-drag`{{else}}`feature/42-form-field-drag`{{/if}}, `hotfix/123-payment-timeout`.
-- Ветки `release/vX.Y.Z` и `back-merge/...` задает процесс релиза (§11), конвенция их не меняет.
+  Примеры шаблона комплекта: {{#if module:tracker/jira}}`feat/PROJ-42-form-field-drag`{{else}}`feat/42-form-field-drag`{{/if}}, `chore/harness-1-1-0`;
+  gitflow: {{#if module:tracker/jira}}`feature/PROJ-42-form-field-drag`{{else}}`feature/42-form-field-drag`{{/if}}, `hotfix/123-payment-timeout`.
+- Ветки `release/vX.Y.Z` и `back-merge/...` задает процесс релиза (§11), шаблон их не меняет.
 - Ветку агента выделяет до запуска и убирает после мержа только `task-worktree.py`:
   [авторская рабочая копия](../.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия). Событие задачи в CI выделяет ветку до
   сессии: тип - метка типа задачи, тип Conventional Commits из §1, без
@@ -335,4 +336,4 @@ Git-хуки комплект ставит всегда. Вне конвейер
 - **Запреты объявлены один раз** в `policies.permissions`. Хук `agent-deny.py` сверяет их с началом каждой команды
   цепочки, поэтому другая форма вызова запрет обходит: запись на площадку держат права учетной записи. Вне
   конвейера хуки запрещают чтение `.harness/settings.env`, `git push --force` и перезапись базовой и выпускной веток.
-- **Имена веток** - [§2](#2-ветки), разбор имени - [`tracker.py`](lib/tracker.py).
+- **Имена веток** - [§2](#2-ветки), разбор и сборка имени - [`template_files.py`](lib/template_files.py).

@@ -42,7 +42,7 @@ RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "ChangeAttributio
 PUBLISHED = ("comment/", "issue/")
 DESCRIPTION = "change/description"
 COMMIT = "commit/message"
-TITLES = (template_files.COMMIT_TITLE, template_files.ISSUE_TITLE)
+TITLES = (template_files.COMMIT_TITLE, template_files.ISSUE_TITLE, template_files.BRANCH_NAME)
 FORBIDDEN = ("%s", "{{", "<!--", "](${")
 
 ROOTED = re.compile(r"\]\(/([^)\s#]+)")
@@ -510,6 +510,14 @@ def command_title(args: argparse.Namespace) -> int:
                  if name in allowed and declared.get(name, {}).get("required") and not value]
     if problems:
         raise ValueError("\n".join(problems))
+    if args.template == template_files.BRANCH_NAME:
+        import tracker
+
+        name = tracker.branch_name(given.get("Type", ""), given.get("Slug", ""), given.get("IssueKey", ""))
+        if (tracker.active().branch_issue(name) or "") != given.get("IssueKey", "") or tracker.active().branch_parts(name) is None:
+            raise ValueError(msg("template_title_mismatch", args.template, name))
+        emit(args.out, name + "\n", args.template)
+        return 0
     if args.template == template_files.COMMIT_TITLE:
         given["IssueKey"] = template_files.branch_issue() or ""
     title = template_files.render_title(args.template, given)

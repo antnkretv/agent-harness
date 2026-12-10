@@ -310,7 +310,6 @@ exit 0
 | --- | --- | --- | --- |
 | `git.baseBranch` | `decision` | `text` | ветка разработки: база PR, гейтов и ревью |
 | `git.releaseBranch` | `decision` | `text` | ветка релиза, отличная от базовой |
-| `git.branchConvention` | `decision` | `choice` | имена веток: `conventional` или `gitflow` ([`.harness/kit/process.md` §2](../../payload/.harness/process.md#2-ветки)) |
 | `git/github.repo` | `fact` | `text` | репозиторий `owner/name` из `origin`, обязательно |
 | `git/github.url` | `decision` | `text` | сервер GitHub или GitHub Enterprise, в CI - `GITHUB_SERVER_URL` |
 | `git/gitlab.project` | `fact` | `text` | путь проекта `group/[subgroup/]name` из `origin`, обязательно |
@@ -363,7 +362,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | `tracker/jira.user` | `decision` | `text` | почта учетной записи Jira Cloud для токена API |
 | `tracker/jira.issueType` | `decision` | `text` | тип задач конвейера, по умолчанию `Task` |
 
-Задача трекера Jira - ключ `PROJ-123`, ветка задачи по конвенции `git.settings.branchConvention`, например
+Задача трекера Jira - ключ `PROJ-123`, ветка задачи по шаблону `branch/name`, например
 `feat/PROJ-123-слаг` или `feature/PROJ-123-слаг`. Связь запроса с задачей - ключ в описании: `Closes PROJ-123`
 называет завершающий запрос, `Refs PROJ-123` - промежуточный; задачу комплект не закрывает. Ветку и запрос
 Jira связывает с задачей сама по ключу. Без `tracker/jira.user` секрет токена - `почта:токен` Jira Cloud, а токен без `:` - персональный токен Data Center в заголовке `Bearer`; без токена агент просит постановку словами.

@@ -14,10 +14,12 @@ PROJECT = ".harness/project/templates/"
 NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
 VARIABLE = re.compile(r"\$\{(" + NAME.pattern + r")\}")
 OPENERS, CLOSERS = "([{", ")]}"
-COMMIT_TITLE, ISSUE_TITLE = "commit/title", "issue/title"
+COMMIT_TITLE, ISSUE_TITLE, BRANCH_NAME = "commit/title", "issue/title", "branch/name"
 REQUIRED = {COMMIT_TITLE: ("Type", "Summary"), ISSUE_TITLE: ("Type", "Summary")}
 SCOPE = r"[a-zA-Z0-9 ._/-]+"
 SUMMARY = r"\S.*"
+SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+FLOWS = ("feature", "bugfix", "hotfix", "chore")
 
 
 def kit_file(name: str) -> str:
@@ -84,6 +86,43 @@ def value_patterns(name: str) -> dict[str, str]:
                 **({"IssueKey": key} if key else {})}
     return {"Type": "|".join(map(re.escape, COMMITS)), "Summary": SUMMARY,
             "Priority": "|".join(map(re.escape, setting("tracker", "priorities") or []))}
+
+
+def branch_pieces() -> list[tuple[str, str]]:
+    text, found, start = read(BRANCH_NAME), [], 0
+    for match in VARIABLE.finditer(text):
+        found += [(text[start:match.start()], ""), ("", match.group(1))]
+        start = match.end()
+    return [piece for piece in [*found, (text[start:], "")] if any(piece)]
+
+
+def branch_walk(issue: bool):
+    pieces, index = branch_pieces(), 0
+    while index < len(pieces):
+        literal, variable = pieces[index]
+        tail = pieces[index + 1][0] if variable == "IssueKey" and index + 1 < len(pieces) and not pieces[index + 1][1] else ""
+        index += 2 if tail else 1
+        if variable != "IssueKey" or issue:
+            yield literal, variable, tail
+
+
+def render_branch(values: dict[str, str]) -> str:
+    return "".join(literal or values[variable] + tail for literal, variable, tail in branch_walk(bool(values.get("IssueKey"))))
+
+
+def branch_pattern(key: str) -> re.Pattern:
+    from manifest_defaults import COMMITS
+
+    values = {"Type": "|".join(map(re.escape, COMMITS)), "Flow": "|".join(FLOWS), "IssueKey": key, "Slug": SLUG}
+    pattern, seen = "", set()
+    for literal, variable, tail in branch_walk(bool(key)):
+        if not variable:
+            pattern += re.escape(literal)
+            continue
+        group = f"(?P={variable})" if variable in seen else f"(?P<{variable}>{values[variable]})"
+        seen.add(variable)
+        pattern += f"(?:{group}{re.escape(tail)})?" if variable == "IssueKey" else group
+    return re.compile(pattern)
 
 
 def branch_issue() -> str | None:

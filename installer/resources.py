@@ -307,7 +307,6 @@ DOTNET_STACK = "stack/dotnet"
 CONFIG = "config.json"
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name",)
-BRANCH_CONVENTIONS = ("conventional", "gitflow")
 APP_FIELDS = ("path", "stack", "check", "solution", "entries", "configs", "uses", "doc", "skill")
 
 

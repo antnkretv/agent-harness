@@ -43,7 +43,6 @@ from .questions import (
 from .resources import (
     APP_FIELDS,
     BRANCH,
-    BRANCH_CONVENTIONS,
     CONFIG,
     DOTNET_SDK,
     DOCS,
@@ -175,9 +174,7 @@ def identity_of(s: Session) -> dict:
         return value
 
     release = s.ask(Question("git.settings.releaseBranch", "text", msg("q_release_branch"), [], "master", release_branch))
-    convention = s.value("git.settings.branchConvention", one_of(list(BRANCH_CONVENTIONS)), BRANCH_CONVENTIONS[0], decision=False)
-    return {"project": {"name": name},
-            GIT: {"settings": {"baseBranch": base, "releaseBranch": release, "branchConvention": convention}}}
+    return {"project": {"name": name}, GIT: {"settings": {"baseBranch": base, "releaseBranch": release}}}
 
 
 def forge_of(s: Session, origin: dict) -> tuple[str, dict]:

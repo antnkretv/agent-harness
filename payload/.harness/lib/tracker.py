@@ -14,6 +14,7 @@ if HERE not in sys.path:
 
 from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 from manifest import adapter, required  # noqa: E402
+from template_files import SLUG, branch_pattern, render_branch  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
@@ -29,24 +30,13 @@ class TrackerUnavailable(TrackerError):
 
 
 FLOWS = {"feat": "feature", "fix": "bugfix"}
-SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 SLUG_LIMIT = 64
 CYRILLIC = dict(zip(map(chr, (*range(0x430, 0x450), 0x451)),
                     ("a", "b", "v", "g", "d", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u",
                      "f", "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu", "ya", "e")))
 
 
-def gitflow() -> bool:
-    return required("git.settings.branchConvention") == "gitflow"
-
-
-def branch_kinds() -> tuple[str, ...]:
-    return ("feature", "bugfix", "hotfix", "chore") if gitflow() else COMMIT_TYPES
-
-
-def branch_kind(commit_type: str, base: str = "") -> str:
-    if not gitflow():
-        return commit_type
+def flow(commit_type: str, base: str = "") -> str:
     if commit_type == "fix" and base.removeprefix("origin/") == required("git.settings.releaseBranch"):
         return "hotfix"
     return FLOWS.get(commit_type, "chore")
@@ -57,7 +47,7 @@ def valid_slug(slug: str) -> bool:
 
 
 def branch_name(commit_type: str, slug: str, issue: str = "", base: str = "") -> str:
-    return f"{branch_kind(commit_type, base)}/{issue + '-' if issue else ''}{slug}"
+    return render_branch({"Type": commit_type, "Flow": flow(commit_type, base), "IssueKey": issue, "Slug": slug})
 
 
 def slug_of(text: str) -> str:
@@ -138,13 +128,11 @@ class Tracker:
                 and not (issue.isdecimal() and (int(issue) == 0 or str(int(issue)) != issue)))
 
     def branch_parts(self, branch: str) -> tuple[str, str] | None:
-        kind, _, rest = branch.partition("/")
-        if kind not in branch_kinds():
-            return None
-        found = re.fullmatch(rf"({self.key})-({SLUG})", rest) if self.key else None
-        if found and self.valid_key(found.group(1)) and valid_slug(found.group(2)):
-            return found.group(1), found.group(2)
-        return ("", rest) if valid_slug(rest) else None
+        found = branch_pattern(self.key).fullmatch(branch) if self.key else None
+        if found and found.group("IssueKey") and self.valid_key(found.group("IssueKey")) and valid_slug(found.group("Slug")):
+            return found.group("IssueKey"), found.group("Slug")
+        found = branch_pattern("").fullmatch(branch)
+        return ("", found.group("Slug")) if found and valid_slug(found.group("Slug")) else None
 
     def branch_issue(self, branch: str) -> str | None:
         parts = self.branch_parts(branch)

@@ -26,8 +26,7 @@
     "question": "Где репозиторий?",
     "settings": {
       "baseBranch": {"shape": "text", "kind": "decision", "default": "develop", "pattern": "[\\w./-]+"},
-      "releaseBranch": {"shape": "text", "kind": "decision", "default": "master", "pattern": "[\\w./-]+"},
-      "branchConvention": {"shape": "choice", "kind": "decision", "values": ["conventional", "gitflow"], "default": "conventional"}
+      "releaseBranch": {"shape": "text", "kind": "decision", "default": "master", "pattern": "[\\w./-]+"}
     },
     "extensions": {
       "github": {
