@@ -26,7 +26,7 @@ def app_hook_directories(configured_apps: list[dict[str, str]]) -> list[str]:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("app_hooks_cli")).parse_args()
+    argparse.ArgumentParser().parse_args()
     failures = [msg("app_hooks_foreign", directory) for directory in app_hook_directories(get_records("apps", []))]
     if failures:
         print("\n" + msg("app_hooks_diverged"))

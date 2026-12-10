@@ -88,8 +88,8 @@ def check_app(app: dict, files: list[str]) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("node_adapter_cli"))
-    parser.add_argument("--app", help=msg("gate_cli_app"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--app")
     args = parser.parse_args()
     apps = [app for app in get_records("apps", []) if app.get("stack") == "node" and args.app in (None, app.get("id"))]
     files = tracked()

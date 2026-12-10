@@ -84,10 +84,10 @@ def send() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("notify_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("secrets", help=msg("notify_cli_secrets"))
-    commands.add_parser("send", help=msg("notify_cli_send"))
+    commands.add_parser("secrets")
+    commands.add_parser("send")
     args = parser.parse_args()
     if args.command == "secrets":
         for number, name in enumerate(secret_names(), 1):

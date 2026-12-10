@@ -25,7 +25,7 @@ def written(path: str, entry: dict) -> bytes | None:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("harness_files_cli")).parse_args()
+    argparse.ArgumentParser().parse_args()
     files = shell_files()
     if not files:
         print(msg("harness_files_no_lock", f"{KIT_LINK}/{FILES_STATE}"))

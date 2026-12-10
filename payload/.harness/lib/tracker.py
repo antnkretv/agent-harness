@@ -262,24 +262,24 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("tracker_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("probe-branch", help=msg("tracker_cli_probe_branch"))
-    branch = commands.add_parser("branch-issue", help=msg("tracker_cli_branch_issue"))
+    commands.add_parser("probe-branch")
+    branch = commands.add_parser("branch-issue")
     branch.add_argument("branch")
-    commands.add_parser("issue", help=msg("tracker_cli_issue")).add_argument("key")
-    commands.add_parser("notes", help=msg("tracker_cli_notes")).add_argument("key")
-    commands.add_parser("find", help=msg("tracker_cli_find")).add_argument("--label", required=True)
-    commands.add_parser("login", help=msg("tracker_cli_login"))
-    commands.add_parser("assign", help=msg("tracker_cli_assign")).add_argument("key")
-    for write in (commands.add_parser("comment", help=msg("tracker_cli_comment")),
-                  commands.add_parser("update", help=msg("tracker_cli_update"))):
+    commands.add_parser("issue").add_argument("key")
+    commands.add_parser("notes").add_argument("key")
+    commands.add_parser("find").add_argument("--label", required=True)
+    commands.add_parser("login")
+    commands.add_parser("assign").add_argument("key")
+    for write in (commands.add_parser("comment"),
+                  commands.add_parser("update")):
         write.add_argument("key")
-        write.add_argument("--body-file", required=True, help=msg("tracker_cli_body_file"))
-    create = commands.add_parser("create", help=msg("tracker_cli_create"))
+        write.add_argument("--body-file", required=True)
+    create = commands.add_parser("create")
     create.add_argument("--title", required=True)
-    create.add_argument("--body-file", required=True, help=msg("tracker_cli_body_file"))
-    create.add_argument("--label", action="append", default=[], help=msg("tracker_cli_label"))
+    create.add_argument("--body-file", required=True)
+    create.add_argument("--label", action="append", default=[])
     args = parser.parse_args()
     adapter = active()
     if args.command in ("issue", "notes", "find", "comment", "update", "create", "login", "assign"):

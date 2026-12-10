@@ -125,9 +125,9 @@ def diff_paths(base: str, explicit: list[str] | None) -> tuple[list[str], list[s
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("requirements_cli"))
-    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
-    parser.add_argument("--changed", nargs="+", metavar="PATH", help=msg("help_files"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default=TASK_BASE)
+    parser.add_argument("--changed", nargs="+", metavar="PATH")
     args = parser.parse_args()
 
     if not os.path.exists(os.path.join(ROOT, REGISTRY)):

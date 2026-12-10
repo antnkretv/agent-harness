@@ -1042,7 +1042,7 @@ def owned(step: Step, run: str) -> dict:
 
 
 def cli(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="pipeline-run.py next", description=msg("gate_cli"))
+    parser = argparse.ArgumentParser(prog="pipeline-run.py next")
     parser.add_argument("pipeline", choices=engine.entry_pipelines())
     parser.add_argument("--session", default="")
     parser.add_argument("--done", default="")

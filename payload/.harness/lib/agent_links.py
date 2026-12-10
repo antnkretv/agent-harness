@@ -164,8 +164,8 @@ def ensure(root: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("agent_links_cli"))
-    parser.add_argument("root", help=msg("agent_links_cli_root"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root")
     root = Path(parser.parse_args().root)
     try:
         ensure(root)

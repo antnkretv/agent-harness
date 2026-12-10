@@ -477,10 +477,10 @@ def planned(files: list[str], owned: set[str], layer: set[str]) -> Plan:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("rules_cli"))
-    parser.add_argument("--dry-run", action="store_true", help=msg("rules_cli_dry_run"))
-    parser.add_argument("--root", help=msg("rules_cli_root"))
-    parser.add_argument("--layer", action="store_true", help=msg("rules_cli_layer"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--root")
+    parser.add_argument("--layer", action="store_true")
     args = parser.parse_args()
     plan = planned([path for path in listed() if not template_content(path)], kit_owned(), set(sys.stdin.read().splitlines()) if args.layer else set())
     for problem in plan.problems:

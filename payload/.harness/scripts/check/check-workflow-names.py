@@ -26,7 +26,7 @@ def steps(path: str):
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("wfnames_cli")).parse_args()
+    argparse.ArgumentParser().parse_args()
     spellings: dict[str, dict[str, list[str]]] = {}
     for path in workflow_files():
         name = os.path.relpath(path, ROOT)

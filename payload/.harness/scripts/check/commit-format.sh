@@ -3,7 +3,6 @@ set -euo pipefail
 
 # shellcheck source=../ci-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../ci-common.sh"
-case "${1:-}" in -h|--help) printf '%s\n' "$(msg @commit_format_help)"; exit 0 ;; esac
 msg_file="$1"
 root="$(harness_project_root)"
 

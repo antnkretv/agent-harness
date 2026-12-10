@@ -72,10 +72,10 @@ def inside_longer(paths: list[str], unknown: set[str]) -> set[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("symbols_cli"))
+    parser = argparse.ArgumentParser()
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help=msg("symbols_cli_all"))
-    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("symbols_cli_files"))
+    scope.add_argument("--all", action="store_true")
+    scope.add_argument("--files", nargs="+", metavar="PATH")
     args = parser.parse_args()
 
     files = tracked()

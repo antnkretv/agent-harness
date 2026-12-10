@@ -37,15 +37,15 @@ def emit_provider(name: str) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("process_cli"))
+    parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--emit-pass", metavar="ID", help=msg("process_cli_pass"))
-    group.add_argument("--emit-fallback", action="store_true", help=msg("process_cli_fallback"))
-    group.add_argument("--emit-agent", metavar="ID", help=msg("process_cli_agent"))
+    group.add_argument("--emit-pass", metavar="ID")
+    group.add_argument("--emit-fallback", action="store_true")
+    group.add_argument("--emit-agent", metavar="ID")
     served = [entry["id"] for entry in agent_prompts()] if os.path.exists(harness_file(METHODOLOGY)) else None
-    group.add_argument("--emit-provider", choices=served, help=msg("process_cli_provider"))
-    parser.add_argument("--change", default="", metavar="N", help=msg("process_cli_change"))
-    parser.add_argument("--provider", default="", metavar="KIND", help=msg("process_cli_pass_provider"))
+    group.add_argument("--emit-provider", choices=served)
+    parser.add_argument("--change", default="", metavar="N")
+    parser.add_argument("--provider", default="", metavar="KIND")
     args = parser.parse_args()
 
     emitting = args.emit_pass or args.emit_fallback or args.emit_agent or args.emit_provider

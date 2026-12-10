@@ -283,17 +283,16 @@ def report(alerts: list[dict]) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("vale_cli"))
+    parser = argparse.ArgumentParser()
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help=msg("vale_cli_all"))
-    scope.add_argument("--docs", action="store_true", help=msg("vale_cli_docs"))
-    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
-    parser.add_argument("--base", help=msg("help_base"))
-    parser.add_argument("--glossary", action="store_true", help=msg("vale_cli_glossary"))
+    scope.add_argument("--all", action="store_true")
+    scope.add_argument("--docs", action="store_true")
+    scope.add_argument("--files", nargs="+", metavar="PATH")
+    parser.add_argument("--base")
+    parser.add_argument("--glossary", action="store_true")
     parser.add_argument(
         "--scope",
         action="store_true",
-        help=msg("vale_cli_scope"),
     )
     args = parser.parse_args()
 

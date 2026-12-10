@@ -95,9 +95,9 @@ def resolve(changed: list[str], carte: dict) -> tuple[set[str], list[str]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("areas_cli"))
-    parser.add_argument("--file", help=msg("areas_cli_file"))
-    parser.add_argument("--explain", action="store_true", help=msg("areas_cli_explain"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--file")
+    parser.add_argument("--explain", action="store_true")
     args = parser.parse_args()
 
     source = open(args.file, encoding="utf-8") if args.file else sys.stdin

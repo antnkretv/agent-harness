@@ -296,7 +296,7 @@ def command_back_merge(args: argparse.Namespace) -> None:
 def next_arguments(step: argparse.ArgumentParser) -> None:
     step.add_argument("--ref", default="HEAD")
     step.add_argument("--major", action="store_true")
-    step.add_argument("--version", default="", help=msg("release_cli_version"))
+    step.add_argument("--version", default="")
 
 
 def report_arguments(report: argparse.ArgumentParser) -> None:
@@ -305,14 +305,14 @@ def report_arguments(report: argparse.ArgumentParser) -> None:
     report.add_argument("--previous", default="")
     report.add_argument("--ref", default="HEAD")
     outcomes = ("success", "failure", "cancelled", "skipped")
-    report.add_argument("--build", choices=outcomes, help=msg("release_cli_build"))
-    report.add_argument("--deploy", choices=outcomes, help=msg("release_cli_deploy"))
-    report.add_argument("--tagged", choices=outcomes, help=msg("release_cli_tagged"))
-    report.add_argument("--body-file", default="", help=msg("release_cli_body_file"))
+    report.add_argument("--build", choices=outcomes)
+    report.add_argument("--deploy", choices=outcomes)
+    report.add_argument("--tagged", choices=outcomes)
+    report.add_argument("--body-file", default="")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("release_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
 
     step = commands.add_parser("next")
@@ -328,12 +328,12 @@ def main() -> int:
     unconnected.set_defaults(handler=command_no_deploy)
 
     cut = commands.add_parser("cut")
-    cut.add_argument("--push", action="store_true", help=msg("release_cli_push"))
+    cut.add_argument("--push", action="store_true")
     cut.set_defaults(handler=command_cut)
 
-    back = commands.add_parser("back-merge", help=msg("release_cli_back_merge"))
+    back = commands.add_parser("back-merge")
     back.add_argument("--tag", required=True)
-    back.add_argument("--ref", required=True, help=msg("release_cli_ref"))
+    back.add_argument("--ref", required=True)
     back.set_defaults(handler=command_back_merge)
 
     args = parser.parse_args()

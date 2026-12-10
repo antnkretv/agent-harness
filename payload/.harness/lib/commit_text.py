@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import sys
 
@@ -62,18 +61,15 @@ def foreign(text: str, template: bool = False) -> bool:
 
 
 def main() -> int:
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from platform_messages import msg
-
-    parser = argparse.ArgumentParser(description=msg("commit_text_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    header = commands.add_parser("header", help=msg("commit_text_cli_header"))
-    header.add_argument("text", help=msg("commit_text_cli_text"))
-    header.add_argument("--stored", action="store_true", help=msg("commit_text_cli_stored"))
-    for command in (commands.add_parser("language", help=msg("commit_text_cli_language")),
-                    commands.add_parser("words", help=msg("commit_text_cli_words"))):
-        command.add_argument("file", help=msg("commit_text_cli_file"))
-        command.add_argument("--stored", action="store_true", help=msg("commit_text_cli_stored"))
+    header = commands.add_parser("header")
+    header.add_argument("text")
+    header.add_argument("--stored", action="store_true")
+    for command in (commands.add_parser("language"),
+                    commands.add_parser("words")):
+        command.add_argument("file")
+        command.add_argument("--stored", action="store_true")
     args = parser.parse_args()
     if args.command == "header":
         print(header_fault(args.text, args.stored))

@@ -11,7 +11,7 @@ from ci_common import change_body, msg, tracker  # noqa: E402
 from markdown_text import without_code  # noqa: E402
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("pr_issue_cli")).parse_args()
+    argparse.ArgumentParser().parse_args()
     branch = os.environ.get("PR_BRANCH", "").strip()
 
     number = tracker.branch_issue(branch)

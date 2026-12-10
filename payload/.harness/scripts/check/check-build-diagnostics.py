@@ -14,7 +14,7 @@ from urllib.request import url2pathname
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, UNCHECKED, annotation, msg, tracked  # noqa: E402
+from ci_common import ROOT, UNCHECKED, annotation, tracked  # noqa: E402
 from generated_sources import generated as owned_generated  # noqa: E402
 from tool_pins import solution_projects  # noqa: E402
 
@@ -104,10 +104,10 @@ def diagnostics(path: str, folder: str) -> list[tuple[str, int, int, str, str, s
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("diagnostics_cli"))
-    parser.add_argument("--configuration", required=True, help=msg("diagnostics_cli_configuration"))
-    parser.add_argument("--solution", required=True, help=msg("diagnostics_cli_solution"))
-    parser.add_argument("--project", help=msg("diagnostics_cli_project"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--configuration", required=True)
+    parser.add_argument("--solution", required=True)
+    parser.add_argument("--project")
     args = parser.parse_args()
 
     folder = os.path.dirname(args.solution) or "."

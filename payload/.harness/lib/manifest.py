@@ -518,16 +518,16 @@ def main() -> int:
 
     from platform_messages import msg
 
-    parser = argparse.ArgumentParser(description=msg("manifest_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("prefix", help=msg("manifest_cli_prefix"))
-    got = commands.add_parser("get", help=msg("manifest_cli_get"))
+    commands.add_parser("prefix")
+    got = commands.add_parser("get")
     got.add_argument("file", metavar="ФАЙЛ")
     got.add_argument("path", metavar="ПУТЬ")
-    slotted = commands.add_parser("slots", help=msg("manifest_cli_slots_command"))
+    slotted = commands.add_parser("slots")
     slotted.add_argument("paths", nargs="+", metavar="ПУТЬ")
-    slotted.add_argument("--slots", type=int, default=3, help=msg("manifest_cli_slots"))
-    slotted.add_argument("--json", action="store_true", help=msg("help_json"))
+    slotted.add_argument("--slots", type=int, default=3)
+    slotted.add_argument("--json", action="store_true")
     args = parser.parse_args()
     if args.command == "prefix":
         print(git_prefix())

@@ -66,9 +66,9 @@ def reason(body: str, label: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("size_cli"))
-    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
-    parser.add_argument("--files", action="store_true", help=msg("size_cli_files"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default=TASK_BASE)
+    parser.add_argument("--files", action="store_true")
     args = parser.parse_args()
     branch = os.environ.get("PR_BRANCH", "").strip()
     if not args.files and release_change(branch, args.base):

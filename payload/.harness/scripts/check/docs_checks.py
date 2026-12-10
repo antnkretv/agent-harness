@@ -709,7 +709,7 @@ def report(title: str, problems: list[str], hint: str) -> bool:
 
 
 def agents() -> int:
-    argparse.ArgumentParser(description=msg("agent_files_cli")).parse_args()
+    argparse.ArgumentParser().parse_args()
     every = tracked()
     files = [f for f in every if in_agents_area(f) and not skill_path(f)]
     print(msg("docs_area_agents", len(files)))
@@ -736,14 +736,11 @@ def agents() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("docs_cli"))
+    parser = argparse.ArgumentParser()
     parser.add_argument("--area", choices=["docs"])
-    parser.add_argument("--retired-specs", action="store_true",
-                        help=msg("docs_cli_retired_specs"))
-    parser.add_argument("--anchors", action="store_true",
-                        help=msg("docs_cli_anchors"))
-    parser.add_argument("--kit-files", action="store_true",
-                        help=msg("docs_cli_kit_files"))
+    parser.add_argument("--retired-specs", action="store_true")
+    parser.add_argument("--anchors", action="store_true")
+    parser.add_argument("--kit-files", action="store_true")
     args = parser.parse_args()
     if not args.area and not args.retired_specs and not args.anchors:
         parser.error(msg("docs_need_area"))

@@ -15,8 +15,8 @@ CHECK = harness_file("scripts/check/commit-format.sh")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("commits_usage"))
-    parser.add_argument("--base", help=msg("commits_base_help"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base")
     args = parser.parse_args()
     base = base_ref(args.base)
     if base is None:

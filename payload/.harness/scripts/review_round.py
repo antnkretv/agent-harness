@@ -788,28 +788,26 @@ def guard(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("round_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
 
-    first = commands.add_parser("prepare", help=msg("round_cli_prepare"))
-    first.add_argument("--change", required=True, type=int, help=msg("help_pr"))
-    first.add_argument("--plan", required=True, help=msg("round_cli_plan_out"))
-    first.add_argument("--outputs", action="store_true", help=msg("round_cli_outputs"))
+    first = commands.add_parser("prepare")
+    first.add_argument("--change", required=True, type=int)
+    first.add_argument("--plan", required=True)
+    first.add_argument("--outputs", action="store_true")
 
-    single = commands.add_parser("pass", help=msg("round_cli_pass"))
+    single = commands.add_parser("pass")
     single.add_argument("id")
-    single.add_argument("--plan", required=True, help=msg("round_cli_plan"))
-    single.add_argument("--defer-publish", action="store_true",
-                        help=msg("round_cli_defer"))
+    single.add_argument("--plan", required=True)
+    single.add_argument("--defer-publish", action="store_true")
 
-    last = commands.add_parser("guard", help=msg("round_cli_guard"))
-    last.add_argument("--change", required=True, type=int, help=msg("help_pr"))
-    last.add_argument("--prepare-job", required=True, help=msg("round_cli_prepare_job"))
-    last.add_argument("--plan", required=True, help=msg("round_cli_plan"))
-    last.add_argument("--publish-deferred", action="store_true",
-                      help=msg("round_cli_publish_deferred"))
-    gave = commands.add_parser("yielded", help=msg("round_cli_yielded"))
-    gave.add_argument("--plan", required=True, help=msg("round_cli_plan"))
+    last = commands.add_parser("guard")
+    last.add_argument("--change", required=True, type=int)
+    last.add_argument("--prepare-job", required=True)
+    last.add_argument("--plan", required=True)
+    last.add_argument("--publish-deferred", action="store_true")
+    gave = commands.add_parser("yielded")
+    gave.add_argument("--plan", required=True)
     args = parser.parse_args()
 
     if args.command == "prepare":

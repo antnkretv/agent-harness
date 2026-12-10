@@ -91,10 +91,10 @@ def inspect(paths: list[str]) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("adr_refs_cli"))
+    parser = argparse.ArgumentParser()
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
-    scope.add_argument("--docs", action="store_true", help=msg("adr_refs_cli_docs"))
+    scope.add_argument("--files", nargs="+", metavar="PATH")
+    scope.add_argument("--docs", action="store_true")
     args = parser.parse_args()
 
     paths = args.files or [path for path in listed() if not args.docs or path.endswith((".md", ".mdc"))]

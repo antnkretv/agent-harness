@@ -447,18 +447,15 @@ def warn_drift(base: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("local_cli"))
-    parser.add_argument("--pr", required=True, help=msg("help_pr"))
-    parser.add_argument("--reason", metavar="KEY",
-                        help=msg("local_cli_reason"))
-    parser.add_argument("--pass", dest="passes", action="append", metavar="ID",
-                        help=msg("local_cli_pass"))
-    parser.add_argument("--context", metavar="FILE", help=msg("local_cli_context"))
-    parser.add_argument("--base", metavar="REF", help=msg("local_cli_base"))
-    parser.add_argument("--work", metavar="DIR", help=msg("local_cli_work"))
-    parser.add_argument("--keep", action="store_true", help=msg("local_cli_keep"))
-    parser.add_argument("--publish", action="store_true",
-                        help=msg("local_cli_publish"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pr", required=True)
+    parser.add_argument("--reason", metavar="KEY")
+    parser.add_argument("--pass", dest="passes", action="append", metavar="ID")
+    parser.add_argument("--context", metavar="FILE")
+    parser.add_argument("--base", metavar="REF")
+    parser.add_argument("--work", metavar="DIR")
+    parser.add_argument("--keep", action="store_true")
+    parser.add_argument("--publish", action="store_true")
     args = parser.parse_args()
     if not args.reason:
         parser.error(msg("local_reason_required"))

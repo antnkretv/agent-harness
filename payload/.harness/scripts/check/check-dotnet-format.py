@@ -13,8 +13,8 @@ from manifest import role_off  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("dotnet_format_cli"))
-    parser.add_argument("--app", help=msg("gate_cli_app"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--app")
     args = parser.parse_args()
     folders = dict.fromkeys(app_prefix(app["path"]) or "." for app in get_records("apps", [])
                             if app.get("stack") == "dotnet" and args.app in (None, app.get("id")) and not role_off(app, "format"))

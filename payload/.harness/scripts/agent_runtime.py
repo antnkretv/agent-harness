@@ -144,11 +144,11 @@ def run(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("runtime_cli"))
+    parser = argparse.ArgumentParser()
     parser.add_argument("--provider", choices=tuple(BINARIES), required=True)
     parser.add_argument("--mode", choices=("review", "agent", "reply"), required=True)
     parser.add_argument("--review-purpose", choices=("review", "process-audit"), default="review")
-    parser.add_argument("--inputs", default="", help=msg("runtime_cli_inputs"))
+    parser.add_argument("--inputs", default="")
     parser.add_argument("--model", required=True)
     parser.add_argument("--effort", default="")
     parser.add_argument("--prompt-file", required=True)
@@ -159,13 +159,11 @@ def main() -> int:
     parser.add_argument("--task-type", default="")
     parser.add_argument("--change", type=int, default=0)
     parser.add_argument("--base", default="")
-    parser.add_argument("--detached", action="store_true", help=msg("runtime_cli_detached"))
-    parser.add_argument("--read-only-fallback", action="store_true",
-                        help=msg("runtime_cli_read_only"))
+    parser.add_argument("--detached", action="store_true")
+    parser.add_argument("--read-only-fallback", action="store_true")
     parser.add_argument("--add-dir", action="append", default=[])
-    parser.add_argument("--allowed-tools", default="", help=msg("runtime_cli_allowed_tools"))
-    parser.add_argument("--disallowed-tools", default="",
-                        help=msg("runtime_cli_disallowed_tools"))
+    parser.add_argument("--allowed-tools", default="")
+    parser.add_argument("--disallowed-tools", default="")
     parser.add_argument("--timeout-minutes", type=float, default=0)
     args = parser.parse_args()
     if args.mode != "review" and args.review_purpose != "review":

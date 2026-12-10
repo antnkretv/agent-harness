@@ -269,22 +269,17 @@ def descends(rev: str) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("all_cli"))
-    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
-    parser.add_argument("--list", action="store_true", help=msg("all_cli_list"))
-    parser.add_argument("--json", action="store_true", help=msg("help_json"))
-    parser.add_argument("--since", help=msg("all_cli_since"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default=TASK_BASE)
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--since")
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--gates-only", action="store_true",
-                       help=msg("all_cli_gates_only"))
-    scope.add_argument("--tree", action="store_true",
-                       help=msg("all_cli_tree"))
-    scope.add_argument("--docs", action="store_true",
-                       help=msg("all_cli_docs"))
-    scope.add_argument("--change", action="store_true",
-                       help=msg("all_cli_change"))
-    scope.add_argument("--stage", metavar="FILE",
-                       help=msg("all_cli_stage"))
+    scope.add_argument("--gates-only", action="store_true")
+    scope.add_argument("--tree", action="store_true")
+    scope.add_argument("--docs", action="store_true")
+    scope.add_argument("--change", action="store_true")
+    scope.add_argument("--stage", metavar="FILE")
     args = parser.parse_args()
 
     if not git("rev-parse", "--verify", "--quiet", args.base, check=False):
