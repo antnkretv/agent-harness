@@ -308,17 +308,13 @@ def validate(raw: dict, root: Path, catalog: dict) -> list[str]:
 
 
 def app_problems(app: dict, root: Path) -> list[str]:
-    where, path, stack, check = app["id"], app["path"], app["stack"], app["check"]
+    where, path, stack = app["id"], app["path"], app["stack"]
     problems = [msg("param_app_id_reserved", where, ", ".join(SERVICE_AREAS))] if where in SERVICE_AREAS else []
     if not (root / path).is_dir():
         problems.append(msg("param_app_path", where, path))
     elif path != posixpath.normpath(path) or path.startswith("/"):
         problems.append(msg("param_app_path_form", where, path, posixpath.normpath(path).strip("/")))
     package = root / path / "package.json"
-    if not full_check(check):
-        problems.append(msg("param_app_check", where))
-    elif problem := check_problem(stack, check, package_scripts(package)):
-        problems.append(msg("param_app_check_bad", where, problem))
     if stack == "node" and not package.is_file():
         problems.append(msg("param_node_package", where, path))
     if stack == "dotnet" and not inside(root, app.get("solution"), Path.is_file):

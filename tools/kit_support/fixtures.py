@@ -13,9 +13,8 @@ MATRIX_VALUES = {"repo": "example/smoke", "project": "acme/smoke", "url": "https
                  "projects": "PROJ", "grafana": "https://telemetry.example.com", "pathsFile": "deploy/edge.py",
                  "list": '[{"name": "production", "url": "https://mcp.example.com/mcp"}]'}
 STACK_ANSWERS = {
-    "dotnet": ("apps.dotnet.solution=src/Sample.slnx", "apps.dotnet.path=src", "apps.dotnet.stack=dotnet",
-               "apps.dotnet.check=dotnet build Sample.slnx -c Release && dotnet test Sample.slnx -c Release --no-build"),
-    "node": ("apps.web.path=apps/web", "apps.web.stack=node", "apps.web.check=npm run check",
+    "dotnet": ("apps.dotnet.solution=src/Sample.slnx", "apps.dotnet.path=src", "apps.dotnet.stack=dotnet"),
+    "node": ("apps.web.path=apps/web", "apps.web.stack=node",
              'apps.web.entries={"format": {"enabled": true, "command": "npm run lint"}, "lint": {"enabled": true, "command": "npm run lint"}, '
              '"analyze": {"enabled": true, "command": "npm run typecheck"}, '
              '"test": {"enabled": true, "command": "npm run test"}}',

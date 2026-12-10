@@ -184,31 +184,10 @@ def app_entries(app: dict) -> dict[str, dict]:
             and (str(entry.get("command") or "").strip() or entry.get("gate"))}
 
 
-def npm_scripts(folder: str) -> dict:
-    try:
-        with open(os.path.join(_ROOT, folder, "package.json"), encoding="utf-8") as handle:
-            scripts = json.load(handle).get("scripts")
-    except (OSError, ValueError, AttributeError):
-        return {}
-    return scripts if isinstance(scripts, dict) else {}
-
-
-def check_links(command: str, scripts: dict, seen: frozenset[str] = frozenset()) -> set[str]:
-    links = {part.strip() for part in command.split("&&") if part.strip()}
-    for link in list(links):
-        script = link.removeprefix("npm run ").strip() if link.startswith("npm run ") else ""
-        if isinstance(scripts.get(script), str) and script not in seen:
-            links |= check_links(scripts[script], scripts, seen | {script})
-    return links
-
-
 def own_entries(app: dict) -> dict[str, dict]:
-    folder = str(app.get("path") or ".")
-    links = check_links(str(app.get("check") or ""), npm_scripts(folder))
     own: dict[str, dict] = {}
     for role, entry in app_entries(app).items():
-        if entry["command"] and (entry["command"] not in links or entry["cwd"] != folder) \
-                and (entry["command"], entry["cwd"]) not in {(seen["command"], seen["cwd"]) for seen in own.values()}:
+        if entry["command"] and (entry["command"], entry["cwd"]) not in {(seen["command"], seen["cwd"]) for seen in own.values()}:
             own[role] = entry
     return own
 

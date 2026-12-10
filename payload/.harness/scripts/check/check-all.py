@@ -92,7 +92,7 @@ CONFIGURATION = re.compile(r"(?:^|\s)(?:-c|--configuration)[\s=]+([\w.-]+)")
 
 
 def build_configuration(app: dict) -> str:
-    found = CONFIGURATION.search(app["check"])
+    found = CONFIGURATION.search(str(app_entries(app).get("analyze", {}).get("command") or ""))
     return found[1] if found else "Debug"
 
 
@@ -138,7 +138,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
     gates += [Gate(rule, record["command"], env=kit_env()) for rule, record in rules_by_id().items() if record.get("command")]
 
     apps = [app for app in get_records("apps", [])
-            if (every or app.get("id") in code_raised) and app.get("check")]
+            if every or app.get("id") in code_raised]
     for app in apps:
         for role, entry in app_entries(app).items():
             if "gate" not in entry:
@@ -224,16 +224,13 @@ def gate_outcome(gate: Gate, registry: dict[str, dict], keep: bool = False) -> O
     return outcome
 
 
-def execute(gates: list[Gate], apps: list[dict], keep: bool = False) -> list[Outcome]:
+def execute(gates: list[Gate], keep: bool = False) -> list[Outcome]:
     registry = rules_by_id()
     outcomes = []
     for place in install_roots():
         if not os.path.isdir(os.path.join(ROOT, place, "node_modules")):
             outcomes.append(timed(msg("all_npm_ci", place), ["npm", "ci", "--no-audit", "--no-fund"], os.path.join(ROOT, place)))
     outcomes += [gate_outcome(gate, registry) for gate in gates if not gate.code]
-    for app in apps:
-        outcomes.append(timed(msg("all_app_title", app["id"], app["check"]), [bash(), "-c", app["check"]],
-                              os.path.join(ROOT, app["path"]), keep=keep))
     outcomes += [gate_outcome(gate, registry, keep) for gate in gates if gate.code]
     return outcomes
 
@@ -322,7 +319,7 @@ def main() -> int:
         for title, missing in planned["unset"].items():
             print(msg("all_list_unset", title, ", ".join(missing)))
         return 0
-    outcomes = execute(gates, apps, bool(args.stage))
+    outcomes = execute(gates, bool(args.stage))
     if args.stage:
         staged(outcomes, args.stage)
     return report(outcomes)

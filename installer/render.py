@@ -73,9 +73,12 @@ def runner_pools(project: dict) -> dict[str, str]:
 
 def entry_cell(app: dict) -> str:
     folder = app["path"]
-    cells = [f"`{role}` `{markdown_cell(entry['command'])}`" + (f" в `{entry['cwd']}`" if entry["cwd"] != folder else "")
+    cells = [f"`{role}` `{markdown_cell(entry['command'] or entry.get('gate', ''))}`" + (f" в `{entry['cwd']}`" if entry["cwd"] != folder else "")
              for role, entry in layer_manifest()["app_entries"](app).items()]
     return ", ".join(cells) or "-"
+
+
+ALL_GATES = "./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py"
 
 
 def computed(kit: dict, project: dict) -> dict[str, str]:
@@ -83,11 +86,11 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
     vale = wanted({**kit.get("absent", {}), **kit["files"]}[VALE_CONFIG], paths)
     apps = [app for app in project.get("apps", []) if isinstance(app, dict)]
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
-             f"{markdown_cell(app.get('skill') or '-')} | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
-    entries = [f"| `{app['path'].rstrip('/')}/` | `{markdown_cell(app.get('check', ''))}` | {entry_cell(app)} |" for app in apps]
+             f"{markdown_cell(app.get('skill') or '-')} | {entry_cell(app)} |" for app in apps]
+    entries = [f"| `{app['path'].rstrip('/')}/` | `{ALL_GATES}` | {entry_cell(app)} |" for app in apps]
     links = ["[{0}](/{0})".format(app["doc"]) if app.get("doc") else "-" for app in apps]
-    rows = [f"| `{app['path'].rstrip('/')}/` | {app.get('stack', '-')} | {link} | "
-            f"`{markdown_cell(app.get('check', ''))}` |" for app, link in zip(apps, links)]
+    rows = [f"| `{app['path'].rstrip('/')}/` | {app.get('stack', '-')} | {link} | {entry_cell(app)} |"
+            for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
         "harness.areasTable": "\n".join(areas),

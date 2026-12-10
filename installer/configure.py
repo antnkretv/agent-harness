@@ -304,8 +304,7 @@ def solution_of(s: Session, app: dict, solutions: list[str]) -> str | None:
     inside = [path for path in solutions if contains(app["path"], folder_of(path)) or contains(folder_of(path), app["path"])]
     if stored is not MISSING and stored in inside:
         return stored
-    named = [path for path in inside if posixpath.basename(path) in app.get("check", "")]
-    return (named or inside or [None])[0]
+    return (inside or [None])[0]
 
 
 def apps_of(s: Session, project: str) -> list[dict]:
@@ -340,18 +339,7 @@ def apps_of(s: Session, project: str) -> list[dict]:
             continue
         name = app_id(posixpath.splitext(posixpath.basename(solution))[0] if stack == "dotnet" else path, project, stack, taken)
         taken.add(name)
-        if stack == "dotnet":
-            file = posixpath.relpath(solution, path)
-            check = s.value(f"apps.{name}.check", present,
-                            f"dotnet build {file} -c Release && dotnet test {file} -c Release --no-build", decision=False)
-            app = {"id": name, "path": path, "stack": "dotnet", "check": check, "solution": solution}
-        else:
-            scripts = list(package_scripts(s.root / path / "package.json") or {})
-            commands = [f"npm run {script}" for script in scripts]
-            first = next((f"npm run {script}" for script in SCRIPTS_FIRST if script in scripts), commands[0])
-            check = s.ask(Question(f"apps.{name}.check", "single", msg("q_app_check", path),
-                                   [option(command, script) for command, script in zip(commands, scripts)], first, one_of(commands)))
-            app = {"id": name, "path": path, "stack": "node", "check": check}
+        app = {"id": name, "path": path, "stack": stack, **({"solution": solution} if stack == "dotnet" else {})}
         for key in APP_FIELDS:
             if key not in app and (found := s.stored(f"apps.{name}.{key}", APP_PARSERS.get(key, optional_text))) not in (MISSING, "", None, [], {}):
                 app[key] = found
@@ -360,7 +348,7 @@ def apps_of(s: Session, project: str) -> list[dict]:
     stray = sorted({key.split(".")[1] for key in s.incoming if key.startswith("apps.") and key.count(".") == 2
                     and key.split(".")[1] not in placed})
     if stray:
-        needed = [key for name in stray for key in ("apps", f"apps.{name}.path", f"apps.{name}.stack", f"apps.{name}.check")
+        needed = [key for name in stray for key in ("apps", f"apps.{name}.path", f"apps.{name}.stack")
                   if key not in s.incoming]
         raise Refusal(msg("configure_app_stray", ", ".join(stray), ", ".join(dict.fromkeys(needed or ["apps"]))))
     for app in known:
@@ -383,12 +371,12 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
         scripts = package_scripts(root / app["path"] / "package.json") or {} if root else {}
         found = {role: {"command": f"npm run {script}"} for role, names in ROLE_SCRIPTS.items()
                  if (script := next((name for name in names if name in scripts), ""))}
+        if "analyze" not in found and (script := next((name for name in SCRIPTS_FIRST if name in scripts), "")):
+            found["analyze"] = {"command": f"npm run {script}"}
     elif app["stack"] == "dotnet" and app.get("solution"):
-        links = [link.strip() for link in app["check"].split("&&")]
         folder = folder_of(app["solution"])
         own = {} if folder == app["path"] else {"cwd": folder}
-        found = {role: next(({"command": link} for link in links if link.startswith(template.partition("{solution}")[0])),
-                            {"command": template.format(solution=posixpath.basename(app["solution"])), **own})
+        found = {role: {"command": template.format(solution=posixpath.basename(app["solution"])), **own}
                  for role, template in DOTNET_ROLES.items()}
     else:
         found = {}
@@ -623,7 +611,7 @@ def app_parser(field: str):
     return parse
 
 
-APP_PARSERS = {"path": matching(r"[^\s/][^\s]*"), "stack": one_of(list(KNOWN_STACKS)), "check": present,
+APP_PARSERS = {"path": matching(r"[^\s/][^\s]*"), "stack": one_of(list(KNOWN_STACKS)),
                "entries": app_parser("entries"), "configs": docs_list, "uses": docs_list}
 
 

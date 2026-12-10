@@ -209,7 +209,7 @@ COMMITS = ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "
 STACKS = ["node", "dotnet", "python", "go", "jvm", "other"]
 APP = {
     "id": {"shape": "text", "pattern": "[a-z0-9][a-z0-9-]*", "required": True}, "path": {**TEXT, "required": True},
-    "stack": {"shape": "choice", "values": STACKS, "required": True}, "check": COMMAND,
+    "stack": {"shape": "choice", "values": STACKS, "required": True},
     "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "off": "entry", "properties": {
         "enabled": ENABLED, "command": {**COMMAND, "required": False}, "cwd": TEXT, "gate": TEXT}}},
     "configs": TEXTS, "uses": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,

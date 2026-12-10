@@ -737,7 +737,7 @@ class Smoke:
         self.check(msg("smoke_fresh_unstaged"), not any(entry.get("enabled") is False for entry in self.read_json(PROJECT).get("rules", {}).values()))
         self.write("docs/broken.md", "# Ссылка\n\n[Битая](gone.md).\n")
         manifest = self.read_json(PROJECT)
-        manifest["apps"] = [{"id": "svc", "path": ".", "stack": "other", "check": "true",
+        manifest["apps"] = [{"id": "svc", "path": ".", "stack": "other",
                              "entries": {"architecture": {"enabled": True, "command": "echo SMOKE_TAIL_MARK; exit 1"}}}]
         self.write_json(PROJECT, manifest)
         self.commit("chore: установка комплекта")
