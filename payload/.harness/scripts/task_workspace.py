@@ -180,7 +180,7 @@ class Workspace:
         if path != self.location(data) or linked(path):
             raise Blocked(msg("workspace_record_invalid", branch))
         if not path.exists():
-            if os.name == "nt" and git("config", "--get", "core.longpaths", cwd=self.root, check=False) != "true":
+            if os.name == "nt":
                 git("config", "core.longpaths", "true", cwd=self.root)
             if self.registered(path):
                 if not self.attached(path, branch, expected):
