@@ -691,6 +691,9 @@ class Smoke:
         if not self.configure(msg("smoke_stack_configure", stack), "modules.agents=" + agents, *stack_answers(self.adapters),
                               *FORGE_ANSWERS, *TOOL_ANSWERS):
             return
+        if stack == "node":
+            analyze = next(app for app in self.read_json(PROJECT)["apps"] if app["id"] == "web")["entries"]["analyze"]
+            self.check(msg("smoke_node_build"), analyze == {"enabled": True, "command": "npm run build:all"})
         unplaced = self.read_json(INSTALLED_ABSENT)
         self.check(msg("smoke_stack_absent", stack), all(not (self.repo / path).exists() and source_of(path) in unplaced
                                                          for path in absent))

@@ -16,7 +16,6 @@ STACK_ANSWERS = {
     "dotnet": ("apps.dotnet.solution=src/Sample.slnx", "apps.dotnet.path=src", "apps.dotnet.stack=dotnet"),
     "node": ("apps.web.path=apps/web", "apps.web.stack=node",
              'apps.web.entries={"format": {"enabled": true, "command": "npm run lint"}, "lint": {"enabled": true, "command": "npm run lint"}, '
-             '"analyze": {"enabled": true, "command": "npm run typecheck"}, '
              '"test": {"enabled": true, "command": "npm run test"}}',
              "apps.web.configs=apps/web/eslint.config.js"),
 }
