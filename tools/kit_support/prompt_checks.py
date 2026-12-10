@@ -5,11 +5,13 @@ import re
 import sys
 from pathlib import Path
 
-from .context import msg
+from .context import KIT, msg
 
 KIT_CODE = Path(".harness/kit")
 PROMPT_NAME = re.compile(r"""["']([a-z][\w-]*/[\w-]+)["']""")
 PROMPT_LINK = re.compile(r"\]\(([^)#\s]+\.md)")
+TEMPLATES = KIT / "payload/.harness/templates"
+VARIABLE = re.compile(r"\$\{([A-Z][A-Za-z0-9]*)\}")
 SOURCES = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import json, script_paths, process_validation; "
            "print(json.dumps(process_validation.prompt_sources()))")
 
@@ -32,3 +34,10 @@ def uncalled_prompts(project: Path, run) -> list[str]:
                 pending.append(target)
     return [msg("kit_prompt_uncalled", path.relative_to(folder).as_posix())
             for path in sorted(folder.rglob("*.md")) if path.resolve() not in named]
+
+
+def override_problems() -> list[str]:
+    overrides = json.loads((TEMPLATES / "variables.json").read_text(encoding="utf-8")).get("overrides", {})
+    return [msg("kit_template_override_variable", template, name)
+            for template, given in overrides.items() if (path := TEMPLATES / f"{template}.md").is_file()
+            for name in VARIABLE.findall(path.read_text(encoding="utf-8")) if name not in given]
