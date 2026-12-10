@@ -363,4 +363,4 @@ def role_off(app: dict, role: str) -> bool:
 
 
 def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
-    return [required for required in spec.get("requires", []) if not paths & set(required.split("|"))]
+    return manifest_defaults().unmet(spec, paths)

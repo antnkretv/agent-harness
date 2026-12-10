@@ -142,7 +142,7 @@ def rule_entries(s: Session, paths: frozenset[str], given: dict) -> dict:
         if rule.get("module", "core") not in paths:
             continue
         entry = given.get(rule["id"]) if isinstance(given.get(rule["id"]), dict) else {}
-        settings = {key: meta["default"] for key, meta in (rule.get("settings") or {}).items() if "default" in meta}
+        settings = manifest_defaults().setting_defaults(rule.get("settings") or {}, paths)
         own = {key: value for key, value in (entry.get("settings") if isinstance(entry.get("settings"), dict) else {}).items()
                if key in (rule.get("settings") or {})}
         found[rule["id"]] = {**entry, "enabled": entry.get("enabled") is not False,
@@ -585,8 +585,8 @@ def own_off(s: Session, holder: str) -> bool:
 
 def holder_settings(s: Session, prefix: str, specs: dict, paths: frozenset[str]) -> dict:
     values = {}
-    for key, meta in specs.items():
-        if unmet(meta, paths) or meta.get("fixed"):
+    for key, meta in manifest_defaults().settings_in_force(specs, paths).items():
+        if meta.get("fixed"):
             continue
         found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
                         decision=meta["kind"] == "decision")

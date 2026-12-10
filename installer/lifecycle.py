@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .catalog import effective, load_catalog, load_kit, load_methodology
+from .catalog import GIT, effective, load_catalog, load_kit, load_methodology, manifest_defaults
 from .configure import origin_url
 from .prompt import answered, rollback
 from .install import apply, released_entry, tokens_asked
@@ -72,44 +72,18 @@ def configured(args: argparse.Namespace, change: bool) -> int:
             archive.unlink(missing_ok=True)
 
 
-def setting_specs() -> dict[str, dict]:
-    found = {}
-    for name, spec in load_catalog()["modules"].items():
-        found[f"modules.{name}.settings"] = spec.get("settings", {})
-        for extension, part in spec.get("extensions", {}).items():
-            found[f"modules.{name}.extensions.{extension}.settings"] = part.get("settings", {})
-    for rule in load_methodology()["rules"]:
-        found[f"rules.{rule['id']}.settings"] = rule.get("settings") or {}
-    return found
-
-
-def settings_of(project: dict) -> dict[str, object]:
-    found = {}
-
-    def walk(prefix: str, holder: dict) -> None:
-        if isinstance(holder.get("settings"), dict):
-            found.update({f"{prefix}.settings.{key}": value for key, value in holder["settings"].items()})
-        for extension, part in (holder.get("extensions") or {}).items():
-            if isinstance(part, dict):
-                walk(f"{prefix}.extensions.{extension}", part)
-
-    for group in ("modules", "rules"):
-        for name, holder in (project.get(group) or {}).items():
-            if isinstance(holder, dict):
-                walk(f"{group}.{name}", holder)
-    return found
+def settings_of(project: dict) -> dict[str, tuple[object, dict]]:
+    return {f"{prefix}.settings.{key}": (value, (specs or {}).get(key, {}) if specs is not None else None)
+            for prefix, holder, specs in manifest_defaults().setting_holders(project, load_catalog(), load_methodology()["rules"])
+            if prefix.partition(".")[0] != GIT and isinstance(holder.get("settings"), dict) for key, value in holder["settings"].items()}
 
 
 def drift(before: dict, after: dict) -> tuple[str, str]:
-    specs, now = setting_specs(), settings_of(after)
+    now = settings_of(after)
     shown = lambda value: json.dumps(value, ensure_ascii=False)
-    diverged = []
-    for path, value in now.items():
-        holder, _, key = path.rpartition(".")
-        meta = specs.get(holder, {}).get(key, {})
-        if "default" in meta and meta["default"] != value:
-            diverged.append(f"{path}: {shown(value)} -> {shown(meta['default'])}")
-    removed = [path for path in settings_of(before) if path not in now and path.rpartition(".")[0] in specs]
+    diverged = [f"{path}: {shown(value)} -> {shown(meta['default'])}" for path, (value, meta) in now.items()
+                if "default" in (meta or {}) and meta["default"] != value]
+    removed = [path for path, (_, meta) in settings_of(before).items() if path not in now and meta is not None]
     return "; ".join(diverged) or msg("option_none"), ", ".join(removed) or msg("option_none")
 
 

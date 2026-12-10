@@ -66,10 +66,38 @@ def enabled(project: dict) -> frozenset[str]:
     return frozenset(paths)
 
 
-def _setting_defaults(spec: dict, paths: frozenset[str]) -> dict:
-    return {key: copy.deepcopy(meta["default"]) for key, meta in (spec.get("settings") or {}).items()
-            if isinstance(meta, dict) and "default" in meta
-            and all(required in paths for required in meta.get("requires", []))}
+def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
+    return [required for required in spec.get("requires", []) if not paths & set(required.split("|"))]
+
+
+def settings_in_force(specs: dict, paths: frozenset[str]) -> dict:
+    return {key: meta for key, meta in specs.items() if isinstance(meta, dict) and not unmet(meta, paths)}
+
+
+def setting_defaults(specs: dict, paths: frozenset[str]) -> dict:
+    return {key: copy.deepcopy(meta["default"]) for key, meta in settings_in_force(specs, paths).items() if "default" in meta}
+
+
+def setting_holders(project: dict, catalog: dict, rules: list = ()) -> list[tuple[str, dict, dict | None]]:
+    found = []
+
+    def walk(prefix: str, holder: object, spec: dict | None) -> None:
+        if not isinstance(holder, dict):
+            return
+        found.append((prefix, holder, None if spec is None else spec.get("settings") or {}))
+        extensions = holder.get("extensions") if not switched_off(holder) else None
+        for name, part in extensions.items() if isinstance(extensions, dict) else ():
+            walk(f"{prefix}.extensions.{name}", part, None if spec is None else (spec.get("extensions") or {}).get(name))
+
+    data = project if isinstance(project, dict) else {}
+    walk(GIT, data.get(GIT), catalog.get(GIT))
+    for name, entry in _modules(data).items():
+        walk(f"modules.{name}", entry, (catalog.get("modules") or {}).get(name))
+    known = {rule["id"]: rule for rule in rules}
+    given = data.get("rules")
+    for name, entry in given.items() if isinstance(given, dict) else ():
+        walk(f"rules.{name}", entry, known.get(name))
+    return found
 
 
 def git_prefix(project: dict) -> str:
@@ -108,17 +136,12 @@ def effective(project: dict, catalog: dict) -> dict:
     own = data.get("docs") if isinstance(data.get("docs"), dict) else {}
     data["docs"] = merged(catalog.get("docs") or {}, own)
     data["ignored"] = ignored(data, catalog)
-    specs = {**(catalog.get("modules") or {}), GIT: catalog.get(GIT) or {}}
-    modules = data["modules"] = _modules(data)
+    data["modules"] = _modules(data)
     data[GIT] = _git(data)
     paths = enabled(data)
-    for name, entry in {**modules, GIT: data[GIT]}.items():
-        spec = specs.get(name) or {}
-        if not module_on(entry) or not spec:
-            continue
-        _holder_settings(entry, _setting_defaults(spec, paths))
-        for extension, holder in _extensions(entry).items():
-            _holder_settings(holder, _setting_defaults((spec.get("extensions") or {}).get(extension) or {}, paths))
+    for _, holder, specs in setting_holders(data, catalog):
+        if specs is not None and module_on(holder):
+            _holder_settings(holder, setting_defaults(specs, paths))
     return data
 
 

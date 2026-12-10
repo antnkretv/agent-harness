@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import os
 import shutil
@@ -9,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .catalog import effective, enabled, load_catalog, load_kit, load_methodology, unmet, validate
+from .catalog import effective, enabled, is_on, load_catalog, load_kit, load_methodology, manifest_defaults, validate
 from .documents import json_text
 from .render import VALE_CONFIG, VALE_GLOSSARY, plan, remediation
 from .resources import (
@@ -136,28 +135,16 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
 
 
 def filled_defaults(data: dict, catalog: dict) -> dict | None:
-    paths, added = enabled(effective(data)), []
-
-    def fill(holder: object, specs: dict) -> None:
-        if not isinstance(holder, dict) or holder.get("enabled") is False or not specs:
-            return
+    paths, added = enabled(effective(data)), False
+    for _, holder, specs in manifest_defaults().setting_holders(data, catalog, load_methodology()["rules"]):
+        if specs is None or not is_on(holder):
+            continue
         values = holder.get("settings") if isinstance(holder.get("settings"), dict) else {}
-        missing = {key: copy.deepcopy(meta["default"]) for key, meta in specs.items()
-                   if "default" in meta and not meta.get("fixed") and not unmet(meta, paths) and key not in values}
+        missing = {key: value for key, value in manifest_defaults().setting_defaults(specs, paths).items()
+                   if not specs[key].get("fixed") and key not in values}
         if missing:
             holder["settings"] = {**values, **missing}
-            added.append(missing)
-
-    for name, holder in [("git", data.get("git")), *(data.get("modules") or {}).items()]:
-        spec = catalog["git"] if name == "git" else catalog["modules"].get(name)
-        if not spec or not isinstance(holder, dict):
-            continue
-        fill(holder, spec.get("settings", {}))
-        for extension, part in (holder.get("extensions") or {}).items():
-            fill(part, spec.get("extensions", {}).get(extension, {}).get("settings", {}))
-    rules = data.get("rules") if isinstance(data.get("rules"), dict) else {}
-    for rule in load_methodology()["rules"]:
-        fill(rules.get(rule["id"]), rule.get("settings") or {})
+            added = True
     return data if added else None
 
 
