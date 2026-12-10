@@ -329,7 +329,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         for destination in destinations(path, meta, project):
             placed = source_of(destination)
             items.append(Item(placed, meta.get("role", "managed"), owner(meta), data, executable,
-                              meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else ""))
+                              meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else "", path))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
     if DOTNET_STACK in paths:
@@ -351,7 +351,7 @@ def shell_state(items: list[Item]) -> dict:
     for item in items:
         if item.place != "shell":
             continue
-        entry = {"role": item.role, "module": item.module}
+        entry = {"role": item.role, "module": item.module, "source": item.source or item.path}
         if item.role == "managed":
             entry["sha256"] = sha256(item.content)
         elif item.role == "seed":
@@ -371,15 +371,8 @@ def shell_state(items: list[Item]) -> dict:
 DOTNET_TARGETS = "Directory.Build.targets"
 
 
-def kit_ships(kit: dict):
-    sources = {*kit["files"], *kit.get("absent", []), DOTNET_TARGETS}
-    tails = {"/" + "/".join(parts[index:]) for parts in (source.split("/") for source in sources)
-             for index in (range(1, len(parts)) if parts[0] == "docs" else (0,))}
-
-    def ships(path: str) -> bool:
-        parts = path.split("/")
-        return any("/" + "/".join(parts[index:]) in tails for index in range(len(parts)))
-    return ships
+def kit_ships(kit: dict) -> frozenset[str]:
+    return frozenset({*kit["files"], *kit.get("absent", []), DOTNET_TARGETS})
 
 
 def dotnet_wiring(root: Path, folder: str) -> Item:
@@ -394,7 +387,7 @@ def dotnet_wiring(root: Path, folder: str) -> Item:
     imported = f"$(MSBuildThisFileDirectory){prefix}.harness/dotnet/Harness.Build.targets"
     own = "\n  ".join(markers(path, PROJECT_BLOCK))
     text = f'<Project>\n  {own}\n  {begin}\n  <Import Project="{imported}" />\n  {end}\n</Project>\n'
-    return Item(path, "block", DOTNET_STACK, text.encode("utf-8"), False, "dotnet")
+    return Item(path, "block", DOTNET_STACK, text.encode("utf-8"), False, "dotnet", source=DOTNET_TARGETS)
 
 
 NODE_ADAPTER = "layerBoundaries"

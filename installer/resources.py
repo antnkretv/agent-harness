@@ -191,6 +191,7 @@ class Item:
     block: str = ""
     extend: str = ""
     place: str = ""
+    source: str = ""
 
     def __post_init__(self) -> None:
         self.place = place_of(self.role, self.place)

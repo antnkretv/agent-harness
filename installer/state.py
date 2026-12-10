@@ -45,7 +45,7 @@ class Installer:
         self.run([item for item in every if item.place == "shell"], lock,
                  frozenset(item.path for item in every if item.place == "lock"), kit_ships(kit))
 
-    def run(self, planned: list[Item], lock: dict, kept: frozenset[str], ships) -> None:
+    def run(self, planned: list[Item], lock: dict, kept: frozenset[str], ships: frozenset[str]) -> None:
         handlers = {"managed": self.managed, "json": self.managed, "seed": self.seed, "block": self.block}
         prior = lock["files"]
         for item in planned:
@@ -56,7 +56,7 @@ class Installer:
         for path, entry in prior.items():
             if path in done or path in kept:
                 continue
-            if not ships(path):
+            if entry.get("source", path) not in ships:
                 if (self.root / path).is_file():
                     self.report.append((path, msg("state_released")))
             elif entry.get("role") == "seed":
