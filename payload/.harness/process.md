@@ -18,8 +18,8 @@ ${Type}(${Scope})${Breaking}: ${Summary}
 - `Breaking` - `!` у несовместимого изменения, или футер `BREAKING CHANGE:`; пустая переменная снимает свою часть заголовка.
 - `Summary` - по-русски, по существу; заголовок целиком - до 72 символов.
 - Тело - по [стандарту текста](../.agents/rules/ah-text.md).
-- Агент собирает заголовок командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=<тип> --set Scope=<область> --set Summary=<итог> --out <файл>` (ключ задачи `IssueKey` команда берет из ветки), сообщение - командой
-  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set-file CommitBody=<файл> --out <файл>`
+- Агент собирает заголовок командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=<тип> --set Scope=<область> --set Summary=<итог>` (ключ задачи `IssueKey` команда берет из ветки), сообщение - командой
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set-file CommitSubject=<файл заголовка> --set-file CommitBody=<файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text
@@ -265,7 +265,7 @@ Git-хуки комплект ставит всегда. Вне конвейер
 
 {{#if module:tracker}}
 - Заголовок задает шаблон `issue/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)), в комплекте - одна фраза о проблеме или результате прикладным языком, без префиксов: тип и приоритет
-  несут метки. Агент собирает его командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/title --set Summary=<итог> --set Type=<метка типа> --set Priority=<метка приоритета> --out <файл>`.
+  несут метки. Агент собирает его командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/title --set Summary=<итог> --set Type=<метка типа> --set Priority=<метка приоритета>`.
 - Метка типа - ровно один тип Conventional Commits из §1, метка приоритета - из
   `modules.tracker.settings.priorities` манифеста, когда приоритет известен; в GitHub Issues
   метки создает `forge-setup.py`.

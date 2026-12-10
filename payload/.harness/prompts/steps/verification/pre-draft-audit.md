@@ -19,6 +19,6 @@
 закрыл, и области, которые проверить не удалось, с причиной. В итоговом ответе сессии назови
 проверенный commit базы задачи и результат по каждой области; область, которой в проекте нет,
 отметь с причиной. Итог начни с заготовки
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form AuditReport --out <файл>`, заполни раздел каждой области и собери командой
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form AuditReport`, заполни раздел каждой области и собери командой
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render report/pre-draft-audit --set-file AuditReport=<файл> --commit <SHA базы>`.
 Не запускай ревью или preview из этого шага.

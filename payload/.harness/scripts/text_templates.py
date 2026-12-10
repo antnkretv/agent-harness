@@ -364,17 +364,23 @@ def command_form(args: argparse.Namespace) -> int:
     spec = variables().get(args.name, {}).get("form")
     if not spec:
         raise ValueError(msg("template_form_unknown", args.name))
-    emit(args.out, text_forms.skeleton(spec))
+    emit(args.out, text_forms.skeleton(spec), args.name)
     print(requirement_text(args.name) + "\n" + manner(), file=sys.stderr)
     return 0
 
 
-def emit(out: str | None, text: str) -> None:
-    if out:
-        with open(out, "w", encoding="utf-8") as handle:
-            handle.write(text)
-    else:
-        sys.stdout.write(text)
+def emit(out: str | None, text: str, name: str) -> None:
+    from pathlib import Path
+
+    from agent_hook import sessions_dir
+
+    if not out:
+        folder = sessions_dir(Path(ROOT))
+        folder.mkdir(parents=True, exist_ok=True)
+        out = str(folder / f"{name.replace('/', '-')}-{text_data.digest(text)[:12]}.md")
+        print(out)
+    with open(out, "w", encoding="utf-8") as handle:
+        handle.write(text)
 
 
 def pairs(items: list[str], read: bool) -> dict[str, str]:
@@ -509,7 +515,7 @@ def command_title(args: argparse.Namespace) -> int:
     title = template_files.render_title(args.template, given)
     if not template_files.title_match(args.template, title, stored=False):
         raise ValueError(msg("template_title_mismatch", args.template, title))
-    emit(args.out, title + "\n")
+    emit(args.out, title + "\n", args.template)
     return 0
 
 
@@ -548,7 +554,7 @@ def command_render(args: argparse.Namespace) -> int:
         body = text + "\n\n" + record + ("\n\n" + tail if tail else "") + "\n"
     if args.template == COMMIT and (refusal := commit_refusal(body)):
         raise ValueError(refusal)
-    emit(args.out, body)
+    emit(args.out, body, args.template)
     return 0
 
 

@@ -54,8 +54,8 @@ Issue, PR, коммит, комментарий и ответ пиши по ра
 оставь значимые результаты и ссылки на доказательства.
 
 {{#if module:tracker}}Новую issue начни с заготовки формы
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText --out <файл>`, заполни ее слоты и собери
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`.
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText`, заполни ее слоты и собери
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл>`.
 Заведи ее коннектором или `tracker.py create --title <заголовок> --body-file <файл> --label <тип>`.
 Заголовок и метки - по [`.harness/kit/process.md` §12](../../../.harness/process.md#12-задачи).
 {{/if}}

@@ -27,5 +27,5 @@
 
 Постановка заканчивается требованием к ответу исполнителя: чем закрыт каждый пункт, чем заменено
 снятое, какой проверкой подтверждено каждое утверждение и что осталось. Исполнитель заполняет слоты
-заготовки `text_templates.py form DelegatedReport --out <файл>` и собирает ответ командой
+заготовки `text_templates.py form DelegatedReport` и собирает ответ командой
 `text_templates.py render report/delegated --set-file DelegatedReport=<файл>`.

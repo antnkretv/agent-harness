@@ -71,7 +71,7 @@ def filled(form: str, kind: str = "docs", kept: bool = False) -> str:
 
 def skeleton(name: str) -> tuple[str, str]:
     done = text("form", name)
-    return (done.stdout, "") if done.returncode == 0 else ("", done.stderr)
+    return (Path(done.stdout.strip()).read_text(encoding="utf-8"), "") if done.returncode == 0 else ("", done.stderr)
 
 
 def checklist_cases(work: Path) -> None:

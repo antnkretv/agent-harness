@@ -299,8 +299,7 @@ class Smoke:
         platform = (".github/pull_request_template.md", ".github/ISSUE_TEMPLATE.md", ".gitlab/merge_request_templates/")
         self.check(msg("smoke_forms_untracked"), all((self.repo / path).is_file() and path not in visible for path in forms)
                    and not any(path.startswith((*platform, ".harness/templates/", ".harness/kit/templates/")) for path in visible))
-        self.expect(msg("smoke_forms_read"), [sys.executable, ".harness/kit/scripts/text_templates.py", "form", "ChangeBody"],
-                    reason="<!-- fill -->")
+        self.check(msg("smoke_forms_read"), self.drafted("ChangeBody"))
         message = self.work / "commit-message.txt"
         render = [sys.executable, ".harness/kit/scripts/text_templates.py", "render", "commit/message",
                   "--set", "CommitSubject=chore: установка комплекта", "--out", str(message), "--set"]
@@ -405,6 +404,12 @@ class Smoke:
         self.expect(msg("smoke_push_blank"), ["bash", "-c", "bash .harness/kit/githooks/run/pre-push origin url </dev/null"], -1,
                     reason="trailing whitespace")
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
+
+    def drafted(self, name: str) -> bool:
+        done = run([sys.executable, ".harness/kit/scripts/text_templates.py", "form", name], self.repo)
+        draft = Path(done.stdout.strip())
+        return done.returncode == 0 and draft.is_file() and "<!-- fill -->" in draft.read_text(encoding="utf-8") \
+            and "harness/sessions" in draft.as_posix()
 
     def templated(self) -> None:
         """Шаблон проекта заменяет шаблон комплекта в собранном тексте, а шаблон не из списка или с переменной, которой
@@ -532,8 +537,7 @@ class Smoke:
         tracked = run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], self.repo).stdout.splitlines()
         self.check(msg("smoke_jira_form"), (self.repo / form).is_file() and form not in tracked
                    and not (self.repo / ".harness/issue-template.md").exists())
-        self.expect(msg("smoke_jira_form_read"), [sys.executable, ".harness/kit/scripts/text_templates.py", "form", "IssueText"],
-                    reason="<!-- fill -->")
+        self.check(msg("smoke_jira_form_read"), self.drafted("IssueText"))
         self.commit("chore: установка комплекта")
         self.expect(msg("smoke_gitlab_verify"), self.harness("verify"))
         self.titled()

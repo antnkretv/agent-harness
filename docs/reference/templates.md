@@ -48,8 +48,8 @@
 `change/request` у `ChangeBody` и `issue/request` у `IssueText`.
 
 `text_templates.py form <имя>` выдает заготовку: форму с ее sha первой строкой. Требование к
-переменной и раздел по ссылке `style` команда печатает в stderr, поэтому заготовка в файле `--out` и
-в stdout остается формой.
+переменной и раздел по ссылке `style` команда печатает в stderr. Без `--out` `form` и `render` пишут файл в каталог сессий
+`.git/harness/sessions/` и печатают его путь, поэтому черновик не ложится в рабочую копию.
 
 `render` сверяет sha заготовки с текущей формой и вырезает маркеры. Он отклоняет заготовку другой
 версии и заполнение, которое меняет текст вне слотов, пропускает обязательный раздел, отмечает пункт
@@ -138,7 +138,7 @@
 --report`, а итог агент передает этой команде на вход.
 
 ```bash
-./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>
+./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA>
 ```
 
 - **Переменные:** `--set` и `--set-file` принимают только переменные реестра и переменные с

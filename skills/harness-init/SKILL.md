@@ -94,7 +94,7 @@ git switch -c chore/harness-install origin/<base>
 
 Установка сама кладет в индекс свои пути: просмотри индекс, затем `verify --no-gates`. Индекс, сообщение коммита, PR черновиком
 и описание - по `.harness/kit/process.md` §4, §1 и §3: PR открывает `.harness/kit/lib/forge.py open-change --draft --title "chore: установка harness <версия>"`;
-тело - заготовка `text_templates.py form ChangeBody --out <файл>`, заполненная и собранная `text_templates.py render change/description --set-file ChangeBody=<файл>`;
+тело - заготовка `text_templates.py form ChangeBody`, заполненная и собранная `text_templates.py render change/description --set-file ChangeBody=<файл>`;
 сообщение коммита пиши в файл инструментом записи файла, а не аргументом: в PowerShell кавычки и кириллица обрезают сообщение.
 В разделе "Что не сделано и почему" - ссылка на поэтапное включение гейтов без пересказа.
 
