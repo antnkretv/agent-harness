@@ -16,14 +16,13 @@
       "doc": ".agents/rules/ah-text.md",
       "gate": ".harness/kit/scripts/check/vale-lint.py",
       "settings": {
-        "glossaryLevel": {"shape": "choice", "values": ["suggestion", "warning"], "default": "suggestion", "title": "Уровень правила Glossary"},
+        "glossaryLevel": {"shape": "choice", "values": ["suggestion", "warning"], "default": "suggestion"},
         "glossaryValueExceptions": {
           "shape": "records",
           "fields": {"required": ["path", "key", "value", "reason"]},
-          "default": [],
-          "title": "Исключения глоссария в значениях реестров"
+          "default": []
         },
-        "localeDictionaries": {"shape": "texts", "default": ["ru.json"], "title": "Словари локалей"}
+        "localeDictionaries": {"shape": "texts", "default": ["ru.json"]}
       },
       "inputs": [
         ".vale.ini", ".vale/", ".harness/kit/scripts/code_text.py", ".harness/kit/scripts/text_primitives.py", ".harness/kit/scripts/ci_common.py",
@@ -36,15 +35,14 @@
       "doc": ".agents/rules/ah-code-comments.md",
       "gate": ".harness/kit/scripts/check/check-comments.py",
       "settings": {
-        "plain": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 3, "words": 40, "chars": 300}, "title": "Предел обычного комментария"},
-        "doc": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 6, "words": 70, "chars": 500}, "title": "Предел doc-комментария"},
+        "plain": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 3, "words": 40, "chars": 300}},
+        "doc": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 6, "words": 70, "chars": 500}},
         "density": {
           "shape": "object",
           "properties": {"max": {"shape": "number", "minimum": 0}, "floor": {"shape": "number", "minimum": 0}},
-          "default": {"max": 0.25, "floor": 5},
-          "title": "Плотность комментариев файла"
+          "default": {"max": 0.25, "floor": 5}
         },
-        "constantFloor": {"shape": "number", "minimum": 0, "default": 10, "title": "Порог строк файла для проверки констант"}
+        "constantFloor": {"shape": "number", "minimum": 0, "default": 10}
       }
     },
     {
@@ -86,8 +84,7 @@
         "checks": {
           "shape": "choices",
           "values": ["index", "names", "adr-headers", "types", "status-lexicon", "size"],
-          "default": [],
-          "title": "Проверки документов проекта"
+          "default": []
         }
       }
     },
@@ -97,7 +94,7 @@
       "module": "core",
       "doc": ".agents/rules/ah-documentation.md",
       "gate": ".harness/kit/scripts/check/check-doc-symbols.py",
-      "settings": {"live": {"shape": "texts", "default": [], "title": "Документы с живыми именами кода"}}
+      "settings": {"live": {"shape": "texts", "default": []}}
     },
     {
       "id": "test-usefulness",
@@ -149,9 +146,9 @@
       "doc": ".harness/kit/process.md#3-pull-requests",
       "gate": ".harness/kit/scripts/check/check-pr-size.py",
       "settings": {
-        "files": {"shape": "number", "default": 50, "minimum": 1, "title": "Предел файлов PR"},
-        "lines": {"shape": "number", "default": 1500, "minimum": 1, "title": "Предел строк диффа PR"},
-        "exclude": {"shape": "texts", "default": ["*.lock", ".harness/project/lock.json", "*.lock.json", "*-lock.json", "*-lock.yaml"], "title": "Пути вне размера PR"}
+        "files": {"shape": "number", "default": 50, "minimum": 1},
+        "lines": {"shape": "number", "default": 1500, "minimum": 1},
+        "exclude": {"shape": "texts", "default": ["*.lock", ".harness/project/lock.json", "*.lock.json", "*-lock.json", "*-lock.yaml"]}
       }
     },
     {"id": "architecture-node", "module": "stack/node", "doc": "{{harness.docs}}/gates.md", "gate": ".harness/kit/lib/eslint-boundaries.js"},
@@ -160,7 +157,7 @@
       "module": "stack/node",
       "doc": "{{harness.docs}}/gates.md",
       "gate": ".harness/kit/scripts/check/check-node-adapter.py",
-      "settings": {"rules": {"shape": "texts", "default": [], "title": "Обязательные правила ESLint"}}
+      "settings": {"rules": {"shape": "texts", "default": []}}
     },
     {
       "id": "build-diagnostics",
@@ -168,7 +165,7 @@
       "doc": "{{harness.docs}}/gates.md#ноль-предупреждений-и-сообщений-сборки",
       "gate": ".harness/kit/scripts/check/check-build-diagnostics.py",
       "settings": {
-        "suppressions": {"shape": "records", "fields": {"required": ["suppressor", "rule"]}, "default": [], "title": "Программные подавители проекта"}
+        "suppressions": {"shape": "records", "fields": {"required": ["suppressor", "rule"]}, "default": []}
       }
     },
     {

@@ -25,9 +25,9 @@
   "git": {
     "question": "Где репозиторий?",
     "settings": {
-      "baseBranch": {"shape": "text", "kind": "decision", "default": "develop", "pattern": "[\\w./-]+", "title": "Базовая ветка разработки"},
-      "releaseBranch": {"shape": "text", "kind": "decision", "default": "master", "pattern": "[\\w./-]+", "title": "Ветка релизов"},
-      "branchConvention": {"shape": "choice", "kind": "decision", "values": ["conventional", "gitflow"], "default": "conventional", "title": "Конвенция имен веток"}
+      "baseBranch": {"shape": "text", "kind": "decision", "default": "develop", "pattern": "[\\w./-]+"},
+      "releaseBranch": {"shape": "text", "kind": "decision", "default": "master", "pattern": "[\\w./-]+"},
+      "branchConvention": {"shape": "choice", "kind": "decision", "values": ["conventional", "gitflow"], "default": "conventional"}
     },
     "extensions": {
       "github": {
@@ -37,8 +37,8 @@
         "secrets": ["GH_TOKEN"],
         "secretsUse": "агент задач, разбор алертов и выпуск в GitHub Actions; нужен с первого из них",
         "settings": {
-          "repo": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path", "title": "Репозиторий GitHub"},
-          "url": {"shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+", "title": "Адрес сервера GitHub"},
+          "repo": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path"},
+          "url": {"shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+"},
           "runners": {
             "shape": "object",
             "kind": "decision",
@@ -49,10 +49,9 @@
               "triage": ["ubuntu-latest"],
               "release": ["ubuntu-latest"]
             },
-            "each": {"shape": "texts"},
-            "title": "Метки раннеров заданий CI"
+            "each": {"shape": "texts"}
           },
-          "runnerVariables": {"shape": "object", "kind": "decision", "default": {}, "title": "Переменные репозитория с метками раннеров заданий"}
+          "runnerVariables": {"shape": "object", "kind": "decision", "default": {}}
         },
         "workflows": {
           "check": ".github/workflows/check.yml",
@@ -68,21 +67,19 @@
         "secrets": ["GITLAB_TOKEN"],
         "secretsUse": "события и публикация круга ревью в конвейере GitLab; нужен с первого из них",
         "settings": {
-          "project": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+", "origin": "path", "title": "Проект GitLab"},
+          "project": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+(?:/[\\w.-]+)+", "origin": "path"},
           "url": {
             "shape": "text",
             "kind": "fact",
             "default": "https://gitlab.com",
             "pattern": "https?://\\S+",
-            "origin": "server",
-            "title": "Адрес сервера GitLab"
+            "origin": "server"
           },
           "runners": {
             "shape": "object",
             "kind": "decision",
             "default": {"check": [], "review": [], "agent": [], "release": []},
-            "each": {"shape": "texts"},
-            "title": "Теги раннеров заданий CI"
+            "each": {"shape": "texts"}
           }
         },
         "workflows": {"check": ".gitlab/ci/harness.yml", "review": ".gitlab/ci/review-round.yml", "release": ".gitlab/ci/release.yml"}
@@ -91,14 +88,13 @@
   },
   "modules": {
     "tracker": {
-      "title": "Трекер задач",
       "question": "Трекер задач?",
       "select": {"min": 1, "max": 1},
       "off": {
         "reason": "в проекте нет трекера задач"
       },
       "settings": {
-        "priorities": {"shape": "texts", "kind": "decision", "default": ["P1", "P2", "P3"], "title": "Метки приоритета задач"}
+        "priorities": {"shape": "texts", "kind": "decision", "default": ["P1", "P2", "P3"]}
       },
       "extensions": {
         "github-issues": {
@@ -111,7 +107,6 @@
               "required": true,
               "pattern": "[\\w.-]+/[\\w.-]+",
               "origin": "path",
-              "title": "Репозиторий задач",
               "question": "Репозиторий задач?"
             }
           }
@@ -120,17 +115,16 @@
           "title": "Jira",
           "adapter": "jira_adapter.JiraTracker",
           "settings": {
-            "url": {"shape": "text", "kind": "decision", "required": true, "pattern": "https?://\\S+", "title": "Адрес Jira", "question": "Адрес Jira?"},
-            "projects": {"shape": "texts", "kind": "decision", "required": true, "title": "Ключи проектов Jira", "question": "Ключ проекта Jira?"},
-            "user": {"shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": "", "title": "Учетная запись Jira"},
-            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "fixed": true, "default": {"secret": "JIRA_TOKEN"}, "title": "Токен Jira"},
-            "issueType": {"shape": "text", "kind": "decision", "default": "Task", "title": "Тип новых задач Jira"}
+            "url": {"shape": "text", "kind": "decision", "required": true, "pattern": "https?://\\S+", "question": "Адрес Jira?"},
+            "projects": {"shape": "texts", "kind": "decision", "required": true, "question": "Ключ проекта Jira?"},
+            "user": {"shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": ""},
+            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "fixed": true, "default": {"secret": "JIRA_TOKEN"}},
+            "issueType": {"shape": "text", "kind": "decision", "default": "Task"}
           }
         }
       }
     },
     "agents": {
-      "title": "Агенты разработки",
       "question": "Какие агенты?",
       "select": {"min": 1},
       "default": ["cursor"],
@@ -140,15 +134,13 @@
           "shape": "choice",
           "values": ["same-pr", "separate-pr", "report", "ignore"],
           "kind": "decision",
-          "default": "same-pr",
-          "title": "Попутные находки вне постановки"
+          "default": "same-pr"
         },
-        "review": {"shape": "choice", "values": ["ci", "local"], "kind": "decision", "default": "local", "title": "Круги ревью сессии по умолчанию"},
+        "review": {"shape": "choice", "values": ["ci", "local"], "kind": "decision", "default": "local"},
         "developer": {
           "shape": "choice",
           "values": ["claude-code", "codex", "cursor"],
           "kind": "decision",
-          "title": "Агент разработки, задач и алертов",
           "default": "cursor",
           "question": "Агент разработки?"
         },
@@ -156,7 +148,6 @@
           "shape": "choice",
           "values": ["claude-code", "codex", "cursor"],
           "kind": "decision",
-          "title": "Агент ревью, локального и в CI",
           "default": "cursor",
           "question": "Агент ревью?"
         },
@@ -164,17 +155,16 @@
           "shape": "choice",
           "values": ["full", "critical", "none"],
           "kind": "decision",
-          "default": "full",
-          "title": "Спор агента с постановщиком задачи"
+          "default": "full"
         },
-        "envScript": {"shape": "text", "kind": "fact", "default": "", "title": "Скрипт окружения запуска проекта"},
-        "rounds": {"shape": "number", "kind": "decision", "default": 4, "minimum": 1, "title": "Кругов правок одного прохода до застоя"}
+        "envScript": {"shape": "text", "kind": "fact", "default": ""},
+        "rounds": {"shape": "number", "kind": "decision", "default": 4, "minimum": 1}
       },
       "extensions": {
         "claude-code": {
           "title": "Claude Code",
           "settings": {
-            "cli": {"shape": "text", "kind": "decision", "default": "2.1.280", "pattern": "[A-Za-z0-9_.-]+|latest", "title": "Версия CLI агента"}
+            "cli": {"shape": "text", "kind": "decision", "default": "2.1.280", "pattern": "[A-Za-z0-9_.-]+|latest"}
           },
           "secrets": ["CLAUDE_CODE_OAUTH_TOKEN"],
           "credentials": ["ANTHROPIC_API_KEY"],
@@ -198,14 +188,13 @@
         "codex": {
           "title": "Codex",
           "settings": {
-            "cli": {"shape": "text", "kind": "decision", "default": "0.162.1", "pattern": "[A-Za-z0-9_.-]+|latest", "title": "Версия CLI агента"},
+            "cli": {"shape": "text", "kind": "decision", "default": "0.162.1", "pattern": "[A-Za-z0-9_.-]+|latest"},
             "auth": {
               "shape": "choice",
               "kind": "decision",
               "values": ["api-key", "chatgpt"],
               "default": "api-key",
               "secrets": {"api-key": ["CODEX_API_KEY"]},
-              "title": "Вход Codex в CI",
               "question": "Вход Codex в CI?",
               "labels": {"api-key": "API-ключ", "chatgpt": "ChatGPT"}
             }
@@ -231,7 +220,7 @@
         "cursor": {
           "title": "Cursor",
           "settings": {
-            "cli": {"shape": "text", "kind": "decision", "default": "2026.10.22-27dcf5f", "pattern": "[A-Za-z0-9_.-]+|latest", "title": "Версия CLI агента"}
+            "cli": {"shape": "text", "kind": "decision", "default": "2026.10.22-27dcf5f", "pattern": "[A-Za-z0-9_.-]+|latest"}
           },
           "secrets": ["CURSOR_API_KEY"],
           "provider": {
@@ -255,13 +244,11 @@
       }
     },
     "ci": {
-      "title": "Гейты в CI",
       "question": "Включить гейты в CI?",
       "select": {"max": 0},
       "off": {"reason": "гейты в CI не подключены"}
     },
     "review": {
-      "title": "Ревью PR агентами в CI",
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
       "question": "Включить ревью в CI?",
       "agent": "reviewer",
@@ -271,7 +258,6 @@
       "off": {"reason": "круг ревью в CI не подключен"}
     },
     "issue-agent": {
-      "title": "Агент задач в CI",
       "secretsUse": "агент задач в CI; нужны с первого обращения к нему в задаче или запросе",
       "item": "Агент задач",
       "requires": ["tracker"],
@@ -285,13 +271,11 @@
           "shape": "object",
           "properties": {"allow": {"shape": "texts"}, "deny": {"shape": "texts"}},
           "kind": "decision",
-          "default": {},
-          "title": "Инструменты агента задач сверх комплекта"
+          "default": {}
         }
       }
     },
     "stands": {
-      "title": "Диагностика стендов через MCP",
       "secretsUse": "серверы MCP стендов у агентов CI; нужны с первого задания, которое читает стенд",
       "item": "Стенды",
       "select": {"min": 1, "max": 1},
@@ -304,15 +288,13 @@
               "shape": "records",
               "fields": {"required": ["name", "url"]},
               "kind": "decision",
-              "required": true,
-              "title": "Стенды"
+              "required": true
             }
           }
         }
       }
     },
     "alert-triage": {
-      "title": "Разбор алертов агентом в CI",
       "secretsUse": "отбор и разбор алертов в CI; нужны с первого срабатывания алерта",
       "item": "Разбор алертов",
       "requires": ["git/github", "tracker/github-issues"],
@@ -326,7 +308,6 @@
           "required": true,
           "sources": ["literal"],
           "pattern": "https?://\\S+",
-          "title": "Адрес Grafana",
           "question": "Адрес Grafana?"
         },
         "auth": {
@@ -334,38 +315,34 @@
           "kind": "decision",
           "sources": ["secret"],
           "fixed": true,
-          "default": {"secret": "GRAFANA_TRIAGE_AUTH"},
-          "title": "Секрет входа раннера разбора в Grafana"
+          "default": {"secret": "GRAFANA_TRIAGE_AUTH"}
         },
-        "alertmanager": {"shape": "text", "kind": "decision", "default": "", "title": "Источник Alertmanager в Grafana"},
-        "header": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z0-9-]+)?", "title": "Заголовок маршрута раннера разбора"},
-        "pathsFile": {"shape": "text", "kind": "fact", "default": "", "pattern": "(\\S+\\.py)?", "title": "Файл словаря путей Grafana"},
-        "environment": {"shape": "text", "kind": "decision", "default": "", "title": "Окружение заданий разбора"},
-        "selectRunnerVar": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Z][A-Z0-9_]*)?", "title": "Переменная раннеров отбора"},
-        "severities": {"shape": "texts", "kind": "decision", "default": ["critical", "warning"], "title": "Разбираемые значения severity"},
-        "component": {"shape": "text", "kind": "decision", "default": "component", "pattern": "[A-Za-z_][A-Za-z0-9_]*", "title": "Метка компонента алерта"},
-        "group": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z_][A-Za-z0-9_]*)?", "title": "Метка группы ошибки"},
-        "label": {"shape": "text", "kind": "decision", "default": "alert", "pattern": "[\\w.:-]+", "title": "Метка issue алертов"},
-        "cooldownHours": {"shape": "number", "minimum": 0, "kind": "decision", "default": 24, "title": "Пауза после разбора в часах"},
-        "limit": {"shape": "number", "minimum": 1, "kind": "decision", "default": 3, "title": "Лимит разборов за прогон"},
+        "alertmanager": {"shape": "text", "kind": "decision", "default": ""},
+        "header": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z0-9-]+)?"},
+        "pathsFile": {"shape": "text", "kind": "fact", "default": "", "pattern": "(\\S+\\.py)?"},
+        "environment": {"shape": "text", "kind": "decision", "default": ""},
+        "selectRunnerVar": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Z][A-Z0-9_]*)?"},
+        "severities": {"shape": "texts", "kind": "decision", "default": ["critical", "warning"]},
+        "component": {"shape": "text", "kind": "decision", "default": "component", "pattern": "[A-Za-z_][A-Za-z0-9_]*"},
+        "group": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z_][A-Za-z0-9_]*)?"},
+        "label": {"shape": "text", "kind": "decision", "default": "alert", "pattern": "[\\w.:-]+"},
+        "cooldownHours": {"shape": "number", "minimum": 0, "kind": "decision", "default": 24},
+        "limit": {"shape": "number", "minimum": 1, "kind": "decision", "default": 3},
         "tools": {
           "shape": "object",
           "properties": {"allow": {"shape": "texts"}, "deny": {"shape": "texts"}},
           "kind": "decision",
-          "default": {},
-          "title": "Инструменты разбора алертов сверх комплекта"
+          "default": {}
         }
       }
     },
     "sdd": {
-      "title": "Разработка от спецификации",
       "item": "Spec Kit",
       "select": {"min": 1, "max": 1},
       "off": {"reason": "фичи ведутся без спецификаций"},
       "extensions": {"speckit": {"title": "Spec Kit", "machineText": [".specify/", "specs/"]}}
     },
     "release": {
-      "title": "Релиз",
       "secretsUse": "срез релиза и обратное слияние токеном площадки: у GitHub - Contents, Pull requests и Workflows на запись, у GitLab - api; нужен с первого релиза",
       "item": "Релизы",
       "select": {"min": 1, "max": 1},
@@ -377,19 +354,16 @@
       }
     },
     "prose": {
-      "title": "Проверка текста Vale",
       "item": "Vale",
       "select": {"max": 0},
       "off": {"reason": "тексты проекта не проверяет Vale"}
     },
     "secret-scan": {
-      "title": "Скан секретов gitleaks",
       "item": "gitleaks",
       "select": {"max": 0},
       "off": {"reason": "скан секретов gitleaks не подключен"}
     },
     "notifications": {
-      "title": "Уведомления",
       "requires": ["release|alert-triage"],
       "secretsUse": "рассылка уведомлений конвейера; нужен с первого уведомления",
       "question": "Канал уведомлений?",
@@ -397,13 +371,13 @@
       "select": {"min": 1},
       "off": {"reason": "уведомления не подключены"},
       "settings": {
-        "events": {"shape": "object", "kind": "decision", "default": {}, "title": "Каналы по видам уведомлений"}
+        "events": {"shape": "object", "kind": "decision", "default": {}}
       },
       "extensions": {
         "forge": {
           "title": "Комментарий в PR",
           "settings": {
-            "onFailure": {"shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn", "title": "Отказ доставки"}
+            "onFailure": {"shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn"}
           }
         },
         "slack": {
@@ -414,12 +388,11 @@
               "kind": "decision",
               "sources": ["literal", "env"],
               "default": "releases",
-              "title": "Канал Slack",
               "question": "Канал Slack?"
             },
-            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "fixed": true, "default": {"secret": "SLACK_BOT_TOKEN"}, "title": "Токен бота Slack"},
-            "thread": {"shape": "text", "kind": "decision", "default": "", "title": "Шаблон сообщения треда уведомления"},
-            "onFailure": {"shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn", "title": "Отказ доставки"}
+            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "fixed": true, "default": {"secret": "SLACK_BOT_TOKEN"}},
+            "thread": {"shape": "text", "kind": "decision", "default": ""},
+            "onFailure": {"shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn"}
           }
         }
       }
