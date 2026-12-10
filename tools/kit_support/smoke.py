@@ -741,6 +741,7 @@ class Smoke:
                              "entries": {"architecture": {"enabled": True, "command": "echo SMOKE_TAIL_MARK; exit 1"}}}]
         self.write_json(PROJECT, manifest)
         self.commit("chore: установка комплекта")
+        self.write("tsconfig.tsbuildinfo", "{}\n")
         self.expect(msg("smoke_stage_gates"), self.apply() + ["--stage-gates"], reason="SMOKE_TAIL_MARK")
         self.check(msg("smoke_stage_role_off"), any(entry.get("enabled") is False
                                                     for app in self.read_json(PROJECT).get("apps", [])

@@ -114,7 +114,7 @@ SKILL = "skills/harness-init/SKILL.md"
 def uncommitted(root: Path) -> list[str]:
     if not git(root, "rev-parse", "--verify", "--quiet", "HEAD", check=False):
         return ["HEAD"]
-    listed = git(root, "status", "--porcelain", "-z", "--untracked-files=all", check=False).split("\0")
+    listed = git(root, "status", "--porcelain", "-z", "--untracked-files=no", check=False).split("\0")
     return sorted(entry[3:] for entry in listed if len(entry) > 3 and not entry[3:].startswith(".harness/"))
 
 
