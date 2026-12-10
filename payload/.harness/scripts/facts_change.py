@@ -20,7 +20,7 @@ def terms(context) -> str:
     base = entry.get("base") or BASE_BRANCH
     checks = entry.get("checks") or checks_default(base)
     found = msg("gate_entry", base.removeprefix("origin/"), entry.get("review") or review_default(base),
-                entry.get("rounds") or round_limit(context, context.step_of("reviewed")) or "max",
+                entry.get("rounds") or round_limit(context) or "max",
                 entry.get("merge") or "human", checks)
     return found + (" " + msg("gate_checks_off") if checks == "none" else "")
 

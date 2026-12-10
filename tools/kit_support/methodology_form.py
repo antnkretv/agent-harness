@@ -44,7 +44,7 @@ STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
     "workflow": choice("check", "review", "release"),
     "readiness": listed(record({"id": ID, "reader": choice("reviews", "threads", "checks")}, {"doc": PATH}), "id"),
     "handoff": record({"label": TEXT, "actor": choice("agent", "human")}), "method": choice("squash", "merge", "rebase"),
-    "scope": choice("round"), "transitions": record({}, {"changes": record({"target": ID, "limit": COUNT})}),
+    "scope": choice("round"), "transitions": record({}, {"changes": record({"target": ID})}),
     "prompts": table(VARIANT), "interactive": FLAG, "guard": FLAG, "merges": record({"into": ROLES}, {"from": ROLES})})
 PASS = record({"id": ID, "budget": COUNT, "job": ID, "runner": ID},
               {"threads": FLAG, "context": FLAG, "prose": record({}, {"except": PATHS})})
@@ -67,7 +67,7 @@ METHODOLOGY = record({
     "review": record({
         "module": ID, "doc": PATH, "workflow": choice("review"), "verdict": PATH,
         "labels": record({name: ID for name in ("request", "failed", "managed", "local")}),
-        "limits": record({"decidedChars": CHARS, "contextChars": CHARS, "bodyChars": CHARS,
+        "limits": record({"stallRounds": COUNT, "decidedChars": CHARS, "contextChars": CHARS, "bodyChars": CHARS,
                           "maps": record({"entries": COUNT, "places": COUNT, "frequent": COUNT})}),
         "prose": record({"suffixes": {**TEXTS, "pattern": r"\.[a-z0-9]+"}},
                         {"also": PATHS, "except": PATHS, "machineTextExcept": PATHS}),

@@ -381,7 +381,7 @@ Jira связывает с задачей сама по ключу. Без `trac
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `agents.rounds` | `decision` | `number` | кругов правок одного прохода ревью до застоя |
+| `agents.rounds` | `decision` | `number` | предел кругов ревью с правками, флаг `--rounds` скилла перекрывает |
 | `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code или `latest` |
 | `agents/codex.cli` | `decision` | `text` | версия CLI Codex или `latest` |
 | `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor или `latest` |

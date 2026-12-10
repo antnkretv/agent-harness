@@ -402,8 +402,6 @@ def process_facts(methodology: dict) -> list[tuple[str, object]]:
                 facts.append((where + ".handoff.label", step["handoff"]["label"]))
             facts += [(where + ".readiness", platform_messages.msg(title_key("readiness", item["id"])))
                       for item in step.get("readiness", [])]
-            facts += [(f"{where}.transitions.{state}.limit", transition["limit"])
-                      for state, transition in step.get("transitions", {}).items()]
     facts += [("review.fallback." + key, value) for key, value in review["fallback"].items() if type(value) is int]
     return [(field, value) for field, value in facts if value or value == 0]
 
@@ -435,8 +433,7 @@ def fact_contexts() -> dict[str, str]:
             "retries": platform_messages.msg("pipeline_fact_retries"),
             "waitMinutes": platform_messages.msg("pipeline_fact_waitminutes"),
             "pollMinutes": platform_messages.msg("pipeline_fact_pollminutes"),
-            "timeoutMinutes": platform_messages.msg("pipeline_fact_timeoutminutes"),
-            "limit": platform_messages.msg("pipeline_fact_limit")}
+            "timeoutMinutes": platform_messages.msg("pipeline_fact_timeoutminutes")}
 
 
 def fact_pattern(field: str, value, numbers: list[str], contexts: dict[str, str]) -> re.Pattern[str] | None:
@@ -1014,7 +1011,7 @@ def check_review(problems: list[str]) -> None:
         if opened:
             problems.append(msg("pipeline_review_tools_forge", entry["runner"], ", ".join(opened)))
 
-    stall = manifest_catalog()["modules"]["agents"]["settings"]["rounds"]["default"]
+    stall = methodology("review.limits.stallRounds")
     budgets = [entry["budget"] for entry in passes()]
     if stall <= max(budgets):
         problems.append(msg("pipeline_stall_low", stall, max(budgets)))

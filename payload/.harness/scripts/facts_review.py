@@ -8,7 +8,7 @@ import sys
 import change_cost
 import text_data
 from ci_common import (BASE_BRANCH, READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
-                       protected_status, threads_resolved)
+                       protected_status, setting, threads_resolved)
 from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
 from pipeline_state import Blocked, Pending, base_manifest
@@ -109,15 +109,15 @@ def default_review(state: dict, data: dict) -> None:
         state["defaulted"] = [*state.get("defaulted", []), "review"]
 
 
-def round_limit(context, step: dict) -> int | None:
+def round_limit(context) -> int | None:
     rounds = context.state.get("entry", {}).get("rounds", "")
     if rounds:
         return None if rounds == "max" else int(rounds)
-    return step.get("transitions", {}).get("changes", {}).get("limit")
+    return setting("agents", "rounds")
 
 
 def unreviewed(context) -> bool:
-    return round_limit(context, context.step_of("reviewed")) == 0
+    return round_limit(context) == 0
 
 
 def history(context) -> tuple[dict, set[str], list[tuple[str, str, str]]]:
@@ -166,7 +166,7 @@ def carry(context) -> Outcome:
     return end("blocked", msg("gate_carry_failed", last.get("error") or local_reason(last)[1]))
 
 
-def round_outcome(context, step: dict) -> Outcome | None:
+def round_outcome(context) -> Outcome | None:
     import review_evidence
     state, pull, head, found, waiting = context.state, context.pull, context.head, current(context), pending(context)
     returned = history(context)[1]
@@ -185,7 +185,7 @@ def round_outcome(context, step: dict) -> Outcome | None:
         return carry(context)
     fixes = [entry["id"] for entry in waiting
              if found.get(entry["id"], {}).get("state") == "changes" and fresh(found[entry["id"]])]
-    limit = round_limit(context, step)
+    limit = round_limit(context)
     if limit is not None and len(returned) >= limit and (fixes or head not in returned):
         return end("blocked", msg("gate_round_limit", len(returned), limit))
     if fixes:
@@ -212,7 +212,7 @@ def round_outcome(context, step: dict) -> Outcome | None:
 
 
 def reviewed(context, stage: dict, step: dict):
-    found = None if unreviewed(context) else round_outcome(context, step)
+    found = None if unreviewed(context) else round_outcome(context)
     if found is None and context.state.get("costed") != context.head:
         context.cost("costed", context.head, lambda: change_cost.publish(context.pull.number, context.state))
     return found
