@@ -132,13 +132,15 @@ def pushed(context, stage: dict, step: dict):
 
 def draft_values(context) -> dict:
     off = context.state.get("entry", {}).get("checks") == "none"
-    return {"BaseBranch": context.data["base"].removeprefix("origin/"),
+    base = context.data["base"].removeprefix("origin/")
+    action = msg("gate_draft_open", base, base) if not context.pull else msg("gate_draft_convert", context.pull.number, context.pull.number)
+    return {"DraftAction": action,
             "DescriptionFlags": "--session " + context.state["session"],
             "DescriptionChecks": msg("gate_checks_off_description") if off else ""}
 
 
 def opened(context, stage: dict, step: dict):
-    if not context.pull:
+    if not context.pull or not context.pull.draft:
         return act("draft", draft_values(context))
     kept = change_cost.kept(context.pull.body)
     if not kept or kept[0] == context.state["session"] and change_cost.missing(kept[1]) and change_cost.journaled(context.state):
@@ -246,7 +248,7 @@ FACTS = {
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
     "pushed": Fact(pushed, dict.fromkeys(("push", "pull", "rewritten"), ("TaskBranch",))),
-    "draft-open": Fact(opened, {"draft": ("BaseBranch", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
+    "draft-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "MainClone")}, after="retire-workspace"),

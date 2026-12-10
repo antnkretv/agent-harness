@@ -714,6 +714,13 @@ class GitLabForge(forge.Forge):
         if title != found.get("title"):
             self._update(number, {"title": title})
 
+    def mark_draft(self, number: int) -> None:
+        found = self._merge_request(number)
+        if found is None:
+            raise forge.ForgeError(msg("gitlab_change_unknown", number), 404)
+        if not found.get("draft"):
+            self._update(number, {"title": "Draft: " + undrafted(found.get("title") or "")})
+
     def close_change(self, number: int) -> None:
         self._update(number, {"state_event": "close"})
 

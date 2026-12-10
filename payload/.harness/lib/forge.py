@@ -360,6 +360,9 @@ class Forge:
     def mark_ready(self, number: int) -> None:
         self._refuse()
 
+    def mark_draft(self, number: int) -> None:
+        self._refuse()
+
     def close_change(self, number: int) -> None:
         self._refuse()
 
@@ -538,6 +541,7 @@ def parser() -> argparse.ArgumentParser:
     label.add_argument("--remove", action="append", default=[], metavar="NAME")
     numbered("request-review", help=msg("forge_cli_request_review"))
     numbered("ready", help=msg("forge_cli_ready"))
+    numbered("draft", help=msg("forge_cli_draft"))
     numbered("close-change", help=msg("forge_cli_close_change", CLOSE_NOTE)
              ).add_argument("--body-file", required=True, type=body)
     edited = numbered("edit-change", help=msg("forge_cli_edit_change"))
@@ -598,6 +602,8 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
         adapter.request_review(args.number)
     elif command == "ready":
         adapter.mark_ready(args.number)
+    elif command == "draft":
+        adapter.mark_draft(args.number)
     elif command == "close-change":
         from authorship import sign
         from text_data import marked
