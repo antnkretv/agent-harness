@@ -220,7 +220,7 @@ def shape_problems(value, spec: dict, where: str = "") -> list[str]:
 
 
 def app_shape(field: str) -> dict:
-    return manifest_defaults().APP[field]
+    return manifest_defaults().manifest_shape(load_catalog(), load_methodology())["properties"]["apps"]["properties"][field]
 
 
 def manifest_place(path: str) -> str:
