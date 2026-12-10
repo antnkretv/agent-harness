@@ -264,7 +264,7 @@
       "doc": ".agents/skills/ah-code-simplifier/SKILL.md",
       "audit": true,
       "steps": [
-        {"id": "simplify", "executor": "agent", "needs": ["committed"], "scope": "round"},
+        {"id": "simplify", "executor": "agent", "needs": ["committed"], "done": ["simplified"], "scope": "round"},
         {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]}
       ]
     },

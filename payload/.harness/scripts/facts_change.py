@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import sys
 
 import change_cost
@@ -8,6 +9,7 @@ from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
 from task_workspace import Workspace
+import text_templates
 
 
 def terms(context) -> str:
@@ -238,6 +240,26 @@ def retire(pipeline, step: dict) -> None:
     Workspace(pipeline.runtime.path).finish(pipeline.change().number)
 
 
+def reported(context, template: str, items: list[str]) -> None:
+    path, text = text_templates.head_report(str(context.path), template, context.head)
+    if not path:
+        raise RuntimeError(msg("gate_report_missing", template, context.head[:12]))
+    if missing := text_templates.uncovered(text, items):
+        raise RuntimeError(msg("gate_report_uncovered", path, ", ".join(missing)))
+
+
+def authored_files(context) -> list[str]:
+    done = subprocess.run([sys.executable, str(context.path / ".harness/kit/scripts/check/check-pr-size.py"), "--files",
+                           "--base", context.data["base"]], cwd=context.path, capture_output=True, text=True, encoding="utf-8")
+    if done.returncode:
+        raise RuntimeError(done.stderr.strip() or done.stdout.strip())
+    return done.stdout.split()
+
+
+def simplified(context) -> None:
+    reported(context, "report/simplify", authored_files(context))
+
+
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
@@ -252,6 +274,7 @@ FACTS = {
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "MainClone")}, after="retire-workspace"),
+    "simplified": Fact(done=simplified),
 }
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),

@@ -87,9 +87,28 @@ def checklist_cases(work: Path) -> None:
            done.stderr)
 
 
+def report_cases(work: Path) -> None:
+    import text_templates
+
+    blank, refusal = skeleton("SimplifyReport")
+    source = work / "simplify.md"
+    source.write_text(blank.replace(FILL, "- `kept.py`: правок нет"), encoding="utf-8")
+    done = text("render", "report/simplify", "--set-file", f"SimplifyReport={source}")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    path, body = text_templates.head_report(str(ROOT), "report/simplify", head)
+    report("отчет упрощения найден для текущей головы", done.returncode == 0 and path == done.stdout.strip(), refusal or done.stderr)
+    report("отчет называет непокрытый файл списка", text_templates.uncovered(body, ["kept.py", "missed.py"]) == ["missed.py"], body)
+    form, _ = skeleton("ChangeBody")
+    source.write_text(filled(form), encoding="utf-8")
+    done = text("render", "change/description", "--set-file", f"ChangeBody={source}")
+    described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
+    report("описание PR берет отчет текущей головы", "- `kept.py`: правок нет" in described, described)
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         checklist_cases(Path(folder))
+        report_cases(Path(folder))
     if failed:
         print(f"text-forms: провалено {failed} из {checked}", file=sys.stderr)
         return 1

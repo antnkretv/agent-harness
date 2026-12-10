@@ -56,6 +56,7 @@ class Fact:
     first: bool = False
     then: str = ""
     after: str = ""
+    done: Callable | None = None
 
     @property
     def journaled(self) -> bool:

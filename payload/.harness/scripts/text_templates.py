@@ -38,7 +38,9 @@ KEY = re.compile(r"""["']([A-Z][A-Za-z0-9]*)["']""")
 FORMS = text_forms.FORMS
 CALL = re.compile(r"""\btext_templates\.render\(\s*["']([^"']+)["']""")
 COMMAND = re.compile(r"\btext_templates\.py render ([a-z0-9-]+/[a-z0-9-]+)")
-RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "ChangeAttribution", "SessionLink", "SessionModel"}
+RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "ChangeAttribution", "ChangeReports", "SessionLink", "SessionModel"}
+REPORTS = ("report/simplify",)
+REPORT_LINE = r"^- `?{}`?: +\S"
 PUBLISHED = ("comment/", "issue/")
 DESCRIPTION = "change/description"
 COMMIT = "commit/message"
@@ -369,6 +371,25 @@ def command_form(args: argparse.Namespace) -> int:
     return 0
 
 
+def head_report(tree: str, template: str, head: str) -> tuple[str, str]:
+    from pathlib import Path
+
+    from agent_hook import sessions_dir
+
+    folder = sessions_dir(Path(tree))
+    found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
+        if folder.is_dir() else []
+    for path in found:
+        body = path.read_text(encoding="utf-8")
+        if text_data.marked(body, template).get("SHA") == head:
+            return str(path), text_data.unmarked(body)
+    return "", ""
+
+
+def uncovered(text: str, items: list[str]) -> list[str]:
+    return [item for item in items if not re.search(REPORT_LINE.format(re.escape(item)), text, re.M)]
+
+
 def emit(out: str | None, text: str, name: str) -> None:
     from pathlib import Path
 
@@ -447,6 +468,9 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
         if links:
             found["ChangeIssues"] = "\n".join(tracker.link_phrase(key, closing)
                                               for closing in (True, False) for key in links if links[key] is closing)
+    if "ChangeReports" in used:
+        head = git("rev-parse", "HEAD")
+        found["ChangeReports"] = "\n\n".join(text.strip() for _, text in (head_report(ROOT, name, head) for name in REPORTS) if text)
     if "ChangeStats" in used and (args.session or published):
         try:
             kept = change_cost.kept(published) if published else None
@@ -566,6 +590,8 @@ def command_render(args: argparse.Namespace) -> int:
     body = text + "\n"
     if args.template.startswith(PUBLISHED):
         body = published(args.template, text, data)
+    elif args.template in REPORTS:
+        body = text + "\n\n" + mark(args.template, {"SHA": git("rev-parse", "HEAD"), "Digest": text_data.digest(text)}) + "\n"
     elif args.template == DESCRIPTION:
         record = mark(args.template, {**data, "Digest": text_data.digest(text)})
         body = text + "\n\n" + record + ("\n\n" + tail if tail else "") + "\n"

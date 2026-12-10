@@ -59,6 +59,6 @@ description: Упрощение диффа ветки - четыре агент�
 обработай по политике попутных находок
 ([`.agents/rules/ah-scope-findings.md`](../../rules/ah-scope-findings.md)).
 
-В конце коротко назови, что исправлено и что пропущено, в слотах заготовки
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form SimplifyReport` и собери итог командой
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render report/simplify --set-file SimplifyReport=<файл>`.
+В конце закоммить правки и на каждый файл списка §1 запиши строку `` - `<файл>`: <что предложено; применено - коммит; отклонено - причина | правок нет> `` в слот заготовки
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form SimplifyReport` и собери итог без `--out` командой
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render report/simplify --set-file SimplifyReport=<файл>`: `--done simplify` примет только отчет текущей головы, покрывающий все файлы, а описание PR возьмет его само.

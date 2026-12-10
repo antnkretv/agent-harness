@@ -673,6 +673,10 @@ class TaskSession(Session):
             raise RuntimeError(engine.walk((pair for pair in unbound.steps if pair[1].get("guard")), unbound.evaluate).text)
         offer.validate(self.pipeline, args)
         head = git("rev-parse", "HEAD", cwd=Path(data["path"])) if args.done or args.run else ""
+        if args.done:
+            for fact in pipeline_facts.facts(offer.acks[args.done][1]):
+                if fact.done:
+                    fact.done(self)
         actions = pipeline_facts.actions()
         changes = [found.run(self, None, args, head=head) for found in self.flagged(args)]
         if args.run in offer.runs and not offer.free(args.run):
