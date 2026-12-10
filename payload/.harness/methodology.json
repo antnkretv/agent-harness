@@ -155,17 +155,13 @@
       "id": "node-adapter",
       "module": "stack/node",
       "doc": "{{harness.docs}}/gates.md",
-      "gate": ".harness/kit/scripts/check/check-node-adapter.py",
-      "settings": {"rules": {"shape": "texts", "default": []}}
+      "gate": ".harness/kit/scripts/check/check-node-adapter.py"
     },
     {
       "id": "build-diagnostics",
       "module": "stack/dotnet",
       "doc": "{{harness.docs}}/gates.md#ноль-предупреждений-и-сообщений-сборки",
-      "gate": ".harness/kit/scripts/check/check-build-diagnostics.py",
-      "settings": {
-        "suppressions": {"shape": "records", "fields": {"required": ["suppressor", "rule"]}, "default": []}
-      }
+      "gate": ".harness/kit/scripts/check/check-build-diagnostics.py"
     },
     {
       "id": "dotnet-format",

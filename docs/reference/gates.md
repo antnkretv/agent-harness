@@ -16,7 +16,7 @@
 | Стек | Границы слоев | Целевая архитектура и подавления | Где идет |
 | --- | --- | --- | --- |
 | `dotnet` | точка входа `entries.architecture` приложения | анализаторы и политика сборки проекта, журнал SARIF | гейты `build-diagnostics`, `dotnet-format` и роль `architecture` после `check` приложения |
-| `node` | `layerBoundaries` в ESLint приложения | правила ESLint проекта: модули настройки `<сторона>/node.rules` с экспортом `required` | `check` приложения; подключение сверяет гейт `node-adapter` |
+| `node` | `layerBoundaries` в ESLint приложения | конфиг ESLint проекта | `check` приложения; подключение сверяет гейт `node-adapter` |
 | без адаптера | точка входа `entries.architecture` приложения | гейты дерева | роль `architecture` после `check` приложения |
 
 ## .NET
@@ -44,9 +44,7 @@
 
 Границы слоев задает модуль комплекта [`.harness/kit/lib/eslint-boundaries.js`](../../payload/.harness/lib/eslint-boundaries.js),
 который `eslint.config` приложения подключает сам путем от своего каталога; в git проекта модуля нет, его ставит
-`ah install`. Обязательные правила задает проект: настройка
-`<сторона>/node.rules` называет модули, каждый экспортирует `required`, и `eslint.config` каждого
-приложения стороны их импортирует. Свой экспорт `required` может нести и сам конфиг:
+`ah install`. Какие правила ESLint обязательны, решает конфиг ESLint проекта: гейт их не сверяет.
 
 ```js
 import { layerBoundaries } from "../../.harness/kit/lib/eslint-boundaries.js";
@@ -55,16 +53,11 @@ import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 import { applicationImport, domainImport } from "./messages.mjs";
 
-export const required = {
-  "@typescript-eslint/no-floating-promises": "error",
-};
-
 export default defineConfig(
   {
     extends: [...tseslint.configs.recommended],
     files: ["src/**/*.{ts,tsx,mts,cts}"],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
-    rules: { ...required },
   },
   ...layerBoundaries({
     source: "src",
@@ -78,26 +71,15 @@ export default defineConfig(
 
 - **`layerBoundaries`:** слой перечисляет шаблоны `no-restricted-imports` (`regex` или `group` и
   `message`) для импортов, которые ему запрещены; текст запрета пишет проект.
-- **`required`:** правила, которые проект не дает ослабить ни одному исходнику. Состав и смысл правил
-  задает проект; комплект своих правил ESLint не несет.
 
-Гейт `node-adapter` сверяет действующий конфиг ESLint. Для каждого исходника TypeScript в каталоге
-`source` из `layerBoundaries`, кроме сгенерированных путей манифеста, конфиг держит каждое правило из
-`required` на уровне `error`. Правило, добавленное в `required` или снятое, гейт сверяет без другой
-правки.
-
-Параметры правила - ровно объявленные в `required`: лишний ключ или другое значение - отказ, а в списки
-(селекторы, шаблоны запретов) проект добавляет свои элементы. Модуль настройки, который конфиг не
-импортирует, - отказ: приложение не снимет правила проекта, убрав импорт. Набор `required` гейт
-собирает из модулей, которые конфиг импортирует локальным путем. Пустая настройка и конфиг без
-`required` - гейт сверяет только слои.
+Гейт `node-adapter` сверяет действующий конфиг ESLint только по границам слоев.
 
 Собранный конфиг применяет `layerBoundaries` хотя бы к одному слою. В каждом слое действуют правила
 слоя на уровне `error` со всеми его запретами - и на пробе, и на каждом исходнике слоя. Слой без
 исходников TypeScript - отказ.
 
 Гейт закрывает роль `architecture` приложения `node`: точка входа в `entries` ей не нужна. Приложение без слоев (сквозные тесты, плоский пакет) выключает роль записью `"enabled": false` у `entries.architecture`:
-тогда гейт не ждет `layerBoundaries` и сверяет правила на каждом исходнике TypeScript приложения.
+тогда гейт не ждет `layerBoundaries`.
 Пути импорта зависят от глубины каталога приложения; относительный путь выше - для `apps/<app>/`.
 
 ## Целостность диагностики
@@ -466,7 +448,7 @@ GitLab конвейер круга и инвалидации идет на це�
 
 Для стека .NET строгость сборки задает политика проекта в конфигах `apps[].configs`. Ослабление вне них ловит гейт [`check-diagnostic-integrity.py`](../../payload/.harness/scripts/check/check-diagnostic-integrity.py) ([целостность диагностики](#целостность-диагностики)). Сообщения info считает [`check-build-diagnostics.py`](../../payload/.harness/scripts/check/check-build-diagnostics.py) по журналу SARIF, который компилятор пишет по `ErrorLog` из [`Harness.Build.targets`](../../payload/.harness/dotnet/Harness.Build.targets). Журналов должно быть больше нуля.
 
-Новое предупреждение чини по месту: рукописные подавления запрещены. Подавитель Roslyn проекта снимает только объявленное правило в описанном контракте, и гейт `build-diagnostics` засчитывает его подавления без записи в манифесте. Пары кодов подавителей из исходников решения гейт читает сам, а подавители из пакетов перечисляет настройка `rules.build-diagnostics.settings.suppressions` манифеста ([настройки правил](harness-parameters.md#build-diagnostics)).
+Новое предупреждение чини по месту: рукописные подавления запрещены. Подавитель Roslyn снимает только правило из своих `SupportedSuppressions` - это проверяет компилятор, - поэтому гейт `build-diagnostics` засчитывает подавление типа `DiagnosticSuppressor` в журнале без сверки пар.
 
 ## Форматирование C#
 

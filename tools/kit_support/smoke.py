@@ -484,14 +484,14 @@ class Smoke:
                    and self.read_json(LOCK)["kit"]["tree"] == archive_build(self.archive_of(marked))[2])
 
     def node(self) -> None:
-        """Граница слоев ESLint отказывает на импорте из домена, а гейт адаптера - на снятых обязательных правилах."""
+        """Граница слоев ESLint отказывает на импорте из домена, а гейт адаптера - на конфиге без слоев."""
         config_path = "apps/web/eslint.config.js"
         self.plant("leak.ts", "apps/web/src/domain/leak.ts")
         self.expect(msg("smoke_node_boundary"), ["npm", "run", "check"], -1, self.repo / "apps/web", "no-restricted-imports")
         self.restore()
-        self.write(config_path, self.read(config_path).replace("...required", ""))
+        self.write(config_path, self.read(config_path).replace("...layerBoundaries(", "...((_) => [])("))
         self.expect(msg("smoke_node_wiring"), [sys.executable, ".harness/kit/scripts/check/check-node-adapter.py"], -1,
-                    reason="no-floating-promises")
+                    reason="layerBoundaries")
         self.restore()
 
     def dotnet(self) -> None:
