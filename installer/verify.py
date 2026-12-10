@@ -216,8 +216,11 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
         expected = item.get("minimum") and ">= " + item["minimum"] or item.get("pinned") or item.get("verified") or "-"
         if not wanted(item, paths) or item.get("local") and (ci or not local):
             continue
+        if item.get("reviewer") and (lookup(project, "modules.agents.settings.review") != "local"
+                                     or lookup(project, "modules.agents.settings.reviewer") != item["reviewer"]):
+            continue
         hard = need == "required" or (need == "ci" and ci)
-        miss = "error" if hard else ("warning" if need == "ci" else "info")
+        miss = "error" if hard else ("warning" if need == "ci" or item.get("reviewer") else "info")
         purpose = msg(purpose_key(item["name"]))
         if "token" in item:
             name = token_name(project, item["token"])

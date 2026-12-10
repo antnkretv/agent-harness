@@ -154,7 +154,7 @@ def deny_hook(session: Session, kind: str) -> str:
 
 def claude_command(session: Session) -> list[str]:
     args, env = session.args, session.env
-    if not any(env.get(name) for name in CREDENTIALS["claude-code"]):
+    if env.get("CI") == "true" and not any(env.get(name) for name in CREDENTIALS["claude-code"]):
         raise SessionError(msg("agent_run_no_auth_claude"))
     command = [*executable_command("claude", path=env.get("PATH")), "-p", "--output-format", "stream-json", "--verbose", "--model", args.model,
                "--permission-mode", "dontAsk", "--no-session-persistence", "--strict-mcp-config"]
@@ -246,7 +246,7 @@ def codex_probe(env: dict[str, str], workdir: Path, sandbox_options: list[str]) 
 
 def cursor_command(session: Session) -> list[str]:
     args = session.args
-    if not session.env.get("CURSOR_API_KEY"):
+    if session.env.get("CI") == "true" and not session.env.get("CURSOR_API_KEY"):
         raise SessionError(msg("agent_run_no_auth_cursor"))
     model = args.model
     if args.effort and "[" not in model and model != "auto":

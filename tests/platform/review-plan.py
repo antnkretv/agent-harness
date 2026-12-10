@@ -210,14 +210,15 @@ with tempfile.TemporaryDirectory() as folder:
                     " 'structured_output': json.loads(replies)[min(count, 1)]}, ensure_ascii=False))\n",
                     encoding="utf-8")
     stub.chmod(0o755)
-    env = {**os.environ, "PATH": f"{work / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}", "CLAUDE_CODE_OAUTH_TOKEN": "probe"}
+    env = {**{name: value for name, value in os.environ.items() if name not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")},
+           "PATH": f"{work / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}", "CI": ""}
     done = subprocess.run([sys.executable, str(Path(ROOT, ".harness", "kit", "scripts", "agent", "agent-run.py")),
                            "--provider", "claude-code", "--mode", "review", "--model", "probe", "--prompt-file",
                            str(work / "prompt.md"), "--log", str(work / "log.jsonl"), "--workdir", ROOT],
                           capture_output=True, text=True, encoding="utf-8", env=env)
     calls = (work / "calls").read_text() if (work / "calls").exists() else "0"
     row = session_result(str(work / "log.jsonl")) or {}
-    report("отклоненный ответ прохода перезапускается один раз и дает вердикт", ("0", "2", False),
+    report("проход без ключа агента идет входом CLI, отклоненный ответ перезапускается один раз и дает вердикт", ("0", "2", False),
            (str(done.returncode), calls, row.get("is_error")))
 
 print()
