@@ -512,7 +512,7 @@ def check_session_gate() -> None:
         refused(edit(repo / "file.txt", ended), delegate, "edit in the main clone after a finished task")
         stub, received = Path(work) / "bin", Path(work) / "executor.txt"
         stub.mkdir()
-        (stub / "claude").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{received}'\n", encoding="utf-8")
+        (stub / "claude").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{received}'\ncat >> '{received}'\n", encoding="utf-8")
         (stub / "claude").chmod(0o755)
         task = Path(work) / "task.md"
         stubbed =probe_env(OFFLINE, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}")
@@ -528,10 +528,10 @@ def check_session_gate() -> None:
         if not handed("--rounds 5 probe task").returncode or handed("probe task").returncode:
             fail("delegate must refuse a task that starts with a flag and run a plain one")
         argv = received.read_text(encoding="utf-8").split("\n")
-        if argv[:2] != ["-p", "--session-id"] or argv[3:5] != [inherited, ""] or argv[5:8] != ["probe task", "--permission-mode", "auto"] \
+        if argv[:2] != ["-p", "--session-id"] or argv[3:5] != ["--permission-mode", "auto"] or argv[5:8] != [inherited, "", "probe task"] \
                 or "--rounds" in "\n".join(argv):
             fail(f"fresh executor must get exactly the inherited conditions and the session permission mode: {argv!r}")
-        if handed("answer", "--resume").returncode or received.read_text(encoding="utf-8").split("\n")[:4] != ["-p", "--resume", argv[2], "answer"]:
+        if handed("answer", "--resume").returncode or received.read_text(encoding="utf-8").split("\n")[:6] != ["-p", "--resume", argv[2], "--permission-mode", "auto", "answer"]:
             fail("delegate --resume must continue the executor session with the human text only")
 
         # Вызов скилла без флагов условия наследует, вызов с флагами заменяет их целиком.
@@ -539,7 +539,7 @@ def check_session_gate() -> None:
         for prompt, expected in ((call + " next task", inherited), (replaced + " next task", replaced),
                                  ("next task", replaced)):
             hook("prompt", {"session_id": ended, "prompt": prompt, "permission_mode": "auto"})
-            if handed("probe task").returncode or received.read_text(encoding="utf-8").split("\n")[3] != expected:
+            if handed("probe task").returncode or received.read_text(encoding="utf-8").split("\n")[5] != expected:
                 fail(f"executor after {prompt!r} must get {expected!r}: {received.read_text(encoding='utf-8')!r}")
 
         # Codex узнает поток исполнителя из своего журнала, Cursor заводит чат заранее: передача и продолжение те же.
@@ -554,7 +554,7 @@ def check_session_gate() -> None:
             tool("pipeline-run.py", "next", "change", "--session", other)
             ended_file = session_file(repo, other)
             ended_file.write_text(json.dumps({**read_json(ended_file), "done": "probe"}), encoding="utf-8")
-            (stub / binary).write_text(f"#!/bin/sh\n{script}\nprintf '%s\\n' \"$@\" > '{received}'\n", encoding="utf-8")
+            (stub / binary).write_text(f"#!/bin/sh\n{script}\nprintf '%s\\n' \"$@\" > '{received}'\ncat >> '{received}'\n", encoding="utf-8")
             (stub / binary).chmod(0o755)
             for reported in ("", "dontAsk"):
                 if reported:

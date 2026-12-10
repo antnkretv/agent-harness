@@ -886,11 +886,12 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     with log.open("a", encoding="utf-8") as output:
         detached = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
-        child = subprocess.Popen(launchable([*binary, *flags, text, *mode]), cwd=root, stdout=output, stderr=subprocess.STDOUT,
-                                 **detached)
-    pin_closed(root, state, executor={"id": ident, "pid": child.pid, "log": str(log)})
-    print(msg("gate_delegate_started", child.pid, log), flush=True)
-    code = child.wait()
+        child = subprocess.Popen(launchable([*binary, *flags, *mode]), cwd=root, stdin=subprocess.PIPE, stdout=output,
+                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", **detached)
+        pin_closed(root, state, executor={"id": ident, "pid": child.pid, "log": str(log)})
+        print(msg("gate_delegate_started", child.pid, log), flush=True)
+        child.communicate(text)
+    code = child.returncode
     print(log.read_text(encoding="utf-8", errors="replace")[-4000:])
     return code
 

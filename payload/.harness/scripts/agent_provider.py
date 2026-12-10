@@ -174,7 +174,7 @@ def claude_command(session: Session) -> list[str]:
         {"matcher": "*", "hooks": [{"type": "command", "command": deny_hook(session, "claude-code")}]}]}})
     command += ["--settings", str(settings)]
     if session.review:
-        command += ["--json-schema", SCHEMA.read_text(encoding="utf-8")]
+        command += ["--json-schema", json.dumps(json.loads(SCHEMA.read_text(encoding="utf-8")), separators=(",", ":"))]
     return command
 
 
