@@ -753,6 +753,9 @@ class Smoke:
         self.owner_answers.update({f"modules.{name}": "on" for name in EXTRA_MODULES})
         if not self.answered(msg("smoke_modules_on"), self.change()):
             return
+        written = self.read_json(PROJECT)["modules"]["agents"].get("settings") or {}
+        self.check(msg("smoke_change_defaults"), all(key in written for key, meta in catalog()["modules"]["agents"]["settings"].items()
+                                                     if meta["kind"] == "decision"))
         self.check(msg("smoke_modules_placed"), all((self.repo / path).exists() for path in (*MODULE_FILES, GLOSSARY_FILE))
                    and ".vale-work/" in self.read(".gitignore") and ".vale/**" in self.read(".gitattributes"))
         gates = run([sys.executable, ".harness/kit/scripts/check/check-all.py", "--list"], self.repo).stdout

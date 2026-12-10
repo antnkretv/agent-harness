@@ -141,21 +141,6 @@ def stripped(project: dict, catalog: dict) -> dict:
             data["docs"] = own
         else:
             del data["docs"]
-    paths = enabled(data)
-    specs = catalog.get("modules") or {}
-    for name, entry in _modules(data).items():
-        spec = specs.get(name) or {}
-        if not module_on(entry) or not spec:
-            continue
-        holders = [(entry, spec)] + [(holder, (spec.get("extensions") or {}).get(extension) or {})
-                                     for extension, holder in _extensions(entry).items()]
-        for holder, owner in holders:
-            if isinstance(holder.get("settings"), dict):
-                holder["settings"] = _pruned(_setting_defaults(owner, paths), holder["settings"]) or {}
-                if not holder["settings"]:
-                    del holder["settings"]
-        if entry.get("extensions") == {}:
-            del entry["extensions"]
     return data
 
 
