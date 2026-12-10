@@ -516,6 +516,9 @@ class Smoke:
     def dotnet(self) -> None:
         """Журнал SARIF блока комплекта ловит предупреждение компилятора, а гейт целостности диагностики - ослабление
         severity в блоке комплекта."""
+        apps = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
+        self.check(msg("smoke_dotnet_architecture_off"), bool(apps) and all(app["entries"].get("architecture") == {"enabled": False}
+                                                                           for app in apps))
         self.plant("Unused.cs", "src/Modules/Sample/Sample.Domain/Shared/Services/Unused.cs")
         run(["dotnet", "build", "Sample.slnx", "-c", "Release"], self.repo / "src")
         self.expect(msg("smoke_dotnet_diagnostics"), [sys.executable, ".harness/kit/scripts/check/check-build-diagnostics.py",

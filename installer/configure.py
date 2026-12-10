@@ -15,6 +15,7 @@ from .catalog import (
     is_on,
     load_catalog,
     lookup,
+    manifest_defaults,
     manifest_place,
     modules_of,
     package_scripts,
@@ -387,7 +388,8 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
     entries = {role: {"enabled": True, **({"gate": gates[role]} if role in gates else {}), **entry}
                for role, entry in app.get("entries", {}).items()}
     added = {role: {"enabled": True, **entry} for role, entry in found.items() if role not in entries}
-    return {**entries, **added}
+    missing = {role: {"enabled": False} for role in manifest_defaults().ROLES.split("|") if role not in entries and role not in added}
+    return {**entries, **added, **missing}
 
 
 def app_id(path: str, project: str, stack: str, taken: set[str]) -> str:
