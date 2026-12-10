@@ -19,12 +19,12 @@
 
 | Область | Встроенная поддержка и границы |
 | --- | --- |
-| Стеки | Адаптеры .NET и TypeScript/npm - [стеки приложений](#стеки-приложений); инструменты другого стека проект ставит сам. Node - только npm и исходники TypeScript: чистый JavaScript, pnpm, yarn и Bun требуют отдельного адаптера или миграции, замены имени команды недостаточно. |
-| Код, задачи и CI | Поставщик кода обязателен: GitHub или GitLab. Трекер - GitHub Issues или Jira. Другой поставщик требует адаптера и CI. |
-| Агент | Claude Code, Codex и Cursor CLI ([`agents`](#agents)). Установщик Cursor CLI поддерживает Linux/macOS, на native Windows Cursor CLI ставит его собственный установщик. Произвольный CLI или OpenAI-compatible endpoint требует новой интеграции запуска, учетных данных и разбора результата. |
-| Машина | Linux/macOS и native Windows x64; на Windows - Git Bash из Git for Windows и Windows Python не ниже `minimum` записи `python` в [`kit.json`](../../installer/kit.json), WSL не нужен, а на вопросы `ah init` и `ah change` владелец отвечает в PowerShell или Windows Terminal. Интерпретатор выбирает `.harness/hooks/python.cmd`, скрипты `.sh` идут через Git Bash. |
+| Стеки | Адаптеры .NET и TypeScript/npm ([стеки](#стеки-приложений)), остальное ставит проект |
+| Код, задачи и CI | Поставщик кода GitHub или GitLab, трекер GitHub Issues или Jira |
+| Агент | Claude Code, Codex и Cursor CLI ([`agents`](#agents)) |
+| Машина | Linux, macOS и native Windows x64 с Git Bash |
 
-- **Готовность:** что проверяет `doctor` - [внешние зависимости](#внешние-зависимости).
+- **Готовность:** что проверяет `doctor` - [внешние зависимости](#внешние-зависимости); на Windows интерпретатор выбирает `.harness/hooks/python.cmd`, скрипты `.sh` идут через Git Bash.
   После настройки повтори `doctor`, затем `verify` и проверки кода. Приемка архива не подтверждает живой
   CI, секреты, учетные записи, защиту веток и доступы: их настраивает администратор по выводу
   `forge-setup.py` и подтверждает запуском в проекте.
@@ -43,16 +43,16 @@
 
 | Ключ | Что задает | Кто читает |
 | --- | --- | --- |
-| `project.name` | имя проекта в текстах процесса, конституции и сообщениях хуков | установщик, `commit-format.sh`, документы |
-| `git` | ветки и поставщик кода ([раздел](#git)); префикс ключей git config `branch.<ветка>.<префикс>-pr` выводится из `project.name` | гейты, ревью, конвейер, хуки |
-| `ignored` | пути без разбора гейтами, ревью, упрощением и размером PR, буквально; по умолчанию `[]`, миграции EF комплект узнает по содержимому | гейты, ревью, `pr-size` |
+| `project.name` | имя проекта в текстах процесса и хуков | установщик, `commit-format.sh`, документы |
+| `git` | ветки и поставщик кода ([раздел](#git)) | гейты, ревью, конвейер, хуки |
+| `ignored` | пути без разбора гейтами, ревью и размером PR | гейты, ревью, `pr-size` |
 | `docs` | пути документации и классы текста ([раздел](#раздел-docs)) | гейты документов, текста и комментариев |
-| `apps[]` | приложения ([раздел](#приложение-apps)); пустой список допустим | гейты, области, хуки |
+| `apps[]` | приложения ([раздел](#приложение-apps)), пустой список допустим | гейты, области, хуки |
 | `modules` | модули, их расширения и настройки ([раздел](#модули)) | установщик, гейты, хуки, воркфлоу |
-| `rules` | правила `{enabled, settings}` по id: все правила выбранных модулей ([настройки правил](#настройки-правил)) и свои правила проекта записью реестра `rules[]` methodology без `id` ([как снять правило](#как-снять-правило)) | `check-all.py`, `verify`, гейты документов и копий |
-| `policies` | необязательно: фразы отложенной находки `findings.defer` сверх комплекта ([политики](#политики-проекта)) | хук текстов |
-| `setup.snapshot` | необязательно: однострочные команды Bash подготовки снапшота окружения, идут из корня репозитория по порядку списка после общего тулчейна; отказ команды роняет подготовку; пустой список - шаги не настроены | `cloud-setup.sh` |
-| `setup.session` | необязательно: однострочные команды Bash старта сессии для того, что не переживает снапшот, например демона контейнеров; идут из корня репозитория по порядку списка, отказ называется и старт не останавливает; пустой список - шаги не настроены | `ensure-repo-deps.sh --steps` и `--only-steps`: хук старта удаленной сессии, `.cursor/start.sh --steps` |
+| `rules` | правила `{enabled, settings}` по id ([настройки](#настройки-правил)) | `check-all.py`, `verify`, гейты документов и копий |
+| `policies` | фразы отложенной находки сверх комплекта ([политики](#политики-проекта)) | хук текстов |
+| `setup.snapshot` | команды Bash подготовки снапшота окружения | `cloud-setup.sh` |
+| `setup.session` | команды Bash старта сессии сверх снапшота | `ensure-repo-deps.sh --steps` и `--only-steps`: хук старта удаленной сессии, `.cursor/start.sh --steps` |
 
 Обязательны `project`, `git` и `modules`; `apps` без приложений не пишется. Форму манифеста задают
 `MANIFEST` в [`manifest_defaults.py`](../../payload/.harness/lib/manifest_defaults.py) и настройки модулей каталога
@@ -64,16 +64,16 @@
 
 | Поле | Обязательно | Что задает |
 | --- | --- | --- |
-| `id` | да | имя [области](gates.md#области) и профиля; `[a-z0-9-]`, уникально, не `docs` и не `agents` - это служебные области |
-| `path` | да | каталог приложения от корня репозитория без `./` и `/` в конце; `.` - корень |
-| `stack` | да | `node`, `dotnet`, `python`, `go`, `jvm` или `other`; приложение включает путь `stack/<стек>` ([стеки](#стеки-приложений)) |
-| `check` | да | полный гейт приложения для CI и ручного запуска, строка Bash; у `node` - `npm run <скрипт>` со скриптом из `scripts` в `package.json` приложения, у другого стека `npm run` не принимается |
-| `solution` | у `dotnet` | решение `.sln` или `.slnx` от корня репозитория, которое собирает `check`; настройка предлагает выбранное в вопросе "Решения .NET?". По решению каждого приложения `dotnet` Check и сессия агента ставят SDK, `apply` пишет импорт журнала диагностик, `ensure-repo-deps.sh` зовет `dotnet restore`, гейт `build-diagnostics` читает его журналы |
+| `id` | да | уникальное имя [области](gates.md#области) `[a-z0-9-]`, кроме `docs` и `agents` |
+| `path` | да | каталог приложения от корня, `.` - корень |
+| `stack` | да | стек, включает путь `stack/<стек>` ([стеки](#стеки-приложений)) |
+| `check` | да | полный гейт приложения строкой Bash |
+| `solution` | у `dotnet` | решение `.sln` или `.slnx`, которое собирает `check` |
 | `doc` | нет | документ приложения для таблицы областей |
 | `skill` | нет | скилл приложения для таблицы областей |
-| `entries` | нет | точки входа проверок приложения по ролям ([раздел](#точки-входа-приложения)); у стека без адаптера роль `architecture` - гейт его границ |
-| `configs` | нет | пути файлов конфигурации проверок от корня: их правку `diagnostic-integrity` сверяет с базой наравне с конфигами, которые узнает по имени |
-| `uses` | нет | каталоги от корня, общие для нескольких приложений: их правка поднимает и это приложение ([области](gates.md#области)) |
+| `entries` | нет | точки входа проверок по ролям ([раздел](#точки-входа-приложения)) |
+| `configs` | нет | конфиги проверок под сверкой `diagnostic-integrity` ([целостность](gates.md#целостность-диагностики)) |
+| `uses` | нет | общие каталоги, правка которых поднимает приложение ([области](gates.md#области)) |
 
 ### Точки входа приложения
 
@@ -108,20 +108,20 @@
 разрешает `NoWarn` и свои входы компиляции мимо `diagnostic-integrity`, и это решение владельца, а не вывод по имени файла.
 
 `verify` проверяет, что рабочий
-каталог есть, у `npm run` есть скрипт, а первая программа команды находится в `PATH` или в рабочем
+каталог есть, у `npm run` есть скрипт (`npm run` принимается только у `node`), а первая программа команды находится в `PATH` или в рабочем
 каталоге. Сборку и тесты он не запускает.
 
 ### Стеки приложений
 
 | Стек | Адаптер | Требования к проекту |
 | --- | --- | --- |
-| `node` | путь `stack/node` | каталог приложения - свой или каталог корневого workspace, который его охватывает: `package.json` с lock-файлом рядом, `.node-version` в каталоге приложения или выше до корня, `eslint.config` приложения подключает границы слоев `.harness/kit/lib/eslint-boundaries.js`, ESLint и `@typescript-eslint/parser` в devDependencies `package.json` с lock-файлом |
-| `dotnet` | путь `stack/dotnet` | `global.json` и `Directory.Packages.props` у решения, все проекты решения - в каталоге `apps[].path`, иначе установка отказывает и называет проект; журнал диагностик сборки в SARIF; C# в раскладке CSharpier - манифест `.config/dotnet-tools.json` и `.csharpierignore` в каталоге приложения и настройки `.vscode` в корне ставит комплект, раскладку держит гейт `dotnet-format` ([форматирование C#](gates.md#форматирование-c)) |
+| `node` | путь `stack/node` | `package.json` с lock-файлом, `.node-version`, границы слоев ESLint ([node](gates.md#node)) |
+| `dotnet` | путь `stack/dotnet` | `global.json`, `Directory.Packages.props`, проекты решения внутри `apps[].path` |
 | `python`, `go`, `jvm`, `other` | нет | `entries.architecture` с `command` или `"enabled": false` ([гейт стека](gates.md#стек-без-адаптера)) |
 
-Стек с адаптером включает путь `stack/<стек>` приложением `apps[]` с этим стеком; отдельного выбора стека нет.
+Стек с адаптером включает путь `stack/<стек>` приложением `apps[]` с этим стеком; отдельного выбора стека нет. По `solution` приложения `dotnet` ставятся SDK, импорт журнала диагностик и `dotnet restore`.
 
-Приложение стека `node` обслуживается в своем каталоге. Каталог установки - ближайший к `apps[].path` вверх до
+Приложение стека `node` - только npm и исходники TypeScript - обслуживается в своем каталоге. Каталог установки - ближайший к `apps[].path` вверх до
 корня каталог с `package-lock.json`: у приложения с собственным lock-файлом - его каталог, у приложения корневого
 workspace - корень. Там идут `npm ci` и выбор npm по `devEngines.packageManager` или `packageManager`; приложения
 одного workspace ставятся одним `npm ci`. Версия Node - ближайший `.node-version` от каталога приложения вверх,
@@ -131,8 +131,8 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 
 | Путь | Что ставит |
 | --- | --- |
-| `stack/dotnet` | блок `dotnet` в `.editorconfig` каталога приложения, хук `code-cleanup`; с гейтом `build-diagnostics` роли `analyze` - журнал диагностик SARIF `.harness/dotnet/Harness.Build.targets` с импортом в ближайший к решению `Directory.Build.targets`; с правилом `dotnet-format` - CSharpier ([анализаторы и линтеры](#анализаторы-и-линтеры)); анализаторы, арх-тесты и политику сборки проект подключает сам и зовет точками входа `analyze` и `architecture`. Гейт `build-diagnostics` идет по каждому приложению `dotnet` и читает журнал его решения в конфигурации из `-c` или `--configuration` его команды `check`, без них - `Debug` |
-| `stack/node` | границы слоев ESLint `.harness/kit/lib/eslint-boundaries.js`, хук ESLint по файлу, гейт `node-adapter` ([gates.md](gates.md#node)) |
+| `stack/dotnet` | блок `.editorconfig`, хук `code-cleanup`, журнал SARIF и CSharpier ([.NET](gates.md#net)) |
+| `stack/node` | границы слоев ESLint, хук ESLint по файлу, гейт `node-adapter` |
 
 Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
 [`lsp-mcp.mjs`](../../payload/.harness/utils/provisioning/scripts/lsp-mcp.mjs), установщик
@@ -157,9 +157,9 @@ C# - .NET SDK проекта.
 
 | Ключ | По умолчанию | Что лежит |
 | --- | --- | --- |
-| `docs.index` | `docs/README.md` | индекс документации: от него гейт ищет достижимость, его каталог - корень документации |
+| `docs.index` | `docs/README.md` | индекс и корень документации, начало поиска достижимости |
 | `docs.features` | `docs/features` | документы фич - живые документы |
-| каталог платформы | общий родитель путей платформы | документы платформы по папкам тем; в корне папки документов нет |
+| каталог платформы | общий родитель путей платформы | документы платформы по папкам тем |
 | `docs.adr` | `docs/platform/adr` | реестр и решения ADR по областям |
 | `docs.architecture` | `docs/platform/architecture` | устройство системы и правила стеков `<стек>-rules.md` |
 | `docs.delivery` | `docs/platform/delivery` | выкладка и путь изменения |
@@ -167,7 +167,7 @@ C# - .NET SDK проекта.
 | `docs.requirements` | `docs/platform/requirements/registry.md` | реестр требований, который сверяет `requirements-registry` |
 | `docs.product` | `docs/product` | продуктовый раздел: рынок и конкуренты |
 
-Пути задает ответ `docs` - объект JSON, полный игнор - ответ `ignored`. Машинный текст - каталоги комплекта и агентов, пути модуля `sdd` - объявляет комплект; датированную запись гейты узнают по дате в имени файла, тип Diataxis проверяют во всем каталоге документации ([`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#тип-документа)).
+Пути задает ответ `docs` - объект JSON, полный игнор - ответ `ignored`: пути буквальные, миграции EF комплект узнает по содержимому. Машинный текст - каталоги комплекта и агентов, пути модуля `sdd` - объявляет комплект; датированную запись гейты узнают по дате в имени файла, тип Diataxis проверяют во всем каталоге документации ([`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#тип-документа)).
 Живые документы сверх фич задает `rules.doc-symbols.settings.live`, проверки документов и правила комментариев - [настройки правил](#настройки-правил) `docs-structure` и `comment-layer`.
 
 ### Политики проекта
@@ -204,7 +204,7 @@ C# - .NET SDK проекта.
 | --- | --- | --- |
 | `GH_TOKEN` | `git/github` | токен GitHub для вызовов поставщика кода |
 | `GITLAB_TOKEN` | `git/gitlab` | токен GitLab с правом `api` для вызовов поставщика кода |
-| `JIRA_TOKEN` | `tracker/jira` | необязательный токен Jira: почта:токен API у Jira Cloud, персональный токен у Jira Data Center; без него агент не читает задачи и просит постановку словами |
+| `JIRA_TOKEN` | `tracker/jira` | необязательный токен Jira для чтения задач |
 
 Имена секретов модулей фиксирует комплект, манифест их не задает.
 
@@ -213,7 +213,7 @@ C# - .NET SDK проекта.
 Владелец вставляет в поле setup script окружения облачного агента (Claude Code web, облачный агент Cursor)
 скрипт ниже, заменив прежний скрипт проекта. Он находит checkout, ставит комплект по lock и передает
 управление `.harness/kit/utils/provisioning/scripts/cloud-setup.sh`: тот ставит инструменты гейтов и языковые
-серверы стеков `dotnet` и `node`.
+серверы стеков `dotnet` и `node`, затем команды `setup.snapshot`, а старт сессии - `setup.session`: из корня по порядку списка; отказ снапшота роняет подготовку, отказ старта называется.
 
 ```bash
 #!/bin/bash
@@ -266,7 +266,7 @@ exit 0
 | Запись | Источник | Когда допустима |
 | --- | --- | --- |
 | значение | литерал в манифесте | у каждой настройки, если каталог не сузил `sources` |
-| `{ "env": "ИМЯ", "default": <значение> }` | переменная окружения; `default` - значение без нее | `env` в `sources` настройки |
+| `{ "env": "ИМЯ", "default": <значение> }` | переменная окружения, `default` - значение без нее | `env` в `sources` настройки |
 | `{ "secret": "ИМЯ" }` | секрет площадки CI по имени | `secret` в `sources` настройки |
 
 Манифест хранит только имя секрета, а не значение: значение задают в
@@ -285,39 +285,39 @@ exit 0
 
 | Форма | Значение |
 | --- | --- |
-| `text` | строка; шаблон `pattern` каталога, если он задан |
+| `text` | строка по шаблону `pattern` каталога, если он задан |
 | `texts` | список строк |
-| `number` | число; нижняя граница `minimum` каталога, если она задана |
-| `records` | список объектов строковых полей; обязательные и необязательные поля называет каталог |
+| `number` | число не ниже `minimum` каталога, если он задан |
+| `records` | список объектов строковых полей, которые называет каталог |
 | `choice` | одно значение из `values` каталога |
 | `choices` | список значений из `values` |
 | `flag` | `true` или `false` |
-| `object` | объект; у объекта с `properties` каталога - только названные поля своих форм |
+| `object` | объект, с `properties` каталога - только названные поля |
 
 Путь в настройке - от корня репозитория без ведущего `/`.
 
 ### `git`
 
-Ветки и поставщик кода - ядро: у `git` и его расширения нет `enabled`. Расширение `ah init` берет
+Ветки и поставщик кода - ядро: у `git` и его расширения нет `enabled`; префикс ключей `branch.<ветка>.<префикс>-pr` выводится из `project.name`. Расширение `ah init` берет
 из хоста `git remote get-url origin`; `verify` предупреждает, если `repo`, `project` или `url` расходятся с ним. Хук текстов `forge-text-lint.py` и `pr-threads.py` ставит ядро.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `git/github` | GitHub и GitHub Actions: шаблон PR, гейт имен шагов воркфлоу, адаптер `github_adapter.py`; Check `check.yml` с действиями тулчейна - с модулем `ci` |
-| `git/gitlab` | GitLab и GitLab CI/CD: шаблон MR, адаптер `gitlab_adapter.py`; с модулем CI (`ci`, `review`, `issue-agent`, `release`) - шаблоны заданий комплекта `.harness-install` и `.harness-toolchain` в `.gitlab/ci/common.yml` и блок `include` в `.gitlab-ci.yml`; с модулем `ci` - задача Check `harness-check` в `.gitlab/ci/harness.yml`; задача событий `harness-event` в `.gitlab/ci/events.yml` - с модулем `review` или `issue-agent` |
+| `git/github` | GitHub и Actions: шаблон PR, адаптер, Check с модулем `ci` |
+| `git/gitlab` | GitLab CI/CD: шаблон MR, адаптер, задания модулей CI |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
 | `git.baseBranch` | `decision` | `text` | ветка разработки: база PR, гейтов и ревью |
 | `git.releaseBranch` | `decision` | `text` | ветка релиза, отличная от базовой |
 | `git.branchConvention` | `decision` | `choice` | имена веток: `conventional` или `gitflow` ([`.harness/kit/process.md` §2](../../payload/.harness/process.md#2-ветки)) |
-| `git/github.repo` | `fact` | `text` | репозиторий `owner/name` из `git remote get-url origin`; обязательно |
-| `git/github.url` | `decision` | `text` | адрес сервера: `https://github.com` или адрес GitHub Enterprise; в CI его заменяет `GITHUB_SERVER_URL` |
-| `git/gitlab.project` | `fact` | `text` | путь проекта `group/name` или `group/subgroup/name` из `git remote get-url origin`; обязательно |
-| `git/gitlab.url` | `fact` | `text` | адрес сервера из `git remote get-url origin`; без него - `https://gitlab.com` |
-| `git/github.runners` | `decision` | `object` | метки `runs-on` заданий по виду: `check`, `review`, `agent`, `triage`, `release`; по умолчанию `["ubuntu-latest"]` у каждого вида, проект задает только меняемые виды |
-| `git/github.runnerVariables` | `decision` | `object` | переменные репозитория с метками `runs-on` в JSON по виду задания, например `{"triage": "TRIAGE_RUNS_ON"}`: заданная переменная заменяет метки вида, пустая - нет |
-| `git/gitlab.runners` | `decision` | `object` | теги `tags` заданий по виду: `check`, `review`, `agent`, `release`; по умолчанию пусто - раннер без тегов |
+| `git/github.repo` | `fact` | `text` | репозиторий `owner/name` из `origin`, обязательно |
+| `git/github.url` | `decision` | `text` | сервер GitHub или GitHub Enterprise, в CI - `GITHUB_SERVER_URL` |
+| `git/gitlab.project` | `fact` | `text` | путь проекта `group/[subgroup/]name` из `origin`, обязательно |
+| `git/gitlab.url` | `fact` | `text` | адрес сервера из `origin`, по умолчанию `https://gitlab.com` |
+| `git/github.runners` | `decision` | `object` | метки `runs-on` по виду задания, по умолчанию `ubuntu-latest` |
+| `git/github.runnerVariables` | `decision` | `object` | переменные репозитория, заменяющие метки `runs-on` вида |
+| `git/gitlab.runners` | `decision` | `object` | теги `tags` заданий по виду, по умолчанию без тегов |
 
 Гейт shell конвейеров `check-workflow-shell.py` и `forge-setup.py` ставит ядро.
 
@@ -352,21 +352,21 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | Расширение | Что ставит |
 | --- | --- |
 | `tracker/github-issues` | GitHub Issues: форма задачи `.harness/kit/templates/issue/request.md` |
-| `tracker/jira` | Jira Cloud или Jira Data Center: форма задачи `.harness/kit/templates/issue/request.md`, адаптер `jira_adapter.py` |
+| `tracker/jira` | Jira Cloud или Data Center: форма задачи, адаптер `jira_adapter.py` |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
 | `tracker.priorities` | `decision` | `texts` | метки приоритета задач |
-| `tracker/github-issues.repo` | `fact` | `text` | репозиторий задач `owner/name`; обязательно, обычно тот же, что у поставщика кода |
-| `tracker/jira.url` | `decision` | `text` | адрес Jira: `https://<сайт>.atlassian.net` или адрес Jira Data Center; обязательно |
-| `tracker/jira.projects` | `decision` | `texts` | ключи проектов Jira, задачи которых ведет проект; обязательно, первый - проект новых задач |
-| `tracker/jira.user` | `decision` | `text` | учетная запись Jira Cloud - почта владельца классического токена API, значение или переменная окружения; пусто (по умолчанию) - почту несет секрет токена `почта:токен`, а токен без `:` идет персональным токеном Jira Data Center в заголовке `Bearer` |
-| `tracker/jira.issueType` | `decision` | `text` | тип задач, которые заводит конвейер; по умолчанию `Task` |
+| `tracker/github-issues.repo` | `fact` | `text` | репозиторий задач `owner/name`, обязательно |
+| `tracker/jira.url` | `decision` | `text` | адрес Jira Cloud или Data Center, обязательно |
+| `tracker/jira.projects` | `decision` | `texts` | ключи проектов Jira, первый - для новых задач |
+| `tracker/jira.user` | `decision` | `text` | почта учетной записи Jira Cloud для токена API |
+| `tracker/jira.issueType` | `decision` | `text` | тип задач конвейера, по умолчанию `Task` |
 
 Задача трекера Jira - ключ `PROJ-123`, ветка задачи по конвенции `git.settings.branchConvention`, например
 `feat/PROJ-123-слаг` или `feature/PROJ-123-слаг`. Связь запроса с задачей - ключ в описании: `Closes PROJ-123`
 называет завершающий запрос, `Refs PROJ-123` - промежуточный; задачу комплект не закрывает. Ветку и запрос
-Jira связывает с задачей сама по ключу.
+Jira связывает с задачей сама по ключу. Без `tracker/jira.user` секрет токена - `почта:токен` Jira Cloud, а токен без `:` - персональный токен Data Center в заголовке `Bearer`; без токена агент просит постановку словами.
 
 ### `agents`
 
@@ -377,9 +377,9 @@ Jira связывает с задачей сама по ключу.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хук старта сессии, хук запретов `agent-deny.py` на shell-команды и мерж; хук текстов ядра подключают настройки. Ссылки `.claude/skills` и `.claude/rules/<подкаталог>/<имя>.md` на `.agents/` - [правила и ссылки агентов](#правила-и-ссылки-агентов) |
-| `agents/codex` | `.codex/`: агент упрощения, хуки, в том числе хук запретов `agent-deny.py`. Скиллы Codex читает из `.agents/skills` сам |
-| `agents/cursor` | `.cursor/`: окружение облачного агента, хуки, инструкции ботов; ссылки `rules/<подкаталог>/<имя>.mdc` на правила `.agents/rules/` с теми же подкаталогами - [правила и ссылки агентов](#правила-и-ссылки-агентов); shell-проверка IDE/cloud хуком `preToolUse` в сессии конвейера, запрет чтения `settings.env` правилом `deny` в `cli.json` и хуком `beforeReadFile`, проверка правки хуком `postToolUse` через `cursor-relay.py`, как `PostToolUse` у Claude Code. Скиллы Cursor читает из `.agents/skills` сам |
+| `agents/claude-code` | `CLAUDE.md`, `.claude/`: настройки, хуки старта и запретов, ссылки правил |
+| `agents/codex` | `.codex/`: агент упрощения и хуки, включая запреты |
+| `agents/cursor` | `.cursor/`: облачное окружение, хуки, инструкции ботов, ссылки правил |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -387,15 +387,15 @@ Jira связывает с задачей сама по ключу.
 | `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code или `latest` |
 | `agents/codex.cli` | `decision` | `text` | версия CLI Codex или `latest` |
 | `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor или `latest` |
-| `agents.findings` | `decision` | `choice` | попутная находка вне постановки: `same-pr` (по умолчанию) - чинится в этом PR, `separate-pr` - отдельным PR, `report` - называется в PR без починки, `ignore` - не трогается; дефект, внесенный самим PR, чинится в нем при любом значении ([находки по пути](../../payload/.agents/rules/ah-scope-findings.md)) |
-| `agents.review` | `decision` | `choice` | круги ревью сессии конвейера без флага `--review`: `local` (по умолчанию) - круги идут локально и доводят PR до Ready; `ci` - круги в CI, локальный круг заменяет недоступный и Ready не дает. Проект с настроенным кругом ревью в CI ставит `ci` сам командой `ah change`. Читается с базовой ветки задачи. Выключенный модуль `review` на той же базе дает локальный круг и эту настройку не читает |
-| `agents.developer` | `decision` | `choice` | агент разработки из включенных расширений `agents`: исполнитель стадий `pipeline-run.py`, агента задач и разбора алертов в CI; по умолчанию `cursor`, установщик предлагает первое выбранное расширение |
-| `agents.reviewer` | `decision` | `choice` | агент проходов круга ревью из включенных расширений `agents`, локального и в CI, и аудитов стадий и процесса; `review-local.py --provider` его заменяет в локальном круге; по умолчанию `cursor`, установщик предлагает первое выбранное расширение |
-| `agents/codex.auth` | `decision` | `choice` | вход Codex в CI: `api-key` - секрет `CODEX_API_KEY`, его сверяет `forge-setup.py`; `chatgpt` - вход ChatGPT в `CODEX_HOME/auth.json` своего раннера, секрет не нужен; по умолчанию `api-key`. Установщик спрашивает, когда Codex - агент модуля CI |
-| `agents.pushback` | `decision` | `choice` | спор агента с постановщиком задачи: `full` (по умолчанию) - каждое утверждение проверяется, агент называет пробелы и спорные места в архитектуре, требованиях, производительности и сложности кода и предлагает лучшее решение; `critical` - оспариваются только отклонения от архитектуры, требований и логики; `none` - агент не спорит. Тем же значением шаг `speckit-market` решает, оспаривать ли ответы `clarify`. Уточнение по вопросу запрашивается один раз: выбор человека закрывает вопрос |
-| `agents.envScript` | `fact` | `text` | скрипт проекта от корня репозитория, который по `--export` печатает команды `export` окружения запуска стека. Его подключает после общего тулчейна [`session-env.sh`](../../payload/.harness/utils/provisioning/scripts/session-env.sh): в файлах старта Bash и в файле окружения удаленной сессии; пусто - только общий тулчейн |
+| `agents.findings` | `decision` | `choice` | попутная находка вне постановки ([находки по пути](../../payload/.agents/rules/ah-scope-findings.md)) |
+| `agents.review` | `decision` | `choice` | где идут круги ревью сессии ([круг ревью](gates.md#круг-ревью)) |
+| `agents.developer` | `decision` | `choice` | агент стадий конвейера, агента задач и разбора алертов |
+| `agents.reviewer` | `decision` | `choice` | агент проходов ревью и аудитов, локально и в CI |
+| `agents/codex.auth` | `decision` | `choice` | вход Codex в CI: `api-key` или `chatgpt` |
+| `agents.pushback` | `decision` | `choice` | строгость спора агента с постановкой: `full`, `critical` или `none` |
+| `agents.envScript` | `fact` | `text` | скрипт `--export` окружения стека для [`session-env.sh`](../../payload/.harness/utils/provisioning/scripts/session-env.sh) |
 
-Версию CLI агента установка не спрашивает: ее меняют правкой манифеста и `apply`; Node без `.node-version` - версия стека node комплекта. Процессы и промпты ссылаются полем `runner` на исполнителя: `review-code`, `review-requirements`,
+Версию CLI агента установка не спрашивает: ее меняют правкой манифеста и `apply`; CLI Cursor на native Windows ставит его собственный установщик; Node без `.node-version` - версия стека node комплекта. Процессы и промпты ссылаются полем `runner` на исполнителя: `review-code`, `review-requirements`,
 `review-architecture`, `issue-agent`, `alert-triage`; инструменты исполнителя - `runners.<id>.tools`
 methodology с настройкой `tools` модуля `issue-agent` или `alert-triage`. Признаки авторства агента
 (подпись) несут поля `policies.authorship` расширений
@@ -412,9 +412,9 @@ methodology с настройкой `tools` модуля `issue-agent` или `a
 
 | Агент | Секрет площадки |
 | --- | --- |
-| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN`; CLI принимает и `ANTHROPIC_API_KEY` |
-| `codex` | `CODEX_API_KEY` при `agents/codex.auth` = `api-key`; запреты сессии собираются при запуске |
-| `cursor` | `CURSOR_API_KEY`; запреты сессии собираются при запуске |
+| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN` или `ANTHROPIC_API_KEY` |
+| `codex` | `CODEX_API_KEY` при `agents/codex.auth` = `api-key` |
+| `cursor` | `CURSOR_API_KEY` |
 
 #### Правила и ссылки агентов
 
@@ -433,7 +433,7 @@ methodology с настройкой `tools` модуля `issue-agent` или `a
 
 В каталогах агентов правила лежат только ссылками `.claude/rules/<подкаталог>/<имя>.md` и
 `.cursor/rules/<подкаталог>/<имя>.mdc` с именем и подкаталогом правила; скиллы Claude Code читает
-по ссылке `.claude/skills`. Ссылки и перенос скиллов идут только в каталоги агентов из `modules.agents`. Свои
+по ссылке `.claude/skills`, Codex и Cursor - из `.agents/skills` сами. Ссылки и перенос скиллов идут только в каталоги агентов из `modules.agents`. Свои
 правила в `.claude/rules`, `.codex/rules` и `.cursor/rules` гейт `agent-files` называет при любом выборе
 агентов, а перенос правил идет из всех трех каталогов. Ссылки ставит [`agent_links.py`](../../payload/.harness/lib/agent_links.py): неверную
 заменяет, ссылку на исчезнувшее правило удаляет. В git ссылки не попадают: в свежем клоне их ставит первая
@@ -494,7 +494,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `issue-agent.tools` | `decision` | `object` | инструменты агента задач сверх комплекта: списки `allow` и `deny` дополняют `runners.issue-agent.tools` methodology; убрать инструмент комплекта нельзя |
+| `issue-agent.tools` | `decision` | `object` | инструменты агента задач сверх `runners.issue-agent.tools` |
 
 ### `stands`
 
@@ -506,11 +506,11 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 | Расширение | Что ставит |
 | --- | --- |
-| `stands/mcp-stand` | сервер MCP только для чтения: исходники снимком, телеметрия, состояние хоста и нагрузок, журналы нагрузок |
+| `stands/mcp-stand` | сервер MCP стенда только для чтения ([mcp-stand](mcp-stand.md)) |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `stands/mcp-stand.list` | `decision` | `records` | стенды: `name` - имя сервера MCP у агентов, `url` - адрес `<public_url>/mcp` экземпляра; оба поля обязательны. Список обязателен и не пуст: модуль без стенда агентам ничего не дает. `init` и `change` спрашивают стенды по одному, ответ `--answer modules.stands.extensions.mcp-stand.settings.list=<JSON>` их заменяет |
+| `stands/mcp-stand.list` | `decision` | `records` | стенды: `name` сервера MCP и `url` экземпляра, хотя бы один |
 
 ### Серверы MCP агентов
 
@@ -531,19 +531,19 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `alert-triage.grafana` | `decision` | `text` | адрес Grafana: через нее отбор читает алерты, а агент - прокси Prometheus, Loki и Tempo; с учетными данными только `https`; обязательно |
-| `alert-triage.alertmanager` | `decision` | `text` | имя источника Alertmanager в Grafana для ссылки issue на горящие алерты; пусто - алерты Grafana |
-| `alert-triage.header` | `decision` | `text` | заголовок со значением `1` у запроса с учетными данными, по которому край узнает маршрут раннера; пусто - без заголовка |
-| `alert-triage.pathsFile` | `fact` | `text` | Python-файл со словарем `GRAFANA_OPS_PATHS` путей маршрута раннера: ключи `prometheus`, `loki`, `tempo`, `alerts`; пусто (по умолчанию) - разбор отказывает до чтения Grafana |
-| `alert-triage.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора с секретами маршрута и правилами защиты; пусто - без окружения |
-| `alert-triage.selectRunnerVar` | `decision` | `text` | переменная репозитория с метками `runs-on` отбора в JSON; пока она пуста, конвейер не запускается; пусто - отбор на `git/github.runners.triage` |
-| `alert-triage.severities` | `decision` | `texts` | значения метки `severity` в порядке приоритета; по умолчанию `["critical", "warning"]`; пусто - ни один алерт не разбирается |
-| `alert-triage.component` | `decision` | `text` | метка компонента, вторая часть ключа issue, у алерта без метки - `-`; по умолчанию `component` |
-| `alert-triage.group` | `decision` | `text` | метка группы ошибки: третья часть ключа, свое issue и тред уведомления; пусто - ключ без группы |
-| `alert-triage.label` | `decision` | `text` | метка issue алертов; по умолчанию `alert` |
-| `alert-triage.cooldownHours` | `decision` | `number` | часы после завершенного разбора, в которые новое срабатывание открытого issue ждет в очереди, ручной запуск с номером issue не ждет; по умолчанию `24`, `0` - без паузы |
-| `alert-triage.limit` | `decision` | `number` | разборов на прогон отбора; по умолчанию `3`, остальные ждут в очереди |
-| `alert-triage.tools` | `decision` | `object` | инструменты агента разбора сверх комплекта: списки `allow` и `deny` дополняют `runners.alert-triage.tools` methodology |
+| `alert-triage.grafana` | `decision` | `text` | адрес Grafana для алертов и прокси телеметрии, обязательно |
+| `alert-triage.alertmanager` | `decision` | `text` | источник Alertmanager в Grafana для ссылок issue |
+| `alert-triage.header` | `decision` | `text` | заголовок маршрута раннера у запроса с учетными данными |
+| `alert-triage.pathsFile` | `fact` | `text` | Python-файл словаря `GRAFANA_OPS_PATHS` путей маршрута |
+| `alert-triage.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора |
+| `alert-triage.selectRunnerVar` | `decision` | `text` | переменная репозитория с метками раннеров отбора |
+| `alert-triage.severities` | `decision` | `texts` | значения `severity` для разбора в порядке приоритета |
+| `alert-triage.component` | `decision` | `text` | метка компонента, вторая часть ключа issue |
+| `alert-triage.group` | `decision` | `text` | метка группы ошибки, третья часть ключа issue |
+| `alert-triage.label` | `decision` | `text` | метка issue алертов, по умолчанию `alert` |
+| `alert-triage.cooldownHours` | `decision` | `number` | пауза разбора открытого issue после завершенного, в часах |
+| `alert-triage.limit` | `decision` | `number` | разборов за прогон отбора |
+| `alert-triage.tools` | `decision` | `object` | инструменты агента разбора сверх `runners.alert-triage.tools` |
 
 #### Как идет разбор
 
@@ -554,14 +554,14 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
    срабатывание дописывается комментарием, закрытое issue открывается снова. За прогон запрашивается
    не больше `alert-triage.limit` разборов, первым идет первое значение `severities`. Новое
    срабатывание открытого issue ждет `alert-triage.cooldownHours` после завершенного разбора и
-   10 минут после упавшего. Без токена выбранного исполнителя срабатывания записываются без разбора.
+   10 минут после упавшего, ручной запуск с номером issue не ждет. Без токена выбранного исполнителя срабатывания записываются без разбора.
 2. **Ссылка (`link`):** отвечает на срабатывание ссылкой на issue уведомлением вида `alert-triage` модуля
    `notifications` по его каналам; без модуля ссылки нет. Ключ треда уведомления - имя алерта:
    канал, у которого есть тред, отвечает в тред сообщения алерта ([`notifications`](#notifications)).
 3. **Разбор:** сессия `agent-run.py --mode agent` на issue. Телеметрию агент читает подкомандами
    `prom`, `loki`, `traces`, `trace`, `metrics`, `labels` и `alerts` только по путям словаря
    `GRAFANA_OPS_PATHS` из файла `alert-triage.pathsFile`: маршрут раннера к Grafana открыт только
-   для них. Учетные данные маршрута - секрет `alert-triage.auth` с заголовком `alert-triage.header`.
+   для них. Учетные данные маршрута - секрет `alert-triage.auth` с заголовком `alert-triage.header`, только по `https`.
    При включенном модуле `release/tag-flow` подкоманда `release --at <момент>` называет по тегам
    `vX.Y.Z` релиз, работавший в этот момент, и его изменения от предыдущего релиза. Без модуля она
    сообщает, что релизы по тегам не ведутся. Тег ставит успешная выкладка, поэтому коммиты ветки
@@ -602,8 +602,8 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 | Хук копии задачи | Что проверяет |
 | --- | --- |
-| `commit-msg` | в ветке конвейера ветка копии задачи и трейлер `Task-Branch`, формат сообщения через `commit-format.sh` и трейлеры `Issue` с включенным трекером (номер - из имени ветки или `task-worktree.py start --issue`) и `PR` |
-| `pre-push` | в ветке конвейера refs и SHA ветки копии задачи, у всех пробелы и маркеры конфликта через `git diff --check`; CR в конце строки хук пробелом не считает: концы строк задают `.editorconfig` проекта и форматтер стека; команды приложений хук не запускает |
+| `commit-msg` | ветку, трейлеры и формат сообщения коммита |
+| `pre-push` | refs ветки копии задачи, пробелы и маркеры конфликта |
 | `reference-transaction` | refs автора |
 
 ### `sdd`
@@ -612,7 +612,7 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 | Расширение | Что ставит |
 | --- | --- |
-| `sdd/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, `specs/README.md`, правило агентов `.agents/rules/ah-specs.md`, гейт реестра требований ([delivery/sdd](../../payload/.agents/rules/ah-specs.md)) |
+| `sdd/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, правило `ah-specs.md` |
 
 ### `release`
 
@@ -620,7 +620,7 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 | Расширение | Что ставит |
 | --- | --- |
-| `release/tag-flow` | `release.py` и конвейер релиза площадки - `release.yml` и `release-cut.yml` с заготовкой `project-deploy.yml` у GitHub, `.gitlab/ci/release.yml` с дочерним конвейером `release-pipeline.yml` и заготовкой `project-deploy.yml` у GitLab: версия из тега, срез `release/*`, хотфикс, обратное слияние ([релиз](release.md#конвейер-релиза)); [сессия релиза](release.md#сессия-релиза) - вызов `/ah-release` и skill `ah-release`, без модуля `/ah-release` отказывает |
+| `release/tag-flow` | `release.py`, [конвейер](release.md#конвейер-релиза) и [сессия релиза](release.md#сессия-релиза) |
 
 ### `notifications`
 
@@ -629,16 +629,16 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 | Расширение | Что ставит |
 | --- | --- |
-| `notifications/forge` | комментарий PR у поставщика кода или блок в описании PR; уведомление без своего PR канал пропускает |
+| `notifications/forge` | комментарий или блок описания PR |
 | `notifications/slack` | сообщение в канал Slack ботом |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `notifications.events` | `decision` | `object` | каналы по видам уведомлений `release` и `alert-triage`, например `{"release": ["slack"]}`; вид без записи идет во все включенные каналы |
-| `notifications/forge.onFailure` | `decision` | `choice` | отказ доставки: `fatal` роняет шаг, `warn` (по умолчанию) печатает предупреждение |
-| `notifications/slack.channel` | `decision` | `text` | канал Slack: литерал или ссылка на переменную окружения; пусто - уведомление не уйдет |
-| `notifications/slack.onFailure` | `decision` | `choice` | отказ доставки: `fatal` роняет шаг, `warn` печатает предупреждение |
-| `notifications/slack.thread` | `decision` | `text` | регулярное выражение сообщения, в тред которого идет уведомление с ключом треда, `{}` - ключ: у разбора алертов - имя алерта с группой ошибки; тред ищется только в публичном канале; пусто - отдельное сообщение |
+| `notifications.events` | `decision` | `object` | каналы по видам уведомлений `release` и `alert-triage` |
+| `notifications/forge.onFailure` | `decision` | `choice` | отказ доставки: `fatal` или `warn` |
+| `notifications/slack.channel` | `decision` | `text` | канал Slack: литерал или переменная окружения |
+| `notifications/slack.onFailure` | `decision` | `choice` | отказ доставки: `fatal` или `warn` |
+| `notifications/slack.thread` | `decision` | `text` | регулярное выражение сообщения-треда, `{}` - ключ треда |
 
 ### `prose`
 
@@ -686,10 +686,10 @@ GitHub и CI GitLab; программу выключенного модуля о
 
 | Гейт | Что ставит | Программа |
 | --- | --- | --- |
-| `prose` | `.vale.ini`, пакет стиля HumanizedText (канцелярит, клише, артефакты ИИ, стоп-слова, типографика, многословие, буква "ё" и другие правила каталога `.vale/styles/HumanizedText/`), правило `Glossary.yml`, которое `apply` собирает из колонки "Проверка" глоссария проекта (пересборка - `vale-lint.py --glossary`), `vale-lint.py`. Без модуля `prose` Vale и его файлы не ставятся, а скиллы `ah-docs-text` и `ah-log-inventory` не зовут `vale-lint.py` | Vale, `ensure-vale.sh` |
-| `secret-scan` | `.gitleaks.toml` с блоком комплекта (правила gitleaks по умолчанию, исключение `bin`, `obj`, `node_modules`) и блоком проекта: поиск секретов в дереве и истории ветки | gitleaks, `ensure-gitleaks.sh` |
-| `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки и якоря во всех файлах Markdown, кроме путей под игнором git и содержимого шаблонов `dotnet new` (каталог с `.template.config/template.json`), структура `docs/`, имена кода и ADR в документах. Проект без живых документов `doc-symbols` проходит; код 3 он дает, только когда пути `docs.features` или `docs.liveDocPrefixes` из манифеста в дереве не найдены | - |
-| `text-registry` | `check-text-registry.py`: текст для людей в скриптах и коде фронтенда лежит в реестре своего корня ([реестры текста](gates.md#реестры-текста)); язык текста гейт не проверяет | - |
+| `prose` | `.vale.ini`, стиль HumanizedText, `Glossary.yml` и `vale-lint.py` | Vale, `ensure-vale.sh` |
+| `secret-scan` | `.gitleaks.toml`: поиск секретов в дереве и истории ветки | gitleaks, `ensure-gitleaks.sh` |
+| `docs-structure`, `doc-symbols`, `adr-reference` | `check-docs.py`, `check-doc-symbols.py`, `check-adr-refs.py`: ссылки, структура, имена | - |
+| `text-registry` | `check-text-registry.py`: текст для людей лежит в реестре ([реестры](gates.md#реестры-текста)) | - |
 | `comment-layer` | `check-comments.py` и хук правки `comments-file` у Claude Code и Cursor | - |
 | `test-usefulness` | `check-test-budget.py`: бюджет новых тестов PR по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) | - |
 
@@ -720,9 +720,9 @@ GitHub и CI GitLab; программу выключенного модуля о
 
 | Настройка | Форма | Что задает |
 | --- | --- | --- |
-| `glossaryLevel` | `choice` | уровень `HumanizedText.Glossary`: `suggestion` - подсказка без блокировки (по умолчанию), `warning` - блокирует значения реестров текста; после изменения пересоберите правило `vale-lint.py --glossary` |
-| `localeDictionaries` | `texts` | имена файлов словарей интерфейса, значения которых проверяет Vale наравне с `messages.env`; по умолчанию `ru.json` |
-| `glossaryValueExceptions` | `records` | исключения только `HumanizedText.Glossary` для значений реестров; обязательны `path` - путь от корня проекта, `key` - полный ключ, `value` - полное исходное значение и `reason` - причина; запись снимает правило только с точно совпавшего значения; по умолчанию пустой список |
+| `glossaryLevel` | `choice` | уровень правила `Glossary`: `suggestion` или `warning` |
+| `localeDictionaries` | `texts` | словари интерфейса, которые Vale проверяет наравне с `messages.env` |
+| `glossaryValueExceptions` | `records` | исключения `Glossary` для значений: `path`, `key`, `value`, `reason` |
 
 Vale проверяет только реестры текста, который видит пользователь или оператор: значения `messages.env` и
 словарей интерфейса из `localeDictionaries`. Реестры сообщений в коде приложения (классы журналов и ошибок)
@@ -737,7 +737,7 @@ Vale проверяет только реестры текста, который
 гейт `prose` отказывает ошибкой Vale. Документы Markdown,
 сообщения коммитов, тексты для поставщика кода, комментарии кода и прочие файлы `.txt` и `.md` гейт не читает.
 Значение по умолчанию позволяет установить комплект в проект с готовыми реестрами. После вычитки
-проект выбирает `warning`, чтобы термины стали обязательными в значениях реестров.
+проект выбирает `warning`, чтобы термины стали обязательными в значениях реестров; `Glossary.yml` `apply` собирает из колонки "Проверка" глоссария, пересборка - `vale-lint.py --glossary`.
 
 Дифф, задевший вход гейта - `vale-lint.py`, глоссарий или путь из поля `inputs`
 записи `prose` реестра, - проверяет все реестры, а не только измененные.
@@ -750,16 +750,16 @@ Vale проверяет только реестры текста, который
 
 | Настройка | Форма | Что задает |
 | --- | --- | --- |
-| `checks` | `choices` | проверки документов, которые проект включает в гейте: `index` - достижимость из `docs.index` по ссылкам документов и правил `.agents/rules`, `names` - имена файлов, `adr-headers` - шапка ADR, `types` - тип Diataxis по `docs.typedPrefixes`, `status-lexicon` - словарь статусов в инструкциях, `size` - размер документа; по умолчанию пусто |
+| `checks` | `choices` | включенные проверки документов, по умолчанию ни одной |
 
 #### `comment-layer`
 
 | Настройка | Форма | Что задает |
 | --- | --- | --- |
-| `plain` | `object` | пределы обычного комментария: `lines`, `words`, `chars`; по умолчанию 3, 40 и 300 ([стандарт комментариев](../../payload/.agents/rules/ah-code-comments.md#8-порог-объема)) |
-| `doc` | `object` | пределы doc-комментария: `lines`, `words`, `chars`; по умолчанию 6, 70 и 500 |
-| `density` | `object` | доля строк комментариев в файле `max` и наименьшее число строк `floor`, с которого она считается; по умолчанию 0.25 и 5 |
-| `constantFloor` | `number` | наименьшее целое, которое комментарий не повторяет за константой кода; по умолчанию 10 |
+| `plain` | `object` | пределы обычного комментария: `lines`, `words`, `chars` |
+| `doc` | `object` | пределы doc-комментария: `lines`, `words`, `chars` |
+| `density` | `object` | доля строк комментариев `max` от `floor` строк файла |
+| `constantFloor` | `number` | наименьшее целое, которое комментарий не повторяет |
 
 #### `doc-symbols`
 
@@ -782,10 +782,10 @@ Vale проверяет только реестры текста, который
 
 | Место | Что держит | Кто создает |
 | --- | --- | --- |
-| `.harness/project/manifest.json` | манифест проекта ([манифест](#манифест-проекта)), в том числе шаги подготовки окружения `setup.snapshot` и `setup.session`: команды из корня репозитория по порядку списка | `init`, `change` |
-| `.harness/project/messages.env` | сообщения проекта в форме `MSG_<ключ>='<текст>'`; читатели реестров берут их после реестров комплекта, и сообщение проекта перекрывает сообщение комплекта с тем же ключом. Гейт реестра текста принимает ключ проекта в файлах проекта внутри каталогов слоя `.harness/`, `.github/`, `.harness/kit/githooks/` и `.gitlab*`: их читатели этот реестр загружают; файлу комплекта и скрипту вне этих каталогов ключ проекта чужой | проект |
-| `.harness/project/checks/` | скрипты гейтов своих правил раздела `rules`: путь называют поля `gate` и `command` записи ([как снять правило](#как-снять-правило)) | проект |
-| `.harness/project/templates/` | шаблоны текстов для людей вместо шаблонов комплекта с тем же путем: список и переменные - `overrides` реестра `variables.json` ([шаблоны](templates.md#где-лежат)) | проект |
+| `.harness/project/manifest.json` | манифест проекта ([манифест](#манифест-проекта)) | `init`, `change` |
+| `.harness/project/messages.env` | сообщения `MSG_<ключ>`, перекрывающие сообщения комплекта ([реестры](gates.md#реестры-текста)) | проект |
+| `.harness/project/checks/` | скрипты гейтов своих правил ([как снять правило](#как-снять-правило)) | проект |
+| `.harness/project/templates/` | шаблоны текстов вместо шаблонов комплекта ([шаблоны](templates.md#где-лежат)) | проект |
 | `.github/workflows/project-deploy.yml`, `.gitlab/ci/project-deploy.yml` | выкладка релиза ([релиз](release.md#конвейер-релиза)) | `apply`, заготовкой с модулем `release` |
 | `.harness/settings.env` | настройки и секреты машины человека вне git ([настройки окружения](#настройки-окружения)) | `apply`, один раз копией `settings.defaults.env` |
 
@@ -817,19 +817,19 @@ Vale проверяет только реестры текста, который
 | git, bash, Python | `core` | минимум - `dependencies` в `kit.json` архива комплекта |
 | Vale | `prose` | `VALE_VERSION` в `ensure-vale.sh` |
 | gitleaks | `secret-scan` | `GITLEAKS_VERSION` в `ensure-gitleaks.sh` ([скан секретов](gates.md#гейт-проекта)) |
-| Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version` приложения, `devEngines` и `devDependencies` `package.json` каталога установки приложения |
+| Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version`, `devEngines` и `devDependencies` `package.json` приложения |
 | .NET SDK | `stack/dotnet` | `global.json` решения |
-| CSharpier | `stack/dotnet` | `CSHARPIER` в `tool_pins.py`: запись `csharpier` в `.config/dotnet-tools.json` каталога приложения ставит комплект, гейт `tool-pins` сверяет с ней каждую копию; остальные инструменты манифеста - проектные |
-| PowerShell | `stack/dotnet` | `PWSH_VERSION` в `ensure-pwsh.sh`; нужен только хуку очистки кода .NET перед коммитом |
-| GitHub CLI `gh` | `git/github` | не закреплена: адаптер GitHub берет `gh` с PATH |
-| Spec Kit CLI | `sdd/speckit` | `.specify/init-options.json`; нужен только обновлению поставки `.specify/` |
-| Claude Code CLI | `agents/claude-code` | `agents.extensions.claude-code.settings.cli` в `.harness/project/manifest.json`; ставит `ensure-agent-cli.sh` |
-| Codex CLI | `agents/codex` | `agents.extensions.codex.settings.cli` в `.harness/project/manifest.json`; ставит `ensure-agent-cli.sh` |
-| Cursor Agent CLI | `agents/cursor` | `agents.extensions.cursor.settings.cli` в `.harness/project/manifest.json`, sha256 пакетов в `ensure-agent-cli.sh` |
+| CSharpier | `stack/dotnet` | `CSHARPIER` в `tool_pins.py`, копии сверяет гейт `tool-pins` |
+| PowerShell | `stack/dotnet` | `PWSH_VERSION` в `ensure-pwsh.sh`, только для хука очистки .NET |
+| GitHub CLI `gh` | `git/github` | не закреплена, `gh` с PATH |
+| Spec Kit CLI | `sdd/speckit` | `.specify/init-options.json`, только для обновления `.specify/` |
+| Claude Code CLI | `agents/claude-code` | `agents.extensions.claude-code.settings.cli`, ставит `ensure-agent-cli.sh` |
+| Codex CLI | `agents/codex` | `agents.extensions.codex.settings.cli`, ставит `ensure-agent-cli.sh` |
+| Cursor Agent CLI | `agents/cursor` | `agents.extensions.cursor.settings.cli`, sha256 пакетов в `ensure-agent-cli.sh` |
 | csharp-ls | `stack/dotnet` | `installation.csharp` в `.lsp-mcp.json` |
 | typescript-language-server, TypeScript | `stack/node` | `installation.npm` в `.lsp-mcp.json` |
-| lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`; Node.js моста - с PATH |
-| пакет `mcp`, образ Python | `stands/mcp-stand` | `.harness/kit/utils/mcp-stand/requirements.txt`, digest образа в `.harness/kit/utils/mcp-stand/Dockerfile` |
+| lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`, Node.js - с PATH |
+| пакет `mcp`, образ Python | `stands/mcp-stand` | `requirements.txt` и digest образа в `Dockerfile` mcp-stand |
 
 ## Конвейер ah-issue-dev и площадка
 
@@ -845,22 +845,22 @@ CI - в `agents` манифеста проекта. Связи сверяет
 
 | Настройка GitHub | Значение |
 | --- | --- |
-| метки | `review.labels` (`request`, `failed`, `managed`, `local`) и `processes.merge.steps[merge].handoff.label` методологии; с модулем `alert-triage` - `alert-triage.label`; с `tracker/github-issues` - метки задачи `policies.issues.types` и `policies.issues.priorities` с описаниями `title_issue_type_<тип>` и `title_priority_<приоритет>` из `.harness/kit/messages.env` |
-| секрет `CLAUDE_CODE_OAUTH_TOKEN` | исполнитель `claude-code` ревью, агента задач и разбора алертов |
+| метки | метки ревью, мержа, алертов, типов и приоритетов задач |
+| секрет `CLAUDE_CODE_OAUTH_TOKEN` | исполнитель `claude-code` в CI |
 | секрет `CURSOR_API_KEY` | исполнитель `cursor` |
 | секрет `CODEX_API_KEY` | исполнитель `codex` с `auth` = `api-key` |
-| секрет `GH_TOKEN` | правки, комментарии, метки и PR агента задач и разбора алертов, с модулем `release` - ветки и PR среза и обратного слияния от учетной записи владельца токена; fine-grained PAT с правами `contents`, `pull-requests`, `issues` и `workflows` на запись ([токен записи](release.md#конвейер-релиза)) |
-| секреты разбора алертов | с модулем `alert-triage` - `alert-triage.auth` и токен канала `notifications` (ссылка на issue), в окружении `alert-triage.environment`, если оно задано; переменная `alert-triage.selectRunnerVar` - метки раннеров отбора в JSON |
+| секрет `GH_TOKEN` | fine-grained PAT записи агента и релиза ([токен](release.md#конвейер-релиза)) |
+| секреты разбора алертов | `alert-triage.auth` и токен канала `notifications` |
 
 | Настройка GitLab | Значение |
 | --- | --- |
 | метки | те же, что у GitHub |
-| переменная `GITLAB_TOKEN` | токен конвейера с правом `api` и ролью Developer: круг ревью, события, релиз, правки, комментарии и MR агента; protected и masked с окружением `harness`; им `forge-setup.py` заводит вебхук событий; `harness-check` токена не берет и данных запроса не читает |
-| переменная секрета трекера | с `tracker/jira` и ревью или агентом задач в CI - секрет `tracker/jira.token`, по умолчанию `JIRA_TOKEN`, protected и masked с окружением `harness`. |
-| переменные исполнителя | `CLAUDE_CODE_OAUTH_TOKEN`, `CURSOR_API_KEY` или `CODEX_API_KEY` (у `codex` с `auth` = `api-key`) по агенту модуля CI ([агенты в CI](#агенты-в-ci)) |
-| вебхук событий | события Merge request и Comments на адрес триггера конвейера ветки `git.settings.baseBranch` ([события GitLab](#события-и-свои-задания-gitlab)); `forge-setup.py` переносит прежний вебхук комплекта с другой ветки |
+| переменная `GITLAB_TOKEN` | токен конвейера: право `api`, роль Developer, окружение `harness` |
+| переменная секрета трекера | `tracker/jira.token` при ревью или агенте задач в CI |
+| переменные исполнителя | секрет агента модуля CI ([агенты в CI](#агенты-в-ci)) |
+| вебхук событий | события MR и комментариев на триггер ([события](#события-и-свои-задания-gitlab)) |
 | версия | GitLab 16.10 и новее: `workflow:rules:auto_cancel` |
-| свои задания и `workflow` проекта | с модулем `review` или `issue-agent` - в файлах `include` с правилом `if: $HARNESS_PIPELINE == null`, не в `.gitlab-ci.yml`; без них в `.gitlab-ci.yml` вне блока комплекта нельзя только `workflow`, когда он есть у комплекта ([свои задания](#события-и-свои-задания-gitlab)) |
+| свои задания и `workflow` проекта | в `include` с правилом `$HARNESS_PIPELINE` ([свои задания](#события-и-свои-задания-gitlab)) |
 
 ### События и свои задания GitLab
 
