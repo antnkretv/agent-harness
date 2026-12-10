@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import runpy
 import shutil
 import sys
 import tempfile
@@ -79,6 +80,10 @@ def kit_squatters(root: Path, planned: list) -> list[str]:
             and os.path.lexists(root / path)]
 
 
+def check_tail() -> int:
+    return runpy.run_path(str(kit_root() / "payload" / ".harness" / "scripts" / "check" / "check-all.py"))["TAIL"]
+
+
 def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
     base = "origin/" + str(project.get("git", {}).get("baseBranch") or "develop")
     if not git(root, "rev-parse", "--verify", "--quiet", base, check=False):
@@ -91,7 +96,7 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
                                sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
         if not out.is_file():
             return {"failed": [], "roles": [], "left": [], "tails": {},
-                    "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]}
+                    "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-check_tail():])]}
         result = json.loads(out.read_text(encoding="utf-8"))
     result["unchecked"] = missing + result["unchecked"]
     def edit(data: dict) -> dict | None:
@@ -239,7 +244,7 @@ def apply(args: argparse.Namespace) -> int:
         if disabled := [f"rules.{rule}" for rule in staged["failed"]] + [
                 "apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
             say("stage_disabled", ", ".join(disabled))
-        for name, tail in staged.get("tails", {}).items():
+        for name, tail in staged["tails"].items():
             say("stage_tail", name)
             print("\n".join("    " + line for line in tail.splitlines()))
         for kind in ("unchecked", "left"):
