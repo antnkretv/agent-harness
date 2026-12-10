@@ -11,7 +11,7 @@ import change_cost
 import session_cost
 import text_data
 import text_templates
-from agent_models import Outcome, SessionError
+from agent_models import SessionError
 import argparse
 import importlib.util
 import json
@@ -227,26 +227,6 @@ def collect(job: dict, mark: str, reason: str, work: str, limit: float, stamp: d
                          stamp, cost, row.get("comments") or [])
 
 
-def journal_coverage(name: str, provider: str, head: str, work: str) -> dict:
-    journal = Path(work, f"{name}.journal.jsonl")
-    if not journal.is_file():
-        raise SessionError(msg("local_no_journal", name, journal))
-    return agent_results.coverage(journal, Path(head), os.path.join(work, INPUT_DIR), f"{provider} {journal}")
-
-
-def answer(entry: dict, text: str, provider: str, mark: str, reason: str, work: str, head: str, stamp: dict) -> dict:
-    data = agent_results.json_object(text)
-    structured = isinstance(data, dict) and "verdict" in data
-    try:
-        result, comments = agent_results.verdict(provider, Outcome(text=text, structured=data)) if structured \
-            else (text, None)
-        covered = journal_coverage(entry["id"], provider, head, work)
-    except SessionError as error:
-        return {"id": entry["id"], "state": "", "problem": str(error)}
-    cost = session_cost.cost(os.path.join(work, f"{entry['id']}.journal.jsonl"))
-    return format_result(entry, result, mark, reason, work, covered, stamp, cost, comments)
-
-
 def format_result(entry: dict, text: str, mark: str, reason: str, work: str, covered: object, stamp: dict,
                   cost: dict, comments: list[dict] | None = None) -> dict:
     name = entry["id"]
@@ -282,47 +262,6 @@ def format_result(entry: dict, text: str, mark: str, reason: str, work: str, cov
     return {"id": name, "state": state, "path": path}
 
 
-def collect_native(args: argparse.Namespace) -> int:
-    work = os.path.abspath(args.work)
-    with open(os.path.join(work, "round.json"), encoding="utf-8") as handle:
-        plan = json.load(handle)
-    head = os.path.join(work, "head")
-    base = os.path.join(head, BASE_CONFIG)
-    if (str(plan["pr"]) != str(args.pr)
-            or plan["head_sha"] != git("rev-parse", "HEAD")
-            or git("rev-parse", "HEAD", cwd=head) != plan["head_sha"]
-            or git("rev-parse", "HEAD", cwd=base) != plan["base_sha"]
-            or snapshot(head) != plan.get("snapshot")
-            or snapshot(base) != plan.get("base_snapshot")):
-
-        raise RuntimeError(msg("local_diverged", args.pr))
-    values = local_config(base_reader(base), base)
-    entries = {entry["id"]: entry for entry in values["passes"]}
-    names = [item["id"] for item in plan["passes"]]
-    if not names or len(names) != len(set(names)) or set(names) - entries.keys():
-        raise RuntimeError(msg("local_unknown_passes", ", ".join(names)))
-    results = []
-    stamp = {"SHA": plan["head_sha"], "Provider": plan["provider"], "Task": plan.get("task_hash", ""),
-             "Round": change_cost.round_of(int(args.pr), plan["head_sha"]), "Reason": plan.get("reason_key", "")}
-    for name in names:
-        response = os.path.join(work, f"{name}.response.md")
-        try:
-            with open(response, encoding="utf-8") as handle:
-                result = answer(entries[name], handle.read(), plan["provider"], values["mark"],
-                                plan["reason"], work, head, stamp)
-            results.append(result)
-        except OSError as error:
-            results.append({"id": name, "state": "", "problem": str(error)})
-    failed = report(results, work)
-    if args.publish:
-        publish(int(args.pr), results, values["label"])
-    if failed or args.keep or not args.publish:
-        say(TOOL, msg("local_trees_kept", head))
-    else:
-        drop_tree(head, base)
-    return failed
-
-
 def foreign_work(args: argparse.Namespace) -> str:
     if not args.work:
         return ""
@@ -342,47 +281,38 @@ def run(args: argparse.Namespace) -> int:
         say(TOOL, msg("runtime_a_committed_clean_source_snapshot_is_required"), sys.stderr)
         return 1
     change = forge.change(int(args.pr))
-    if not args.collect:
-        base_ref = args.base or getattr(change, "base_sha", "") or (f"origin/{change.base}" if getattr(change, "base", "") else TASK_BASE)
-        known = re.fullmatch(r"[a-f0-9]{40}", base_ref) and git(
-            "rev-parse", "--verify", "--quiet", base_ref + "^{commit}", check=False)
-        if not known and not fetch(base_ref.split("/", 1)[-1]):
-            say(TOOL, msg("local_base_stale", FETCH_TIMEOUT, base_ref), sys.stderr)
-            return 1
-        base_sha = git("rev-parse", base_ref)
-        if args.work:
-            work = os.path.abspath(args.work)
-        else:
-            from task_workspace import SESSIONS, Workspace
+    base_ref = args.base or getattr(change, "base_sha", "") or (f"origin/{change.base}" if getattr(change, "base", "") else TASK_BASE)
+    known = re.fullmatch(r"[a-f0-9]{40}", base_ref) and git(
+        "rev-parse", "--verify", "--quiet", base_ref + "^{commit}", check=False)
+    if not known and not fetch(base_ref.split("/", 1)[-1]):
+        say(TOOL, msg("local_base_stale", FETCH_TIMEOUT, base_ref), sys.stderr)
+        return 1
+    base_sha = git("rev-parse", base_ref)
+    if args.work:
+        work = os.path.abspath(args.work)
+    else:
+        from task_workspace import SESSIONS, Workspace
 
-            workspace = Workspace(ROOT)
-            exclude = workspace.common / "info" / "exclude"
-            if SESSIONS + "/" not in (exclude.read_text(encoding="utf-8").split() if exclude.is_file() else []):
-                exclude.parent.mkdir(parents=True, exist_ok=True)
-                with exclude.open("a", encoding="utf-8") as handle:
-                    handle.write(f"\n{SESSIONS}/\n")
-            sessions = workspace.review(args.pr)
-            os.makedirs(sessions, exist_ok=True)
-            work = tempfile.mkdtemp(prefix=git("rev-parse", "--short=12", "HEAD") + "-", dir=sessions)
-        os.makedirs(work, exist_ok=True)
-        say(TOOL, msg("local_workdir", work))
+        workspace = Workspace(ROOT)
+        exclude = workspace.common / "info" / "exclude"
+        if SESSIONS + "/" not in (exclude.read_text(encoding="utf-8").split() if exclude.is_file() else []):
+            exclude.parent.mkdir(parents=True, exist_ok=True)
+            with exclude.open("a", encoding="utf-8") as handle:
+                handle.write(f"\n{SESSIONS}/\n")
+        sessions = workspace.review(args.pr)
+        os.makedirs(sessions, exist_ok=True)
+        work = tempfile.mkdtemp(prefix=git("rev-parse", "--short=12", "HEAD") + "-", dir=sessions)
+    os.makedirs(work, exist_ok=True)
+    say(TOOL, msg("local_workdir", work))
     if change is None or change.head_sha != git("rev-parse", "HEAD") or not getattr(change, "base_sha", ""):
         say(TOOL, msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"), sys.stderr)
         return 1
-    if args.collect:
-        with open(os.path.join(args.work, "round.json"), encoding="utf-8") as handle:
-            plan = json.load(handle)
-        if (change.base_sha != plan.get("base_sha")
-                or review_evidence.task_hash(int(args.pr)) != plan.get("task_hash")):
-            say(TOOL, msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"), sys.stderr)
-            return 1
-        return collect_native(args)
 
     if base_sha != change.base_sha:
         say(TOOL, msg("runtime_fetched_base_no_longer_matches_the_planned_snapshot"), sys.stderr)
         return 1
 
-    if args.execute and not os.path.exists(AGENT_RUN):
+    if not os.path.exists(AGENT_RUN):
         say(TOOL, msg("local_no_agent_run", AGENT_RUN), sys.stderr)
         return 1
 
@@ -394,7 +324,7 @@ def run(args: argparse.Namespace) -> int:
         return review(args, base_ref, work, head, base, jobs)
     finally:
         stop(jobs)
-        if args.keep or args.dry_run:
+        if args.keep:
             say(TOOL, msg("local_trees_kept", head))
         else:
             drop_tree(head, base)
@@ -441,22 +371,6 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
 
     if args.context and not any(entry.get("context") for entry in entries):
         say(TOOL, msg("local_context_unused"), sys.stderr)
-
-    if args.dry_run:
-        plan = {"pr": str(args.pr), "head_sha": head_sha, "base_sha": base_sha, "head": head, "base": base,
-                "snapshot": original[0], "base_snapshot": original[1], "task_hash": original[2],
-                "reason": reason, "reason_key": args.reason, "label": values["label"], "mark": mark,
-                "timeout_minutes": minutes, "provider": kind,
-                "passes": [{"id": entry["id"],
-                            "prompt": os.path.join(work, f"{entry['id']}.prompt.md"),
-                            "response": os.path.join(work, f"{entry['id']}.response.md"),
-                            "journal": os.path.join(work, f"{entry['id']}.journal.jsonl"),
-                            "context": context if entry.get("context") else ""}
-                           for entry in entries]}
-        with open(os.path.join(work, "round.json"), "w", encoding="utf-8") as handle:
-            json.dump(plan, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-        return 0
 
     limit = time.time() + (float(minutes) + 1) * 60
     stamp = {"SHA": head_sha, "Provider": kind, "Task": original[2],
@@ -506,11 +420,6 @@ def raise_passes(args, reason, entries, base, base_ref, work, head,
         entry = dict(entry, kind=fields["kind"], model=fields["model"], effort=fields["effort"])
         given = context if entry.get("context") else ""
         prompt = pass_prompt(fields["prompt"], base, prompt_path, base_ref, reason, given, missing, data)
-        if args.dry_run:
-            path = os.path.join(work, f"{name}.prompt.md")
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(prompt)
-            continue
         say(TOOL, msg("local_pass_start", name, entry['model'], entry['effort']))
         jobs.append(start(entry, prompt, head, allowed, disallowed, work, given, minutes, data))
     return kind
@@ -555,24 +464,15 @@ def main() -> int:
     parser.add_argument("--work", metavar="DIR", help=msg("local_cli_work"))
     parser.add_argument("--provider", default="", choices=("", *RUNNER_KINDS), help=msg("local_cli_provider"))
     parser.add_argument("--keep", action="store_true", help=msg("local_cli_keep"))
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--dry-run", action="store_true", help=msg("local_cli_dry_run"))
-    mode.add_argument("--execute", action="store_true",
-                      help=msg("local_cli_execute"))
-    mode.add_argument("--collect", action="store_true", help=msg("local_cli_collect"))
     parser.add_argument("--publish", action="store_true",
                         help=msg("local_cli_publish"))
     args = parser.parse_args()
-    args.dry_run = not args.execute and not args.collect
-    if args.collect and (not args.work or args.passes or args.context or args.base or args.reason):
-        parser.error(msg("local_collect_args"))
-    if not args.collect and not args.reason:
+    if not args.reason:
         parser.error(msg("local_reason_required"))
-    if args.reason:
-        try:
-            text_templates.choice("LocalReason", args.reason)
-        except ValueError as error:
-            parser.error(str(error))
+    try:
+        text_templates.choice("LocalReason", args.reason)
+    except ValueError as error:
+        parser.error(str(error))
 
     try:
         return run(args)

@@ -206,11 +206,9 @@ def round_outcome(context, step: dict) -> Outcome | None:
     path = context.state_path(f".{head[:9]}.context.md")
     path.write_text(task(), encoding="utf-8")
     key, why = local_reason(last, wait_minutes)
-    agent = context.agent_kind()
     return act("local", {**values, "RoundReason": why.splitlines()[0][:160], "WorkTree": context.data["path"],
                          "ChangeNumber": pull.number, "LocalReasonKey": key, "LocalContext": path,
-                         "PassFlags": " ".join("--pass " + entry["id"] for entry in waiting),
-                         "SessionAgent": agent, "ReviewModel": context.local_model()})
+                         "PassFlags": " ".join("--pass " + entry["id"] for entry in waiting)})
 
 
 def reviewed(context, stage: dict, step: dict):
@@ -447,7 +445,7 @@ FACTS = {
         "request": ("ReviewPasses",), "retry": ("ReviewPasses", "WaitMinutes", "RoundReason"), "carry": ("WaitMinutes",),
         "wait": ("WaitMinutes",), "fix": ("ReviewPasses", "ChangeLink"),
         "local": ("ReviewPasses", "WaitMinutes", "RoundReason", "WorkTree", "ChangeNumber", "LocalReasonKey", "LocalContext",
-                  "PassFlags", "SessionAgent", "ReviewModel")}, report=review_report),
+                  "PassFlags")}, report=review_report),
     "ci-green": Fact(verified, dict.fromkeys(("fix", "wait", "missing"), (
         "ChangeNumber", "CheckName", "CheckUrl")), delegates=True),
     "ready": Fact(ready, dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)), observe=observe_ready,

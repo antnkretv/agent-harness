@@ -315,12 +315,6 @@ def enter(root: Path, state: dict) -> dict:
     return state
 
 
-def local_model(agent: str) -> str:
-    from agent_provider import KINDS
-
-    return KINDS.get(agent, {}).get("model") or msg("gate_session_model")
-
-
 def entry_base(root: Path, session: str, base: str, branch: str) -> str:
     state = live(root, session)
     state = enter(root, state) if state else state
@@ -461,12 +455,6 @@ class Session(Course):
 
     def state_path(self, suffix: str) -> Path:
         return state_file(self.root, self.state["session"]).with_suffix(suffix)
-
-    def agent_kind(self) -> str:
-        return agent_kind(self.state["agent"])
-
-    def local_model(self) -> str:
-        return local_model(self.agent_kind())
 
     def watching(self, change: int) -> bool:
         return watching(self.root, change)
