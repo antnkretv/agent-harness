@@ -102,7 +102,7 @@
       "doc": ".agents/rules/ah-test-usefulness.md",
       "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
-    {"id": "area-profiles", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-app-hooks.py"},
+    {"id": "app-hooks", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-app-hooks.py"},
     {"id": "sdd", "module": "sdd/speckit", "doc": ".agents/rules/ah-specs.md"},
     {"id": "sdd-market", "module": "sdd/speckit", "doc": ".agents/skills/speckit-market/SKILL.md"},
     {"id": "sdd-clarify", "module": "sdd/speckit", "doc": ".agents/skills/speckit-clarify/SKILL.md"},
