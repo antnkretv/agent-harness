@@ -270,10 +270,10 @@ def simplified(context) -> None:
 
 def self_checked(context) -> None:
     import agent_results
+    from review_policy import passes
 
-    folder = context.path / ".harness/kit/prompts/review"
-    reported(context, "report/self-check", [f"{name}.{number}" for name in ("code", "requirements", "architecture")
-                                            for number in agent_results.classes((folder / f"{name}.md").read_text(encoding="utf-8"))])
+    reported(context, "report/self-check", [f"{entry['id']}.{number}" for entry in passes() for number in
+                                            agent_results.classes((context.path / entry["prompt"]).read_text(encoding="utf-8"))])
 
 
 FACTS = {
