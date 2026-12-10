@@ -669,6 +669,8 @@ class Smoke:
         tracked = run(["git", "ls-files", "--", ".cursor/rules"], self.repo).stdout.split()
         self.check(msg("smoke_foreign_kept"), tracked == [".cursor/rules/ide.mdc"] and self.read(".cursor/rules/ide.mdc") == rule
                    and not (self.repo / ".agents/rules/ide.md").exists() and "/.cursor/rules/" not in self.read(".gitignore"))
+        done = run([sys.executable, ".harness/kit/scripts/check/check-agent-files.py"], self.repo)
+        self.check(msg("smoke_foreign_gate"), "Traceback" not in done.stderr and ".cursor/rules/ide.mdc" not in done.stdout + done.stderr)
 
     def ruled(self) -> None:
         self.bootstrap()
