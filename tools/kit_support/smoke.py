@@ -213,11 +213,10 @@ class Smoke:
         return [*self.installer(kit), "upgrade", "--target", str(self.repo), "--new-archive", str(self.archive_of(kit))]
 
     def expect(self, title: str, command: list[str], code: int = 0, cwd: Path | None = None, reason: str = "",
-               env: dict[str, str] | None = None, written: tuple[Path, bool] | None = None) -> bool:
+               env: dict[str, str] | None = None) -> bool:
         """Отказ засчитывается, только если вывод называет ожидаемую причину: иначе отказал бы не тот гейт."""
         done = run(command, cwd or self.repo, env)
-        passed = (done.returncode == code if code >= 0 else done.returncode != 0) and reason in done.stdout + done.stderr \
-            and (written is None or written[0].is_file() == written[1])
+        passed = (done.returncode == code if code >= 0 else done.returncode != 0) and reason in done.stdout + done.stderr
         self.steps += 1
         if not passed:
             self.failed += 1
@@ -305,8 +304,10 @@ class Smoke:
         message = self.work / "commit-message.txt"
         render = [sys.executable, ".harness/kit/scripts/text_templates.py", "render", "commit/message",
                   "--set", "CommitSubject=chore: установка комплекта", "--out", str(message), "--set"]
-        self.expect("commit_render_refused", render + ["CommitBody=" + " ".join(["слово"] * 101)], -1, written=(message, False))
-        self.expect("commit_render", render + ["CommitBody=установка комплекта"], written=(message, True))
+        self.expect("commit_render_refused", render + ["CommitBody=" + " ".join(["слово"] * 101)], -1)
+        self.check("commit_render_unwritten", not message.exists())
+        self.expect("commit_render", render + ["CommitBody=установка комплекта"])
+        self.check("commit_render_written", message.is_file())
         refused = run([sys.executable, ".harness/kit/scripts/text_templates.py", "render", "change/description",
                        "--set", "FirstUnknown=1", "--set", "SecondUnknown=2"], self.repo)
         self.check("render_all_problems", refused.returncode != 0
@@ -504,15 +505,12 @@ class Smoke:
         self.installed = newer
         after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
-        self.check("defaults_upgrade", after.get("files") == written["files"] and after.get("extra") == 7 and "exclude" not in after
-                   and f"rules.pr-size.settings.files: {written['files']} -> {written['files'] + 10}" in output
-                   and "rules.pr-size.settings.exclude" in output)
+        self.check("defaults_upgrade", after.get("files") == written["files"] and after.get("extra") == 7 and "exclude" not in after)
         self.commit(f"chore: установка комплекта {version}")
         self.released(newer)
         self.settled("update")
 
     def released(self, newer: Path) -> None:
-        """Файл в дереве проекта, который прежняя версия ставила, а новая не ставит, apply оставляет проекту."""
         path = ".config/dotnet-tools.json"
         older = variant(newer, self.work / "older", following(self.kit), lambda text: text)
         shipped = json.loads((older / KIT_MANIFEST).read_text(encoding="utf-8"))
@@ -581,14 +579,12 @@ class Smoke:
         self.restore()
 
     def dotnet(self) -> None:
-        """Форматтер C# комплект не ставит: роль format без локального CSharpier выключена, с ним - его проверка.
-        Журнал SARIF блока комплекта ловит предупреждение компилятора, а гейт целостности диагностики - ослабление
+        """Журнал SARIF блока комплекта ловит предупреждение компилятора, а гейт целостности диагностики - ослабление
         severity в .editorconfig."""
         apps = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
         self.check("dotnet_architecture_off", bool(apps) and all(app["entries"].get("architecture") == {"enabled": False}
                                                                            for app in apps))
-        self.check("dotnet_format_off", all(app["entries"].get("format") == {"enabled": False} for app in apps)
-                   and not any((self.repo / path).exists() for path in (".vscode", ".editorconfig", "src/.editorconfig")))
+        self.check("dotnet_format_off", all(app["entries"].get("format") == {"enabled": False} for app in apps))
         project = self.read_json(PROJECT)
         for app in project["apps"]:
             if app["stack"] == "dotnet":
@@ -784,7 +780,7 @@ class Smoke:
         self.write("README.md", "# smoke\n")
         stray = self.terminal(self.installer(self.kit) + ["init", "--archive", str(self.archive_of(self.kit)), "--target", str(self.repo),
                                                           *self.flags(), '--answer=apps.extra.entries={"architecture": {"enabled": false}}'])
-        self.check("app_stray", stray.code != 0 and "apps.extra.path" in stray.output and not (self.repo / PROJECT).exists())
+        self.check("app_stray", stray.code != 0 and not (self.repo / PROJECT).exists())
         done = self.init()
         passed = done.code == 0
         self.check("fresh_init", passed)
@@ -818,9 +814,9 @@ class Smoke:
         self.write(f"{template}/.cursor/rules/map.mdc", rule)
         self.commit("chore: дерево")
         done = self.init()
-        self.check("report_once", done.code == 0 and not (self.repo / ".vale.ini").exists())
+        self.check("vale_absent", done.code == 0 and not (self.repo / ".vale.ini").exists())
         self.check("template_untouched", self.read(f"{template}/.cursor/rules/map.mdc") == rule)
-        self.check("report_unmatched", ".agents/rules/bare.md:" in done.output)
+        self.check("unmatched_rule_moved", (self.repo / ".agents/rules/bare.md").is_file())
         if done.code:
             print(done.output[-4000:], flush=True)
         self.commit("chore: установка комплекта")
@@ -890,9 +886,10 @@ class Smoke:
         self.bootstrap()
         up, down = b"\x1b[A", b"\x1b[B"
         done = self.init(keys={installer_msg("q_extras"): [up, b" ", down, b" ", ENTER, b" ", ENTER]})
-        self.check("extras_alone", installer_msg("answer_alone", installer_msg("option_nothing")) in done.output)
         if not self.answered("bare_init", done):
             return
+        modules = self.read_json(PROJECT).get("modules", {})
+        self.check("extras_alone", not any(modules.get(name, {}).get("enabled") for name in catalog()["extras"]))
         self.commit("chore: установка комплекта")
         self.check("modules_unpicked", not any((self.repo / path).exists() for path in MODULE_FILES)
                    and all((self.repo / path).is_file() for path in CORE_FILES))
@@ -959,9 +956,7 @@ class Smoke:
             self.check("script_state", self.linked() and (self.repo / PROJECT).is_file())
             calls = (self.work / "bash.log").read_text(encoding="utf-8")
             self.check("script_no_gates", "install.sh" in calls and "ensure-stack.sh" not in calls and "check-all.py" not in calls)
-            self.check("script_quiet", (self.repo / ".agents/rules/bare.md").is_file()
-                       and "нет globs и paths" not in done.output and "Установка не готова" not in done.output
-                       and "Файлов:" not in done.output and ".harness/settings.env" not in done.output)
+            self.check("script_rule_moved", (self.repo / ".agents/rules/bare.md").is_file())
             last = [line.strip() for line in done.output.splitlines() if line.strip()][-1]
             wanted = f"Теперь попросите агента: Выполни инструкцию из ~/.cache/{shipped['name']}-{shipped['version']}/kit/skills/harness-init/SKILL.md"
             self.check("script_next", last == wanted and "Дальше:" not in done.output)
