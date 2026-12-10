@@ -351,7 +351,9 @@ class Smoke:
         saved = (self.repo / PROJECT).read_text(encoding="utf-8")
         limited = self.read_json(PROJECT)
         limited.setdefault("rules", {})["pr-size"] = {"enabled": True, "settings": {"files": 1, "lines": 1}}
+        limited["docs"]["features"] = "docs/absent-features"
         self.write_json(PROJECT, limited)
+        self.expect(msg("smoke_symbols_scope_empty"), [sys.executable, ".harness/kit/scripts/check/check-doc-symbols.py"])
         self.expect(msg("smoke_pr_size_over"), [sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--base", self.base],
                     1, reason=".harness/kit/process.md#3-pull-requests")
         (self.repo / PROJECT).write_text(saved, encoding="utf-8")

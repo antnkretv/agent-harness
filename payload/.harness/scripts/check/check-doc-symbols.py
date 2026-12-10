@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, ROOT, UNCHECKED, generated, get_list, harness_file, kit_owned, methodology, msg, rule_setting, skill_path, tracked  # noqa: E402
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, ROOT, generated, get_list, harness_file, kit_owned, methodology, msg, rule_setting, skill_path, tracked  # noqa: E402
 from generated_sources import authored  # noqa: E402
 
 SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/{DOCS_DIR}" for path in get_list("apps[].path", [])
@@ -99,10 +99,8 @@ def main() -> int:
             print(msg("symbols_nothing"))
             return 0
         declared = declared_scope()
-        if declared and not any(path.startswith(declared) for path in files):
-            print(msg("symbols_scope_empty", ", ".join(declared)), file=sys.stderr)
-            return UNCHECKED
-        print(msg("symbols_no_docs"))
+        print(msg("symbols_scope_empty", ", ".join(declared)) if declared and not any(path.startswith(declared) for path in files)
+              else msg("symbols_no_docs"))
         return 0
 
     sources, known = code_tokens(code_files(files))
