@@ -1011,11 +1011,6 @@ def check_review(problems: list[str]) -> None:
         if opened:
             problems.append(msg("pipeline_review_tools_forge", entry["runner"], ", ".join(opened)))
 
-    stall = methodology("review.limits.stallRounds")
-    budgets = [entry["budget"] for entry in passes()]
-    if stall <= max(budgets):
-        problems.append(msg("pipeline_stall_low", stall, max(budgets)))
-
 
 def diverged(problems: list[str]) -> int:
     print(msg("pipeline_diverged"), file=sys.stderr)

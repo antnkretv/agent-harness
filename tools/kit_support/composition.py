@@ -103,6 +103,9 @@ def composition(kit: dict) -> list[str]:
     methodology = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
     problems += [f"{METHODOLOGY}: {line}" for line in shape_problems(methodology, METHODOLOGY_FORM)]
     problems += [f"{METHODOLOGY}: {line}" for line in rule_setting_problems(methodology)]
+    budget = max(entry["budget"] for entry in methodology["review"]["passes"])
+    if methodology["review"]["limits"]["stallRounds"] <= budget:
+        problems.append(msg("kit_review_stall_low", methodology["review"]["limits"]["stallRounds"], budget))
     registry = json.loads((KIT / "payload/.harness/templates/variables.json").read_text(encoding="utf-8"))["variables"]
     table = (KIT / "docs/reference/templates.md").read_text(encoding="utf-8").partition("## Переменные агента")[2]
     if dict(re.findall(r"^\| `(\w+)` \| (.+) \|$", table, re.M)) != {name: entry["about"] for name, entry in registry.items()}:
