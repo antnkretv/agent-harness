@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 import os
 import sys
 
@@ -26,7 +25,6 @@ def app_hook_directories(configured_apps: list[dict[str, str]]) -> list[str]:
 
 
 def main() -> int:
-    argparse.ArgumentParser().parse_args()
     failures = [msg("app_hooks_foreign", directory) for directory in app_hook_directories(get_records("apps", []))]
     if failures:
         print("\n" + msg("app_hooks_diverged"))
