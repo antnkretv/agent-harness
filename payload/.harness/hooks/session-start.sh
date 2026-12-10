@@ -73,8 +73,6 @@ if [ "$status" -ne 0 ]; then
   say @session_log "$log" >&2
 elif [ "$failed" -ne 0 ]; then
   say @session_log "$log"
-else
-  say @session_ready "$log"
 fi
 
 exit "$status"

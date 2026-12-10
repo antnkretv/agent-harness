@@ -197,7 +197,7 @@ class GitLabForge(forge.Forge):
 
     def missing(self) -> str:
         project = self.repo()
-        return "" if PROJECT.fullmatch(project) else msg("gitlab_bad_project", project or msg("gitlab_value_empty"))
+        return "" if PROJECT.fullmatch(project) else msg("gitlab_bad_project", project or msg("value_empty"))
 
     def repo(self) -> str:
         return os.environ.get("CI_PROJECT_PATH") or rest.literal(self.settings, "project")
@@ -586,9 +586,7 @@ class GitLabForge(forge.Forge):
                 kept = self._request("PUT", f"hooks/{hooks[0]['id']}", payload)
             else:
                 kept = self._request("POST", "hooks", payload, ok=(200, 201))
-            status = msg("gitlab_hook_made", branch, kept.get("id"), trigger.get("id"))
-        else:
-            status = msg("gitlab_hook_kept", branch, kept.get("id"), trigger.get("id"))
+        status = msg("gitlab_hook", branch, kept.get("id"), trigger.get("id"))
         for hook in hooks:
             if hook.get("id") != kept.get("id"):
                 self._request("DELETE", f"hooks/{hook['id']}", ok=(200, 204))

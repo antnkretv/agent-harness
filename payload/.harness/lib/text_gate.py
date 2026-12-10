@@ -63,7 +63,7 @@ def title_faults(title: str) -> list[str]:
     title = forge.merged_title(title.strip())
     fault = header_fault(title)
     if fault == "format":
-        return [msg("textlint_title_format", title)]
+        return [msg("textlint_title", title, "commit/title")]
     if fault.startswith("long "):
         return [msg("textlint_title_long", fault[len("long "):], HEADER_CHARS)]
     return []
@@ -131,7 +131,7 @@ def evaluate(payload: dict) -> str | None:
         if field == "title" and action in tools.changes:
             unsigned.extend(title_faults(text))
         elif field == "title" and action in tools.documents and not title_match(ISSUE_TITLE, text.strip()):
-            unsigned.append(msg("textlint_issue_title", text.strip()))
+            unsigned.append(msg("textlint_title", text.strip(), "issue/title"))
         if foreign_field(field, text):
             unsigned.append(msg("textlint_language", field))
         if template := altered(text):

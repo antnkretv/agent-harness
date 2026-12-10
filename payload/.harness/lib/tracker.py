@@ -246,7 +246,7 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
         if args.command == "comment":
             body = sign(body)
         if args.command == "create" and not title_match(ISSUE_TITLE, args.title.strip()):
-            print(msg("textlint_issue_title", args.title.strip()), file=sys.stderr)
+            print(msg("textlint_title", args.title.strip(), "issue/title"), file=sys.stderr)
             return 1
         if reason := refusal(body, document=args.command != "comment"):
             print(reason, file=sys.stderr)
