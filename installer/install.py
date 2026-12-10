@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import shutil
@@ -8,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .catalog import effective, enabled, load_catalog, load_kit, validate
+from .catalog import effective, enabled, load_catalog, load_kit, load_methodology, unmet, validate
 from .documents import json_indent, json_text
 from .render import VALE_CONFIG, VALE_GLOSSARY, plan, remediation
 from .resources import (
@@ -134,6 +135,32 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
     return installer, placed_layer(root, planned, kit, tree, quiet, warned)
 
 
+def filled_defaults(data: dict, catalog: dict) -> dict | None:
+    paths, added = enabled(effective(data)), []
+
+    def fill(holder: object, specs: dict) -> None:
+        if not isinstance(holder, dict) or holder.get("enabled") is False or not specs:
+            return
+        values = holder.get("settings") if isinstance(holder.get("settings"), dict) else {}
+        missing = {key: copy.deepcopy(meta["default"]) for key, meta in specs.items()
+                   if "default" in meta and not meta.get("fixed") and not unmet(meta, paths) and key not in values}
+        if missing:
+            holder["settings"] = {**values, **missing}
+            added.append(missing)
+
+    for name, holder in [("git", data.get("git")), *(data.get("modules") or {}).items()]:
+        spec = catalog["git"] if name == "git" else catalog["modules"].get(name)
+        if not spec or not isinstance(holder, dict):
+            continue
+        fill(holder, spec.get("settings", {}))
+        for extension, part in (holder.get("extensions") or {}).items():
+            fill(part, spec.get("extensions", {}).get(extension, {}).get("settings", {}))
+    rules = data.get("rules") if isinstance(data.get("rules"), dict) else {}
+    for rule in load_methodology()["rules"]:
+        fill(rules.get(rule["id"]), rule.get("settings") or {})
+    return data if added else None
+
+
 def apply(args: argparse.Namespace) -> int:
     quiet = getattr(args, "quiet", False)
     root = repository(args.target)
@@ -142,6 +169,8 @@ def apply(args: argparse.Namespace) -> int:
     kit_dir = kit_root()
     kit = load_kit(kit_dir)
     catalog = load_catalog()
+    if not args.dry_run:
+        manifest_rewritten(root, lambda data: filled_defaults(data, catalog))
     raw = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     project = effective(raw)
     problems = validate(raw, root, catalog)

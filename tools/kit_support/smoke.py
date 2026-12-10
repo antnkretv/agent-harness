@@ -335,7 +335,15 @@ class Smoke:
         kept = Path(next(iter(folders))) / "smoke-kept.txt"
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_text("kept\n", encoding="utf-8")
+        trimmed = self.read_json(PROJECT)
+        del trimmed["modules"]["agents"]["settings"]["rounds"], trimmed["rules"]["pr-size"]["settings"]["lines"]
+        trimmed["rules"]["pr-size"]["settings"]["files"] = 77
+        self.write_json(PROJECT, trimmed)
         self.expect(msg("smoke_sessions_reinstall"), self.apply())
+        refilled = self.read_json(PROJECT)
+        self.check(msg("smoke_defaults_refilled"), "rounds" in refilled["modules"]["agents"]["settings"]
+                   and "lines" in refilled["rules"]["pr-size"]["settings"] and refilled["rules"]["pr-size"]["settings"]["files"] == 77)
+        run(["git", "checkout", "-q", "--", PROJECT], self.repo)
         self.check(msg("smoke_sessions_shared"), len(folders) == 1 and kept.is_file() and not kept.is_relative_to(self.repo)
                    and "/sessions/" in kept.as_posix())
         lock = self.read_json(LOCK)["kit"]
