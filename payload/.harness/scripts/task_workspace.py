@@ -14,7 +14,6 @@ from manifest import required
 from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, digest, locked, write_json
 
-SETTINGS = ".harness/settings.env"
 
 def zero(sha: str) -> bool:
     return set(sha) == {"0"}
@@ -194,20 +193,8 @@ class Workspace:
         if not self.attached(path, branch, expected) or git("rev-parse", "HEAD", cwd=path) != expected or dirty(path):
             raise Blocked(msg("workspace_record_invalid", branch))
         self.placed(path)
-        self.settings(path)
         data["phase"] = "active"
         self.save(data)
-
-    def settings(self, path: Path) -> None:
-        source, target = self.common.parent / SETTINGS, path / SETTINGS
-        if (not source.is_file() or not target.parent.is_dir() or target.exists() or linked(target)
-                or not git("check-ignore", "--", SETTINGS, cwd=path, check=False)):
-            return
-        try:
-            target.symlink_to(source)
-        except OSError as error:
-            shutil.copyfile(source, target)
-            print(msg("workspace_settings_copied", target, error), file=sys.stderr)
 
     def records(self) -> list[dict]:
         rows = []

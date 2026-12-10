@@ -654,6 +654,14 @@ class Smoke:
         settings = self.repo / SETTINGS
         kept = settings.read_text(encoding="utf-8")
         settings.write_text(kept + "GITLAB_TOKEN=from-settings\n", encoding="utf-8")
+        copy = self.work / "settings-copy"
+        run(["git", "worktree", "add", "-q", "--detach", str(copy)], self.repo)
+        lib = str(self.repo / ".harness/kit/lib")
+        seen = run([sys.executable, "-c", f"import sys; sys.path.insert(0, {lib!r}); import manifest; "
+                                          f"manifest.set_root({str(copy)!r}); print(manifest.environ('GITLAB_TOKEN') or '-')"],
+                   copy, {"GITLAB_TOKEN": "", "CI": ""}).stdout.strip()
+        run(["git", "worktree", "remove", "--force", str(copy)], self.repo)
+        self.check(msg("smoke_settings_main_clone"), seen == "from-settings" and not (copy / SETTINGS).exists())
         for name, env, said in (("local", {"GITLAB_TOKEN": "from-os", "CI": ""}, "from-settings"),
                                 ("ci", {"GITLAB_TOKEN": "from-os", "CI": "true"}, "from-os")):
             done = run(read, self.repo, env)

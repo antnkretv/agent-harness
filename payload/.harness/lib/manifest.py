@@ -429,9 +429,24 @@ def in_ci() -> bool:
     return os.environ.get("CI") == "true"
 
 
+def main_root() -> str:
+    folder = os.path.join(_ROOT, ".git")
+    try:
+        if os.path.isfile(folder):
+            with open(folder, encoding="utf-8") as handle:
+                folder = os.path.join(_ROOT, handle.read().partition(":")[2].strip())
+        common = os.path.join(folder, "commondir")
+        if os.path.isfile(common):
+            with open(common, encoding="utf-8") as handle:
+                folder = os.path.join(folder, handle.read().strip())
+    except OSError:
+        return _ROOT
+    return os.path.dirname(os.path.realpath(folder))
+
+
 def local_settings() -> dict[str, str]:
     try:
-        with open(harness_file("settings.env"), encoding="utf-8") as handle:
+        with open(os.path.join(main_root(), ".harness", "settings.env"), encoding="utf-8") as handle:
             lines = handle.read().splitlines()
     except OSError:
         lines = []
