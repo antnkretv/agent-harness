@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
+from agent_hook import sessions_dir  # noqa: E402
 from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, msg, required  # noqa: E402
 import template_files  # noqa: E402
 import text_data  # noqa: E402
@@ -369,14 +370,8 @@ def command_form(args: argparse.Namespace) -> int:
     return 0
 
 
-def sessions(tree: str) -> Path:
-    from agent_hook import sessions_dir
-
-    return sessions_dir(Path(tree))
-
-
 def head_report(tree: str, template: str, head: str) -> tuple[str, str]:
-    folder = sessions(tree)
+    folder = sessions_dir(Path(tree))
     found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
         if folder.is_dir() else []
     for path in found:
@@ -392,7 +387,7 @@ def uncovered(text: str, items: list[str]) -> list[str]:
 
 def emit(out: str | None, text: str, name: str) -> None:
     if not out:
-        folder = sessions(ROOT)
+        folder = sessions_dir(Path(ROOT))
         folder.mkdir(parents=True, exist_ok=True)
         out = str(folder / f"{name.replace('/', '-')}-{text_data.digest(text)[:12]}.md")
         print(out)
