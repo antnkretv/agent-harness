@@ -71,7 +71,7 @@ def configured(args: argparse.Namespace, change: bool) -> int:
 
 
 def settings_of(project: dict) -> dict[str, tuple[object, dict]]:
-    return {f"{prefix}.settings.{key}": (value, (specs or {}).get(key, {}) if specs is not None else None)
+    return {f"{prefix}.settings.{key}": (value, specs.get(key, {}) if specs is not None else None)
             for prefix, holder, specs in manifest_defaults().setting_holders(project, load_catalog(), load_methodology()["rules"])
             if prefix.partition(".")[0] != GIT and isinstance(holder.get("settings"), dict) for key, value in holder["settings"].items()}
 
