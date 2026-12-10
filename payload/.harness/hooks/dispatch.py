@@ -44,12 +44,16 @@ def git_dir(root: Path) -> Path:
 
 
 @lru_cache(maxsize=None)
-def harness_root(root: Path) -> Path:
+def common_dir(root: Path) -> Path:
     folder = git_dir(root)
     common = folder / "commondir"
     if common.is_file():
         folder = folder / common.read_text(encoding="utf-8").strip()
-    return folder.resolve() / "harness"
+    return folder.resolve()
+
+
+def harness_root(root: Path) -> Path:
+    return common_dir(root) / "harness"
 
 
 def kit_cache(root: Path) -> Path:

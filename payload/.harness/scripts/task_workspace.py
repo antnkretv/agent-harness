@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import sys
 
-from agent_hook import sessions_dir
+from agent_hook import common_dir, sessions_dir
 from ci_common import GitError, forge, git, install_kit, linked, msg, record_files, tracker
 from kit_paths import GITHOOKS_TASK
 from manifest import required
@@ -78,7 +78,7 @@ def issue_type(issue) -> str:
 class Workspace:
     def __init__(self, root: str | Path):
         self.root = Path(root).resolve()
-        self.common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=self.root)).resolve()
+        self.common = common_dir(self.root)
         self.directory = self.common / "harness" / "tasks"
         self.reviews = sessions_dir(self.root) / "review"
         self.directory.mkdir(parents=True, exist_ok=True)

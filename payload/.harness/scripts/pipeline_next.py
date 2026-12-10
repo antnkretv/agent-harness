@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from agent_hook import harness_root, session_file, sessions_dir, skill_call
+from agent_hook import common_dir, harness_root, session_file, sessions_dir, skill_call
 from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
 from manifest import module_paths
@@ -58,10 +58,6 @@ def agent_kind(agent: str) -> str:
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def common(root: Path) -> Path:
-    return harness_root(root).parent
 
 
 def harness_dir(root: Path, name: str) -> Path:
@@ -1088,7 +1084,7 @@ def cli(argv: list[str]) -> int:
 
 
 def await_merge(root: Path, change: int, detach: bool) -> int:
-    main = common(root).parent
+    main = common_dir(root).parent
     if watching(root, change):
         print(msg("gate_watch_running", change))
         return 0

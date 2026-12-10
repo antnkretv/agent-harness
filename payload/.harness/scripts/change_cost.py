@@ -208,7 +208,7 @@ def documents(state: dict, work: Path) -> dict:
 
     since = moment(state.get("since", ""))
     items = [item for log in (path, *session_cost.subagents(path)) for item in session_log.journal(log, since)]
-    docs = session_log.top(session_log.reads(items, str(work), str(pipeline_next.common(work).parent), skills=True))
+    docs = session_log.top(session_log.reads(items, str(work), str(pipeline_next.common_dir(work).parent), skills=True))
     return {"documents": docs, "kind": pipeline_next.agent_kind(state.get("agent", ""))} if docs else {}
 
 

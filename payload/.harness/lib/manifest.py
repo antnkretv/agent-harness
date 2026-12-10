@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import copy
+import functools
 import importlib
+import importlib.util
 import json
 import os
+from pathlib import Path
 import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
@@ -404,19 +407,21 @@ def in_ci() -> bool:
     return os.environ.get("CI") == "true"
 
 
+@functools.cache
+def dispatch():
+    sibling = os.path.join(KIT, "hooks", "dispatch.py")
+    spec = importlib.util.spec_from_file_location(
+        "harness_dispatch", sibling if os.path.isfile(sibling) else os.path.join(_ROOT, ".harness", "hooks", "dispatch.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def main_root() -> str:
-    folder = os.path.join(_ROOT, ".git")
     try:
-        if os.path.isfile(folder):
-            with open(folder, encoding="utf-8") as handle:
-                folder = os.path.join(_ROOT, handle.read().partition(":")[2].strip())
-        common = os.path.join(folder, "commondir")
-        if os.path.isfile(common):
-            with open(common, encoding="utf-8") as handle:
-                folder = os.path.join(folder, handle.read().strip())
+        return str(dispatch().common_dir(Path(_ROOT)).parent)
     except OSError:
         return _ROOT
-    return os.path.dirname(os.path.realpath(folder))
 
 
 def local_settings() -> dict[str, str]:

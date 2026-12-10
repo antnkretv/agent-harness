@@ -7,7 +7,8 @@ import json
 import os
 from pathlib import Path
 
-from ci_common import KIT_LINK, base_read, file_hash, git, git_run, linked, msg, placed_digest, step_docs
+from agent_hook import common_dir
+from ci_common import KIT_LINK, base_read, file_hash, git_run, linked, msg, placed_digest, step_docs
 from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, project_values
 from file_lock import Busy, locked as file_locked
 
@@ -77,10 +78,7 @@ def journals(common: Path) -> Path:
 
 class Journal:
     def __init__(self, source: SourceTree, context: str):
-        directory = Path(git("rev-parse", "--git-common-dir", cwd=source.path))
-        if not directory.is_absolute():
-            directory = Path(source.path, directory)
-        self.directory = journals(directory) / context
+        self.directory = journals(common_dir(Path(source.path))) / context
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / "state.json"
         self.context = context
