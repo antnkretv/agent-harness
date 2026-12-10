@@ -265,7 +265,8 @@
       "audit": true,
       "steps": [
         {"id": "simplify", "executor": "agent", "needs": ["committed"], "done": ["simplified"], "scope": "round"},
-        {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]}
+        {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]},
+        {"id": "self-check", "executor": "agent", "needs": ["clean"], "done": ["self-checked"], "scope": "round"}
       ]
     },
     "draft-pr": {

@@ -260,6 +260,14 @@ def simplified(context) -> None:
     reported(context, "report/simplify", authored_files(context))
 
 
+def self_checked(context) -> None:
+    import agent_results
+
+    folder = context.path / ".harness/kit/prompts/review"
+    reported(context, "report/self-check", [f"{name}.{number}" for name in ("code", "requirements", "architecture")
+                                            for number in agent_results.classes((folder / f"{name}.md").read_text(encoding="utf-8"))])
+
+
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
@@ -275,6 +283,7 @@ FACTS = {
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "MainClone")}, after="retire-workspace"),
     "simplified": Fact(done=simplified),
+    "self-checked": Fact(done=self_checked),
 }
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),

@@ -88,6 +88,11 @@
       "about": "итог сессии агента",
       "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
     },
+    "SelfCheckReport": {
+      "about": "итог самопроверки по классам проходов ревью",
+      "form": "forms/self-check",
+      "prompt": ".harness/kit/prompts/steps/simplification/self-check.md#self-check"
+    },
     "SimplifyReport": {
       "about": "итог упрощения",
       "form": "forms/simplify",

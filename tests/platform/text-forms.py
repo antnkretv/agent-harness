@@ -98,11 +98,17 @@ def report_cases(work: Path) -> None:
     path, body = text_templates.head_report(str(ROOT), "report/simplify", head)
     report("отчет упрощения найден для текущей головы", done.returncode == 0 and path == done.stdout.strip(), refusal or done.stderr)
     report("отчет называет непокрытый файл списка", text_templates.uncovered(body, ["kept.py", "missed.py"]) == ["missed.py"], body)
+    checked_form, _ = skeleton("SelfCheckReport")
+    source.write_text(checked_form.replace(FILL, "- code.1: нет находок"), encoding="utf-8")
+    text("render", "report/self-check", "--set-file", f"SelfCheckReport={source}")
+    _, body = text_templates.head_report(str(ROOT), "report/self-check", head)
+    report("самопроверка называет номер класса без строки", text_templates.uncovered(body, ["code.1", "code.2"]) == ["code.2"], body)
     form, _ = skeleton("ChangeBody")
     source.write_text(filled(form), encoding="utf-8")
     done = text("render", "change/description", "--set-file", f"ChangeBody={source}")
     described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
-    report("описание PR берет отчет текущей головы", "- `kept.py`: правок нет" in described, described)
+    report("описание PR берет отчеты текущей головы", "- `kept.py`: правок нет" in described and "- code.1: нет находок" in described,
+           described)
 
 
 def main() -> int:

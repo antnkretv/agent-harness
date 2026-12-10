@@ -27,7 +27,7 @@
   затраты подставляет команда `render`.
 - **Форма задачи:** `.harness/kit/templates/issue/request.md` вне git проекта. Агент пишет ее разделы в `${IssueText}` шаблона `issue/task`.
 - **Формы отчетов:** `.harness/kit/templates/forms/<имя>.md`:
-  `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`,
+  `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`, `forms/self-check` у `${SelfCheckReport}`,
   `forms/delegated` у `${DelegatedReport}`. Форма не публикуется сама: ее называет поле `form`
   переменной. Форму, не названную полем `form`, гейт шаблонов отклоняет.
 - `.harness/kit/scripts/text_templates.py` - рендер, справка и гейт; [`template_files.py`](../../payload/.harness/lib/template_files.py) - место шаблона и один разбор заголовков `commit/title` (коммит и PR) и `issue/title` (задача): пустая переменная снимает свою часть вместе со скобками и пробелом, `Type` и `Summary` обязательны, `IssueKey` - ключ задачи из ветки; там же один разбор и сборка имени ветки `branch/name` для `task-worktree.py`, ключа задачи из ветки и гейтов, где пустой `IssueKey` снимается со следующим разделителем, а `Flow` - поток gitflow. По нему сверяют заголовок `render`, гейт `commit-format`, проверка текста агента и `tracker.py create`; заголовок задачи алерта шаблон не задает.
@@ -170,7 +170,7 @@
 | `issue/alert`, `comment/alert-episode`, `comment/alert-note` | issue алерта, срабатывание и запись конвейера разбора | `alert-triage.py` через адаптер трекера, маркеры состояния дописывает скрипт |
 | `commit/message` | сообщение коммита агента и коммита слияния | агент: `git commit -F`; при мерже - по `.harness/kit/process.md` §3 |
 | `change/description` | описание PR: разделы формы, связь с задачей (`--issue`, `--refs`), блок "Статистика сессии" (`--session`), маркер данных | агент: тело PR коннектором, `forge.py open-change` или `forge.py edit-change` |
-| `report/review`, `report/simplify`, `report/delegated` | итог skill ревью, упрощения, ответ исполнителя постановки | агент: последнее сообщение сессии |
+| `report/review`, `report/simplify`, `report/self-check`, `report/delegated` | итог skill ревью, упрощения, самопроверки, ответ исполнителя постановки | агент: последнее сообщение сессии; отчеты упрощения и самопроверки с SHA головы - в `.git/harness/sessions/`, их берут `--done` шага и `${ChangeReports}` описания PR |
 | `report/session` | итоговый отчет сессии конвейера | агент: последнее сообщение сессии, вывод `pipeline-run.py next change --session <id> --report -` с итогом на входе |
 
 Сообщение коммита и отчет площадка не публикует: `render` и гейт выводят их без маркера данных и без
@@ -212,6 +212,7 @@
 | `ReviewReport` | итог skill ah-review |
 | `ReviewResult` | суждение прохода ревью: поле body ответа |
 | `Scope` | область заголовка коммита; не нужна - пусто |
+| `SelfCheckReport` | итог самопроверки по классам проходов ревью |
 | `SessionSummary` | итог сессии агента |
 | `Slug` | кебаб-кейс по смыслу задачи для имени ветки |
 | `SimplifyReport` | итог упрощения |
