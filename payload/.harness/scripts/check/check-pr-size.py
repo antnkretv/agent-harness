@@ -11,7 +11,7 @@ import script_paths  # noqa: E402,F401
 from ci_common import (TASK_BASE, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
                        shell_files, msg, release_change, gate_git, git)
 from generated_sources import authored  # noqa: E402
-from manifest import methodology, rule_setting  # noqa: E402
+from manifest import methodology, rule_setting, rules_by_id  # noqa: E402
 from markdown_text import without_code  # noqa: E402
 
 LARGEST = 5
@@ -89,7 +89,7 @@ def main() -> int:
     if given:
         print(msg("size_reason", given))
         return 0
-    print(msg("size_over", label, size.get("doc", "")))
+    print(msg("size_over", label, rules_by_id()["pr-size"]["doc"]))
     print(msg("size_largest", ", ".join(f"{path} ({count})" for path, count in
                                         sorted(rows, key=lambda row: -row[1])[:LARGEST])))
     return 1

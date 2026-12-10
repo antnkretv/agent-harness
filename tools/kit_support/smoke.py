@@ -323,6 +323,13 @@ class Smoke:
         self.settled("gates")
         self.expect(msg("smoke_check_all"), [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base])
         self.expect(msg("smoke_kit_anchors"), [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
+        saved = (self.repo / PROJECT).read_text(encoding="utf-8")
+        limited = self.read_json(PROJECT)
+        limited.setdefault("rules", {})["pr-size"] = {"enabled": True, "settings": {"files": 1, "lines": 1}}
+        self.write_json(PROJECT, limited)
+        self.expect(msg("smoke_pr_size_over"), [sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--base", self.base],
+                    1, reason=".harness/kit/process.md#3-pull-requests")
+        (self.repo / PROJECT).write_text(saved, encoding="utf-8")
         uncalled = uncalled_prompts(self.repo, run)
         self.problems += uncalled
         self.check(msg("smoke_prompts_called"), not uncalled)
