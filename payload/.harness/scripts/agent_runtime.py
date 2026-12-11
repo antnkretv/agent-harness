@@ -9,28 +9,20 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
 from pathlib import Path
 from ci_common import GitError, annotation, msg, warn
 from manifest import methodology
 from agent_lifecycle import execute, on_signal
-from agent_hook import DENIALS_ENV
+from agent_hook import DENIALS_ENV, agent
 import agent_links
 from agent_models import Outcome, Refused, Session, SessionError, Stopped
-from agent_provider import BINARIES, KINDS, SCHEMA, claude_command, codex_command, cursor_command, environment, identity, read_prompt
-from agent_results import classes, codex_outcome, coverage, coverage_report, events, stream_outcome, verdict
+from agent_provider import BINARIES, KINDS, SCHEMA, command, environment, identity, read_prompt
+from agent_results import classes, coverage, coverage_report, events, verdict
 from permission_policy import WRITE_TOOLS, declared_denies, tool_entries
 from pipeline_state import Blocked
 from task_workspace import Workspace
 import session_cost
 import text_templates
-
-COMMANDS: dict[str, Callable[[Session], list[str]]] = {
-    "claude-code": claude_command, "codex": codex_command, "cursor": cursor_command}
-
-OUTCOMES: dict[str, Callable[[Session, Path, int], Outcome]] = {
-    "claude-code": stream_outcome, "codex": codex_outcome, "cursor": stream_outcome}
-
 
 def denials(ledger: Path) -> list[dict] | None:
     try:
@@ -46,7 +38,7 @@ def run(args: argparse.Namespace) -> int:
     started = time.monotonic()
     temp = Path(tempfile.mkdtemp(prefix="agent-run-"))
     outcome, text, comments, covered, ok = Outcome(), "", [], None, False
-    session = None
+    session, runner = None, agent(args.provider)
     for name in ("SIGINT", "SIGTERM"):
         signal.signal(getattr(signal, name), on_signal)
     try:
@@ -94,9 +86,9 @@ def run(args: argparse.Namespace) -> int:
                     agent_links.ensure(session.workdir)
                 except OSError as error:
                     raise SessionError(msg("agent_run_links_failed", error)) from None
-            code = execute(session, COMMANDS[args.provider](session), log)
+            code = execute(session, command(session, runner), log)
         for attempt in range(2):
-            outcome = OUTCOMES[args.provider](session, log, code)
+            outcome = runner.outcome(session, log, code)
             if not outcome.ok:
                 raise SessionError(outcome.text.strip() or msg("agent_run_failed", args.provider, code))
             if args.mode != "review":
@@ -110,7 +102,7 @@ def run(args: argparse.Namespace) -> int:
                     raise
                 print(refusal, file=sys.stderr, flush=True)
                 session.prompt += "\n\n" + text_templates.prompt("review/retry", {"Refusal": str(refusal)})
-                code = execute(session, COMMANDS[args.provider](session), log)
+                code = execute(session, command(session, runner), log)
         if args.mode == "review":
             covered = coverage(events(log), session.workdir, args.inputs, f"{args.provider} {log}",
                                required=args.review_purpose != "process-audit")

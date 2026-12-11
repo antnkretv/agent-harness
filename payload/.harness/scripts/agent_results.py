@@ -42,31 +42,6 @@ def stream_outcome(session: Session, log: Path, code: int) -> Outcome:
     return Outcome(ok=ok, text=text, structured=result.get("structured_output"), usage=session_cost.usage(result))
 
 
-def codex_outcome(session: Session, log: Path, code: int) -> Outcome:
-    completed, failure = False, None
-    turns = []
-    for event in events(log):
-        if event.get("type") == "turn.completed":
-            completed = True
-            turns.append(session_cost.usage(event))
-        elif event.get("type") in ("turn.failed", "error"):
-            failure = event
-    final = session.temp / "last-message.md"
-    text = final.read_text(encoding="utf-8") if final.is_file() else ""
-    usage = session_cost.total(turns)
-    if code == 0 and completed and failure is None and text.strip():
-        return Outcome(ok=True, text=text, usage=usage)
-    return Outcome(text=failure_text(failure), usage=usage)
-
-
-def failure_text(event: dict | None) -> str:
-    if not event:
-        return ""
-    error = event.get("error")
-    message = error.get("message") if isinstance(error, dict) else event.get("message")
-    return message if isinstance(message, str) else ""
-
-
 def json_object(text: str) -> object:
     candidates = [text.strip()]
     fenced = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.DOTALL)

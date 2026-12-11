@@ -81,6 +81,7 @@ def note(payload: object, denied: bool) -> None:
 
 class Agent:
     kind = ""
+    env: tuple[str, ...] = ()
 
     def __init__(self, settings: dict):
         self.settings = settings
@@ -108,6 +109,17 @@ class Agent:
     def start_env(self) -> dict[str, str]:
         return {}
 
+    def link(self) -> str:
+        return ""
+
+    def command(self, session) -> list[str]:
+        raise NotImplementedError(self.kind)
+
+    def outcome(self, session, log, code: int):
+        from agent_results import stream_outcome
+
+        return stream_outcome(session, log, code)
+
 
 def extensions() -> dict[str, dict]:
     return manifest.catalog_module(manifest.AGENTS).get("extensions") or {}
@@ -116,7 +128,7 @@ def extensions() -> dict[str, dict]:
 def agent(kind: str) -> Agent:
     try:
         found = manifest.adapter(manifest.AGENTS, kind) if kind in extensions() else None
-    except Exception:
+    except ImportError:
         found = None
     found = found or Agent({})
     found.kind = kind

@@ -801,15 +801,6 @@ def calling(calls: dict[str, list[tuple[str, str]]], command: str) -> str:
 
 
 def check_kinds(problems: list[str]) -> None:
-    from agent_runtime import COMMANDS, OUTCOMES
-    from session_log import READERS
-    for part, table in (("agent_runtime.COMMANDS", COMMANDS), ("agent_runtime.OUTCOMES", OUTCOMES),
-                        ("session_log.READERS", READERS)):
-        for kind in RUNNER_KINDS:
-            if kind not in table:
-                problems.append(msg("pipeline_runner_adapter_missing", kind, part))
-        for kind in sorted(set(table) - set(RUNNER_KINDS)):
-            problems.append(msg("pipeline_runner_adapter_extra", kind, part))
     from pipeline_readiness import Readiness
     coded = sorted(Readiness(None).ready_readers())
     if coded != sorted(engine.readers()):

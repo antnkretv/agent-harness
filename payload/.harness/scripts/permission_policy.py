@@ -1,7 +1,5 @@
 from __future__ import annotations
-import json
 import re
-import shlex
 from ci_common import msg
 from agent_hook import SHELL_ENTRY, WRITE_TOOLS, tool_entries
 from agent_models import SessionError
@@ -35,77 +33,13 @@ def declared_denies(records: list[dict]) -> list[str]:
     return entries
 
 
-def executable_denies(spec: str, review: bool, provider: str = "codex") -> str:
+def unallowed(provider: str, entries: list[str]) -> None:
+    if entries:
+        raise SessionError(msg("agent_run_allow_unenforced", provider, ", ".join(entries)))
+
+
+def executable_denies(spec: str, review: bool, enforced: tuple[str, ...] = ()) -> str:
     entries = tool_entries(spec)
     if review:
-        enforced = (*WRITE_TOOLS, "WebFetch", "WebSearch") if provider == "codex" else WRITE_TOOLS
-        entries = [entry for entry in entries if entry not in enforced]
+        entries = [entry for entry in entries if entry not in (*WRITE_TOOLS, *enforced)]
     return ",".join(entries)
-
-
-def codex_deny(spec: str) -> list[str]:
-    rules, skipped = [], []
-    for entry in tool_entries(spec):
-        command = shell_command(entry)
-        try:
-            words = shlex.split(command)
-        except ValueError:
-            words = []
-        if not words or GLOB.search(command) or SHELL_META.search(command):
-            skipped.append(entry)
-            continue
-        tokens = ", ".join(json.dumps(word, ensure_ascii=False) for word in words)
-        rules.append(f'prefix_rule(pattern = [{tokens}], decision = "forbidden")')
-    unenforced("codex", skipped)
-    return rules
-
-
-CURSOR_READ = ("Read", "Grep", "Glob")
-CURSOR_SESSION = ("TodoWrite", "Task", "Skill")
-
-
-def cursor_shell(entry: str) -> str:
-    command = shell_command(entry)
-    if not command or ":" in command or SHELL_META.search(command):
-        return ""
-    binary, _, arguments = command.partition(" ")
-    suffix = PREFIX_SUFFIX.search(entry[5:-1])
-    tail = suffix.group().replace(":", "") if suffix else ""
-    return "Shell(" + binary + (":" + arguments + tail if arguments else "") + ")"
-
-
-def cursor_allow(spec: str) -> list[str]:
-    allow, skipped = [], []
-    for entry in tool_entries(spec):
-        shell = cursor_shell(entry) if not GLOB.search(shell_command(entry)) else ""
-        if shell:
-            allow.append(shell)
-        elif entry in CURSOR_READ:
-            allow.append("Read(**)")
-        elif entry in WRITE_TOOLS:
-            allow.append("Write(**)")
-        elif tool := re.fullmatch(r"mcp__([A-Za-z0-9-]+(?:_[A-Za-z0-9-]+)*)(?:__([\w-]+))?", entry):
-            allow.append("Mcp(" + tool.group(1) + ":" + (tool.group(2) or "*") + ")")
-        elif entry not in CURSOR_SESSION:
-            skipped.append(entry)
-    if skipped:
-        raise SessionError(msg("agent_run_allow_unenforced", "cursor", ", ".join(skipped)))
-    return list(dict.fromkeys(allow))
-
-
-def cursor_deny(spec: str) -> list[str]:
-    deny, skipped = [], []
-    for entry in tool_entries(spec):
-        shell = cursor_shell(entry)
-        if shell:
-            deny.append(shell)
-        elif entry in WRITE_TOOLS:
-            deny.append("Write(**)")
-        elif entry == "WebFetch":
-            deny.append("WebFetch(*)")
-        elif entry == "WebSearch":
-            continue
-        else:
-            skipped.append(entry)
-    unenforced("cursor", skipped)
-    return list(dict.fromkeys(deny))
