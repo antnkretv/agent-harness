@@ -324,33 +324,17 @@ class Smoke:
         self.settled("gates")
         self.expect("check_all", [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base])
         self.expect("kit_anchors", [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
-        where = [sys.executable, "-c", "import sys; from pathlib import Path; sys.path.insert(0, '.harness/kit/lib'); "
-                                       "import manifest; print(manifest.sessions_dir(Path(sys.argv[1])))"]
-        copy = self.work / "sessions-copy"
-        run(["git", "worktree", "add", "-q", "-b", "smoke-sessions", str(copy)], self.repo)
-        folders = {run(where + [str(tree)], self.repo).stdout.strip() for tree in (self.repo, copy)}
-        kept = Path(next(iter(folders))) / "smoke-kept.txt"
-        kept.parent.mkdir(parents=True, exist_ok=True)
-        kept.write_text("kept\n", encoding="utf-8")
         trimmed = self.read_json(PROJECT)
         del trimmed["modules"]["agents"]["settings"]["rounds"], trimmed["rules"]["pr-size"]["settings"]["lines"], trimmed["ignored"]
         trimmed["rules"]["pr-size"]["settings"]["files"] = 77
         self.write_json(PROJECT, trimmed)
-        self.expect("sessions_reinstall", self.apply())
+        self.expect("defaults_reinstall", self.apply())
         refilled = self.read_json(PROJECT)
         run(["git", "checkout", "-q", "--", PROJECT], self.repo)
         self.check("defaults_refilled", "rounds" in refilled["modules"]["agents"]["settings"]
                    and "lines" in refilled["rules"]["pr-size"]["settings"] and refilled["rules"]["pr-size"]["settings"]["files"] == 77
                    and refilled["ignored"] == self.read_json(PROJECT)["ignored"]
                    and ("**/Migrations/**" in refilled["ignored"]) == ("dotnet" in self.adapters))
-        self.check("sessions_shared", len(folders) == 1 and kept.is_file() and not kept.is_relative_to(self.repo)
-                   and "/sessions/" in kept.as_posix())
-        lock = self.read_json(LOCK)["kit"]
-        allowed = f"~/.cache/{lock['name']}-{lock['version']}/sessions"
-        self.check("sessions_allowed", all(allowed in self.read(path) for path in
-                                                      (".claude/settings.json", ".cursor/cli.json", ".codex/config.toml")))
-        run(["git", "worktree", "remove", "--force", str(copy)], self.repo)
-        run(["git", "branch", "-q", "-D", "smoke-sessions"], self.repo)
         tracked = run(["git", "ls-files", "--", ".harness"], self.repo).stdout.split()
         self.check("reference_local", (self.repo / ".harness/kit/reference/gates.md").is_file()
                    and not any(path.startswith(".harness/kit/") for path in tracked)
@@ -470,7 +454,7 @@ class Smoke:
         done = run([sys.executable, ".harness/kit/scripts/text_templates.py", "form", name], self.repo)
         draft = Path(done.stdout.strip())
         return done.returncode == 0 and draft.is_file() and "<!-- fill -->" in draft.read_text(encoding="utf-8") \
-            and "/sessions/" in draft.as_posix() and not draft.is_relative_to(self.repo)
+            and draft.is_relative_to(self.repo / ".harness" / "session")
 
     def templated(self) -> None:
         folder = ".harness/project/templates/"

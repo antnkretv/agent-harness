@@ -228,6 +228,7 @@
     "commit": {},
     "release-wait": {"id": "release-wait"}
   },
+  "tasks": {"root": ".harness/worktrees", "session": ".harness/session", "paths": {"tree": "tree", "session": "session", "review": "session/review-{head}"}},
   "pipelines": {
     "change": ["develop", "simplification", "draft-pr", "review", "final-gates", "merge"],
     "release": ["release-cut", "release-merge", "release-deliver", "release-back-merge"],

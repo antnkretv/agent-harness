@@ -14,6 +14,7 @@ from .catalog import (
     docs_target,
     enabled,
     holds,
+    load_methodology,
     lookup,
     manifest_defaults,
     owner,
@@ -85,6 +86,7 @@ ALL_GATES = "./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py
 
 def computed(kit: dict, project: dict) -> dict[str, str]:
     paths = enabled(project)
+    tasks = load_methodology()["tasks"]
     vale = wanted({**kit.get("absent", {}), **kit["files"]}[VALE_CONFIG], paths)
     apps = [app for app in project.get("apps", []) if isinstance(app, dict)]
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
@@ -95,7 +97,8 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
             for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
-        "harness.cache": f"{kit['name']}-{kit['version']}",
+        "harness.tasksRoot": tasks["root"],
+        "harness.tasksSession": tasks["session"],
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
@@ -206,8 +209,10 @@ def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
             key = name if TOML_KEY.fullmatch(name) else json.dumps(name)
             lines += [f"[mcp_servers.{key}]", *(f"{field} = {json.dumps(value, ensure_ascii=False)}"
                                                 for field, value in agent_server(agent, server).items()), ""]
-        end = HASH_MARKERS[1].format(id="core")
-        return text.replace(end, "\n".join(lines) + end)
+        if not servers:
+            return ""
+        begin, end = (marker.format(id="core") for marker in HASH_MARKERS)
+        return text.rstrip("\n") + "\n\n" + "\n".join([begin, *lines]) + end + "\n"
     data = json.loads(text)
     for name, server in servers.items():
         data["mcpServers"][name] = agent_server(agent, server)
@@ -317,6 +322,8 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         data = prune(path, data)
         if path in AGENT_SERVERS:
             data = agent_config(path, data.decode("utf-8"), servers).encode("utf-8")
+            if not data:
+                continue
         if meta.get("role") == "json":
             merged = json.loads(data)
             for name in sorted(paths):

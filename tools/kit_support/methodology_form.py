@@ -62,6 +62,7 @@ METHODOLOGY = record({
         "default": FLAG, "flags": table(TEXT), "delegate": PATH, "module": RULE["module"],
         "until": {**TEXTS, "pattern": r"[a-z][a-z0-9-]*(\.[0-9]+)?(/[a-z][a-z0-9-]*)?"}})),
     "session": record({name: SESSION for name in ("ack", "command", "handoff", "watch", "report", "delegate", "wrong-copy", "commit", "release-wait")}),
+    "tasks": record({"root": PATH, "session": PATH, "paths": record({name: PATH for name in ("tree", "session", "review")})}),
     "pipelines": table(IDS),
     "processes": table(record({"doc": PATH, "steps": listed(STEP, "id")}, {"audit": FLAG, "angles": TEXTS})),
     "review": record({

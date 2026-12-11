@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import copy
 import functools
-import hashlib
 import importlib
 import json
 import os
@@ -425,26 +424,65 @@ def common_dir(root: Path) -> Path:
     return folder.resolve()
 
 
-def harness_root(root: Path) -> Path:
-    return common_dir(root) / "harness"
+TASK = "task.json"
+PIPELINE = "pipeline.json"
 
 
-def kit_cache(root: Path) -> Path:
+def top(path: Path) -> Path:
+    path = path.resolve()
+    return next((folder for folder in (path, *path.parents) if (folder / ".git").exists()), path)
+
+
+def installed_file(root: Path) -> Path:
+    return root / methodology("tasks.session") / "installed.json"
+
+
+def tasks_dir(root: Path) -> Path:
+    return common_dir(root).parent / methodology("tasks.root")
+
+
+def main_session(root: Path) -> Path:
+    return common_dir(root).parent / methodology("tasks.session")
+
+
+def json_file(path: Path) -> dict:
     try:
-        kit = json.loads((root / ".harness" / "project" / "lock.json").read_text(encoding="utf-8")).get("kit") or {}
-    except (OSError, ValueError, AttributeError):
-        kit = {}
-    return Path.home() / ".cache" / f"{kit.get('name') or 'agent-harness'}-{kit.get('version') or 'unpinned'}"
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
 
 
-def sessions_dir(root: Path) -> Path:
-    common = os.path.normcase(str(harness_root(root).parent))
-    return kit_cache(root) / "sessions" / hashlib.sha256(common.encode("utf-8")).hexdigest()[:16]
+def task_folder(root: Path) -> Path | None:
+    root = top(root)
+    tasks = tasks_dir(root).resolve()
+    if root.is_relative_to(tasks):
+        return next((folder for folder in (root, *root.parents)
+                     if folder != tasks and folder.is_relative_to(tasks) and (folder / TASK).is_file()), None)
+    try:
+        head = (git_dir(root) / "HEAD").read_text(encoding="utf-8").strip()
+    except OSError:
+        head = ""
+    branch = head.removeprefix("ref: refs/heads/") if head.startswith("ref: refs/heads/") else ""
+    folder = tasks / branch if branch else None
+    if folder and (folder / TASK).is_file():
+        data = json_file(folder / TASK)
+        if Path(os.path.normpath(folder / data.get("paths", {}).get("tree", ""))) == root:
+            return folder
+    if root != common_dir(root).parent:
+        return None
+    pointer = json_file(main_session(root) / PIPELINE).get("pipeline", {}).get("task", "")
+    return tasks / pointer if pointer and (tasks / pointer / TASK).is_file() else None
 
 
-def session_file(root: Path, session: str) -> Path:
-    name = hashlib.sha256(json.dumps(session, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-    return sessions_dir(root) / (name[:32] + ".json")
+def session_folder(root: Path) -> Path:
+    folder = task_folder(root)
+    return folder / methodology("tasks.paths.session") if folder else main_session(root)
+
+
+def piped(root: Path) -> bool:
+    folder = task_folder(root)
+    return bool(json_file(folder / TASK).get("pipeline")) if folder else (main_session(root) / PIPELINE).is_file()
 
 
 def main_root() -> str:

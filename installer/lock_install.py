@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .catalog import effective, load_catalog
+from .catalog import effective, load_catalog, load_methodology
 from .documents import json_text
 from .render import plan
 from .resources import (GITHOOKS, KIT_LINK, KIT_MANIFEST, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
@@ -24,14 +24,13 @@ from .resources import (GITHOOKS, KIT_LINK, KIT_MANIFEST, POSIX_MODES, PROJECT, 
 from .state import Installer
 from .verify import installed_kit
 
-RECORD = "harness/installed.json"
 BUILT = ".built"
 AGENT_LINKS = ".harness/lib/agent_links.py"
 AGENT_RULES = ".harness/scripts/agent/agent-rules.py"
 EXCLUDE = "info/exclude"
 SECTION = "# harness:begin ", "# harness:end "
 LOCK_TRIES, LOCK_PAUSE, LOCK_STALE = 300, 0.05, 10
-INSTALL_LOCK, INSTALL_WAIT = "harness/install.lock", 600
+INSTALL_WAIT = 600
 
 
 def archive_build(archive: Path) -> tuple[str, dict, str]:
@@ -50,8 +49,12 @@ def git_file(root: Path, name: str) -> Path:
     return found if found.is_absolute() else root / found
 
 
+def session_file(root: Path, name: str) -> Path:
+    return root / load_methodology()["tasks"]["session"] / name
+
+
 def record_path(root: Path) -> Path:
-    return git_file(root, RECORD)
+    return session_file(root, "installed.json")
 
 
 def exclude_sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
@@ -106,7 +109,7 @@ def claimed(lock: Path) -> int:
 
 @contextmanager
 def serialized(root: Path):
-    lock = git_file(root, INSTALL_LOCK)
+    lock = session_file(root, "install.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
     locks = payload_module("file_lock", ".harness/lib/file_lock.py")
     deadline = time.monotonic() + INSTALL_WAIT

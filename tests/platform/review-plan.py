@@ -275,13 +275,11 @@ report("шаг без головы с меняющимся текстом ост
        all(pipeline_next.stalled(counted, step) for step in stuck[1:]))
 
 facts_review.base_manifest = lambda base, name: {"modules": {"agents": {"enabled": True, "settings": {"rounds": 3}}}}
-defaulted, flagged = {}, {"entry": {"rounds": "2"}}
-for state in (defaulted, flagged):
-    facts_review.default_terms(state, {"base": "probe-base"}, ["rounds"])
-report("предел кругов берется из манифеста базы в entry, флаг --rounds его перекрывает",
-       (3, ["rounds"], 2, []),
-       (facts_review.round_limit(SimpleNamespace(state=defaulted)), defaulted["defaulted"],
-        facts_review.round_limit(SimpleNamespace(state=flagged)), flagged.get("defaulted", [])))
+facts_review.task_default.cache_clear()
+defaulted = {"entry": facts_review.task_terms("probe-base", {})}
+flagged = {"entry": facts_review.task_terms("probe-base", {"rounds": "2"})}
+report("предел кругов берется из манифеста базы, флаг --rounds его перекрывает", (3, 2),
+       (facts_review.round_limit(SimpleNamespace(state=defaulted)), facts_review.round_limit(SimpleNamespace(state=flagged))))
 
 print()
 if failed:

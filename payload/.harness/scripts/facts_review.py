@@ -9,7 +9,7 @@ import sys
 
 import change_cost
 import text_data
-from ci_common import (BASE_BRANCH, READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
+from ci_common import (READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
                        protected_status, threads_resolved)
 from facts_change import authorized, description_flags, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
@@ -78,6 +78,9 @@ def pending_passes(pull, current: dict, events: list[tuple[str, str, str]]) -> l
             and not (entry["id"] in missing and review_policy.prose_only(entry, files))]
 
 
+TERMS = ("review", "checks", "rounds", "merge")
+
+
 @cache
 def task_default(base: str, key: str) -> str:
     try:
@@ -85,6 +88,8 @@ def task_default(base: str, key: str) -> str:
     except Blocked:
         project = {}
     modules = project.get("modules", {})
+    if key == "merge":
+        return "human"
     if key == "checks":
         return "local" if project and not module_on(modules.get("ci")) else "ci"
     if key == "review" and project and not module_on(modules.get(methodology("review.module"))):
@@ -92,12 +97,8 @@ def task_default(base: str, key: str) -> str:
     return str(module_setting(project, "agents", key))
 
 
-def default_terms(state: dict, data: dict, keys: list[str]) -> None:
-    entry = state.setdefault("entry", {})
-    for key in keys:
-        if key not in entry:
-            entry[key] = task_default(data["base"], key)
-            state["defaulted"] = [*state.get("defaulted", []), key]
+def task_terms(base: str, given: dict) -> dict:
+    return {key: str(given.get(key) or task_default(base, key)) for key in TERMS}
 
 
 def round_limit(context) -> int | None:
@@ -155,14 +156,13 @@ def carry(context) -> Outcome:
     return end("blocked", msg("gate_carry_failed", last.get("error") or local_reason(last)[1]))
 
 
-def prepared(context, number: int, head: str) -> str:
+def prepared(context, head: str) -> str:
     from task_workspace import Workspace
 
-    plans = sorted(Workspace(context.data["path"]).review(number).glob("*/round.json"), key=lambda path: path.stat().st_mtime)
-    for plan in reversed(plans):
-        data = json.loads(plan.read_text(encoding="utf-8"))
-        if data.get("head_sha") == head and all(Path(item["response"]).is_file() for item in data.get("passes", [])):
-            return str(plan.parent)
+    plan = Workspace(context.data["path"]).review(context.data, head) / "round.json"
+    data = json.loads(plan.read_text(encoding="utf-8")) if plan.is_file() else {}
+    if data.get("head_sha") == head and all(Path(item["response"]).is_file() for item in data.get("passes", [])):
+        return str(plan.parent)
     return ""
 
 
@@ -203,9 +203,9 @@ def round_outcome(context) -> Outcome | None:
         return wait("wait", values)
     if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries"):
         return act("retry", values)
-    if work := prepared(context, pull.number, head):
+    if work := prepared(context, head):
         return act("collect", {"ChangeNumber": pull.number, "LocalWork": work})
-    path = context.state_path(f".{head[:9]}.context.md")
+    path = context.session_file(f"{head[:9]}.context.md")
     path.write_text(task(), encoding="utf-8")
     key, why = local_reason(last)
     return act("local", {**values, "RoundReason": why, "WorkTree": context.data["path"],
@@ -311,8 +311,7 @@ def request_round(context, step, args, head: str = ""):
 
 
 def verified(context, stage: dict, step: dict):
-    entry = context.state.get("entry", {})
-    checks = entry.get("checks") or task_default(entry.get("base") or BASE_BRANCH, "checks")
+    checks = context.state["entry"]["checks"]
     if checks != "ci":
         return EXECUTOR if checks == "local" else None
     check = head_checks(context.head).get(check_context())
@@ -396,10 +395,9 @@ def confirmed(pull, head: str, local: bool, ci: bool, jobs_off: bool) -> None:
 
 
 def owned_ready(context, head: str) -> None:
-    entry = context.state.get("entry", {})
-    checks = entry.get("checks") or task_default(entry.get("base") or BASE_BRANCH, "checks")
-    chosen = checks == "none" or checks == "local" and "checks" in entry and "checks" not in context.state.get("defaulted", [])
-    confirmed(context.pull, head, entry.get("review") == "local" or unreviewed(context), checks == "ci", chosen)
+    entry = context.state["entry"]
+    checks = entry["checks"]
+    confirmed(context.pull, head, entry["review"] == "local" or unreviewed(context), checks == "ci", checks != "ci")
 
 
 def mark_ready(context, step, args, head: str = ""):

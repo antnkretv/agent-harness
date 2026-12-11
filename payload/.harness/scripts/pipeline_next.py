@@ -17,7 +17,7 @@ import time
 from agent_hook import skill_call
 from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
-from manifest import common_dir, harness_root, module_paths, session_file, sessions_dir
+from manifest import PIPELINE, TASK, common_dir, json_file, main_session, module_paths, session_folder, task_folder
 import pipeline_engine as engine
 import facts_change
 import facts_release
@@ -27,11 +27,12 @@ from pipeline_state import Blocked, locked, write_json
 from process_config import fallback
 import change_cost
 import session_cost
+import session_log
 import text_data
 import text_templates
 from task_workspace import Workspace, dirty
 
-NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next {} --session {}"
+NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next {}"
 WATCH_SECONDS = 300
 WATCH_DAYS = 14
 WAIT_SECONDS = 100
@@ -60,93 +61,121 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def harness_dir(root: Path, name: str) -> Path:
-    folder = harness_root(root) / name
+def place(root: Path) -> tuple[Path | None, Path]:
+    folder = task_folder(root)
+    return folder, folder / TASK if folder else main_session(root) / PIPELINE
+
+
+def session_dir(root: Path) -> Path:
+    folder = session_folder(root)
     folder.mkdir(parents=True, exist_ok=True)
     return folder
-
-
-def state_file(root: Path, session: str) -> Path:
-    path = session_file(root, session)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    return path
 
 
 NOTIFICATION = "<task-notification>"
 
 
-def heard_file(root: Path, session: str) -> Path:
-    return state_file(root, session).with_suffix(".entry")
+def heard_file(root: Path) -> Path:
+    return session_dir(root) / "entry.json"
 
 
-def watch_file(root: Path, change: int) -> Path:
-    return harness_dir(root, "watch") / f"{change}.json"
+def watch_file(root: Path, branch: str) -> Path:
+    return Workspace(root).folder(branch) / "watch.json"
 
 
-def read_json(path: Path, default):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
+def load(root: Path) -> dict:
+    folder, path = place(root)
+    doc = json_file(path)
+    state = {**doc.get("pipeline", {}), "agents": doc.get("agents", {})}
+    if folder:
+        state.update(branch=doc["branch"], change=doc.get("change", 0), entry={"base": doc["base"], **doc.get("terms", {})})
+    return state
 
 
-def live(root: Path, session: str) -> dict:
-    state = read_json(state_file(root, session), {})
-    return {} if state.get("done") else state
+def save(root: Path, state: dict) -> None:
+    folder, path = place(root)
+    doc = json_file(path)
+    derived = ("agents", "branch", "change", "entry") if folder else ("agents",)
+    doc.update(pipeline={key: value for key, value in state.items() if key not in derived}, agents=state.get("agents", {}))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_json(path, doc)
 
 
-def closed(root: Path, session: str) -> dict:
-    state = read_json(state_file(root, session), {})
+def state_lock(root: Path):
+    return locked(place(root)[1].parent / "state.lock")
+
+
+def live(root: Path) -> dict:
+    state = load(root)
+    return state if state.get("since") and not state.get("done") else {}
+
+
+def closed(root: Path) -> dict:
+    state = load(root)
     return state if state.get("done") else {}
 
 
 def close(root: Path, state: dict) -> None:
-    with locked(state_file(root, state["session"]).with_suffix(".lock")):
-        current = read_json(state_file(root, state["session"]), {}) or state
-        save(root, {**current, "done": now()})
+    folder, _ = place(root)
+    with state_lock(root):
+        current = load(root)
+        save(root, {**(current if current.get("since") else state), "done": now()})
+    if folder:
+        main = main_session(root) / PIPELINE
+        doc = json_file(main)
+        if doc.get("pipeline", {}).get("task") == state["branch"]:
+            entry = doc["pipeline"].get("entry", {})
+            write_json(main, {"pipeline": {key: value for key, value in state.items()
+                                           if key in ("agent", "since", "heard")} | {"entry": entry, "done": now()},
+                              "agents": state.get("agents", {})})
 
 
-def save(root: Path, state: dict) -> None:
-    write_json(state_file(root, state["session"]), state)
-
-
-def update(root: Path, session: str, change) -> dict:
-    with locked(state_file(root, session).with_suffix(".lock")):
-        state = live(root, session)
+def update(root: Path, change) -> dict:
+    with state_lock(root):
+        state = live(root)
         if state:
             change(state)
             save(root, state)
         return state
 
 
-def forget(root: Path, session: str) -> None:
-    path = state_file(root, session)
-    for item in path.parent.glob(path.stem + ".*"):
+def forget(root: Path) -> None:
+    folder, path = place(root)
+    for item in (heard_file(root), running_file(root), *delegated_files(root)):
         item.unlink(missing_ok=True)
+    main = main_session(root) / PIPELINE
+    if folder:
+        doc = json_file(path)
+        doc.pop("pipeline", None)
+        doc.pop("agents", None)
+        write_json(path, doc)
+        if json_file(main).get("pipeline", {}).get("task") == doc["branch"]:
+            main.unlink()
+    else:
+        main.unlink(missing_ok=True)
 
 
 def pin(root: Path, state: dict, **fields) -> None:
     state.update(fields)
-    update(root, state["session"], lambda fresh: fresh.update(fields))
+    update(root, lambda fresh: fresh.update(fields))
 
 
-def fresh_state(session: str, agent: str, transcript: str = "") -> dict:
-    return {"session": session, "agent": agent, "since": now(), "acks": {}, "rounds": [],
-            **({"transcript": transcript} if transcript else {})}
+def fresh_state(agent: str) -> dict:
+    return {"agent": agent, "since": now(), "acks": {}, "rounds": [], "agents": {}}
 
 
-def engage(root: Path, session: str, agent: str, transcript: str = "") -> dict:
-    state = live(root, session)
+def engage(root: Path, agent: str, transcript: str = "") -> dict:
+    state = live(root)
     if not state:
-        state = fresh_state(session, agent)
+        state = fresh_state(agent)
         save(root, state)
     remember(root, state, transcript)
     return state
 
 
 def remember(root: Path, state: dict, transcript: str) -> None:
-    if transcript and state.get("transcript") != transcript:
-        pin(root, state, transcript=transcript)
+    if session_log.noted(state, transcript):
+        update(root, lambda fresh: session_log.noted(fresh, transcript))
 
 
 pipeline_of = engine.pipeline_of
@@ -158,7 +187,7 @@ def pipeline_steps(state: dict) -> list[dict]:
 
 
 def next_command(state: dict, pipeline: str = "") -> str:
-    return NEXT.format(pipeline or state_pipeline(state), state["session"])
+    return NEXT.format(pipeline or state_pipeline(state))
 
 
 def launches(words: list[str]) -> bool:
@@ -193,7 +222,7 @@ def starts(command) -> bool:
 
 
 def session_values(state: dict) -> dict:
-    return {"SessionId": state["session"], "GateCommand": next_command(state)}
+    return {"GateCommand": next_command(state)}
 
 
 def terms(state: dict) -> str:
@@ -209,13 +238,9 @@ def bound(workspace: Workspace, state: dict) -> dict | None:
     branch = state.get("branch", "")
     if not branch:
         return None
-    data = read_json(workspace.paths(branch)[0], {})
-    if data.get("branch") != branch:
+    if not workspace.record(branch).is_file():
         return {"branch": branch, "change": state.get("change", 0), "phase": "retired", "path": ""}
-    number = int(data.get("change") or 0)
-    if number and state.get("change") != number:
-        pin(workspace.root, state, change=number)
-    return data
+    return workspace.load(branch)
 
 
 def spoken(root: Path, prompt: str) -> dict | None:
@@ -241,16 +266,14 @@ def entry_module(pipeline: str) -> None:
 
 
 def enter(root: Path, state: dict) -> dict:
-    path = heard_file(root, state["session"])
+    path = heard_file(root)
     claimed = path.with_name(f"{path.name}.{os.getpid()}")
     try:
         os.replace(path, claimed)
     except OSError:
         return state
     try:
-        heard = read_json(claimed, None)
-        if heard is None:
-            return state
+        heard = json_file(claimed)
         if "error" in heard:
             raise RuntimeError(msg("gate_entry_flag", heard["error"]))
         if "base" in heard:
@@ -275,26 +298,35 @@ def enter(root: Path, state: dict) -> dict:
     return state
 
 
-def entry_base(root: Path, session: str, base: str, branch: str) -> str:
-    state = live(root, session)
+def entry(root: Path, base: str, branch: str) -> dict:
+    state = live(root)
     state = enter(root, state) if state else state
-    wanted = state.get("entry", {}).get("base", "") if state.get("branch", branch) == branch else ""
+    given = state.get("entry", {}) if state.get("branch", branch) == branch else {}
+    wanted = given.get("base", "")
     if base and wanted and base != wanted:
         raise RuntimeError(msg("gate_entry_base", wanted, base))
-    return base or wanted
+    return {**given, "base": base or wanted}
 
 
-def attach(root: Path, session: str, data: dict) -> None:
-    state = live(root, session)
-    if not state:
-        raise RuntimeError(msg("gate_session_unknown", session))
-    if state.get("branch", data["branch"]) != data["branch"]:
-        heard = state.get("heard", {})
-        state = {**fresh_state(session, state["agent"], state.get("transcript", "")), "entry": dict(heard), "heard": heard}
-    state.update(branch=data["branch"], change=data.get("change", 0))
-    reviewed = pipeline_facts.produced(pipeline_steps(state), "reviewed")
-    facts_review.default_terms(state, data, ["checks", *(["review", "rounds"] if reviewed else [])])
-    save(root, state)
+def attach(root: Path, data: dict) -> None:
+    clone = Workspace(root).main
+    main = main_session(clone) / PIPELINE
+    main.parent.mkdir(parents=True, exist_ok=True)
+    with locked(main.parent / "state.lock"):
+        doc = json_file(main)
+        state = doc.get("pipeline", {})
+        held = state.get("task")
+        if state.get("done") or not state.get("since") and not held or held == data["branch"]:
+            return
+        agents = doc.get("agents", {})
+        if held:
+            old = json_file(Workspace(root).record(held))
+            source, agents = old.get("pipeline", state), old.get("agents", agents)
+            heard = source.get("heard", {})
+            state = {**fresh_state(source.get("agent", "")), "entry": dict(heard), "heard": heard}
+        write_json(main, {"pipeline": {"task": data["branch"], "entry": state.get("entry", {})}})
+    with state_lock(clone):
+        save(clone, {**state, "agents": agents})
 
 
 def change_of(workspace: Workspace, data: dict, state: dict):
@@ -312,8 +344,8 @@ def change_of(workspace: Workspace, data: dict, state: dict):
     return opened[0]
 
 
-def watching(root: Path, change: int) -> bool:
-    beat = read_json(watch_file(root, change), {}).get("beat", "")
+def watching(root: Path, branch: str) -> bool:
+    beat = json_file(watch_file(root, branch)).get("beat", "")
     return bool(beat) and time.time() - moment(beat) < 3 * WATCH_SECONDS
 
 
@@ -337,9 +369,9 @@ def summary(root: Path, state: dict, text: str) -> str:
         raise RuntimeError(msg("gate_report_empty"))
     step = evaluate(root, state, reporting=True)
     if step.report is None:
-        raise RuntimeError(msg("gate_report_none", state["session"]))
+        raise RuntimeError(msg("gate_report_none"))
     text = text_templates.render("report/session", {**step.report, "SessionSummary": text_data.inert(text.strip()),
-                                                    **session_cost.cost(change_cost.transcript(state))})
+                                                    **session_cost.cost(session_log.transcript(state))})
     if step.anchor:
         close(root, state)
     return text
@@ -372,7 +404,7 @@ class Course:
 
 class Session(Course):
 
-    VALUES = ("SessionId", "GateCommand", "StepKey", "StepDoc")
+    VALUES = ("GateCommand", "StepKey", "StepDoc")
 
     def __init__(self, root: Path, state: dict):
         super().__init__(state)
@@ -412,11 +444,11 @@ class Session(Course):
     def clock(self) -> float:
         return time.time()
 
-    def state_path(self, suffix: str) -> Path:
-        return state_file(self.root, self.state["session"]).with_suffix(suffix)
+    def session_file(self, name: str) -> Path:
+        return session_dir(self.root) / name
 
-    def watching(self, change: int) -> bool:
-        return watching(self.root, change)
+    def watching(self, branch: str) -> bool:
+        return watching(self.root, branch)
 
     def remembered(self, name: str, default=None):
         return self.state.get("facts", {}).get(name, default)
@@ -429,7 +461,7 @@ class Session(Course):
             fresh.pop("facts", None)
             fresh["acks"] = {}
 
-        update(self.root, self.state["session"], clear)
+        update(self.root, clear)
         clear(self.state)
 
     def renewed(self) -> "Session":
@@ -449,9 +481,10 @@ class Session(Course):
 
     def answer(self, stage: dict, step: dict, outcome: pipeline_facts.Outcome) -> Step:
         head = self.head if outcome.head is None else outcome.head
+        spec = engine.variant(step, outcome.variant) if outcome.variant else {}
         if outcome.kind == "end":
-            return self.final(outcome.verdict, outcome.reason, head=head)
-        spec = engine.variant(step, outcome.variant)
+            reason = engine.render(spec, {**self.values(step), **outcome.values}) if spec else outcome.reason
+            return self.final(outcome.verdict, reason, head=head)
         text = engine.render(spec, {**self.values(step), **outcome.values})
         waiting = outcome.kind == "wait"
         return Step(spec.get("id", step["id"]), text + ("\n" + outcome.tail if outcome.tail else ""),
@@ -576,14 +609,14 @@ class TaskSession(Session):
 
     def cost(self, flag: str, key: object, write) -> None:
         if change_cost.pending(self.state):
-            print(msg("cost_journal_missing", self.state["session"]), file=sys.stderr)
+            print(msg("cost_journal_missing"), file=sys.stderr)
             return
         try:
             write()
         except (forge.ForgeError, OSError, ValueError) as error:
             print(msg("gate_cost_unwritten", error), file=sys.stderr)
             return
-        self.state = update(self.root, self.state["session"], lambda fresh: fresh.update({flag: key})) or self.state
+        self.state = update(self.root, lambda fresh: fresh.update({flag: key})) or self.state
 
     def closing(self, reporting: bool) -> Step | None:
         data = self.data
@@ -602,11 +635,12 @@ class TaskSession(Session):
     @classmethod
     def guard(cls, root: Path, state: dict, paths: list[Path]) -> str:
         workspace = Workspace(root)
-        if paths and all(path.resolve().is_relative_to(workspace.reviews) for path in paths):
-            return ""
         data = bound(workspace, state)
+        if data and data["path"] and paths and all(path.resolve().is_relative_to(workspace.session_dir(data).resolve())
+                                                   for path in paths):
+            return ""
         folder = Path(data["path"]).resolve() if data and data["path"] else None
-        folders = [workspace.common.parent] + ([folder] if folder else [])
+        folders = [workspace.main] + ([folder] if folder else [])
         if paths and not any(path.resolve().is_relative_to(place) for path in paths for place in folders):
             return ""
         flow = cls(root, state, workspace, data)
@@ -650,10 +684,10 @@ class TaskSession(Session):
             green = state["acks"].get(name, {}).get("green", "")
             self.placed_kit()
             clean = not dirty(Path(data["path"]))
-            marker = running_file(root, state["session"])
+            marker = running_file(root)
             marker.write_text(json.dumps({"pid": os.getpid(), "step": args.run}), encoding="utf-8")
             try:
-                outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green,
+                outcome = run_command(step, data, self.session_file(f"{args.run}.log"), green,
                                       state.get("entry", {}).get("checks") == "local")
             finally:
                 marker.unlink(missing_ok=True)
@@ -668,15 +702,16 @@ class TaskSession(Session):
                 if item:
                     item(fresh)
 
-        return update(root, state["session"], change)
+        return update(root, change)
 
 
 class MainSession(Session):
 
     @classmethod
     def guard(cls, root: Path, state: dict, paths: list[Path]) -> str:
-        main = Workspace(root).common.parent.resolve()
-        inside = [path for path in paths if path.resolve().is_relative_to(main)]
+        workspace = Workspace(root)
+        inside = [path for path in paths if path.resolve().is_relative_to(workspace.main)
+                  and not path.resolve().is_relative_to(workspace.directory)]
         return msg("gate_main_edit") if inside else ""
 
     def act(self, args: argparse.Namespace) -> dict:
@@ -684,7 +719,7 @@ class MainSession(Session):
         flagged = self.flagged(args)
         if args.done or args.run or flagged:
             self.marked(args, flagged)
-        return live(self.root, self.state["session"])
+        return live(self.root)
 
     def marked(self, args: argparse.Namespace, flagged: list[pipeline_facts.Action]) -> None:
         step = self.next()
@@ -698,7 +733,7 @@ class MainSession(Session):
                 return
             if not step.spec or step.spec.get("ack") != args.done:
                 raise RuntimeError(msg("gate_mark_early", " / ".join(wanted)) + "\n" + step.text)
-            update(self.root, self.state["session"], lambda fresh: fresh["acks"].update({step.key: {"head": step.head}}))
+            update(self.root, lambda fresh: fresh["acks"].update({step.key: {"head": step.head}}))
             return
         if flagged:
             for found in flagged:
@@ -757,38 +792,36 @@ def delegation(state: dict) -> str:
     return engine.render(engine.session("delegate"), {**session_values(state), "DelegateDoc": doc})
 
 
-def on_prompt(root: Path, session: str, transcript: str = "", prompt: str = "") -> str:
+def on_prompt(root: Path, transcript: str = "", prompt: str = "") -> str:
     human = not prompt.lstrip().startswith(NOTIFICATION)
     entry = spoken(root, prompt)
-    ended = closed(root, session)
+    ended = closed(root)
     if ended and human:
         if entry and "error" in entry:
             return msg("gate_entry_flag", entry["error"])
         kept = entry is None or not entry and pipeline_of(ended.get("entry", {})) == pipeline_of({})
-        called = {} if kept else {"entry": entry, "defaulted": []}
-        renewed = {**ended, **called}
+        renewed = {**ended, **({} if kept else {"entry": entry})}
         save(root, renewed)
-        delegated_files(root, session)[0].unlink(missing_ok=True)
+        delegated_files(root)[0].unlink(missing_ok=True)
         return delegation(renewed)
     if entry is not None:
-        write_json(heard_file(root, session), entry)
+        write_json(heard_file(root), entry)
 
     def heard(state: dict) -> None:
         if human:
             state.pop("stall", None)
             if pipeline_facts.produced(pipeline_steps(state), "clarified"):
                 facts_change.answered(state)
-        if transcript:
-            state["transcript"] = transcript
+        session_log.noted(state, transcript)
 
-    if live(root, session):
-        update(root, session, heard)
+    if live(root):
+        update(root, heard)
     return ""
 
 
-def after_close(root: Path, session: str, starting: bool, paths: list[Path]) -> str:
-    state = closed(root, session)
-    if not state or delegating(root, session):
+def after_close(root: Path, starting: bool, paths: list[Path]) -> str:
+    state = closed(root)
+    if not state or delegating(root):
         return ""
     if starting:
         return delegation(state)
@@ -798,7 +831,7 @@ def after_close(root: Path, session: str, starting: bool, paths: list[Path]) -> 
 
 
 def inherited(state: dict) -> str:
-    entry = {flag: value for flag, value in state.get("entry", {}).items() if flag not in state.get("defaulted", [])}
+    entry = state.get("entry", {})
     skill = engine.skill_of(pipeline_of(entry))
     flags = [f"--{flag} {str(entry[flag]).removeprefix('origin/') if flag == 'base' else entry[flag]}"
              for flag in engine.skills()[skill]["flags"] if flag in entry]
@@ -831,51 +864,48 @@ def alive(pid: int) -> bool:
     return True
 
 
-def delegated_files(root: Path, session: str) -> tuple[Path, Path]:
-    path = state_file(root, session)
-    return path.with_suffix(".delegate.md"), path.with_suffix(".delegate.response.md")
+def delegated_files(root: Path) -> tuple[Path, Path]:
+    folder = session_dir(root)
+    return folder / "delegate.md", folder / "delegate.response.md"
 
 
-def delegating(root: Path, session: str) -> bool:
-    prompt, response = delegated_files(root, session)
+def delegating(root: Path) -> bool:
+    prompt, response = delegated_files(root)
     return prompt.is_file() and not response.is_file()
 
 
-def delegate(root: Path, session: str, path: str) -> int:
-    from session_log import subagent_answered, subagent_journal
-
-    prompt, response = delegated_files(root, session)
+def delegate(root: Path, path: str) -> int:
+    prompt, response = delegated_files(root)
     if prompt.is_file() and response.is_file():
-        subagent_answered(subagent_journal(read_json(state_file(root, session), {})), str(prompt), str(response))
+        session_log.subagent_answered(session_log.subagent_journal(load(root)), str(prompt), str(response))
         print(response.read_text(encoding="utf-8"))
         prompt.unlink()
         response.unlink()
         return 0
-    state = closed(root, session)
+    state = closed(root)
     if not state:
-        raise RuntimeError(msg("gate_delegate_open", session))
+        raise RuntimeError(msg("gate_delegate_open"))
     try:
         body = Path(path).read_text(encoding="utf-8").strip()
     except OSError as error:
         raise RuntimeError(msg("gate_delegate_unread", path, error.strerror or error)) from None
     if not body or body.split()[0].startswith("--"):
         raise RuntimeError(msg("gate_delegate_body", path))
-    subagent_journal(state)
-    write_json(heard_file(root, session), {flag: value for flag, value in state.get("entry", {}).items()
-                                           if flag not in state.get("defaulted", [])})
+    session_log.subagent_journal(state)
+    write_json(heard_file(root), state.get("entry", {}))
     prompt.write_text(inherited(state) + "\n\n" + body, encoding="utf-8")
     response.unlink(missing_ok=True)
     print(msg("gate_delegate_prompt", prompt, response))
     return 0
 
 
-def running_file(root: Path, session: str) -> Path:
-    return state_file(root, session).with_suffix(".running")
+def running_file(root: Path) -> Path:
+    return session_dir(root) / "running.json"
 
 
-def running(root: Path, state: dict) -> bool:
-    marker = running_file(root, state["session"])
-    if alive(int(read_json(marker, {}).get("pid") or 0)):
+def running(root: Path) -> bool:
+    marker = running_file(root)
+    if alive(int(json_file(marker).get("pid") or 0)):
         return True
     marker.unlink(missing_ok=True)
     return False
@@ -883,7 +913,7 @@ def running(root: Path, state: dict) -> bool:
 
 def on_stop(root: Path, state: dict, transcript: str = "") -> str:
     remember(root, state, transcript)
-    if running(root, state):
+    if running(root):
         return ""
     step = evaluate(root, state)
     key = key_of(step)
@@ -903,26 +933,17 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
         told = "\n\n" + reported(fresh, msg("gate_stall", step.id, STALL, next_command(state) + " --leave")) if count == STALL else ""
         reply.append("" if count > STALL else step.text + told)
 
-    update(root, state["session"], change)
+    update(root, change)
     return reply[0] if reply else ""
 
 
-def resolve(root: Path, session: str) -> dict:
-    if session:
-        state = live(root, session)
-        if not state:
-            raise RuntimeError(msg("gate_session_unknown", session))
-        return state
+def resolve(root: Path) -> dict:
     if os.environ.get("HARNESS_AGENT_RUN"):
         raise RuntimeError(msg("gate_agent_run"))
-    states = [state for state in (read_json(path, {}) for path in sessions_dir(root).glob("*.json"))
-              if state.get("session") and not state.get("done")]
-    branch = git("branch", "--show-current", cwd=root)
-    found = [state for state in states if branch and state.get("branch") == branch
-             or time.time() - moment(state.get("since", "")) < 120]
-    if not found:
-        raise RuntimeError(msg("gate_session_required"))
-    return max(found, key=lambda state: state["since"])
+    state = live(root)
+    if not state:
+        raise RuntimeError(msg("gate_session_unknown", root))
+    return state
 
 
 def run_command(step: dict, data: dict, log: Path, green: str = "", full: bool = False) -> dict:
@@ -1013,7 +1034,6 @@ def owned(step: Step, run: str) -> dict:
 def cli(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="pipeline-run.py next")
     parser.add_argument("pipeline", choices=engine.entry_pipelines())
-    parser.add_argument("--session", default="")
     parser.add_argument("--done", default="")
     parser.add_argument("--run", default="", metavar="STEP")
     for found in pipeline_facts.actions().values():
@@ -1028,13 +1048,13 @@ def cli(argv: list[str]) -> int:
     root = Path(git("rev-parse", "--show-toplevel", cwd=Path.cwd()))
     try:
         if args.delegate:
-            return delegate(root, args.session, args.delegate)
-        state = resolve(root, args.session)
+            return delegate(root, args.delegate)
+        state = resolve(root)
         if args.report:
             print(summary(root, state, args.report.read()))
             return 0
         if args.leave:
-            forget(root, state["session"])
+            forget(root)
             return 0
         state = enter(root, state)
         if args.pipeline != state_pipeline(state) and args.pipeline != pipeline_of({}):
@@ -1050,33 +1070,42 @@ def cli(argv: list[str]) -> int:
         return 1
 
 
-def await_merge(root: Path, change: int, detach: bool) -> int:
+def await_merge(root: Path, branch: str, detach: bool) -> int:
     main = common_dir(root).parent
-    if watching(root, change):
-        print(msg("gate_watch_running", change))
+    if watching(root, branch):
+        print(msg("gate_watch_running", branch))
         return 0
+    data = Workspace(root).read(branch)
+    if not data["change"]:
+        raise RuntimeError(msg("workspace_merge_required", branch))
     if detach:
         flags = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
-        log = watch_file(root, change).with_suffix(".log")
+        log = main_session(root) / ("watch-" + branch.replace("/", "-") + ".log")
+        log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as handle:
             subprocess.Popen([sys.executable, str(Path(__file__).parent / "pipeline" / "task-worktree.py"), "await-merge",
-                              "--change", str(change), "--root", str(main)],
+                              branch, "--root", str(main)],
                              cwd=main, stdin=subprocess.DEVNULL, stdout=handle, stderr=handle, **flags)
-        print(msg("gate_watch_started", change, log))
+        print(msg("gate_watch_started", branch, log))
         return 0
-    beat = watch_file(root, change)
+    beat = watch_file(root, branch)
     stop = time.time() + WATCH_DAYS * 86400
     try:
         while time.time() < stop:
             write_json(beat, {"pid": os.getpid(), "beat": now()})
             try:
-                pull = forge.change(change)
+                pull = forge.change(data["change"])
             except forge.ForgeError:
                 pull = None
+            workspace = Workspace(main)
+            if pull and pull.state == "merged" and workspace.unfinished(json_file(workspace.record(branch))):
+                time.sleep(WATCH_SECONDS)
+                continue
             if pull and pull.state in ("merged", "closed"):
                 if pull.state == "merged":
-                    print(Workspace(main).cleanup(change), flush=True)
+                    beat.unlink(missing_ok=True)
+                    print(workspace.cleanup(branch, observed=pull), flush=True)
                 return 0
             time.sleep(WATCH_SECONDS)
         return 1

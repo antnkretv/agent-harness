@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 from ci_common import KIT_LINK, base_read, file_hash, git_run, linked, msg, placed_digest, step_docs
-from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, common_dir, project_values
+from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, main_session, project_values
 from file_lock import Busy, locked as file_locked
 
 
@@ -71,13 +71,13 @@ class SourceTree:
         return digest(hashes)
 
 
-def journals(common: Path) -> Path:
-    return common / "harness" / "pipelines"
+def journals(root: Path) -> Path:
+    return main_session(root) / "pipelines"
 
 
 class Journal:
     def __init__(self, source: SourceTree, context: str):
-        self.directory = journals(common_dir(Path(source.path))) / context
+        self.directory = journals(Path(source.path)) / context
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / "state.json"
         self.context = context
