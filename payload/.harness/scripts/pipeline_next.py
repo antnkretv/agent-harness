@@ -139,13 +139,10 @@ def update(root: Path, change) -> dict:
         return state
 
 
-FILES = ("entry.json", "running.json", "delegate.md", "delegate.response.md", "fault.txt")
-
-
 def forget(root: Path) -> None:
     folder, path = place(root)
-    for name in FILES:
-        (session_dir(root) / name).unlink(missing_ok=True)
+    for item in (heard_file(root), running_file(root), *delegated_files(root)):
+        item.unlink(missing_ok=True)
     main = main_session(root) / PIPELINE
     if folder:
         doc = json_file(path)
