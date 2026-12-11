@@ -4,15 +4,15 @@ from contextlib import contextmanager, suppress
 import json
 import os
 from pathlib import Path
-import shutil
+import stat
 import sys
 
 from ci_common import GitError, forge, git, install_kit, linked, msg, record_files, tracker
 from kit_paths import GITHOOKS_TASK
-from manifest import common_dir, required, sessions_dir
+from manifest import PIPELINE, common_dir, json_file, methodology, required
 from manifest_defaults import COMMITS as COMMIT_TYPES
 from tracker import branch_name, slug_of, valid_slug
-from pipeline_state import Blocked, digest, locked, write_json
+from pipeline_state import Blocked, locked, write_json
 
 
 def zero(sha: str) -> bool:
@@ -74,62 +74,138 @@ def issue_type(issue) -> str:
     return next((label for label in getattr(issue, "labels", ()) if label in COMMIT_TYPES), "fix")
 
 
+TASK = "task.json"
+STORE = ("pipeline", "agents")
+
+
+def erased(path: Path, remove) -> list[str]:
+    try:
+        remove(path)
+    except FileNotFoundError:
+        return []
+    except PermissionError:
+        try:
+            os.chmod(path, stat.S_IWRITE)
+            remove(path)
+        except OSError:
+            return [str(path)]
+    except OSError:
+        return [str(path)]
+    return []
+
+
+def remove_tree(path: Path) -> None:
+    if not path.exists() and not linked(path):
+        return
+    busy = []
+    for top, folders, files in os.walk(path, topdown=False):
+        for name in files:
+            busy += erased(Path(top, name), os.unlink)
+        for name in folders:
+            entry = Path(top, name)
+            erased(entry, os.unlink if linked(entry) and os.name != "nt" else os.rmdir)
+    erased(path, os.unlink if linked(path) and os.name != "nt" else os.rmdir)
+    if busy or path.exists():
+        raise Blocked(msg("workspace_busy", path, ", ".join(busy[:20])))
+
+
 class Workspace:
     def __init__(self, root: str | Path):
         self.root = Path(root).resolve()
         self.common = common_dir(self.root)
-        self.directory = self.common / "harness" / "tasks"
-        self.reviews = sessions_dir(self.root) / "review"
+        self.main = self.common.parent
+        self.directory = self.main / methodology("tasks.root")
+        self.layout = methodology("tasks.paths")
         self.directory.mkdir(parents=True, exist_ok=True)
 
-    def review(self, change: object) -> Path:
-        return self.reviews / str(change)
-
-    def paths(self, branch: str) -> tuple[Path, Path]:
+    def folder(self, branch: str) -> Path:
         git("check-ref-format", "refs/heads/" + branch, cwd=self.root)
-        name = digest(branch)
-        return (self.directory / (name + ".json"),
-                self.common.parent.parent / ".harness-worktrees" / digest(os.path.normcase(str(self.common)))[:16] / name[:16])
+        return self.directory / branch
+
+    def record(self, branch: str) -> Path:
+        return self.folder(branch) / TASK
+
+    def lock(self, branch: str, name: str):
+        path = self.directory / ".locks" / f"{branch}.{name}.lock".lstrip(".")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return locked(path)
+
+    def allocation(self):
+        return self.lock("", "allocation")
+
+    def place(self, data: dict, name: str, head: str = "") -> Path:
+        return Path(os.path.normpath(self.folder(data["branch"]) / data["paths"][name].replace("{head}", head[:12])))
+
+    def tree_of(self, branch: str) -> Path:
+        return self.place({"branch": branch, "paths": self.layout}, "tree")
+
+    def review(self, data: dict, head: str) -> Path:
+        return self.place(data, "review", head)
+
+    def session_dir(self, data: dict) -> Path:
+        return self.place(data, "session")
+
+    def owner(self, path: Path) -> str:
+        path = path.resolve()
+        if not path.is_relative_to(self.directory):
+            return ""
+        for folder in (path, *path.parents):
+            if folder == self.directory:
+                return ""
+            if (folder / TASK).is_file():
+                return folder.relative_to(self.directory).as_posix()
+        return ""
 
     def location(self, data: dict) -> Path:
-        branch = data["branch"]
-        _, destination = self.paths(branch)
-        path = Path(data.get("path", ""))
-        if path.resolve() == path:
-            if path == destination or self.registered(path):
-                return path
-            if not path.exists():
-                bundle = Path(data.get("bundle", ""))
-                if (data.get("phase") in ("retiring", "retired") and data.get("head") and data.get("merge")
-                        and bundle.is_file() and bundle.resolve() == bundle and bundle.is_relative_to(self.directory)):
-                    git("bundle", "verify", str(bundle), cwd=self.root, auth=True)
-                    if data["head"] + " refs/heads/" + branch in git("bundle", "list-heads", str(bundle), cwd=self.root, auth=True).splitlines():
-                        return path
-        raise Blocked(msg("workspace_record_invalid", branch))
+        path = self.place(data, "tree")
+        if path == self.tree_of(data["branch"]) or self.registered(path):
+            return path
+        raise Blocked(msg("workspace_record_invalid", data["branch"]))
 
     def primary(self, path: Path) -> bool:
         directory = git("rev-parse", "--path-format=absolute", "--git-dir", cwd=path, check=False) if path.exists() else ""
         return bool(directory) and Path(directory).resolve() == self.common
 
+    def adopt_copy(self, data: dict, path: Path) -> None:
+        data["paths"] = {**data["paths"], "tree": Path(os.path.relpath(path, self.folder(data["branch"]))).as_posix()}
+        self.save(data)
+
     def handoff(self) -> dict:
+        wanted = self.owner(self.root)
         branch = git("branch", "--show-current", cwd=self.root)
-        if not branch:
-            raise Blocked(msg("workspace_detached"))
-        record, _ = self.paths(branch)
-        with (locked(self.directory / "allocation.lock"), locked(record.with_suffix(".pipeline.lock")),
-              locked(record.with_suffix(".lock"))):
+        if not branch or wanted and branch != wanted:
+            raise Blocked(msg("workspace_handoff_switch", self.root, wanted) if wanted else msg("workspace_detached"))
+        with self.allocation(), self.lock(branch, "pipeline"), self.lock(branch, "task"):
             data = self.read(branch)
             previous = self.location(data)
             head = git("rev-parse", "HEAD", cwd=self.root)
             if (data.get("phase") != "active" or not data.get("allocationHead")
                     or not self.attached(self.root, branch, head)):
+                raise Blocked(msg("workspace_handoff_switch", self.root, branch))
+            if previous != self.root and previous.exists() and (
+                    git("branch", "--show-current", cwd=previous) or dirty(previous)
+                    or Workspace(previous).common != self.common or git("rev-parse", "HEAD", cwd=previous) != head):
                 raise Blocked(msg("workspace_record_invalid", branch))
-            if previous != self.root and (git("branch", "--show-current", cwd=previous) or dirty(previous)
-                                          or Workspace(previous).common != self.common
-                                          or git("rev-parse", "HEAD", cwd=previous) != head):
-                raise Blocked(msg("workspace_record_invalid", branch))
-            data["path"] = str(self.root)
-            self.save(data)
+            self.adopt_copy(data, self.root)
+            return self.validate(self.root)
+
+    def take(self, branch: str) -> dict:
+        if not self.primary(self.root):
+            raise Blocked(msg("workspace_take_main", self.main))
+        with self.allocation(), self.lock(branch, "pipeline"), self.lock(branch, "task"):
+            data = self.read(branch)
+            tree = self.location(data)
+            if tree != self.root and (tree / ".git").exists():
+                changed = (git("diff", "--name-only", "HEAD", cwd=tree).splitlines()
+                           + git("ls-files", "--others", "--exclude-standard", cwd=tree).splitlines())
+                if changed:
+                    raise Blocked(msg("workspace_take_dirty", tree, ", ".join(changed)))
+                git("worktree", "remove", "--force", str(tree), cwd=self.root, auth=True)
+            if tree != self.root:
+                remove_tree(tree)
+            git("worktree", "prune", cwd=self.root)
+            git("switch", "--quiet", branch, cwd=self.root)
+            self.adopt_copy(data, self.root)
             return self.validate(self.root)
 
     def worktrees(self) -> list[dict]:
@@ -140,9 +216,6 @@ class Workspace:
         registered = self.registered(path)
         return ("locked" not in registered and registered.get("branch") == "refs/heads/" + branch
                 and registered.get("HEAD") == head)
-
-    def gone(self, path: Path) -> bool:
-        return not path.exists() and not linked(path) and not self.registered(path)
 
     def registered(self, path: Path) -> dict:
         return next((fields for fields in self.worktrees()
@@ -198,20 +271,31 @@ class Workspace:
         data["phase"] = "active"
         self.save(data)
 
+    def folders(self) -> list[Path]:
+        found = []
+        for top, folders, files in os.walk(self.directory):
+            tree = self.layout["tree"]
+            if TASK in files or tree in folders and not (Path(top) / tree / TASK).is_file():
+                found.append(Path(top))
+                folders.clear()
+            folders[:] = [name for name in folders if not name.startswith(".")]
+        return sorted(found)
+
     def records(self) -> list[dict]:
         rows = []
-        for path in sorted(self.directory.glob("*.json")):
-            with suppress(FileNotFoundError):
-                rows.append(json.loads(path.read_text(encoding="utf-8")))
+        for folder in self.folders():
+            with suppress(FileNotFoundError, ValueError, KeyError, Blocked):
+                rows.append(self.load(folder.relative_to(self.directory).as_posix()))
         return rows
 
     def load(self, branch: str) -> dict:
-        record, _ = self.paths(branch)
+        record = self.record(branch)
         if not record.is_file():
             raise Blocked(msg("workspace_record_invalid", branch))
         data = json.loads(record.read_text(encoding="utf-8"))
         if data.get("branch") != branch:
             raise Blocked(msg("workspace_record_invalid", branch))
+        data["path"] = str(self.place(data, "tree"))
         return data
 
     def read(self, branch: str) -> dict:
@@ -220,7 +304,11 @@ class Workspace:
         return data
 
     def save(self, data: dict) -> None:
-        write_json(self.paths(data["branch"])[0], data)
+        record = self.record(data["branch"])
+        current = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
+        current.update({key: value for key, value in data.items() if key not in (*STORE, "path")})
+        record.parent.mkdir(parents=True, exist_ok=True)
+        write_json(record, current)
         forge.remember_change(data["branch"], data.get("change") or 0, data.get("issue") or "")
 
     def validate(self, path: Path, *, phases: tuple = ("active",)) -> dict:
@@ -243,9 +331,9 @@ class Workspace:
 
     def finish(self, change: int) -> None:
         branch = git("branch", "--show-current", cwd=self.root)
-        if not branch or not self.paths(branch)[0].is_file():
+        if not branch or not self.record(branch).is_file():
             return
-        with locked(self.directory / "allocation.lock"):
+        with self.allocation():
             data = self.validate(self.root)
             if data.get("change") != change:
                 raise Blocked(msg("workspace_change_mismatch", data["branch"]))
@@ -256,13 +344,13 @@ class Workspace:
         if not (issue or key):
             return ""
         return only({data["branch"] for data in self.records()
-                     if data.get("phase") != "retired" and named(data["branch"], issue, key, kind, base or data["base"])})
+                     if named(data["branch"], issue, key, kind, base or data["base"])})
 
     def prepare(self, *, issue: str = "", key: str = "", kind: str = "", base: str = "", change: int = 0,
                 resume_merged: bool = False) -> dict | None:
         pull = forge.change(change) if change else None
-        with locked(self.directory / "allocation.lock"):
-            if pull and pull.state == "merged" and not self.paths(pull.head)[0].is_file():
+        with self.allocation():
+            if pull and pull.state == "merged" and not self.record(pull.head).is_file():
                 return None
             if resume_merged and pull and pull.state == "merged":
                 data = self.read(pull.head)
@@ -273,15 +361,14 @@ class Workspace:
                 self.follow(data, pull)
                 return data
             branch = git("branch", "--show-current", cwd=self.root)
-            record = self.paths(branch)[0] if branch else None
-            if record and record.is_file():
+            if branch and self.record(branch).is_file():
                 data = self.validate(self.root)
                 if (pull and (pull.state != "open" or pull.head != branch or getattr(pull, "cross_repo", False))
                         or base and base != ("origin/" + pull.base if pull else data["base"])
                         or not named(branch, issue, key, kind, base or data["base"])
                         or change and (not pull or not self.unbound(data, change, release=False))):
                     raise Blocked(msg("workspace_change_mismatch", branch))
-                with locked(record.with_suffix(".lock")):
+                with self.lock(branch, "task"):
                     if git("remote", "get-url", "origin", cwd=self.root, check=False):
                         git("fetch", "--prune", "origin", cwd=self.root, auth=True)
                         self.sync_head(branch, self.root, pull)
@@ -293,7 +380,7 @@ class Workspace:
 
     def bind(self, change: int) -> None:
         branch = git("branch", "--show-current", cwd=self.root)
-        with locked(self.directory / "allocation.lock"):
+        with self.allocation():
             data = self.validate(self.root)
             pull = forge.change(change)
             if not pull or pull.state != "open" or pull.head != branch or not self.unbound(data, change):
@@ -303,8 +390,8 @@ class Workspace:
     def adopt(self, pull) -> None:
         if pull.state != "open":
             return
-        with locked(self.directory / "allocation.lock"):
-            if not self.paths(pull.head)[0].is_file():
+        with self.allocation():
+            if not self.record(pull.head).is_file():
                 return
             data = self.load(pull.head)
             if data.get("phase", "active") == "active" and not data.get("change"):
@@ -318,14 +405,15 @@ class Workspace:
     @contextmanager
     def pipeline_session(self):
         data = self.validate(self.root)
-        with locked(self.paths(data["branch"])[0].with_suffix(".pipeline.lock")):
-            with locked(self.directory / "allocation.lock"):
+        with self.lock(data["branch"], "pipeline"):
+            with self.allocation():
                 data = self.validate(self.root)
-                data["pipeline"] = True
+                data["run"] = True
                 self.save(data)
             yield
 
-    def start(self, *, issue: str = "", key: str = "", kind: str = "", base: str = "", change: int = 0) -> dict:
+    def start(self, *, issue: str = "", key: str = "", kind: str = "", base: str = "", change: int = 0,
+              terms: dict | None = None) -> dict:
         for result in self.reap():
             print(result, file=sys.stderr)
         pull = forge.change(change) if change else None
@@ -358,7 +446,7 @@ class Workspace:
             if not slug:
                 raise Blocked(msg("workspace_title_slug_empty", issue))
             branch = branch_for(kind or issue_type(found), slug, issue, base)
-        record, path = self.paths(branch)
+        record, path = self.record(branch), self.tree_of(branch)
         try:
             opened = self.open_changes(branch)
         except forge.ForgeUnavailable as error:
@@ -374,40 +462,41 @@ class Workspace:
             if (pull.head != branch or pull.head_sha != remote or "origin/" + pull.base != base
                     or getattr(pull, "cross_repo", False)):
                 raise Blocked(msg("workspace_change_mismatch", branch))
-        with locked(self.directory / "allocation.lock"):
+        with self.allocation():
             if record.exists():
                 data = self.read(branch)
-                if data.get("phase") == "retired":
-                    record.unlink(missing_ok=True)
-                else:
-                    expected_base = "origin/" + opened[0].base if opened else data["base"]
-                    if expected_base != base:
-                        raise Blocked(msg("workspace_record_invalid", branch))
-                    if opened and not self.unbound(data, opened[0].number, release=False):
-                        raise Blocked(msg("workspace_change_mismatch", branch))
-                    path = self.location(data)
-                    with locked(record.with_suffix(".lock")):
-                        if data.get("phase") == "allocating":
-                            self.recover(data, path)
-                        self.validate(path)
-                        self.sync_head(branch, path, opened[0] if opened else None)
-                        if opened:
-                            self.unbound(data, opened[0].number)
-                            self.follow(data, opened[0])
-                        data["change"] = opened[0].number if opened else data.get("change", 0)
-                        self.save(data)
-                        return data
-            if path.exists() or linked(path) or path.resolve() != path:
+                expected_base = "origin/" + opened[0].base if opened else data["base"]
+                if expected_base != base:
+                    raise Blocked(msg("workspace_record_invalid", branch))
+                if opened and not self.unbound(data, opened[0].number, release=False):
+                    raise Blocked(msg("workspace_change_mismatch", branch))
+                path = self.location(data)
+                with self.lock(branch, "task"):
+                    if data.get("phase") == "allocating":
+                        self.recover(data, path)
+                    self.validate(path)
+                    self.sync_head(branch, path, opened[0] if opened else None)
+                    if opened:
+                        self.unbound(data, opened[0].number)
+                        self.follow(data, opened[0])
+                    data["change"] = opened[0].number if opened else data.get("change", 0)
+                    self.save(data)
+                    return data
+            if path.exists() or linked(path):
                 raise Blocked(msg("workspace_collision", branch, path))
             local = git("rev-parse", "--verify", "--quiet", "refs/heads/" + branch, cwd=self.root, check=False)
             remote = git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + branch, cwd=self.root, check=False)
             if not opened and (local or remote) and not (canonical(branch) and self.owned(branch, base_sha, local or remote)):
                 raise Blocked(msg("workspace_collision", branch, path))
             local = self.sync_head(branch, pull=opened[0] if opened else None)
-            data = {"branch": branch, "path": str(path), "base": base, "baseSha": base_sha,
-                    "issue": issue, "key": key, "change": opened[0].number if opened else 0,
-                    "phase": "allocating", "allocationHead": local or remote or base_sha}
+            from facts_review import task_terms
+
+            data = {"branch": branch, "base": base, "issue": issue, "change": opened[0].number if opened else 0,
+                    "phase": "allocating", "paths": self.layout, "terms": task_terms(base, terms or {}),
+                    "key": key, "baseSha": base_sha, "allocationHead": local or remote or base_sha}
             self.save(data)
+            data = self.load(branch)
+            self.session_dir(data).mkdir(parents=True, exist_ok=True)
             self.recover(data, path)
             head = local or remote
             if head and not opened and self.absorbed(base_sha, head):
@@ -500,143 +589,147 @@ class Workspace:
     @contextmanager
     def session(self, path: Path):
         branch = git("branch", "--show-current", cwd=path)
-        with locked(self.paths(branch)[0].with_suffix(".lock")):
+        with self.lock(branch, "task"):
             yield self.validate(path)
             self.validate(path)
 
-    def cleanup(self, change: int, *, observed=None, fetched: bool = False) -> dict:
+    def raw(self, branch: str) -> dict:
+        try:
+            return json.loads(self.record(branch).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def merged(self, branch: str):
+        number = self.raw(branch).get("change")
+        numbers = [number] if number else forge.merged_changes(branch)
+        pulls = [forge.change(number) for number in numbers]
+        return next((pull for pull in pulls if pull and pull.state == "merged" and pull.head == branch), None)
+
+    def broken(self, folder: Path) -> bool:
+        if not (folder / TASK).is_file():
+            return True
+        try:
+            tree = self.place(json.loads((folder / TASK).read_text(encoding="utf-8")), "tree")
+        except (OSError, ValueError, KeyError):
+            return True
+        return not self.primary(tree) and not (tree / ".git").is_file()
+
+    def cleanup(self, branch: str, *, observed=None, fetched: bool = False) -> dict:
         if os.environ.get("HARNESS_TASK_BRANCH"):
             raise Blocked(msg("workspace_cleanup_author"))
-        pull = observed or forge.change(change)
+        folder = self.folder(branch)
+        data = self.load(branch) if self.record(branch).is_file() and not self.broken(folder) else None
+        pull = observed or self.merged(branch)
         if not pull or pull.state != "merged" or not pull.merge_sha:
-            raise Blocked(msg("workspace_merge_required", change))
-        record, path = self.paths(pull.head)
-        with locked(record.with_suffix(".pipeline.lock")), locked(record.with_suffix(".lock")):
-            if (not record.is_file() and not git("rev-parse", "--verify", "--quiet", "refs/heads/" + pull.head,
-                                                 cwd=self.root, check=False)
-                    and not self.holder(pull.head)):
-                return {"branch": pull.head, "change": change, "phase": "retired"}
-            data = self.load(pull.head)
-            path = Path(data.get("path", ""))
-            vanished = (data.get("phase") == "active" and path.resolve() == path and path.parent.is_dir()
-                        and self.gone(path))
-            if not vanished:
-                path = self.location(data)
+            raise Blocked(msg("workspace_merge_required", branch))
+        if not folder.is_dir() and not git("rev-parse", "--verify", "--quiet", "refs/heads/" + branch,
+                                           cwd=self.root, check=False) and not self.holder(branch):
+            return {"branch": branch, "change": pull.number, "phase": "retired"}
+        if self.root.is_relative_to(folder.resolve()):
+            raise Blocked(msg("workspace_current", folder))
+        with self.lock(branch, "pipeline"), self.lock(branch, "task"):
+            if data is None:
+                return self.wreck(branch, pull, fetched)
+            path = self.location(data)
             if self.primary(path):
                 raise Blocked(msg("workspace_current", path))
-            if data.get("phase") == "retired":
-                return data
-            if data.get("pipeline") and not data.get("afterMerge"):
-                raise Blocked(msg("workspace_pipeline_incomplete", change))
-            if data.get("change") not in (0, change):
-                raise Blocked(msg("workspace_change_mismatch", pull.head))
+            if data.get("run") and not data.get("afterMerge"):
+                raise Blocked(msg("workspace_pipeline_incomplete", pull.number))
+            if data.get("change") not in (0, pull.number):
+                raise Blocked(msg("workspace_change_mismatch", branch))
             self.follow(data, pull)
-            if path.resolve() == self.root or self.root.is_relative_to(path.resolve()):
-                raise Blocked(msg("workspace_current", path))
             if not fetched:
                 git("fetch", "--prune", "origin", cwd=self.root, auth=True)
             self.landed(pull)
             current = self.caught_up(pull)
-            if vanished:
-                holder = self.holder(pull.head)
-                if holder:
-                    raise Blocked(msg("workspace_branch_busy", pull.head, holder["worktree"]))
-                if not self.absorbed(pull.merge_sha, pull.head_sha):
-                    raise Blocked(msg("workspace_unpreserved", change))
-                git("update-ref", "refs/heads/" + pull.head, pull.head_sha, current or "0" * len(pull.head_sha), cwd=self.root)
-                bundle = self.directory / (str(change) + "-" + pull.head_sha + ".bundle")
-                git("bundle", "create", str(bundle), "refs/heads/" + pull.head, "--not", data["baseSha"], cwd=self.root, auth=True)
-                git("bundle", "verify", str(bundle), cwd=self.root, auth=True)
-                data.update(phase="retiring", head=pull.head_sha, change=change, merge=pull.merge_sha, bundle=str(bundle))
-                self.save(data)
-                with locked(self.directory / "allocation.lock"):
-                    return self.retire(data, path)
-            if current and current != pull.head_sha and self.attached(path, pull.head, current):
+            if current and current != pull.head_sha and self.attached(path, branch, current):
                 self.fast_forward(path, current, pull.head_sha)
-            if data.get("phase") == "retiring" and not path.exists():
-                if data.get("head") != pull.head_sha or data.get("merge") != pull.merge_sha or linked(path):
-                    raise Blocked(msg("workspace_record_invalid", pull.head))
-                git("bundle", "verify", data["bundle"], cwd=self.root, auth=True)
-                with locked(self.directory / "allocation.lock"):
-                    return self.retire(data, path)
             self.validate(path, phases=("active", "retiring"))
-            if not self.attached(path, pull.head, pull.head_sha):
-                raise Blocked(msg("workspace_record_invalid", pull.head))
+            if not self.attached(path, branch, pull.head_sha):
+                raise Blocked(msg("workspace_record_invalid", branch))
             if dirty(path):
                 raise Blocked(msg("workspace_dirty", path))
             if git("rev-parse", "HEAD", cwd=path) != pull.head_sha:
-                raise Blocked(msg("workspace_head_changed", pull.head))
+                raise Blocked(msg("workspace_head_changed", branch))
             if not self.absorbed(pull.merge_sha, pull.head_sha):
-                raise Blocked(msg("workspace_unpreserved", change))
-            bundle = self.directory / (str(change) + "-" + pull.head_sha + ".bundle")
-            git("bundle", "create", str(bundle), "refs/heads/" + pull.head, "--not", data["baseSha"], cwd=self.root, auth=True)
-            git("bundle", "verify", str(bundle), cwd=self.root, auth=True)
-            ignored = [name for name in git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory",
-                                            "-z", cwd=path).split("\0") if name]
-            listed = {Path(name.rstrip("/")) for name in ignored}
-            for name in ignored:
-                relative = Path(name.rstrip("/"))
-                source = path / relative
-                if (relative.is_absolute() or ".." in relative.parts or relative.parts[0] == ".git"
-                        or not source.parent.resolve().is_relative_to(path.resolve())
-                        or git("ls-files", "--", name, cwd=path)):
-                    raise Blocked(msg("workspace_record_invalid", pull.head))
-                if listed.intersection(relative.parents):
-                    continue
-                if linked(source) and source.is_dir() and os.name == "nt":
-                    source.rmdir()
-                elif linked(source) or not source.is_dir():
-                    source.unlink()
-                else:
-                    shutil.rmtree(source)
-            if dirty(path) or git("rev-parse", "HEAD", cwd=path) != pull.head_sha:
-                raise Blocked(msg("workspace_dirty", path))
-            data.update(phase="retiring", head=pull.head_sha, change=change, merge=pull.merge_sha, bundle=str(bundle))
+                raise Blocked(msg("workspace_unpreserved", pull.number))
+            self.bundle(data, pull)
+            data.update(phase="retiring", change=pull.number)
             self.save(data)
-            with locked(self.directory / "allocation.lock"):
-                return self.retire(data, path)
+            with self.allocation():
+                return self.retire(data, path, pull)
 
-    def retire(self, data: dict, path: Path) -> dict:
-        branch, head = data["branch"], data["head"]
+    def bundle(self, data: dict, pull) -> None:
+        bundle = self.directory / (data["branch"] + ".bundle")
+        git("bundle", "create", str(bundle), "refs/heads/" + data["branch"], "--not", data["baseSha"], cwd=self.root, auth=True)
+        git("bundle", "verify", str(bundle), cwd=self.root, auth=True)
+
+    def wreck(self, branch: str, pull, fetched: bool) -> dict:
+        holder = self.holder(branch)
+        folder = self.folder(branch)
+        if holder and Path(holder["worktree"]).resolve().is_relative_to(folder.resolve()):
+            if (Path(holder["worktree"]) / ".git").is_file():
+                raise Blocked(msg("workspace_record_invalid", branch))
+            holder = {}
+        if holder:
+            raise Blocked(msg("workspace_branch_busy", branch, holder["worktree"]))
+        if not fetched:
+            git("fetch", "--prune", "origin", cwd=self.root, auth=True)
+        self.landed(pull)
+        current = self.caught_up(pull)
+        if not self.absorbed(pull.merge_sha, pull.head_sha):
+            raise Blocked(msg("workspace_unpreserved", pull.number))
+        self.purge(branch)
+        if current:
+            git("update-ref", "-d", "refs/heads/" + branch, current, cwd=self.root)
+        return {"branch": branch, "change": pull.number, "phase": "retired"}
+
+    def retire(self, data: dict, path: Path, pull) -> dict:
+        branch = data["branch"]
         if path != self.location(data):
             raise Blocked(msg("workspace_record_invalid", branch))
         if self.primary(path):
             raise Blocked(msg("workspace_current", path))
         current = git("rev-parse", "--verify", "refs/heads/" + branch, cwd=self.root, check=False)
-        if current and current != head:
+        if current and current != pull.head_sha:
             raise Blocked(msg("workspace_head_changed", branch))
-        if path.exists() and (dirty(path) or git("ls-files", "--others", "--ignored", "--exclude-standard", cwd=path)
-                              or git("rev-parse", "HEAD", cwd=path) != head):
-            raise Blocked(msg("workspace_dirty", path))
         if self.registered(path):
-            if not self.attached(path, branch, head):
+            if not self.attached(path, branch, pull.head_sha):
                 raise Blocked(msg("workspace_record_invalid", branch))
-            git("worktree", "remove", *([] if path.exists() else ["--force"]), str(path), cwd=self.root, auth=True)
-        elif path.exists():
-            raise Blocked(msg("workspace_record_invalid", branch))
+            git("worktree", "remove", "--force", str(path), cwd=self.root, auth=True)
+        self.purge(branch)
         if current:
-            git("update-ref", "-d", "refs/heads/" + branch, head, cwd=self.root)
-        data["phase"] = "retired"
-        self.save(data)
-        self.purge(data)
-        return data
+            git("update-ref", "-d", "refs/heads/" + branch, pull.head_sha, cwd=self.root)
+        return {"branch": branch, "change": pull.number, "phase": "retired"}
 
-    def purge(self, data: dict) -> None:
-        record = self.paths(data["branch"])[0]
-        reviews = self.review(data.get("change"))
-        if data.get("change") and reviews.is_dir():
-            trees = [fields["worktree"] for fields in self.worktrees()
-                     if fields.get("worktree") and Path(fields["worktree"]).resolve().is_relative_to(reviews.resolve())]
-            for tree in sorted(trees, reverse=True):
+    def hand_back(self, branch: str) -> None:
+        main = self.main / methodology("tasks.session") / PIPELINE
+        state = json_file(main).get("pipeline", {})
+        data = self.raw(branch)
+        if state.get("task") != branch or not data.get("pipeline"):
+            return
+        entry = {**state.get("entry", {}), "base": data["base"], **data.get("terms", {})}
+        write_json(main, {"pipeline": {**data["pipeline"], "entry": entry, "branch": branch, "change": data.get("change", 0)},
+                          "agents": data.get("agents", {})})
+
+    def purge(self, branch: str) -> None:
+        self.hand_back(branch)
+        folder = self.folder(branch).resolve()
+        trees = [fields["worktree"] for fields in self.worktrees()
+                 if fields.get("worktree") and Path(fields["worktree"]).resolve().is_relative_to(folder)]
+        for tree in sorted(trees, reverse=True):
+            if (Path(tree) / ".git").is_file():
                 git("worktree", "remove", "--force", tree, cwd=self.root, auth=True)
-            shutil.rmtree(reviews)
-        bundle = Path(data.get("bundle") or "")
-        if bundle.parent == self.directory:
-            bundle.unlink(missing_ok=True)
-        record.unlink(missing_ok=True)
+        remove_tree(folder)
+        git("worktree", "prune", cwd=self.root)
+        for parent in folder.parents:
+            if parent == self.directory or not parent.is_relative_to(self.directory):
+                break
+            with suppress(OSError):
+                parent.rmdir()
 
     def holds(self, path: Path) -> bool:
-        return any(data.get("path") and Path(data["path"]).resolve() == path.resolve() for data in self.records())
+        return any(Path(data["path"]).resolve() == path.resolve() for data in self.records())
 
     def holder(self, branch: str) -> dict:
         return next((fields for fields in self.worktrees() if fields.get("branch") == "refs/heads/" + branch), {})
@@ -645,73 +738,87 @@ class Workspace:
         return self.primary(path) and not self.holder(branch)
 
     def abandoned(self, data: dict) -> bool:
-        path = Path(data.get("path", ""))
-        return (data.get("phase") == "active" and not data.get("change")
-                and (self.gone(path) or self.vacated(path, data["branch"]))
+        path = Path(data["path"])
+        return (data.get("phase") == "active" and not data.get("change") and self.vacated(path, data["branch"])
                 and not any(git("rev-parse", "--verify", "--quiet", ref + data["branch"], cwd=self.root, check=False)
                             for ref in ("refs/heads/", "refs/remotes/origin/")))
 
-    def reap_record(self, data: dict, results: list[str], fetched: bool) -> bool:
-        record = self.paths(data["branch"])[0]
-        if data.get("phase") == "retired":
-            with locked(self.directory / "allocation.lock"):
-                current = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
-                if all(current.get(name) == data.get(name) for name in ("phase", "head", "merge")):
-                    self.purge(current)
-            return fetched
-        path = Path(data.get("path", ""))
-        if not self.gone(path) and self.primary(self.location(data)) and self.holder(data["branch"]):
+    def stray(self, branch: str) -> bool:
+        return (self.broken(self.folder(branch)) and not self.raw(branch).get("change") and not self.holder(branch)
+                and not any(git("rev-parse", "--verify", "--quiet", ref + branch, cwd=self.root, check=False)
+                            for ref in ("refs/heads/", "refs/remotes/origin/")))
+
+    def reap_folder(self, branch: str, results: list[str], fetched: bool) -> bool:
+        if self.broken(self.folder(branch)):
+            if self.stray(branch):
+                with self.allocation():
+                    if self.stray(branch):
+                        self.purge(branch)
+                        results.append(msg("workspace_record_dropped", branch))
+                return fetched
+            pull = self.merged(branch)
+            if not pull:
+                return fetched
+            if not fetched:
+                git("fetch", "--prune", "origin", cwd=self.root, auth=True)
+            self.cleanup(branch, observed=pull, fetched=True)
+            return True
+        data = self.load(branch)
+        path = Path(data["path"])
+        if path.exists() and self.primary(path) and self.holder(branch):
             return fetched
         number = data.get("change")
         if not number:
             if self.abandoned(data):
-                with locked(self.directory / "allocation.lock"):
-                    if (record.is_file() and self.abandoned(self.load(data["branch"]))
-                            and not git("ls-remote", "--heads", "origin", "refs/heads/" + data["branch"], cwd=self.root, auth=True)):
-                        record.unlink(missing_ok=True)
-                        results.append(msg("workspace_record_dropped", data["branch"]))
+                with self.allocation():
+                    if (self.record(branch).is_file() and self.abandoned(self.load(branch))
+                            and not git("ls-remote", "--heads", "origin", "refs/heads/" + branch, cwd=self.root, auth=True)):
+                        self.purge(branch)
+                        results.append(msg("workspace_record_dropped", branch))
                 return fetched
-            if git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + data["branch"], cwd=self.root, check=False):
-                opened = self.open_changes(data["branch"])
+            if git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + branch, cwd=self.root, check=False):
+                opened = self.open_changes(branch)
                 if len(opened) == 1:
-                    with locked(self.directory / "allocation.lock"):
-                        if record.is_file():
-                            current = self.load(data["branch"])
+                    with self.allocation():
+                        if self.record(branch).is_file():
+                            current = self.load(branch)
                             current["change"] = opened[0].number
                             self.save(current)
             return fetched
         pull = forge.change(number)
-        with locked(self.directory / "allocation.lock"):
-            if not record.is_file():
+        with self.allocation():
+            if not self.record(branch).is_file():
                 return fetched
-            current = self.load(data["branch"])
+            current = self.load(branch)
             released = self.released(current, pull)
         if released:
-            return self.reap_record(current, results, fetched)
+            return self.reap_folder(branch, results, fetched)
         if pull and pull.state == "merged":
-            if self.vacated(path, data["branch"]):
-                with locked(self.directory / "allocation.lock"):
-                    current = self.load(data["branch"]) if record.is_file() else {}
-                    if current and not (current.get("pipeline") and not current.get("afterMerge")):
-                        self.purge(current)
-                        results.append(msg("workspace_record_merged", number, data["branch"]))
+            if self.vacated(path, branch):
+                with self.allocation():
+                    current = self.load(branch) if self.record(branch).is_file() else {}
+                    if current and not (current.get("run") and not current.get("afterMerge")):
+                        self.purge(branch)
+                        results.append(msg("workspace_record_merged", number, branch))
                 return fetched
             if not fetched:
                 git("fetch", "--prune", "origin", cwd=self.root, auth=True)
-            self.cleanup(number, observed=pull, fetched=True)
+            self.cleanup(branch, observed=pull, fetched=True)
             return True
         return fetched
 
     def reap(self) -> list[str]:
+        git("worktree", "prune", cwd=self.root)
         results, fetched = [], False
-        for data in self.records():
+        for folder in self.folders():
+            branch = folder.relative_to(self.directory).as_posix()
             try:
-                fetched = self.reap_record(data, results, fetched)
+                fetched = self.reap_folder(branch, results, fetched)
             except forge.ForgeUnavailable as error:
                 results.append(msg("workspace_forge_offline", error))
                 break
-            except (Blocked, GitError, OSError, ValueError, forge.ForgeError) as error:
-                if self.paths(data["branch"])[0].is_file():
+            except (Blocked, GitError, OSError, ValueError, KeyError, forge.ForgeError) as error:
+                if folder.is_dir():
                     results.append(str(error))
         return results
 
@@ -722,7 +829,7 @@ def check_local(root: Path, message: str = "") -> dict | None:
         return None
     branch = git("branch", "--show-current", cwd=root)
     workspace = Workspace(root)
-    if not (workspace.paths(branch)[0].is_file() if branch else workspace.holds(root)):
+    if not (workspace.record(branch).is_file() if branch else workspace.holds(root)):
         if not runner:
             return None
         if branch:

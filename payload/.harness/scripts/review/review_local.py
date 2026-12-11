@@ -19,7 +19,6 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
 from ci_common import ROOT, SCRIPT_TREE, forge, git, methodology, msg, say
 from manifest import git_prefix
 from process_config import phrases
@@ -250,10 +249,16 @@ def format_result(entry: dict, text: str, mark: str, reason: str, work: str, cov
 def foreign_work(args: argparse.Namespace) -> str:
     if not args.work:
         return ""
+    workspace, data = task()
+    sessions = workspace.session_dir(data).resolve()
+    return "" if Path(args.work).resolve().is_relative_to(sessions) else msg("local_work_outside", args.work, sessions)
+
+
+def task():
     from task_workspace import Workspace
 
-    sessions = Workspace(ROOT).review(args.pr).resolve()
-    return "" if Path(args.work).resolve().is_relative_to(sessions) else msg("local_work_outside", args.work, sessions)
+    workspace = Workspace(ROOT)
+    return workspace, workspace.validate(Path(ROOT))
 
 
 def run(args: argparse.Namespace) -> int:
@@ -271,7 +276,7 @@ def run(args: argparse.Namespace) -> int:
         return 1
     from pipeline_next import agent_kind, resolve
 
-    state = resolve(Path(ROOT), "")
+    state = resolve(Path(ROOT))
     journal = session_log.subagent_journal(state)
     if args.collect:
         return collect(args, journal)
@@ -284,11 +289,14 @@ def run(args: argparse.Namespace) -> int:
     if git("rev-parse", base_ref) != change.base_sha:
         say(TOOL, msg("runtime_fetched_base_no_longer_matches_the_planned_snapshot"), sys.stderr)
         return 1
-    from task_workspace import Workspace
+    from task_workspace import remove_tree
 
-    sessions = Workspace(ROOT).review(args.pr)
-    os.makedirs(sessions, exist_ok=True)
-    work = tempfile.mkdtemp(prefix=git("rev-parse", "--short=12", "HEAD") + "-", dir=sessions)
+    workspace, data = task()
+    work = str(workspace.review(data, git("rev-parse", "HEAD")))
+    drop_tree(os.path.join(work, "head"), os.path.join(work, "head", BASE_CONFIG))
+    remove_tree(Path(work))
+    git("worktree", "prune")
+    os.makedirs(work)
     say(TOOL, msg("local_workdir", work))
     head = os.path.join(work, "head")
     base = os.path.join(head, BASE_CONFIG)

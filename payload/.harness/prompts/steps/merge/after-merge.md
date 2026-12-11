@@ -9,6 +9,6 @@ PR в базу входа `--base` задачу не закрывает:
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/merge-note --set-file MergeNote=<файл> --change <PR> --commit <SHA слияния>`:
 ссылку на PR и коммит подставит она. Удаляй remote branch, только если это принято в
 repository и ветка больше не нужна. Удаление основной remote-ветки остается политикой поставщика
-кода. Сразу после наблюдаемого merge выполни `task-worktree.py cleanup --change <номер>` из
+кода. Сразу после наблюдаемого merge выполни `task-worktree.py cleanup <ветка>` из
 основного клона: [что она убирает и когда еще вызывается](../../../../.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия).
 В удаленной сессии с одноразовой машиной шаг не нужен: копия исчезнет вместе с машиной.

@@ -17,13 +17,13 @@ import text_templates
 
 
 def terms(context) -> str:
-    from facts_review import task_default
+    from facts_review import task_terms
 
     entry = context.state.get("entry", {})
     base = entry.get("base") or BASE_BRANCH
-    review, rounds, checks = (entry.get(key) or task_default(base, key) for key in ("review", "rounds", "checks"))
-    found = msg("gate_entry", base.removeprefix("origin/"), review, rounds, entry.get("merge") or "human", checks)
-    return found + (" " + msg("gate_checks_off") if checks == "none" else "")
+    found = task_terms(base, entry)
+    text = msg("gate_entry", base.removeprefix("origin/"), found["review"], found["rounds"], found["merge"], found["checks"])
+    return text + (" " + msg("gate_checks_off") if found["checks"] == "none" else "")
 
 
 def branch(context, stage: dict, step: dict):
@@ -141,7 +141,7 @@ def pushed(context, stage: dict, step: dict):
 
 
 def description_flags(context, number: int = 0) -> str:
-    return (f"--change {number} " if number else "") + "--session " + context.state["session"]
+    return f"--change {number}" if number else ""
 
 
 def draft_values(context) -> dict:
@@ -157,7 +157,7 @@ def opened(context, stage: dict, step: dict):
     if not context.pull or not context.pull.draft and not context.state.get("rounds"):
         return act("draft", draft_values(context))
     kept = change_cost.kept(context.pull.body)
-    if not kept or kept[0] == context.state["session"] and change_cost.missing(kept[1]) and change_cost.journaled(context.state):
+    if not kept or kept[0] == change_cost.key(context.state) and change_cost.missing(kept[1]) and change_cost.journaled(context.state):
         number = context.pull.number
         return act("stats", {"ChangeNumber": number, "DescriptionFlags": description_flags(context, number)})
     return None
@@ -203,7 +203,7 @@ def handed(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
     found = {"handoff": ("MergeLabel", "ChangeNumber")} if labelled(steps) else {}
     if step.get("handoff"):
         found["merge"] = ("MergeLabel", "MergeMethod", "ChangeNumber", "MergeHead")
-    return {**found, "watch": ("ChangeNumber",)}
+    return {**found, "watch": ("TaskBranch",)}
 
 
 def awaited(context, step: dict):
@@ -224,9 +224,9 @@ def awaited(context, step: dict):
         return act("merge", {
             "MergeLabel": found["label"], "MergeMethod": step.get("method", ""),
             "ChangeNumber": context.pull.number, "MergeHead": head}) if found.get("label") else None
-    if context.watching(context.pull.number):
+    if context.watching(context.data["branch"]):
         return end(step["id"], msg("gate_outcome_waiting"))
-    return act("watch", {"ChangeNumber": context.pull.number})
+    return act("watch", {"TaskBranch": context.data["branch"]})
 
 
 def authorized(context, stage: dict, step: dict):
@@ -244,7 +244,8 @@ def observe_closed(pipeline) -> dict:
 
 
 def retired(context, stage: dict, step: dict):
-    return act("cleanup", {"ChangeNumber": context.pull.number, "MainClone": context.workspace.common.parent})
+    return act("cleanup", {"ChangeNumber": context.pull.number, "TaskBranch": context.data["branch"],
+                           "MainClone": context.workspace.main})
 
 
 def retire(pipeline, step: dict) -> None:
@@ -314,7 +315,7 @@ def edit_prompt(context, name: str, head: str) -> tuple[str, list[str]]:
 
 
 def edit_files(context, name: str) -> tuple[Path, Path]:
-    return context.state_path(f".{name}.prompt.md"), context.state_path(f".{name}.response.md")
+    return context.session_file(f"{name}.prompt.md"), context.session_file(f"{name}.response.md")
 
 
 def verify(context, name: str, before: str, after: str) -> None:
@@ -370,7 +371,7 @@ def subagent(context, step, args, head: str = ""):
 def build(context, step, args, head: str = ""):
     from pipeline_next import run_command
 
-    outcome = run_command({"command": BUILD, "base": True}, context.data, context.state_path(".build.log"))
+    outcome = run_command({"command": BUILD, "base": True}, context.data, context.session_file("build.log"))
     return lambda fresh: fresh.setdefault("facts", {}).update(build={"head": head, **outcome})
 
 
@@ -408,7 +409,7 @@ FACTS = {
     "draft-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
-    "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "MainClone")}, after="retire-workspace"),
+    "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "TaskBranch", "MainClone")}, after="retire-workspace"),
     "simplified": Fact(edited("simplify"), EDIT_VARIANTS, action="answer"),
     "self-checked": Fact(edited("self-check"), EDIT_VARIANTS, action="answer"),
 }

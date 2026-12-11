@@ -2,6 +2,8 @@
 /.harness/kit
 *.harness-new
 /.harness/settings.env
+/.harness/worktrees/
+/.harness/session/
 {{harness.agentLinks}}.claude/worktrees/
 {{harness.valeIgnore}}__pycache__/
 *.py[cod]
