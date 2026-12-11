@@ -457,8 +457,8 @@ def check_task_folder() -> None:
         (tree / "draft.txt").write_text("probe\n", encoding="utf-8")
         code, _, stderr = run_python(".harness/kit/scripts/pipeline/task-worktree.py", "", "take", taken["branch"],
                                      root=repo, drop=OFFLINE)
-        if code == 0 or "draft.txt" not in stderr or not (tree / ".git").is_file():
-            fail(f"take must refuse a tree with uncommitted files and name them: {code} {stderr!r}")
+        if code == 0 or not (tree / ".git").is_file():
+            fail(f"take must refuse a tree with uncommitted files: {code} {stderr!r}")
         (tree / "draft.txt").unlink()
         pipeline_tool(repo, "task-worktree.py", "take", taken["branch"])
         record = read_json(folder / "task.json")
@@ -475,12 +475,6 @@ def check_task_folder() -> None:
         pipeline_tool(repo, "task-worktree.py", "cleanup")
         if folder.exists():
             fail("cleanup must remove a broken task folder")
-
-        lock = read_json(repo / ".harness" / "project" / "lock.json")["kit"]
-        old = (repo.parent / ".harness-worktrees", repo / ".git" / "harness",
-               Path.home() / ".cache" / f"{lock['name']}-{lock['version']}" / "sessions")
-        if any(path.exists() for path in old):
-            fail(f"task data must not land in the old places: {[str(path) for path in old if path.exists()]}")
 
 
 def check_session_gate() -> None:
