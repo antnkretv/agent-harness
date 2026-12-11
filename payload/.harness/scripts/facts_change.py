@@ -321,9 +321,8 @@ def verify(context, name: str, before: str, after: str) -> None:
     from session_log import subagent_answered, subagent_journal
 
     tree = str(context.path)
-    text, items = edit_prompt(context, name, before)
+    items = edit_prompt(context, name, before)[1]
     prompt, response = edit_files(context, name)
-    prompt.write_text(text, encoding="utf-8")
     subagent_answered(subagent_journal(context.state), str(prompt), str(response))
     if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
             or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
@@ -354,23 +353,23 @@ def edited(name: str):
 
 
 def subagent(context, step, args, head: str = ""):
-    from pipeline_next import run_command
     from session_log import subagent_journal
 
     name = step.key.rpartition("/")[2]
-    path, data = report_of(context, name, head)
-    if not path:
-        prepared = context.remembered(name, {})
-        if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
-            verify(context, name, prepared["head"], head)
-            return None
-        subagent_journal(context.state)
-        prompt, response = edit_files(context, name)
-        prompt.write_text(edit_prompt(context, name, head)[0], encoding="utf-8")
-        response.unlink(missing_ok=True)
-        return lambda fresh: fresh.setdefault("facts", {}).update({name: {"head": head, "rounds": len(fresh["rounds"])}})
-    if waiting := unanswered(data):
-        raise RuntimeError(msg("gate_report_unanswered", path, ", ".join(waiting)))
+    prepared = context.remembered(name, {})
+    if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
+        verify(context, name, prepared["head"], head)
+        return None
+    subagent_journal(context.state)
+    prompt, response = edit_files(context, name)
+    prompt.write_text(edit_prompt(context, name, head)[0], encoding="utf-8")
+    response.unlink(missing_ok=True)
+    return lambda fresh: fresh.setdefault("facts", {}).update({name: {"head": head, "rounds": len(fresh["rounds"])}})
+
+
+def build(context, step, args, head: str = ""):
+    from pipeline_next import run_command
+
     outcome = run_command({"command": BUILD, "base": True}, context.data, context.state_path(".build.log"))
     return lambda fresh: fresh.setdefault("facts", {}).update(build={"head": head, **outcome})
 
@@ -419,5 +418,6 @@ ACTIONS = {
                                            ("clarified", {"action": "store_true"}), ("sdd", {"default": ""}))),
     "retire-workspace": Action(apply=retire),
     "subagent": Action(subagent),
+    "build": Action(build),
     "answer": Action(answer, flags=(("answer", {"action": "append", "default": [], "metavar": "N"}),)),
 }

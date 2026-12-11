@@ -264,8 +264,9 @@
           "needs": ["committed"],
           "done": ["simplified"],
           "prompts": {
-            "launch": {"run": "simplify", "action": "subagent"},
-            "build": {"run": "simplify", "action": "subagent", "prompt": ".harness/kit/prompts/session/command.md"}
+            "launch": {"run": "simplify", "action": "subagent", "shared": true},
+            "answer": {"shared": true},
+            "build": {"run": "simplify", "action": "build", "shared": true, "prompt": ".harness/kit/prompts/session/command.md"}
           }
         },
         {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]},
@@ -275,8 +276,9 @@
           "needs": ["clean"],
           "done": ["self-checked"],
           "prompts": {
-            "launch": {"run": "self-check", "action": "subagent"},
-            "build": {"run": "self-check", "action": "subagent", "prompt": ".harness/kit/prompts/session/command.md"}
+            "launch": {"run": "self-check", "action": "subagent", "shared": true},
+            "answer": {"shared": true},
+            "build": {"run": "self-check", "action": "build", "shared": true, "prompt": ".harness/kit/prompts/session/command.md"}
           }
         }
       ]
