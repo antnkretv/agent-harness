@@ -183,19 +183,15 @@ class Workspace:
 
     def take(self, branch: str) -> dict:
         with self.allocation(), self.lock(branch, "pipeline"), self.lock(branch, "task"):
-            data = self.read(branch)
-            tree = self.location(data)
-            if tree != self.main:
-                if (tree / ".git").exists():
-                    changed = git("status", "--porcelain", "--untracked-files=all", cwd=tree)
-                    if changed:
-                        raise Blocked(msg("workspace_dirty", f"{tree} ({'; '.join(changed.splitlines())})"))
-                    git("worktree", "remove", "--force", str(tree), cwd=self.main, auth=True)
-                remove_tree(tree)
-            git("worktree", "prune", cwd=self.main)
-            git("switch", "--quiet", branch, cwd=self.main)
-            self.adopt_copy(data, self.main)
-            return self.validate(self.main)
+            tree = self.location(self.read(branch))
+            data = self.validate(tree)
+            if self.primary(tree):
+                return data
+            changed = git("status", "--porcelain", "--untracked-files=all", cwd=tree)
+            if changed:
+                raise Blocked(msg("workspace_dirty", f"{tree} ({'; '.join(changed.splitlines())})"))
+            git("switch", "--quiet", "--detach", cwd=tree)
+            return data
 
     def worktrees(self) -> list[dict]:
         return [dict(field.partition(" ")[::2] for field in record.split("\0") if field)

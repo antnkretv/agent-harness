@@ -460,12 +460,24 @@ def check_task_folder() -> None:
         if code == 0 or not (tree / ".git").is_file():
             fail(f"take must refuse a tree with uncommitted files: {code} {stderr!r}")
         (tree / "draft.txt").unlink()
+        current = git("branch", "--show-current").stdout.strip()
         pipeline_tool(repo, "task-worktree.py", "take", taken["branch"])
+        if (git("branch", "--show-current").stdout.strip() != current or not (tree / ".git").is_file()
+                or git("branch", "--show-current", cwd=tree).stdout.strip()
+                or "[" + taken["branch"] + "]" in git("worktree", "list").stdout):
+            fail("take must only release the task branch: keep the main clone and the tree, detach the tree")
+        probe = ("import sys, types; sys.path.insert(0, '.harness/kit/scripts'); import script_paths; "
+                 "from ci_common import msg; from task_workspace import Workspace\n"
+                 "try: Workspace('.').cleanup(sys.argv[1], observed=types.SimpleNamespace(state='open', merge_sha='', number=1))\n"
+                 "except RuntimeError as error: print(str(error) == msg('workspace_merge_required', sys.argv[1]))")
+        refused = run([sys.executable, "-c", probe, taken["branch"]], cwd=repo, env=probe_env(OFFLINE))
+        if refused.stdout.strip() != "True" or not (tree / ".git").is_file():
+            fail(f"cleanup before merge must refuse as unmerged and keep the tree: {refused.stdout!r} {refused.stderr!r}")
+        git("switch", "-q", taken["branch"])
+        pipeline_tool(repo, "task-worktree.py", "handoff")
         record = read_json(folder / "task.json")
-        if (git("branch", "--show-current").stdout.strip() != taken["branch"] or tree.exists()
-                or Path(os.path.normpath(folder / record["paths"]["tree"])) != repo.resolve()
-                or git("worktree", "list").stdout.count("[" + taken["branch"] + "]") != 1):
-            fail(f"take must switch the main clone to the task branch and drop its tree: {record!r}")
+        if Path(os.path.normpath(folder / record["paths"]["tree"])) != repo.resolve():
+            fail(f"handoff after take must make the main clone the task copy: {record!r}")
         git("switch", "-q", "--detach")
 
         broken = started("probe-broken")
