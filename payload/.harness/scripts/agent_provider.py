@@ -34,8 +34,8 @@ def hook_kind(agent: str) -> str:
     return next((kind for kind, spec in KINDS.items() if spec["hook"] == agent), agent)
 
 
-def journaled_agents() -> set[str]:
-    return {kind for kind, spec in KINDS.items() if spec["journaled"]}
+def transcript_agents() -> set[str]:
+    return {kind for kind, spec in KINDS.items() if spec["transcripts"]}
 
 
 def session_link() -> str:

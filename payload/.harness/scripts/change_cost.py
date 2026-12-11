@@ -70,12 +70,12 @@ def windows(spent: dict, rounds: list[dict]) -> tuple[tuple[float, float], ...]:
 
 
 def own(state: dict, spent: dict, known: dict | None = None) -> dict:
-    from agent_provider import journaled_agents
+    from agent_provider import transcript_agents
 
     path = session_log.transcript(state)
     since = min((str(value) for value in (state.get("since"), (known or {}).get("since")) if value),
                 key=moment, default="")
-    if state.get("agent") and state["agent"] not in journaled_agents():
+    if state.get("agent") and state["agent"] not in transcript_agents():
         return {**ZERO, "since": since, "journal": True}
     dev = session_cost.session(path, session_log.runner(state), spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
         if path else None
@@ -99,15 +99,15 @@ def key(state: dict) -> str:
 
 
 def journaled(state: dict) -> bool:
-    from agent_provider import journaled_agents
+    from agent_provider import transcript_agents
 
-    return state.get("agent") in journaled_agents() or bool(session_log.transcript(state))
+    return state.get("agent") in transcript_agents() or bool(session_log.transcript(state))
 
 
 def pending(state: dict) -> bool:
-    from agent_provider import journaled_agents
+    from agent_provider import transcript_agents
 
-    return not session_log.transcript(state) and state.get("agent") in journaled_agents()
+    return not session_log.transcript(state) and state.get("agent") in transcript_agents()
 
 
 def entry(text: str, template: str) -> tuple[str, dict] | None:

@@ -471,16 +471,19 @@ class Smoke:
                        self.repo)
             answer = json.loads(done.stdout or "{}")
             self.check("probe_settings_denied", done.returncode == 0 and answer.get("probe") == "tool" and bool(answer.get("deny")))
-            journal, prompt, response = (self.work / name for name in ("probe.jsonl", "probe.prompt.md", "probe.response.md"))
-            journal.write_text(json.dumps({"ask": "Проверь дифф", "said": "Находок нет"}, ensure_ascii=False) + "\n", encoding="utf-8")
-            prompt.write_text("Проверь дифф\n", encoding="utf-8")
-            verify = ("import sys\nsys.path[:0] = ['.harness/kit/lib', '.harness/kit/scripts']\nimport session_log\n"
-                      f"state = {{'agent': 'probe', 'agents': {{'probe': {{'journals': [{str(journal)!r}]}}}}}}\n"
-                      "session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), "
-                      f"{str(prompt)!r}, {str(response)!r})\n")
-            for title, said, code in (("probe_subagent_journaled", "Находок нет", 0), ("probe_subagent_other", "Есть находка", -1)):
-                response.write_text(said + "\n", encoding="utf-8")
-                self.expect(title, [sys.executable, "-c", verify], code, reason="" if code == 0 else str(journal))
+            task = {"type": "tool_call", "call_id": "s1", "tool_call": {"taskToolCall": {
+                "args": {"prompt": "Проверь дифф", "subagentType": "reviewer"}, "result": {"success": {"text": "Находок нет"}}}}}
+            for kind, row in (("probe", {"ask": "Проверь дифф", "said": "Находок нет"}), ("cursor", task)):
+                journal, prompt, response = (self.work / f"{kind}.{name}" for name in ("jsonl", "prompt.md", "response.md"))
+                journal.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+                prompt.write_text("Проверь дифф\n", encoding="utf-8")
+                verify = ("import sys\nsys.path[:0] = ['.harness/kit/lib', '.harness/kit/scripts']\nimport session_log\n"
+                          f"state = {{'agent': {kind!r}, 'agents': {{{kind!r}: {{'journals': [{str(journal)!r}]}}}}}}\n"
+                          "session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), "
+                          f"{str(prompt)!r}, {str(response)!r})\n")
+                for title, said, code in (("subagent_journaled", "Находок нет", 0), ("subagent_other", "Есть находка", -1)):
+                    response.write_text(said + "\n", encoding="utf-8")
+                    self.expect(step(title, kind), [sys.executable, "-c", verify], code, reason="" if code == 0 else str(journal))
         finally:
             catalog_path.write_text(saved, encoding="utf-8")
             adapter.unlink(missing_ok=True)

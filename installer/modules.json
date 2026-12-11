@@ -182,6 +182,7 @@
             "skills": true,
             "skillPrefix": "/",
             "journaled": true,
+            "transcripts": true,
             "secretOptional": false,
             "strayCredentials": [],
             "denies": []
@@ -215,6 +216,7 @@
             "skills": false,
             "skillPrefix": "$",
             "journaled": true,
+            "transcripts": true,
             "secretOptional": true,
             "strayCredentials": ["OPENAI_API_KEY"],
             "denies": ["Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"]
@@ -237,7 +239,8 @@
             "rules": ".mdc",
             "skills": false,
             "skillPrefix": "/",
-            "journaled": false,
+            "journaled": true,
+            "transcripts": false,
             "secretOptional": false,
             "strayCredentials": [],
             "denies": []
