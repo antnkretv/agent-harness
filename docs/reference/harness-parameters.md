@@ -353,7 +353,6 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `tracker/github-issues.repo` | `fact` | `text` | репозиторий задач `owner/name`, обязательно |
 | `tracker/jira.url` | `decision` | `text` | адрес Jira Cloud или Data Center, обязательно |
 | `tracker/jira.projects` | `decision` | `texts` | ключи проектов Jira, первый - для новых задач |
 | `tracker/jira.user` | `decision` | `text` | почта учетной записи Jira Cloud для токена API |

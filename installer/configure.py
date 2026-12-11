@@ -116,7 +116,7 @@ def configured(s: Session) -> dict:
     identity = identity_of(s)
     forge, place = forge_of(s, origin)
     identity[GIT]["extensions"] = {forge: {"settings": place}}
-    tracker_of(s, forge, origin)
+    tracker_of(s, forge)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
     for key in ("developer", "reviewer"):
         meta, holder = s.catalog["modules"]["agents"]["settings"][key], "modules.agents.settings"
@@ -131,7 +131,7 @@ def configured(s: Session) -> dict:
         derive(s, "modules.agents.settings.review", mode)
     apps = apps_of(s, identity["project"]["name"])
     extras_of(s, review == ON)
-    modules = module_entries(s, apps)
+    modules = module_entries(s, apps, forge)
     own = {key: s.value(key, object_parser, {}, decision=False) for key in OWN_SECTIONS}
     project = {**identity, "docs": docs_entries(s), "ignored": s.value(IGNORED, docs_list, manifest_defaults().ignored_default({"apps": apps}, s.catalog), decision=False),
                **({"apps": apps} if apps else {}), "modules": modules}
@@ -198,14 +198,12 @@ def forge_of(s: Session, origin: dict) -> tuple[str, dict]:
     return forge, holder_settings(s, where, spec["extensions"][forge].get("settings", {}), frozenset({"core", GIT, f"{GIT}/{forge}"}))
 
 
-def tracker_of(s: Session, forge: str, origin: dict) -> str:
+def tracker_of(s: Session, forge: str) -> str:
     spec = s.catalog["modules"]["tracker"]
-    names = list(spec["extensions"])
+    names = [name for name, meta in spec["extensions"].items() if not unmet(meta, frozenset({f"{GIT}/{forge}"}))]
     options = [option(name, spec["extensions"][name]["title"]) for name in names] + [option(OFF, msg("option_no"))]
     tracker = s.ask(Question("modules.tracker", "single", spec["question"], options, OFF, one_of([*names, OFF])))
-    if tracker == "github-issues" and forge == "github" and origin.get("path"):
-        derive(s, "modules.tracker.extensions.github-issues.settings.repo", origin["path"])
-    elif tracker != OFF and s.root is not None:
+    if tracker != OFF and s.root is not None:
         asked_settings(s, "tracker", [tracker])
     return tracker
 
@@ -564,11 +562,11 @@ def lenient(name: str, spec: dict, values: list[str], multi: bool, bounds: dict)
     return parse
 
 
-def module_entries(s: Session, apps: list[dict]) -> dict:
+def module_entries(s: Session, apps: list[dict], forge: str) -> dict:
     entries: dict = {}
     for name in s.catalog["order"]:
         spec = s.catalog["modules"][name]
-        paths = enabled({"modules": entries, "apps": apps})
+        paths = enabled({"modules": entries, "apps": apps}) | {f"{GIT}/{forge}"}
         if unmet(spec, paths):
             continue
         values, multi, bounds = choice_values(name, spec, paths)

@@ -797,7 +797,7 @@ class GitHubIssues(tracker.Tracker):
         return self.api.missing() or ("" if self.api.token() else msg("forge_no_token", TOKEN))
 
     def repo(self) -> str:
-        return rest.literal(self.settings, "repo")
+        return self._code_repo()
 
     def _code(self) -> GitHubForge | None:
         code = forge.active()
@@ -815,7 +815,7 @@ class GitHubIssues(tracker.Tracker):
         return f"{self.api.server}/{self.repo()}/issues/{number}" if self.repo() else ""
 
     def issue_ref(self, number: int | str) -> str:
-        return f"#{number}" if same_repo(self._code_repo(), self.repo()) else f"{self.repo()}#{number}"
+        return f"#{number}"
 
     def references(self, text: str) -> list[tracker.Reference]:
         code, own = self._code_repo(), self.repo()

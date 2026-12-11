@@ -99,16 +99,7 @@
         "github-issues": {
           "title": "GitHub Issues",
           "adapter": "github_adapter.GitHubIssues",
-          "settings": {
-            "repo": {
-              "shape": "text",
-              "kind": "fact",
-              "required": true,
-              "pattern": "[\\w.-]+/[\\w.-]+",
-              "origin": "path",
-              "question": "Репозиторий задач?"
-            }
-          }
+          "requires": ["git/github"]
         },
         "jira": {
           "title": "Jira",
