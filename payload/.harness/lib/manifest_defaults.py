@@ -119,11 +119,6 @@ def ignored_default(project: dict, catalog: dict) -> list:
     return list(dict.fromkeys(item for part in parts for item in part))
 
 
-def ignored(project: dict, catalog: dict) -> list:
-    found = project.get("ignored") if isinstance(project, dict) else None
-    return found if isinstance(found, list) else ignored_default(project, catalog)
-
-
 def merged(default, value):
     if isinstance(default, dict) and isinstance(value, dict):
         return {**{key: copy.deepcopy(item) for key, item in default.items() if key not in value},
@@ -141,7 +136,6 @@ def effective(project: dict, catalog: dict) -> dict:
     data = copy.deepcopy(project) if isinstance(project, dict) else {}
     own = data.get("docs") if isinstance(data.get("docs"), dict) else {}
     data["docs"] = merged(catalog.get("docs") or {}, own)
-    data["ignored"] = ignored(data, catalog)
     data["modules"] = _modules(data)
     data[GIT] = _git(data)
     paths = enabled(data)

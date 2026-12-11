@@ -31,7 +31,6 @@ from ci_common import (  # noqa: E402
     foreign,
     get_list,
     harness_file,
-    ignored,
     heading_anchor,
     kit_owned,
     linked,
@@ -236,9 +235,9 @@ def mermaid_documents(every: list[str]) -> list[str]:
 
 
 def anchor_documents(every: list[str], kit: bool = False) -> list[str]:
-    owned = kit_owned()
+    owned = set() if kit else kit_owned()
     return [f for f in every if (f.endswith((".md", ".mdc")) or f in ROOT_ENTRY_DOCS)
-            and (kit or not skill_path(f)) and not (ignored(f) if kit else foreign(f, owned))]
+            and (kit or not skill_path(f)) and not foreign(f, owned)]
 
 
 def strip_fences(text: str) -> list[str]:

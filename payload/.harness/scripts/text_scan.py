@@ -4,7 +4,7 @@ import os
 import posixpath
 import re
 from collections.abc import Set
-from ci_common import ROOT, VENDORED, ignored, shell_files, msg, reported, skill_path, tracked as listed
+from ci_common import ROOT, foreign, shell_files, msg, reported, skill_path, tracked as listed
 from code_text import frontend_surface, js_surface, powershell_surface, python_surface
 from shell_text import MSG_LINE, WORKFLOW_ROOT, balanced, lex, shell_surface, workflow_surface
 from text_primitives import KEY, Violation, is_shell, line_of
@@ -35,7 +35,7 @@ SPEC = re.compile(r"%(.)", re.DOTALL)
 
 
 def tracked() -> list[str]:
-    return [p for p in listed() if not p.startswith(VENDORED) and not ignored(p)]
+    return [p for p in listed() if not foreign(p, set())]
 
 
 def read(path: str) -> str:

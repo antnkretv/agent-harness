@@ -119,7 +119,7 @@ def machine_text() -> list[str]:
 
 
 def ignored(path: str) -> bool:
-    return any(glob_matches(item, path) for item in project().get("ignored") or [] if isinstance(item, str) and item.strip())
+    return any(glob_matches(item, path) for item in project().get("ignored") or [])
 
 
 def git_prefix() -> str:
