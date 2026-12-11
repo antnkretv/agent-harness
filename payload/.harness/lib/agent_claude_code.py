@@ -1,10 +1,21 @@
 from __future__ import annotations
 
+import glob
 import json
 import os
 
-from agent_hook import Agent
+from agent_hook import Agent, strings
 from executables import executable
+
+
+def uses(item: object, kind: str = "tool_use") -> list:
+    if not isinstance(item, dict):
+        return []
+    message = item.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, list):
+        return []
+    return [block for block in content if isinstance(block, dict) and block.get("type") == kind]
 
 
 class ClaudeCode(Agent):
@@ -45,3 +56,44 @@ class ClaudeCode(Agent):
         if session.review:
             command += ["--json-schema", json.dumps(json.loads(SCHEMA.read_text(encoding="utf-8")), separators=(",", ":"))]
         return command
+
+    def subjournals(self, path: str) -> list[str]:
+        return sorted(glob.glob(os.path.join(glob.escape(os.path.splitext(path)[0]), "subagents", "*.jsonl")))
+
+    def calls(self, items: list) -> list[tuple[str | None, dict]]:
+        return [(str(block.get("name") or ""), block["input"] if isinstance(block.get("input"), dict) else {})
+                for item in items for block in uses(item)]
+
+    def subagents(self, items: list) -> list[tuple[str, list[str]]]:
+        from session_log import FANOUT_TOOLS
+
+        asked, answered = {}, {}
+        for item in items:
+            for block in uses(item):
+                if block.get("name") in FANOUT_TOOLS and isinstance(block.get("input"), dict):
+                    asked[block.get("id")] = block["input"]
+            for block in uses(item, "tool_result"):
+                answered[block.get("tool_use_id")] = block.get("content")
+        return [(str(args.get("prompt") or "").strip(), [text.strip() for text in strings(answered.get(key))])
+                for key, args in asked.items()]
+
+    def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
+        from session_cost import stream_spent
+
+        return [] if early else stream_spent(item, facts)
+
+    def digest(self, items: list, final: dict) -> dict:
+        from session_cost import number
+        from session_log import cut_session, reads, record, session_tree, vendor_unread, walk
+        from session_results import native_result
+
+        native = native_result(items)
+        if not native:
+            return vendor_unread(cut_session(final))
+        notes: dict = {}
+        out = record(final, native, notes)
+        out["turns"] = number(native.get("num_turns"))
+        out["cost_usd"] = number(native.get("total_cost_usd"))
+        out["fanout"] = walk(self.calls(items), out["turns"], notes)
+        out["documents"] = reads(self, items, session_tree(), skills=True)
+        return out if isinstance(native.get("permission_denials"), list) else vendor_unread(out)

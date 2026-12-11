@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import glob
 import json
 import math
 import os
@@ -160,9 +159,25 @@ def outcome(result: dict) -> dict[str, str]:
     return values(usage(result), seconds(result), model, effort, table(result.get("tiers")) or None)
 
 
-def journal(path: str, calls: dict[str, dict], tag: str = "", facts: dict | None = None,
+def stream_spent(item: dict, facts: dict) -> list[tuple[str, dict]]:
+    kind = item.get("type")
+    if isinstance(item.get("agentId"), str):
+        facts.setdefault("agent", item["agentId"])
+    message = item.get("message") if kind == "assistant" else None
+    if isinstance(message, dict):
+        if isinstance(message.get("model"), str) and not message["model"].startswith("<"):
+            facts["model"] = message["model"]
+        if isinstance(message.get("usage"), dict):
+            return [(str(message.get("id") or ""), {
+                **usage(message), "tier": tier(str(message.get("model") or ""), message["usage"].get("speed"))})]
+    if kind == "system" and item.get("subtype") == "init" and isinstance(item.get("model"), str):
+        facts["model"] = item["model"]
+    return []
+
+
+def journal(path: str, calls: dict[str, dict], agent, tag: str = "", facts: dict | None = None,
             since: float = 0.0) -> list[float] | None:
-    moments, own, final, before = [], len(calls), None, {}
+    moments, own, final = [], len(calls), None
     facts = {} if facts is None else facts
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
@@ -177,32 +192,15 @@ def journal(path: str, calls: dict[str, dict], tag: str = "", facts: dict | None
         if not isinstance(item, dict):
             continue
         stamp = moment(item.get("timestamp")) or None
-        kind, payload = item.get("type"), item.get("payload") if isinstance(item.get("payload"), dict) else {}
-        info = payload.get("info") if kind == "event_msg" and payload.get("type") == "token_count" else None
-        totals = info.get("total_token_usage") if isinstance(info, dict) else None
-        if stamp is not None and stamp < since:
-            before = usage(totals) if isinstance(totals, dict) else before
+        early = stamp is not None and stamp < since
+        found = agent.spent(item, facts, early)
+        if early:
             continue
         if stamp is not None:
             moments.append(stamp)
-        if isinstance(item.get("agentId"), str):
-            facts.setdefault("agent", item["agentId"])
-        message = item.get("message") if kind == "assistant" else None
-        if isinstance(message, dict):
-            if isinstance(message.get("model"), str) and not message["model"].startswith("<"):
-                facts["model"] = message["model"]
-        if isinstance(message, dict) and isinstance(message.get("usage"), dict):
-            calls[tag + str(message.get("id") or len(calls))] = {
-                **usage(message), "tier": tier(str(message.get("model") or ""), message["usage"].get("speed"))}
-        elif kind == "turn.completed":
-            calls[tag + str(len(calls))] = usage(item)
-        elif kind == "turn_context":
-            facts.update({key: str(payload[key]) for key in ("model", "effort") if payload.get(key)})
-        elif isinstance(totals, dict):
-            calls[tag + "codex"] = {key: value - before.get(key, 0) for key, value in usage(totals).items()}
-        elif kind == "system" and item.get("subtype") == "init" and isinstance(item.get("model"), str):
-            facts["model"] = item["model"]
-        elif kind == "result" and "comments" not in item:
+        for key, spent in found:
+            calls[tag + (key or str(len(calls)))] = spent
+        if item.get("type") == "result" and "comments" not in item:
             final = item
     if final is not None and len(calls) == own and usage(final):
         calls[tag + "result"] = usage(final)
@@ -222,23 +220,19 @@ def active(moments: list[float], windows: tuple[tuple[float, float], ...] = ()) 
     return spent
 
 
-def subagents(path: str) -> list[str]:
-    return sorted(glob.glob(os.path.join(glob.escape(os.path.splitext(path)[0]), "subagents", "*.jsonl")))
-
-
-def session(path: str, skip: frozenset[str] = frozenset(),
+def session(path: str, agent, skip: frozenset[str] = frozenset(),
             windows: tuple[tuple[float, float], ...] = (), since: float = 0.0) -> dict:
     calls: dict[str, dict] = {}
     facts: dict = {}
-    moments = journal(path, calls, facts=facts, since=since)
+    moments = journal(path, calls, agent, facts=facts, since=since)
     if moments is None:
         return {"tokens": {}, "tiers": {}, "seconds": None, "active": 0.0, "model": "", "effort": "", "agent": "",
                 "read": False}
     spent = active(moments, windows)
-    for sub in subagents(path):
+    for sub in agent.subjournals(path):
         own: dict[str, dict] = {}
         about: dict = {}
-        found = journal(sub, own, os.path.basename(sub) + ":", about, since)
+        found = journal(sub, own, agent, os.path.basename(sub) + ":", about, since)
         if about.get("agent") in skip:
             continue
         calls.update(own)
@@ -257,7 +251,7 @@ def marked(found: dict[str, str]) -> dict[str, str]:
     return {key: found[key] for key in MARKED if found.get(key)}
 
 
-def cost(path: str) -> dict[str, str]:
-    found = session(path)
+def cost(path: str, agent) -> dict[str, str]:
+    found = session(path, agent)
     return {**values(found["tokens"], found["seconds"], found["model"], found["effort"], found["tiers"]),
             "Agent": found["agent"]}

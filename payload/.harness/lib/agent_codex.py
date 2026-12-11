@@ -138,3 +138,54 @@ class Codex(Agent):
         if code == 0 and completed and failure is None and text.strip():
             return Outcome(ok=True, text=text, usage=usage)
         return Outcome(text=failure_text(failure), usage=usage)
+
+    def calls(self, items: list) -> list[tuple[str | None, dict]]:
+        found = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            thing = item.get("item") if isinstance(item.get("item"), dict) else {}
+            if item.get("type") == "item.completed" and thing.get("type") == "command_execution":
+                found.append(("Shell", {"command": thing.get("command")}))
+        return found
+
+    def executions(self, items: list) -> list[dict]:
+        found: dict[str, dict | None] = {}
+        for event in items:
+            payload = event.get("payload") if isinstance(event, dict) and event.get("type") == "event_msg" else None
+            item = payload.get("item") if isinstance(payload, dict) and payload.get("type") == "item_completed" else None
+            if not isinstance(item, dict) or item.get("type") != "CommandExecution" or not isinstance(item.get("id"), str) or not item["id"]:
+                continue
+            key = item["id"]
+            if key not in found:
+                found[key] = item
+            elif found[key] != item:
+                found[key] = None
+        return [item for item in found.values() if item and item.get("status") == "completed"
+                and type(item.get("exit_code")) is int and item["exit_code"] == 0]
+
+    def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
+        from session_cost import usage
+
+        kind, payload = item.get("type"), item.get("payload") if isinstance(item.get("payload"), dict) else {}
+        info = payload.get("info") if kind == "event_msg" and payload.get("type") == "token_count" else None
+        totals = info.get("total_token_usage") if isinstance(info, dict) else None
+        if early:
+            if isinstance(totals, dict):
+                facts["baseline"] = usage(totals)
+            return []
+        if kind == "turn.completed":
+            return [("", usage(item))]
+        if kind == "turn_context":
+            facts.update({key: str(payload[key]) for key in ("model", "effort") if payload.get(key)})
+        elif isinstance(totals, dict):
+            before = facts.get("baseline", {})
+            return [("totals", {key: value - before.get(key, 0) for key, value in usage(totals).items()})]
+        return []
+
+    def digest(self, items: list, final: dict) -> dict:
+        from session_log import reads, session_tree, unwalked
+
+        out = unwalked(final)
+        out["documents"] = reads(self, items, session_tree(), skills=True)
+        return out

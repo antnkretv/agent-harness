@@ -104,7 +104,7 @@ def run(args: argparse.Namespace) -> int:
                 session.prompt += "\n\n" + text_templates.prompt("review/retry", {"Refusal": str(refusal)})
                 code = execute(session, command(session, runner), log)
         if args.mode == "review":
-            covered = coverage(events(log), session.workdir, args.inputs, f"{args.provider} {log}",
+            covered = coverage(runner, events(log), session.workdir, args.inputs, f"{args.provider} {log}",
                                required=args.review_purpose != "process-audit")
             print("\n".join(coverage_report(covered)), flush=True)
         ok = True
@@ -128,7 +128,7 @@ def run(args: argparse.Namespace) -> int:
         print(text, file=sys.stderr)
     row = {"type": "result", "subtype": "success" if ok else "error", "is_error": not ok, "result": text,
            "comments": comments, "coverage": covered, "duration_ms": (time.monotonic() - started) * 1000,
-           "usage": outcome.usage, "tiers": session_cost.session(str(log))["tiers"], "denials": refused,
+           "usage": outcome.usage, "tiers": session_cost.session(str(log), runner)["tiers"], "denials": refused,
            "provider": args.provider, "model": args.model, "effort": args.effort}
     with log.open("a", encoding="utf-8") as output:
         output.write("\n" + json.dumps(row, ensure_ascii=False) + "\n")

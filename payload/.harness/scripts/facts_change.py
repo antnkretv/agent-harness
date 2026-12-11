@@ -319,12 +319,12 @@ def edit_files(context, name: str) -> tuple[Path, Path]:
 
 
 def verify(context, name: str, before: str, after: str) -> None:
-    from session_log import subagent_answered, subagent_journal
+    from session_log import runner, subagent_answered, subagent_journal
 
     tree = str(context.path)
     items = edit_prompt(context, name, before)[1]
     prompt, response = edit_files(context, name)
-    subagent_answered(subagent_journal(context.state), str(prompt), str(response))
+    subagent_answered(runner(context.state), subagent_journal(context.state), str(prompt), str(response))
     if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
             or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
         raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))

@@ -120,6 +120,37 @@ class Agent:
 
         return stream_outcome(session, log, code)
 
+    def note(self, slot: dict, transcript: str) -> bool:
+        if not transcript or transcript in slot.get("journals", []):
+            return False
+        slot.setdefault("journals", []).append(transcript)
+        return True
+
+    def transcript(self, slot: dict) -> str:
+        found = slot.get("journals", [])
+        living = [path for path in found if os.path.isfile(path)]
+        return max(living, key=os.path.getmtime) if living else next(iter(found[::-1]), "")
+
+    def subjournals(self, path: str) -> list[str]:
+        return []
+
+    def calls(self, items: list) -> list[tuple[str | None, dict]]:
+        return []
+
+    def executions(self, items: list) -> list[dict]:
+        return []
+
+    def subagents(self, items: list) -> list[tuple[str, list[str]]]:
+        return []
+
+    def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
+        return []
+
+    def digest(self, items: list, final: dict) -> dict:
+        from session_log import cut_session
+
+        return cut_session(final)
+
 
 def extensions() -> dict[str, dict]:
     return manifest.catalog_module(manifest.AGENTS).get("extensions") or {}

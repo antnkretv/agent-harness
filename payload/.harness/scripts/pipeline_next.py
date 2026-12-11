@@ -167,7 +167,7 @@ def fresh_state(agent: str) -> dict:
 def engage(root: Path, agent: str, transcript: str = "") -> dict:
     state = live(root)
     if not state:
-        state = fresh_state(agent)
+        state = fresh_state(agent_kind(agent))
         save(root, state)
     remember(root, state, transcript)
     return state
@@ -371,7 +371,7 @@ def summary(root: Path, state: dict, text: str) -> str:
     if step.report is None:
         raise RuntimeError(msg("gate_report_none"))
     text = text_templates.render("report/session", {**step.report, "SessionSummary": text_data.inert(text.strip()),
-                                                    **session_cost.cost(session_log.transcript(state))})
+                                                    **session_cost.cost(session_log.transcript(state), session_log.runner(state))})
     if step.anchor:
         close(root, state)
     return text
@@ -837,7 +837,7 @@ def inherited(state: dict) -> str:
              for flag in engine.skills()[skill]["flags"] if flag in entry]
     from agent_provider import KINDS
 
-    return " ".join([KINDS[agent_kind(state.get("agent", ""))]["skillPrefix"] + skill, *flags])
+    return " ".join([KINDS[state.get("agent", "")]["skillPrefix"] + skill, *flags])
 
 
 def alive(pid: int) -> bool:
@@ -877,7 +877,8 @@ def delegating(root: Path) -> bool:
 def delegate(root: Path, path: str) -> int:
     prompt, response = delegated_files(root)
     if prompt.is_file() and response.is_file():
-        session_log.subagent_answered(session_log.subagent_journal(load(root)), str(prompt), str(response))
+        state = load(root)
+        session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), str(prompt), str(response))
         print(response.read_text(encoding="utf-8"))
         prompt.unlink()
         response.unlink()

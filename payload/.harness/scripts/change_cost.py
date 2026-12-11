@@ -77,7 +77,7 @@ def own(state: dict, spent: dict, known: dict | None = None) -> dict:
                 key=moment, default="")
     if state.get("agent") and state["agent"] not in journaled_agents():
         return {**ZERO, "since": since, "journal": True}
-    dev = session_cost.session(path, spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
+    dev = session_cost.session(path, session_log.runner(state), spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
         if path else None
     if not dev or not dev["read"]:
         return {**ZERO, "since": since}
@@ -207,9 +207,10 @@ def documents(state: dict, work: Path) -> dict:
     import pipeline_next
 
     since = moment(state.get("since", ""))
-    items = [item for log in (path, *session_cost.subagents(path)) for item in session_log.journal(log, since)]
-    docs = session_log.top(session_log.reads(items, str(work), str(pipeline_next.common_dir(work).parent), skills=True))
-    return {"documents": docs, "kind": pipeline_next.agent_kind(state.get("agent", ""))} if docs else {}
+    runner = session_log.runner(state)
+    items = [item for log in (path, *runner.subjournals(path)) for item in session_log.journal(log, since)]
+    docs = session_log.top(session_log.reads(runner, items, str(work), str(pipeline_next.common_dir(work).parent), skills=True))
+    return {"documents": docs, "kind": state.get("agent", "")} if docs else {}
 
 
 def round_result(number: int, state: dict, head: str, verdict: str) -> None:

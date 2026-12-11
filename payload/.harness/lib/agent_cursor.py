@@ -6,13 +6,38 @@ import re
 import shutil
 from pathlib import Path
 
-from agent_hook import WRITE_TOOLS, Agent, tool_entries
+from agent_hook import WRITE_TOOLS, Agent, strings, tool_entries
 from agent_links import linked
 from executables import executable
 
 READ = ("Read", "Grep", "Glob")
 SESSION = ("TodoWrite", "Task", "Skill")
 WORKSPACE_CONFIG = (".cursor", ".claude/settings.json", ".claude/settings.local.json")
+
+
+TOOL_SUFFIX = "ToolCall"
+
+
+def body(event: dict) -> tuple[str, dict] | None:
+    call = event.get("tool_call")
+    if not isinstance(call, dict):
+        return None
+    tool = call.get("tool")
+    if isinstance(tool, dict) and isinstance(tool.get("case"), str):
+        named = [(tool["case"], tool.get("value"))]
+    else:
+        named = list(call.items())
+    named = [(key, value) for key, value in named if key.endswith(TOOL_SUFFIX)]
+    if len(named) != 1 or not isinstance(named[0][1], dict):
+        return None
+    name, found = named[0]
+    base = name[:-len(TOOL_SUFFIX)]
+    return base[:1].upper() + base[1:], found
+
+
+def arguments(found: dict) -> dict:
+    args = found.get("args")
+    return args if isinstance(args, dict) else {}
 
 
 def denied(text: str) -> dict:
@@ -162,3 +187,48 @@ class Cursor(Agent):
         for folder in args.add_dir:
             command += ["--add-dir", folder]
         return command
+
+    def calls(self, items: list) -> list[tuple[str | None, dict]]:
+        seen, found = set(), []
+        for index, item in enumerate(items):
+            if not isinstance(item, dict) or item.get("type") != "tool_call":
+                continue
+            key = item.get("call_id") or f"#{index}"
+            if key in seen:
+                continue
+            seen.add(key)
+            call = body(item)
+            found.append((call[0], arguments(call[1])) if call else (None, {}))
+        return found
+
+    def subagents(self, items: list) -> list[tuple[str, list[str]]]:
+        from session_log import FANOUT_TOOLS
+
+        asked, answered = {}, {}
+        for index, item in enumerate(items):
+            call = body(item) if isinstance(item, dict) and item.get("type") == "tool_call" else None
+            if call and call[0] in FANOUT_TOOLS:
+                key = item.get("call_id") or f"#{index}"
+                asked.setdefault(key, arguments(call[1]))
+                if "result" in call[1]:
+                    answered[key] = call[1]["result"]
+        return [(str(args.get("prompt") or "").strip(), [text.strip() for text in strings(answered.get(key))])
+                for key, args in asked.items()]
+
+    def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
+        from session_cost import stream_spent
+
+        return [] if early else stream_spent(item, facts)
+
+    def digest(self, items: list, final: dict) -> dict:
+        from session_log import cut_session, reads, record, session_tree, walk
+        from session_results import native_result
+
+        native = native_result(items)
+        if not native:
+            return cut_session(final)
+        notes: dict = {}
+        out = record(final, native, notes)
+        out["fanout"] = walk(self.calls(items), None, notes)
+        out["documents"] = reads(self, items, session_tree(), skills=True)
+        return out

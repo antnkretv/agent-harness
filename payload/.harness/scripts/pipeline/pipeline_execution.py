@@ -5,6 +5,7 @@ import review_evidence
 import process_config
 import session_cost
 import session_log
+from agent_hook import agent
 import text_templates
 import argparse
 import json
@@ -202,7 +203,7 @@ class Pipeline:
                 self.state['usage'] = session_cost.total([self.state.get('usage', {}), spent])
                 items = session_log.journal(log)
                 self.state['documents'] = session_log.merged(self.state.get('documents'), files,
-                                                             session_log.reads(items, str(self.runtime.path), skills=True))
+                                                             session_log.reads(agent(kind), items, str(self.runtime.path), skills=True))
                 self.state['model'] = session_log.model_of(native_result(items), {}) or selected['model']
                 self.save()
         result = session_result(log)

@@ -33,7 +33,7 @@ def hook_kind(agent: str) -> str:
 
 
 def journaled_agents() -> set[str]:
-    return {spec["hook"] for spec in KINDS.values() if spec["journaled"]}
+    return {kind for kind, spec in KINDS.items() if spec["journaled"]}
 
 
 def session_link() -> str:
@@ -49,7 +49,7 @@ def session_model(state: dict) -> str:
         return ""
     import session_log
 
-    return session_cost.cost(session_log.transcript(state))["SessionModel"]
+    return session_cost.cost(session_log.transcript(state), session_log.runner(state))["SessionModel"]
 
 
 def authorized(provider: str) -> bool:
