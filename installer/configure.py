@@ -607,7 +607,7 @@ def holder_settings(s: Session, prefix: str, specs: dict, paths: frozenset[str])
         found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
                         decision=meta["kind"] == "decision")
         if found is not MISSING and not (found == "" and meta["kind"] == "fact" and "default" not in meta):
-            values[key] = found
+            values[key] = manifest_defaults().owned_value(meta, found, paths)
     return values
 
 

@@ -70,12 +70,25 @@ def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
     return [required for required in spec.get("requires", []) if not paths & set(required.split("|"))]
 
 
+def owned_keys(meta: dict, paths: frozenset[str]) -> list[str]:
+    return [key for key, required in meta.get("keyRequires", {}).items() if not unmet({"requires": required}, paths)]
+
+
+def owned_value(meta: dict, value, paths: frozenset[str]):
+    if "keyRequires" not in meta or not isinstance(value, dict):
+        return value
+    kept = owned_keys(meta, paths)
+    return {key: item for key, item in value.items() if key in kept or key not in meta["keyRequires"]}
+
+
 def settings_in_force(specs: dict, paths: frozenset[str]) -> dict:
-    return {key: meta for key, meta in specs.items() if isinstance(meta, dict) and not unmet(meta, paths)}
+    return {key: meta for key, meta in specs.items() if isinstance(meta, dict) and not unmet(meta, paths)
+            and ("keyRequires" not in meta or owned_keys(meta, paths))}
 
 
 def setting_defaults(specs: dict, paths: frozenset[str]) -> dict:
-    return {key: copy.deepcopy(meta["default"]) for key, meta in settings_in_force(specs, paths).items() if "default" in meta}
+    return {key: owned_value(meta, copy.deepcopy(meta["default"]), paths)
+            for key, meta in settings_in_force(specs, paths).items() if "default" in meta}
 
 
 def setting_holders(project: dict, catalog: dict, rules: list = ()) -> list[tuple[str, dict, dict | None]]:

@@ -312,9 +312,9 @@ exit 0
 | `git/github.url` | `decision` | `text` | сервер GitHub или GitHub Enterprise, в CI - `GITHUB_SERVER_URL` |
 | `git/gitlab.project` | `fact` | `text` | путь проекта `group/[subgroup/]name` из `origin`, обязательно |
 | `git/gitlab.url` | `fact` | `text` | адрес сервера из `origin`, по умолчанию `https://gitlab.com` |
-| `git/github.runners` | `decision` | `object` | метки `runs-on` по виду задания, по умолчанию `ubuntu-latest`; пишется только при модуле `ci` |
-| `git/github.runnerVariables` | `decision` | `object` | переменные репозитория, заменяющие метки `runs-on` вида; пишется только при модуле `ci` |
-| `git/gitlab.runners` | `decision` | `object` | теги `tags` заданий по виду, по умолчанию без тегов |
+| `git/github.runners` | `decision` | `object` | метки `runs-on` по виду задания, по умолчанию `ubuntu-latest`; вид пишется при своем модуле (`keyRequires`): `check` - `ci`, `review` - `review`, `agent` - `issue-agent`, `triage` - `alert-triage`, `release` - `release` |
+| `git/github.runnerVariables` | `decision` | `object` | переменные репозитория, заменяющие метки `runs-on` вида; виды и модули те же, что у `runners` |
+| `git/gitlab.runners` | `decision` | `object` | теги `tags` заданий по виду, по умолчанию без тегов; вид пишется при своем модуле, как у `git/github.runners` |
 
 `forge-setup.py` ставит ядро, гейты конвейеров - модуль `ci`.
 

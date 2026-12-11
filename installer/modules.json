@@ -51,9 +51,14 @@
               "release": ["ubuntu-latest"]
             },
             "each": {"shape": "texts"},
-            "requires": ["ci"]
+            "keyRequires": {"check": ["ci"], "review": ["review"], "agent": ["issue-agent"], "triage": ["alert-triage"], "release": ["release"]}
           },
-          "runnerVariables": {"shape": "object", "kind": "decision", "default": {}, "requires": ["ci"]}
+          "runnerVariables": {
+            "shape": "object",
+            "kind": "decision",
+            "default": {},
+            "keyRequires": {"check": ["ci"], "review": ["review"], "agent": ["issue-agent"], "triage": ["alert-triage"], "release": ["release"]}
+          }
         },
         "workflows": {
           "check": ".github/workflows/check.yml",
@@ -81,7 +86,8 @@
             "shape": "object",
             "kind": "decision",
             "default": {"check": [], "review": [], "agent": [], "release": []},
-            "each": {"shape": "texts"}
+            "each": {"shape": "texts"},
+            "keyRequires": {"check": ["ci"], "review": ["review"], "agent": ["issue-agent"], "release": ["release"]}
           }
         },
         "workflows": {"check": ".gitlab/ci/harness.yml", "review": ".gitlab/ci/review-round.yml", "release": ".gitlab/ci/release.yml"}

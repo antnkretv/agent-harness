@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 from .catalog import (
+    catalog_setting,
     docs_target,
     enabled,
     holds,
@@ -63,8 +64,9 @@ def runner_pools(project: dict) -> dict[str, str]:
     forge = next((path.partition("/")[2] for path in enabled(project) if path.startswith("git/")), None)
     if forge is None:
         return {}
-    pools = setting_or_default(project, f"git/{forge}", "runners") or {}
-    variables = setting_or_default(project, f"git/{forge}", "runnerVariables") or {}
+    path = f"git/{forge}"
+    pools = {**catalog_setting(path, "runners")["default"], **setting_or_default(project, path, "runners")}
+    variables = setting_or_default(project, path, "runnerVariables") or {}
 
     def shown(kind: str, pool) -> str:
         labels = json.dumps([pool] if isinstance(pool, str) else pool, ensure_ascii=False)
