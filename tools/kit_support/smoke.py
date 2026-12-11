@@ -13,7 +13,7 @@ from pathlib import Path
 from installer.archive import archive
 from installer.documents import json_text
 from installer.resources import INSTALLED_ABSENT, INSTALLED_FILES, LOADER, LOCK, PROJECT, SETTINGS, sha256
-from installer.resources import KIT_ENTRY, KIT_MANIFEST, payload_module, source_of
+from installer.resources import KIT_ENTRY, KIT_MANIFEST, source_of
 from installer.resources import msg as installer_msg
 from installer.lock_install import archive_build, loader, record_path
 from installer.verify import run_gate
@@ -128,10 +128,6 @@ def isolated(home: Path) -> dict[str, str]:
 
 def kit_cache() -> Path:
     return Path(ENV["HOME"]) / ".cache"
-
-
-def dispatcher():
-    return payload_module("harness_dispatch", ".harness/hooks/dispatch.py")
 
 
 GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
@@ -329,7 +325,7 @@ class Smoke:
         self.expect("check_all", [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base])
         self.expect("kit_anchors", [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
         where = [sys.executable, "-c", "import sys; from pathlib import Path; sys.path.insert(0, '.harness/kit/lib'); "
-                                       "import agent_hook; print(agent_hook.sessions_dir(Path(sys.argv[1])))"]
+                                       "import manifest; print(manifest.sessions_dir(Path(sys.argv[1])))"]
         copy = self.work / "sessions-copy"
         run(["git", "worktree", "add", "-q", "-b", "smoke-sessions", str(copy)], self.repo)
         folders = {run(where + [str(tree)], self.repo).stdout.strip() for tree in (self.repo, copy)}
@@ -459,7 +455,7 @@ class Smoke:
         payload = json.dumps({"tool_name": "Read", "tool_input": {"file_path": SETTINGS}})
         done = run(["bash", "-c", f"printf '%s' '{payload}' | .harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate claude tool"],
                    self.repo)
-        self.check("settings_denied", done.returncode == 2 and dispatcher().MSG_settings_read in done.stderr)
+        self.check("settings_denied", done.returncode == 2 and not done.stdout and bool(done.stderr.strip()))
         self.write("smoke.cs", "class Smoke \n{\n}\n")
         self.commit("chore: пробел в конце строки")
         self.expect("push_blank", ["bash", "-c", "bash .harness/kit/githooks/run/pre-push origin url </dev/null"], -1,

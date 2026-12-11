@@ -9,9 +9,9 @@ import re
 import sys
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "lib")]
-from manifest import root as project_root  # noqa: E402
+from manifest import root as project_root, session_file  # noqa: E402
 ROOT = Path(project_root())
-from agent_hook import EDITS, PIPELINE_RUN, SHELLS, answer, session_file, skill_call, tool as tool_name
+from agent_hook import EDITS, PIPELINE_RUN, SHELLS, answer, skill_call, tool as tool_name
 FAULT = ".fault"
 PATCH = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
 COMMAND_START = r"(?:^|[;&|(`]|\$\()\s*(?:\S*/)?"
@@ -104,7 +104,7 @@ def gate(agent: str, event: str, payload: dict) -> str:
     if not session or starting and PIPELINE_RUN not in json.dumps(tool):
         return ""
     state = session_file(ROOT, session)
-    entering = event == "prompt" and skill_call(str(payload.get("prompt") or ""), ROOT) is not None
+    entering = event == "prompt" and skill_call(str(payload.get("prompt") or "")) is not None
     if not starting and not entering and not state.is_file():
         return ""
     try:

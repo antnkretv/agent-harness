@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import copy
 import functools
+import hashlib
 import importlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -406,19 +406,50 @@ def in_ci() -> bool:
     return os.environ.get("CI") == "true"
 
 
+def git_dir(root: Path) -> Path:
+    folder = root / ".git"
+    if folder.is_file():
+        folder = root / folder.read_text(encoding="utf-8").partition(":")[2].strip()
+    if not folder.is_dir():
+        from platform_messages import msg
+        raise FileNotFoundError(msg("no_git_dir", root))
+    return folder
+
+
 @functools.cache
-def dispatch():
-    sibling = os.path.join(KIT, "hooks", "dispatch.py")
-    spec = importlib.util.spec_from_file_location(
-        "harness_dispatch", sibling if os.path.isfile(sibling) else os.path.join(_ROOT, ".harness", "hooks", "dispatch.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def common_dir(root: Path) -> Path:
+    folder = git_dir(root)
+    common = folder / "commondir"
+    if common.is_file():
+        folder = folder / common.read_text(encoding="utf-8").strip()
+    return folder.resolve()
+
+
+def harness_root(root: Path) -> Path:
+    return common_dir(root) / "harness"
+
+
+def kit_cache(root: Path) -> Path:
+    try:
+        kit = json.loads((root / ".harness" / "project" / "lock.json").read_text(encoding="utf-8")).get("kit") or {}
+    except (OSError, ValueError, AttributeError):
+        kit = {}
+    return Path.home() / ".cache" / f"{kit.get('name') or 'agent-harness'}-{kit.get('version') or 'unpinned'}"
+
+
+def sessions_dir(root: Path) -> Path:
+    common = os.path.normcase(str(harness_root(root).parent))
+    return kit_cache(root) / "sessions" / hashlib.sha256(common.encode("utf-8")).hexdigest()[:16]
+
+
+def session_file(root: Path, session: str) -> Path:
+    name = hashlib.sha256(json.dumps(session, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return sessions_dir(root) / (name[:32] + ".json")
 
 
 def main_root() -> str:
     try:
-        return str(dispatch().common_dir(Path(_ROOT)).parent)
+        return str(common_dir(Path(_ROOT)).parent)
     except OSError:
         return _ROOT
 

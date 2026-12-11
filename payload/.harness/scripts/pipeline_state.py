@@ -7,9 +7,8 @@ import json
 import os
 from pathlib import Path
 
-from agent_hook import common_dir
 from ci_common import KIT_LINK, base_read, file_hash, git_run, linked, msg, placed_digest, step_docs
-from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, project_values
+from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, common_dir, project_values
 from file_lock import Busy, locked as file_locked
 
 

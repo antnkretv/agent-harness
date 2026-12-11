@@ -14,10 +14,10 @@ import subprocess
 import sys
 import time
 
-from agent_hook import common_dir, harness_root, session_file, sessions_dir, skill_call
+from agent_hook import skill_call
 from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
-from manifest import module_paths
+from manifest import common_dir, harness_root, module_paths, session_file, sessions_dir
 import pipeline_engine as engine
 import facts_change
 import facts_release
@@ -219,7 +219,7 @@ def bound(workspace: Workspace, state: dict) -> dict | None:
 
 
 def spoken(root: Path, prompt: str) -> dict | None:
-    called = skill_call(prompt, root)
+    called = skill_call(prompt)
     if not called:
         return None
     spec = engine.skills()[called.group("skill")]

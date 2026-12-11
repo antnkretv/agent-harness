@@ -500,7 +500,7 @@ def check_session_gate() -> None:
         hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}})
         tool("pipeline-run.py", "next", "change", "--session", ended)
         sys.path.insert(0, str(repo / ".harness" / "kit" / "lib"))
-        from agent_hook import session_file
+        from manifest import session_file
         tombstone = session_file(repo, ended)
         tombstone.write_text(json.dumps({**read_json(tombstone), "done": "probe"}), encoding="utf-8")
         delegate = instruction("session/delegate")
@@ -637,7 +637,8 @@ class Proxy:
 def load_loader(root: Path):
     """Загрузчик и вход хуков над пробным корнем: вход берет загрузчик пробы, а не корня проекта."""
     ah = load_file("harness_loader_probe", ROOT / ".harness" / "ah.py")
-    entry = load_file("harness_dispatch_probe", ROOT / DISPATCH)
+    sys.path.insert(0, str(ROOT / ".harness" / "kit" / "lib"))
+    entry = load_file("harness_dispatch_probe", ROOT / ".harness" / "kit" / "lib" / "hook_dispatch.py")
     ah.ROOT, ah.CACHE = root, root / "cache"
     entry.ROOT, entry.HOOKS, entry.loader = root, root / ".harness" / "kit" / "hooks", lambda: ah
     (root / ".harness" / "kit" / "hooks").mkdir(parents=True, exist_ok=True)
@@ -702,7 +703,7 @@ def check_loader() -> None:
             expect_refusal(ah, entry, ah.MSG_lock_bom if key == "lock_bom" else ah.MSG_lock_kit if key == "lock_kit"
                            else ".harness/project/lock.json - не JSON", key)
         lock.write_text(json.dumps({"kit": {"name": "agent-harness"}}), encoding="utf-8")
-        if entry.ready("probe", False) != entry.HOOKS / "probe.py":
+        if entry.ready("probe", False) != (entry.HOOKS / "probe.py", False):
             fail("loader must run a hook on the placed layer when lock has no kit.tree")
 
         lock.write_text(json.dumps({"kit": {"name": "agent-harness", "version": "0", "tree": "0" * 64,
@@ -717,7 +718,7 @@ def check_loader() -> None:
             fail("loader must find the installed record through a .git file without git")
         (root / ".git").unlink()
         (root / "repo").rename(root / ".git")
-        if entry.placed_tree() != tree or entry.ready("probe", False) != entry.HOOKS / "probe.py":
+        if entry.placed_tree() != tree or entry.ready("probe", False) != (entry.HOOKS / "probe.py", False):
             fail("hook fast path must read the installed record without git")
         shutil.rmtree(root / ".git")
 
@@ -834,7 +835,7 @@ def pipeline_modes() -> None:
             if (root / ".harness" / "kit").is_symlink() or ah.CACHE.exists():
                 fail(f"{agent}: loader must not place the layer outside the pipeline")
 
-            refusal = entry.MSG_hook_refused.split(":")[0]
+            refusal = entry.msg("hook_refused", "").split(":")[0]
             denied(call("prompt", {key: "probe-entry", "prompt": "/ah-issue-dev task"}, "--fetch"), refusal,
                    "an entry prompt when the layer cannot be placed")
             denied(call("tool", {**free, key: led}), refusal, "a pipeline session when the layer cannot be placed")
@@ -851,9 +852,9 @@ def pipeline_modes() -> None:
                          "type .harness\\settings.env", "[IO.File]::ReadAllText('.harness\\settings.env')"))]
             for session in ("probe-free", led):
                 for payload in reads:
-                    denied(call("tool", {key: session, **payload}), entry.MSG_settings_read, f"{payload} in {session}")
+                    denied(call("tool", {key: session, **payload}), entry.msg("settings_read"), f"{payload} in {session}")
                 if agent == "cursor":
-                    denied(call("read", {key: session, "file_path": str(secret)}), entry.MSG_settings_read,
+                    denied(call("read", {key: session, "file_path": str(secret)}), entry.msg("settings_read"),
                            f"beforeReadFile of settings.env in {session}")
             neutral(call("tool", {key: "probe-free", "tool_name": shell, "tool_input": {
                 "command": "./.harness/hooks/python.cmd .harness/kit/lib/tokens.py GH_TOKEN"}}), "a kit script call")
@@ -867,7 +868,7 @@ def pipeline_modes() -> None:
 
             code, stdout, stderr = loader_call(entry, "--fetch", "session-start", agent)
             shown = json.loads(stdout).get("systemMessage", "") if agent == "claude" and stdout else stderr
-            if code != 0 or entry.MSG_start_unplaced.split(":")[0] not in shown or agent != "claude" and stdout:
+            if code != 0 or entry.msg("start_unplaced", "").split(":")[0] not in shown or agent != "claude" and stdout:
                 fail(f"{agent}: session start must warn and go on when the layer cannot be placed: {code!r} {stdout!r} {stderr!r}")
 
         lock.write_text(json.dumps({"kit": {"name": "agent-harness"}}), encoding="utf-8")

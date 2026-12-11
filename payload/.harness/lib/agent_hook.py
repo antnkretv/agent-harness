@@ -5,18 +5,32 @@ import json
 import os
 import re
 
-from manifest import dispatch  # noqa: E402
+import manifest
 
-DISPATCH = dispatch()
-PIPELINE_RUN, EDITS = DISPATCH.PIPELINE_RUN, DISPATCH.EDITS
-common_dir, harness_root, sessions_dir, session_file = DISPATCH.common_dir, DISPATCH.harness_root, DISPATCH.sessions_dir, DISPATCH.session_file
-skill_call, tool = DISPATCH.skill_call, DISPATCH.tool
+PIPELINE_RUN = "pipeline-run.py"
+EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
 
 DENIALS_ENV = "AGENT_DENIALS"
 
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 SHELLS = {"shell", "bash", "runterminalcmd", "runterminalcommand"}
 SHELL_ENTRY = re.compile(r"^Bash\((.+)\)$")
+
+
+def skill_call(prompt: str) -> "re.Match | None":
+    try:
+        skills = list(manifest.skills())
+        prefixes = {str(spec["provider"]["skillPrefix"])
+                    for spec in manifest.catalog_module("agents")["extensions"].values()}
+    except (OSError, ValueError, LookupError, TypeError, AttributeError):
+        return None
+    names = "|".join(re.escape(str(name)) for name in skills)
+    marks = "|".join(re.escape(mark) for mark in sorted(prefixes))
+    return re.match(rf"\s*(?:{marks})(?P<skill>{names})(?=\s|$)", prompt) if names and marks else None
+
+
+def tool(payload: dict) -> str:
+    return re.sub(r"[^a-z]", "", str(payload.get("tool_name") or "").lower())
 
 
 def tool_entries(spec: str) -> list[str]:

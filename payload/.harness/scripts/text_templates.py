@@ -15,8 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
-from agent_hook import sessions_dir  # noqa: E402
 from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, msg, required  # noqa: E402
+from manifest import sessions_dir  # noqa: E402
 import template_files  # noqa: E402
 import text_data  # noqa: E402
 import text_forms  # noqa: E402
