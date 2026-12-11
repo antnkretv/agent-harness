@@ -86,6 +86,7 @@ ALL_GATES = "./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py
 
 def computed(kit: dict, project: dict) -> dict[str, str]:
     paths = enabled(project)
+    tasks = load_methodology()["tasks"]
     vale = wanted({**kit.get("absent", {}), **kit["files"]}[VALE_CONFIG], paths)
     apps = [app for app in project.get("apps", []) if isinstance(app, dict)]
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
@@ -96,8 +97,8 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
             for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
-        "harness.tasksRoot": load_methodology()["tasks"]["root"],
-        "harness.tasksSession": load_methodology()["tasks"]["session"],
+        "harness.tasksRoot": tasks["root"],
+        "harness.tasksSession": tasks["session"],
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
