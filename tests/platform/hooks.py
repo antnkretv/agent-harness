@@ -409,8 +409,6 @@ def check_agent_branches() -> None:
 
 def task_repo(work: str) -> Path:
     repo = platform_copy(work)
-    # Копию выделяет настоящий task-worktree.py: origin - локальный bare-репозиторий, трекера нет, а поставщик
-    # без репозитория в сеть не ходит.
     manifest = read_json(repo / ".harness" / "project" / "manifest.json")
     modules = manifest.setdefault("modules", {})
     for holder in manifest.get("git", {}).get("extensions", {}).values():
@@ -441,8 +439,6 @@ def pipeline_tool(repo: Path, name: str, *args: str, cwd: Path | None = None) ->
 
 
 def check_task_folder() -> None:
-    """Задача живет в одном каталоге по ветке: take забирает ветку в основной клон и снимает tree, cleanup
-    убирает сломанный каталог, старых мест хранения нет."""
     if not shutil.which("git"):
         print("SKIP task folder: git is unavailable")
         return
@@ -488,8 +484,6 @@ def check_task_folder() -> None:
 
 
 def check_session_gate() -> None:
-    """Гейт сессии на настоящих входах: задачу находит по рабочему каталогу события, каждый отказ идет парой с
-    чистым входом, сбой движка сессию не отпускает."""
     if not shutil.which("git"):
         print("SKIP session gate: git is unavailable")
         return
