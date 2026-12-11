@@ -79,8 +79,7 @@ def lead(agent: str, event: str, payload: dict, session: str, tool: dict, starti
 
     transcript = str(payload.get("transcript_path") or "")
     if event == "prompt":
-        return pipeline.on_prompt(ROOT, session, transcript, str(payload.get("prompt") or ""),
-                                  str(payload.get("permission_mode") or ""))
+        return pipeline.on_prompt(ROOT, session, transcript, str(payload.get("prompt") or ""))
     if starting:
         if not pipeline.starts(tool.get("command")):
             return ""

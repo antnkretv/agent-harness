@@ -24,7 +24,7 @@ from text_templates import fill
 from review_policy import round_paths
 
 
-ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate", "resume")
+ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate")
 REQUIRED_PHRASES = ("decided-missing", "decided-empty", "decided-cut", "decided-resolved", "input-missing",
                     "input-diff", "input-context", "input-context-cut", "local-context-missing")
 

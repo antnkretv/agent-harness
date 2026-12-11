@@ -493,91 +493,63 @@ def check_session_gate() -> None:
         allowed(edit(copy / "file.txt"), "edit in the task copy after clarify")
         refused(edit(repo / "file.txt"), instruction("session/wrong-copy"), "edit outside the task copy")
 
-        # Завершенная задача: новое сообщение человека уходит свежему исполнителю ровно с условиями последнего вызова.
         ended = "probe-ended-session"
+        journal = Path(work) / "ended.jsonl"
         inherited = call + " --base probe-base --review local --merge agent"
         hook("prompt", {"session_id": ended, "prompt": inherited + " task"})
-        hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}})
+        hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}, "transcript_path": str(journal)})
         tool("pipeline-run.py", "next", "change", "--session", ended)
         sys.path.insert(0, str(repo / ".harness" / "kit" / "lib"))
         from manifest import session_file
         tombstone = session_file(repo, ended)
         tombstone.write_text(json.dumps({**read_json(tombstone), "done": "probe"}), encoding="utf-8")
         delegate = instruction("session/delegate")
-        told, _ = hook("prompt", {"session_id": ended, "prompt": "next task", "permission_mode": "acceptEdits"})
+        told, _ = hook("prompt", {"session_id": ended, "prompt": "next task"})
         if not delegate.fullmatch(told.get("hookSpecificOutput", {}).get("additionalContext", "")):
-            fail(f"session gate must hand a message after a finished task to a fresh executor: {told!r}")
+            fail(f"session gate must hand a message after a finished task to a subagent: {told!r}")
         refused(hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}),
                 delegate, "new pipeline entry after a finished task")
         refused(edit(repo / "file.txt", ended), delegate, "edit in the main clone after a finished task")
-        stub, received = Path(work) / "bin", Path(work) / "executor.txt"
-        stub.mkdir()
-        (stub / "claude").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{received}'\ncat >> '{received}'\n", encoding="utf-8")
-        (stub / "claude").chmod(0o755)
         task = Path(work) / "task.md"
-        stubbed =probe_env(OFFLINE, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}")
+        prompt, response = tombstone.with_suffix(".delegate.md"), tombstone.with_suffix(".delegate.response.md")
 
-        def handed(body: str, *flags: str, session: str = ended) -> subprocess.CompletedProcess:
+        def handed(body: str) -> subprocess.CompletedProcess:
             task.write_text(body, encoding="utf-8")
             return run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change",
-                        "--session", session, "--delegate", str(task), *flags], cwd=repo, env=stubbed)
+                        "--session", ended, "--delegate", str(task)], cwd=repo, env=probe_env(OFFLINE))
 
-        if not handed("probe task").returncode:
-            fail("delegate must refuse a session whose permission mode needs a human")
-        hook("prompt", {"session_id": ended, "prompt": "next task", "permission_mode": "auto"})
+        if not handed("probe task").returncode or prompt.exists():
+            fail("delegate must refuse a session without a subagent journal")
+        journal.write_text("", encoding="utf-8")
         if not handed("--rounds 5 probe task").returncode or handed("probe task").returncode:
-            fail("delegate must refuse a task that starts with a flag and run a plain one")
-        argv = received.read_text(encoding="utf-8").split("\n")
-        if argv[:2] != ["-p", "--session-id"] or argv[3:5] != ["--permission-mode", "auto"] or argv[5:8] != [inherited, "", "probe task"] \
-                or "--rounds" in "\n".join(argv):
-            fail(f"fresh executor must get exactly the inherited conditions and the session permission mode: {argv!r}")
-        if handed("answer", "--resume").returncode or received.read_text(encoding="utf-8").split("\n")[:6] != ["-p", "--resume", argv[2], "--permission-mode", "auto", "answer"]:
-            fail("delegate --resume must continue the executor session with the human text only")
+            fail("delegate must refuse a task that starts with a flag and prepare a plain one")
+        if not prompt.is_file() or prompt.read_text(encoding="utf-8") != inherited + "\n\nprobe task" or response.exists():
+            fail(f"subagent prompt must carry exactly the inherited conditions and the task: {prompt.exists() and prompt.read_text(encoding='utf-8')!r}")
+        allowed(edit(repo / "file.txt", ended), "edit while the subagent runs the handed task")
+        response.write_text("probe result", encoding="utf-8")
+        if not handed("probe task").returncode or not prompt.is_file():
+            fail("delegate must refuse a subagent answer missing from the session journal")
+        calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "d1", "name": "Task",
+                                                                "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
+                 {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "d1",
+                                                           "content": [{"type": "text", "text": "probe result"}]}]}}]
+        journal.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls), encoding="utf-8")
+        done = handed("probe task")
+        if done.returncode or "probe result" not in done.stdout or prompt.exists() or response.exists():
+            fail(f"delegate must accept a journaled subagent answer and hand it back: {done.stdout!r} {done.stderr!r}")
+        refused(edit(repo / "file.txt", ended), delegate, "edit after the handed task is answered")
 
         # Вызов скилла без флагов условия наследует, вызов с флагами заменяет их целиком.
         replaced = call + " --base other-base --merge human"
-        for prompt, expected in ((call + " next task", inherited), (replaced + " next task", replaced),
-                                 ("next task", replaced)):
-            hook("prompt", {"session_id": ended, "prompt": prompt, "permission_mode": "auto"})
-            if handed("probe task").returncode or received.read_text(encoding="utf-8").split("\n")[5] != expected:
-                fail(f"executor after {prompt!r} must get {expected!r}: {received.read_text(encoding='utf-8')!r}")
-
-        # Codex узнает поток исполнителя из своего журнала, Cursor заводит чат заранее: передача и продолжение те же.
-        for agent, binary, script, start, again in (
-                ("codex", "codex", 'printf \'{"type":"thread.started","thread_id":"T1"}\\n\'',
-                 ["exec", "--json", "--sandbox", "danger-full-access"], ["resume", "T1", "answer"]),
-                ("cursor", "cursor-agent", '[ "$1" = create-chat ] && { echo C1; exit 0; }',
-                 ["-p", "--force", "--trust", "--resume", "C1"], ["--resume", "C1", "answer"])):
-            other = f"probe-ended-{agent}"
-            hook("prompt", {"session_id": other, "prompt": inherited + " task"}, agent)
-            hook("tool", {"session_id": other, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}, agent)
-            tool("pipeline-run.py", "next", "change", "--session", other)
-            ended_file = session_file(repo, other)
-            ended_file.write_text(json.dumps({**read_json(ended_file), "done": "probe"}), encoding="utf-8")
-            (stub / binary).write_text(f"#!/bin/sh\n{script}\nprintf '%s\\n' \"$@\" > '{received}'\ncat >> '{received}'\n", encoding="utf-8")
-            (stub / binary).chmod(0o755)
-            for reported in ("", "dontAsk"):
-                if reported:
-                    hook("prompt", {"session_id": other, "prompt": "next task", "permission_mode": reported}, agent)
-                if handed("probe task", session=other).returncode == 0:
-                    fail(f"{agent} delegate must refuse a session mode narrower than full access: {reported or '-'}")
-            hook("prompt", {"session_id": other, "prompt": "next task", "permission_mode": "bypassPermissions"}, agent)
-            for body, flags, expected in (("probe task", (), start), ("answer", ("--resume",), again)):
-                done = handed(body, *flags, session=other)
-                argv = received.read_text(encoding="utf-8").split("\n")
-                tail = argv[argv.index(expected[0]):argv.index(expected[0]) + len(expected)] if expected[0] in argv else []
-                called = ("$" + inherited[1:]) if agent == "codex" else inherited
-                if done.returncode or tail != expected or flags == () and called not in argv:
-                    fail(f"{agent} executor must start and continue like Claude Code: {done.stderr!r} {argv!r}")
-            hook("prompt", {"session_id": other, "prompt": "answer"}, agent)
-            if handed("answer", "--resume", session=other).returncode == 0:
-                fail(f"{agent} delegate must forget full access once a message reports no permission mode")
-            for prompt, expected in ((call + " next task", inherited), (replaced + " next task", replaced)):
-                hook("prompt", {"session_id": other, "prompt": prompt, "permission_mode": "bypassPermissions"}, agent)
-                done = handed("probe task", session=other)
-                called = ("$" + expected[1:]) if agent == "codex" else expected
-                if done.returncode or called not in received.read_text(encoding="utf-8").split("\n"):
-                    fail(f"{agent} executor after {prompt!r} must get {called!r}: {done.stderr!r}")
+        for said, expected in ((call + " next task", inherited), (replaced + " next task", replaced),
+                               ("next task", replaced)):
+            hook("prompt", {"session_id": ended, "prompt": said})
+            if handed("probe task").returncode or prompt.read_text(encoding="utf-8").split("\n")[0] != expected:
+                fail(f"subagent after {said!r} must get {expected!r}: {prompt.exists() and prompt.read_text(encoding='utf-8')!r}")
+        allowed(hook("tool", {"session_id": ended, "tool_name": "Bash", "tool_input": {"command": NEXT_STEP}}),
+                "pipeline entry of the subagent")
+        if "other-base" not in tool("pipeline-run.py", "next", "change", "--session", ended).splitlines()[-1]:
+            fail("subagent pipeline must inherit the conditions of the last skill call")
 
         implement = instruction("steps/develop/implement/implement")
         stop = {"session_id": led}
