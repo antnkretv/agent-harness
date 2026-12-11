@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from fnmatch import fnmatchcase
 from functools import lru_cache
 import hashlib
 import importlib.util
@@ -18,7 +19,11 @@ START = "session-start"
 PIPELINE_RUN = "pipeline-run.py"
 AGENT_RUN = "HARNESS_AGENT_RUN"
 EDITS = {"edit", "write", "multiedit", "notebookedit", "applypatch", "strreplace", "delete"}
-SETTINGS = re.compile(r"\.harness[/\\\\]+settings\.env\b")
+SETTINGS = re.compile(r"settings\.env(?!\w)", re.I)
+SETTINGS_FILE = "settings.env"
+HARNESS_CHILD = re.compile(r"(?:^|/)\.harness/+([^/]*)$", re.I)
+KIT_CALL = re.compile(r"(?:\S*/)?(?:\.harness/hooks/python\.cmd|py(?:thon3?)?(?:\.exe)?)\s+(?:-\S+\s+)*(?:\./)?"
+                      r"\.harness/(?:ah\.py|kit/(?!\S*\.\.)\S+\.(?:py|sh))(?:\s[^;&|<>`$()\n\r]*)?", re.I)
 PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
 MSG_hook_usage='ah: после dispatch.py нужно имя хука из .harness/hooks'
 MSG_hook_unknown='в .harness/hooks нет хука %s'
@@ -95,10 +100,38 @@ def tool(payload: dict) -> str:
     return re.sub(r"[^a-z]", "", str(payload.get("tool_name") or "").lower())
 
 
+def strings(value: object) -> list[str]:
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [text for item in value for text in strings(item)]
+    return [value] if isinstance(value, str) else []
+
+
+def settings_named(text: str) -> bool:
+    text = re.sub(r"\s*\+\s*|[\"'`^]", "", text.replace("\\", "/"))
+    if SETTINGS.search(text):
+        return True
+    for word in re.split(r"[\s;|&<>(),=]+", text):
+        name = word.rpartition("/")[2].lower()
+        child = HARNESS_CHILD.search(word)
+        if child and re.search(r"[{$%]", child.group(1)):
+            return True
+        if re.search(r"[*?\[]", name) and fnmatchcase(SETTINGS_FILE, name) \
+                and (child or re.sub(r"[*?.\[\]]", "", name)):
+            return True
+    return False
+
+
 def secret_read(payload: dict) -> bool:
     inputs = payload.get("tool_input")
     inputs = inputs if isinstance(inputs, dict) else {"file_path": payload.get("file_path")}
-    return tool(payload) not in EDITS and bool(SETTINGS.search(json.dumps({key: value for key, value in inputs.items() if key != "command"})))
+    if tool(payload) in EDITS:
+        return False
+    command = inputs.get("command")
+    if isinstance(command, str) and KIT_CALL.fullmatch(command.strip().replace("\\", "/")):
+        inputs = {key: value for key, value in inputs.items() if key != "command"}
+    return any(settings_named(text) for text in strings(inputs))
 
 
 def pushed(payload: dict) -> bool:

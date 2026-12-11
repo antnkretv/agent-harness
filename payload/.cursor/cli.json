@@ -1,3 +1,3 @@
 {
-  "permissions": {"allow": ["Shell(git:push --force-with-lease*)", "Read(~/.cache/{{harness.cache}}/sessions/**)", "Write(~/.cache/{{harness.cache}}/sessions/**)"], "deny": ["Read(.harness/settings.env)"]}
+  "permissions": {"allow": ["Shell(git:push --force-with-lease*)", "Read(~/.cache/{{harness.cache}}/sessions/**)", "Write(~/.cache/{{harness.cache}}/sessions/**)"], "deny": ["Read(.harness/settings.env)", "Shell(cat:*settings.env*)", "Shell(type:*settings.env*)", "Shell(more:*settings.env*)", "Shell(less:*settings.env*)", "Shell(head:*settings.env*)", "Shell(tail:*settings.env*)", "Shell(grep:*settings.env*)", "Shell(rg:*settings.env*)", "Shell(findstr:*settings.env*)", "Shell(gc:*settings.env*)", "Shell(Get-Content:*settings.env*)", "Shell(sls:*settings.env*)", "Shell(Select-String:*settings.env*)"]}
 }
