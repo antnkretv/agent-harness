@@ -380,9 +380,9 @@ Jira связывает с задачей сама по ключу. Без `trac
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
 | `agents.rounds` | `decision` | `number` | предел кругов ревью с правками, флаг `--rounds` скилла перекрывает |
-| `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code в CI или `latest` |
-| `agents/codex.cli` | `decision` | `text` | версия CLI Codex в CI или `latest` |
-| `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor в CI или `latest` |
+| `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code в CI или `latest`, пишется только при модуле `ci` |
+| `agents/codex.cli` | `decision` | `text` | версия CLI Codex в CI или `latest`, пишется только при модуле `ci` |
+| `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor в CI или `latest`, пишется только при модуле `ci` |
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки ([находки по пути](../../payload/.agents/rules/ah-scope-findings.md)) |
 | `agents.review` | `decision` | `choice` | где идут круги ревью сессии ([круг ревью](gates.md#круг-ревью)) |
 | `agents.developer` | `decision` | `choice` | агент стадий конвейера, агента задач и разбора алертов |
