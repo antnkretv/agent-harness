@@ -16,7 +16,7 @@ from agent_lifecycle import execute, on_signal
 from agent_hook import DENIALS_ENV, agent
 import agent_links
 from agent_models import Outcome, Refused, Session, SessionError, Stopped
-from agent_provider import BINARIES, KINDS, SCHEMA, command, environment, identity, read_prompt
+from agent_provider import BINARIES, SCHEMA, command, environment, identity, read_prompt
 from agent_results import classes, coverage, coverage_report, events, verdict
 from permission_policy import WRITE_TOOLS, declared_denies, tool_entries
 from pipeline_state import Blocked
@@ -50,8 +50,8 @@ def run(args: argparse.Namespace) -> int:
                                              else "review/output")
             prompt += "\n\n" + contract + "\n\n" + SCHEMA.read_text(encoding="utf-8")
         env = environment(args)
-        if not shutil.which(BINARIES[args.provider], path=env.get("PATH")):
-            raise SessionError(msg("agent_run_no_cli", BINARIES[args.provider], args.provider))
+        if not shutil.which(runner.provider["binary"], path=env.get("PATH")):
+            raise SessionError(msg("agent_run_no_cli", runner.provider["binary"], args.provider))
         workdir = Path(args.workdir or os.getcwd()).resolve()
         if args.detached:
             env["HARNESS_TASK_DETACHED"] = "1"
@@ -73,7 +73,7 @@ def run(args: argparse.Namespace) -> int:
             workdir = Path(data["path"])
         if args.mode == "reply":
             args.disallowed_tools = ",".join(filter(None, [args.disallowed_tools, *WRITE_TOOLS]))
-        args.disallowed_tools = ",".join(dict.fromkeys([*declared_denies(declared), *KINDS[args.provider]["denies"],
+        args.disallowed_tools = ",".join(dict.fromkeys([*declared_denies(declared), *runner.provider["denies"],
                                                         *tool_entries(args.disallowed_tools)]))
         session = Session(args, prompt, env, workdir, temp)
         env[DENIALS_ENV] = str(session.denials)

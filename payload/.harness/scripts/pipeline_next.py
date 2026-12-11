@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from agent_hook import skill_call
+from agent_hook import hooked, skill_call
 from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
 from manifest import PIPELINE, TASK, common_dir, json_file, main_session, module_paths, session_folder, task_folder
@@ -49,12 +49,6 @@ class Step:
     poll: bool = False
     key: str = ""
     spec: dict | None = None
-
-
-def agent_kind(agent: str) -> str:
-    from agent_provider import hook_kind
-
-    return hook_kind(agent)
 
 
 def now() -> str:
@@ -167,7 +161,7 @@ def fresh_state(agent: str) -> dict:
 def engage(root: Path, agent: str, transcript: str = "") -> dict:
     state = live(root)
     if not state:
-        state = fresh_state(agent_kind(agent))
+        state = fresh_state(hooked(agent).kind)
         save(root, state)
     remember(root, state, transcript)
     return state

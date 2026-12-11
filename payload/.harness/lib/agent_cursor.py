@@ -98,7 +98,7 @@ class Cursor(Agent):
         return {"continue": False, "user_message": text} if event == "prompt" else denied(text), 0
 
     def allow(self, spec: str) -> list[str]:
-        from permission_policy import GLOB, shell_command, unallowed
+        from permission_policy import GLOB, shell_command, unenforced
 
         allow, skipped = [], []
         for entry in tool_entries(spec):
@@ -113,7 +113,7 @@ class Cursor(Agent):
                 allow.append("Mcp(" + tool.group(1) + ":" + (tool.group(2) or "*") + ")")
             elif entry not in SESSION:
                 skipped.append(entry)
-        unallowed(self.kind, skipped)
+        unenforced(self.kind, skipped, allow=True)
         return list(dict.fromkeys(allow))
 
     def deny(self, spec: str) -> list[str]:

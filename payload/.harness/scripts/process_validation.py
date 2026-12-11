@@ -20,7 +20,7 @@ from pipeline_state import Blocked
 import template_files
 from agent_hook import agent
 from agent_provider import KINDS
-from process_config import PHRASES, RUNNER_KINDS, review_prompt, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
+from process_config import PHRASES, review_prompt, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
 from text_templates import fill
 from review_policy import round_paths
 

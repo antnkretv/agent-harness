@@ -83,9 +83,6 @@ class Agent:
     kind = ""
     env: tuple[str, ...] = ()
 
-    def __init__(self, settings: dict):
-        self.settings = settings
-
     @property
     def provider(self) -> dict:
         return known().get(self.kind, {}).get("provider") or {}
@@ -120,17 +117,6 @@ class Agent:
 
         return stream_outcome(session, log, code)
 
-    def note(self, slot: dict, transcript: str) -> bool:
-        if not transcript or transcript in slot.get("journals", []):
-            return False
-        slot.setdefault("journals", []).append(transcript)
-        return True
-
-    def transcript(self, slot: dict) -> str:
-        found = slot.get("journals", [])
-        living = [path for path in found if os.path.isfile(path)]
-        return max(living, key=os.path.getmtime) if living else next(iter(found[::-1]), "")
-
     def subjournals(self, path: str) -> list[str]:
         return []
 
@@ -161,12 +147,12 @@ def known() -> dict[str, dict]:
 
 def agent(kind: str) -> Agent:
     try:
-        found = manifest.adapter(manifest.AGENTS, kind) if kind in known() else None
+        found = manifest.adapter_class(manifest.AGENTS, kind) if kind in known() else None
     except ImportError:
         found = None
-    found = found or Agent({})
-    found.kind = kind
-    return found
+    runner = (found or Agent)()
+    runner.kind = kind
+    return runner
 
 
 def hooked(name: str) -> Agent:

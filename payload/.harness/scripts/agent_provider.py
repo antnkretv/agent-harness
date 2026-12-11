@@ -6,36 +6,32 @@ import shlex
 import sys
 from pathlib import Path
 from ci_common import REVIEW_SCHEMA, ROOT, forge, git, msg, warn
-from manifest import AGENTS, catalog_module, extensions, in_ci
-from agent_hook import Agent, agent
+from manifest import AGENTS, extensions, in_ci
+from agent_hook import Agent, agent, known
 from agent_models import Session, SessionError
 
 SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
 def credentials(kind: str) -> tuple[str, ...]:
-    spec = (catalog_module("agents").get("extensions") or {}).get(kind) or {}
+    spec = known().get(kind) or {}
     chosen = [name for setting in (spec.get("settings") or {}).values()
               for names in (setting.get("secrets") or {}).values() for name in names]
     return tuple(dict.fromkeys([*spec.get("secrets", []), *chosen, *spec.get("credentials", [])]))
 
 
-KINDS = {kind: spec["provider"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}
+KINDS = {kind: spec["provider"] for kind, spec in known().items()}
 
-TITLES = {kind: spec["title"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}
+TITLES = {kind: spec["title"] for kind, spec in known().items()}
 
 BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}
 
 CREDENTIALS = {kind: credentials(kind) for kind in KINDS}
 
-SECRETS = tuple(name for spec in (catalog_module("agents").get("extensions") or {}).values() for name in spec.get("secrets", []))
+SECRETS = tuple(name for spec in known().values() for name in spec.get("secrets", []))
 
 
-def hook_kind(agent: str) -> str:
-    return next((kind for kind, spec in KINDS.items() if spec["hook"] == agent), agent)
-
-
-def transcript_agents() -> set[str]:
-    return {kind for kind, spec in KINDS.items() if spec["transcripts"]}
+def required(kind: str) -> tuple[str, ...]:
+    return () if KINDS[kind]["secretOptional"] else CREDENTIALS[kind]
 
 
 def session_link() -> str:
@@ -58,7 +54,7 @@ def authorized(provider: str) -> bool:
     given = (os.environ.get("AGENT_SECRET") or "").strip().lower()
     if given:
         return given == "true"
-    names = () if KINDS[provider]["secretOptional"] else CREDENTIALS[provider]
+    names = required(provider)
     return not names or any(os.environ.get(name) for name in names)
 
 
@@ -143,7 +139,7 @@ def deny_hook(session: Session, kind: str) -> str:
 
 
 def command(session: Session, runner: Agent) -> list[str]:
-    names = () if runner.provider["secretOptional"] else CREDENTIALS[runner.kind]
+    names = required(runner.kind)
     if in_ci() and names and not any(session.env.get(name) for name in names):
         raise SessionError(msg("agent_run_no_auth", TITLES[runner.kind], ", ".join(names)))
     return runner.command(session)

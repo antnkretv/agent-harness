@@ -12,12 +12,13 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from manifest import AGENTS, catalog_module
+from agent_hook import known
+from manifest import AGENTS
 from platform_messages import msg
 
 SKILLS = ".agents/skills"
 RULES = ".agents/rules"
-PROVIDERS = {f"{AGENTS}/{kind}": spec["provider"] for kind, spec in (catalog_module(AGENTS).get("extensions") or {}).items()}
+PROVIDERS = {f"{AGENTS}/{kind}": spec["provider"] for kind, spec in known().items()}
 AGENT_FOLDERS = {module: provider["folder"] for module, provider in PROVIDERS.items()}
 FOLDERS = tuple(sorted(AGENT_FOLDERS.values()))
 ADAPTERS = tuple(sorted((provider["folder"], provider["rules"], provider["skills"]) for provider in PROVIDERS.values()

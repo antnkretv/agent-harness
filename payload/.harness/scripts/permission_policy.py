@@ -14,7 +14,9 @@ def shell_command(entry: str) -> str:
     return PREFIX_SUFFIX.sub("", match.group(1).strip()).strip() if match else ""
 
 
-def unenforced(provider: str, entries: list[str]) -> None:
+def unenforced(provider: str, entries: list[str], allow: bool = False) -> None:
+    if entries and allow:
+        raise SessionError(msg("agent_run_allow_unenforced", provider, ", ".join(entries)))
     if entries:
         raise SessionError(msg("agent_run_deny_unenforced", provider, ", ".join(entries)))
 
@@ -31,11 +33,6 @@ def declared_denies(records: list[dict]) -> list[str]:
         names.add(record["id"])
         entries.append("Bash(" + record["bash"] + ("*" if record["prefix"] else "") + ")")
     return entries
-
-
-def unallowed(provider: str, entries: list[str]) -> None:
-    if entries:
-        raise SessionError(msg("agent_run_allow_unenforced", provider, ", ".join(entries)))
 
 
 def executable_denies(spec: str, review: bool, enforced: tuple[str, ...] = ()) -> str:

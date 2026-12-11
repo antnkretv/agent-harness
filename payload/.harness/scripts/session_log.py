@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 from session_results import session_result
-from session_results import native_result
 from collections import Counter
 import json
 import ntpath
@@ -573,16 +572,21 @@ def runner(state: dict):
     return agent(state.get("agent", ""))
 
 
-def slot(state: dict) -> dict:
-    return state.setdefault("agents", {}).setdefault(state.get("agent", ""), {})
+def journals(state: dict) -> list[str]:
+    return state.get("agents", {}).get(state.get("agent", ""), {}).get("journals", [])
 
 
 def noted(state: dict, transcript: str) -> bool:
-    return runner(state).note(slot(state), transcript)
+    if not transcript or transcript in journals(state):
+        return False
+    state.setdefault("agents", {}).setdefault(state.get("agent", ""), {}).setdefault("journals", []).append(transcript)
+    return True
 
 
 def transcript(state: dict) -> str:
-    return runner(state).transcript(slot(state))
+    found = journals(state)
+    living = [path for path in found if os.path.isfile(path)]
+    return max(living, key=os.path.getmtime) if living else next(iter(found[::-1]), "")
 
 
 def subagent_journal(state: dict) -> str:

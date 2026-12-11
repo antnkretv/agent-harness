@@ -380,12 +380,15 @@ def problems(raw: dict | None = None, catalog: dict | None = None) -> list[str]:
     return shape_problems(raw, manifest_shape(_data(CATALOG) if catalog is None else catalog, _data(METHODOLOGY)), "")
 
 
-def adapter(module: str, name: str = ""):
-    known, chosen = catalog_module(module).get("extensions") or {}, extensions(module)
-    for each in [name] if name else chosen:
-        source, _, cls = ((known.get(each) or {}).get("adapter") or "").rpartition(".")
-        if source:
-            return getattr(importlib.import_module(source), cls)(chosen.get(each, {}))
+def adapter_class(module: str, name: str):
+    source, _, cls = (((catalog_module(module).get("extensions") or {}).get(name) or {}).get("adapter") or "").rpartition(".")
+    return getattr(importlib.import_module(source), cls) if source else None
+
+
+def adapter(module: str):
+    for name, settings in extensions(module).items():
+        if found := adapter_class(module, name):
+            return found(settings)
     return None
 
 
