@@ -209,8 +209,10 @@ def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
             key = name if TOML_KEY.fullmatch(name) else json.dumps(name)
             lines += [f"[mcp_servers.{key}]", *(f"{field} = {json.dumps(value, ensure_ascii=False)}"
                                                 for field, value in agent_server(agent, server).items()), ""]
-        end = HASH_MARKERS[1].format(id="core")
-        return text.replace(end, "\n".join(lines) + end)
+        if not servers:
+            return ""
+        begin, end = (marker.format(id="core") for marker in HASH_MARKERS)
+        return text.rstrip("\n") + "\n\n" + "\n".join([begin, *lines]) + end + "\n"
     data = json.loads(text)
     for name, server in servers.items():
         data["mcpServers"][name] = agent_server(agent, server)
@@ -320,6 +322,8 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         data = prune(path, data)
         if path in AGENT_SERVERS:
             data = agent_config(path, data.decode("utf-8"), servers).encode("utf-8")
+            if not data:
+                continue
         if meta.get("role") == "json":
             merged = json.loads(data)
             for name in sorted(paths):

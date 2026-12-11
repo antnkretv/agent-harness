@@ -22,6 +22,7 @@ from installer.catalog import (
     wanted,
 )
 from installer.documents import block_of, markers
+from installer.render import AGENT_SERVERS
 from installer.links import installed_links, installed_test
 from installer.cli import archive_commands
 from installer.render import fragment_folder
@@ -154,7 +155,8 @@ def composition(kit: dict) -> list[str]:
         if meta.get("role") == "block":
             if path.endswith(".md"):
                 problems.append(msg("kit_block_markdown", path))
-            for begin, end in (markers(path, meta.get("app", "core")), markers(path, PROJECT_BLOCK)):
+            kinds = (PROJECT_BLOCK,) if path in AGENT_SERVERS else (meta.get("app", "core"), PROJECT_BLOCK)
+            for begin, end in (markers(path, kind) for kind in kinds):
                 if block_of(text, begin, end) is None:
                     problems.append(msg("kit_block_markers", path, begin))
     problems += project_link_problems(kit)
