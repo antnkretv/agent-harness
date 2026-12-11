@@ -201,14 +201,13 @@ def forge_of(s: Session, origin: dict) -> str:
     return forge
 
 
-def tracker_of(s: Session, forge: str) -> str:
+def tracker_of(s: Session, forge: str) -> None:
     spec = s.catalog["modules"]["tracker"]
     names = [name for name, meta in spec["extensions"].items() if not unmet(meta, frozenset({f"{GIT}/{forge}"}))]
     options = [option(name, spec["extensions"][name]["title"]) for name in names] + [option(OFF, msg("option_no"))]
     tracker = s.ask(Question("modules.tracker", "single", spec["question"], options, OFF, one_of([*names, OFF])))
     if tracker != OFF and s.root is not None:
         asked_settings(s, "tracker", [tracker])
-    return tracker
 
 
 def asked_settings(s: Session, module: str, chosen: list[str]) -> None:
