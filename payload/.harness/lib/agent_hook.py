@@ -88,7 +88,7 @@ class Agent:
 
     @property
     def provider(self) -> dict:
-        return extensions().get(self.kind, {}).get("provider") or {}
+        return known().get(self.kind, {}).get("provider") or {}
 
     def reply(self, event: str, text: str) -> dict | None:
         if not text:
@@ -155,13 +155,13 @@ class Agent:
         return cut_session(final)
 
 
-def extensions() -> dict[str, dict]:
+def known() -> dict[str, dict]:
     return manifest.catalog_module(manifest.AGENTS).get("extensions") or {}
 
 
 def agent(kind: str) -> Agent:
     try:
-        found = manifest.adapter(manifest.AGENTS, kind) if kind in extensions() else None
+        found = manifest.adapter(manifest.AGENTS, kind) if kind in known() else None
     except ImportError:
         found = None
     found = found or Agent({})
@@ -170,4 +170,4 @@ def agent(kind: str) -> Agent:
 
 
 def hooked(name: str) -> Agent:
-    return agent(next((kind for kind, spec in extensions().items() if (spec.get("provider") or {}).get("hook") == name), ""))
+    return agent(next((kind for kind, spec in known().items() if (spec.get("provider") or {}).get("hook") == name), ""))

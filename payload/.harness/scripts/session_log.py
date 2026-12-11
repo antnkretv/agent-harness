@@ -16,7 +16,7 @@ from urllib.parse import unquote, urlsplit
 from ci_common import annotation, executable, forge, moment, msg, warn
 from session_cost import number, seconds, usage
 from manifest import catalog_module
-from agent_hook import agent, extensions
+from agent_hook import agent, known
 
 MAX_TARGET = 120
 MAX_DOCS = 20
@@ -673,7 +673,7 @@ def report(record: dict) -> None:
 
 def digest(path: str, kind: str) -> None:
     kind = kind or catalog_module("agents")["default"][0]
-    if kind not in extensions():
+    if kind not in known():
         warn("digest_kind_unknown", kind)
         return
 

@@ -21,7 +21,7 @@ def credentials(kind: str) -> tuple[str, ...]:
 
 KINDS = {kind: spec["provider"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}
 
-KINDS_TITLES = {kind: spec["title"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}
+TITLES = {kind: spec["title"] for kind, spec in (catalog_module("agents").get("extensions") or {}).items()}
 
 BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}
 
@@ -145,5 +145,5 @@ def deny_hook(session: Session, kind: str) -> str:
 def command(session: Session, runner: Agent) -> list[str]:
     names = () if runner.provider["secretOptional"] else CREDENTIALS[runner.kind]
     if in_ci() and names and not any(session.env.get(name) for name in names):
-        raise SessionError(msg("agent_run_no_auth", KINDS_TITLES[runner.kind], ", ".join(names)))
+        raise SessionError(msg("agent_run_no_auth", TITLES[runner.kind], ", ".join(names)))
     return runner.command(session)
