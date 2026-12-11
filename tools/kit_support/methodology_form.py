@@ -15,6 +15,7 @@ COUNT = {"shape": "number", "minimum": 1, "required": True}
 CHARS = {"shape": "number", "minimum": 200, "required": True}
 FLAG = {"shape": "flag"}
 VERDICT = {"shape": "text", "pattern": r"[^A-ZА-ЯЁ\s]+", "required": True}
+MODULE = {"shape": "text", "pattern": ID["pattern"] + "(/[a-z0-9-]+)?"}
 
 
 def record(required: dict, optional: dict | None = None) -> dict:
@@ -60,7 +61,7 @@ METHODOLOGY = record({
     "runner": ID, "auditRunner": ID,
     "runners": table(record({}, {"effort": TEXT, "prompt": PATH, "tools": record({"allow": TEXTS, "deny": TEXTS})})),
     "entries": table(record({"kind": choice("skill", "agent"), "pipeline": ID, "workspace": choice("task", "main")}, {
-        "default": FLAG, "flags": table(TEXT), "delegate": PATH, "module": RULE["module"],
+        "default": FLAG, "flags": table(TEXT), "delegate": PATH, "module": MODULE,
         "until": {**TEXTS, "pattern": r"[a-z][a-z0-9-]*(\.[0-9]+)?(/[a-z][a-z0-9-]*)?"}})),
     "session": record({name: SESSION for name in ("ack", "command", "handoff", "watch", "report", "delegate", "wrong-copy", "commit", "release-wait")}),
     "tasks": record({"root": PATH, "session": PATH, "paths": record({name: PATH for name in ("tree", "session", "review")})}),

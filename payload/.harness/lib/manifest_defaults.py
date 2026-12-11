@@ -235,8 +235,7 @@ DOC_PATH = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}(?:/|$))[\w.-]+(?:/[
 DOC_INDEX = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}/)[\w.-]+(?:/[\w.-]+)*/[\w.-]+\.md"}
 ROLES = "format|lint|analyze|architecture|test"
 RULE = {"doc": {"shape": "text", "pattern": r"[^\s#]+(#\S+)?", "required": True}, "gate": TEXT, "command": TEXTS,
-        "inputs": TEXTS, "copies": TEXTS, "base": {"shape": "flag"},
-        "module": {"shape": "text", "pattern": ID + "(/[a-z0-9-]+)?"}}
+        "inputs": TEXTS, "copies": TEXTS, "base": {"shape": "flag"}}
 COMMITS = ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert"]
 STACKS = ["node", "dotnet", "python", "go", "jvm", "other"]
 APP = {
