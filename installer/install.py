@@ -95,7 +95,7 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
         done = run_gate(root, ["bash", "-c", '. "$1" && shift && exec "$@"', "-", PROVISIONING + "toolchain-env.sh",
                                sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
         if not out.is_file():
-            return {"failed": [], "roles": [], "left": [], "tails": {},
+            return {"failed": [], "counts": {}, "roles": [], "left": [], "tails": {},
                     "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-check_tail():])]}
         result = json.loads(out.read_text(encoding="utf-8"))
     result["unchecked"] = missing + result["unchecked"]
@@ -243,9 +243,11 @@ def apply(args: argparse.Namespace) -> int:
     if not args.dry_run and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
     elif not args.dry_run and args.stage_gates:
-        if disabled := [f"rules.{rule}" for rule in staged["failed"]] + [
-                "apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
-            say("stage_disabled", ", ".join(disabled))
+        if disabled := [msg("stage_disabled_rule", rule, staged["counts"][rule]) if rule in staged["counts"] else f"rules.{rule}"
+                        for rule in staged["failed"]] + ["apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
+            say("stage_disabled")
+            for line in disabled:
+                print("  - " + line)
         for name, tail in staged["tails"].items():
             say("stage_tail", name)
             print("\n".join("    " + line for line in tail.splitlines()))
