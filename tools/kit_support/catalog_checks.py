@@ -99,7 +99,7 @@ def catalog_problems(modules: dict) -> list[str]:
             order = modules["order"]
             for required in setting.get("requires", []):
                 owner, module = required.partition("/")[0], where.partition("/")[0]
-                if required not in paths or owner not in order or order.index(owner) >= order.index(module):
+                if required not in paths or owner not in order or module in order and order.index(owner) >= order.index(module):
                     problems.append(msg("kit_catalog_setting_requires", place, required))
     return [f"{CATALOG_FILE}: {line}" for line in problems]
 

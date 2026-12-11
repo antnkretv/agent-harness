@@ -50,9 +50,10 @@
               "triage": ["ubuntu-latest"],
               "release": ["ubuntu-latest"]
             },
-            "each": {"shape": "texts"}
+            "each": {"shape": "texts"},
+            "requires": ["ci"]
           },
-          "runnerVariables": {"shape": "object", "kind": "decision", "default": {}}
+          "runnerVariables": {"shape": "object", "kind": "decision", "default": {}, "requires": ["ci"]}
         },
         "workflows": {
           "check": ".github/workflows/check.yml",

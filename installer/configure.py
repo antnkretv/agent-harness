@@ -114,8 +114,7 @@ DOTNET_TOOLS = ".config/dotnet-tools.json"
 def configured(s: Session) -> dict:
     origin = origin_parts(s.root)
     identity = identity_of(s)
-    forge, place = forge_of(s, origin)
-    identity[GIT]["extensions"] = {forge: {"settings": place}}
+    forge = forge_of(s, origin)
     tracker_of(s, forge)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
     for key in ("developer", "reviewer"):
@@ -132,6 +131,9 @@ def configured(s: Session) -> dict:
     apps = apps_of(s, identity["project"]["name"])
     extras_of(s, review == ON)
     modules = module_entries(s, apps, forge)
+    specs = s.catalog[GIT]["extensions"][forge].get("settings", {})
+    identity[GIT]["extensions"] = {forge: {"settings": holder_settings(s, f"{GIT}.extensions.{forge}.settings", specs,
+                                                                     enabled({"modules": modules}) | {f"{GIT}/{forge}"})}}
     own = {key: s.value(key, object_parser, {}, decision=False) for key in OWN_SECTIONS}
     project = {**identity, "docs": docs_entries(s), "ignored": s.value(IGNORED, docs_list, manifest_defaults().ignored_default({"apps": apps}, s.catalog), decision=False),
                **({"apps": apps} if apps else {}), "modules": modules}
@@ -178,7 +180,7 @@ def identity_of(s: Session) -> dict:
     return {"project": {"name": name}, GIT: {"settings": {"baseBranch": base, "releaseBranch": release}}}
 
 
-def forge_of(s: Session, origin: dict) -> tuple[str, dict]:
+def forge_of(s: Session, origin: dict) -> str:
     spec = s.catalog[GIT]
     names = list(spec["extensions"])
     host = origin.get("host", "")
@@ -195,7 +197,7 @@ def forge_of(s: Session, origin: dict) -> tuple[str, dict]:
     if origin.get("path"):
         derive(s, f"{where}.{'repo' if forge == 'github' else 'project'}", origin["path"])
         derive(s, f"{where}.url", "https://github.com" if host == "github.com" else origin["server"])
-    return forge, holder_settings(s, where, spec["extensions"][forge].get("settings", {}), frozenset({"core", GIT, f"{GIT}/{forge}"}))
+    return forge
 
 
 def tracker_of(s: Session, forge: str) -> str:
