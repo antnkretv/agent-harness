@@ -255,13 +255,12 @@ class Pipeline:
         known = pipeline_facts.journaled(step)
         actions = pipeline_facts.actions()
         acts = [actions[fact.then] for fact in known if fact.then]
-        historical = any(fact.history for fact in known) or step.get('scope') == 'round'
+        historical = any(fact.history for fact in known)
         if historical and self.valid(record, record.get('snapshot', {})) and all((record.get('snapshot', {}).get(field) == snapshot[field] for field in ('task', 'policy', 'composition'))):
             observed = self.external(step)
             old_head = record.get('snapshot', {}).get('head', '')
             ancestry = git_run('merge-base', '--is-ancestor', old_head, snapshot['head'], cwd=self.runtime.path, check=False) if old_head else None
-            stable_transform = step.get('scope') == 'round' and record.get('snapshot', {}).get('source') == snapshot['source']
-            if (observed or stable_transform) and ancestry is not None and (ancestry.returncode == 0):
+            if observed and ancestry is not None and (ancestry.returncode == 0):
                 return 'success'
         stage, name = key.split('/', 1)
         process = next(entry['process'] for entry in self.steps if entry['id'] == stage)
