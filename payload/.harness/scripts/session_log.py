@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 from ci_common import annotation, executable, forge, moment, msg, warn
 from session_cost import number, seconds, subagents, usage
 from manifest import catalog_module
+from agent_hook import strings
 
 MAX_TARGET = 120
 MAX_DOCS = 20
@@ -699,17 +700,6 @@ def read_cursor(items: list, final: dict) -> dict:
 SUBAGENT_JOURNALS = ("claude", "cursor")
 
 
-def leaves(value: object):
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, dict):
-        for item in value.values():
-            yield from leaves(item)
-    elif isinstance(value, list):
-        for item in value:
-            yield from leaves(item)
-
-
 def subagent_calls(items: list) -> list[tuple[str, list[str]]]:
     asked: dict = {}
     answered: dict = {}
@@ -728,7 +718,7 @@ def subagent_calls(items: list) -> list[tuple[str, list[str]]]:
             asked.setdefault(key, args if isinstance(args, dict) else {})
             if "result" in found[1]:
                 answered[key] = found[1]["result"]
-    return [(str(args.get("prompt") or "").strip(), [text.strip() for text in leaves(answered.get(key))])
+    return [(str(args.get("prompt") or "").strip(), [text.strip() for text in strings(answered.get(key))])
             for key, args in asked.items()]
 
 

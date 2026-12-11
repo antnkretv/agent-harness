@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from agent_hook import EDITS, PIPELINE_RUN, skill_call, tool
+from agent_hook import EDITS, PIPELINE_RUN, skill_call, strings, tool
 from executables import bash
 from manifest import git_dir, root, session_file
 from platform_messages import msg
@@ -20,14 +20,6 @@ START = "session-start"
 AGENT_RUN = "HARNESS_AGENT_RUN"
 SETTINGS = re.compile(r"settings\.env|\*\.env|settings\.\*", re.I)
 PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
-
-
-def strings(value: object) -> list[str]:
-    if isinstance(value, dict):
-        value = list(value.values())
-    if isinstance(value, list):
-        return [text for item in value for text in strings(item)]
-    return [value] if isinstance(value, str) else []
 
 
 def secret_read(payload: dict) -> bool:

@@ -29,6 +29,14 @@ def skill_call(prompt: str) -> "re.Match | None":
     return re.match(rf"\s*(?:{marks})(?P<skill>{names})(?=\s|$)", prompt) if names and marks else None
 
 
+def strings(value: object) -> list[str]:
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [text for item in value for text in strings(item)]
+    return [value] if isinstance(value, str) else []
+
+
 def tool(payload: dict) -> str:
     return re.sub(r"[^a-z]", "", str(payload.get("tool_name") or "").lower())
 
