@@ -697,9 +697,6 @@ def read_cursor(items: list, final: dict) -> dict:
     return out
 
 
-SUBAGENT_JOURNALS = ("claude", "cursor")
-
-
 def subagent_calls(items: list) -> list[tuple[str, list[str]]]:
     asked: dict = {}
     answered: dict = {}
@@ -726,7 +723,7 @@ def subagent_journal(state: dict) -> str:
     from change_cost import transcript
 
     path = transcript(state)
-    if state.get("agent") not in SUBAGENT_JOURNALS or not path or not os.path.isfile(path):
+    if not path or not os.path.isfile(path):
         raise RuntimeError(msg("gate_no_subagent"))
     return path
 
