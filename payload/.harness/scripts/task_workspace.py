@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from contextlib import contextmanager, suppress
-import json
 import os
 from pathlib import Path
 import stat
@@ -9,7 +8,7 @@ import sys
 
 from ci_common import GitError, forge, git, install_kit, linked, msg, record_files, tracker
 from kit_paths import GITHOOKS_TASK
-from manifest import TASK, common_dir, methodology, required, task_folder, tasks_dir
+from manifest import TASK, common_dir, json_file, methodology, required, task_folder, tasks_dir
 from manifest_defaults import COMMITS as COMMIT_TYPES
 from tracker import branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, locked, write_json
@@ -284,7 +283,7 @@ class Workspace:
         record = self.record(branch)
         if not record.is_file():
             raise Blocked(msg("workspace_record_invalid", branch))
-        data = json.loads(record.read_text(encoding="utf-8"))
+        data = json_file(record)
         if data.get("branch") != branch:
             raise Blocked(msg("workspace_record_invalid", branch))
         data["path"] = str(self.place(data, "tree"))
@@ -297,7 +296,7 @@ class Workspace:
 
     def save(self, data: dict) -> None:
         record = self.record(data["branch"])
-        current = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
+        current = json_file(record)
         current.update({key: value for key, value in data.items() if key not in (*STORE, "path")})
         record.parent.mkdir(parents=True, exist_ok=True)
         write_json(record, current)
@@ -585,14 +584,8 @@ class Workspace:
             yield self.validate(path)
             self.validate(path)
 
-    def raw(self, branch: str) -> dict:
-        try:
-            return json.loads(self.record(branch).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-
     def merged(self, branch: str):
-        number = self.raw(branch).get("change")
+        number = json_file(self.record(branch)).get("change")
         numbers = [number] if number else forge.merged_changes(branch)
         pulls = [forge.change(number) for number in numbers]
         return next((pull for pull in pulls if pull and pull.state == "merged" and pull.head == branch), None)
@@ -601,8 +594,8 @@ class Workspace:
         if not (folder / TASK).is_file():
             return True
         try:
-            tree = self.place(json.loads((folder / TASK).read_text(encoding="utf-8")), "tree")
-        except (OSError, ValueError, KeyError):
+            tree = self.place(json_file(folder / TASK), "tree")
+        except KeyError:
             return True
         return not self.primary(tree) and not (tree / ".git").is_file()
 
@@ -619,7 +612,7 @@ class Workspace:
             return {"branch": branch, "change": pull.number, "phase": "retired"}
         if self.root.is_relative_to(folder.resolve()):
             raise Blocked(msg("workspace_current", folder))
-        if command := self.unfinished(self.raw(branch)):
+        if command := self.unfinished(json_file(self.record(branch))):
             raise Blocked(msg("workspace_pipeline_incomplete", branch, command))
         with self.lock(branch, "pipeline"), self.lock(branch, "task"):
             if data is None:
@@ -731,8 +724,8 @@ class Workspace:
                             for ref in ("refs/heads/", "refs/remotes/origin/")))
 
     def stray(self, branch: str) -> bool:
-        return (self.broken(self.folder(branch)) and not self.raw(branch).get("change") and not self.holder(branch)
-                and not self.unfinished(self.raw(branch))
+        return (self.broken(self.folder(branch)) and not json_file(self.record(branch)).get("change") and not self.holder(branch)
+                and not self.unfinished(json_file(self.record(branch)))
                 and not any(git("rev-parse", "--verify", "--quiet", ref + branch, cwd=self.root, check=False)
                             for ref in ("refs/heads/", "refs/remotes/origin/")))
 

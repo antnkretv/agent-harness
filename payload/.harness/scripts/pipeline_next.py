@@ -17,7 +17,7 @@ import time
 from agent_hook import skill_call
 from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
-from manifest import PIPELINE, TASK, common_dir, main_session, module_paths, session_folder, task_folder
+from manifest import PIPELINE, TASK, common_dir, json_file, main_session, module_paths, session_folder, task_folder
 import pipeline_engine as engine
 import facts_change
 import facts_release
@@ -83,16 +83,9 @@ def watch_file(root: Path, branch: str) -> Path:
     return Workspace(root).folder(branch) / "watch.json"
 
 
-def read_json(path: Path, default):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
-
-
 def load(root: Path) -> dict:
     folder, path = place(root)
-    doc = read_json(path, {})
+    doc = json_file(path)
     state = {**doc.get("pipeline", {}), "agents": doc.get("agents", {})}
     if folder:
         state.update(branch=doc["branch"], change=doc.get("change", 0), entry={"base": doc["base"], **doc.get("terms", {})})
@@ -101,7 +94,7 @@ def load(root: Path) -> dict:
 
 def save(root: Path, state: dict) -> None:
     folder, path = place(root)
-    doc = read_json(path, {})
+    doc = json_file(path)
     derived = ("agents", "branch", "change", "entry") if folder else ("agents",)
     doc.update(pipeline={key: value for key, value in state.items() if key not in derived}, agents=state.get("agents", {}))
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -129,7 +122,7 @@ def close(root: Path, state: dict) -> None:
         save(root, {**(current if current.get("since") else state), "done": now()})
     if folder:
         main = main_session(root) / PIPELINE
-        doc = read_json(main, {})
+        doc = json_file(main)
         if doc.get("pipeline", {}).get("task") == state["branch"]:
             entry = doc["pipeline"].get("entry", {})
             write_json(main, {"pipeline": {key: value for key, value in state.items()
@@ -155,11 +148,11 @@ def forget(root: Path) -> None:
         (session_dir(root) / name).unlink(missing_ok=True)
     main = main_session(root) / PIPELINE
     if folder:
-        doc = read_json(path, {})
+        doc = json_file(path)
         doc.pop("pipeline", None)
         doc.pop("agents", None)
         write_json(path, doc)
-        if read_json(main, {}).get("pipeline", {}).get("task") == doc["branch"]:
+        if json_file(main).get("pipeline", {}).get("task") == doc["branch"]:
             main.unlink()
     else:
         main.unlink(missing_ok=True)
@@ -283,9 +276,7 @@ def enter(root: Path, state: dict) -> dict:
     except OSError:
         return state
     try:
-        heard = read_json(claimed, None)
-        if heard is None:
-            return state
+        heard = json_file(claimed)
         if "error" in heard:
             raise RuntimeError(msg("gate_entry_flag", heard["error"]))
         if "base" in heard:
@@ -322,19 +313,19 @@ def entry(root: Path, base: str, branch: str) -> dict:
 
 def attach(root: Path, data: dict) -> None:
     main = main_session(root) / PIPELINE
-    doc = read_json(main, {})
+    doc = json_file(main)
     state = doc.get("pipeline", {})
     held = state.get("task") or state.get("branch")
     if state.get("done") or not state.get("since") and not held or held == data["branch"]:
         return
     agents = doc.get("agents", {})
     if held:
-        old = Workspace(root).raw(held)
+        old = json_file(Workspace(root).record(held))
         source, agents = old.get("pipeline", state), old.get("agents", agents)
         heard = source.get("heard", {})
         state = {**fresh_state(source.get("agent", "")), "entry": dict(heard), "heard": heard}
     record = Workspace(root).record(data["branch"])
-    task = read_json(record, {})
+    task = json_file(record)
     task.update(pipeline={key: value for key, value in state.items() if key not in ("entry", "agents")}, agents=agents)
     write_json(record, task)
     write_json(main, {"pipeline": {"task": data["branch"], "entry": state.get("entry", {})}})
@@ -356,7 +347,7 @@ def change_of(workspace: Workspace, data: dict, state: dict):
 
 
 def watching(root: Path, branch: str) -> bool:
-    beat = read_json(watch_file(root, branch), {}).get("beat", "")
+    beat = json_file(watch_file(root, branch)).get("beat", "")
     return bool(beat) and time.time() - moment(beat) < 3 * WATCH_SECONDS
 
 
@@ -916,7 +907,7 @@ def running_file(root: Path) -> Path:
 
 def running(root: Path) -> bool:
     marker = running_file(root)
-    if alive(int(read_json(marker, {}).get("pid") or 0)):
+    if alive(int(json_file(marker).get("pid") or 0)):
         return True
     marker.unlink(missing_ok=True)
     return False
@@ -1110,7 +1101,7 @@ def await_merge(root: Path, branch: str, detach: bool) -> int:
             except forge.ForgeError:
                 pull = None
             workspace = Workspace(main)
-            if pull and pull.state == "merged" and workspace.unfinished(workspace.raw(branch)):
+            if pull and pull.state == "merged" and workspace.unfinished(json_file(workspace.record(branch))):
                 time.sleep(WATCH_SECONDS)
                 continue
             if pull and pull.state in ("merged", "closed"):
