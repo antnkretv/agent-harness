@@ -57,7 +57,7 @@
 Обязательны `project`, `git` и `modules`; `apps` без приложений не пишется. Форму манифеста задают
 `MANIFEST` в [`manifest_defaults.py`](../../payload/.harness/lib/manifest_defaults.py) и настройки модулей каталога
 `modules.json` на одном языке `shape`: неизвестный ключ, неверный тип и пропуск обязательного отклоняют `ah init`, `apply`, `verify` и гейт
-`pipeline`. Установка пишет в манифест все умолчания выбранных модулей, правил, `git`, `docs` и `ignored`, `apply` возвращает удаленные из манифеста настройки с умолчаниями, а `upgrade` сохраняет значения проекта, дописывает новые настройки, снимает убранные и печатает расхождения с новыми умолчаниями; `enabled` у модулей, расширений, правил и ролей пишется всегда. У идентичности запасных значений нет
+`pipeline`. Установка пишет в манифест все умолчания выбранных модулей, правил, `git`, `docs` и `ignored`, `apply` возвращает удаленные из манифеста настройки с умолчаниями, а `upgrade` сохраняет значения проекта, дописывает новые настройки, снимает убранные из каталога настройки и записи правил и печатает расхождения с новыми умолчаниями; `enabled` у модулей, расширений, правил и ролей пишется всегда. У идентичности запасных значений нет
 ([`.harness/kit/process.md` §14](../../payload/.harness/process.md#14-два-разных-отказа)).
 
 ### Приложение `apps[]`
@@ -312,8 +312,8 @@ exit 0
 | `git/github.url` | `decision` | `text` | сервер GitHub или GitHub Enterprise, в CI - `GITHUB_SERVER_URL` |
 | `git/gitlab.project` | `fact` | `text` | путь проекта `group/[subgroup/]name` из `origin`, обязательно |
 | `git/gitlab.url` | `fact` | `text` | адрес сервера из `origin`, по умолчанию `https://gitlab.com` |
-| `git/github.runners` | `decision` | `object` | метки `runs-on` по виду задания, по умолчанию `ubuntu-latest` |
-| `git/github.runnerVariables` | `decision` | `object` | переменные репозитория, заменяющие метки `runs-on` вида |
+| `git/github.runners` | `decision` | `object` | метки `runs-on` по виду задания, по умолчанию `ubuntu-latest`; пишется только при модуле `ci` |
+| `git/github.runnerVariables` | `decision` | `object` | переменные репозитория, заменяющие метки `runs-on` вида; пишется только при модуле `ci` |
 | `git/gitlab.runners` | `decision` | `object` | теги `tags` заданий по виду, по умолчанию без тегов |
 
 `forge-setup.py` ставит ядро, гейты конвейеров - модуль `ci`.
@@ -342,13 +342,13 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 ### `tracker`
 
-Трекер задач, отдельно от поставщика кода. Модуль ставит гейт связи PR с задачей
+Трекер задач: GitHub Issues берет репозиторий площадки, Jira - свой адрес и проекты. Модуль ставит гейт связи PR с задачей
 `check-pr-issue-link.py`; задачи после мержа комплект не закрывает. Выключен - ветки задач и связь PR с
 задачей не проверяются.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `tracker/github-issues` | GitHub Issues: форма задачи `.harness/kit/templates/issue/request.md` |
+| `tracker/github-issues` | GitHub Issues репозитория площадки, требует `git/github`: форма задачи `.harness/kit/templates/issue/request.md` |
 | `tracker/jira` | Jira Cloud или Data Center: форма задачи, адаптер `jira_adapter.py` |
 
 | Настройка | Вид | Форма | Что задает |
@@ -810,7 +810,7 @@ CI - в `agents` манифеста проекта. Связи сверяет
 
 | Настройка GitHub | Значение |
 | --- | --- |
-| метки | метки ревью, мержа, алертов, типов и приоритетов задач |
+| метки | метки ревью, мержа, алертов и типов задач |
 | секрет `CLAUDE_CODE_OAUTH_TOKEN` | исполнитель `claude-code` в CI |
 | секрет `CURSOR_API_KEY` | исполнитель `cursor` |
 | секрет `CODEX_API_KEY` | исполнитель `codex` с `auth` = `api-key` |
