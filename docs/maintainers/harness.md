@@ -24,7 +24,7 @@
 
 ## Формат комплекта
 
-- **Запись файла** в `installer/kit.json` = `role: managed` + поля правил `agentRules`, чей `glob` совпал с путем,
+- **Запись файла** в `installer/kit.json` = `role: managed` + поля правил `pathRules`, чей `glob` совпал с путем,
   + запись `files`. Позднее поле перекрывает раннее, списки `also` объединяются (`kit_files` в
   [`installer/catalog.py`](../../installer/catalog.py), поля - `FILE_FIELDS`).
 - **Широкие правила** `.agents/**`, `.harness/**`, `docs/**` дают модуль `core`: файл модуля получает свою

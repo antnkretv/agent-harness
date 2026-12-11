@@ -33,7 +33,7 @@
     {"pattern": "(?i)grafana\\.", "modules": ["alert-triage"]},
     {"pattern": "(?i)\\bslack\\b", "modules": ["notifications/slack"], "scope": "kit"}
   ],
-  "agentRules": [
+  "pathRules": [
     {"glob": ".agents/**", "module": "core"},
     {"glob": ".agents/rules/*", "role": "seed"},
     {"glob": ".agents/skills/speckit-*/**", "module": "sdd/speckit"},
