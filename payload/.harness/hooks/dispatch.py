@@ -1,4 +1,3 @@
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -12,11 +11,10 @@ def msg(key: str, *args: object) -> str:
 
 
 def main(args: list[str]) -> int:
+    sys.path.append(str(ROOT / ".harness"))
     if not (LIB / "hook_dispatch.py").is_file():
         try:
-            spec = importlib.util.spec_from_file_location("harness_loader", ROOT / ".harness" / "ah.py")
-            ah = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(ah)
+            import ah
             ah.utility(ah.prepared(None, args[:1] == ["--fetch"]), ["install"], stdout=sys.stderr)
         except (SystemExit, Exception) as error:
             print(error.code if isinstance(error, SystemExit) else error, file=sys.stderr)

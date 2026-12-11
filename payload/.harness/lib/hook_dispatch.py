@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from functools import lru_cache
-import importlib.util
 import io
 import json
 import os
@@ -56,12 +54,9 @@ def piped(payload: dict) -> bool:
         return False
 
 
-@lru_cache(maxsize=None)
 def loader():
-    spec = importlib.util.spec_from_file_location("harness_loader", ROOT / ".harness" / "ah.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    import ah
+    return ah
 
 
 def placed_tree() -> str:
@@ -145,7 +140,7 @@ def main(args: list[str]) -> int:
     try:
         script, fresh = ready(name, network)
     except (SystemExit, Exception) as error:
-        reason = str(error.code) if isinstance(error, SystemExit) else msg("hook_error", str(error) or type(error).__name__)
+        reason = str(error.code) if isinstance(error, SystemExit) else (str(error) or type(error).__name__)
         if name != START:
             return refused(msg("hook_refused", reason), name, rest)
         if rest[:1] == ["claude"]:
