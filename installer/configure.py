@@ -142,7 +142,7 @@ def configured(s: Session) -> dict:
 
 
 def rule_entries(s: Session, paths: frozenset[str], given: dict) -> dict:
-    found, known = {}, {rule["id"] for rule in load_methodology()["rules"]}
+    found, known = {}, set(manifest_defaults().kit_gates(load_methodology(), s.catalog))
     for rule in load_methodology()["rules"]:
         entry = given.get(rule["id"]) if isinstance(given.get(rule["id"]), dict) else {}
         settings = manifest_defaults().setting_defaults(rule.get("settings") or {}, paths)
@@ -150,7 +150,8 @@ def rule_entries(s: Session, paths: frozenset[str], given: dict) -> dict:
                if key in (rule.get("settings") or {})}
         found[rule["id"]] = {**entry, "enabled": entry.get("enabled") is not False,
                              **({"settings": {**settings, **own}} if settings or own else {})}
-    return {**found, **{name: entry for name, entry in given.items() if name not in known}}
+    return {**found, **{name: entry for name, entry in given.items()
+                        if name not in known and isinstance(entry, dict) and (entry.get("gate") or entry.get("command"))}}
 
 
 def yesno(ident: str, text: str, default: str) -> Question:

@@ -97,8 +97,8 @@ def rule_registry(methodology: dict, project: dict, catalog: dict) -> list[dict]
     return shipped_module("lib/manifest.py").rule_records(methodology, project, catalog)
 
 
-def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) -> list[Finding]:
-    known = {rule["id"] for rule in methodology.get("rules", [])}
+def registry(root: Path, methodology: dict, project: dict, catalog: dict, rules: list[dict]) -> list[Finding]:
+    known = set(shipped_module("lib/manifest.py").kit_gates(methodology, catalog))
     given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     found = [Finding("error", msg("verify_disabled_unknown", name)) for name, entry in given.items()
              if isinstance(entry, dict) and entry.get("enabled") is False and name not in known]
@@ -497,7 +497,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += outside_blocks(root, lock)
     methodology = load_json(root / kit_path(METHODOLOGY), msg("no_methodology", root))
     rules = rule_registry(methodology, project, catalog)
-    findings += registry(root, methodology, project, rules)
+    findings += registry(root, methodology, project, catalog, rules)
     findings += app_entries(root, project)
     findings += stack_files(root, project)
     findings += tools(kit, project)

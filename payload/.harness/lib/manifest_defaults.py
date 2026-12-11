@@ -119,6 +119,15 @@ def ignored_default(project: dict, catalog: dict) -> list:
     return list(dict.fromkeys(item for part in parts for item in part))
 
 
+def module_gates(catalog: dict) -> list[dict]:
+    return [{"id": name, "module": module, **gate} for module, spec in (catalog.get("modules") or {}).items()
+            for name, gate in (spec.get("gates") or {}).items()]
+
+
+def kit_gates(methodology: dict, catalog: dict) -> dict[str, dict]:
+    return {record["id"]: record for record in [*methodology.get("checks", []), *methodology.get("rules", []), *module_gates(catalog)]}
+
+
 def merged(default, value):
     if isinstance(default, dict) and isinstance(value, dict):
         return {**{key: copy.deepcopy(item) for key, item in default.items() if key not in value},

@@ -13,7 +13,7 @@ if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import manifest_defaults  # noqa: E402
 from path_glob import glob_matches  # noqa: E402
-from manifest_defaults import GIT, STACK, dotnet_solutions, effective, manifest_shape, merged, module_on, shape_problems, switched_off  # noqa: E402
+from manifest_defaults import GIT, STACK, dotnet_solutions, effective, kit_gates, manifest_shape, merged, module_gates, module_on, shape_problems, switched_off  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
@@ -272,22 +272,12 @@ def off_texts(catalog: dict, project: dict, path: str) -> dict:
     return {"reason": off.get("reason", msg("off_module", name)), "module": path}
 
 
-def module_gates(catalog: dict) -> list[dict]:
-    return [{"id": name, "module": module, **gate} for module, spec in (catalog.get("modules") or {}).items()
-            for name, gate in (spec.get("gates") or {}).items()]
-
-
-def kit_gates(methodology: dict, catalog: dict) -> dict[str, dict]:
-    return {record["id"]: record for record in [*methodology.get("checks", []), *methodology.get("rules", []), *module_gates(catalog)]}
-
-
 def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
     given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     paths = enabled(project)
-    records, known = [dict(record) for record in methodology.get("checks", [])], set()
+    records, known = [dict(record) for record in methodology.get("checks", [])], set(kit_gates(methodology, catalog))
     for record in methodology.get("rules", []):
         record = dict(record)
-        known.add(record.get("id"))
         if switched_off(given.get(record.get("id"))):
             record["off"] = manifest_off()
         records.append(record)
