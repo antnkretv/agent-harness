@@ -34,7 +34,7 @@ class Session:
 
     @property
     def readonly(self) -> bool:
-        return self.args.mode != "agent"
+        return self.args.mode not in ("agent", "edit")
 
     @property
     def denials(self) -> Path:
