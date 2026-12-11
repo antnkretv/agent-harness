@@ -32,6 +32,7 @@ from ci_common import (  # noqa: E402
     say,
     program,
     provisioning,
+    reported,
     rule_setting,
     skill_path,
 )
@@ -278,7 +279,7 @@ def report(alerts: list[dict]) -> int:
         hint += msg("vale_hint_live_doc")
     files_hit = len({a["File"] for a in blocked})
     print("\n" + msg("vale_failed", len(blocked), files_hit, hint), file=sys.stderr)
-    return 1
+    return reported([f"{a['File']}:{a['Line']}:{a['Span'][0]}: {a['Message']}" for a in blocked])
 
 
 def main() -> int:

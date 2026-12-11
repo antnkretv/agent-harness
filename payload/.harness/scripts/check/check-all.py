@@ -57,6 +57,7 @@ CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
 BUILD_GATES = ("build-diagnostics",)
 NOT_RUN = (UNCHECKED, 126, 127)
 TAIL = 2000
+LEAKS = "leaks.json"
 
 
 def kit_env() -> dict[str, str]:
@@ -71,7 +72,8 @@ def prose_needed(changed: list[str]) -> bool:
 
 
 def secret_scan(*arguments: str, config: str = ".gitleaks.toml", docs: bool = False) -> Gate:
-    return Gate("secret-scan", [*arguments, f"--config={config}", "--redact=100", "--no-banner"], docs=docs, tool="gitleaks")
+    return Gate("secret-scan", [*arguments, f"--config={config}", "--redact=100", "--no-banner", "--report-format=json"], docs=docs,
+                tool="gitleaks")
 
 
 def write_ignored(path: str) -> None:
@@ -222,11 +224,15 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
     if gate.prepare:
         gate.prepare()
     with tempfile.TemporaryDirectory() as folder:
-        found = os.path.join(folder, FINDINGS)
-        outcome = timed(title, gate.command, ROOT, {**(gate.env or os.environ), FINDINGS: found})
+        found, leaks = os.path.join(folder, FINDINGS), os.path.join(folder, LEAKS)
+        command = gate.command + ([f"--report-path={leaks}"] if gate.tool == "gitleaks" else [])
+        outcome = timed(title, command, ROOT, {**(gate.env or os.environ), FINDINGS: found})
         if os.path.isfile(found):
             with open(found, encoding="utf-8") as handle:
                 outcome.findings = frozenset(handle.read().splitlines())
+        if os.path.isfile(leaks):
+            with open(leaks, encoding="utf-8") as handle:
+                outcome.findings = frozenset(f"{leak['File']}:{leak['StartLine']}:{leak['RuleID']}" for leak in json.load(handle))
     outcome.rule = gate.rule
     return outcome
 

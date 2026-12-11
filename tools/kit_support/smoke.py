@@ -849,7 +849,7 @@ class Smoke:
         counted = json.loads(summary.read_text(encoding="utf-8")).get("counts") if summary.is_file() else None
         stage = run(self.apply() + ["--stage-gates"], self.repo)
         self.check("stage_gates", stage.returncode == 0 and "SMOKE_TAIL_MARK" in stage.stdout + stage.stderr)
-        self.check("stage_rule_count", (counted or {}).get("docs-structure") == 1)
+        self.check("stage_rule_count", (counted or {}).get("docs-structure") == 1 and all(counted.values()))
         if stage.returncode or (counted or {}).get("docs-structure") != 1:
             print(stage.stdout + stage.stderr, counted, flush=True)
         self.check("stage_role_off", any(entry.get("enabled") is False
