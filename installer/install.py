@@ -243,7 +243,7 @@ def apply(args: argparse.Namespace) -> int:
     if not args.dry_run and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
     elif not args.dry_run and args.stage_gates:
-        if disabled := [msg("stage_rule", "rules." + rule, staged["counts"][rule]) for rule in staged["failed"]] + \
+        if disabled := [msg("stage_disabled_rule", rule, staged["counts"][rule]) for rule in staged["failed"]] + \
                 ["apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
             say("stage_disabled")
             for line in disabled:
@@ -251,11 +251,10 @@ def apply(args: argparse.Namespace) -> int:
         for name, tail in staged["tails"].items():
             say("stage_tail", name)
             print("\n".join("    " + line for line in tail.splitlines()))
-        left = [msg("stage_rule", rule, count) for rule, count in staged["counts"].items() if rule not in staged["failed"]]
-        for kind, lines in (("unchecked", staged["unchecked"]), ("left", left + staged["left"])):
-            if lines:
+        for kind in ("unchecked", "left"):
+            if staged[kind]:
                 say(f"stage_{kind}")
-                for line in lines:
+                for line in staged[kind]:
                     print("  - " + line)
         if not any(staged.values()):
             say("stage_clean")
