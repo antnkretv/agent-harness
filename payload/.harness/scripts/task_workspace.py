@@ -326,7 +326,7 @@ class Workspace:
             data = self.validate(self.root)
             if data.get("change") != change:
                 raise Blocked(msg("workspace_change_mismatch", data["branch"]))
-            data["afterMerge"] = True
+            data["run"] = False
             self.save(data)
 
     def find(self, issue: str = "", key: str = "", kind: str = "", base: str = "") -> str:
@@ -682,7 +682,7 @@ class Workspace:
         return {"branch": branch, "change": pull.number, "phase": "retired"}
 
     def unfinished(self, data: dict) -> str:
-        if data.get("run") and not data.get("afterMerge"):
+        if data.get("run"):
             return RUN_AFTER_MERGE
         if data.get("pipeline") and not data["pipeline"].get("done"):
             from pipeline_engine import default_entry
