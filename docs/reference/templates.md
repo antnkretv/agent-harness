@@ -170,7 +170,8 @@
 | `issue/alert`, `comment/alert-episode`, `comment/alert-note` | issue алерта, срабатывание и запись конвейера разбора | `alert-triage.py` через адаптер трекера, маркеры состояния дописывает скрипт |
 | `commit/message` | сообщение коммита агента и коммита слияния | агент: `git commit -F`; при мерже - по `.harness/kit/process.md` §3 |
 | `change/description` | описание PR: разделы формы, связь с задачей (`--issue`, `--refs`), блок "Статистика сессии" (`--session`), маркер данных | агент: тело PR коннектором, `forge.py open-change` или `forge.py edit-change` |
-| `report/review`, `report/simplify`, `report/self-check`, `report/delegated` | итог skill ревью, упрощения, самопроверки, ответ исполнителя постановки | агент: последнее сообщение сессии; отчеты упрощения и самопроверки с SHA головы - в каталоге сессий, их берут `--done` шага и `${ChangeReports}` описания PR |
+| `report/review`, `report/delegated` | итог skill ревью, ответ исполнителя постановки | агент: последнее сообщение сессии |
+| `report/simplify`, `report/self-check` | отчет агента упрощения и самопроверки с ответами основного агента | `--run` шага пишет его с SHA головы в каталог сессий, `--answer` дописывает ответы; берут факт шага и `${ChangeReports}` описания PR |
 | `report/session` | итоговый отчет сессии конвейера | агент: последнее сообщение сессии, вывод `pipeline-run.py next change --session <id> --report -` с итогом на входе |
 
 Сообщение коммита и отчет площадка не публикует: `render` и гейт выводят их без маркера данных и без
@@ -212,10 +213,10 @@
 | `ReviewReport` | итог skill ah-review |
 | `ReviewResult` | суждение прохода ревью: поле body ответа |
 | `Scope` | область заголовка коммита; не нужна - пусто |
-| `SelfCheckReport` | итог самопроверки по пунктам self-check |
+| `SelfCheckReport` | отчет агента самопроверки с ответами |
 | `SessionSummary` | итог сессии агента |
 | `Slug` | кебаб-кейс по смыслу задачи для имени ветки |
-| `SimplifyReport` | итог упрощения |
+| `SimplifyReport` | отчет агента упрощения с ответами |
 | `Summary` | итог заголовка коммита или задачи без типа и префиксов |
 | `ThreadReply` | ответ агента в треде ревью |
 | `Type` | тип Conventional Commits из типов комплекта |

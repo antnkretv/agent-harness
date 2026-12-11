@@ -694,7 +694,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 Гейты стеков `build-diagnostics` и `node-adapter` - поле `gate` ролей приложения, а не записи `rules` ([точки входа](#точки-входа-приложения)).
 `build-diagnostics` ставит `.harness/dotnet/Harness.Build.targets` и блок `dotnet` в `Directory.Build.targets`.
 
-Скиллы `ah-code-simplifier` (шаг `simplify` конвейера), `ah-docs-text`, `ah-code-docs` и `ah-log-inventory` -
+Скиллы `ah-code-simplifier` (агент шага `simplify`), `ah-docs-text`, `ah-code-docs` и `ah-log-inventory` -
 часть ядра и ставятся всегда.
 
 ### Настройки правил
