@@ -214,13 +214,10 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             item = {**item, "pinned": lookup(project, item["pinSetting"])}
         need = item["need"]
         expected = item.get("minimum") and ">= " + item["minimum"] or item.get("pinned") or item.get("verified") or "-"
-        if not wanted(item, paths) or item.get("local") and (ci or not local):
-            continue
-        if item.get("reviewer") and (lookup(project, "modules.agents.settings.review") != "local"
-                                     or lookup(project, "modules.agents.settings.reviewer") != item["reviewer"]):
+        if not wanted(item, paths) or "local" in item and (item["local"] == ci or item["local"] and not local):
             continue
         hard = need == "required" or (need == "ci" and ci)
-        miss = "error" if hard else ("warning" if need == "ci" or item.get("reviewer") else "info")
+        miss = "error" if hard else ("warning" if need == "ci" else "info")
         purpose = msg(purpose_key(item["name"]))
         if "token" in item:
             name = token_name(project, item["token"])
@@ -228,11 +225,6 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             level = "ok" if code == 0 else "warning" if code == TOKEN_UNCHECKED or need == "optional" else miss
             rows.append(Requirement(name, need, "-", msg("token_missing") if code == TOKEN_UNSET else msg("token_set"),
                                     level, purpose, detail))
-            continue
-        if "env" in item:
-            names = [name for name in item["env"] if os.environ.get(name)]
-            rows.append(Requirement(item["name"], need, " | ".join(item["env"]), names[0] if names else "-",
-                                    "ok" if names else miss, purpose))
             continue
         if "status" in item:
             ok, detail = status_of(item["status"], root or Path.cwd())
