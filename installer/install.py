@@ -243,8 +243,8 @@ def apply(args: argparse.Namespace) -> int:
     if not args.dry_run and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
     elif not args.dry_run and args.stage_gates:
-        if disabled := [msg("stage_disabled_rule", rule, staged["counts"][rule]) if rule in staged["counts"] else f"rules.{rule}"
-                        for rule in staged["failed"]] + ["apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
+        if disabled := [msg("stage_disabled_rule", rule, staged["counts"][rule]) for rule in staged["failed"]] + \
+                ["apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
             say("stage_disabled")
             for line in disabled:
                 print("  - " + line)

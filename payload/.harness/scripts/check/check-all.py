@@ -266,7 +266,7 @@ def staged(outcomes: list[Outcome], path: str) -> None:
     rest = [o for o in outcomes if o.status in ("failed", "error") and o.rule not in failed and o.role not in roles]
     unchecked = [f"{o.title} - {o.reason or o.note}" for o in rest if o.code in NOT_RUN]
     left = [f"{o.title} - {o.note}" for o in rest if o.code not in NOT_RUN]
-    counts = {rule: count for rule in failed if (count := len(set().union(*(o.findings for o in outcomes if o.rule == rule))))}
+    counts = {rule: len(set().union(*(o.findings for o in outcomes if o.rule == rule))) for rule in failed}
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"failed": failed, "counts": counts, "roles": roles, "unchecked": unchecked, "left": left,
                    "tails": {o.role or o.title: o.tail for o in outcomes if o.tail and (o.role in roles or o in rest)}},
