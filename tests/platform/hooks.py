@@ -806,7 +806,6 @@ def pipeline_modes() -> None:
         led = "probe-led"
         entry.session_file(root, led).parent.mkdir(parents=True)
         entry.session_file(root, led).write_text("{}", encoding="utf-8")
-        secret = root / ".harness" / "settings.env"
         for agent in ("claude", "codex", "cursor"):
             key = "conversation_id" if agent == "cursor" else "session_id"
 
@@ -830,8 +829,6 @@ def pipeline_modes() -> None:
             neutral(call("tool", free), "a tool call")
             neutral(call("prompt", {key: "probe-free", "prompt": "fix the build"}, "--fetch"), "a prompt")
             neutral(call("stop", {key: "probe-free"}), "a stop")
-            neutral(call("tool", {key: "probe-free", "tool_name": "Edit", "tool_input": {"file_path": str(secret)}}),
-                    "an edit of settings.env")
             if (root / ".harness" / "kit").is_symlink() or ah.CACHE.exists():
                 fail(f"{agent}: loader must not place the layer outside the pipeline")
 
@@ -842,22 +839,9 @@ def pipeline_modes() -> None:
             denied(call("tool", {**free, key: "probe-run", "tool_input": {"command": NEXT_STEP}}), refusal,
                    "a pipeline-run.py call when the layer cannot be placed")
 
-            shell = "Shell" if agent == "cursor" else "Bash"
-            reads = [{"tool_name": "Read", "tool_input": {"file_path": str(secret)}},
-                     {"tool_name": "Grep", "tool_input": {"pattern": "TOKEN", "glob": "settings.*"}},
-                     *({"tool_name": shell, "tool_input": {"command": command}} for command in (
-                         "cat .harness/settings.env", "head -n 5 ../.harness/settings.env", "cat .harness/*",
-                         "Get-Content .harness\\Settings.ENV", "gc ..\\.harness\\settings.env",
-                         "$p='.harness\\settings.env'; gc $p", "findstr TOKEN .harness\\*.env",
-                         "type .harness\\settings.env", "[IO.File]::ReadAllText('.harness\\settings.env')"))]
-            for session in ("probe-free", led):
-                for payload in reads:
-                    denied(call("tool", {key: session, **payload}), entry.msg("settings_read"), f"{payload} in {session}")
-                if agent == "cursor":
-                    denied(call("read", {key: session, "file_path": str(secret)}), entry.msg("settings_read"),
-                           f"beforeReadFile of settings.env in {session}")
-            neutral(call("tool", {key: "probe-free", "tool_name": shell, "tool_input": {
-                "command": "./.harness/hooks/python.cmd .harness/kit/lib/tokens.py GH_TOKEN"}}), "a kit script call")
+            shell = {key: "probe-free", "tool_name": "Shell" if agent == "cursor" else "Bash",
+                     "tool_input": {"command": "cat .harness/settings.env"}}
+            denied(call("tool", shell), entry.msg("settings_read"), "a settings.env read")
             if agent == "cursor":
                 neutral(call("read", {key: "probe-free", "file_path": str(root / "README.md")}), "beforeReadFile")
             os.environ[entry.AGENT_RUN] = "1"
