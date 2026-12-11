@@ -36,7 +36,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: {{git.baseBranch}}
+          ref: {{git.settings.baseBranch}}
           persist-credentials: false
 
       - name: Install harness kit
@@ -86,7 +86,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: {{git.baseBranch}}
+          ref: {{git.settings.baseBranch}}
           fetch-depth: 0
           persist-credentials: false
 

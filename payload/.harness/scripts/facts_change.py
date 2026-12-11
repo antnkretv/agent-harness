@@ -1,24 +1,24 @@
 from __future__ import annotations
 
+import argparse
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, forge, git, git_run, msg, tracker
+from ci_common import BASE_BRANCH, forge, git, git_run, msg, processes, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
 from task_workspace import Workspace
+import text_templates
 
 
 def terms(context) -> str:
-    from facts_review import checks_default, review_default, round_limit
+    from facts_review import task_default
 
     entry = context.state.get("entry", {})
     base = entry.get("base") or BASE_BRANCH
-    checks = entry.get("checks") or checks_default(base)
-    found = msg("gate_entry", base.removeprefix("origin/"), entry.get("review") or review_default(base),
-                entry.get("rounds") or round_limit(context, context.step_of("reviewed")) or "max",
-                entry.get("merge") or "human", checks)
+    review, rounds, checks = (entry.get(key) or task_default(base, key) for key in ("review", "rounds", "checks"))
+    found = msg("gate_entry", base.removeprefix("origin/"), review, rounds, entry.get("merge") or "human", checks)
     return found + (" " + msg("gate_checks_off") if checks == "none" else "")
 
 
@@ -47,6 +47,12 @@ def clarified(context, stage: dict, step: dict):
     if clarify.get("questions"):
         return act("answered", values, edits=track)
     return act("ask", values, edits=track)
+
+
+def stated(text: str) -> str:
+    if not text.strip():
+        raise argparse.ArgumentTypeError(msg("gate_assume_empty"))
+    return text.strip()
 
 
 def note_clarify(context, step, args, head: str = ""):
@@ -130,21 +136,26 @@ def pushed(context, stage: dict, step: dict):
     return act("rewritten" if remote and ancestor(context, remote, "HEAD") is False else "push", {"TaskBranch": context.data["branch"]})
 
 
+def description_flags(context, number: int = 0) -> str:
+    return (f"--change {number} " if number else "") + "--session " + context.state["session"]
+
+
 def draft_values(context) -> dict:
     off = context.state.get("entry", {}).get("checks") == "none"
-    return {"BaseBranch": context.data["base"].removeprefix("origin/"),
-            "DescriptionFlags": "--session " + context.state["session"],
+    base = context.data["base"].removeprefix("origin/")
+    action = msg("gate_draft_open", base) if not context.pull else msg("gate_draft_convert", context.pull.number)
+    return {"DraftAction": action,
+            "DescriptionFlags": description_flags(context),
             "DescriptionChecks": msg("gate_checks_off_description") if off else ""}
 
 
 def opened(context, stage: dict, step: dict):
-    if not context.pull:
+    if not context.pull or not context.pull.draft and not context.state.get("rounds"):
         return act("draft", draft_values(context))
     kept = change_cost.kept(context.pull.body)
     if not kept or kept[0] == context.state["session"] and change_cost.missing(kept[1]) and change_cost.journaled(context.state):
         number = context.pull.number
-        return act("stats", {"ChangeNumber": number,
-                             "DescriptionFlags": f"--change {number} --session {context.state['session']}"})
+        return act("stats", {"ChangeNumber": number, "DescriptionFlags": description_flags(context, number)})
     return None
 
 
@@ -236,6 +247,28 @@ def retire(pipeline, step: dict) -> None:
     Workspace(pipeline.runtime.path).finish(pipeline.change().number)
 
 
+def reported(context, template: str, items: list[str]) -> None:
+    path, text = text_templates.head_report(str(context.path), template, context.head)
+    if not path:
+        raise RuntimeError(msg("gate_report_missing", template, context.head[:12], ", ".join(items) or "-"))
+    if missing := text_templates.uncovered(text, items):
+        raise RuntimeError(msg("gate_report_uncovered", path, ", ".join(missing)))
+
+
+def simplified(context) -> None:
+    from generated_sources import authored_files
+
+    fork = git_run("merge-base", context.data["base"], "HEAD", cwd=context.path).stdout.strip()
+    reported(context, "report/simplify", processes()["simplification"]["angles"] + authored_files(fork, context.path))
+
+
+def self_checked(context) -> None:
+    import agent_results
+
+    doc = next(step["doc"] for step in processes()["simplification"]["steps"] if step["id"] == "self-check")
+    reported(context, "report/self-check", agent_results.classes((context.path / doc).read_text(encoding="utf-8")))
+
+
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
@@ -246,14 +279,16 @@ FACTS = {
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
     "pushed": Fact(pushed, dict.fromkeys(("push", "pull", "rewritten"), ("TaskBranch",))),
-    "draft-open": Fact(opened, {"draft": ("BaseBranch", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
+    "draft-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "MainClone")}, after="retire-workspace"),
+    "simplified": Fact(done=simplified),
+    "self-checked": Fact(done=self_checked),
 }
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
-                                           ("assume", {"action": "append", "default": []}),
+                                           ("assume", {"action": "append", "default": [], "type": stated}),
                                            ("clarified", {"action": "store_true"}), ("sdd", {"default": ""}))),
     "retire-workspace": Action(apply=retire),
 }

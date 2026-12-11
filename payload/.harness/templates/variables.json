@@ -1,14 +1,20 @@
 {
   "style": ".agents/rules/ah-text.md#язык-описаний-задач-и-комментариев",
+  "overrides": {
+    "branch/name": ["Type", "Flow", "IssueKey", "Slug"],
+    "change/request": [],
+    "commit/title": ["Type", "Scope", "Breaking", "Summary", "IssueKey"],
+    "commit/message": ["CommitSubject", "CommitBody"],
+    "issue/task": ["IssueText"],
+    "issue/request": [],
+    "issue/title": ["Summary", "Type", "Priority"],
+    "notify/release": ["CompareLink", "ChangeCount", "Areas", "Issues", "PendingIssues", "FailedStage", "ReleaseBranch",
+                       "BaseBranch", "CommitCount", "BackMergeChange", "RunLink"]
+  },
   "variables": {
     "AgentReply": {
       "about": "текст комментария агента",
       "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
-    },
-    "AuditReport": {
-      "about": "итог аудита перед PR",
-      "form": "forms/pre-draft-audit",
-      "prompt": ".harness/kit/prompts/steps/verification/pre-draft-audit.md#итог"
     },
     "ChangeBody": {
       "about": "описание PR по разделам формы площадки",
@@ -35,6 +41,10 @@
       "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента",
       "required": true
     },
+    "Breaking": {
+      "about": "знак несовместимого изменения `!`; совместимое - пусто",
+      "prompt": ".harness/kit/process.md#1-сообщения-коммитов"
+    },
     "CommitBody": {
       "about": "тело коммита; не нужно - пусто",
       "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
@@ -57,6 +67,10 @@
       "about": "заметка агента в задаче после мержа промежуточного PR",
       "prompt": ".harness/kit/prompts/steps/merge/after-merge.md#after-merge"
     },
+    "Priority": {
+      "about": "метка приоритета задачи из настройки трекера priorities; неизвестен - пусто",
+      "prompt": ".harness/kit/process.md#12-задачи"
+    },
     "ReviewReport": {
       "about": "итог skill ah-review",
       "form": "forms/review",
@@ -66,18 +80,46 @@
       "about": "суждение прохода ревью: поле body ответа",
       "prompt": ".harness/kit/prompts/review/common.md#ответ"
     },
+    "Scope": {
+      "about": "область заголовка коммита; не нужна - пусто",
+      "prompt": ".harness/kit/process.md#1-сообщения-коммитов"
+    },
     "SessionSummary": {
       "about": "итог сессии агента",
       "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
+    },
+    "SelfCheckReport": {
+      "about": "итог самопроверки по пунктам self-check",
+      "form": "forms/self-check",
+      "prompt": ".harness/kit/prompts/steps/simplification/self-check.md#self-check"
     },
     "SimplifyReport": {
       "about": "итог упрощения",
       "form": "forms/simplify",
       "prompt": ".agents/skills/ah-code-simplifier/SKILL.md#3-правки"
     },
+    "Slug": {
+      "about": "кебаб-кейс по смыслу задачи для имени ветки",
+      "prompt": ".harness/kit/process.md#2-ветки",
+      "required": true
+    },
+    "IssueKey": {
+      "about": "ключ задачи трекера для имени ветки; без задачи - пусто",
+      "prompt": ".harness/kit/process.md#2-ветки"
+    },
+    "Summary": {
+      "about": "итог заголовка коммита или задачи без типа и префиксов",
+      "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента",
+      "required": true
+    },
     "ThreadReply": {
       "about": "ответ агента в треде ревью",
       "prompt": ".harness/kit/prompts/steps/review/review.md#review-comments"
+    },
+    "Type": {
+      "about": "тип Conventional Commits из типов комплекта",
+      "prompt": ".harness/kit/process.md#1-сообщения-коммитов",
+      "required": true
     }
   }
 }

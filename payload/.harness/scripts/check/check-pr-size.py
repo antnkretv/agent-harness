@@ -10,16 +10,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import (TASK_BASE, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
                        shell_files, msg, release_change, gate_git, git)
-from generated_sources import authored  # noqa: E402
-from manifest import methodology, policy  # noqa: E402
+from generated_sources import authored, authored_files  # noqa: E402
+from manifest import methodology, rule_setting, rules_by_id  # noqa: E402
 from markdown_text import without_code  # noqa: E402
 
 LARGEST = 5
 HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
-def numstat(fork: str) -> list[tuple[str, int]]:
-    parts = gate_git("diff", "--numstat", "-M", "-z", fork, "HEAD", unread=msg("size_no_diff", fork)).split("\0")
+def numstat(fork: str, target: str) -> list[tuple[str, int]]:
+    parts = gate_git("diff", "--numstat", "-M", "-z", fork, target, unread=msg("size_no_diff", fork)).split("\0")
     rows, index = [], 0
     while index < len(parts):
         head, index = parts[index], index + 1
@@ -66,20 +66,23 @@ def reason(body: str, label: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("size_cli"))
-    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default=TASK_BASE)
+    parser.add_argument("--files", action="store_true")
     args = parser.parse_args()
-
     branch = os.environ.get("PR_BRANCH", "").strip()
-    if release_change(branch, args.base):
+    if not args.files and release_change(branch, args.base):
         print(msg("size_release", branch, args.base.removeprefix("origin/")))
         return 0
-    size = policy("size")
-    files, lines, label = size["files"], size["lines"], methodology("tokens.sizeReason")
     fork = gate_git("merge-base", args.base, "HEAD", unread=msg("size_no_diff", args.base)).strip()
+    if args.files:
+        print("\n".join(authored_files(fork)))
+        return 0
     entries = shell_files()
+    owned, exclude = kit_owned(entries), rule_setting("pr-size", "exclude")
+    rows = [row for row in numstat(fork, "HEAD") if authored(row[0], owned, exclude)]
+    files, lines, label = rule_setting("pr-size", "files"), rule_setting("pr-size", "lines"), methodology("tokens.sizeReason")
     blocks = {path for path, entry in entries.items() if entry.get("role") == "block"}
-    rows = [row for row in numstat(fork) if authored(row[0], kit_owned(entries), size["exclude"])]
     project = project_lines(fork, [path for path, _ in rows if path in blocks])
     rows = [(path, project.get(path, count)) for path, count in rows if path not in project or project[path]]
     total = sum(count for _, count in rows)
@@ -90,7 +93,7 @@ def main() -> int:
     if given:
         print(msg("size_reason", given))
         return 0
-    print(msg("size_over", label, size.get("doc", "")))
+    print(msg("size_over", label, rules_by_id()["pr-size"]["doc"]))
     print(msg("size_largest", ", ".join(f"{path} ({count})" for path, count in
                                         sorted(rows, key=lambda row: -row[1])[:LARGEST])))
     return 1

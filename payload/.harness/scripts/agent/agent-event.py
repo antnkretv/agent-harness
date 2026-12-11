@@ -248,11 +248,10 @@ def launch(module: str, variables: dict[str, str], ref: str, event: forge.Event)
         print(msg("event_module_off", module, ref))
         return 0
     try:
-        url = forge.start_pipeline(variables, event=event)
+        forge.start_pipeline(variables, event=event)
     except forge.ForgeError as error:
         print(annotation("error", "event_start_failed", ref, error))
         return 1
-    print(msg("event_started", module, ref, url))
     return 0
 
 
@@ -506,7 +505,7 @@ def command_session(args: argparse.Namespace) -> int:
 
 def stage_spent(workdir: Path, since: float) -> dict:
     states = [pipeline_next.read_json(path, {}) for path in
-              journals(pipeline_next.common(workdir)).glob("*/state.json") if path.stat().st_mtime >= since]
+              journals(pipeline_next.common_dir(workdir)).glob("*/state.json") if path.stat().st_mtime >= since]
     models = Counter(state["model"] for state in states if state.get("model"))
     return {"usage": session_cost.total(state.get("usage", {}) for state in states),
             "documents": session_log.merged(*(state.get("documents") for state in states)),
@@ -514,32 +513,32 @@ def stage_spent(workdir: Path, since: float) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("event_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    gate = commands.add_parser("gate", help=msg("event_cli_gate"))
-    gate.add_argument("--agent", default="", metavar="LOGIN", help=msg("event_cli_agent"))
+    gate = commands.add_parser("gate")
+    gate.add_argument("--agent", default="", metavar="LOGIN")
     gate.set_defaults(handler=command_gate)
-    duplicate = commands.add_parser("duplicate", help=msg("event_cli_duplicate"))
+    duplicate = commands.add_parser("duplicate")
     duplicate.set_defaults(handler=command_duplicate)
-    account_parser = commands.add_parser("account", help=msg("event_cli_account"))
-    account_parser.add_argument("--output", default="login", help=msg("event_cli_output"))
+    account_parser = commands.add_parser("account")
+    account_parser.add_argument("--output", default="login")
     account_parser.set_defaults(handler=command_account)
-    commands.add_parser("route", help=msg("event_cli_route")).set_defaults(handler=command_route)
-    invalidate = commands.add_parser("invalidate", help=msg("event_cli_invalidate"))
+    commands.add_parser("route").set_defaults(handler=command_route)
+    invalidate = commands.add_parser("invalidate")
     invalidation_source = invalidate.add_mutually_exclusive_group(required=True)
     invalidation_source.add_argument("--change", type=int)
     invalidation_source.add_argument("--source-run", default="")
     invalidate.set_defaults(handler=command_invalidate)
-    after = commands.add_parser("after-round", help=msg("event_cli_after_round"))
+    after = commands.add_parser("after-round")
     after.add_argument("--change", type=int, required=True)
     after.set_defaults(handler=command_after_round)
-    workdir = commands.add_parser("workdir", help=msg("event_cli_workdir"))
+    workdir = commands.add_parser("workdir")
     workdir.add_argument("path")
     workdir.set_defaults(handler=command_workdir)
-    session = commands.add_parser("session", help=msg("event_cli_session"))
-    session.add_argument("--workdir", required=True, help=msg("event_cli_session_workdir"))
-    session.add_argument("--log", required=True, help=msg("event_cli_log"))
-    session.add_argument("--reviewer", required=True, help=msg("event_cli_reviewer"))
+    session = commands.add_parser("session")
+    session.add_argument("--workdir", required=True)
+    session.add_argument("--log", required=True)
+    session.add_argument("--reviewer", required=True)
     session.set_defaults(handler=command_session)
     args = parser.parse_args()
     return args.handler(args)

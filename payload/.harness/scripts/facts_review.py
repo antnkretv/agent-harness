@@ -6,9 +6,10 @@ import re
 import sys
 
 import change_cost
+import text_data
 from ci_common import (BASE_BRANCH, READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
                        protected_status, threads_resolved)
-from facts_change import authorized, draft_values, handed, mark_ready as marked_ready, merge_label
+from facts_change import authorized, description_flags, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
 from pipeline_state import Blocked, Pending, base_manifest
 from process_config import fallback
@@ -76,47 +77,34 @@ def pending_passes(pull, current: dict, events: list[tuple[str, str, str]]) -> l
 
 
 @cache
-def review_default(base: str) -> str:
+def task_default(base: str, key: str) -> str:
     try:
         project = base_manifest(base, "project/manifest.json")
     except Blocked:
         project = {}
-    if project and not module_on(project.get("modules", {}).get(methodology("review.module"))):
+    modules = project.get("modules", {})
+    if key == "checks":
+        return "local" if project and not module_on(modules.get("ci")) else "ci"
+    if key == "review" and project and not module_on(modules.get(methodology("review.module"))):
         return "local"
-    return module_setting(project, "agents", "review")
+    return str(module_setting(project, "agents", key))
 
 
-def checks_default(base: str) -> str:
-    try:
-        project = base_manifest(base, "project/manifest.json")
-    except Blocked:
-        project = {}
-    return "local" if project and not module_on(project.get("modules", {}).get("ci")) else "ci"
-
-
-def default_checks(state: dict, data: dict) -> None:
+def default_terms(state: dict, data: dict, keys: list[str]) -> None:
     entry = state.setdefault("entry", {})
-    if "checks" not in entry:
-        entry["checks"] = checks_default(data["base"])
-        state["defaulted"] = [*state.get("defaulted", []), "checks"]
+    for key in keys:
+        if key not in entry:
+            entry[key] = task_default(data["base"], key)
+            state["defaulted"] = [*state.get("defaulted", []), key]
 
 
-def default_review(state: dict, data: dict) -> None:
-    entry = state.setdefault("entry", {})
-    if "review" not in entry:
-        entry["review"] = review_default(data["base"])
-        state["defaulted"] = [*state.get("defaulted", []), "review"]
-
-
-def round_limit(context, step: dict) -> int | None:
-    rounds = context.state.get("entry", {}).get("rounds", "")
-    if rounds:
-        return None if rounds == "max" else int(rounds)
-    return step.get("transitions", {}).get("changes", {}).get("limit")
+def round_limit(context) -> int | None:
+    rounds = context.state.get("entry", {}).get("rounds", "max")
+    return None if rounds == "max" else int(rounds)
 
 
 def unreviewed(context) -> bool:
-    return round_limit(context, context.step_of("reviewed")) == 0
+    return round_limit(context) == 0
 
 
 def history(context) -> tuple[dict, set[str], list[tuple[str, str, str]]]:
@@ -140,10 +128,9 @@ def review_report(context, live) -> dict:
                                         for name, item in sorted(found.items())) or msg("value_no")}
 
 
-def local_reason(last: dict, wait: int) -> tuple[str, str]:
-    key = last.get("reason") or "timeout"
-    return key, last.get("error") or (msg("gate_local_timeout", wait) if key == "timeout"
-                                      else text_templates.choice("LocalReason", key))
+def local_reason(last: dict) -> tuple[str, str]:
+    key = last.get("reason") or "unavailable"
+    return key, text_templates.local_round(methodology("tokens.localRound"), key)
 
 
 def carried(head: str, current: dict) -> bool:
@@ -163,10 +150,10 @@ def carry(context) -> Outcome:
         return wait("wait", values)
     if not rounds or last["mode"] == "remote" and len(rounds) <= fallback("retries"):
         return act("carry", values)
-    return end("blocked", msg("gate_carry_failed", local_reason(last, wait_minutes)[1]))
+    return end("blocked", msg("gate_carry_failed", last.get("error") or local_reason(last)[1]))
 
 
-def round_outcome(context, step: dict) -> Outcome | None:
+def round_outcome(context) -> Outcome | None:
     import review_evidence
     state, pull, head, found, waiting = context.state, context.pull, context.head, current(context), pending(context)
     returned = history(context)[1]
@@ -185,7 +172,7 @@ def round_outcome(context, step: dict) -> Outcome | None:
         return carry(context)
     fixes = [entry["id"] for entry in waiting
              if found.get(entry["id"], {}).get("state") == "changes" and fresh(found[entry["id"]])]
-    limit = round_limit(context, step)
+    limit = round_limit(context)
     if limit is not None and len(returned) >= limit and (fixes or head not in returned):
         return end("blocked", msg("gate_round_limit", len(returned), limit))
     if fixes:
@@ -205,16 +192,14 @@ def round_outcome(context, step: dict) -> Outcome | None:
         return act("retry", values)
     path = context.state_path(f".{head[:9]}.context.md")
     path.write_text(task(), encoding="utf-8")
-    key, why = local_reason(last, wait_minutes)
-    agent = context.agent_kind()
-    return act("local", {**values, "RoundReason": why.splitlines()[0][:160], "WorkTree": context.data["path"],
+    key, why = local_reason(last)
+    return act("local", {**values, "RoundReason": why, "WorkTree": context.data["path"],
                          "ChangeNumber": pull.number, "LocalReasonKey": key, "LocalContext": path,
-                         "PassFlags": " ".join("--pass " + entry["id"] for entry in waiting),
-                         "SessionAgent": agent, "ReviewModel": context.local_model()})
+                         "PassFlags": " ".join("--pass " + entry["id"] for entry in waiting)})
 
 
 def reviewed(context, stage: dict, step: dict):
-    found = None if unreviewed(context) else round_outcome(context, step)
+    found = None if unreviewed(context) else round_outcome(context)
     if found is None and context.state.get("costed") != context.head:
         context.cost("costed", context.head, lambda: change_cost.publish(context.pull.number, context.state))
     return found
@@ -312,7 +297,7 @@ def request_round(context, step, args, head: str = ""):
 
 def verified(context, stage: dict, step: dict):
     entry = context.state.get("entry", {})
-    checks = entry.get("checks") or checks_default(entry.get("base") or BASE_BRANCH)
+    checks = entry.get("checks") or task_default(entry.get("base") or BASE_BRANCH, "checks")
     if checks != "ci":
         return EXECUTOR if checks == "local" else None
     check = head_checks(context.head).get(check_context())
@@ -330,7 +315,7 @@ def verified(context, stage: dict, step: dict):
     if state == "pending":
         return wait("wait", values)
     if state in ("", "skipped", "success"):
-        return wait("missing", values, counted=True)
+        return wait("missing", values)
     failed = failures(context.head)
     if failed and context.pull.base_sha and failed <= failures(context.pull.base_sha):
         return end("blocked", msg("gate_check_base_red", check_context(), ", ".join(sorted(failed)), context.pull.base_sha[:12]))
@@ -356,8 +341,10 @@ def failures(sha: str) -> set[str]:
 def ready(context, stage: dict, step: dict):
     if not context.pull.draft:
         return None
-    skipped = unreviewed(context)
     values = {"ChangeNumber": context.pull.number}
+    if text_data.marked(context.pull.body or "", "change/description").get("SHA") != context.head:
+        return act("describe", {**values, "DescriptionFlags": description_flags(context, context.pull.number)})
+    skipped = unreviewed(context)
     if not skipped and all(item["source"] == "remote" for item in current(context).values()):
         return act("ready", values)
     if skipped or context.state.get("entry", {}).get("review") == "local" and all(
@@ -395,7 +382,7 @@ def confirmed(pull, head: str, local: bool, ci: bool, jobs_off: bool) -> None:
 
 def owned_ready(context, head: str) -> None:
     entry = context.state.get("entry", {})
-    checks = entry.get("checks") or checks_default(entry.get("base") or BASE_BRANCH)
+    checks = entry.get("checks") or task_default(entry.get("base") or BASE_BRANCH, "checks")
     chosen = checks == "none" or checks == "local" and "checks" in entry and "checks" not in context.state.get("defaulted", [])
     confirmed(context.pull, head, entry.get("review") == "local" or unreviewed(context), checks == "ci", chosen)
 
@@ -447,10 +434,11 @@ FACTS = {
         "request": ("ReviewPasses",), "retry": ("ReviewPasses", "WaitMinutes", "RoundReason"), "carry": ("WaitMinutes",),
         "wait": ("WaitMinutes",), "fix": ("ReviewPasses", "ChangeLink"),
         "local": ("ReviewPasses", "WaitMinutes", "RoundReason", "WorkTree", "ChangeNumber", "LocalReasonKey", "LocalContext",
-                  "PassFlags", "SessionAgent", "ReviewModel")}, report=review_report),
+                  "PassFlags")}, report=review_report),
     "ci-green": Fact(verified, dict.fromkeys(("fix", "wait", "missing"), (
         "ChangeNumber", "CheckName", "CheckUrl")), delegates=True),
-    "ready": Fact(ready, dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)), observe=observe_ready,
+    "ready": Fact(ready, {**dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)),
+                          "describe": ("ChangeNumber", "DescriptionFlags")}, observe=observe_ready,
                   then="mark-ready"),
     "merge-authorized": Fact(authorized, handed, observe=observe_authorized, history=True),
 }

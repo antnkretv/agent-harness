@@ -1,5 +1,7 @@
 ${ChangeBody}
 
+${ChangeReports}
+
 ${ChangeIssues}
 
 ${ChangeAttribution}

@@ -34,8 +34,8 @@ jobs:
         run: |
           set -euo pipefail
           . .harness/kit/scripts/ci-common.sh
-          if [ "$REF" != "refs/heads/{{git.baseBranch}}" ]; then
-            annotate error @release_cut_ref "{{git.baseBranch}}" "$REF"
+          if [ "$REF" != "refs/heads/{{git.settings.baseBranch}}" ]; then
+            annotate error @release_cut_ref "{{git.settings.baseBranch}}" "$REF"
             exit 1
           fi
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py cut --push

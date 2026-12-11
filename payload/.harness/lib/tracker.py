@@ -12,8 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 from manifest import adapter, required  # noqa: E402
+from template_files import BRANCH_NAME, FLOWS, SLUG, render_title, template_pattern, value_patterns  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
@@ -28,26 +28,14 @@ class TrackerUnavailable(TrackerError):
     pass
 
 
-FLOWS = {"feat": "feature", "fix": "bugfix"}
-SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 SLUG_LIMIT = 64
 CYRILLIC = dict(zip(map(chr, (*range(0x430, 0x450), 0x451)),
                     ("a", "b", "v", "g", "d", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u",
                      "f", "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu", "ya", "e")))
 
 
-def gitflow() -> bool:
-    return required("git.branchConvention") == "gitflow"
-
-
-def branch_kinds() -> tuple[str, ...]:
-    return ("feature", "bugfix", "hotfix", "chore") if gitflow() else COMMIT_TYPES
-
-
-def branch_kind(commit_type: str, base: str = "") -> str:
-    if not gitflow():
-        return commit_type
-    if commit_type == "fix" and base.removeprefix("origin/") == required("git.releaseBranch"):
+def flow(commit_type: str, base: str = "") -> str:
+    if commit_type == "fix" and base.removeprefix("origin/") == required("git.settings.releaseBranch"):
         return "hotfix"
     return FLOWS.get(commit_type, "chore")
 
@@ -57,7 +45,7 @@ def valid_slug(slug: str) -> bool:
 
 
 def branch_name(commit_type: str, slug: str, issue: str = "", base: str = "") -> str:
-    return f"{branch_kind(commit_type, base)}/{issue + '-' if issue else ''}{slug}"
+    return render_title(BRANCH_NAME, {"Type": commit_type, "Flow": flow(commit_type, base), "IssueKey": issue, "Slug": slug})
 
 
 def slug_of(text: str) -> str:
@@ -138,13 +126,11 @@ class Tracker:
                 and not (issue.isdecimal() and (int(issue) == 0 or str(int(issue)) != issue)))
 
     def branch_parts(self, branch: str) -> tuple[str, str] | None:
-        kind, _, rest = branch.partition("/")
-        if kind not in branch_kinds():
-            return None
-        found = re.fullmatch(rf"({self.key})-({SLUG})", rest) if self.key else None
-        if found and self.valid_key(found.group(1)) and valid_slug(found.group(2)):
-            return found.group(1), found.group(2)
-        return ("", rest) if valid_slug(rest) else None
+        found = template_pattern(BRANCH_NAME, {**value_patterns(BRANCH_NAME), "IssueKey": self.key}).fullmatch(branch) if self.key else None
+        if found and found.group("IssueKey") and self.valid_key(found.group("IssueKey")) and valid_slug(found.group("Slug")):
+            return found.group("IssueKey"), found.group("Slug")
+        found = template_pattern(BRANCH_NAME, value_patterns(BRANCH_NAME)).fullmatch(branch)
+        return ("", found.group("Slug")) if found and valid_slug(found.group("Slug")) else None
 
     def branch_issue(self, branch: str) -> str | None:
         parts = self.branch_parts(branch)
@@ -249,6 +235,7 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
         adapter.assign(args.key)
     else:
         from authorship import sign, unsigned
+        from template_files import ISSUE_TITLE, title_match
         from text_data import unmarked
         from text_gate import refusal
 
@@ -256,6 +243,9 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
             body = handle.read()
         if args.command == "comment":
             body = sign(body)
+        if args.command == "create" and not title_match(ISSUE_TITLE, args.title.strip()):
+            print(msg("textlint_title", args.title.strip(), "issue/title"), file=sys.stderr)
+            return 1
         if reason := refusal(body, document=args.command != "comment"):
             print(reason, file=sys.stderr)
             return 1
@@ -272,24 +262,24 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("tracker_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("probe-branch", help=msg("tracker_cli_probe_branch"))
-    branch = commands.add_parser("branch-issue", help=msg("tracker_cli_branch_issue"))
+    commands.add_parser("probe-branch")
+    branch = commands.add_parser("branch-issue")
     branch.add_argument("branch")
-    commands.add_parser("issue", help=msg("tracker_cli_issue")).add_argument("key")
-    commands.add_parser("notes", help=msg("tracker_cli_notes")).add_argument("key")
-    commands.add_parser("find", help=msg("tracker_cli_find")).add_argument("--label", required=True)
-    commands.add_parser("login", help=msg("tracker_cli_login"))
-    commands.add_parser("assign", help=msg("tracker_cli_assign")).add_argument("key")
-    for write in (commands.add_parser("comment", help=msg("tracker_cli_comment")),
-                  commands.add_parser("update", help=msg("tracker_cli_update"))):
+    commands.add_parser("issue").add_argument("key")
+    commands.add_parser("notes").add_argument("key")
+    commands.add_parser("find").add_argument("--label", required=True)
+    commands.add_parser("login")
+    commands.add_parser("assign").add_argument("key")
+    for write in (commands.add_parser("comment"),
+                  commands.add_parser("update")):
         write.add_argument("key")
-        write.add_argument("--body-file", required=True, help=msg("tracker_cli_body_file"))
-    create = commands.add_parser("create", help=msg("tracker_cli_create"))
+        write.add_argument("--body-file", required=True)
+    create = commands.add_parser("create")
     create.add_argument("--title", required=True)
-    create.add_argument("--body-file", required=True, help=msg("tracker_cli_body_file"))
-    create.add_argument("--label", action="append", default=[], help=msg("tracker_cli_label"))
+    create.add_argument("--body-file", required=True)
+    create.add_argument("--label", action="append", default=[])
     args = parser.parse_args()
     adapter = active()
     if args.command in ("issue", "notes", "find", "comment", "update", "create", "login", "assign"):

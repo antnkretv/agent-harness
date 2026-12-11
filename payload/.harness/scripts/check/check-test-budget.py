@@ -58,8 +58,8 @@ def scenarios(path: str, gained: list[str], lost: list[str]) -> tuple[list[str],
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("budget_cli"))
-    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default=TASK_BASE)
     args = parser.parse_args()
 
     if not has_ref(args.base):

@@ -8,7 +8,7 @@ cd "$root"
 
 base="$(harness_python "$root/.harness/kit/scripts/pipeline/task-worktree.py" check --push --print-base | tr -d '\r')"
 if [ -z "$base" ]; then
-  base="origin/$(manifest_get '.git.baseBranch' 'develop')"
+  base="origin/$(manifest_get '.git.settings.baseBranch' 'develop')"
 fi
 if git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
   whitespace="$(git config core.whitespace || true)"

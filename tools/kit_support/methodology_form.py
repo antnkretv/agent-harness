@@ -44,15 +44,12 @@ STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
     "workflow": choice("check", "review", "release"),
     "readiness": listed(record({"id": ID, "reader": choice("reviews", "threads", "checks")}, {"doc": PATH}), "id"),
     "handoff": record({"label": TEXT, "actor": choice("agent", "human")}), "method": choice("squash", "merge", "rebase"),
-    "scope": choice("round"), "transitions": record({}, {"changes": record({"target": ID, "limit": COUNT})}),
+    "scope": choice("round"), "transitions": record({}, {"changes": record({"target": ID})}),
     "prompts": table(VARIANT), "interactive": FLAG, "guard": FLAG, "merges": record({"into": ROLES}, {"from": ROLES})})
 PASS = record({"id": ID, "budget": COUNT, "job": ID, "runner": ID},
               {"threads": FLAG, "context": FLAG, "prose": record({}, {"except": PATHS})})
 POLICIES = record({
-    "issues": record({"doc": PATH, "priorities": {**TEXTS, "pattern": "[A-Za-z][A-Za-z0-9-]*"},
-                      "types": table(record({"commit": choice(*manifest_defaults().COMMITS)}))}),
     "findings": record({"doc": PATH, "defer": {**TEXTS, "pattern": r"[^A-ZА-ЯЁ]*\S"}}),
-    "size": record({"doc": PATH, "files": COUNT, "lines": COUNT, "exclude": TEXTS}),
     "authorship": record({"doc": PATH, "signatures": TEXTS}),
     "permissions": record({"deny": listed(record({"id": ID, "bash": TEXT, "prefix": {"shape": "flag", "required": True}}), "id")}),
 })
@@ -66,7 +63,7 @@ METHODOLOGY = record({
         "until": {**TEXTS, "pattern": r"[a-z][a-z0-9-]*(\.[0-9]+)?(/[a-z][a-z0-9-]*)?"}})),
     "session": record({name: SESSION for name in ("ack", "command", "handoff", "watch", "report", "delegate", "wrong-copy", "commit", "release-wait")}),
     "pipelines": table(IDS),
-    "processes": table(record({"doc": PATH, "steps": listed(STEP, "id")}, {"audit": FLAG})),
+    "processes": table(record({"doc": PATH, "steps": listed(STEP, "id")}, {"audit": FLAG, "angles": TEXTS})),
     "review": record({
         "module": ID, "doc": PATH, "workflow": choice("review"), "verdict": PATH,
         "labels": record({name: ID for name in ("request", "failed", "managed", "local")}),

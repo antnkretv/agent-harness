@@ -15,7 +15,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from git_command import git, git_run  # noqa: E402
-from manifest import adapter, get, methodology  # noqa: E402
+from manifest import adapter, git_prefix, methodology  # noqa: E402
+from manifest_defaults import GIT  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
 
@@ -334,8 +335,8 @@ class Forge:
     def earlier_run(self) -> str:
         return ""
 
-    def ensure_event_hook(self) -> str:
-        return ""
+    def ensure_event_hook(self) -> None:
+        return None
 
     def owner_steps(self) -> str:
         return ""
@@ -357,6 +358,9 @@ class Forge:
         self._refuse()
 
     def mark_ready(self, number: int) -> None:
+        self._refuse()
+
+    def mark_draft(self, number: int) -> None:
         self._refuse()
 
     def close_change(self, number: int) -> None:
@@ -468,15 +472,15 @@ def declared_labels() -> set[str]:
 
 @functools.lru_cache(maxsize=None)
 def active() -> Forge:
-    found = adapter("forge")
+    found = adapter(GIT)
     if found is None:
         sys.exit(msg("forge_unset"))
     return found
 
 
 def remember_change(branch: str, change: int, issue: str = "") -> None:
-    prefix = get("project.gitConfigPrefix", "")
-    if not prefix or not branch or not change:
+    prefix = git_prefix()
+    if not branch or not change:
         return
     for name, value in (("pr", str(change)), ("issue", issue)):
         key = f"branch.{branch}.{prefix}-{name}"
@@ -511,47 +515,47 @@ def pairs(parser: argparse.ArgumentParser, items: list[str]) -> list[tuple[str, 
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(description=msg("forge_cli"))
+    root = argparse.ArgumentParser()
     commands = root.add_subparsers(dest="command", required=True)
     body = argparse.FileType("r", encoding="utf-8")
 
-    def numbered(name: str, help: str) -> argparse.ArgumentParser:
-        command = commands.add_parser(name, help=help)
+    def numbered(name: str) -> argparse.ArgumentParser:
+        command = commands.add_parser(name)
         command.add_argument("number", type=int)
         return command
 
-    commands.add_parser("comment-tool", help=msg("forge_cli_comment_tool"))
-    env = commands.add_parser("export-env", help=msg("forge_cli_export_env"))
+    commands.add_parser("comment-tool")
+    env = commands.add_parser("export-env")
     env.add_argument("pairs", nargs="+", metavar="NAME=VALUE")
-    path = commands.add_parser("add-path", help=msg("forge_cli_add_path"))
+    path = commands.add_parser("add-path")
     path.add_argument("folders", nargs="+")
-    note = commands.add_parser("annotation", help=msg("forge_cli_annotation"))
+    note = commands.add_parser("annotation")
     note.add_argument("level")
     note.add_argument("text")
-    numbered("change", help=msg("forge_cli_change"))
-    numbered("notes", help=msg("forge_cli_notes"))
-    numbered("reviews", help=msg("forge_cli_reviews"))
-    numbered("comment", help=msg("forge_cli_comment")).add_argument("--body-file", required=True, type=body)
-    label = numbered("label", help=msg("forge_cli_label"))
+    numbered("change")
+    numbered("notes")
+    numbered("reviews")
+    numbered("comment").add_argument("--body-file", required=True, type=body)
+    label = numbered("label")
     label.add_argument("--add", action="append", default=[], metavar="NAME")
     label.add_argument("--remove", action="append", default=[], metavar="NAME")
-    numbered("request-review", help=msg("forge_cli_request_review"))
-    numbered("ready", help=msg("forge_cli_ready"))
-    numbered("close-change", help=msg("forge_cli_close_change", CLOSE_NOTE)
-             ).add_argument("--body-file", required=True, type=body)
-    edited = numbered("edit-change", help=msg("forge_cli_edit_change"))
+    numbered("request-review")
+    numbered("ready")
+    numbered("draft")
+    numbered("close-change").add_argument("--body-file", required=True, type=body)
+    edited = numbered("edit-change")
     edited.add_argument("--body-file", type=body)
     edited.add_argument("--title")
-    opened = commands.add_parser("open-change", help=msg("forge_cli_open_change"))
+    opened = commands.add_parser("open-change")
     for option in ("--head", "--base", "--title"):
         opened.add_argument(option, required=True)
     opened.add_argument("--body-file", required=True, type=body)
     opened.add_argument("--draft", action="store_true")
     opened.add_argument("--label", action="append", default=[])
-    checks = commands.add_parser("checks", help=msg("forge_cli_checks"))
+    checks = commands.add_parser("checks")
     checks.add_argument("sha")
-    commands.add_parser("job-log", help=msg("forge_cli_job_log")).add_argument("job", metavar="ID_OR_URL")
-    tag = commands.add_parser("tag", help=msg("forge_cli_tag"))
+    commands.add_parser("job-log").add_argument("job", metavar="ID_OR_URL")
+    tag = commands.add_parser("tag")
     tag.add_argument("tag")
     tag.add_argument("sha")
     return root
@@ -597,6 +601,8 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
         adapter.request_review(args.number)
     elif command == "ready":
         adapter.mark_ready(args.number)
+    elif command == "draft":
+        adapter.mark_draft(args.number)
     elif command == "close-change":
         from authorship import sign
         from text_data import marked

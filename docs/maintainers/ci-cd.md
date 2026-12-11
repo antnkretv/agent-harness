@@ -15,7 +15,7 @@
 | `review-inputs.yml` | `review` | построчный комментарий, ревью | сигнал без прав, его конец запускает `code-review` |
 | GitLab `events.yml` | `review`, `issue-agent` | вебхук | маршрут события в рабочий конвейер |
 | `issue-agent.yml`, GitLab `agent.yml` | `issue-agent` | обращение к агенту, конец круга | сессия агента задач |
-| `release.yml`, `release-cut.yml`, `project-deploy.yml` | `release/tag-flow` | push в `git.releaseBranch`, ручной | [релиз](../reference/release.md#конвейер-релиза) |
+| `release.yml`, `release-cut.yml`, `project-deploy.yml` | `release/tag-flow` | push в `git.settings.releaseBranch`, ручной | [релиз](../reference/release.md#конвейер-релиза) |
 | `alert-triage.yml` | `alert-triage` | расписание, ручной | [разбор алертов](../reference/harness-parameters.md#как-идет-разбор) |
 
 Файлы CI ставит расширение поставщика кода, модули добавляют свои поверх. Пул раннеров вида задания
@@ -24,7 +24,7 @@
 ## Модель доверия
 
 - **Оснастка круга и агента** идет с доверенной ветки: у GitHub - ветки по умолчанию, у GitLab -
-  защищенной ветки (`git.baseBranch` или цель MR). События ревью у GitHub берут workflow из PR,
+  защищенной ветки (`git.settings.baseBranch` или цель MR). События ревью у GitHub берут workflow из PR,
   поэтому статусы пишет не он, а `code-review` по сигналу `review-inputs.yml`.
 - **Код базы с токеном записи** исполняет раннер вида `release`. Раннер `check` исполняет код PR.
 - **Проход ревью** - `agent-run.py --mode review`, только чтение: токенов в окружении нет, набор с
@@ -49,7 +49,7 @@
 - Срок задания (`timeout-minutes`) меняй вместе со сроком сессии (`SESSION_MINUTES`, `--timeout-minutes`):
   короткое задание оборвет итоговую запись.
 - Хук запретов `agent-deny.py` `agent-run.py` подключает к сессии напрямую, минуя `dispatch.py`.
-  Force-push разрешен только `--force-with-lease` и не в `git.baseBranch` и `git.releaseBranch`.
+  Force-push разрешен только `--force-with-lease` и не в `git.settings.baseBranch` и `git.settings.releaseBranch`.
 
 ## GitLab
 

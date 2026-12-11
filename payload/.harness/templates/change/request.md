@@ -51,5 +51,5 @@
 - [ ] Тексты, ошибки и новые комментарии соответствуют стандартам - `ah-text` и `ah-code-comments`
 - [ ] Документация обновлена у владельца факта - `ah-documentation`, раздел "Карта ролей"
 - [ ] Документация не пересказывает код, конфигурацию и вывод команд - `.harness/kit/process.md` §13, DRY
-- [ ] Документы об измененном поведении найдены поиском по репозиторию - `.harness/kit/prompts/steps/verification/finding-audit.md`, п. 1 <!-- when: feat fix docs -->
+- [ ] Документы об измененном поведении найдены поиском по репозиторию - `.harness/kit/prompts/review/requirements.md`, владелец <!-- when: feat fix docs -->
 - [ ] Смена архитектурных границ оформлена правкой действующего ADR или новым ADR - разделы "Жизненный цикл" и "Порог" `.agents/rules/ah-documentation.md#архитектурные-решения` <!-- when: feat refactor arch -->

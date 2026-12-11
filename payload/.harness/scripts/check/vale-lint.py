@@ -100,7 +100,6 @@ def write_glossary_rule() -> None:
     else:
         with open(path, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(expected)
-    say(TOOL, msg("vale_glossary_written", GLOSSARY_RULE, expected.count("\n  ") if expected else 0), sys.stderr)
 
 
 def gate_inputs() -> tuple[str, ...]:
@@ -245,7 +244,7 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
         if alert.get("Check") == "HumanizedText.Glossary" and (path, key, value) in glossary_exceptions:
             continue
         alert.update(File=path, Line=source_line, Span=[1],
-                     Message=msg("value_pair", key, alert["Message"]))
+                     Message=f"{key}: {alert['Message']}")
         alerts.append(alert)
     return alerts
 
@@ -283,17 +282,16 @@ def report(alerts: list[dict]) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("vale_cli"))
+    parser = argparse.ArgumentParser()
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help=msg("vale_cli_all"))
-    scope.add_argument("--docs", action="store_true", help=msg("vale_cli_docs"))
-    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
-    parser.add_argument("--base", help=msg("help_base"))
-    parser.add_argument("--glossary", action="store_true", help=msg("vale_cli_glossary"))
+    scope.add_argument("--all", action="store_true")
+    scope.add_argument("--docs", action="store_true")
+    scope.add_argument("--files", nargs="+", metavar="PATH")
+    parser.add_argument("--base")
+    parser.add_argument("--glossary", action="store_true")
     parser.add_argument(
         "--scope",
         action="store_true",
-        help=msg("vale_cli_scope"),
     )
     args = parser.parse_args()
 

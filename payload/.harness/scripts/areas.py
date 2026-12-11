@@ -7,10 +7,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
-from ci_common import app_prefix, get_records, msg  # noqa: E402
+from ci_common import DOCS_DIR, app_prefix, get_records, msg  # noqa: E402
 
 SERVICE = {
-    "docs": ("docs/", "specs/", "README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md"),
+    "docs": (DOCS_DIR, "specs/", "README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md"),
     "agents": (".agents/", ".claude/", ".codex/", ".specify/", ".cursor/"),
 }
 SHARED = (
@@ -89,15 +89,15 @@ def resolve(changed: list[str], carte: dict) -> tuple[set[str], list[str]]:
             trace.append(msg("areas_unmapped", path))
             continue
         raised |= found
-        trace.append(msg("areas_area", path, ", ".join(sorted(found))))
+        trace.append(f"{path} => {', '.join(sorted(found))}")
 
     return raised, trace
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("areas_cli"))
-    parser.add_argument("--file", help=msg("areas_cli_file"))
-    parser.add_argument("--explain", action="store_true", help=msg("areas_cli_explain"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--file")
+    parser.add_argument("--explain", action="store_true")
     args = parser.parse_args()
 
     source = open(args.file, encoding="utf-8") if args.file else sys.stdin

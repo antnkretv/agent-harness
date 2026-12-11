@@ -60,10 +60,10 @@ def main() -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from platform_messages import msg
 
-    parser = argparse.ArgumentParser(description=msg("dotnet_sdk_cli"))
-    parser.add_argument("--folder", action="store_true", help=msg("dotnet_sdk_cli_folder"))
-    parser.add_argument("path", help=msg("dotnet_sdk_cli_path"))
-    parser.add_argument("root", nargs="?", help=msg("dotnet_sdk_cli_root"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--folder", action="store_true")
+    parser.add_argument("path")
+    parser.add_argument("root", nargs="?")
     args = parser.parse_args()
     if args.root and not args.folder:
         parser.error(msg("dotnet_sdk_cli_root_folder"))

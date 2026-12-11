@@ -2,7 +2,7 @@ import fnmatch
 from pathlib import Path
 import re
 
-from ci_common import GENERATED_PREFIXES, GENERATED_SEGMENTS, ROOT, generated_path
+from ci_common import IGNORED, ROOT, generated_path, git_run, ignored_path, kit_owned, rule_setting
 
 VENDORED = (".specify/",)
 
@@ -13,12 +13,16 @@ def authored(path: str, owned: set[str], patterns: list[str] = ()) -> bool:
                 or any(fnmatch.fnmatch(path, pattern) for pattern in patterns))
 
 
+def authored_files(fork: str, cwd: str | Path = ROOT) -> list[str]:
+    owned, exclude = kit_owned(), rule_setting("pr-size", "exclude")
+    changed = git_run("diff", "--name-only", "-M", "-z", fork, cwd=str(cwd)).stdout.split("\0")
+    return [path for path in changed if path and authored(path, owned, exclude)]
+
+
 def generated(path: str) -> bool:
-    if path.startswith(GENERATED_PREFIXES) or any(
-        segment in f"/{path}" for segment in GENERATED_SEGMENTS if segment.strip("/") != "Migrations"
-    ):
+    if ignored_path(path, IGNORED):
         return True
-    if "/Migrations/" not in f"/{path}" or not path.endswith(".cs"):
+    if not path.endswith(".cs"):
         return False
     file = Path(ROOT, path)
     if file.name.endswith("ModelSnapshot.cs"):

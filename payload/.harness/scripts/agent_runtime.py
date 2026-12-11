@@ -16,9 +16,9 @@ from manifest import methodology
 from agent_lifecycle import execute, on_signal
 from agent_hook import DENIALS_ENV
 import agent_links
-from agent_models import Outcome, Session, SessionError, Stopped
+from agent_models import Outcome, Refused, Session, SessionError, Stopped
 from agent_provider import BINARIES, KINDS, SCHEMA, claude_command, codex_command, cursor_command, environment, identity, read_prompt
-from agent_results import codex_outcome, coverage, coverage_report, events, stream_outcome, verdict
+from agent_results import classes, codex_outcome, coverage, coverage_report, events, stream_outcome, verdict
 from permission_policy import WRITE_TOOLS, declared_denies, tool_entries
 from pipeline_state import Blocked
 from task_workspace import Workspace
@@ -52,6 +52,7 @@ def run(args: argparse.Namespace) -> int:
     try:
         declared = methodology("policies.permissions.deny")
         prompt = read_prompt(args.prompt_file)
+        numbers = classes(prompt) if args.mode == "review" and args.review_purpose == "review" else []
         if args.mode == "review":
             contract = text_templates.prompt("stage/audit-output" if args.review_purpose == "process-audit"
                                              else "review/output")
@@ -94,11 +95,22 @@ def run(args: argparse.Namespace) -> int:
                 except OSError as error:
                     raise SessionError(msg("agent_run_links_failed", error)) from None
             code = execute(session, COMMANDS[args.provider](session), log)
-        outcome = OUTCOMES[args.provider](session, log, code)
-        if not outcome.ok:
-            raise SessionError(outcome.text.strip() or msg("agent_run_failed", args.provider, code))
-        text, comments = (verdict(args.provider, outcome, purpose=args.review_purpose)
-                          if args.mode == "review" else (outcome.text, []))
+        for attempt in range(2):
+            outcome = OUTCOMES[args.provider](session, log, code)
+            if not outcome.ok:
+                raise SessionError(outcome.text.strip() or msg("agent_run_failed", args.provider, code))
+            if args.mode != "review":
+                text, comments = outcome.text, []
+                break
+            try:
+                text, comments = verdict(args.provider, outcome, purpose=args.review_purpose, numbers=numbers)
+                break
+            except Refused as refusal:
+                if attempt:
+                    raise
+                print(refusal, file=sys.stderr, flush=True)
+                session.prompt += "\n\n" + text_templates.prompt("review/retry", {"Refusal": str(refusal)})
+                code = execute(session, COMMANDS[args.provider](session), log)
         if args.mode == "review":
             covered = coverage(log, session.workdir, args.inputs, f"{args.provider} {log}",
                                required=args.review_purpose != "process-audit")
@@ -132,11 +144,11 @@ def run(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("runtime_cli"))
+    parser = argparse.ArgumentParser()
     parser.add_argument("--provider", choices=tuple(BINARIES), required=True)
     parser.add_argument("--mode", choices=("review", "agent", "reply"), required=True)
     parser.add_argument("--review-purpose", choices=("review", "process-audit"), default="review")
-    parser.add_argument("--inputs", default="", help=msg("runtime_cli_inputs"))
+    parser.add_argument("--inputs", default="")
     parser.add_argument("--model", required=True)
     parser.add_argument("--effort", default="")
     parser.add_argument("--prompt-file", required=True)
@@ -147,13 +159,11 @@ def main() -> int:
     parser.add_argument("--task-type", default="")
     parser.add_argument("--change", type=int, default=0)
     parser.add_argument("--base", default="")
-    parser.add_argument("--detached", action="store_true", help=msg("runtime_cli_detached"))
-    parser.add_argument("--read-only-fallback", action="store_true",
-                        help=msg("runtime_cli_read_only"))
+    parser.add_argument("--detached", action="store_true")
+    parser.add_argument("--read-only-fallback", action="store_true")
     parser.add_argument("--add-dir", action="append", default=[])
-    parser.add_argument("--allowed-tools", default="", help=msg("runtime_cli_allowed_tools"))
-    parser.add_argument("--disallowed-tools", default="",
-                        help=msg("runtime_cli_disallowed_tools"))
+    parser.add_argument("--allowed-tools", default="")
+    parser.add_argument("--disallowed-tools", default="")
     parser.add_argument("--timeout-minutes", type=float, default=0)
     args = parser.parse_args()
     if args.mode != "review" and args.review_purpose != "review":

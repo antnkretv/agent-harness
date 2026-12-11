@@ -20,11 +20,11 @@ def main() -> int:
     manifest.set_root(str(root))
     from ci_common import TASK_BASE, git, msg
 
-    parser = argparse.ArgumentParser(description=msg("worktree_cli"), parents=[rooted])
+    parser = argparse.ArgumentParser(parents=[rooted])
     parser.add_argument("command", choices=("start", "check", "ci", "cleanup", "await-merge", "refs", "handoff"))
     parser.add_argument("--issue", default="")
-    parser.add_argument("--key", default="", help=msg("help_task_key"))
-    parser.add_argument("--type", default="", help=msg("help_task_type"))
+    parser.add_argument("--key", default="")
+    parser.add_argument("--type", default="")
     parser.add_argument("--base", default="")
     parser.add_argument("--change", type=int, default=0)
     parser.add_argument("--message", default="")
@@ -33,7 +33,7 @@ def main() -> int:
     parser.add_argument("--phase", default="")
     parser.add_argument("--session", default="")
     parser.add_argument("--detach", action="store_true")
-    parser.add_argument("--json", action="store_true", help=msg("help_json"))
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
     def emit(data: dict) -> None:

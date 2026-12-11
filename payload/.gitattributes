@@ -5,7 +5,7 @@
 .agents/** text=auto eol=lf
 .claude/** text=auto eol=lf
 .codex/** text=auto eol=lf
-{{harness.dotnetAttributes}}.cursor/** text=auto eol=lf
+.cursor/** text=auto eol=lf
 .github/** text=auto eol=lf
 .gitlab/** text=auto eol=lf
 .gitlab-ci.yml text=auto eol=lf

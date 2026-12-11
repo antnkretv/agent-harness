@@ -13,7 +13,7 @@ harness-check:
   script:
     - |
       set -euo pipefail
-      policy="$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .git.baseBranch)"
+      policy="$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .git.settings.baseBranch)"
       target_branch="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-$policy}"
       base_branch="$target_branch"
       case "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}" in release/*) base_branch="$policy" ;; esac

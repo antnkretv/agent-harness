@@ -524,7 +524,7 @@ def block(fresh: list[dict], note: str) -> str:
 def issue_title(alert: dict) -> str:
     tags, notes = alert["labels"], alert.get("annotations", {})
     summary = notes.get("summary") or tags.get(config("component"), "")
-    return msg("value_pair", tags.get("alertname", ""), summary[:80])
+    return f"{tags.get('alertname', '')}: {summary[:80]}"
 
 
 def issue_body(key: str, alert: dict, episode: str) -> str:
@@ -770,63 +770,60 @@ def analysis(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("triage_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
 
-    commands.add_parser("select", help=msg("triage_cli_select")).set_defaults(run=run_select)
-    commands.add_parser("link", help=msg("triage_cli_link")).set_defaults(run=link)
-    commands.add_parser("published", help=msg("triage_cli_published")).set_defaults(run=published)
-    note = commands.add_parser("analysis", help=msg("triage_cli_analysis"))
+    commands.add_parser("select").set_defaults(run=run_select)
+    commands.add_parser("link").set_defaults(run=link)
+    commands.add_parser("published").set_defaults(run=published)
+    note = commands.add_parser("analysis")
     note.add_argument("--issue", type=int, required=True)
     note.add_argument("--body-file", required=True)
     result = note.add_mutually_exclusive_group()
-    result.add_argument("--pr", type=int, help=msg("triage_cli_pr"))
-    result.add_argument("--external", action="store_true", help=msg("triage_cli_external"))
+    result.add_argument("--pr", type=int)
+    result.add_argument("--external", action="store_true")
     note.set_defaults(run=analysis)
 
-    query = commands.add_parser("prom", help=msg("triage_cli_prom"))
+    query = commands.add_parser("prom")
     query.add_argument("expr")
-    query.add_argument("--range", type=duration, help=msg("triage_cli_range"))
-    query.add_argument("--step", type=duration, help=msg("triage_cli_step"))
-    query.add_argument("--end", type=point, default=now().timestamp(),
-                       help=msg("triage_cli_end"))
-    query.add_argument("--limit", type=int, default=30, help=msg("triage_cli_series"))
+    query.add_argument("--range", type=duration)
+    query.add_argument("--step", type=duration)
+    query.add_argument("--end", type=point, default=now().timestamp())
+    query.add_argument("--limit", type=int, default=30)
     query.set_defaults(run=prom)
 
     window = argparse.ArgumentParser(add_help=False)
-    window.add_argument("--since", type=duration, default=3600, help=msg("triage_cli_since"))
-    window.add_argument("--end", type=point, default=now().timestamp(),
-                        help=msg("triage_cli_end"))
+    window.add_argument("--since", type=duration, default=3600)
+    window.add_argument("--end", type=point, default=now().timestamp())
 
-    logs = commands.add_parser("loki", parents=[window], help=msg("triage_cli_loki"))
+    logs = commands.add_parser("loki", parents=[window])
     logs.add_argument("expr")
-    logs.add_argument("--limit", type=int, default=100, help=msg("triage_cli_lines"))
+    logs.add_argument("--limit", type=int, default=100)
     logs.set_defaults(run=loki)
 
-    search = commands.add_parser("traces", parents=[window], help=msg("triage_cli_traces"))
+    search = commands.add_parser("traces", parents=[window])
     search.add_argument("expr")
-    search.add_argument("--limit", type=int, default=20, help=msg("triage_cli_trace_limit"))
+    search.add_argument("--limit", type=int, default=20)
     search.set_defaults(run=traces)
 
-    one = commands.add_parser("trace", help=msg("triage_cli_trace"))
+    one = commands.add_parser("trace")
     one.add_argument("trace_id", type=trace_id)
-    one.add_argument("--limit", type=int, default=SPANS, help=msg("triage_cli_spans"))
+    one.add_argument("--limit", type=int, default=SPANS)
     one.set_defaults(run=trace)
 
-    found = commands.add_parser("metrics", help=msg("triage_cli_metrics"))
+    found = commands.add_parser("metrics")
     found.add_argument("pattern", nargs="?", default="")
     found.set_defaults(run=metrics)
 
-    streams = commands.add_parser("labels", help=msg("triage_cli_labels"))
+    streams = commands.add_parser("labels")
     streams.add_argument("name", nargs="?")
-    streams.add_argument("--since", type=duration, default=3600, help=msg("triage_cli_labels_since"))
+    streams.add_argument("--since", type=duration, default=3600)
     streams.set_defaults(run=loki_labels)
 
-    commands.add_parser("alerts", help=msg("triage_cli_alerts")).set_defaults(run=alerts)
+    commands.add_parser("alerts").set_defaults(run=alerts)
 
-    live = commands.add_parser("release", help=msg("triage_cli_release"))
-    live.add_argument("--at", type=point, required=True,
-                      help=msg("triage_cli_at"))
+    live = commands.add_parser("release")
+    live.add_argument("--at", type=point, required=True)
     live.set_defaults(run=release)
 
     args = parser.parse_args()

@@ -69,9 +69,13 @@ def windows(spent: dict, rounds: list[dict]) -> tuple[tuple[float, float], ...]:
 
 
 def own(state: dict, spent: dict, known: dict | None = None) -> dict:
+    from agent_provider import journaled_agents
+
     path = transcript(state)
     since = min((str(value) for value in (state.get("since"), (known or {}).get("since")) if value),
                 key=moment, default="")
+    if state.get("agent") and state["agent"] not in journaled_agents():
+        return {**ZERO, "since": since, "journal": True}
     dev = session_cost.session(path, spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
         if path else None
     if not dev or not dev["read"]:
@@ -204,7 +208,7 @@ def documents(state: dict, work: Path) -> dict:
 
     since = moment(state.get("since", ""))
     items = [item for log in (path, *session_cost.subagents(path)) for item in session_log.journal(log, since)]
-    docs = session_log.top(session_log.reads(items, str(work), str(pipeline_next.common(work).parent), skills=True))
+    docs = session_log.top(session_log.reads(items, str(work), str(pipeline_next.common_dir(work).parent), skills=True))
     return {"documents": docs, "kind": pipeline_next.agent_kind(state.get("agent", ""))} if docs else {}
 
 

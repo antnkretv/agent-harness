@@ -1,25 +1,22 @@
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import sys
 
-from manifest_defaults import COMMITS as TYPES
+from template_files import COMMIT_TITLE, title_match
 
 TRAILER = re.compile(r"^[A-Za-z][A-Za-z0-9-]*: ")
 SCISSORS = re.compile(r"^# -+ >8 -+$")
 BODY_WORDS = 100
 HEADER_CHARS = 72
-HEADER = re.compile(rf"(?:{'|'.join(TYPES)})(?:\([a-zA-Z0-9 ._/-]+\))?!?: .+")
-HEADER_TYPE = re.compile(rf"^(?:{'|'.join(TYPES)})(?:\([^)]*\))?!?: ")
 EXEMPT = ("Merge ", "Revert ", "Reapply ", "fixup! ", "squash! ", "amend! ")
 
 
-def header_fault(header: str) -> str:
+def header_fault(header: str, stored: bool = False) -> str:
     if header.startswith(EXEMPT):
         return "exempt"
-    if not HEADER.fullmatch(header):
+    if not title_match(COMMIT_TITLE, header, stored):
         return "format"
     return f"long {len(header)}" if len(header) > HEADER_CHARS else "ok"
 
@@ -56,28 +53,26 @@ def foreign(text: str, template: bool = False) -> bool:
     lines = without_template(lines) if template else lines
     while lines and not lines[0].strip():
         lines.pop(0)
-    if lines:
-        lines[0] = HEADER_TYPE.sub("", lines[0], count=1)
+    if lines and (found := title_match(COMMIT_TITLE, lines[0].strip())):
+        lines[0] = found.groupdict().get("Summary") or lines[0]
     while lines and (not lines[-1].strip() or TRAILER.match(lines[-1])):
         lines.pop()
     return foreign_prose("\n".join(lines))
 
 
 def main() -> int:
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from platform_messages import msg
-
-    parser = argparse.ArgumentParser(description=msg("commit_text_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    header = commands.add_parser("header", help=msg("commit_text_cli_header"))
-    header.add_argument("text", help=msg("commit_text_cli_text"))
-    for command in (commands.add_parser("language", help=msg("commit_text_cli_language")),
-                    commands.add_parser("words", help=msg("commit_text_cli_words"))):
-        command.add_argument("file", help=msg("commit_text_cli_file"))
-        command.add_argument("--stored", action="store_true", help=msg("commit_text_cli_stored"))
+    header = commands.add_parser("header")
+    header.add_argument("text")
+    header.add_argument("--stored", action="store_true")
+    for command in (commands.add_parser("language"),
+                    commands.add_parser("words")):
+        command.add_argument("file")
+        command.add_argument("--stored", action="store_true")
     args = parser.parse_args()
     if args.command == "header":
-        print(header_fault(args.text))
+        print(header_fault(args.text, args.stored))
         return 0
     with open(args.file, encoding="utf-8", errors="replace") as handle:
         text = handle.read()

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import UNCHECKED, forge, module_paths, msg, policy, secrets, setting, title  # noqa: E402
+from ci_common import UNCHECKED, forge, module_paths, msg, secrets, setting, title  # noqa: E402
 from manifest import catalog_module, ci_on, event_readers, secrets_use  # noqa: E402
+from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 
 
 def wanted_labels() -> dict[str, str]:
@@ -16,9 +16,8 @@ def wanted_labels() -> dict[str, str]:
     if "alert-triage" in module_paths():
         labels[str(setting("alert-triage", "label"))] = msg("setup_label_description")
     if "tracker/github-issues" in module_paths():
-        issues = policy("issues")
-        labels.update({**{name: title("issue_type", name) for name in issues["types"]},
-                       **{name: title("priority", name) for name in issues["priorities"]}})
+        labels.update({**{name: title("issue_type", name) for name in COMMIT_TYPES},
+                       **dict.fromkeys(setting("tracker", "priorities"), msg("setup_label_description"))})
     return labels
 
 
@@ -61,7 +60,7 @@ def print_secrets() -> None:
         return
     print(msg("setup_secrets_plan"))
     for secret, owner in sorted(needed.items()):
-        print(msg("setup_secret_use", secret, owner, secrets_use(owner) or msg("value_absent")))
+        print(f"  - {secret} ({owner}): {secrets_use(owner) or msg('value_absent')}")
     if where := forge.secrets_where():
         print(where)
 
@@ -100,18 +99,15 @@ def ensure_event_hook() -> int:
     if not set(event_readers()) & set(module_paths()):
         return 0
     try:
-        status = forge.ensure_event_hook()
+        forge.ensure_event_hook()
     except forge.ForgeError as error:
         print(msg("setup_hook_failed", error), file=sys.stderr)
         print(msg("setup_hook_manual"), file=sys.stderr)
         return 1
-    if status:
-        print(status)
     return 0
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("setup_cli")).parse_args()
     print_secrets()
     if forge.missing():
         print(msg("setup_unavailable", forge.missing()), file=sys.stderr)

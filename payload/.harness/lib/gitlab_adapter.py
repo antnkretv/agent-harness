@@ -197,7 +197,7 @@ class GitLabForge(forge.Forge):
 
     def missing(self) -> str:
         project = self.repo()
-        return "" if PROJECT.fullmatch(project) else msg("gitlab_bad_project", project or msg("gitlab_value_empty"))
+        return "" if PROJECT.fullmatch(project) else msg("gitlab_bad_project", project or msg("value_empty"))
 
     def repo(self) -> str:
         return os.environ.get("CI_PROJECT_PATH") or rest.literal(self.settings, "project")
@@ -257,7 +257,7 @@ class GitLabForge(forge.Forge):
             if not self._protected(branch):
                 raise forge.ForgeError(msg("gitlab_target_unprotected", self.change_ref(event.number), branch or "-"))
             return branch
-        return str(required("git.baseBranch"))
+        return str(required("git.settings.baseBranch"))
 
     def _protected(self, branch: str) -> bool:
         if branch and branch not in self.protected:
@@ -564,7 +564,7 @@ class GitLabForge(forge.Forge):
                            member=calls and self._member(user.get("id")), bot=bot, body=body, labels=labels, sha=sha,
                            run="", id=key, at=at)
 
-    def ensure_event_hook(self) -> str:
+    def ensure_event_hook(self) -> None:
         branch = self.trusted_branch()
         target = f"{self._api()}/projects/{self._project()['id']}/ref/{quoted(branch)}/trigger/pipeline?token="
         marked = "&" + urllib.parse.urlencode({f"variables[{MARK}]": "1"})
@@ -586,13 +586,9 @@ class GitLabForge(forge.Forge):
                 kept = self._request("PUT", f"hooks/{hooks[0]['id']}", payload)
             else:
                 kept = self._request("POST", "hooks", payload, ok=(200, 201))
-            status = msg("gitlab_hook_made", branch, kept.get("id"), trigger.get("id"))
-        else:
-            status = msg("gitlab_hook_kept", branch, kept.get("id"), trigger.get("id"))
         for hook in hooks:
             if hook.get("id") != kept.get("id"):
                 self._request("DELETE", f"hooks/{hook['id']}", ok=(200, 204))
-        return status
 
     def _api(self) -> str:
         return (os.environ.get("CI_API_V4_URL") or f"{self.server()}/api/v4").rstrip("/")
@@ -713,6 +709,13 @@ class GitLabForge(forge.Forge):
         title = undrafted(found.get("title") or "")
         if title != found.get("title"):
             self._update(number, {"title": title})
+
+    def mark_draft(self, number: int) -> None:
+        found = self._merge_request(number)
+        if found is None:
+            raise forge.ForgeError(msg("gitlab_change_unknown", number), 404)
+        if not found.get("draft"):
+            self._update(number, {"title": "Draft: " + undrafted(found.get("title") or "")})
 
     def close_change(self, number: int) -> None:
         self._update(number, {"state_event": "close"})

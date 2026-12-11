@@ -25,6 +25,7 @@ from .catalog import (
 from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
 from .links import target_of
 from .resources import (
+    agent_links,
     DOTNET_STACK,
     KIT_LINK,
     document_seed,
@@ -49,6 +50,7 @@ from .resources import (
     visible_path,
     layer_manifest,
     msg,
+    payload_module,
 )
 
 
@@ -57,11 +59,11 @@ def markdown_cell(text: str) -> str:
 
 
 def runner_pools(project: dict) -> dict[str, str]:
-    forge = next((path.partition("/")[2] for path in enabled(project) if path.startswith("forge/")), None)
+    forge = next((path.partition("/")[2] for path in enabled(project) if path.startswith("git/")), None)
     if forge is None:
         return {}
-    pools = setting_or_default(project, f"forge/{forge}", "runners") or {}
-    variables = setting_or_default(project, f"forge/{forge}", "runnerVariables") or {}
+    pools = setting_or_default(project, f"git/{forge}", "runners") or {}
+    variables = setting_or_default(project, f"git/{forge}", "runnerVariables") or {}
 
     def shown(kind: str, pool) -> str:
         labels = json.dumps([pool] if isinstance(pool, str) else pool, ensure_ascii=False)
@@ -73,9 +75,12 @@ def runner_pools(project: dict) -> dict[str, str]:
 
 def entry_cell(app: dict) -> str:
     folder = app["path"]
-    cells = [f"`{role}` `{markdown_cell(entry['command'])}`" + (f" в `{entry['cwd']}`" if entry["cwd"] != folder else "")
+    cells = [f"`{role}` `{markdown_cell(entry['command'] or entry.get('gate', ''))}`" + (f" в `{entry['cwd']}`" if entry["cwd"] != folder else "")
              for role, entry in layer_manifest()["app_entries"](app).items()]
     return ", ".join(cells) or "-"
+
+
+ALL_GATES = "./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py"
 
 
 def computed(kit: dict, project: dict) -> dict[str, str]:
@@ -83,23 +88,24 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
     vale = wanted({**kit.get("absent", {}), **kit["files"]}[VALE_CONFIG], paths)
     apps = [app for app in project.get("apps", []) if isinstance(app, dict)]
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
-             f"{markdown_cell(app.get('skill') or '-')} | `{markdown_cell(app.get('check', ''))}` |" for app in apps]
-    entries = [f"| `{app['path'].rstrip('/')}/` | `{markdown_cell(app.get('check', ''))}` | {entry_cell(app)} |" for app in apps]
+             f"{markdown_cell(app.get('skill') or '-')} | {entry_cell(app)} |" for app in apps]
+    entries = [f"| `{app['path'].rstrip('/')}/` | `{ALL_GATES}` | {entry_cell(app)} |" for app in apps]
     links = ["[{0}](/{0})".format(app["doc"]) if app.get("doc") else "-" for app in apps]
-    rows = [f"| `{app['path'].rstrip('/')}/` | {app.get('stack', '-')} | {link} | "
-            f"`{markdown_cell(app.get('check', ''))}` |" for app, link in zip(apps, links)]
+    rows = [f"| `{app['path'].rstrip('/')}/` | {app.get('stack', '-')} | {link} | {entry_cell(app)} |"
+            for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
+        "harness.cache": f"{kit['name']}-{kit['version']}",
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
         "harness.changeTypes": "\n".join(f"- [ ] {kind}" for kind in manifest_defaults().COMMITS),
         "harness.commitTypes": ", ".join(f"`{kind}`" for kind in manifest_defaults().COMMITS),
         "harness.installDate": datetime.date.today().isoformat(),
-        "harness.dotnetAttributes": "".join(dict.fromkeys(f"{manifest_defaults().app_prefix(app['path'])}.config/** text=auto eol=lf\n"
-                                                          for app in apps if app.get("stack") == "dotnet")),
         "harness.valeIgnore": ".vale-work/\n" if vale else "",
+        "harness.agentLinks": agent_links().ignore_lines(paths),
         "harness.valeAttributes": ".vale/** text=auto eol=lf\n" if vale else "",
+        "docs.platform": manifest_defaults().doc_places(project["docs"])["platform"],
         **runner_pools(project),
     }
 
@@ -265,7 +271,8 @@ def registry_pruner(kit_dir: Path, kit: dict, paths: frozenset[str]):
     text_scan, templates = payload_scripts(kit_dir)
     keys = absent_only(kit_dir, kit, paths, lambda path, text: () if os.path.basename(path) == "messages.env"
                        or path.endswith(".md") else [key for key, _ in text_scan.uses(path, text())])
-    variables = absent_only(kit_dir, kit, paths, lambda path, text: templates.names(text())
+    names = payload_module("template_files", ".harness/lib/template_files.py").names
+    variables = absent_only(kit_dir, kit, paths, lambda path, text: names(text())
                             if path.startswith((templates.FOLDER, templates.PROMPTS)) and path.endswith(".md") else ())
 
     def prune(path: str, data: bytes) -> bytes:
@@ -322,7 +329,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         for destination in destinations(path, meta, project):
             placed = source_of(destination)
             items.append(Item(placed, meta.get("role", "managed"), owner(meta), data, executable,
-                              meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else ""))
+                              meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else "", path))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
     if DOTNET_STACK in paths:
@@ -344,7 +351,7 @@ def shell_state(items: list[Item]) -> dict:
     for item in items:
         if item.place != "shell":
             continue
-        entry = {"role": item.role, "module": item.module}
+        entry = {"role": item.role, "module": item.module, "source": item.source or item.path}
         if item.role == "managed":
             entry["sha256"] = sha256(item.content)
         elif item.role == "seed":
@@ -364,6 +371,10 @@ def shell_state(items: list[Item]) -> dict:
 DOTNET_TARGETS = "Directory.Build.targets"
 
 
+def kit_ships(kit: dict) -> frozenset[str]:
+    return frozenset({*kit["files"], *kit.get("absent", []), DOTNET_TARGETS})
+
+
 def dotnet_wiring(root: Path, folder: str) -> Item:
     chain = [folder]
     while chain[-1]:
@@ -376,7 +387,7 @@ def dotnet_wiring(root: Path, folder: str) -> Item:
     imported = f"$(MSBuildThisFileDirectory){prefix}.harness/dotnet/Harness.Build.targets"
     own = "\n  ".join(markers(path, PROJECT_BLOCK))
     text = f'<Project>\n  {own}\n  {begin}\n  <Import Project="{imported}" />\n  {end}\n</Project>\n'
-    return Item(path, "block", DOTNET_STACK, text.encode("utf-8"), False, "dotnet")
+    return Item(path, "block", DOTNET_STACK, text.encode("utf-8"), False, "dotnet", source=DOTNET_TARGETS)
 
 
 NODE_ADAPTER = "layerBoundaries"
@@ -406,7 +417,7 @@ def wiring_text(root: Path, config: Path) -> tuple[str, list[str]]:
 
 def remediation(root: Path, project: dict) -> list[str]:
     lines = []
-    if "forge/gitlab" in enabled(project):
+    if "git/gitlab" in enabled(project):
         payload_scripts(kit_root())
         import gitlab_workflow
 

@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     branches:
-      - {{git.releaseBranch}}
+      - {{git.settings.releaseBranch}}
     paths-ignore:
       - 'docs/**'
       - '**/docs/**'
@@ -66,8 +66,8 @@ jobs:
         run: |
           set -euo pipefail
           . .harness/kit/scripts/ci-common.sh
-          if [ "$REF" != "refs/heads/{{git.releaseBranch}}" ]; then
-            annotate error @release_production_ref "{{git.releaseBranch}}" "$REF"
+          if [ "$REF" != "refs/heads/{{git.settings.releaseBranch}}" ]; then
+            annotate error @release_production_ref "{{git.settings.releaseBranch}}" "$REF"
             exit 1
           fi
           args=()

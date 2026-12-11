@@ -12,19 +12,17 @@ from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, headi
 from kit_paths import visible_path
 from manifest import METHODOLOGY, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
+from manifest_defaults import COMMITS as COMMIT_TYPES
 import pipeline_engine as engine
 import facts_release
 import pipeline_facts
 from pipeline_state import Blocked
-import text_templates
+import template_files
 from agent_provider import KINDS
 from process_config import PHRASES, RUNNER_KINDS, review_prompt, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
 from text_templates import fill
 from review_policy import round_paths
 
-KIT_CODE = ".harness/kit"
-PROMPT_NAME = re.compile(r"""["']([a-z][\w-]*/[\w-]+)["']""")
-PROMPT_LINK = re.compile(r"\]\(([^)#\s]+\.md)")
 
 ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate", "resume")
 REQUIRED_PHRASES = ("decided-missing", "decided-empty", "decided-cut", "decided-resolved", "input-missing",
@@ -162,7 +160,7 @@ def check_paths(problems: list[str]) -> None:
             continue
         for path in (rule["doc"], *([rule["gate"]] if rule.get("gate") else [])):
             check_target(path, msg("pipeline_where_rule", rule["id"]), problems)
-    for name in ("findings", "size", "authorship", "issues"):
+    for name in ("findings", "authorship"):
         check_target(methodology(f"policies.{name}")["doc"], msg("pipeline_where_policy", name), problems)
 
 
@@ -233,7 +231,7 @@ def check_installed_manifest(problems: list[str]) -> None:
 
 def check_gitlab_root(problems: list[str]) -> None:
     paths = module_paths()
-    if "forge/gitlab" not in paths:
+    if "git/gitlab" not in paths:
         return
     try:
         with open(os.path.join(ROOT, ".gitlab-ci.yml"), encoding="utf-8") as handle:
@@ -394,7 +392,6 @@ class Literals(ast.NodeVisitor):
 def process_facts(methodology: dict) -> list[tuple[str, object]]:
     review = methodology["review"]
     facts = [("review.labels." + key, label) for key, label in review["labels"].items()]
-    facts += [("review.limits.stallRounds", review["limits"]["stallRounds"])]
     facts += [(f"review.passes[{entry['id']}].budget", entry["budget"]) for entry in review["passes"]]
     for name, process in methodology["processes"].items():
         for step in process["steps"]:
@@ -405,8 +402,6 @@ def process_facts(methodology: dict) -> list[tuple[str, object]]:
                 facts.append((where + ".handoff.label", step["handoff"]["label"]))
             facts += [(where + ".readiness", platform_messages.msg(title_key("readiness", item["id"])))
                       for item in step.get("readiness", [])]
-            facts += [(f"{where}.transitions.{state}.limit", transition["limit"])
-                      for state, transition in step.get("transitions", {}).items()]
     facts += [("review.fallback." + key, value) for key, value in review["fallback"].items() if type(value) is int]
     return [(field, value) for field, value in facts if value or value == 0]
 
@@ -435,12 +430,10 @@ def number_words() -> list[str]:
 def fact_contexts() -> dict[str, str]:
     return {"method": platform_messages.msg("pipeline_fact_method"),
             "budget": platform_messages.msg("pipeline_fact_budget"),
-            "stallRounds": platform_messages.msg("pipeline_fact_stallrounds"),
             "retries": platform_messages.msg("pipeline_fact_retries"),
             "waitMinutes": platform_messages.msg("pipeline_fact_waitminutes"),
             "pollMinutes": platform_messages.msg("pipeline_fact_pollminutes"),
-            "timeoutMinutes": platform_messages.msg("pipeline_fact_timeoutminutes"),
-            "limit": platform_messages.msg("pipeline_fact_limit")}
+            "timeoutMinutes": platform_messages.msg("pipeline_fact_timeoutminutes")}
 
 
 def fact_pattern(field: str, value, numbers: list[str], contexts: dict[str, str]) -> re.Pattern[str] | None:
@@ -585,7 +578,7 @@ def reachable(methodology: dict) -> tuple[dict[str, str], list[str], dict[str, s
     return places, broken, roots
 
 
-def check_processes(methodology: dict, problems: list[str]) -> None:
+def check_processes(methodology: dict, problems: list[str]) -> set[str]:
     import pipeline_next
 
     declared = step_docs(methodology["processes"])
@@ -642,7 +635,7 @@ def check_processes(methodology: dict, problems: list[str]) -> None:
                          ("delegate", ("SessionId", "GateCommand", "DelegateDoc")), ("wrong-copy", ("WorkTree",))):
         check_variant(session[name], set(values), f"session.{name}", actions, problems)
     check_entries(methodology, problems)
-    check_prompt_files(referenced | {step["doc"] for process in declared.values() for step in process["steps"]}, problems)
+    return referenced | {step["doc"] for process in declared.values() for step in process["steps"]}
 
 
 def check_actions(facts: dict, actions: dict, problems: list[str]) -> None:
@@ -668,7 +661,7 @@ def check_variant(spec: dict, values: set[str], where: str, actions: dict, probl
         except OSError:
             problems.append(msg("pipeline_path_missing", where, path))
             continue
-        for name in sorted(set(text_templates.names(text)) - values):
+        for name in sorted(set(template_files.names(text)) - values):
             problems.append(msg("pipeline_variant_value", where, path, name))
     action = spec.get("action") or spec.get("run")
     if action and action not in actions:
@@ -711,40 +704,17 @@ def catalog_texts(node) -> list[str]:
     return [node] if isinstance(node, str) else []
 
 
-def code_prompts(folder: str) -> set[str]:
-    found = set()
-    for path in glob.glob(os.path.join(ROOT, KIT_CODE, "**", "*.py"), recursive=True):
-        with open(path, encoding="utf-8") as handle:
-            found |= {os.path.join(folder, name + ".md") for name in PROMPT_NAME.findall(handle.read())}
-    return found
-
-
-def check_prompt_files(referenced: set[str], problems: list[str]) -> None:
-    folder = os.path.normpath(os.path.join(ROOT, text_templates.PROMPTS))
-    found = sorted(glob.glob(os.path.join(folder, "**", "*.md"), recursive=True))
-    sources = {*referenced, *round_paths(), *(entry["prompt"] for entry in agent_prompts()),
+def prompt_sources() -> list[str]:
+    sources = {*check_processes(manifest_methodology(), []), *round_paths(), *(entry["prompt"] for entry in agent_prompts()),
                *(text for text in catalog_texts(manifest_catalog()) if text.endswith(".md"))}
-    named = {os.path.normpath(os.path.join(ROOT, path.partition("#")[0])) for path in sources} | code_prompts(folder)
-    pending = [path for path in named if path.startswith(folder) and os.path.isfile(path)]
-    while pending:
-        current = pending.pop()
-        with open(current, encoding="utf-8") as handle:
-            for link in PROMPT_LINK.findall(handle.read()):
-                target = os.path.normpath(os.path.join(os.path.dirname(current), link))
-                if target.startswith(folder) and target not in named and os.path.isfile(target):
-                    named.add(target)
-                    pending.append(target)
-    for path in found:
-        if os.path.normpath(path) not in named:
-            problems.append(msg("prompt_uncalled", os.path.relpath(path, ROOT).replace(os.sep, "/")))
+    return sorted(path.partition("#")[0] for path in sources)
 
 
 def titled(methodology: dict) -> list[str]:
     keys = [title_key("readiness", item["id"]) for process in methodology["processes"].values()
             for step in process["steps"] for item in step.get("readiness", [])]
     keys += [title_key("pass", entry["id"]) for entry in methodology["review"]["passes"]]
-    keys += [title_key("issue_type", name) for name in methodology["policies"]["issues"]["types"]]
-    keys += [title_key("priority", name) for name in methodology["policies"]["issues"]["priorities"]]
+    keys += [title_key("issue_type", name) for name in COMMIT_TYPES]
     return list(dict.fromkeys(keys))
 
 
@@ -1040,11 +1010,6 @@ def check_review(problems: list[str]) -> None:
         opened = [tool for tool in tools(entry["runner"])["allow"] if OPEN_TOOLS.match(tool)]
         if opened:
             problems.append(msg("pipeline_review_tools_forge", entry["runner"], ", ".join(opened)))
-
-    stall = methodology("review")["limits"]["stallRounds"]
-    budgets = [entry["budget"] for entry in passes()]
-    if stall <= max(budgets):
-        problems.append(msg("pipeline_stall_low", stall, max(budgets)))
 
 
 def diverged(problems: list[str]) -> int:

@@ -24,6 +24,7 @@ from ci_common import (  # noqa: E402
     MACHINE_TEXT_PREFIXES,
     ROOT,
     app_prefix,
+    dated,
     doc_path,
     generated_path,
     get_list,
@@ -65,7 +66,7 @@ SECRET_PATTERNS = (
 INSTRUCTION_NAMES = ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
 CENTRAL_INSTRUCTION_NAMES = ("AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
 KIT_INSTRUCTIONS = tuple(".harness/kit/" + name for name in CENTRAL_INSTRUCTION_NAMES)
-INSTRUCTION_ROOTS = tuple(get_list("docs.instructionRoots", ("",)))
+INSTRUCTION_ROOTS = ("",)
 
 LIMITS_ROOT = {
     "README.md": {"lines": 25, "words": 350},
@@ -120,7 +121,7 @@ def in_docs_area(path: str) -> bool:
         return True
     for root in (root for root in APP_ROOTS if path.startswith(root)):
         rest = path[len(root):]
-        if rest.startswith("docs/") or ("/" not in rest and rest.endswith(".md")):
+        if rest.startswith(DOCS_DIR) or ("/" not in rest and rest.endswith(".md")):
             return True
     return False
 
@@ -264,15 +265,15 @@ def heading_slugs(path: str) -> set[str]:
 KIT_LINK_ENTRY = ("AGENTS.md", os.path.normpath(KIT_LINK + "/AGENTS.md"))
 
 
-def kit_link(path: str, resolved: str) -> bool:
+def kit_link(path: str, resolved: str, owned: set[str]) -> bool:
     kit = os.path.normpath(KIT_LINK)
-    if path.startswith(KIT_LINK + "/") or skill_path(path) or (path, resolved) == KIT_LINK_ENTRY:
+    if path.startswith(KIT_LINK + "/") or path in owned or skill_path(path) or (path, resolved) == KIT_LINK_ENTRY:
         return False
     return resolved == kit or resolved.startswith(kit + os.sep)
 
 
 def check_anchors(files: list[str]) -> list[str]:
-    problems = []
+    problems, owned = [], kit_owned()
     for path in files:
         base = os.path.dirname(path)
         for target in LINK.findall(prose(readable(path))):
@@ -281,7 +282,7 @@ def check_anchors(files: list[str]) -> list[str]:
                 continue
             head, _, anchor = target.partition("#")
             anchor = unquote(anchor.split("?")[0])
-            if head and kit_link(path, os.path.normpath(rooted(base, unquote(head.split("?")[0])))):
+            if head and kit_link(path, os.path.normpath(rooted(base, unquote(head.split("?")[0]))), owned):
                 problems.append(msg("docs_kit_link", path, target))
                 continue
             if not anchor:
@@ -356,8 +357,8 @@ KEBAB_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ADR_NAME = re.compile(r"^\d{4}-")
 PLATFORM_DIR = doc_path("platform") + "/"
 ADR_DIR = doc_path("adr") + "/"
-TYPED_PREFIXES = tuple(get_list("docs.typedPrefixes", (DOCS_DIR,)))
-UNTYPED_PREFIXES = (ADR_DIR, *MACHINE_TEXT_PREFIXES, *get_list("docs.historicalPrefixes", ()))
+TYPED_PREFIXES = (DOCS_DIR,)
+UNTYPED_PREFIXES = (ADR_DIR, *MACHINE_TEXT_PREFIXES)
 DOC_TYPE = re.compile(r"Обучение|Практическое руководство|Справочник|Объяснение")
 TYPE_LINE = re.compile(r"^> \*\*Тип \(Diataxis\):\*\* (.+?)(?:\s+-\s.*)?\s*$")
 DATED_NAME = re.compile(r"-\d{4}-\d{2}(?:-\d{2})?\.md$")
@@ -425,7 +426,7 @@ def check_types(files: list[str]) -> list[str]:
             continue
         declared = declared_type(path)
         if declared is None:
-            exempt = (path.startswith(UNTYPED_PREFIXES) or os.path.basename(path) == "README.md"
+            exempt = (path.startswith(UNTYPED_PREFIXES) or dated(path) or os.path.basename(path) == "README.md"
                       or DATED_NAME.search(path))
             if not exempt:
                 problems.append(msg("docs_type_missing", path))
@@ -708,7 +709,6 @@ def report(title: str, problems: list[str], hint: str) -> bool:
 
 
 def agents() -> int:
-    argparse.ArgumentParser(description=msg("agent_files_cli")).parse_args()
     every = tracked()
     files = [f for f in every if in_agents_area(f) and not skill_path(f)]
     print(msg("docs_area_agents", len(files)))
@@ -735,14 +735,11 @@ def agents() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("docs_cli"))
+    parser = argparse.ArgumentParser()
     parser.add_argument("--area", choices=["docs"])
-    parser.add_argument("--retired-specs", action="store_true",
-                        help=msg("docs_cli_retired_specs"))
-    parser.add_argument("--anchors", action="store_true",
-                        help=msg("docs_cli_anchors"))
-    parser.add_argument("--kit-files", action="store_true",
-                        help=msg("docs_cli_kit_files"))
+    parser.add_argument("--retired-specs", action="store_true")
+    parser.add_argument("--anchors", action="store_true")
+    parser.add_argument("--kit-files", action="store_true")
     args = parser.parse_args()
     if not args.area and not args.retired_specs and not args.anchors:
         parser.error(msg("docs_need_area"))

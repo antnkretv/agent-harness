@@ -84,7 +84,6 @@ def attempt(what: str, call, applied=None) -> tuple[bool, object]:
         if number >= TRIES or not transient(failure):
             say(TOOL, msg("verdict_refused", what, failure), sys.stderr)
             return False, None
-        say(TOOL, msg("verdict_retry", what, number, TRIES, failure, number * 5), sys.stderr)
         time.sleep(number * 5)
     return False, None
 
@@ -304,7 +303,6 @@ def publish(target: Target, name: str, log: str) -> bool:
     told = review(target, name, decision, compose(), comments, compose)
     posted = told and current(target) and decide(target, name, decision)
     if posted and told:
-        say(TOOL, msg("verdict_published", name, word, context(name), target.head[:7]))
         return True
     if not posted:
         print(annotation("error", "verdict_status_failed", name, word))

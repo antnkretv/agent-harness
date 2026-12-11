@@ -260,11 +260,13 @@ def resolve(folder: str, target: str) -> str:
     return posixpath.normpath(target.lstrip("/") if target.startswith("/") else posixpath.join(folder, target))
 
 
-def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
+def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> tuple[str, list[tuple[str, int]]]:
     origin_dir, final_dir = posixpath.dirname(origin), posixpath.dirname(final)
     rule = final.startswith(agent_links.RULES + "/")
+    placed = set(plan.moves.values())
+    lost: list[tuple[str, int]] = []
 
-    def replace(found: re.Match) -> str:
+    def replace(found: re.Match, at: int) -> str:
         opening, target, closing = found.groups()
         if EXTERNAL.match(target):
             return found.group(0)
@@ -274,27 +276,32 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> str:
         resolved = resolve(origin_dir, unquote(path))
         moved = plan.moved(resolved) if resolved in plan.moves or os.path.exists(os.path.join(ROOT, resolved)) else settled(resolved)
         if moved == resolved and origin_dir == final_dir:
-            return found.group(0)
-        if moved == final and anchor:
-            return f"{opening}#{anchor}{closing}"
-        if path.startswith("/"):
-            written = "/" + moved
-        elif rule and (origin != final or moved != resolved and moved.startswith(agent_links.RULES + "/")):
-            written = "../" * final_dir.count("/") + "../" + moved
+            link = found.group(0)
+        elif moved == final and anchor:
+            link = f"{opening}#{anchor}{closing}"
         else:
-            written = posixpath.relpath(moved, final_dir or ".")
-        if path.endswith("/") and not written.endswith("/"):
-            written += "/"
-        if path != unquote(path) or " " in written:
-            written = quote(written, safe="/")
-        if moved != resolved:
-            opening = "[" + renamed_text(opening[1:-2], resolved, moved) + "]("
-        return f"{opening}{written}{separator}{anchor}{closing}"
+            if path.startswith("/"):
+                written = "/" + moved
+            elif rule and (origin != final or moved != resolved and moved.startswith(agent_links.RULES + "/")):
+                written = "../" * final_dir.count("/") + "../" + moved
+            else:
+                written = posixpath.relpath(moved, final_dir or ".")
+            if path.endswith("/") and not written.endswith("/"):
+                written += "/"
+            if path != unquote(path) or " " in written:
+                written = quote(written, safe="/")
+            if moved != resolved:
+                opening = "[" + renamed_text(opening[1:-2], resolved, moved) + "]("
+            link = f"{opening}{written}{separator}{anchor}{closing}"
+        if origin != final and moved not in placed and not os.path.exists(os.path.join(ROOT, moved)):
+            lost.append((LINK.match(link)[2], text.count("\n", 0, at) + 1))
+        return link
 
-    def outside_spans(found: re.Match) -> str:
-        return found.group(0) if found.group(0).startswith("`") else replace(LINK.match(found.group(0)))
+    def outside_spans(found: re.Match, start: int) -> str:
+        return found.group(0) if found.group(0).startswith("`") else replace(LINK.match(found.group(0)), start + found.start())
 
-    return outside_code(text, lambda part: re.sub(LINK.pattern + "|" + CODE_SPAN.pattern, outside_spans, part))
+    pattern = re.compile(LINK.pattern + "|" + CODE_SPAN.pattern)
+    return outside_code(text, lambda part, start: pattern.sub(lambda found: outside_spans(found, start), part)), lost
 
 
 def settled(path: str) -> str:
@@ -314,9 +321,9 @@ def renamed_text(text: str, old: str, new: str) -> str:
 def outside_code(text: str, change) -> str:
     pieces, last = [], 0
     for code in FENCE.finditer(text):
-        pieces += [change(text[last:code.start()]), code.group(0)]
+        pieces += [change(text[last:code.start()], last), code.group(0)]
         last = code.end()
-    pieces.append(change(text[last:]))
+    pieces.append(change(text[last:], last))
     return "".join(pieces)
 
 
@@ -395,7 +402,7 @@ def compose(plan: Plan) -> dict[str, str]:
             continue
         final = plan.moved(path)
         markdown = path.endswith((".md", ".mdc"))
-        text = rewrite_links(original, path, final, plan) if markdown else original
+        text, lost = rewrite_links(original, path, final, plan) if markdown else (original, [])
         rule = markdown and final.startswith(agent_links.RULES + "/")
         crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
         if rule:
@@ -422,6 +429,7 @@ def compose(plan: Plan) -> dict[str, str]:
         else:
             text = mentions(text)
         plan.mentions += mentions.left(final, text)
+        plan.mentions += [msg("agent_rules_mention", final, line, target) for target, line in lost]
         if text != original or final != path:
             written[final] = text
     return written
@@ -467,10 +475,10 @@ def planned(files: list[str], owned: set[str], layer: set[str]) -> Plan:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("rules_cli"))
-    parser.add_argument("--dry-run", action="store_true", help=msg("rules_cli_dry_run"))
-    parser.add_argument("--root", help=msg("rules_cli_root"))
-    parser.add_argument("--layer", action="store_true", help=msg("rules_cli_layer"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--root")
+    parser.add_argument("--layer", action="store_true")
     args = parser.parse_args()
     plan = planned([path for path in listed() if not template_content(path)], kit_owned(), set(sys.stdin.read().splitlines()) if args.layer else set())
     for problem in plan.problems:
@@ -481,12 +489,6 @@ def main() -> int:
     if not plan.moves:
         return 0
     written = compose(plan)
-    twins = plan.twin_files()
-    for old, new in sorted(plan.moves.items()):
-        print(msg("agent_rules_twin", old, new) if new in twins else msg("agent_rules_moved", old, new))
-    changed = sorted(path for path in written if path not in plan.moves.values() and path not in twins)
-    for path in changed:
-        print(msg("agent_rules_links", path))
     for path in plan.unmatched:
         print(msg("agent_rules_no_matchers", path), file=sys.stderr)
     for line in plan.mentions:

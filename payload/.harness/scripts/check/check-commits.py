@@ -15,8 +15,8 @@ CHECK = harness_file("scripts/check/commit-format.sh")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("commits_usage"))
-    parser.add_argument("--base", help=msg("commits_base_help"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base")
     args = parser.parse_args()
     base = base_ref(args.base)
     if base is None:
@@ -43,7 +43,7 @@ def main() -> int:
                 print((done.stdout + done.stderr).rstrip(), file=sys.stderr)
             elif done.returncode:
                 failed.append(commit)
-                print(msg("commits_bad", commit[:12], text.splitlines()[0] if text.strip() else msg("value_empty")))
+                print(f"x {commit[:12]} {text.splitlines()[0] if text.strip() else msg('value_empty')}")
                 print((done.stdout + done.stderr).rstrip())
     if failed:
         print(msg("commits_failed", len(failed), len(commits)))

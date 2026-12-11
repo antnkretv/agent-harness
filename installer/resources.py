@@ -191,6 +191,7 @@ class Item:
     block: str = ""
     extend: str = ""
     place: str = ""
+    source: str = ""
 
     def __post_init__(self) -> None:
         self.place = place_of(self.role, self.place)
@@ -231,7 +232,7 @@ def payload_module(name: str, path: str):
     return module
 
 
-DOCS_TOKEN = "{{harness.docs}}"
+DOCS_TOKEN, DOCS_URL_TOKEN = "{{harness.docs}}", "{{harness.docsUrl}}"
 
 
 def docs_url(kit: dict, tracked: bool = False) -> str:
@@ -306,9 +307,8 @@ def read_lock(root: Path) -> dict:
 DOTNET_STACK = "stack/dotnet"
 CONFIG = "config.json"
 OFF, NONE, ON = "off", "none", "on"
-IDENTITY = ("project.name", "project.gitConfigPrefix", "git.baseBranch", "git.releaseBranch", "git.branchConvention")
-BRANCH_CONVENTIONS = ("conventional", "gitflow")
-APP_FIELDS = ("path", "stack", "check", "solution", "entries", "configs", "uses", "doc", "skill")
+IDENTITY = ("project.name",)
+APP_FIELDS = ("path", "stack", "solution", "entries", "configs", "uses", "doc", "skill")
 
 
 @functools.cache
@@ -321,11 +321,10 @@ def load_catalog_file() -> dict:
     return json.loads((HERE / CATALOG).read_text(encoding="utf-8"))
 
 
-DOCS = load_catalog_file()["docs"]["defaults"]
-SEED_FOLDERS = tuple(DOCS["paths"][key] + "/" for key in ("delivery", "operations"))
+DOCS = load_catalog_file()["docs"]
+SEED_FOLDERS = tuple(DOCS[key] + "/" for key in ("delivery", "operations"))
 STACKS_WITH_ADAPTER = tuple(load_catalog_file()["stacks"])
 KNOWN_STACKS = tuple(payload_module("manifest_defaults", MANIFEST_DEFAULTS).STACKS)
-DOCS_KEYS = tuple(load_catalog_file()["docs"]["unions"])
 
 
 def runtime_files(root: Path) -> tuple[str, ...]:

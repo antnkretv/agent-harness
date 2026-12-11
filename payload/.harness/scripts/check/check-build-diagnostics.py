@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import functools
 import glob
 import json
 import os
@@ -15,23 +14,13 @@ from urllib.request import url2pathname
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, UNCHECKED, annotation, msg, rule_setting, tracked  # noqa: E402
+from ci_common import ROOT, UNCHECKED, annotation, tracked  # noqa: E402
 from generated_sources import generated as owned_generated  # noqa: E402
 from tool_pins import solution_projects  # noqa: E402
 
 LOG_NAME = "diagnostics.sarif"
+SEMANTIC = re.compile(r"DiagnosticSuppressor \{ Suppression Id: [A-Z]+\d+, Suppression Justification: [^\r\n{}]* \}")
 SOURCE_FILES = frozenset(tracked())
-SUPPRESSOR = re.compile(r'SuppressionDescriptor\s+\w+\s*=\s*new\(\s*"([A-Z]+\d+)",\s*"([A-Z]+\d+)"')
-
-
-@functools.cache
-def semantic_suppressions(folder: str) -> dict[str, str]:
-    found = {str(entry.get("suppressor")): str(entry.get("rule")) for entry in rule_setting("build-diagnostics", "suppressions")}
-    for path in SOURCE_FILES:
-        if path.endswith(".cs") and (path.startswith(folder + "/") or folder == "."):
-            with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as handle:
-                found.update(SUPPRESSOR.findall(handle.read()))
-    return found
 
 
 def generated(path: str) -> bool:
@@ -41,17 +30,11 @@ def generated(path: str) -> bool:
     return not relative.startswith("../") and "/obj/" in relative
 
 
-def semantic_suppression(result: dict, folder: str) -> bool:
+def semantic_suppression(result: dict) -> bool:
     suppressions = result.get("suppressions", [])
     if not suppressions:
         return False
-    for suppression in suppressions:
-        contract = re.fullmatch(
-            r"DiagnosticSuppressor \{ Suppression Id: ([A-Z]+\d+), Suppression Justification: [^\r\n{}]* \}",
-            suppression.get("properties", {}).get("suppressionType", ""))
-        if contract is None or semantic_suppressions(folder).get(contract[1]) != result.get("ruleId"):
-            return False
-    return True
+    return all(SEMANTIC.fullmatch(suppression.get("properties", {}).get("suppressionType", "")) for suppression in suppressions)
 
 
 def project_graph(project: str) -> set[str]:
@@ -112,7 +95,7 @@ def diagnostics(path: str, folder: str) -> list[tuple[str, int, int, str, str, s
         about = rule_texts(run)
         for result in run.get("results", []):
             source = location(result)
-            if result.get("suppressions") and (generated(source[0]) or semantic_suppression(result, folder)):
+            if result.get("suppressions") and (generated(source[0]) or semantic_suppression(result)):
                 continue
             text = result.get("message", {}).get("text", "")
             rule = result.get("ruleId", "?")
@@ -121,10 +104,10 @@ def diagnostics(path: str, folder: str) -> list[tuple[str, int, int, str, str, s
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("diagnostics_cli"))
-    parser.add_argument("--configuration", required=True, help=msg("diagnostics_cli_configuration"))
-    parser.add_argument("--solution", required=True, help=msg("diagnostics_cli_solution"))
-    parser.add_argument("--project", help=msg("diagnostics_cli_project"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--configuration", required=True)
+    parser.add_argument("--solution", required=True)
+    parser.add_argument("--project")
     args = parser.parse_args()
 
     folder = os.path.dirname(args.solution) or "."

@@ -7,14 +7,14 @@ from pathlib import Path
 import shutil
 import sys
 
-from ci_common import GitError, forge, git, install_kit, linked, msg, policy, record_files, tracker
+from agent_hook import common_dir, sessions_dir
+from ci_common import GitError, forge, git, install_kit, linked, msg, record_files, tracker
 from kit_paths import GITHOOKS_TASK
 from manifest import required
-from tracker import COMMIT_TYPES, branch_name, slug_of, valid_slug
+from manifest_defaults import COMMITS as COMMIT_TYPES
+from tracker import branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, digest, locked, write_json
 
-SESSIONS = ".sessions"
-SETTINGS = ".harness/settings.env"
 
 def zero(sha: str) -> bool:
     return set(sha) == {"0"}
@@ -72,16 +72,15 @@ def named(branch: str, issue: str = "", key: str = "", kind: str = "", base: str
 
 
 def issue_type(issue) -> str:
-    types = policy("issues.types")
-    return next((types[label]["commit"] for label in getattr(issue, "labels", ()) if label in types), "fix")
+    return next((label for label in getattr(issue, "labels", ()) if label in COMMIT_TYPES), "fix")
 
 
 class Workspace:
     def __init__(self, root: str | Path):
         self.root = Path(root).resolve()
-        self.common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=self.root)).resolve()
+        self.common = common_dir(self.root)
         self.directory = self.common / "harness" / "tasks"
-        self.reviews = self.common.parent / SESSIONS / "review"
+        self.reviews = sessions_dir(self.root) / "review"
         self.directory.mkdir(parents=True, exist_ok=True)
 
     def review(self, change: object) -> Path:
@@ -181,6 +180,8 @@ class Workspace:
         if path != self.location(data) or linked(path):
             raise Blocked(msg("workspace_record_invalid", branch))
         if not path.exists():
+            if os.name == "nt":
+                git("config", "core.longpaths", "true", cwd=self.root)
             if self.registered(path):
                 if not self.attached(path, branch, expected):
                     raise Blocked(msg("workspace_record_invalid", branch))
@@ -195,20 +196,8 @@ class Workspace:
         if not self.attached(path, branch, expected) or git("rev-parse", "HEAD", cwd=path) != expected or dirty(path):
             raise Blocked(msg("workspace_record_invalid", branch))
         self.placed(path)
-        self.settings(path)
         data["phase"] = "active"
         self.save(data)
-
-    def settings(self, path: Path) -> None:
-        source, target = self.common.parent / SETTINGS, path / SETTINGS
-        if (not source.is_file() or not target.parent.is_dir() or target.exists() or linked(target)
-                or not git("check-ignore", "--", SETTINGS, cwd=path, check=False)):
-            return
-        try:
-            target.symlink_to(source)
-        except OSError as error:
-            shutil.copyfile(source, target)
-            print(msg("workspace_settings_copied", target, error), file=sys.stderr)
 
     def records(self) -> list[dict]:
         rows = []
@@ -345,7 +334,7 @@ class Workspace:
             raise Blocked(msg("workspace_change_mismatch", str(change)))
         if not (pull or issue or kind and key):
             raise Blocked(msg("workspace_identity_required"))
-        base = base or "origin/" + (pull.base if pull else required("git.baseBranch"))
+        base = base or "origin/" + (pull.base if pull else required("git.settings.baseBranch"))
         if not base.startswith("origin/") or not git("remote", "get-url", "origin", cwd=self.root, check=False):
             raise Blocked(msg("workspace_base_invalid", base))
         git("check-ref-format", "refs/heads/" + base[7:], cwd=self.root)
@@ -711,7 +700,6 @@ class Workspace:
             if not fetched:
                 git("fetch", "--prune", "origin", cwd=self.root, auth=True)
             self.cleanup(number, observed=pull, fetched=True)
-            results.append(msg("workspace_removed", data["branch"]))
             return True
         return fetched
 

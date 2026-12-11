@@ -3,15 +3,17 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import runpy
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
-from .catalog import effective, enabled, load_catalog, load_kit, stripped, validate
-from .documents import json_indent, json_text
+from .catalog import effective, enabled, is_on, load_catalog, load_kit, load_methodology, manifest_defaults, validate
+from .documents import json_text
 from .render import VALE_CONFIG, VALE_GLOSSARY, plan, remediation
 from .resources import (
+    agent_links,
     LOADER,
     LOCK,
     PROJECT,
@@ -68,18 +70,6 @@ def case_collisions(root: Path, paths: list[str]) -> list[str]:
     return sorted(found)
 
 
-def manifest_trimmed(root: Path) -> list[str]:
-    changed = []
-    target = root / PROJECT
-    raw = target.read_bytes() if target.is_file() else b""
-    project = json.loads(raw) if raw else None
-    trimmed = stripped(project) if isinstance(project, dict) else project
-    if trimmed != project:
-        target.write_text(json_text(trimmed, json_indent(raw)), encoding="utf-8", newline="\n")
-        changed.append(PROJECT)
-    return changed
-
-
 PROJECT_AREAS = (".harness/project/",)
 
 
@@ -88,6 +78,10 @@ def kit_squatters(root: Path, planned: list) -> list[str]:
     return [path for path in index_modes(root)
             if path.startswith(".harness/") and not path.startswith(PROJECT_AREAS) and path not in own
             and os.path.lexists(root / path)]
+
+
+def check_tail() -> int:
+    return runpy.run_path(str(kit_root() / "payload" / ".harness" / "scripts" / "check" / "check-all.py"))["TAIL"]
 
 
 def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
@@ -101,8 +95,8 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
         done = run_gate(root, ["bash", "-c", '. "$1" && shift && exec "$@"', "-", PROVISIONING + "toolchain-env.sh",
                                sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
         if not out.is_file():
-            return {"failed": [], "roles": [], "left": [],
-                    "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-400:])]}
+            return {"failed": [], "roles": [], "left": [], "tails": {},
+                    "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-check_tail():])]}
         result = json.loads(out.read_text(encoding="utf-8"))
     result["unchecked"] = missing + result["unchecked"]
     def edit(data: dict) -> dict | None:
@@ -126,7 +120,7 @@ SKILL = "skills/harness-init/SKILL.md"
 def uncommitted(root: Path) -> list[str]:
     if not git(root, "rev-parse", "--verify", "--quiet", "HEAD", check=False):
         return ["HEAD"]
-    listed = git(root, "status", "--porcelain", "-z", "--untracked-files=all", check=False).split("\0")
+    listed = git(root, "status", "--porcelain", "-z", "--untracked-files=no", check=False).split("\0")
     return sorted(entry[3:] for entry in listed if len(entry) > 3 and not entry[3:].startswith(".harness/"))
 
 
@@ -134,7 +128,7 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
                 warned: bool) -> tuple[Installer, Installer]:
     layer_checked(root, planned)
     installer = Installer(root, False, placed)
-    installer.shell(planned, lock)
+    installer.shell(planned, lock, kit)
     glossary = root / VALE_GLOSSARY
     if glossary.is_file() and VALE_CONFIG not in {item.path for item in planned}:
         installer.remove(glossary)
@@ -146,6 +140,20 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
     return installer, placed_layer(root, planned, kit, tree, quiet, warned)
 
 
+def filled_defaults(data: dict, catalog: dict) -> dict | None:
+    paths, added = enabled(effective(data)), False
+    for _, holder, specs in manifest_defaults().setting_holders(data, catalog, load_methodology()["rules"]):
+        if specs is None or not is_on(holder):
+            continue
+        values = holder.get("settings") if isinstance(holder.get("settings"), dict) else {}
+        missing = {key: value for key, value in manifest_defaults().setting_defaults(specs, paths).items()
+                   if not specs[key].get("fixed") and key not in values}
+        if missing:
+            holder["settings"] = {**values, **missing}
+            added = True
+    return data if added else None
+
+
 def apply(args: argparse.Namespace) -> int:
     quiet = getattr(args, "quiet", False)
     root = repository(args.target)
@@ -154,6 +162,8 @@ def apply(args: argparse.Namespace) -> int:
     kit_dir = kit_root()
     kit = load_kit(kit_dir)
     catalog = load_catalog()
+    if not args.dry_run:
+        manifest_rewritten(root, lambda data: filled_defaults(data, catalog))
     raw = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     project = effective(raw)
     problems = validate(raw, root, catalog)
@@ -177,9 +187,6 @@ def apply(args: argparse.Namespace) -> int:
         tree = packed
     elif not tree:
         say("apply_unpinned", LOCK)
-    trimmed = [] if args.dry_run else manifest_trimmed(root)
-    if trimmed:
-        project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     if installed.get("version") == kit.get("version") and installed.get("tree") and tree and installed["tree"] != tree:
         say("apply_same_version", kit["version"], installed["tree"][:12], tree[:12])
     planned = list(plan(kit_dir, kit, catalog, project, root, lock))
@@ -190,7 +197,7 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("apply_case_collision"))
     placed = set(recorded(record_path(root)).get("files", {}))
     installer = Installer(root, True, placed)
-    installer.shell(planned, lock)
+    installer.shell(planned, lock, kit)
     written = {path for path, _ in installer.report}
     hidden = ignored_lines(root, [item.path for item in planned if item.place == "shell"
                                   and (item.path in written or (root / item.path).is_file())])
@@ -200,7 +207,7 @@ def apply(args: argparse.Namespace) -> int:
         raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
         installer, moved = write_layer(root, planned, lock, placed, kit, tree, quiet, not released)
-        installer.report += moved.report + [(path, msg("state_updated")) for path in trimmed]
+        installer.report += moved.report
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged
         write_lock(root, kit, tree)
@@ -211,6 +218,7 @@ def apply(args: argparse.Namespace) -> int:
         if built and built.returncode:
             installer.warnings.append(msg("glossary_rule_failed", GLOSSARY_RULE, (built.stderr or built.stdout).strip()))
         git(root, "config", "core.hooksPath", GITHOOKS, check=False)
+        agent_links().retire(root)
         if args.archive:
             loaded = run_gate(root, [sys.executable, LOADER, "install", "--archive", str(Path(args.archive).resolve())])
             if shown:
@@ -218,16 +226,13 @@ def apply(args: argparse.Namespace) -> int:
             if loaded.returncode:
                 raise Refusal(msg("apply_loader_failed", LOADER, (loaded.stderr or loaded.stdout).strip()))
         if args.stage_gates and not pending:
-            say("stage_running", CHECK_ALL)
             stage_changed(root, before)
             gated = True
             staged = stage_gates(root, project)
             write_lock(root, kit, tree)
             git(root, "add", "--", PROJECT, LOCK)
-    for path, state in [] if released else (installer.report if shown else []) + installer.notes:
-        print(f"  {state:<14} {path}")
     if shown:
-        say("apply_summary", len(installer.report) + len(installer.notes) + installer.unchanged, len(installer.report))
+        say("apply_summary", len(installer.report) + installer.notes + installer.unchanged, len(installer.report))
     remedies = [] if released else installer.warnings + remediation(root, project)
     if remedies:
         say("apply_remediation")
@@ -236,8 +241,12 @@ def apply(args: argparse.Namespace) -> int:
     if not args.dry_run and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
     elif not args.dry_run and args.stage_gates:
-        if disabled := staged["failed"] + staged["roles"]:
+        if disabled := [f"rules.{rule}" for rule in staged["failed"]] + [
+                "apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
             say("stage_disabled", ", ".join(disabled))
+        for name, tail in staged["tails"].items():
+            say("stage_tail", name)
+            print("\n".join("    " + line for line in tail.splitlines()))
         for kind in ("unchecked", "left"):
             if staged[kind]:
                 say(f"stage_{kind}")
@@ -310,7 +319,8 @@ def stored(path: Path, name: str, value: str) -> None:
 
 def kept(archive: Path, home: Path) -> None:
     for source in (archive, archive.with_name(archive.name + ".sha256")):
-        shutil.copyfile(source, home / source.name)
+        if (home / source.name).resolve() != source.resolve():
+            shutil.copyfile(source, home / source.name)
 
 
 def skill_path(path: Path) -> str:

@@ -8,7 +8,7 @@
 
 ## Где лежат
 
-- **Шаблон:** `.harness/kit/templates/<класс>/<имя>.md`. Идентификатор - путь от `templates/` без
+- **Шаблон:** `.harness/kit/templates/<класс>/<имя>.md`, у шаблона из `overrides` реестра - `.harness/project/templates/<класс>/<имя>.md` проекта, если он есть. Идентификатор - путь от `templates/` без
   расширения, например `change/release-cut`. Класс называет вид текста: `change` - описание PR и его
   раздел, `comment` - комментарий, `review` - вердикт прохода ревью, `issue` - задача, `commit` -
   сообщение коммита, `report` - отчет агента, `notify` - уведомление о релизе.
@@ -16,21 +16,21 @@
   которых пишет агент ([таблица](#переменные-агента)). `about` - что это, `prompt` - ссылка
   `путь#раздел` на требование к тексту, `form` - форма текста. `required: true` - `render` отклоняет
   пустое значение, а не снимает строку. Поле `style` верхнего уровня - ссылка `путь#раздел` на правила
-  языка текста агента. Остальные переменные заполняет код публикатора, в реестре их нет.
+  языка текста агента. Остальные переменные заполняет код публикатора, в реестре их нет. Поле `overrides` называет шаблоны, которые проект переопределяет, и переменные, которые комплект каждому дает; шаблон не из `overrides`, переменную вне списка и неверную разметку формы отклоняют гейт шаблонов и `verify`.
 - **Общие части:** `.harness/kit/templates/parts/<имя>.md` - часть нескольких шаблонов, например
   затраты сессии `parts/cost` и затраты разработки PR `parts/dev-cost`. Часть не публикуется сама:
   публикатор рендерит ее вызовом `text_templates.render("parts/<имя>", ...)` и передает значением
   переменной шаблона.
 - **Форма описания PR:** `.harness/kit/templates/change/request.md` вне git проекта, ее заполняет автор.
-  Ее рендерит установщик (условия `{{#if}}` модулей), а не движок `${Name}`.
+  Ее рендерит установщик (условия `{{#if}}` модулей), а не движок `${Name}`; форму проекта в `.harness/project/templates/` установщик не рендерит.
   Агент пишет ее разделы в `${ChangeBody}` шаблона `change/description`, а строки связи с задачей и
   затраты подставляет команда `render`.
 - **Форма задачи:** `.harness/kit/templates/issue/request.md` вне git проекта. Агент пишет ее разделы в `${IssueText}` шаблона `issue/task`.
-- **Формы отчетов:** `.harness/kit/templates/forms/<имя>.md`: `forms/pre-draft-audit` у
-  `${AuditReport}`, `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`,
+- **Формы отчетов:** `.harness/kit/templates/forms/<имя>.md`:
+  `forms/review` у `${ReviewReport}`, `forms/simplify` у `${SimplifyReport}`, `forms/self-check` у `${SelfCheckReport}`,
   `forms/delegated` у `${DelegatedReport}`. Форма не публикуется сама: ее называет поле `form`
   переменной. Форму, не названную полем `form`, гейт шаблонов отклоняет.
-- `.harness/kit/scripts/text_templates.py` - рендер, справка и гейт.
+- `.harness/kit/scripts/text_templates.py` - рендер, справка и гейт; [`template_files.py`](../../payload/.harness/lib/template_files.py) - место шаблона и разбор `${Name}` заголовков `commit/title`, `issue/title` и имени ветки `branch/name`: пустая переменная снимается со своими скобками и разделителем, `Type` и `Summary` обязательны, `IssueKey` - ключ задачи из ветки, `Flow` - поток gitflow. По нему сверяют `render`, `commit-format`, проверка текста агента, `tracker.py create` и `task-worktree.py`.
 
 Формы размечены слотами, остальной текст формы неизменен:
 
@@ -48,8 +48,8 @@
 `change/request` у `ChangeBody` и `issue/request` у `IssueText`.
 
 `text_templates.py form <имя>` выдает заготовку: форму с ее sha первой строкой. Требование к
-переменной и раздел по ссылке `style` команда печатает в stderr, поэтому заготовка в файле `--out` и
-в stdout остается формой.
+переменной и раздел по ссылке `style` команда печатает в stderr. Без `--out` `form` и `render` пишут файл в каталог сессий
+`~/.cache/agent-harness-<версия>/sessions/<ключ клона>/` и печатают его путь, поэтому черновик не ложится в рабочую копию.
 
 `render` сверяет sha заготовки с текущей формой и вырезает маркеры. Он отклоняет заготовку другой
 версии и заполнение, которое меняет текст вне слотов, пропускает обязательный раздел, отмечает пункт
@@ -138,7 +138,7 @@
 --report`, а итог агент передает этой команде на вход.
 
 ```bash
-./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA> --out <ответ>
+./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA>
 ```
 
 - **Переменные:** `--set` и `--set-file` принимают только переменные реестра и переменные с
@@ -170,7 +170,7 @@
 | `issue/alert`, `comment/alert-episode`, `comment/alert-note` | issue алерта, срабатывание и запись конвейера разбора | `alert-triage.py` через адаптер трекера, маркеры состояния дописывает скрипт |
 | `commit/message` | сообщение коммита агента и коммита слияния | агент: `git commit -F`; при мерже - по `.harness/kit/process.md` §3 |
 | `change/description` | описание PR: разделы формы, связь с задачей (`--issue`, `--refs`), блок "Статистика сессии" (`--session`), маркер данных | агент: тело PR коннектором, `forge.py open-change` или `forge.py edit-change` |
-| `report/review`, `report/simplify`, `report/pre-draft-audit`, `report/delegated` | итог skill ревью, упрощения, аудита перед PR, ответ исполнителя постановки | агент: последнее сообщение сессии |
+| `report/review`, `report/simplify`, `report/self-check`, `report/delegated` | итог skill ревью, упрощения, самопроверки, ответ исполнителя постановки | агент: последнее сообщение сессии; отчеты упрощения и самопроверки с SHA головы - в каталоге сессий, их берут `--done` шага и `${ChangeReports}` описания PR |
 | `report/session` | итоговый отчет сессии конвейера | агент: последнее сообщение сессии, вывод `pipeline-run.py next change --session <id> --report -` с итогом на входе |
 
 Сообщение коммита и отчет площадка не публикует: `render` и гейт выводят их без маркера данных и без
@@ -196,7 +196,7 @@
 | Переменная | Что это |
 | --- | --- |
 | `AgentReply` | текст комментария агента |
-| `AuditReport` | итог аудита перед PR |
+| `Breaking` | знак несовместимого изменения `!`; совместимое - пусто |
 | `ChangeBody` | описание PR по разделам формы площадки |
 | `CloseKept` | что из сделанного сохранено и где, что потеряно |
 | `CloseReason` | почему запрос закрыт без мержа |
@@ -205,10 +205,17 @@
 | `CommitBody` | тело коммита; не нужно - пусто |
 | `CommitSubject` | заголовок коммита |
 | `DelegatedReport` | ответ исполнителя постановки |
+| `IssueKey` | ключ задачи трекера для имени ветки; без задачи - пусто |
 | `IssueText` | тело задачи по разделам формы задачи |
 | `MergeNote` | заметка агента в задаче после мержа промежуточного PR |
+| `Priority` | метка приоритета задачи из настройки трекера priorities; неизвестен - пусто |
 | `ReviewReport` | итог skill ah-review |
 | `ReviewResult` | суждение прохода ревью: поле body ответа |
+| `Scope` | область заголовка коммита; не нужна - пусто |
+| `SelfCheckReport` | итог самопроверки по пунктам self-check |
 | `SessionSummary` | итог сессии агента |
+| `Slug` | кебаб-кейс по смыслу задачи для имени ветки |
 | `SimplifyReport` | итог упрощения |
+| `Summary` | итог заголовка коммита или задачи без типа и префиксов |
 | `ThreadReply` | ответ агента в треде ревью |
+| `Type` | тип Conventional Commits из типов комплекта |

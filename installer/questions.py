@@ -211,7 +211,7 @@ def module_parser(values: list[str], low: int, high: int | None, multi: bool):
             raise ValueError(msg("answer_not_option", ", ".join(map(str, unknown)) or "-", ", ".join(values)))
         special = [value for value in picked if value in (OFF, NONE, ON)]
         if special and len(picked) > 1:
-            raise ValueError(msg("answer_alone", special[0]))
+            raise ValueError(msg("answer_alone", msg({NONE: "option_nothing", OFF: "option_no", ON: "option_yes"}[special[0]])))
         if not special and (len(picked) < low or high is not None and len(picked) > high):
             raise ValueError(msg("answer_count", len(picked), low, "-" if high is None else high))
         ordered = [value for value in values if value in picked]

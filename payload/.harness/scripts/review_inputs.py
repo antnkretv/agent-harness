@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from ci_common import git, git_run, kit_owned, linked, msg, placed_digest, record_files
 from generated_sources import authored
-from manifest import methodology, policy
+from manifest import methodology, rule_setting
 
 
 def body_chars() -> int:
@@ -299,7 +299,7 @@ def expected(data: str) -> list[str]:
             paths += PLACE.findall(handle.read())
     except FileNotFoundError:
         pass
-    owned, exclude = kit_owned(), policy("size.exclude")
+    owned, exclude = kit_owned(), rule_setting("pr-size", "exclude")
     return sorted({path for path in paths if authored(path, owned, exclude)})
 
 
