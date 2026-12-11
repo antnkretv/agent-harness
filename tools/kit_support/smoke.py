@@ -815,7 +815,12 @@ class Smoke:
         self.write_json(PROJECT, manifest)
         self.commit("chore: установка комплекта")
         self.write("tsconfig.tsbuildinfo", "{}\n")
-        self.expect("stage_gates", self.apply() + ["--stage-gates"], reason="SMOKE_TAIL_MARK")
+        stage = run(self.apply() + ["--stage-gates"], self.repo)
+        counted = [[word for word in line.split() if word.isdigit()] for line in stage.stdout.splitlines() if "rules.docs-structure" in line]
+        self.check("stage_gates", stage.returncode == 0 and "SMOKE_TAIL_MARK" in stage.stdout + stage.stderr)
+        self.check("stage_rule_count", counted == [["1"]])
+        if stage.returncode or counted != [["1"]]:
+            print(stage.stdout + stage.stderr, flush=True)
         self.check("stage_role_off", any(entry.get("enabled") is False
                                                     for app in self.read_json(PROJECT).get("apps", [])
                                                     for entry in app.get("entries", {}).values()))
