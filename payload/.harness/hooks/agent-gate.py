@@ -11,7 +11,7 @@ import sys
 sys.path[:0] = [str(Path(__file__).parents[1] / "lib")]
 from manifest import PIPELINE, TASK, main_session, piped, root as project_root, session_folder, task_folder, top  # noqa: E402
 ROOT = Path(project_root())
-from agent_hook import EDITS, PIPELINE_RUN, SHELLS, answer, skill_call, tool as tool_name
+from agent_hook import EDITS, PIPELINE_RUN, SHELLS, hooked, skill_call, tool as tool_name
 FAULT = "fault.txt"
 PATCH = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
 COMMAND_START = r"(?:^|[;&|(`]|\$\()\s*(?:\S*/)?"
@@ -22,18 +22,7 @@ CLOSE_FIELD = re.compile(r"""\bstate(?:_event)?\\?["']?\s*[=:]\s*\\?["']?close""
 
 
 def emit(agent: str, event: str, text: str = "") -> None:
-    if event == "read":
-        output = {"permission": "allow"}
-    elif event == "tool":
-        output = answer(agent, text)
-    elif agent == "cursor":
-        output = {"continue": True} if event == "prompt" else {"followup_message": text} if text else {}
-    elif not text:
-        return
-    elif event == "prompt":
-        output = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}
-    else:
-        output = {"decision": "block", "reason": text}
+    output = hooked(agent).reply(event, text)
     if output is not None:
         print(json.dumps(output, ensure_ascii=False))
 

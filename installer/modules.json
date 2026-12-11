@@ -164,6 +164,7 @@
       "extensions": {
         "claude-code": {
           "title": "Claude Code",
+          "adapter": "agent_claude_code.ClaudeCode",
           "settings": {
             "cli": {"shape": "text", "kind": "decision", "default": "2.1.280", "pattern": "[A-Za-z0-9_.-]+|latest"}
           },
@@ -187,6 +188,7 @@
         },
         "codex": {
           "title": "Codex",
+          "adapter": "agent_codex.Codex",
           "settings": {
             "cli": {"shape": "text", "kind": "decision", "default": "0.162.1", "pattern": "[A-Za-z0-9_.-]+|latest"},
             "auth": {
@@ -214,6 +216,7 @@
         },
         "cursor": {
           "title": "Cursor",
+          "adapter": "agent_cursor.Cursor",
           "settings": {
             "cli": {"shape": "text", "kind": "decision", "default": "2026.10.22-27dcf5f", "pattern": "[A-Za-z0-9_.-]+|latest"}
           },

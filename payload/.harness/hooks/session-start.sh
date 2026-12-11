@@ -6,10 +6,6 @@ set -euo pipefail
 
 export HARNESS_SAY_PREFIX='session-start: '
 
-if [ "${1:-}" = claude ]; then
-  AGENT_REMOTE="${CLAUDE_CODE_REMOTE:-false}" AGENT_ENV_FILE="${CLAUDE_ENV_FILE:-}"
-fi
-
 REPO_ROOT="$(harness_project_root)"
 cd "$REPO_ROOT" || exit 1
 

@@ -79,10 +79,49 @@ def note(payload: object, denied: bool) -> None:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def answer(agent: str, text: str) -> dict | None:
-    if agent == "cursor":
-        return {"permission": "deny", "user_message": text, "agent_message": text} if text else {"permission": "allow"}
-    if not text:
+class Agent:
+    kind = ""
+
+    def __init__(self, settings: dict):
+        self.settings = settings
+
+    @property
+    def provider(self) -> dict:
+        return extensions().get(self.kind, {}).get("provider") or {}
+
+    def reply(self, event: str, text: str) -> dict | None:
+        if not text:
+            return None
+        if event == "tool":
+            return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                           "permissionDecisionReason": text}}
+        if event == "prompt":
+            return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}
+        return {"decision": "block", "reason": text}
+
+    def refuse(self, event: str, text: str) -> tuple[dict | None, int]:
+        return None, 0 if event == "stop" else 2
+
+    def notice(self, text: str) -> dict | None:
         return None
-    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                   "permissionDecisionReason": text}}
+
+    def start_env(self) -> dict[str, str]:
+        return {}
+
+
+def extensions() -> dict[str, dict]:
+    return manifest.catalog_module(manifest.AGENTS).get("extensions") or {}
+
+
+def agent(kind: str) -> Agent:
+    try:
+        found = manifest.adapter(manifest.AGENTS, kind) if kind in extensions() else None
+    except Exception:
+        found = None
+    found = found or Agent({})
+    found.kind = kind
+    return found
+
+
+def hooked(name: str) -> Agent:
+    return agent(next((kind for kind, spec in extensions().items() if (spec.get("provider") or {}).get("hook") == name), ""))

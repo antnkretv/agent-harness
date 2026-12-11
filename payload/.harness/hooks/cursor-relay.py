@@ -30,13 +30,13 @@ def relayed(payload: dict) -> dict:
 
 
 def main() -> int:
-    event, hook = (sys.argv[1:3] + ["", ""])[:2]
+    event, hook = (sys.argv[2:4] + ["", ""])[:2]
     try:
         loaded = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         loaded = {}
     payload = loaded if isinstance(loaded, dict) else {}
-    done = subprocess.run([sys.executable, str(ROOT / ".harness" / "hooks" / "dispatch.py"), hook, *sys.argv[3:]],
+    done = subprocess.run([sys.executable, str(ROOT / ".harness" / "hooks" / "dispatch.py"), hook, *sys.argv[4:]],
                           input=json.dumps(relayed(payload)), capture_output=True, text=True, encoding="utf-8",
                           errors="replace", cwd=ROOT, env={**os.environ, "AGENT_PROJECT_DIR": ROOT.as_posix()})
     said = (done.stderr.strip() + "\n" + done.stdout.strip()).strip()
