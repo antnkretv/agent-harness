@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from functools import cache
 import hashlib
+import json
+from pathlib import Path
 import re
 import sys
 
@@ -153,6 +155,17 @@ def carry(context) -> Outcome:
     return end("blocked", msg("gate_carry_failed", last.get("error") or local_reason(last)[1]))
 
 
+def prepared(context, number: int, head: str) -> str:
+    from task_workspace import Workspace
+
+    plans = sorted(Workspace(context.data["path"]).review(number).glob("*/round.json"), key=lambda path: path.stat().st_mtime)
+    for plan in reversed(plans):
+        data = json.loads(plan.read_text(encoding="utf-8"))
+        if data.get("head_sha") == head and all(Path(item["response"]).is_file() for item in data.get("passes", [])):
+            return str(plan.parent)
+    return ""
+
+
 def round_outcome(context) -> Outcome | None:
     import review_evidence
     state, pull, head, found, waiting = context.state, context.pull, context.head, current(context), pending(context)
@@ -190,6 +203,8 @@ def round_outcome(context) -> Outcome | None:
         return wait("wait", values)
     if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries"):
         return act("retry", values)
+    if work := prepared(context, pull.number, head):
+        return act("collect", {"ChangeNumber": pull.number, "LocalWork": work})
     path = context.state_path(f".{head[:9]}.context.md")
     path.write_text(task(), encoding="utf-8")
     key, why = local_reason(last)
@@ -434,7 +449,8 @@ FACTS = {
         "request": ("ReviewPasses",), "retry": ("ReviewPasses", "WaitMinutes", "RoundReason"), "carry": ("WaitMinutes",),
         "wait": ("WaitMinutes",), "fix": ("ReviewPasses", "ChangeLink"),
         "local": ("ReviewPasses", "WaitMinutes", "RoundReason", "WorkTree", "ChangeNumber", "LocalReasonKey", "LocalContext",
-                  "PassFlags")}, report=review_report),
+                  "PassFlags"),
+        "collect": ("ChangeNumber", "LocalWork")}, report=review_report),
     "ci-green": Fact(verified, dict.fromkeys(("fix", "wait", "missing"), (
         "ChangeNumber", "CheckName", "CheckUrl")), delegates=True),
     "ready": Fact(ready, {**dict.fromkeys(("ready", "unreviewed", "local"), ("ChangeNumber",)),

@@ -112,7 +112,7 @@ def run(args: argparse.Namespace) -> int:
                 session.prompt += "\n\n" + text_templates.prompt("review/retry", {"Refusal": str(refusal)})
                 code = execute(session, COMMANDS[args.provider](session), log)
         if args.mode == "review":
-            covered = coverage(log, session.workdir, args.inputs, f"{args.provider} {log}",
+            covered = coverage(events(log), session.workdir, args.inputs, f"{args.provider} {log}",
                                required=args.review_purpose != "process-audit")
             print("\n".join(coverage_report(covered)), flush=True)
         ok = True

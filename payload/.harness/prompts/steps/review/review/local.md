@@ -1,2 +1,3 @@
-${RoundReason}. Запусти его из ${WorkTree} одной командой: скрипт запустит агента ревью `agents.reviewer` манифеста и опубликует вердикты. Нет исполнителя - назови отказ и оставь PR в Draft.
-./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr ${ChangeNumber} --reason ${LocalReasonKey} --context ${LocalContext} ${PassFlags} --publish
+${RoundReason}. Проходы ${ReviewPasses} ведут субагенты этой сессии; подготовь круг из ${WorkTree}:
+./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr ${ChangeNumber} --reason ${LocalReasonKey} --context ${LocalContext} ${PassFlags}
+По round.json из вывода запусти параллельно субагента на каждый проход с его промптом из файла prompt дословно, без истории разработки; субагенты ничего не правят и не публикуют, голову до сбора не меняй. Последнее сообщение каждого сохрани дословно в его файл response и запроси следующий шаг: конвейер соберет вердикты по журналу сессии. Нет инструмента субагентов - назови отказ и оставь PR в Draft.

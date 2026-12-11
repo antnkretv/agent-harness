@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from session_results import session_result
-
 import review_evidence
 import review_policy
 import review_inputs
@@ -9,9 +7,10 @@ import review_verdict
 import agent_results
 import change_cost
 import session_cost
+import session_log
 import text_data
 import text_templates
-from agent_models import SessionError
+from agent_models import Outcome, SessionError
 import argparse
 import importlib.util
 import json
@@ -21,8 +20,7 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
-from ci_common import AGENT_RUN, TASK_BASE, ROOT, SCRIPT_TREE, agent_run_command, forge, git, methodology, msg, say, setting
+from ci_common import ROOT, SCRIPT_TREE, forge, git, methodology, msg, say
 from manifest import git_prefix
 from process_config import phrases
 from authorship import sign
@@ -79,7 +77,7 @@ def local_config(reader, base: str) -> dict:
         read = methodology
     markers = read("tokens.passMarkers")
     fallback = read("review.fallback")
-    return {**fallback, "prompt": review_policy.review_prompt("local"), "tools": read(f"runners.{fallback['runner']}.tools"), "label": read("review.labels.local"),
+    return {**fallback, "prompt": review_policy.review_prompt("local"), "label": read("review.labels.local"),
             "mark": read("tokens.localRound"),
             "passes": [{**entry, "marker": markers[entry["id"]]} for entry in read("review.passes")]}
 
@@ -155,35 +153,8 @@ def local_block(base: str, path: str, base_ref: str, reason: str, context: str, 
     })
 
 
-def start(entry: dict, prompt: str, head: str, allowed: str, disallowed: str, work: str, context: str,
-          minutes: int, data: str):
-    name = entry["id"]
-    log = os.path.join(work, f"{name}.jsonl")
-    prompt_file = os.path.join(work, f"{name}.prompt.md")
-    with open(prompt_file, "w", encoding="utf-8") as handle:
-        handle.write(prompt)
-    command = agent_run_command(entry["kind"], "review", str(entry.get("model", "")), str(entry.get("effort") or ""),
-                                prompt_file, log, workdir=head,
-                                add_dirs=[data] + ([os.path.dirname(context)] if context else []),
-                                allowed=allowed, disallowed=disallowed, minutes=minutes, inputs=data)
-    env = dict(os.environ)
-    env.pop("CLAUDE_CODE_REMOTE", None)
-    errors = os.path.join(work, f"{name}.err")
-    handles = (open(os.path.join(work, f"{name}.out"), "w", encoding="utf-8"), open(errors, "w", encoding="utf-8"))
-    process = subprocess.Popen(command, cwd=head, env=env, stdout=handles[0],
-                               stderr=handles[1], text=True, errors="replace")
-    return {"entry": entry, "process": process, "log": log, "errors": errors, "handles": handles}
-
-
 def plain(text: str) -> str:
     return DROP.sub("", DECOR.sub("=>", text.translate(PLAIN)))
-
-
-def stop(jobs: list) -> None:
-    for job in jobs:
-        job["process"].kill()
-        for handle in job["handles"]:
-            handle.close()
 
 
 def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, stamp: dict, cost: dict) -> str:
@@ -201,30 +172,44 @@ def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, sta
     return f"{text}\n\n{text_templates.mark('review/verdict', data)}\n"
 
 
-def collect(job: dict, mark: str, reason: str, work: str, limit: float, stamp: dict) -> dict:
-    entry, process = job["entry"], job["process"]
-    name = entry["id"]
+def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: str, stamp: dict) -> dict:
     try:
-        process.wait(timeout=max(1.0, limit - time.time()))
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
-        return {"id": name, "state": "", "problem": msg("local_pass_timeout", job['log'])}
-    finally:
-        for handle in job["handles"]:
-            handle.close()
+        items = session_log.subagent_answered(journal, item["prompt"], item["response"])
+        text = Path(item["response"]).read_text(encoding="utf-8")
+        data = agent_results.json_object(text)
+        result, comments = agent_results.verdict(plan["provider"], Outcome(text=text, structured=data)) \
+            if isinstance(data, dict) and "verdict" in data else (text, None)
+        covered = agent_results.coverage(items, Path(plan["head"]), os.path.join(work, INPUT_DIR), journal)
+    except (SessionError, RuntimeError, OSError) as error:
+        return {"id": entry["id"], "state": "", "problem": str(error)}
+    return format_result(entry, result, mark, plan["reason"], work, covered, stamp, session_cost.values({}, None), comments)
 
-    try:
-        row = session_result(job["log"])
-    except OSError:
-        row = None
-    if row is None:
-        return {"id": name, "state": "", "problem": msg("local_agent_output", job['log'], job['errors'])}
-    if process.returncode != 0 or row.get("is_error"):
-        return {"id": name, "state": "", "problem": msg("local_agent_code", process.returncode, job['log'])}
-    cost = session_cost.outcome(row)
-    return format_result(entry, str(row.get("result") or ""), mark, reason, work, row.get("coverage"),
-                         stamp, cost, row.get("comments") or [])
+
+def collect(args: argparse.Namespace, journal: str) -> int:
+    work = os.path.abspath(args.work)
+    plan = json.loads(Path(work, "round.json").read_text(encoding="utf-8"))
+    head, base = plan["head"], plan["base"]
+    if (str(plan["pr"]) != str(args.pr) or plan["head_sha"] != git("rev-parse", "HEAD")
+            or git("rev-parse", "HEAD", cwd=head) != plan["head_sha"] or git("rev-parse", "HEAD", cwd=base) != plan["base_sha"]
+            or snapshot(head) != plan["snapshot"] or snapshot(base) != plan["base_snapshot"]
+            or review_evidence.task_hash(int(args.pr)) != plan["task_hash"]):
+        raise RuntimeError(msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"))
+    values = local_config(base_reader(base), base)
+    entries = {entry["id"]: entry for entry in values["passes"]}
+    names = [item["id"] for item in plan["passes"]]
+    if not names or len(names) != len(set(names)) or set(names) - entries.keys():
+        raise RuntimeError(msg("local_unknown_passes", ", ".join(names)))
+    stamp = {"SHA": plan["head_sha"], "Provider": plan["provider"], "Task": plan["task_hash"],
+             "Round": change_cost.round_of(int(args.pr), plan["head_sha"]), "Reason": plan["reason_key"]}
+    results = [answer(entries[item["id"]], item, plan, values["mark"], journal, work, stamp) for item in plan["passes"]]
+    failed = report(results, work)
+    if args.publish:
+        publish(int(args.pr), results, values["label"])
+    if failed or args.keep or not args.publish:
+        say(TOOL, msg("local_trees_kept", head))
+    else:
+        drop_tree(head, base)
+    return failed
 
 
 def format_result(entry: dict, text: str, mark: str, reason: str, work: str, covered: object, stamp: dict,
@@ -281,50 +266,41 @@ def run(args: argparse.Namespace) -> int:
         say(TOOL, msg("runtime_a_committed_clean_source_snapshot_is_required"), sys.stderr)
         return 1
     change = forge.change(int(args.pr))
-    base_ref = args.base or getattr(change, "base_sha", "") or (f"origin/{change.base}" if getattr(change, "base", "") else TASK_BASE)
+    if change is None or change.head_sha != git("rev-parse", "HEAD") or not getattr(change, "base_sha", ""):
+        say(TOOL, msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"), sys.stderr)
+        return 1
+    from pipeline_next import agent_kind, resolve
+
+    state = resolve(Path(ROOT), args.session)
+    journal = session_log.subagent_journal(state)
+    if args.collect:
+        return collect(args, journal)
+    base_ref = args.base or change.base_sha
     known = re.fullmatch(r"[a-f0-9]{40}", base_ref) and git(
         "rev-parse", "--verify", "--quiet", base_ref + "^{commit}", check=False)
     if not known and not fetch(base_ref.split("/", 1)[-1]):
         say(TOOL, msg("local_base_stale", FETCH_TIMEOUT, base_ref), sys.stderr)
         return 1
-    base_sha = git("rev-parse", base_ref)
-    if args.work:
-        work = os.path.abspath(args.work)
-    else:
-        from task_workspace import Workspace
-
-        sessions = Workspace(ROOT).review(args.pr)
-        os.makedirs(sessions, exist_ok=True)
-        work = tempfile.mkdtemp(prefix=git("rev-parse", "--short=12", "HEAD") + "-", dir=sessions)
-    os.makedirs(work, exist_ok=True)
-    say(TOOL, msg("local_workdir", work))
-    if change is None or change.head_sha != git("rev-parse", "HEAD") or not getattr(change, "base_sha", ""):
-        say(TOOL, msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"), sys.stderr)
-        return 1
-
-    if base_sha != change.base_sha:
+    if git("rev-parse", base_ref) != change.base_sha:
         say(TOOL, msg("runtime_fetched_base_no_longer_matches_the_planned_snapshot"), sys.stderr)
         return 1
+    from task_workspace import Workspace
 
-    if not os.path.exists(AGENT_RUN):
-        say(TOOL, msg("local_no_agent_run", AGENT_RUN), sys.stderr)
-        return 1
-
+    sessions = Workspace(ROOT).review(args.pr)
+    os.makedirs(sessions, exist_ok=True)
+    work = tempfile.mkdtemp(prefix=git("rev-parse", "--short=12", "HEAD") + "-", dir=sessions)
+    say(TOOL, msg("local_workdir", work))
     head = os.path.join(work, "head")
     base = os.path.join(head, BASE_CONFIG)
-    jobs: list = []
     try:
         prepare_tree(base_ref, head, base)
-        return review(args, base_ref, work, head, base, jobs)
-    finally:
-        stop(jobs)
-        if args.keep:
-            say(TOOL, msg("local_trees_kept", head))
-        else:
-            drop_tree(head, base)
+        return review(args, base_ref, work, head, base, agent_kind(state["agent"]))
+    except BaseException:
+        drop_tree(head, base)
+        raise
 
 
-def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, jobs: list) -> int:
+def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, kind: str) -> int:
     values = local_config(base_reader(base), base)
     reason = text_templates.local_round(values["mark"], args.reason)
     entries = values["passes"]
@@ -338,13 +314,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
         say(TOOL, msg("local_unknown_passes", ', '.join(unknown)), sys.stderr)
         return 1
     entries = [entry for entry in entries if entry.get("id") in wanted]
-
-    mark = values["mark"]
     missing = phrase(base, "local-context-missing")
-    prompt_path = values["prompt"]
-    allowed = ",".join(values["tools"]["allow"])
-    disallowed = ",".join(values["tools"]["deny"])
-    minutes = values["timeoutMinutes"]
 
     data = os.path.join(work, INPUT_DIR)
     context = ""
@@ -353,30 +323,27 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
         context = os.path.join(data, CONTEXT_FILE)
         with open(args.context, encoding="utf-8") as source, open(context, "w", encoding="utf-8") as sink:
             sink.write(source.read())
+        if not any(entry.get("context") for entry in entries):
+            say(TOOL, msg("local_context_unused"), sys.stderr)
 
     warn_drift(base)
     head_sha, base_sha = git("rev-parse", "HEAD", cwd=head), git("rev-parse", "HEAD", cwd=base)
-    fork = git("merge-base", base_sha, head_sha, cwd=head)
-    review_inputs.write_inputs(head, data, fork, head_sha)
-
-    original = (snapshot(head), snapshot(base), review_evidence.task_hash(int(args.pr)))
-    kind = raise_passes(args, reason, entries, base, base_ref, work, head,
-                        context, prompt_path, allowed, disallowed, jobs, missing, minutes, data)
-
-    if args.context and not any(entry.get("context") for entry in entries):
-        say(TOOL, msg("local_context_unused"), sys.stderr)
-
-    limit = time.time() + (float(minutes) + 1) * 60
-    stamp = {"SHA": head_sha, "Provider": kind, "Task": original[2],
-             "Round": change_cost.round_of(int(args.pr), head_sha), "Reason": args.reason}
-    results = [collect(job, mark, reason, work, limit, stamp) for job in jobs]
-    if original != (snapshot(head), snapshot(base), review_evidence.task_hash(int(args.pr))):
-        say(TOOL, msg("runtime_review_source_base_or_policy_changed_during_analysis"), sys.stderr)
-        return 1
-    failed = report(results, work)
-    if args.publish:
-        publish(int(args.pr), results, values["label"])
-    return failed
+    review_inputs.write_inputs(head, data, git("merge-base", base_sha, head_sha, cwd=head), head_sha)
+    passes = []
+    for entry in entries:
+        name = entry["id"]
+        fields = emit_pass(base, name, str(args.pr), kind, data)
+        given = context if entry.get("context") else ""
+        prompt = os.path.join(work, f"{name}.prompt.md")
+        Path(prompt).write_text(pass_prompt(fields["prompt"], base, values["prompt"], base_ref, reason, given, missing, data),
+                                encoding="utf-8")
+        passes.append({"id": name, "prompt": prompt, "response": os.path.join(work, f"{name}.response.md"), "context": given})
+    plan = {"pr": str(args.pr), "head_sha": head_sha, "base_sha": base_sha, "head": head, "base": base,
+            "snapshot": snapshot(head), "base_snapshot": snapshot(base), "task_hash": review_evidence.task_hash(int(args.pr)),
+            "reason": reason, "reason_key": args.reason, "provider": kind, "passes": passes}
+    Path(work, "round.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    say(TOOL, msg("local_trees_kept", head))
+    return 0
 
 
 def publish(number: int, results: list[dict], label: str) -> None:
@@ -401,20 +368,6 @@ def pass_prompt(text: str, base: str, prompt_path: str, base_ref: str, reason: s
                 missing: str, data: str) -> str:
     return (text.rstrip() + "\n\n" + local_block(base, prompt_path, base_ref, reason, context, missing)
             + "\n\n" + text_templates.prompt("review/local-inputs", {"LocalInputs": data}))
-
-
-def raise_passes(args, reason, entries, base, base_ref, work, head,
-                 context, prompt_path, allowed, disallowed, jobs: list, missing: str, minutes: int,
-                 data: str) -> str:
-    kind = setting("agents", "reviewer")
-    for entry in entries:
-        name = entry["id"]
-        fields = emit_pass(base, name, str(args.pr), kind, data)
-        entry = dict(entry, kind=fields["kind"], model=fields["model"], effort=fields["effort"])
-        given = context if entry.get("context") else ""
-        prompt = pass_prompt(fields["prompt"], base, prompt_path, base_ref, reason, given, missing, data)
-        jobs.append(start(entry, prompt, head, allowed, disallowed, work, given, minutes, data))
-    return kind
 
 
 def report(results: list[dict], work: str) -> int:
@@ -453,14 +406,20 @@ def main() -> int:
     parser.add_argument("--base", metavar="REF")
     parser.add_argument("--work", metavar="DIR")
     parser.add_argument("--keep", action="store_true")
+    parser.add_argument("--session", default="")
+    parser.add_argument("--collect", action="store_true")
     parser.add_argument("--publish", action="store_true")
     args = parser.parse_args()
-    if not args.reason:
+    if args.collect != bool(args.work) or args.collect and (args.passes or args.context or args.base or args.reason) \
+            or args.publish and not args.collect:
+        parser.error(msg("local_collect_args"))
+    if not args.collect and not args.reason:
         parser.error(msg("local_reason_required"))
-    try:
-        text_templates.choice("LocalReason", args.reason)
-    except ValueError as error:
-        parser.error(str(error))
+    if args.reason:
+        try:
+            text_templates.choice("LocalReason", args.reason)
+        except ValueError as error:
+            parser.error(str(error))
 
     try:
         return run(args)

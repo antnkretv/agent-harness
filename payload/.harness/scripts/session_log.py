@@ -7,13 +7,14 @@ from collections import Counter
 import json
 import ntpath
 import os
+from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
 from urllib.parse import unquote, urlsplit
 from ci_common import annotation, executable, forge, moment, msg, warn
-from session_cost import number, seconds, usage
+from session_cost import number, seconds, subagents, usage
 from manifest import catalog_module
 
 MAX_TARGET = 120
@@ -182,14 +183,14 @@ def detail(denial: dict) -> str:
     return name
 
 
-def uses(item: object) -> list:
+def uses(item: object, kind: str = "tool_use") -> list:
     if not isinstance(item, dict):
         return []
     message = item.get("message")
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, list):
         return []
-    return [b for b in content if isinstance(b, dict) and b.get("type") == "tool_use"]
+    return [b for b in content if isinstance(b, dict) and b.get("type") == kind]
 
 
 def denials(final: dict, native: dict, notes: dict) -> list | None:
@@ -621,7 +622,7 @@ CURSOR_TOOL_SUFFIX = "ToolCall"
 CURSOR_SUBAGENT_KEYS = ("subagentType", "subagent_type")
 
 
-def cursor_call(event: dict) -> tuple[str, dict] | None:
+def cursor_body(event: dict) -> tuple[str, dict] | None:
     call = event.get("tool_call")
     if not isinstance(call, dict):
         return None
@@ -635,8 +636,15 @@ def cursor_call(event: dict) -> tuple[str, dict] | None:
         return None
     name, body = named[0]
     base = name[:-len(CURSOR_TOOL_SUFFIX)]
-    args = body.get("args")
-    return base[:1].upper() + base[1:], args if isinstance(args, dict) else {}
+    return base[:1].upper() + base[1:], body
+
+
+def cursor_call(event: dict) -> tuple[str, dict] | None:
+    found = cursor_body(event)
+    if found is None:
+        return None
+    args = found[1].get("args")
+    return found[0], args if isinstance(args, dict) else {}
 
 
 def first(args: dict, keys: tuple) -> str:
@@ -686,6 +694,59 @@ def read_cursor(items: list, final: dict) -> dict:
     out["fanout"] = cursor_walk(items, notes)
     out["documents"] = reads(items, session_tree(), skills=True)
     return out
+
+
+SUBAGENT_JOURNALS = ("claude", "cursor")
+
+
+def leaves(value: object):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from leaves(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from leaves(item)
+
+
+def subagent_calls(items: list) -> list[tuple[str, list[str]]]:
+    asked: dict = {}
+    answered: dict = {}
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        for block in uses(item):
+            if block.get("name") in FANOUT_TOOLS and isinstance(block.get("input"), dict):
+                asked[block.get("id")] = block["input"]
+        for block in uses(item, "tool_result"):
+            answered[block.get("tool_use_id")] = block.get("content")
+        found = cursor_body(item) if item.get("type") == "tool_call" else None
+        if found and found[0] in FANOUT_TOOLS:
+            key = item.get("call_id") or f"#{index}"
+            args = found[1].get("args")
+            asked.setdefault(key, args if isinstance(args, dict) else {})
+            if "result" in found[1]:
+                answered[key] = found[1]["result"]
+    return [(str(args.get("prompt") or "").strip(), [text.strip() for text in leaves(answered.get(key))])
+            for key, args in asked.items()]
+
+
+def subagent_journal(state: dict) -> str:
+    from change_cost import transcript
+
+    path = transcript(state)
+    if state.get("agent") not in SUBAGENT_JOURNALS or not path or not os.path.isfile(path):
+        raise RuntimeError(msg("gate_no_subagent", state.get("agent") or "-"))
+    return path
+
+
+def subagent_answered(path: str, prompt: str, response: str) -> list:
+    items = [item for log in (path, *subagents(path)) for item in journal(log)]
+    wanted, said = (Path(name).read_text(encoding="utf-8").strip() if os.path.isfile(name) else "" for name in (prompt, response))
+    if not wanted or not said or not any(wanted in asked and said in texts for asked, texts in subagent_calls(items)):
+        raise RuntimeError(msg("gate_subagent_unjournaled", path, prompt, response))
+    return items
 
 
 READERS = {"claude-code": read_claude_code, "codex": read_codex, "cursor": read_cursor}

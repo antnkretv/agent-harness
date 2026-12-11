@@ -93,8 +93,8 @@ def listed(found: object) -> list[str]:
     return items if items and all(items) and len(items) == len(found) else []
 
 
-def coverage(log: Path, tree: Path, inputs: str, journal: str, required: bool = True) -> dict:
-    read = sorted(path for path in session_log.reads(events(log), str(tree)) if not path.startswith(BASE_CONFIG + "/"))
+def coverage(items: list, tree: Path, inputs: str, journal: str, required: bool = True) -> dict:
+    read = sorted(path for path in session_log.reads(items, str(tree)) if not path.startswith(BASE_CONFIG + "/"))
     if required and not read:
         raise SessionError(msg("agent_run_review_unread", journal))
     wanted = review_inputs.expected(inputs) if inputs else []
