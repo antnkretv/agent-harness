@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, app_prefix, get_records, msg  # noqa: E402
+from ci_common import ROOT, app_prefix, get_records, msg, reported  # noqa: E402
 
 
 def app_hook_directories(configured_apps: list[dict[str, str]]) -> list[str]:
@@ -25,13 +25,12 @@ def app_hook_directories(configured_apps: list[dict[str, str]]) -> list[str]:
 
 
 def main() -> int:
-    failures = [msg("app_hooks_foreign", directory) for directory in app_hook_directories(get_records("apps", []))]
+    failures = sorted({msg("app_hooks_foreign", directory) for directory in app_hook_directories(get_records("apps", []))})
     if failures:
         print("\n" + msg("app_hooks_diverged"))
-        for line in sorted(set(failures)):
+        for line in failures:
             print(f"  {line}")
-        return 1
-    return 0
+    return reported(failures)
 
 
 if __name__ == "__main__":

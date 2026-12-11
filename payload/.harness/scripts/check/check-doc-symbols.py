@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, ROOT, foreign, get_list, ignored, kit_owned, methodology, msg, skill_path, tracked  # noqa: E402
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, ROOT, foreign, get_list, ignored, kit_owned, methodology, msg, reported, skill_path, tracked  # noqa: E402
 
 SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/{DOCS_DIR}" for path in get_list("apps[].path", [])
                                 if (root := posixpath.normpath(path)) != ".")
@@ -102,8 +102,7 @@ def main() -> int:
         print()
         print(msg("symbols_missing", len(missing)))
         print(msg("symbols_hint"))
-        return 1
-    return 0
+    return reported([f"{path}: {name}" for path, absent in missing.items() for name in absent])
 
 
 if __name__ == "__main__":

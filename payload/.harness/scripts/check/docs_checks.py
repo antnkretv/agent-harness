@@ -16,6 +16,7 @@ import agent_links  # noqa: E402
 from path_glob import glob_matches  # noqa: E402
 from ci_common import (  # noqa: E402
     KIT_LINK,
+    reported,
     UNCHECKED,
     git,
     git_run,
@@ -700,14 +701,14 @@ def prose_links(text: str) -> str:
     return FENCE.sub("", text)
 
 
-def report(title: str, problems: list[str], hint: str) -> bool:
+def report(title: str, problems: list[str], hint: str) -> list[str]:
     if not problems:
-        return True
+        return []
     print(f"  FAIL {title}")
     for item in problems:
         print(f"         {item}")
     print(f"         => {hint}")
-    return False
+    return problems
 
 
 def agents() -> int:
@@ -732,8 +733,7 @@ def agents() -> int:
             print(f"         {item}")
         return UNCHECKED
     rules += unmatched
-    passed = [report(title, problems, hint) for title, problems, hint in sections]
-    return 0 if all(passed) else 1
+    return reported([item for title, problems, hint in sections for item in report(title, problems, hint)])
 
 
 def main() -> int:
@@ -747,14 +747,14 @@ def main() -> int:
         parser.error(msg("docs_need_area"))
 
     every = tracked()
-    passed = []
+    found = []
     if args.retired_specs:
-        passed.append(report(msg("docs_title_retired"), check_retired_specs(every),
+        found.append(report(msg("docs_title_retired"), check_retired_specs(every),
                              msg("docs_hint_retired")))
     if args.anchors:
         documents = anchor_documents(every, args.kit_files)
-        passed.append(report(msg("docs_title_links"), check_links(documents), msg("docs_hint_links")))
-        passed.append(report(msg("docs_title_anchors"), check_anchors(documents), msg("docs_hint_anchors")))
+        found.append(report(msg("docs_title_links"), check_links(documents), msg("docs_hint_links")))
+        found.append(report(msg("docs_title_anchors"), check_anchors(documents), msg("docs_hint_anchors")))
     if args.area == "docs":
         files = [f for f in every if in_docs_area(f)]
         print(msg("docs_area_docs", len(files)))
@@ -768,8 +768,8 @@ def main() -> int:
                                              msg("docs_hint_status")),
             "size": lambda: report(msg("docs_title_size"), check_size(files), msg("docs_hint_size")),
         }
-        passed += [conventions[name]() for name in rule_setting("docs-structure", "checks") if name in conventions]
-        passed += [
+        found += [conventions[name]() for name in rule_setting("docs-structure", "checks") if name in conventions]
+        found += [
             report(msg("docs_title_links"), check_links(files + [f for f in every if platform_document(f)]),
                    msg("docs_hint_links")),
             report(msg("docs_title_secrets"), check_secrets(files),
@@ -781,4 +781,4 @@ def main() -> int:
             report(msg("docs_title_mermaid"), check_mermaid(mermaid_documents(every)),
                    msg("docs_hint_mermaid")),
         ]
-    return 0 if all(passed) else 1
+    return reported([item for problems in found for item in problems])

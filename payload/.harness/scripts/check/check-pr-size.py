@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import (TASK_BASE, ROOT, authored_files, block_lines, change_body, foreign, kit_owned,  # noqa: E402
-                       shell_files, msg, release_change, gate_git, git)
+                       shell_files, msg, release_change, reported, gate_git, git)
 from manifest import methodology, rule_setting, rules_by_id  # noqa: E402
 from markdown_text import without_code  # noqa: E402
 
@@ -92,10 +92,11 @@ def main() -> int:
     if given:
         print(msg("size_reason", given))
         return 0
-    print(msg("size_over", label, rules_by_id()["pr-size"]["doc"]))
+    over = msg("size_over", label, rules_by_id()["pr-size"]["doc"])
+    print(over)
     print(msg("size_largest", ", ".join(f"{path} ({count})" for path, count in
                                         sorted(rows, key=lambda row: -row[1])[:LARGEST])))
-    return 1
+    return reported([over])
 
 
 if __name__ == "__main__":

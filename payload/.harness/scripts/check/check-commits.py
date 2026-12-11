@@ -9,7 +9,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import BASE_BRANCH, LOCK, ROOT, UNCHECKED, base_ref, bash, gate_git, git, harness_file, msg  # noqa: E402
+from ci_common import BASE_BRANCH, LOCK, ROOT, UNCHECKED, base_ref, bash, gate_git, git, harness_file, msg, reported  # noqa: E402
 
 CHECK = harness_file("scripts/check/commit-format.sh")
 
@@ -47,7 +47,7 @@ def main() -> int:
                 print((done.stdout + done.stderr).rstrip())
     if failed:
         print(msg("commits_failed", len(failed), len(commits)))
-        return 1
+        return reported(failed)
     if unchecked:
         return UNCHECKED
     return 0

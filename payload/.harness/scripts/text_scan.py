@@ -4,7 +4,7 @@ import os
 import posixpath
 import re
 from collections.abc import Set
-from ci_common import ROOT, VENDORED, ignored, shell_files, msg, skill_path, tracked as listed
+from ci_common import ROOT, VENDORED, ignored, shell_files, msg, reported, skill_path, tracked as listed
 from code_text import frontend_surface, js_surface, powershell_surface, python_surface
 from shell_text import MSG_LINE, WORKFLOW_ROOT, balanced, lex, shell_surface, workflow_surface
 from text_primitives import KEY, Violation, is_shell, line_of
@@ -268,8 +268,7 @@ def check(files: dict[str, str], surfaces) -> int:
         print(f"{v.path}:{v.line}: {v.rule}: {v.snippet.strip()[:120]}")
     if failed:
         print("\n" + msg("textreg_failed", len(failed)))
-        return 1
-    return 0
+    return reported(failed)
 
 
 def main(extra: tuple = ()) -> int:

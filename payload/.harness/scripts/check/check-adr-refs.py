@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, SKILL_DIRS, dated, doc_path, ignored, listed, msg, kit_record  # noqa: E402
+from ci_common import ROOT, SKILL_DIRS, dated, doc_path, ignored, listed, msg, kit_record, reported  # noqa: E402
 
 ADR_TREE = doc_path("adr")
 
@@ -105,7 +105,7 @@ def main() -> int:
     for item in problems:
         print(item)
     print(msg("adr_failed", len(problems)))
-    return 1
+    return reported(problems)
 
 
 if __name__ == "__main__":

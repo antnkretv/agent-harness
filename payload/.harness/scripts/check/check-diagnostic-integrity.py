@@ -15,7 +15,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import ci_common  # noqa: E402
-from ci_common import TASK_BASE, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, ignored, msg, gate_git, kit_record, template_content, tracked  # noqa: E402
+from ci_common import TASK_BASE, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, ignored, msg, gate_git, kit_record, reported, template_content, tracked  # noqa: E402
 import tool_pins  # noqa: E402
 
 SOURCE_SUFFIXES = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".astro"}
@@ -243,7 +243,7 @@ def main() -> int:
         print(f"{path}:{line}: {reason}")
     if failures or unread:
         print(msg("integrity_failed", len(failures)) if failures else msg("integrity_unread", len(unread)))
-    return 1 if failures else UNCHECKED if unread else 0
+    return reported(failures) or (UNCHECKED if unread else 0)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, ignored, kit_layer, listed, machine_text, msg, kit_record, rule_setting, rules_by_id, say, skill_path, test_file, tracked
+from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, ignored, kit_layer, listed, machine_text, msg, kit_record, reported, rule_setting, rules_by_id, say, skill_path, test_file, tracked
 
 TOOL = "check-comments"
 STANDARD = rules_by_id()["comment-layer"]["doc"]
@@ -365,12 +365,12 @@ def main() -> int:
         return 0
 
     findings = {path: problems for path in files if (problems := inspect(path))}
-    for path in sorted(findings):
-        for number, rule, message in findings[path]:
-            print(f"{path}:{number}: {rule}: {message}")
+    lines = [f"{path}:{number}: {rule}: {message}" for path in sorted(findings) for number, rule, message in findings[path]]
+    for line in lines:
+        print(line)
 
     if not findings:
         return 0
 
     say(TOOL, msg("comments_failed", len(findings), STANDARD), sys.stderr)
-    return 1
+    return reported(lines)

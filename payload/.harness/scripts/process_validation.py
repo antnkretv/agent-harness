@@ -8,7 +8,7 @@ import os
 import re
 import sys
 import tomllib
-from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, step_docs, title_key, workflow, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
 from kit_paths import visible_path
 from manifest import METHODOLOGY, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
@@ -1016,7 +1016,7 @@ def diverged(problems: list[str]) -> int:
     print(msg("pipeline_diverged"), file=sys.stderr)
     for line in problems:
         print(f"  x {line}", file=sys.stderr)
-    return 1
+    return reported(problems)
 
 
 def check_prompts(problems: list[str]) -> None:
