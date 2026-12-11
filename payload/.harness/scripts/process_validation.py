@@ -623,8 +623,8 @@ def check_processes(methodology: dict, problems: list[str]) -> set[str]:
                                   problems)
     problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced)]
     check_actions(facts, actions, problems)
-    for name, values in (("report", ("SessionId", "GateCommand", "PipelineState")),
-                         ("delegate", ("SessionId", "GateCommand", "DelegateDoc")), ("wrong-copy", ("WorkTree",))):
+    for name, values in (("report", ("GateCommand", "PipelineState")),
+                         ("delegate", ("GateCommand", "DelegateDoc")), ("wrong-copy", ("WorkTree",))):
         check_variant(session[name], set(values), f"session.{name}", actions, problems)
     check_entries(methodology, problems)
     return referenced | {step["doc"] for process in declared.values() for step in process["steps"]}

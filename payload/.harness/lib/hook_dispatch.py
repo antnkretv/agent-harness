@@ -11,7 +11,7 @@ from pathlib import Path
 
 from agent_hook import EDITS, PIPELINE_RUN, skill_call, strings, tool
 from executables import bash
-from manifest import git_dir, root, session_file
+from manifest import git_dir, piped as conducted, root, top
 from platform_messages import msg
 
 ROOT = Path(root())
@@ -39,10 +39,9 @@ def piped(payload: dict) -> bool:
         return True
     if PIPELINE_RUN in json.dumps(payload.get("tool_input")):
         return True
-    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
     try:
-        return bool(session) and session_file(ROOT, session).is_file()
-    except OSError:
+        return conducted(top(Path(str(payload.get("cwd") or ROOT))))
+    except (OSError, KeyError):
         return False
 
 

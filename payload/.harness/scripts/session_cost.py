@@ -222,16 +222,6 @@ def active(moments: list[float], windows: tuple[tuple[float, float], ...] = ()) 
     return spent
 
 
-def located(session: str) -> str:
-    if not session or not session.replace("-", "").isalnum():
-        return ""
-    claude = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    codex = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
-    found = glob.glob(os.path.join(glob.escape(claude), "projects", "*", session + ".jsonl"))
-    found += glob.glob(os.path.join(glob.escape(codex), "sessions", "**", f"rollout-*{session}.jsonl"), recursive=True)
-    return max(found, key=os.path.getmtime) if found else ""
-
-
 def subagents(path: str) -> list[str]:
     return sorted(glob.glob(os.path.join(glob.escape(os.path.splitext(path)[0]), "subagents", "*.jsonl")))
 

@@ -719,9 +719,24 @@ def subagent_calls(items: list) -> list[tuple[str, list[str]]]:
             for key, args in asked.items()]
 
 
-def subagent_journal(state: dict) -> str:
-    from change_cost import transcript
+def journals(state: dict) -> list[str]:
+    return state.get("agents", {}).get(state.get("agent", ""), {}).get("journals", [])
 
+
+def noted(state: dict, transcript: str) -> bool:
+    if not transcript or transcript in journals(state):
+        return False
+    state.setdefault("agents", {}).setdefault(state.get("agent", ""), {}).setdefault("journals", []).append(transcript)
+    return True
+
+
+def transcript(state: dict) -> str:
+    found = journals(state)
+    living = [path for path in found if os.path.isfile(path)]
+    return max(living, key=os.path.getmtime) if living else next(iter(found[::-1]), "")
+
+
+def subagent_journal(state: dict) -> str:
     path = transcript(state)
     if not path or not os.path.isfile(path):
         raise RuntimeError(msg("gate_no_subagent"))

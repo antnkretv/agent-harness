@@ -46,16 +46,16 @@ def session_link() -> str:
     return "https://claude.ai/code/session_" + remote.removeprefix("cse_") if remote.startswith("cse_") else ""
 
 
-def session_model(session: str = "") -> str:
+def session_model(state: dict) -> str:
     import session_cost
 
     if os.environ.get("HARNESS_AGENT_RUN"):
         return session_cost.label(os.environ.get("HARNESS_AGENT_MODEL", ""), os.environ.get("HARNESS_AGENT_EFFORT", ""))
-    if not session:
+    if not state:
         return ""
-    import change_cost
+    import session_log
 
-    return session_cost.cost(change_cost.transcript(change_cost.state(session)))["SessionModel"]
+    return session_cost.cost(session_log.transcript(state))["SessionModel"]
 
 
 def authorized(provider: str) -> bool:

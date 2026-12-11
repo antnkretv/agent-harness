@@ -9,10 +9,10 @@ import re
 import sys
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "lib")]
-from manifest import root as project_root, session_file  # noqa: E402
+from manifest import PIPELINE, TASK, main_session, piped, root as project_root, session_folder, task_folder, top  # noqa: E402
 ROOT = Path(project_root())
 from agent_hook import EDITS, PIPELINE_RUN, SHELLS, answer, skill_call, tool as tool_name
-FAULT = ".fault"
+FAULT = "fault.txt"
 PATCH = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
 COMMAND_START = r"(?:^|[;&|(`]|\$\()\s*(?:\S*/)?"
 CLOSE_CLI = re.compile(COMMAND_START + r"(?:gh\s+pr\s+close|glab\s+mr\s+close)\b", re.M)
@@ -52,14 +52,15 @@ def report(error: Exception) -> str:
     return text
 
 
-def fault(event: str, edit: bool, state: Path, error: Exception) -> str:
+def fault(event: str, edit: bool, where: Path, folder: Path, error: Exception) -> str:
     from platform_messages import msg
-    reason = msg("gate_fault", report(error), state.with_suffix(".*"))
+    task = task_folder(where)
+    reason = msg("gate_fault", report(error), task / TASK if task else main_session(where) / PIPELINE)
     if event == "tool":
         return reason if edit else ""
     if event != "stop":
         return reason
-    marker = state.with_suffix(FAULT)
+    marker = folder / FAULT
     try:
         if marker.read_text(encoding="utf-8") == reason:
             return ""
@@ -72,47 +73,47 @@ def fault(event: str, edit: bool, state: Path, error: Exception) -> str:
     return reason
 
 
-def lead(agent: str, event: str, payload: dict, session: str, tool: dict, starting: bool) -> str:
+def lead(agent: str, event: str, payload: dict, where: Path, tool: dict, starting: bool) -> str:
     sys.path[:0] = [str(Path(__file__).parents[1] / "scripts")]
     import script_paths  # noqa: F401
     import pipeline_next as pipeline
 
     transcript = str(payload.get("transcript_path") or "")
     if event == "prompt":
-        return pipeline.on_prompt(ROOT, session, transcript, str(payload.get("prompt") or ""))
+        return pipeline.on_prompt(where, transcript, str(payload.get("prompt") or ""))
     if starting:
         if not pipeline.starts(tool.get("command")):
             return ""
-        if refusal := pipeline.after_close(ROOT, session, True, []):
+        if refusal := pipeline.after_close(where, True, []):
             return refusal
-        pipeline.engage(ROOT, session, agent, transcript)
+        pipeline.engage(where, agent, transcript)
         return ""
-    state = pipeline.live(ROOT, session)
+    state = pipeline.live(where)
     if not state:
-        return pipeline.after_close(ROOT, session, False, targets(tool)) if event == "tool" else ""
+        return pipeline.after_close(where, False, targets(tool)) if event == "tool" else ""
     if event == "tool":
-        return pipeline.before_edit(ROOT, state, targets(tool))
-    return pipeline.on_stop(ROOT, state, transcript)
+        return pipeline.before_edit(where, state, targets(tool))
+    return pipeline.on_stop(where, state, transcript)
 
 
 def gate(agent: str, event: str, payload: dict) -> str:
-    session = str(payload.get("session_id") or payload.get("conversation_id") or "")
+    where = top(Path(str(payload.get("cwd") or ROOT)))
     tool = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     edit = tool_name(payload) in EDITS
     starting = event == "tool" and not edit
-    if not session or starting and PIPELINE_RUN not in json.dumps(tool):
+    if starting and PIPELINE_RUN not in json.dumps(tool) or not (where / ".git").exists():
         return ""
-    state = session_file(ROOT, session)
     entering = event == "prompt" and skill_call(str(payload.get("prompt") or "")) is not None
-    if not starting and not entering and not state.is_file():
+    if not starting and not entering and not piped(where):
         return ""
+    folder = session_folder(where)
     try:
-        text = lead(agent, event, payload, session, tool, starting)
+        text = lead(agent, event, payload, where, tool, starting)
     except Exception as error:
-        return fault(event, edit, state, error)
+        return fault(event, edit, where, folder, error)
     if event == "stop":
         with suppress(OSError):
-            state.with_suffix(FAULT).unlink(missing_ok=True)
+            (folder / FAULT).unlink(missing_ok=True)
     return text
 
 
