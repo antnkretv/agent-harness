@@ -312,23 +312,24 @@ def entry(root: Path, base: str, branch: str) -> dict:
 
 
 def attach(root: Path, data: dict) -> None:
-    main = main_session(root) / PIPELINE
-    doc = json_file(main)
-    state = doc.get("pipeline", {})
-    held = state.get("task") or state.get("branch")
-    if state.get("done") or not state.get("since") and not held or held == data["branch"]:
-        return
-    agents = doc.get("agents", {})
-    if held:
-        old = json_file(Workspace(root).record(held))
-        source, agents = old.get("pipeline", state), old.get("agents", agents)
-        heard = source.get("heard", {})
-        state = {**fresh_state(source.get("agent", "")), "entry": dict(heard), "heard": heard}
-    record = Workspace(root).record(data["branch"])
-    task = json_file(record)
-    task.update(pipeline={key: value for key, value in state.items() if key not in ("entry", "agents")}, agents=agents)
-    write_json(record, task)
-    write_json(main, {"pipeline": {"task": data["branch"], "entry": state.get("entry", {})}})
+    clone = Workspace(root).main
+    main = main_session(clone) / PIPELINE
+    main.parent.mkdir(parents=True, exist_ok=True)
+    with locked(main.parent / "state.lock"):
+        doc = json_file(main)
+        state = doc.get("pipeline", {})
+        held = state.get("task")
+        if state.get("done") or not state.get("since") and not held or held == data["branch"]:
+            return
+        agents = doc.get("agents", {})
+        if held:
+            old = json_file(Workspace(root).record(held))
+            source, agents = old.get("pipeline", state), old.get("agents", agents)
+            heard = source.get("heard", {})
+            state = {**fresh_state(source.get("agent", "")), "entry": dict(heard), "heard": heard}
+        write_json(main, {"pipeline": {"task": data["branch"], "entry": state.get("entry", {})}})
+    with state_lock(clone):
+        save(clone, {**state, "agents": agents})
 
 
 def change_of(workspace: Workspace, data: dict, state: dict):
