@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import cache
 import re
 
 
@@ -23,9 +24,14 @@ def glob_pattern(pattern: str) -> str:
     return found
 
 
-def glob_matches(pattern: str, path: str) -> bool:
+@cache
+def compiled(pattern: str) -> tuple[re.Pattern, bool]:
     pattern = pattern.strip().removeprefix("./")
     if pattern.endswith("/"):
         pattern += "**"
-    expression = re.compile(glob_pattern(pattern))
-    return bool(expression.fullmatch(path) or ("/" not in pattern and expression.fullmatch(path.rsplit("/", 1)[-1])))
+    return re.compile(glob_pattern(pattern)), "/" not in pattern
+
+
+def glob_matches(pattern: str, path: str) -> bool:
+    expression, bare = compiled(pattern)
+    return bool(expression.fullmatch(path) or (bare and expression.fullmatch(path.rsplit("/", 1)[-1])))
