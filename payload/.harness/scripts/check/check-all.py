@@ -266,13 +266,13 @@ def report(outcomes: list[Outcome]) -> int:
 
 
 def staged(outcomes: list[Outcome], path: str) -> None:
-    kit = {record["id"] for record in methodology("rules")}
-    failed = sorted({o.rule for o in outcomes if o.rule in kit and o.status == "failed" and o.code == 1})
+    red = [o for o in outcomes if o.rule and o.status == "failed" and o.code == 1]
+    counts = {o.rule: len(set().union(*(other.findings for other in red if other.rule == o.rule))) for o in red}
+    failed = sorted(set(counts) & {record["id"] for record in methodology("rules")})
     roles = [o.role for o in outcomes if o.role and o.status == "failed" and o.code not in NOT_RUN]
-    rest = [o for o in outcomes if o.status in ("failed", "error") and o.rule not in failed and o.role not in roles]
+    rest = [o for o in outcomes if o.status in ("failed", "error") and o.rule not in counts and o.role not in roles]
     unchecked = [f"{o.title} - {o.reason or o.note}" for o in rest if o.code in NOT_RUN]
     left = [f"{o.title} - {o.note}" for o in rest if o.code not in NOT_RUN]
-    counts = {rule: len(set().union(*(o.findings for o in outcomes if o.rule == rule))) for rule in failed}
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"failed": failed, "counts": counts, "roles": roles, "unchecked": unchecked, "left": left,
                    "tails": {o.role or o.title: o.tail for o in outcomes if o.tail and (o.role in roles or o in rest)}},

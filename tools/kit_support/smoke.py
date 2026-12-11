@@ -830,6 +830,7 @@ class Smoke:
         stray = self.terminal(self.installer(self.kit) + ["init", "--archive", str(self.archive_of(self.kit)), "--target", str(self.repo),
                                                           *self.flags(), '--answer=apps.extra.entries={"architecture": {"enabled": false}}'])
         self.check("app_stray", stray.code != 0 and not (self.repo / PROJECT).exists())
+        self.owner_answers["modules.secret-scan"] = "on"
         done = self.init()
         passed = done.code == 0
         self.check("fresh_init", passed)
@@ -838,6 +839,7 @@ class Smoke:
         self.expect("fresh_hint", self.apply() + ["--stage-gates"], reason="apply --stage-gates")
         self.check("fresh_unstaged", not any(entry.get("enabled") is False for entry in self.read_json(PROJECT).get("rules", {}).values()))
         self.write("docs/broken.md", "# Ссылка\n\n[Битая](gone.md).\n")
+        self.write("config/leak.env", "token = ghp_" + "Zx8Kq2Lm4Np6Rs8Tv0Wy2Ab4Cd6Ef8Gh0Ij2\n")
         manifest = self.read_json(PROJECT)
         manifest["apps"] = [{"id": "svc", "path": ".", "stack": "other",
                              "entries": {"architecture": {"enabled": True, "command": "echo SMOKE_TAIL_MARK; exit 1"}}}]
@@ -849,7 +851,8 @@ class Smoke:
         counted = json.loads(summary.read_text(encoding="utf-8")).get("counts") if summary.is_file() else None
         stage = run(self.apply() + ["--stage-gates"], self.repo)
         self.check("stage_gates", stage.returncode == 0 and "SMOKE_TAIL_MARK" in stage.stdout + stage.stderr)
-        self.check("stage_rule_count", (counted or {}).get("docs-structure") == 1 and all(counted.values()))
+        self.check("stage_rule_count", (counted or {}).get("docs-structure") == 1 and counted.get("secret-scan") == 1
+                   and all(counted.values()))
         if stage.returncode or (counted or {}).get("docs-structure") != 1:
             print(stage.stdout + stage.stderr, counted, flush=True)
         self.check("stage_role_off", any(entry.get("enabled") is False
