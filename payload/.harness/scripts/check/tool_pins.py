@@ -7,6 +7,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import agent_provider
 import ci_common
 import dotnet_sdk
 import node_stack
@@ -15,7 +16,7 @@ from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, app_prefix, dated, doc_path, 
 ROOT = Path(ci_common.ROOT)
 SETUP_NODE_ACTION = ROOT / ".github" / "actions" / "setup-node" / "action.yml"
 
-AGENT_SECRETS = ("claude_code_oauth_token:", "claude-oauth-token:")
+AGENT_SECRETS = tuple(f"{name.lower()}:" for name in agent_provider.SECRETS)
 COMMIT_DIGEST = re.compile(r"^[0-9a-f]{40}$")
 ACTION_REF = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
 PLUGIN_REF = re.compile(r"^\s*(plugins|plugin_marketplaces):\s*(\S.*?)\s*$")

@@ -117,7 +117,7 @@ def edit_cases(work: Path) -> None:
         journal = work / "session.jsonl"
         journal.write_text("", encoding="utf-8")
         facts: dict = {}
-        state = {"rounds": [], "entry": {}, "agent": "claude", "agents": {"claude": {"journals": [str(journal)]}}, "facts": facts}
+        state = {"rounds": [], "entry": {}, "agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}, "facts": facts}
         context = SimpleNamespace(path=tree, data={"branch": "", "base": "HEAD", "path": str(tree)}, state=state,
                                   head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: work / name,
                                   remembered=lambda name, default=None: facts.get(name, default))

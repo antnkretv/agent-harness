@@ -12,13 +12,22 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from agent_hook import known
+from manifest import AGENTS
 from platform_messages import msg
 
 SKILLS = ".agents/skills"
 RULES = ".agents/rules"
-ADAPTERS = ((".claude", ".md", True), (".cursor", ".mdc", False))
-AGENT_FOLDERS = {"agents/claude-code": ".claude", "agents/codex": ".codex", "agents/cursor": ".cursor"}
-RULE_FOLDERS = tuple(f"{folder}/rules" for folder in sorted(AGENT_FOLDERS.values()))
+PROVIDERS = [spec["provider"] for spec in known().values()]
+AGENT_FOLDERS = {f"{AGENTS}/{kind}": spec["provider"]["folder"] for kind, spec in known().items()}
+FOLDERS = tuple(sorted(AGENT_FOLDERS.values()))
+AGENT_DIRS = tuple(f"{folder}/" for folder in FOLDERS)
+ADAPTERS = tuple(sorted((provider["folder"], provider["rules"], provider.get("skills", False)) for provider in PROVIDERS
+                        if provider.get("rules")))
+RULE_FOLDERS = tuple(f"{folder}/rules" for folder in FOLDERS)
+AGENT_SUFFIXES = tuple(sorted({suffix for _, suffix, _ in ADAPTERS} - {".md"}))
+RULE_SUFFIXES = (".md", *AGENT_SUFFIXES)
+INSTRUCTIONS = tuple(sorted(provider["instructions"] for provider in PROVIDERS if provider.get("instructions")))
 
 
 def linked(path: str | os.PathLike[str]) -> bool:

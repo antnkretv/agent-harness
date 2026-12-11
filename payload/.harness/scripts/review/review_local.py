@@ -11,6 +11,7 @@ import session_log
 import text_data
 import text_templates
 from agent_models import Outcome, SessionError
+from agent_hook import agent
 import argparse
 import importlib.util
 import json
@@ -173,12 +174,13 @@ def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, sta
 
 def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: str, stamp: dict) -> dict:
     try:
-        items = session_log.subagent_answered(journal, item["prompt"], item["response"])
+        runner = agent(plan["provider"])
+        items = session_log.subagent_answered(runner, journal, item["prompt"], item["response"])
         text = Path(item["response"]).read_text(encoding="utf-8")
         data = agent_results.json_object(text)
         result, comments = agent_results.verdict(plan["provider"], Outcome(text=text, structured=data)) \
             if isinstance(data, dict) and "verdict" in data else (text, None)
-        covered = agent_results.coverage(items, Path(plan["head"]), os.path.join(work, INPUT_DIR), journal)
+        covered = agent_results.coverage(runner, items, Path(plan["head"]), os.path.join(work, INPUT_DIR), journal)
     except (SessionError, RuntimeError, OSError) as error:
         return {"id": entry["id"], "state": "", "problem": str(error)}
     return format_result(entry, result, mark, plan["reason"], work, covered, stamp, session_cost.values({}, None), comments)
@@ -274,7 +276,7 @@ def run(args: argparse.Namespace) -> int:
     if change is None or change.head_sha != git("rev-parse", "HEAD") or not getattr(change, "base_sha", ""):
         say(TOOL, msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"), sys.stderr)
         return 1
-    from pipeline_next import agent_kind, resolve
+    from pipeline_next import resolve
 
     state = resolve(Path(ROOT))
     journal = session_log.subagent_journal(state)
@@ -302,7 +304,7 @@ def run(args: argparse.Namespace) -> int:
     base = os.path.join(head, BASE_CONFIG)
     try:
         prepare_tree(base_ref, head, base)
-        return review(args, base_ref, work, head, base, agent_kind(state["agent"]))
+        return review(args, base_ref, work, head, base, state["agent"])
     except BaseException:
         drop_tree(head, base)
         raise

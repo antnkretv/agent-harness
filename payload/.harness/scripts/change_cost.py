@@ -69,15 +69,17 @@ def windows(spent: dict, rounds: list[dict]) -> tuple[tuple[float, float], ...]:
     return tuple((start, end) for start, end in merged)
 
 
-def own(state: dict, spent: dict, known: dict | None = None) -> dict:
-    from agent_provider import journaled_agents
+def transcripts(state: dict) -> bool:
+    return bool(session_log.runner(state).provider.get("transcripts"))
 
+
+def own(state: dict, spent: dict, known: dict | None = None) -> dict:
     path = session_log.transcript(state)
     since = min((str(value) for value in (state.get("since"), (known or {}).get("since")) if value),
                 key=moment, default="")
-    if state.get("agent") and state["agent"] not in journaled_agents():
+    if state.get("agent") and not transcripts(state):
         return {**ZERO, "since": since, "journal": True}
-    dev = session_cost.session(path, spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
+    dev = session_cost.session(path, session_log.runner(state), spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
         if path else None
     if not dev or not dev["read"]:
         return {**ZERO, "since": since}
@@ -98,16 +100,12 @@ def key(state: dict) -> str:
     return Path(session_log.transcript(state)).stem or state.get("since", "")
 
 
-def journaled(state: dict) -> bool:
-    from agent_provider import journaled_agents
-
-    return state.get("agent") in journaled_agents() or bool(session_log.transcript(state))
+def transcribed(state: dict) -> bool:
+    return transcripts(state) or bool(session_log.transcript(state))
 
 
 def pending(state: dict) -> bool:
-    from agent_provider import journaled_agents
-
-    return not session_log.transcript(state) and state.get("agent") in journaled_agents()
+    return not session_log.transcript(state) and transcripts(state)
 
 
 def entry(text: str, template: str) -> tuple[str, dict] | None:
@@ -207,9 +205,10 @@ def documents(state: dict, work: Path) -> dict:
     import pipeline_next
 
     since = moment(state.get("since", ""))
-    items = [item for log in (path, *session_cost.subagents(path)) for item in session_log.journal(log, since)]
-    docs = session_log.top(session_log.reads(items, str(work), str(pipeline_next.common_dir(work).parent), skills=True))
-    return {"documents": docs, "kind": pipeline_next.agent_kind(state.get("agent", ""))} if docs else {}
+    runner = session_log.runner(state)
+    items = [item for log in (path, *runner.subjournals(path)) for item in session_log.journal(log, since)]
+    docs = session_log.top(session_log.reads(runner, items, str(work), str(pipeline_next.common_dir(work).parent), skills=True))
+    return {"documents": docs, "kind": state.get("agent", "")} if docs else {}
 
 
 def round_result(number: int, state: dict, head: str, verdict: str) -> None:

@@ -450,6 +450,44 @@ class Smoke:
                     reason="trailing whitespace")
         run(["git", "reset", "-q", "--hard", "HEAD~1"], self.repo)
 
+    def foreign_agent(self) -> None:
+        kit = (self.repo / ".harness/kit").resolve()
+        catalog_path = kit / "state" / "modules.json"
+        saved = catalog_path.read_text(encoding="utf-8")
+        data = json.loads(saved)
+        agents = data["modules"]["agents"]["extensions"]
+        provider = {**next(iter(agents.values()))["provider"], "hook": "probe", "folder": ".probe", "journaled": True}
+        agents["probe"] = {"title": "Probe", "adapter": "agent_probe.Probe", "provider": provider}
+        adapter = kit / "lib" / "agent_probe.py"
+        try:
+            catalog_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            adapter.write_text("from agent_hook import Agent\n\n\nclass Probe(Agent):\n"
+                               "    def refuse(self, event, text):\n        return {'probe': event, 'deny': text}, 0\n\n"
+                               "    def subagents(self, items):\n"
+                               "        return [(item['ask'], [item['said']]) for item in items if 'ask' in item]\n",
+                               encoding="utf-8")
+            payload = json.dumps({"tool_name": "Read", "tool_input": {"file_path": SETTINGS}})
+            done = run(["bash", "-c", f"printf '%s' '{payload}' | .harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate probe tool"],
+                       self.repo)
+            answer = json.loads(done.stdout or "{}")
+            self.check("probe_settings_denied", done.returncode == 0 and answer.get("probe") == "tool" and bool(answer.get("deny")))
+            task = {"type": "tool_call", "call_id": "s1", "tool_call": {"taskToolCall": {
+                "args": {"prompt": "Проверь дифф", "subagentType": "reviewer"}, "result": {"success": {"text": "Находок нет"}}}}}
+            for kind, row in (("probe", {"ask": "Проверь дифф", "said": "Находок нет"}), ("cursor", task)):
+                journal, prompt, response = (self.work / f"{kind}.{name}" for name in ("jsonl", "prompt.md", "response.md"))
+                journal.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+                prompt.write_text("Проверь дифф\n", encoding="utf-8")
+                verify = ("import sys\nsys.path[:0] = ['.harness/kit/lib', '.harness/kit/scripts']\nimport session_log\n"
+                          f"state = {{'agent': {kind!r}, 'agents': {{{kind!r}: {{'journals': [{str(journal)!r}]}}}}}}\n"
+                          "session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), "
+                          f"{str(prompt)!r}, {str(response)!r})\n")
+                for title, said, code in (("subagent_journaled", "Находок нет", 0), ("subagent_other", "Есть находка", -1)):
+                    response.write_text(said + "\n", encoding="utf-8")
+                    self.expect(step(title, kind), [sys.executable, "-c", verify], code, reason="" if code == 0 else str(journal))
+        finally:
+            catalog_path.write_text(saved, encoding="utf-8")
+            adapter.unlink(missing_ok=True)
+
     def drafted(self, name: str) -> bool:
         done = run([sys.executable, ".harness/kit/scripts/text_templates.py", "form", name], self.repo)
         draft = Path(done.stdout.strip())
@@ -874,7 +912,7 @@ class Smoke:
                 ("rule_clash", ".cursor/rules/backend/Coding.mdc", rule,
                  ".cursor/rules/backend/Coding.mdc и .agents/rules/backend/coding.md"),
                 ("rule_kit_name", ".cursor/rules/ah-specs.mdc", rule, ".cursor/rules/ah-specs.mdc и .agents/rules/ah-specs.md"),
-                ("rule_cursor_md", ".cursor/rules/notes.md", "# Notes\n", ".cursor/rules/notes.md: Cursor")):
+                ("rule_cursor_md", ".cursor/rules/notes.md", "# Notes\n", ".cursor/rules/notes.md")):
             self.write(path, text)
             run(["git", "add", "-f", "--", path], self.repo)
             self.expect(key, self.apply(), -1, reason=reason)
@@ -1065,6 +1103,7 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
             scenario.gates()
             scenario.interpreter()
             scenario.refusals()
+            scenario.foreign_agent()
             scenario.templated()
             for adapter in adapters:
                 getattr(scenario, adapter)()

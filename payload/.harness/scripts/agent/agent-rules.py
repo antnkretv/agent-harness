@@ -22,10 +22,11 @@ from git_command import git_run  # noqa: E402
 
 ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
-RULE_SUFFIXES = (".md", ".mdc")
-CURSOR_RULES = ".cursor/rules"
+FOLDER_SUFFIX = {f"{folder}/rules": suffix for folder, suffix, _ in agent_links.ADAPTERS}
+PLAIN_RULES = tuple(f"{folder}/" for folder, suffix, _ in agent_links.ADAPTERS if suffix == ".md")
 KIT_RULE = "ah-"
-CURSOR_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
+AGENT_SUFFIX = re.compile(r"(?:" + "|".join(map(re.escape, agent_links.AGENT_SUFFIXES)) + r")\b" if agent_links.AGENT_SUFFIXES else r"(?!)")
+AGENT_FORMAT = re.compile(r"(?<![\w./-])" + AGENT_SUFFIX.pattern)
 MANIFEST = ".harness/project/manifest.json"
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 LINK = re.compile(r"(\[[^\]]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
@@ -216,14 +217,14 @@ class Plan:
     def rules(self) -> None:
         for directory in ADAPTER_RULES:
             for path in own_tree(directory):
-                if not path.endswith(RULE_SUFFIXES) or path not in self.tracked:
+                if not path.endswith(agent_links.RULE_SUFFIXES) or path not in self.tracked:
                     continue
-                if directory == CURSOR_RULES and path.endswith(".md"):
-                    self.problems.append(msg("agent_rules_cursor_md", path, agent_links.RULES))
+                if FOLDER_SUFFIX.get(directory, ".md") != ".md" and path.endswith(".md"):
+                    self.problems.append(msg("agent_rules_folder_md", path, FOLDER_SUFFIX[directory], agent_links.RULES))
                 else:
                     self.place_rule(path, directory)
         for path in own_tree(agent_links.RULES):
-            if path.endswith(".mdc") and path not in self.owned:
+            if path.endswith(agent_links.AGENT_SUFFIXES) and path not in self.owned:
                 self.place_rule(path, agent_links.RULES)
 
     def skills(self) -> None:
@@ -305,9 +306,13 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> tuple[str, 
     return outside_code(text, lambda part, start: pattern.sub(lambda found: outside_spans(found, start), part)), lost
 
 
+def plain(path: str) -> str:
+    return re.sub(AGENT_SUFFIX.pattern + "$", ".md", path)
+
+
 def settled(path: str) -> str:
     root = next((root for root in ADAPTER_RULES if path.startswith(root + "/")), "")
-    target = agent_links.RULES + re.sub(r"\.mdc$", ".md", path[len(root):]) if root else path
+    target = agent_links.RULES + plain(path[len(root):]) if root else path
     return target if os.path.isfile(os.path.join(ROOT, target)) else path
 
 
@@ -330,7 +335,7 @@ def outside_code(text: str, change) -> str:
 
 class Mentions:
 
-    ADAPTER_PATH = re.compile(r"(?<![\w./@-])((?:\.cursor|\.claude|\.codex)/(?:rules|skills)(?:/(?:[\w.@+*?-]|\{[^{}/\s]*\})+)*/?)")
+    ADAPTER_PATH = re.compile(r"(?<![\w./@-])((?:" + "|".join(map(re.escape, agent_links.FOLDERS)) + r")/(?:rules|skills)(?:/(?:[\w.@+*?-]|\{[^{}/\s]*\})+)*/?)")
 
     def __init__(self, plan: Plan) -> None:
         self.olds = dict(plan.moves)
@@ -353,8 +358,8 @@ class Mentions:
             places = [place for place in self.ADAPTER_PATH.findall(line) if place.rstrip("/").startswith(self.roots)
                       or place.rstrip("/") in self.roots]
             found += [msg("agent_rules_mention", path, number, place) for place in places]
-            if any(old.endswith(".mdc") for old in self.olds):
-                found += [msg("agent_rules_mention", path, number, ".mdc") for _ in CURSOR_FORMAT.finditer(line)]
+            if any(old.endswith(agent_links.AGENT_SUFFIXES) for old in self.olds):
+                found += [msg("agent_rules_mention", path, number, suffix.group(0)) for suffix in AGENT_FORMAT.finditer(line)]
         return found
 
     def translated(self, pattern: str) -> str:
@@ -362,7 +367,7 @@ class Mentions:
             pattern = pattern.replace(root, agent_links.RULES)
         for root in ADAPTER_SKILLS:
             pattern = pattern.replace(root, agent_links.SKILLS)
-        return re.sub(r"\.mdc\b", ".md", pattern)
+        return AGENT_SUFFIX.sub(".md", pattern)
 
     def matchers(self, values: list[str]) -> list[str]:
         result: list[str] = []
@@ -402,7 +407,7 @@ def compose(plan: Plan) -> dict[str, str]:
         if original is None:
             continue
         final = plan.moved(path)
-        markdown = path.endswith((".md", ".mdc"))
+        markdown = path.endswith(agent_links.RULE_SUFFIXES)
         text, lost = rewrite_links(original, path, final, plan) if markdown else (original, [])
         rule = markdown and final.startswith(agent_links.RULES + "/")
         crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")
@@ -414,7 +419,7 @@ def compose(plan: Plan) -> dict[str, str]:
             before = matchers_of(keys)
             matchers = mentions.matchers(before)
             if path != final or matchers != before:
-                if not before and path.startswith(".claude/"):
+                if not before and path.startswith(PLAIN_RULES):
                     keys["alwaysApply"] = "true"
                 keys["globs"], keys["paths"] = matchers, matchers
                 keys.setdefault("description", heading(body, fallback))

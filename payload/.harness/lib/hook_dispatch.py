@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from agent_hook import EDITS, PIPELINE_RUN, skill_call, strings, tool
+from agent_hook import EDITS, PIPELINE_RUN, Agent, hooked, skill_call, strings, tool
 from executables import bash
 from manifest import installed_file, piped as conducted, root, top
 from platform_messages import msg
@@ -82,14 +82,13 @@ def ready(name: str, network: bool) -> tuple[Path, bool]:
     return script_of(name) or sys.exit(msg("hook_unknown", name)), True
 
 
-def refused(said: str, name: str, rest: list[str]) -> int:
-    if name == "cursor-relay" or rest[:1] == ["cursor"]:
-        answer = {"continue": False, "user_message": said} if rest[1:2] == ["prompt"] else \
-            {"permission": "deny", "user_message": said, "agent_message": said}
+def refused(said: str, agent: Agent, rest: list[str]) -> int:
+    answer, code = agent.refuse((rest[1:2] or [""])[0], said)
+    if answer is None:
+        print(said, file=sys.stderr)
+    else:
         print(json.dumps(answer, ensure_ascii=False))
-        return 0
-    print(said, file=sys.stderr)
-    return 0 if "stop" in rest else 2
+    return code
 
 
 def run(script: Path, name: str, rest: list[str], given: "bytes | None", fresh: bool) -> int:
@@ -117,6 +116,7 @@ def main(args: list[str]) -> int:
     if not args or not args[0].replace("-", "").isalnum():
         sys.exit(msg("hook_usage"))
     name, rest, given = args[0], args[1:], None
+    agent = hooked(rest[0] if rest else "")
     if name != START:
         given = sys.stdin.buffer.read() if sys.stdin else b""
         try:
@@ -125,7 +125,7 @@ def main(args: list[str]) -> int:
             payload = {}
         payload = payload if isinstance(payload, dict) else {}
         if secret_read(payload):
-            return refused(msg("settings_read"), name, rest)
+            return refused(msg("settings_read"), agent, rest)
         if not piped(payload) and not (name == "agent-deny" and pushed(payload)):
             return 0
     try:
@@ -133,10 +133,13 @@ def main(args: list[str]) -> int:
     except (SystemExit, Exception) as error:
         reason = str(error.code) if isinstance(error, SystemExit) else (str(error) or type(error).__name__)
         if name != START:
-            return refused(msg("hook_refused", reason), name, rest)
-        if rest[:1] == ["claude"]:
-            print(json.dumps({"systemMessage": msg("start_unplaced", reason)}, ensure_ascii=False))
-        else:
+            return refused(msg("hook_refused", reason), agent, rest)
+        notice = agent.notice(msg("start_unplaced", reason))
+        if notice is None:
             print(msg("start_unplaced", reason), file=sys.stderr)
+        else:
+            print(json.dumps(notice, ensure_ascii=False))
         return 0
+    if name == START:
+        os.environ.update(agent.start_env())
     return run(script, name, rest, given, fresh)

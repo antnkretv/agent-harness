@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import ROOT, SKILL_DIRS, dated, doc_path, ignored, listed, msg, kit_record, reported  # noqa: E402
+from agent_links import RULE_SUFFIXES  # noqa: E402
 
 ADR_TREE = doc_path("adr")
 
@@ -97,7 +98,7 @@ def main() -> int:
     scope.add_argument("--docs", action="store_true")
     args = parser.parse_args()
 
-    paths = args.files or [path for path in listed() if not args.docs or path.endswith((".md", ".mdc"))]
+    paths = args.files or [path for path in listed() if not args.docs or path.endswith(RULE_SUFFIXES)]
     problems = inspect(paths)
     if not problems:
         return 0

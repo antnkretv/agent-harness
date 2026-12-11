@@ -157,7 +157,7 @@ def opened(context, stage: dict, step: dict):
     if not context.pull or not context.pull.draft and not context.state.get("rounds"):
         return act("draft", draft_values(context))
     kept = change_cost.kept(context.pull.body)
-    if not kept or kept[0] == change_cost.key(context.state) and change_cost.missing(kept[1]) and change_cost.journaled(context.state):
+    if not kept or kept[0] == change_cost.key(context.state) and change_cost.missing(kept[1]) and change_cost.transcribed(context.state):
         number = context.pull.number
         return act("stats", {"ChangeNumber": number, "DescriptionFlags": description_flags(context, number)})
     return None
@@ -319,12 +319,12 @@ def edit_files(context, name: str) -> tuple[Path, Path]:
 
 
 def verify(context, name: str, before: str, after: str) -> None:
-    from session_log import subagent_answered, subagent_journal
+    from session_log import runner, subagent_answered, subagent_journal
 
     tree = str(context.path)
     items = edit_prompt(context, name, before)[1]
     prompt, response = edit_files(context, name)
-    subagent_answered(subagent_journal(context.state), str(prompt), str(response))
+    subagent_answered(runner(context.state), subagent_journal(context.state), str(prompt), str(response))
     if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
             or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
         raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))

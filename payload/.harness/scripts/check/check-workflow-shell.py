@@ -24,17 +24,17 @@ def blocks(path: str):
             index += 1
             continue
         indent = len(lines[index]) - len(lines[index].lstrip())
-        body, cursor = [], index + 1
-        while cursor < len(lines):
-            line = lines[cursor]
+        body, position = [], index + 1
+        while position < len(lines):
+            line = lines[position]
             if line.strip() and len(line) - len(line.lstrip()) <= indent:
                 break
             body.append(line)
-            cursor += 1
+            position += 1
         window = lines[max(0, index - 12):index]
         if not any(CUSTOM_SHELL.match(l) for l in window):
             yield index + 2, body
-        index = cursor
+        index = position
 
 
 def statements(body: list[str]):

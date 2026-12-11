@@ -164,6 +164,7 @@
       "extensions": {
         "claude-code": {
           "title": "Claude Code",
+          "adapter": "agent_claude_code.ClaudeCode",
           "settings": {
             "cli": {"shape": "text", "kind": "decision", "default": "2.1.280", "pattern": "[A-Za-z0-9_.-]+|latest"}
           },
@@ -175,8 +176,13 @@
             "efforts": {"medium": "medium", "high": "high", "max": "max"},
             "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
             "hook": "claude",
+            "folder": ".claude",
+            "instructions": "CLAUDE.md",
+            "rules": ".md",
+            "skills": true,
             "skillPrefix": "/",
             "journaled": true,
+            "transcripts": true,
             "secretOptional": false,
             "strayCredentials": [],
             "denies": []
@@ -187,6 +193,7 @@
         },
         "codex": {
           "title": "Codex",
+          "adapter": "agent_codex.Codex",
           "settings": {
             "cli": {"shape": "text", "kind": "decision", "default": "0.162.1", "pattern": "[A-Za-z0-9_.-]+|latest"},
             "auth": {
@@ -205,8 +212,10 @@
             "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
             "commonPrompt": ".harness/kit/prompts/agent/unattended-codex.md",
             "hook": "codex",
+            "folder": ".codex",
             "skillPrefix": "$",
             "journaled": true,
+            "transcripts": true,
             "secretOptional": true,
             "strayCredentials": ["OPENAI_API_KEY"],
             "denies": ["Bash(gh pr merge:*)", "Bash(gh issue close:*)", "Bash(glab mr merge:*)", "Bash(glab issue close:*)"]
@@ -214,6 +223,7 @@
         },
         "cursor": {
           "title": "Cursor",
+          "adapter": "agent_cursor.Cursor",
           "settings": {
             "cli": {"shape": "text", "kind": "decision", "default": "2026.10.22-27dcf5f", "pattern": "[A-Za-z0-9_.-]+|latest"}
           },
@@ -224,8 +234,11 @@
             "efforts": {},
             "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
             "hook": "cursor",
+            "folder": ".cursor",
+            "rules": ".mdc",
             "skillPrefix": "/",
-            "journaled": false,
+            "journaled": true,
+            "transcripts": false,
             "secretOptional": false,
             "strayCredentials": [],
             "denies": []

@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from agent_hook import skill_call
+from agent_hook import agent, hooked, skill_call
 from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
 from manifest import PIPELINE, TASK, common_dir, json_file, main_session, module_paths, session_folder, task_folder
@@ -49,12 +49,6 @@ class Step:
     poll: bool = False
     key: str = ""
     spec: dict | None = None
-
-
-def agent_kind(agent: str) -> str:
-    from agent_provider import hook_kind
-
-    return hook_kind(agent)
 
 
 def now() -> str:
@@ -167,7 +161,7 @@ def fresh_state(agent: str) -> dict:
 def engage(root: Path, agent: str, transcript: str = "") -> dict:
     state = live(root)
     if not state:
-        state = fresh_state(agent)
+        state = fresh_state(hooked(agent).kind)
         save(root, state)
     remember(root, state, transcript)
     return state
@@ -371,7 +365,7 @@ def summary(root: Path, state: dict, text: str) -> str:
     if step.report is None:
         raise RuntimeError(msg("gate_report_none"))
     text = text_templates.render("report/session", {**step.report, "SessionSummary": text_data.inert(text.strip()),
-                                                    **session_cost.cost(session_log.transcript(state))})
+                                                    **session_cost.cost(session_log.transcript(state), session_log.runner(state))})
     if step.anchor:
         close(root, state)
     return text
@@ -835,9 +829,8 @@ def inherited(state: dict) -> str:
     skill = engine.skill_of(pipeline_of(entry))
     flags = [f"--{flag} {str(entry[flag]).removeprefix('origin/') if flag == 'base' else entry[flag]}"
              for flag in engine.skills()[skill]["flags"] if flag in entry]
-    from agent_provider import KINDS
 
-    return " ".join([KINDS[agent_kind(state.get("agent", ""))]["skillPrefix"] + skill, *flags])
+    return " ".join([agent(state.get("agent", "")).provider["skillPrefix"] + skill, *flags])
 
 
 def alive(pid: int) -> bool:
@@ -877,7 +870,8 @@ def delegating(root: Path) -> bool:
 def delegate(root: Path, path: str) -> int:
     prompt, response = delegated_files(root)
     if prompt.is_file() and response.is_file():
-        session_log.subagent_answered(session_log.subagent_journal(load(root)), str(prompt), str(response))
+        state = load(root)
+        session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), str(prompt), str(response))
         print(response.read_text(encoding="utf-8"))
         prompt.unlink()
         response.unlink()

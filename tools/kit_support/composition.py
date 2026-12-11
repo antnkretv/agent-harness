@@ -163,6 +163,7 @@ def composition(kit: dict) -> list[str]:
     problems += workflow_role_problems(modules)
     problems += event_reader_problems(modules, methodology)
     problems += adapter_problems(kit, modules)
+    problems += agent_name_problems(kit, modules)
     problems += wiring_problems(kit, files, paths)
     problems += reference_problems(kit, modules)
     problems += rule_reference_problems(methodology)
@@ -274,6 +275,18 @@ def adapter_problems(kit: dict, modules: dict) -> list[str]:
             text = (KIT / "payload" / path).read_text(encoding="utf-8") if shipped else ""
             if not re.search(rf"^class {re.escape(cls)}\b", text, re.M):
                 problems.append(msg("kit_adapter_broken", f"{name}/{extension}", named, path))
+    return problems
+
+
+def agent_name_problems(kit: dict, modules: dict) -> list[str]:
+    agents = modules["modules"]["agents"]["extensions"]
+    named = re.compile(r"\b(?:" + "|".join(map(re.escape, sorted({*agents, *(spec["provider"]["hook"] for spec in agents.values())}))) + r")\b", re.I)
+    problems = []
+    for path, meta in sorted(kit["files"].items()):
+        source = KIT / "payload" / path
+        if file_modules(meta) == ["core"] and path.endswith((".py", ".sh", "messages.env")) and source.is_file():
+            if found := named.search(source.read_text(encoding="utf-8")):
+                problems.append(msg("kit_core_agent_name", path, found.group(0)))
     return problems
 
 

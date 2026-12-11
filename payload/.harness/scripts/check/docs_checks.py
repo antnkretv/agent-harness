@@ -42,14 +42,14 @@ from ci_common import (  # noqa: E402
 )
 
 HOOK_IMPLEMENTATIONS_DIR = ".harness/hooks"
-AGENT_DIRS = (".claude/", ".codex/", ".cursor/")
+AGENT_DIRS = agent_links.AGENT_DIRS
 HOOK_ADAPTER_DIRS = tuple(directory + "hooks" for directory in AGENT_DIRS)
 RULE_ADAPTER_DIRS = tuple(directory + "rules" for directory in AGENT_DIRS)
 SKILL_ADAPTER_DIRS = tuple(directory + "skills" for directory in AGENT_DIRS)
 AGENT_ASSET_DIRS = tuple(directory + "/" for directory in HOOK_ADAPTER_DIRS + RULE_ADAPTER_DIRS + SKILL_ADAPTER_DIRS)
 ADAPTER_MAX_BYTES = 1024
 MATCHER_KEYS = ("paths", "globs")
-CURSOR_KEYS = ("description", "alwaysApply")
+RULE_KEYS = ("description", "alwaysApply")
 CODE_PATH = re.compile(r"^(?!\.{1,2}/)(/?[\w.@+-]+(?:/[\w.@+-]+)+/?)(?:#[^\s]*|:\d+(?:-\d+)?)?$")
 FILE_NAME = re.compile(r"^[\w.@+-]+\.[A-Za-z][\w]*$")
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
@@ -58,22 +58,22 @@ LIST_ITEM = re.compile(r"^\s*-\s+(.*)$")
 MAX_BYTES = 1024 * 1024
 INDEX = doc_path("index")
 SIZE_EXEMPT_PREFIXES = (DOCS_DIR + "assets/", DOCS_DIR + "legal/")
-TOOLING_PREFIXES = (".github/", ".claude/", ".codex/", ".cursor/", ".agents/", ".specify/")
+TOOLING_PREFIXES = (".github/", *AGENT_DIRS, ".agents/", ".specify/")
 
 SECRET_PATTERNS = (
     r"\.kdbx$", r"\.env$", r"(^|/)\.env\.", r"creds", r"recovery",
     r"учетки", r"password",
 )
 
-INSTRUCTION_NAMES = ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
-CENTRAL_INSTRUCTION_NAMES = ("AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md")
+CENTRAL_INSTRUCTION_NAMES = ("AGENTS.md", *agent_links.INSTRUCTIONS, "CONTRIBUTING.md", "REVIEW.md")
+INSTRUCTION_NAMES = ("README.md", *CENTRAL_INSTRUCTION_NAMES)
 KIT_INSTRUCTIONS = tuple(".harness/kit/" + name for name in CENTRAL_INSTRUCTION_NAMES)
 INSTRUCTION_ROOTS = ("",)
 
 LIMITS_ROOT = {
     "README.md": {"lines": 25, "words": 350},
     "AGENTS.md": {},
-    "CLAUDE.md": {"lines": 30, "words": 350},
+    **{name: {"lines": 30, "words": 350} for name in agent_links.INSTRUCTIONS},
     "REVIEW.md": {"lines": 120, "words": 1300},
 }
 MAX_INSTRUCTION_LINE = 300
@@ -133,7 +133,7 @@ def platform_document(path: str) -> bool:
 
 
 def in_agents_area(path: str) -> bool:
-    return path.startswith((".claude/", ".codex/", ".specify/", ".cursor/", ".agents/", ".harness/kit/hooks/"))
+    return path.startswith((*AGENT_DIRS, ".specify/", ".agents/", ".harness/kit/hooks/"))
 
 
 def rooted(base: str, target: str) -> str:
@@ -174,7 +174,7 @@ def git_ignored(paths: set[str]) -> set[str]:
 
 def check_links(files: list[str]) -> list[str]:
     missing = []
-    for path in (f for f in files if f.endswith((".md", ".mdc"))):
+    for path in (f for f in files if f.endswith(agent_links.RULE_SUFFIXES)):
         for target, resolved, _ in resolved_links(path):
             if not os.path.exists(resolved):
                 written = posixpath.normpath(target.partition("#")[0].lstrip("/"))
@@ -218,7 +218,7 @@ def check_retired_specs(files: list[str]) -> list[str]:
     return problems
 
 
-ROOT_ENTRY_DOCS = ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "llms.txt")
+ROOT_ENTRY_DOCS = ("README.md", "AGENTS.md", *agent_links.INSTRUCTIONS, "CONTRIBUTING.md", "llms.txt")
 MERMAID_DIAGRAM_TYPES = (
     "graph", "flowchart", "sequenceDiagram", "classDiagram", "stateDiagram-v2", "stateDiagram",
     "erDiagram", "journey", "gantt", "pie", "mindmap", "timeline",
@@ -236,7 +236,7 @@ def mermaid_documents(every: list[str]) -> list[str]:
 
 def anchor_documents(every: list[str], kit: bool = False) -> list[str]:
     owned = set() if kit else kit_owned()
-    return [f for f in every if (f.endswith((".md", ".mdc")) or f in ROOT_ENTRY_DOCS)
+    return [f for f in every if (f.endswith(agent_links.RULE_SUFFIXES) or f in ROOT_ENTRY_DOCS)
             and (kit or not skill_path(f)) and not foreign(f, owned)]
 
 
@@ -595,7 +595,7 @@ def check_rules() -> tuple[list[str], list[str]]:
     chosen = agent_links.agent_folders(Path(ROOT))
     for directory in (folder + "/rules" for folder in sorted(chosen)):
         for path in own_files(directory):
-            if path.endswith((".md", ".mdc")) and path in own:
+            if path.endswith(agent_links.RULE_SUFFIXES) and path in own:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))
     for link, target in agent_links.wanted(Path(ROOT)).items():
         place = link.relative_to(ROOT).as_posix()
@@ -604,8 +604,8 @@ def check_rules() -> tuple[list[str], list[str]]:
                          for written, resolved, _ in resolved_links(target.relative_to(ROOT).as_posix(), os.path.dirname(place))
                          if not os.path.exists(resolved)]
     for path in own_files(agent_links.RULES):
-        if path.endswith(".mdc"):
-            problems.append(msg("docs_rule_cursor_format", path, agent_links.RULES))
+        if path.endswith(agent_links.AGENT_SUFFIXES):
+            problems.append(msg("docs_rule_agent_format", path, agent_links.RULES))
     for path in rule_paths():
         matchers = rule_matchers(path)
         if not any(matchers.values()):
@@ -619,7 +619,7 @@ def check_rules() -> tuple[list[str], list[str]]:
             glob_matches(pattern, candidate) for candidate in (*repository_files(), *absent_paths())))
         if dead:
             problems.append(msg("docs_rule_dead_matcher", path, ", ".join(dead)))
-        absent = [key for key in CURSOR_KEYS if key not in rule_keys(path)]
+        absent = [key for key in RULE_KEYS if key not in rule_keys(path)]
         if absent:
             problems.append(msg("docs_rule_no_keys", path, ", ".join(absent)))
         targets = rule_targets(path)
@@ -670,7 +670,7 @@ def code_paths(path: str) -> list[str]:
 def check_code_paths(files: list[str]) -> list[str]:
     owned = kit_owned()
     missing = []
-    for path in (f for f in files if f.endswith((".md", ".mdc")) and not foreign(f, owned)):
+    for path in (f for f in files if f.endswith(agent_links.RULE_SUFFIXES) and not foreign(f, owned)):
         for place in code_paths(path):
             rooted_place = posixpath.normpath(place.lstrip("/"))
             local = posixpath.normpath(posixpath.join(posixpath.dirname(path), place))
@@ -684,11 +684,11 @@ def check_code_paths(files: list[str]) -> list[str]:
 def check_link_texts(files: list[str]) -> list[str]:
     owned = kit_owned()
     found = []
-    for path in (f for f in files if f.endswith((".md", ".mdc")) and not foreign(f, owned)):
+    for path in (f for f in files if f.endswith(agent_links.RULE_SUFFIXES) and not foreign(f, owned)):
         for text, target in re.findall(r"\[([^\]]*)\]\(([^)]+)\)", prose_links(readable(os.path.join(ROOT, path)))):
             target = unquote(destination(target)).partition("#")[0]
             name = text.strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip("`")
-            named = text.strip().startswith("`") or name.endswith((".md", ".mdc"))
+            named = text.strip().startswith("`") or name.endswith(agent_links.RULE_SUFFIXES)
             if not target or EXTERNAL.match(target) or not named or not FILE_NAME.match(name):
                 continue
             if name != posixpath.basename(target.rstrip("/")):
