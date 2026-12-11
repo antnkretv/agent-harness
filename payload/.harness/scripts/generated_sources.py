@@ -2,7 +2,7 @@ import fnmatch
 from pathlib import Path
 import re
 
-from ci_common import IGNORED, ROOT, generated_path, git_run, ignored_path, kit_owned, rule_setting
+from ci_common import ROOT, generated_path, git_run, ignored, kit_owned, rule_setting
 
 VENDORED = (".specify/",)
 
@@ -20,7 +20,7 @@ def authored_files(fork: str, cwd: str | Path = ROOT) -> list[str]:
 
 
 def generated(path: str) -> bool:
-    if ignored_path(path, IGNORED):
+    if ignored(path):
         return True
     if not path.endswith(".cs"):
         return False

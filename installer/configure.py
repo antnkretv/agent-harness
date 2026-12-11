@@ -133,7 +133,7 @@ def configured(s: Session) -> dict:
     extras_of(s, review == ON)
     modules = module_entries(s, apps)
     own = {key: s.value(key, object_parser, {}, decision=False) for key in OWN_SECTIONS}
-    project = {**identity, "docs": docs_entries(s), "ignored": s.value(IGNORED, docs_list, list(s.catalog[IGNORED]), decision=False),
+    project = {**identity, "docs": docs_entries(s), "ignored": s.value(IGNORED, docs_list, manifest_defaults().ignored_default({"apps": apps}, s.catalog), decision=False),
                **({"apps": apps} if apps else {}), "modules": modules}
     rules = rule_entries(s, enabled(project), own.pop("rules"))
     return {**project, **({"rules": rules} if rules else {}), **{key: value for key, value in own.items() if value}}

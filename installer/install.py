@@ -151,6 +151,8 @@ def filled_defaults(data: dict, catalog: dict) -> dict | None:
         if missing:
             holder["settings"] = {**values, **missing}
             added = True
+    if not isinstance(data.get("ignored"), list):
+        data["ignored"], added = manifest_defaults().ignored_default(data, catalog), True
     return data if added else None
 
 

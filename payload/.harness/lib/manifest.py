@@ -12,6 +12,7 @@ import sys
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import manifest_defaults  # noqa: E402
+from path_glob import glob_matches  # noqa: E402
 from manifest_defaults import GIT, STACK, dotnet_solutions, effective, manifest_shape, merged, module_on, shape_problems, switched_off  # noqa: E402
 
 MANIFEST = "project/manifest.json"
@@ -114,13 +115,8 @@ def machine_text() -> list[str]:
     return found
 
 
-def ignored_path(path: str, items) -> bool:
-    for item in items:
-        if not isinstance(item, str) or not item:
-            continue
-        if item.endswith("/") and (path.startswith(item) or f"/{item.strip('/')}/" in f"/{path}") or path == item:
-            return True
-    return False
+def ignored(path: str) -> bool:
+    return any(glob_matches(item, path) for item in project().get("ignored") or [] if isinstance(item, str) and item.strip())
 
 
 def git_prefix() -> str:

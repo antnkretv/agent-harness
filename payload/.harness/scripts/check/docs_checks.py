@@ -13,6 +13,7 @@ from urllib.parse import unquote
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import agent_links  # noqa: E402
+from path_glob import glob_matches  # noqa: E402
 from ci_common import (  # noqa: E402
     KIT_LINK,
     UNCHECKED,
@@ -614,7 +615,7 @@ def check_rules() -> tuple[list[str], list[str]]:
             problems.append(msg("docs_rule_matchers_differ", path, "; ".join(
                 f"{key} => {', '.join(sorted(value))}" for key, value in matchers.items())))
         dead = sorted(pattern for pattern in set().union(*matchers.values()) if not any(
-            agent_links.glob_matches(pattern, candidate) for candidate in (*repository_files(), *absent_paths())))
+            glob_matches(pattern, candidate) for candidate in (*repository_files(), *absent_paths())))
         if dead:
             problems.append(msg("docs_rule_dead_matcher", path, ", ".join(dead)))
         absent = [key for key in CURSOR_KEYS if key not in rule_keys(path)]

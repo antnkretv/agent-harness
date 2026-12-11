@@ -13,6 +13,7 @@ from urllib.parse import quote, unquote
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import agent_links  # noqa: E402
+from path_glob import glob_matches  # noqa: E402
 import manifest  # noqa: E402
 if "--root" in sys.argv[:-1]:
     manifest.set_root(sys.argv[sys.argv.index("--root") + 1])
@@ -367,7 +368,7 @@ class Mentions:
         result: list[str] = []
         for pattern in values:
             result.append(pattern)
-            if any(agent_links.glob_matches(pattern, old) for old in self.olds if old != self.olds[old]):
+            if any(glob_matches(pattern, old) for old in self.olds if old != self.olds[old]):
                 result.append(self.translated(pattern))
         return list(dict.fromkeys(result))
 

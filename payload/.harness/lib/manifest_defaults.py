@@ -113,9 +113,15 @@ def doc_places(docs: dict) -> dict:
     return {**docs, "platform": platform}
 
 
+def ignored_default(project: dict, catalog: dict) -> list:
+    stacks = catalog.get("stacks") or {}
+    parts = [catalog.get("ignored") or [], *((stacks.get(stack) or {}).get("ignored") or [] for stack in app_stacks(project))]
+    return list(dict.fromkeys(item for part in parts for item in part))
+
+
 def ignored(project: dict, catalog: dict) -> list:
     found = project.get("ignored") if isinstance(project, dict) else None
-    return found if isinstance(found, list) else list(catalog.get("ignored") or [])
+    return found if isinstance(found, list) else ignored_default(project, catalog)
 
 
 def merged(default, value):
