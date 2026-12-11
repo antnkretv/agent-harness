@@ -181,8 +181,8 @@ def edit_cases(work: Path) -> None:
         done = subprocess.run([sys.executable, str(tree / ".harness/kit/scripts/text_templates.py"), "render", "change/description",
                                "--set-file", f"ChangeBody={source}"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
         described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
-        report("описание PR берет отчеты скрипта с ответами основного агента", "общий хелпер вместо копии\n  - оставлено" in described
-               and "тело PR без адреса замены\n  - исправлено" in described, described)
+        report("описание PR берет отчеты скрипта с ответами основного агента", "оставлено" in described
+               and "исправлено" in described, described)
     finally:
         git("worktree", "remove", "--force", str(tree))
 

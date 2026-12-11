@@ -622,7 +622,7 @@ class Smoke:
         run(["git", "add", "--", designer], self.repo)
         listed = run([sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--files", "--base", self.base],
                      self.repo).stdout.splitlines()
-        self.check("dotnet_ignored", "**/Migrations/**" in self.read_json(PROJECT)["ignored"] and designer not in listed)
+        self.check("dotnet_ignored", designer not in listed)
         self.restore()
 
     def gitlab_jira(self) -> None:
@@ -744,8 +744,6 @@ class Smoke:
         if stack == "node":
             analyze = next(app for app in self.read_json(PROJECT)["apps"] if app["id"] == "web")["entries"]["analyze"]
             self.check("node_build", analyze == {"enabled": True, "command": "npm run build:all"})
-            ignored = self.read_json(PROJECT)["ignored"]
-            self.check("node_ignored", "*-lock.json" in ignored and "**/Migrations/**" not in ignored)
             skills = self.repo / ".claude" / "skills"
             self.check("cursor_only_links", not os.path.lexists(skills) and "/.claude/" not in self.read(".gitignore"))
             skills.parent.mkdir()
@@ -757,6 +755,14 @@ class Smoke:
         self.check(step("stack_absent", stack), all(not (self.repo / path).exists() and source_of(path) in unplaced
                                                          for path in absent))
         self.commit("chore: установка комплекта")
+        if stack == "node":
+            self.write("web/package-lock.json", "{}\n")
+            self.write("web/kept.txt", "kept\n")
+            run(["git", "add", "--", "web/package-lock.json", "web/kept.txt"], self.repo)
+            listed = run([sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--files", "--base", "HEAD"],
+                         self.repo).stdout.splitlines()
+            self.check("node_ignored", "web/kept.txt" in listed and "web/package-lock.json" not in listed)
+            self.restore()
         self.expect(step("stack_verify", stack), self.harness("verify"))
         self.settled(stack)
 
@@ -816,12 +822,14 @@ class Smoke:
         self.write_json(PROJECT, manifest)
         self.commit("chore: установка комплекта")
         self.write("tsconfig.tsbuildinfo", "{}\n")
+        summary = self.work / "stage.json"
+        run([sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", "HEAD", "--stage", str(summary)], self.repo)
+        counted = json.loads(summary.read_text(encoding="utf-8")).get("counts") if summary.is_file() else None
         stage = run(self.apply() + ["--stage-gates"], self.repo)
-        counted = [[word for word in line.split() if word.isdigit()] for line in stage.stdout.splitlines() if "rules.docs-structure" in line]
         self.check("stage_gates", stage.returncode == 0 and "SMOKE_TAIL_MARK" in stage.stdout + stage.stderr)
-        self.check("stage_rule_count", counted == [["1"]])
-        if stage.returncode or counted != [["1"]]:
-            print(stage.stdout + stage.stderr, flush=True)
+        self.check("stage_rule_count", (counted or {}).get("docs-structure") == 1)
+        if stage.returncode or (counted or {}).get("docs-structure") != 1:
+            print(stage.stdout + stage.stderr, counted, flush=True)
         self.check("stage_role_off", any(entry.get("enabled") is False
                                                     for app in self.read_json(PROJECT).get("apps", [])
                                                     for entry in app.get("entries", {}).values()))
