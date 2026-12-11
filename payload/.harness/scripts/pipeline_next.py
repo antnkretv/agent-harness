@@ -1013,10 +1013,9 @@ class Offer:
                    if flag not in offered and getattr(args, flag)]
         if foreign:
             raise RuntimeError(msg("gate_flag_foreign", pipeline, ", ".join(foreign)))
-        if args.done and args.done not in self.names():
-            raise RuntimeError(msg("gate_step_unknown", args.done, ", ".join(sorted(self.names()))))
-        if args.run and args.run not in self.run_names():
-            raise RuntimeError(msg("gate_step_unknown", args.run, ", ".join(self.run_names())))
+        for step, names in ((args.done, sorted(self.names())), (args.run, self.run_names())):
+            if step and step not in names:
+                raise RuntimeError(msg("gate_step_unknown", step, ": " + ", ".join(names) if names else ""))
 
 
 def owned(step: Step, run: str) -> dict:
