@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from ci_common import REVIEW_SCHEMA, ROOT, forge, git, linked, msg, warn
 from manifest import catalog_module, in_ci
-from executables import command as executable_command, launchable
+from executables import executable
 from agent_models import Session, SessionError
 from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_denies
 
@@ -155,7 +155,7 @@ def claude_command(session: Session) -> list[str]:
     args, env = session.args, session.env
     if in_ci() and not any(env.get(name) for name in CREDENTIALS["claude-code"]):
         raise SessionError(msg("agent_run_no_auth_claude"))
-    command = [*executable_command("claude", path=env.get("PATH")), "-p", "--output-format", "stream-json", "--verbose", "--model", args.model,
+    command = [executable("claude", path=env.get("PATH")), "-p", "--output-format", "stream-json", "--verbose", "--model", args.model,
                "--permission-mode", "dontAsk", "--no-session-persistence", "--strict-mcp-config"]
     if args.effort:
         command += ["--effort", args.effort]
@@ -206,7 +206,7 @@ def codex_command(session: Session) -> list[str]:
     env["CODEX_HOME"] = str(home)
 
     sandbox_options = codex_sandbox_options(home)
-    command = [*executable_command("codex", path=env.get("PATH")), "exec", "--json", "--ephemeral", "--ignore-user-config", *sandbox_options, "--skip-git-repo-check",
+    command = [executable("codex", path=env.get("PATH")), "exec", "--json", "--ephemeral", "--ignore-user-config", *sandbox_options, "--skip-git-repo-check",
                "--cd", str(session.workdir), "--model", args.model,
                "--config", 'approval_policy="never"',
                "--config", 'cli_auth_credentials_store="file"',
@@ -237,7 +237,7 @@ def codex_rules(folder: Path, spec: str) -> Callable[[], None]:
 def codex_probe(env: dict[str, str], workdir: Path, sandbox_options: list[str]) -> None:
     probe = [env["COMSPEC"], "/d", "/c", "exit", "0"] if os.name == "nt" else [shutil.which("true") or "/bin/true"]
     try:
-        subprocess.run(launchable([*executable_command("codex", path=env.get("PATH")), "sandbox", *sandbox_options, "--config", 'sandbox_mode="read-only"', "--", *probe]),
+        subprocess.run([executable("codex", path=env.get("PATH")), "sandbox", *sandbox_options, "--config", 'sandbox_mode="read-only"', "--", *probe],
                        cwd=workdir, env=env, check=True, timeout=PROBE_SECONDS, stdout=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as error:
         raise SessionError(msg("agent_run_codex_sandbox", error)) from error
@@ -255,7 +255,7 @@ def cursor_command(session: Session) -> list[str]:
     if session.review:
         for name in CURSOR_WORKSPACE_CONFIG:
             hide(session, name)
-    command = [*executable_command("cursor-agent", path=session.env.get("PATH")), "-p", "--output-format", "stream-json", "--model", model,
+    command = [executable("cursor-agent", path=session.env.get("PATH")), "-p", "--output-format", "stream-json", "--model", model,
                "--workspace", str(session.workdir), "--trust", "--disable-project-configs"]
     if session.readonly:
         command += ["--mode", "ask"]

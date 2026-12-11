@@ -221,26 +221,6 @@ with tempfile.TemporaryDirectory() as folder:
     report("проход без ключа агента идет входом CLI, отклоненный ответ перезапускается один раз и дает вердикт", ("0", "2", False),
            (str(done.returncode), calls, row.get("is_error")))
 
-import executables
-
-with tempfile.TemporaryDirectory() as folder:
-    work = Path(folder)
-    wrapper = work / "cursor-agent.cmd"
-    wrapper.write_text('@echo off\r\nset "HTTPS_PROXY=http://proxy:3128"\r\n'
-                       'powershell -File "%LOCALAPPDATA%\\cursor-agent\\cursor-agent.ps1" %*\r\n', encoding="utf-8")
-    report("обертка .cmd без разметки npm и без versions рядом идет через cmd.exe", ["/d", "/s", "/c", str(wrapper)],
-           executables.batch(str(wrapper))[1:])
-    shim = work / "tool.cmd"
-    shim.write_text('@ECHO off\r\n"%_prog%" "%dp0%\\node_modules\\tool\\bin\\tool.js" %*\r\n', encoding="utf-8")
-    (work / "node_modules" / "tool" / "bin").mkdir(parents=True)
-    (work / "node_modules" / "tool" / "bin" / "tool.js").write_text("", encoding="utf-8")
-    (work / "node_modules" / "tool" / "package.json").write_text("{", encoding="utf-8")
-    try:
-        refused = executables.batch(str(shim))
-    except OSError:
-        refused = None
-    report("npm-шим с битым package.json получает отказ", None, refused)
-
 import facts_change
 import facts_review
 from types import SimpleNamespace

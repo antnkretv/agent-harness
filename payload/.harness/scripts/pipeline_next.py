@@ -849,7 +849,6 @@ def learned(log: Path, key: str) -> str:
 def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     import uuid
     from agent_provider import KINDS
-    from executables import command, launchable
 
     state = closed(root, session)
     if not state:
@@ -861,7 +860,7 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     if not body or body.split()[0].startswith("--"):
         raise RuntimeError(msg("gate_delegate_body", path))
     kind = KINDS[agent_kind(state.get("agent", ""))]
-    spec, executor, binary = kind["delegate"], state.get("executor", {}), command(kind["binary"])
+    spec, executor, binary = kind["delegate"], state.get("executor", {}), [executable(kind["binary"])]
     if alive(executor.get("pid", 0)):
         raise RuntimeError(msg("gate_delegate_busy", executor["pid"], executor.get("log", "-")))
     allowed = UNATTENDED if spec.get("mode") else ("bypassPermissions",)
@@ -873,7 +872,7 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     if not resume:
         ident = "" if spec.get("learn") else str(uuid.uuid4())
         if spec.get("create"):
-            made = subprocess.run(launchable([*binary, *spec["create"]]), cwd=root, capture_output=True, text=True, errors="replace", check=False)
+            made = subprocess.run([*binary, *spec["create"]], cwd=root, capture_output=True, text=True, errors="replace", check=False)
             ident = made.stdout.strip().splitlines()[-1] if made.returncode == 0 and made.stdout.strip() else ""
             if not ident:
                 raise RuntimeError(msg("gate_delegate_chat", kind["binary"], (made.stderr or made.stdout).strip()[-300:]))
@@ -884,7 +883,7 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     with log.open("a", encoding="utf-8") as output:
         detached = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
-        child = subprocess.Popen(launchable([*binary, *flags, *mode]), cwd=root, stdin=subprocess.PIPE, stdout=output,
+        child = subprocess.Popen([*binary, *flags, *mode], cwd=root, stdin=subprocess.PIPE, stdout=output,
                                  stderr=subprocess.STDOUT, text=True, encoding="utf-8", **detached)
         pin_closed(root, state, executor={"id": ident, "pid": child.pid, "log": str(log)})
         print(msg("gate_delegate_started", child.pid, log), flush=True)
