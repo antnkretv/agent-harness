@@ -103,10 +103,6 @@
       "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
     {"id": "app-hooks", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-app-hooks.py"},
-    {"id": "sdd", "module": "sdd/speckit", "doc": ".agents/rules/ah-specs.md"},
-    {"id": "sdd-market", "module": "sdd/speckit", "doc": ".agents/skills/speckit-market/SKILL.md"},
-    {"id": "sdd-clarify", "module": "sdd/speckit", "doc": ".agents/skills/speckit-clarify/SKILL.md"},
-    {"id": "issue-pipeline", "module": "core", "doc": ".agents/skills/ah-issue-dev/SKILL.md"},
     {
       "id": "pipeline",
       "module": "core",
@@ -122,9 +118,6 @@
       ]
     },
     {"id": "project-gate", "module": "core", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".harness/kit/scripts/check/check-all.py", "base": true},
-    {"id": "code-review", "module": "review", "doc": ".agents/skills/ah-review/SKILL.md"},
-    {"id": "release-session", "module": "release/tag-flow", "doc": ".agents/skills/ah-release/SKILL.md"},
-    {"id": "architecture-review", "module": "core", "doc": ".agents/skills/ah-architecture-review/SKILL.md"},
     {"id": "workflow-shell", "module": "core", "doc": "{{harness.docs}}/gates.md#имена-шагов", "gate": ".harness/kit/scripts/check/check-workflow-shell.py"},
     {
       "id": "workflow-names",
