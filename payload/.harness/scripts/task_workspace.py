@@ -651,16 +651,10 @@ class Workspace:
                 raise Blocked(msg("workspace_head_changed", branch))
             if not self.absorbed(pull.merge_sha, pull.head_sha):
                 raise Blocked(msg("workspace_unpreserved", pull.number))
-            self.bundle(data, pull)
             data.update(phase="retiring", change=pull.number)
             self.save(data)
             with self.allocation():
                 return self.retire(data, path, pull)
-
-    def bundle(self, data: dict, pull) -> None:
-        bundle = self.directory / (data["branch"] + ".bundle")
-        git("bundle", "create", str(bundle), "refs/heads/" + data["branch"], "--not", data["baseSha"], cwd=self.root, auth=True)
-        git("bundle", "verify", str(bundle), cwd=self.root, auth=True)
 
     def wreck(self, branch: str, pull, fetched: bool) -> dict:
         holder = self.holder(branch)
