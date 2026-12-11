@@ -97,8 +97,8 @@ def rule_registry(methodology: dict, project: dict, catalog: dict) -> list[dict]
     return shipped_module("lib/manifest.py").rule_records(methodology, project, catalog)
 
 
-def registry(root: Path, methodology: dict, project: dict, rules: list[dict]) -> list[Finding]:
-    known = {rule["id"] for rule in methodology.get("rules", [])}
+def registry(root: Path, methodology: dict, project: dict, catalog: dict, rules: list[dict]) -> list[Finding]:
+    known = set(shipped_module("lib/manifest.py").kit_gates(methodology, catalog))
     given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     found = [Finding("error", msg("verify_disabled_unknown", name)) for name, entry in given.items()
              if isinstance(entry, dict) and entry.get("enabled") is False and name not in known]
@@ -214,13 +214,10 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             item = {**item, "pinned": lookup(project, item["pinSetting"])}
         need = item["need"]
         expected = item.get("minimum") and ">= " + item["minimum"] or item.get("pinned") or item.get("verified") or "-"
-        if not wanted(item, paths) or item.get("local") and (ci or not local):
-            continue
-        if item.get("reviewer") and (lookup(project, "modules.agents.settings.review") != "local"
-                                     or lookup(project, "modules.agents.settings.reviewer") != item["reviewer"]):
+        if not wanted(item, paths) or "local" in item and (item["local"] == ci or item["local"] and not local):
             continue
         hard = need == "required" or (need == "ci" and ci)
-        miss = "error" if hard else ("warning" if need == "ci" or item.get("reviewer") else "info")
+        miss = "error" if hard else ("warning" if need == "ci" else "info")
         purpose = msg(purpose_key(item["name"]))
         if "token" in item:
             name = token_name(project, item["token"])
@@ -228,11 +225,6 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
             level = "ok" if code == 0 else "warning" if code == TOKEN_UNCHECKED or need == "optional" else miss
             rows.append(Requirement(name, need, "-", msg("token_missing") if code == TOKEN_UNSET else msg("token_set"),
                                     level, purpose, detail))
-            continue
-        if "env" in item:
-            names = [name for name in item["env"] if os.environ.get(name)]
-            rows.append(Requirement(item["name"], need, " | ".join(item["env"]), names[0] if names else "-",
-                                    "ok" if names else miss, purpose))
             continue
         if "status" in item:
             ok, detail = status_of(item["status"], root or Path.cwd())
@@ -440,9 +432,6 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
     return found
 
 
-HARNESS_FILES = ".harness/kit/scripts/check/check-harness-files.py"
-
-
 def edited(root: Path, every: list, lock: dict, kit: dict) -> list[Finding]:
     planned = {item.path: item for item in every if item.place == "shell"}
     installer = Installer(root, True)
@@ -508,7 +497,7 @@ def verify(args: argparse.Namespace) -> int:
     findings += outside_blocks(root, lock)
     methodology = load_json(root / kit_path(METHODOLOGY), msg("no_methodology", root))
     rules = rule_registry(methodology, project, catalog)
-    findings += registry(root, methodology, project, rules)
+    findings += registry(root, methodology, project, catalog, rules)
     findings += app_entries(root, project)
     findings += stack_files(root, project)
     findings += tools(kit, project)
@@ -517,8 +506,7 @@ def verify(args: argparse.Namespace) -> int:
         findings.append(Finding("error", msg("verify_hooks_path", hooks or "-")))
     off = disabled_gates(rules)
     every = plan(HERE, kit, catalog, project, root, lock)
-    if HARNESS_FILES not in off:
-        findings += edited(root, every, lock, kit)
+    findings += edited(root, every, lock, kit)
     findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project)))
     if not args.no_gates:

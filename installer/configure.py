@@ -114,9 +114,8 @@ DOTNET_TOOLS = ".config/dotnet-tools.json"
 def configured(s: Session) -> dict:
     origin = origin_parts(s.root)
     identity = identity_of(s)
-    forge, place = forge_of(s, origin)
-    identity[GIT]["extensions"] = {forge: {"settings": place}}
-    tracker_of(s, forge, origin)
+    forge = forge_of(s, origin)
+    tracker_of(s, forge)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
     for key in ("developer", "reviewer"):
         meta, holder = s.catalog["modules"]["agents"]["settings"][key], "modules.agents.settings"
@@ -131,26 +130,28 @@ def configured(s: Session) -> dict:
         derive(s, "modules.agents.settings.review", mode)
     apps = apps_of(s, identity["project"]["name"])
     extras_of(s, review == ON)
-    modules = module_entries(s, apps)
+    modules = module_entries(s, apps, forge)
+    specs = s.catalog[GIT]["extensions"][forge].get("settings", {})
+    identity[GIT]["extensions"] = {forge: {"settings": holder_settings(s, f"{GIT}.extensions.{forge}.settings", specs,
+                                                                     enabled({"modules": modules}) | {f"{GIT}/{forge}"})}}
     own = {key: s.value(key, object_parser, {}, decision=False) for key in OWN_SECTIONS}
-    project = {**identity, "docs": docs_entries(s), "ignored": s.value(IGNORED, docs_list, list(s.catalog[IGNORED]), decision=False),
+    project = {**identity, "docs": docs_entries(s), "ignored": s.value(IGNORED, docs_list, manifest_defaults().ignored_default({"apps": apps}, s.catalog), decision=False),
                **({"apps": apps} if apps else {}), "modules": modules}
     rules = rule_entries(s, enabled(project), own.pop("rules"))
     return {**project, **({"rules": rules} if rules else {}), **{key: value for key, value in own.items() if value}}
 
 
 def rule_entries(s: Session, paths: frozenset[str], given: dict) -> dict:
-    found, known = {}, {rule["id"] for rule in load_methodology()["rules"]}
+    found, known = {}, set(manifest_defaults().kit_gates(load_methodology(), s.catalog))
     for rule in load_methodology()["rules"]:
-        if rule.get("module", "core") not in paths:
-            continue
         entry = given.get(rule["id"]) if isinstance(given.get(rule["id"]), dict) else {}
         settings = manifest_defaults().setting_defaults(rule.get("settings") or {}, paths)
         own = {key: value for key, value in (entry.get("settings") if isinstance(entry.get("settings"), dict) else {}).items()
                if key in (rule.get("settings") or {})}
         found[rule["id"]] = {**entry, "enabled": entry.get("enabled") is not False,
                              **({"settings": {**settings, **own}} if settings or own else {})}
-    return {**found, **{name: entry for name, entry in given.items() if name not in known}}
+    return {**found, **{name: entry for name, entry in given.items()
+                        if name not in known and isinstance(entry, dict) and (entry.get("gate") or entry.get("command"))}}
 
 
 def yesno(ident: str, text: str, default: str) -> Question:
@@ -180,7 +181,7 @@ def identity_of(s: Session) -> dict:
     return {"project": {"name": name}, GIT: {"settings": {"baseBranch": base, "releaseBranch": release}}}
 
 
-def forge_of(s: Session, origin: dict) -> tuple[str, dict]:
+def forge_of(s: Session, origin: dict) -> str:
     spec = s.catalog[GIT]
     names = list(spec["extensions"])
     host = origin.get("host", "")
@@ -197,19 +198,16 @@ def forge_of(s: Session, origin: dict) -> tuple[str, dict]:
     if origin.get("path"):
         derive(s, f"{where}.{'repo' if forge == 'github' else 'project'}", origin["path"])
         derive(s, f"{where}.url", "https://github.com" if host == "github.com" else origin["server"])
-    return forge, holder_settings(s, where, spec["extensions"][forge].get("settings", {}), frozenset({"core", GIT, f"{GIT}/{forge}"}))
+    return forge
 
 
-def tracker_of(s: Session, forge: str, origin: dict) -> str:
+def tracker_of(s: Session, forge: str) -> None:
     spec = s.catalog["modules"]["tracker"]
-    names = list(spec["extensions"])
+    names = [name for name, meta in spec["extensions"].items() if not unmet(meta, frozenset({f"{GIT}/{forge}"}))]
     options = [option(name, spec["extensions"][name]["title"]) for name in names] + [option(OFF, msg("option_no"))]
     tracker = s.ask(Question("modules.tracker", "single", spec["question"], options, OFF, one_of([*names, OFF])))
-    if tracker == "github-issues" and forge == "github" and origin.get("path"):
-        derive(s, "modules.tracker.extensions.github-issues.settings.repo", origin["path"])
-    elif tracker != OFF and s.root is not None:
+    if tracker != OFF and s.root is not None:
         asked_settings(s, "tracker", [tracker])
-    return tracker
 
 
 def asked_settings(s: Session, module: str, chosen: list[str]) -> None:
@@ -566,11 +564,12 @@ def lenient(name: str, spec: dict, values: list[str], multi: bool, bounds: dict)
     return parse
 
 
-def module_entries(s: Session, apps: list[dict]) -> dict:
+def module_entries(s: Session, apps: list[dict], forge: str) -> dict:
     entries: dict = {}
+    chosen: dict[str, list[str]] = {}
     for name in s.catalog["order"]:
         spec = s.catalog["modules"][name]
-        paths = enabled({"modules": entries, "apps": apps})
+        paths = enabled({"modules": entries, "apps": apps}) | {f"{GIT}/{forge}"}
         if unmet(spec, paths):
             continue
         values, multi, bounds = choice_values(name, spec, paths)
@@ -583,10 +582,14 @@ def module_entries(s: Session, apps: list[dict]) -> dict:
                 entries[name] = {"enabled": False}
             continue
         s.answers.pop(f"modules.{name}.enabled", None)
-        chosen = [extension for extension in spec.get("extensions", {}) if extension in picked]
-        entries[name] = {"enabled": True, **module_settings(s, name, spec, chosen, entries)}
+        chosen[name] = [extension for extension in spec.get("extensions", {}) if extension in picked]
+        entries[name] = {"enabled": True, "extensions": {extension: {"enabled": True} for extension in chosen[name]}}
+    paths = enabled({"modules": entries, "apps": apps}) | {f"{GIT}/{forge}"}
+    for name, members in chosen.items():
+        spec = s.catalog["modules"][name]
+        entries[name] = {"enabled": True, **module_settings(s, name, spec, members, paths)}
         for extension in spec.get("extensions", {}):
-            if extension not in chosen and own_off(s, f"modules.{name}.extensions.{extension}"):
+            if extension not in members and own_off(s, f"modules.{name}.extensions.{extension}"):
                 entries[name].setdefault("extensions", {})[extension] = {"enabled": False}
     return entries
 
@@ -609,12 +612,11 @@ def holder_settings(s: Session, prefix: str, specs: dict, paths: frozenset[str])
         found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
                         decision=meta["kind"] == "decision")
         if found is not MISSING and not (found == "" and meta["kind"] == "fact" and "default" not in meta):
-            values[key] = found
+            values[key] = manifest_defaults().owned_value(meta, found, paths)
     return values
 
 
-def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entries: dict) -> dict:
-    paths = enabled({"modules": entries})
+def module_settings(s: Session, name: str, spec: dict, chosen: list[str], paths: frozenset[str]) -> dict:
     own = holder_settings(s, f"modules.{name}.settings", spec.get("settings", {}), paths)
     entry = {"settings": own} if own else {}
     if chosen:

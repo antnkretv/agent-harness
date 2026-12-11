@@ -23,7 +23,7 @@ def main() -> int:
         reason = msg("textlint_fault", f"{type(error).__name__}: {error}")
     if reason:
         agent = sys.argv[1] if len(sys.argv) > 1 else ""
-        print(json.dumps(agent_hook.answer(agent, reason) if agent else {"deny": True, "reason": reason}))
+        print(json.dumps(agent_hook.hooked(agent).reply("tool", reason) if agent else {"deny": True, "reason": reason}))
     return 0
 
 

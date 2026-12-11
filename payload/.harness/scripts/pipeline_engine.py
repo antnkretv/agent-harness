@@ -118,7 +118,7 @@ def variant(step: dict, name: str, shared: dict | None = None) -> dict:
         if name in shared:
             return session_spec(name, shared[name])
     entry = declared.get(name, {})
-    own = step["doc"].removesuffix(".md") + f"/{name}.md"
+    own = (step["doc"].rpartition("/")[0] if entry.get("shared") else step["doc"].removesuffix(".md")) + f"/{name}.md"
     return {**entry, "prompts": [own, *([entry["prompt"]] if "prompt" in entry else [])]}
 
 

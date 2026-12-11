@@ -1,25 +1,29 @@
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
+import re
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, forge, git, git_run, msg, processes, tracker
+from ci_common import BASE_BRANCH, forge, git, git_run, methodology, msg, processes, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
-from task_workspace import Workspace
+from task_workspace import Workspace, dirty
+import text_data
 import text_templates
 
 
 def terms(context) -> str:
-    from facts_review import task_default
+    from facts_review import task_terms
 
     entry = context.state.get("entry", {})
     base = entry.get("base") or BASE_BRANCH
-    review, rounds, checks = (entry.get(key) or task_default(base, key) for key in ("review", "rounds", "checks"))
-    found = msg("gate_entry", base.removeprefix("origin/"), review, rounds, entry.get("merge") or "human", checks)
-    return found + (" " + msg("gate_checks_off") if checks == "none" else "")
+    found = task_terms(base, entry)
+    text = msg("gate_entry", base.removeprefix("origin/"), found["review"], found["rounds"], found["merge"], found["checks"])
+    return text + (" " + msg("gate_checks_off") if found["checks"] == "none" else "")
 
 
 def branch(context, stage: dict, step: dict):
@@ -137,7 +141,7 @@ def pushed(context, stage: dict, step: dict):
 
 
 def description_flags(context, number: int = 0) -> str:
-    return (f"--change {number} " if number else "") + "--session " + context.state["session"]
+    return f"--change {number}" if number else ""
 
 
 def draft_values(context) -> dict:
@@ -153,7 +157,7 @@ def opened(context, stage: dict, step: dict):
     if not context.pull or not context.pull.draft and not context.state.get("rounds"):
         return act("draft", draft_values(context))
     kept = change_cost.kept(context.pull.body)
-    if not kept or kept[0] == context.state["session"] and change_cost.missing(kept[1]) and change_cost.journaled(context.state):
+    if not kept or kept[0] == change_cost.key(context.state) and change_cost.missing(kept[1]) and change_cost.transcribed(context.state):
         number = context.pull.number
         return act("stats", {"ChangeNumber": number, "DescriptionFlags": description_flags(context, number)})
     return None
@@ -199,7 +203,7 @@ def handed(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
     found = {"handoff": ("MergeLabel", "ChangeNumber")} if labelled(steps) else {}
     if step.get("handoff"):
         found["merge"] = ("MergeLabel", "MergeMethod", "ChangeNumber", "MergeHead")
-    return {**found, "watch": ("ChangeNumber",)}
+    return {**found, "watch": ("TaskBranch",)}
 
 
 def awaited(context, step: dict):
@@ -220,9 +224,9 @@ def awaited(context, step: dict):
         return act("merge", {
             "MergeLabel": found["label"], "MergeMethod": step.get("method", ""),
             "ChangeNumber": context.pull.number, "MergeHead": head}) if found.get("label") else None
-    if context.watching(context.pull.number):
+    if context.watching(context.data["branch"]):
         return end(step["id"], msg("gate_outcome_waiting"))
-    return act("watch", {"ChangeNumber": context.pull.number})
+    return act("watch", {"TaskBranch": context.data["branch"]})
 
 
 def authorized(context, stage: dict, step: dict):
@@ -240,35 +244,158 @@ def observe_closed(pipeline) -> dict:
 
 
 def retired(context, stage: dict, step: dict):
-    return act("cleanup", {"ChangeNumber": context.pull.number, "MainClone": context.workspace.common.parent})
+    return end("done", "", variant="cleanup", values={"ChangeNumber": context.pull.number, "TaskBranch": context.data["branch"],
+                           "MainClone": context.workspace.main})
 
 
 def retire(pipeline, step: dict) -> None:
     Workspace(pipeline.runtime.path).finish(pipeline.change().number)
 
 
-def reported(context, template: str, items: list[str]) -> None:
-    path, text = text_templates.head_report(str(context.path), template, context.head)
-    if not path:
-        raise RuntimeError(msg("gate_report_missing", template, context.head[:12], ", ".join(items) or "-"))
-    if missing := text_templates.uncovered(text, items):
-        raise RuntimeError(msg("gate_report_uncovered", path, ", ".join(missing)))
+REPORTED = {
+    "simplify": ("report/simplify", lambda body: text_templates.render("report/simplify", {
+        "SimplifyReport": text_templates.form_text("SimplifyReport", body)})),
+    "self-check": ("report/self-check", lambda body: text_templates.render("report/self-check", {
+        "SelfCheckReport": text_templates.form_text("SelfCheckReport", body)})),
+}
+TOKENS = methodology("tokens.report")
+LINE = re.compile(rf"^- (?P<item>[^:\n]+?): (?P<kind>{TOKENS['change']}|{TOKENS['finding']}|{TOKENS['none']}): \S.*$", re.M)
+ANSWERS = {TOKENS["change"]: re.compile(rf"{TOKENS['kept']}|{TOKENS['reverted']}: \S.*"),
+           TOKENS["finding"]: re.compile(rf"{TOKENS['fixed']}: (?P<commit>[0-9a-f]{{7,40}})|{TOKENS['rejected']}: \S.*")}
+ANSWER = re.compile(r"(\d+): *(\S.*)")
+POINTS = re.compile(r"^1\. .*?(?=\n\n|\Z)", re.M | re.S)
+BUILD = ["python3", ".harness/kit/scripts/check/check-all.py"]
 
 
-def simplified(context) -> None:
-    from generated_sources import authored_files
-
-    fork = git_run("merge-base", context.data["base"], "HEAD", cwd=context.path).stdout.strip()
-    reported(context, "report/simplify", processes()["simplification"]["angles"] + authored_files(fork, context.path))
+def epoch(state: dict, head: str) -> int:
+    return len({item["head"] for item in state["rounds"] if item["head"] != head})
 
 
-def self_checked(context) -> None:
+def report_of(context, name: str, head: str = "") -> tuple[str, dict]:
+    head = head or context.head
+    return text_templates.task_report(str(context.path), REPORTED[name][0], context.data["branch"], head, epoch(context.state, head))
+
+
+def lines_of(data: dict) -> list[str]:
+    return json.loads(data.get("Lines") or "[]")
+
+
+def unanswered(data: dict) -> list[str]:
+    answers = json.loads(data.get("Answers") or "{}")
+    return [str(number) for number, line in enumerate(lines_of(data), 1)
+            if LINE.match(line)["kind"] in ANSWERS and str(number) not in answers]
+
+
+def inert(text: str) -> str:
+    return text_data.inert(text.strip()).replace("-->", "->")
+
+
+def write(context, path: str, name: str, data: dict) -> str:
+    answers = json.loads(data["Answers"])
+    body = "\n".join(f"- {number}. {line[2:]}" + (f"\n  - {answers[str(number)]}" if str(number) in answers else "")
+                     for number, line in enumerate(lines_of(data), 1))
+    template, render = REPORTED[name]
+    return text_templates.write_report(str(context.path), path, template, data, render(body))
+
+
+def self_check_points(context) -> str:
+    doc = next(step["doc"] for step in processes()["simplification"]["steps"] if step["id"] == "self-check")
+    return POINTS.search((context.path / doc).read_text(encoding="utf-8")).group(0)
+
+
+def edit_prompt(context, name: str, head: str) -> tuple[str, list[str]]:
     import agent_results
 
-    doc = next(step["doc"] for step in processes()["simplification"]["steps"] if step["id"] == "self-check")
-    reported(context, "report/self-check", agent_results.classes((context.path / doc).read_text(encoding="utf-8")))
+    values = {"WorkTree": context.path, "BaseRef": context.data["base"], "Head": head}
+    if name == "simplify":
+        angles = processes()["simplification"]["angles"]
+        return text_templates.prompt("agent/simplify", {**values, "Angles": ", ".join(angles)}), angles
+    points = self_check_points(context)
+    return text_templates.prompt("agent/self-check", {**values, "SelfCheckItems": points}), agent_results.classes(points)
 
 
+def edit_files(context, name: str) -> tuple[Path, Path]:
+    return context.session_file(f"{name}.prompt.md"), context.session_file(f"{name}.response.md")
+
+
+def verify(context, name: str, before: str, after: str) -> None:
+    from session_log import runner, subagent_answered, subagent_journal
+
+    tree = str(context.path)
+    items = edit_prompt(context, name, before)[1]
+    prompt, response = edit_files(context, name)
+    subagent_answered(runner(context.state), subagent_journal(context.state), str(prompt), str(response))
+    if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
+            or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
+        raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))
+    lines = [inert(found.group(0)) for found in LINE.finditer(response.read_text(encoding="utf-8"))]
+    if missing := [item for item in items if item not in {LINE.match(line)["item"] for line in lines}]:
+        raise RuntimeError(msg("gate_report_uncovered", name, ", ".join(missing), response))
+    write(context, "", name, {"SHA": after, "Branch": context.data["branch"], "Round": str(epoch(context.state, after)),
+                              "Lines": json.dumps(lines, ensure_ascii=False), "Answers": "{}"})
+
+
+def built(context) -> bool:
+    record = context.remembered("build", {})
+    return context.state.get("entry", {}).get("checks") == "none" or record.get("ok") and record.get("head") == context.head
+
+
+def edited(name: str):
+    def check(context, stage: dict, step: dict):
+        path, data = report_of(context, name)
+        if not path:
+            prompt, response = edit_files(context, name)
+            return act("launch", {"PromptPath": prompt, "ResponsePath": response})
+        if waiting := unanswered(data):
+            return act("answer", {"ReportPath": path, "ReportLines": ", ".join(waiting)})
+        return None if built(context) else act("build", {"BuildTail": context.remembered("build", {}).get("tail", "")})
+
+    return check
+
+
+def subagent(context, step, args, head: str = ""):
+    from session_log import subagent_journal
+
+    name = step.key.rpartition("/")[2]
+    prepared = context.remembered(name, {})
+    if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
+        verify(context, name, prepared["head"], head)
+        return None
+    subagent_journal(context.state)
+    prompt, response = edit_files(context, name)
+    prompt.write_text(edit_prompt(context, name, head)[0], encoding="utf-8")
+    response.unlink(missing_ok=True)
+    return lambda fresh: fresh.setdefault("facts", {}).update({name: {"head": head, "rounds": len(fresh["rounds"])}})
+
+
+def build(context, step, args, head: str = ""):
+    from pipeline_next import run_command
+
+    outcome = run_command({"command": BUILD, "base": True}, context.data, context.session_file("build.log"))
+    return lambda fresh: fresh.setdefault("facts", {}).update(build={"head": head, **outcome})
+
+
+def answer(context, step, args, head: str = ""):
+    head = head or context.head
+    found = [(name, *report_of(context, name, head)) for name in REPORTED]
+    name, path, data = next((item for item in found if item[1] and unanswered(item[2])), ("", "", {}))
+    if not path:
+        raise RuntimeError(msg("gate_answer_none"))
+    lines, answers = lines_of(data), json.loads(data["Answers"])
+    for given in args.answer:
+        parsed = ANSWER.fullmatch(given.strip())
+        number = int(parsed.group(1)) if parsed else 0
+        line = lines[number - 1] if 0 < number <= len(lines) else ""
+        rule = ANSWERS.get(LINE.match(line)["kind"]) if line else None
+        fits = rule.fullmatch(parsed.group(2)) if rule else None
+        commit = fits.groupdict().get("commit") if fits else None
+        if not fits or commit and (ancestor(context, commit, head) is not True or ancestor(context, commit, data["SHA"]) is not False):
+            raise RuntimeError(msg("gate_answer_invalid", given))
+        answers[str(number)] = inert(parsed.group(2))
+    write(context, path, name, {**data, "Answers": json.dumps(answers, ensure_ascii=False)})
+
+
+EDIT_VARIANTS = {"launch": ("PromptPath", "ResponsePath"), "answer": ("ReportPath", "ReportLines"), "build": ("BuildTail",)}
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
@@ -282,13 +409,16 @@ FACTS = {
     "draft-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
-    "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "MainClone")}, after="retire-workspace"),
-    "simplified": Fact(done=simplified),
-    "self-checked": Fact(done=self_checked),
+    "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "TaskBranch", "MainClone")}, after="retire-workspace"),
+    "simplified": Fact(edited("simplify"), EDIT_VARIANTS, action="answer"),
+    "self-checked": Fact(edited("self-check"), EDIT_VARIANTS, action="answer"),
 }
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
                                            ("assume", {"action": "append", "default": [], "type": stated}),
                                            ("clarified", {"action": "store_true"}), ("sdd", {"default": ""}))),
     "retire-workspace": Action(apply=retire),
+    "subagent": Action(subagent),
+    "build": Action(build),
+    "answer": Action(answer, flags=(("answer", {"action": "append", "default": [], "metavar": "N"}),)),
 }

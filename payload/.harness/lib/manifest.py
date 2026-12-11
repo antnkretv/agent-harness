@@ -3,16 +3,17 @@ from __future__ import annotations
 import copy
 import functools
 import importlib
-import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import manifest_defaults  # noqa: E402
-from manifest_defaults import GIT, STACK, dotnet_solutions, effective, manifest_shape, merged, module_on, shape_problems, switched_off  # noqa: E402
+from path_glob import glob_matches  # noqa: E402
+from manifest_defaults import GIT, STACK, dotnet_solutions, effective, kit_gates, manifest_shape, merged, module_gates, module_on, shape_problems, switched_off  # noqa: E402
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
@@ -23,6 +24,8 @@ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
 GIVEN: dict[str, str] = {}
+SEEN: set[str] = set()
+CREDENTIAL_URL = re.compile(r"(\w+://)[^\s/@]+@")
 
 
 def project_root() -> str:
@@ -114,13 +117,8 @@ def machine_text() -> list[str]:
     return found
 
 
-def ignored_path(path: str, items) -> bool:
-    for item in items:
-        if not isinstance(item, str) or not item:
-            continue
-        if item.endswith("/") and (path.startswith(item) or f"/{item.strip('/')}/" in f"/{path}") or path == item:
-            return True
-    return False
+def ignored(path: str) -> bool:
+    return any(glob_matches(item, path) for item in project().get("ignored") or [])
 
 
 def git_prefix() -> str:
@@ -277,15 +275,15 @@ def off_texts(catalog: dict, project: dict, path: str) -> dict:
 def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
     given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     paths = enabled(project)
-    records, known = [], set()
+    records, known = [dict(record) for record in methodology.get("checks", [])], set(kit_gates(methodology, catalog))
     for record in methodology.get("rules", []):
         record = dict(record)
-        known.add(record.get("id"))
-        entry = given.get(record.get("id"))
-        if switched_off(entry):
+        if switched_off(given.get(record.get("id"))):
             record["off"] = manifest_off()
-        elif record.get("module") not in paths:
-            record["off"] = off_texts(catalog, project, str(record.get("module")))
+        records.append(record)
+    for record in module_gates(catalog):
+        if record["module"] not in paths:
+            record["off"] = off_texts(catalog, project, record["module"])
         records.append(record)
     return records + [{"id": name, **record} for name, record in given.items()
                       if name not in known and isinstance(record, dict) and not switched_off(record)]
@@ -382,12 +380,15 @@ def problems(raw: dict | None = None, catalog: dict | None = None) -> list[str]:
     return shape_problems(raw, manifest_shape(_data(CATALOG) if catalog is None else catalog, _data(METHODOLOGY)), "")
 
 
+def adapter_class(module: str, name: str):
+    source, _, cls = (((catalog_module(module).get("extensions") or {}).get(name) or {}).get("adapter") or "").rpartition(".")
+    return getattr(importlib.import_module(source), cls) if source else None
+
+
 def adapter(module: str):
-    known = catalog_module(module).get("extensions") or {}
     for name, settings in extensions(module).items():
-        source, _, cls = ((known.get(name) or {}).get("adapter") or "").rpartition(".")
-        if source:
-            return getattr(importlib.import_module(source), cls)(settings)
+        if found := adapter_class(module, name):
+            return found(settings)
     return None
 
 
@@ -407,19 +408,89 @@ def in_ci() -> bool:
     return os.environ.get("CI") == "true"
 
 
+def git_dir(root: Path) -> Path:
+    folder = root / ".git"
+    if folder.is_file():
+        folder = root / folder.read_text(encoding="utf-8").partition(":")[2].strip()
+    if not folder.is_dir():
+        from platform_messages import msg
+        raise FileNotFoundError(msg("no_git_dir", root))
+    return folder
+
+
 @functools.cache
-def dispatch():
-    sibling = os.path.join(KIT, "hooks", "dispatch.py")
-    spec = importlib.util.spec_from_file_location(
-        "harness_dispatch", sibling if os.path.isfile(sibling) else os.path.join(_ROOT, ".harness", "hooks", "dispatch.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def common_dir(root: Path) -> Path:
+    folder = git_dir(root)
+    common = folder / "commondir"
+    if common.is_file():
+        folder = folder / common.read_text(encoding="utf-8").strip()
+    return folder.resolve()
+
+
+TASK = "task.json"
+PIPELINE = "pipeline.json"
+
+
+def top(path: Path) -> Path:
+    path = path.resolve()
+    return next((folder for folder in (path, *path.parents) if (folder / ".git").exists()), path)
+
+
+def installed_file(root: Path) -> Path:
+    return root / methodology("tasks.session") / "installed.json"
+
+
+def tasks_dir(root: Path) -> Path:
+    return common_dir(root).parent / methodology("tasks.root")
+
+
+def main_session(root: Path) -> Path:
+    return common_dir(root).parent / methodology("tasks.session")
+
+
+def json_file(path: Path) -> dict:
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def task_folder(root: Path) -> Path | None:
+    root = top(root)
+    tasks = tasks_dir(root).resolve()
+    if root.is_relative_to(tasks):
+        return next((folder for folder in (root, *root.parents)
+                     if folder != tasks and folder.is_relative_to(tasks) and (folder / TASK).is_file()), None)
+    try:
+        head = (git_dir(root) / "HEAD").read_text(encoding="utf-8").strip()
+    except OSError:
+        head = ""
+    branch = head.removeprefix("ref: refs/heads/") if head.startswith("ref: refs/heads/") else ""
+    folder = tasks / branch if branch else None
+    if folder and (folder / TASK).is_file():
+        data = json_file(folder / TASK)
+        if Path(os.path.normpath(folder / data.get("paths", {}).get("tree", ""))) == root:
+            return folder
+    if root != common_dir(root).parent:
+        return None
+    pointer = json_file(main_session(root) / PIPELINE).get("pipeline", {}).get("task", "")
+    return tasks / pointer if pointer and (tasks / pointer / TASK).is_file() else None
+
+
+def session_folder(root: Path) -> Path:
+    folder = task_folder(root)
+    return folder / methodology("tasks.paths.session") if folder else main_session(root)
+
+
+def piped(root: Path) -> bool:
+    folder = task_folder(root)
+    return bool(json_file(folder / TASK).get("pipeline")) if folder else (main_session(root) / PIPELINE).is_file()
 
 
 def main_root() -> str:
     try:
-        return str(dispatch().common_dir(Path(_ROOT)).parent)
+        return str(common_dir(Path(_ROOT)).parent)
     except OSError:
         return _ROOT
 
@@ -435,6 +506,20 @@ def local_settings() -> dict[str, str]:
 
 
 def environ(name: str, kind: str = "secret") -> str:
+    value = configured_value(name, kind)
+    if kind == "secret" and value:
+        SEEN.add(value)
+    return value
+
+
+def masked(text: object) -> str:
+    text = CREDENTIAL_URL.sub(r"\1***@", str(text))
+    for value in sorted(SEEN | {value for value in GIVEN.values() if value}, key=len, reverse=True):
+        text = text.replace(value, "***")
+    return text
+
+
+def configured_value(name: str, kind: str) -> str:
     if kind == "secret" and not in_ci():
         return local_settings().get(name, "")
     if os.environ.get(name):

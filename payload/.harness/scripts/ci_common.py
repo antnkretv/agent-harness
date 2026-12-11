@@ -18,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence, Set
 from typing import NoReturn
 
 for _stream in (sys.stdout, sys.stderr):
@@ -38,14 +38,15 @@ from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E
 from executables import bash, executable, tool_path  # noqa: E402,F401
 from git_command import GitError, git, git_run  # noqa: E402,F401
 from text_data import file_hash  # noqa: E402,F401
-from agent_links import linked, make as ensure_link  # noqa: E402
+from agent_links import AGENT_DIRS, linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from forge import READY_STATUS  # noqa: E402,F401
-from manifest import doc_path, get_list, get_records, harness_file, ignored_path, machine_text, methodology, module_paths, project_solutions, required, root, rule_setting, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
+from manifest import doc_path, get_list, get_records, harness_file, ignored, installed_file, machine_text, methodology, module_paths, project_solutions, required, root, rule_setting, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
 from manifest_defaults import app_prefix  # noqa: E402,F401
 
 ROOT = root()
 UNCHECKED = 3
+FINDINGS = "HARNESS_FINDINGS"
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
@@ -89,7 +90,7 @@ def task_base() -> str:
     from task_workspace import Workspace
 
     branch = git("branch", "--show-current", check=False)
-    record = Workspace(Path(ROOT)).paths(branch)[0] if branch else None
+    record = Workspace(Path(ROOT)).record(branch) if branch else None
     base = json.loads(record.read_text(encoding="utf-8")).get("base", "") if record and record.is_file() else ""
     return f"origin/{base.removeprefix('origin/')}" if base else "origin/" + required("git.settings.baseBranch")
 
@@ -172,11 +173,11 @@ def release_flow(branch: str) -> bool:
 
 
 LOCK = ".harness/project/lock.json"
-INSTALLED = "harness/installed.json"
 FILES_STATE = "state/files.json"
 
 
 KIT_ROLES = ("managed", "json")
+VENDORED = (".specify/",)
 
 
 def kit_of(text: str) -> dict:
@@ -222,9 +223,8 @@ def pinned_kit(tree: str) -> str:
 
 
 def kit_stale(tree: str) -> bool:
-    record = git("rev-parse", "--git-path", INSTALLED, cwd=tree, check=False)
     try:
-        with open(os.path.join(tree, record), encoding="utf-8") as handle:
+        with open(installed_file(Path(tree)), encoding="utf-8") as handle:
             placed = json.load(handle).get("kit", "")
     except (OSError, ValueError, AttributeError):
         placed = ""
@@ -259,8 +259,8 @@ def place_trusted(tree: str) -> None:
         cleared(path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         ensure_link(Path(path), Path(tree, place))
-    kept = git("rev-parse", "--path-format=absolute", "--git-path", INSTALLED, cwd=tree)
-    os.makedirs(os.path.dirname(kept), exist_ok=True)
+    kept = installed_file(Path(tree))
+    kept.parent.mkdir(parents=True, exist_ok=True)
     with open(kept, "w", encoding="utf-8") as handle:
         json.dump(record, handle, ensure_ascii=False, indent=2)
 
@@ -335,9 +335,8 @@ def base_read(base: str, path: str) -> bytes | None:
 
 @functools.lru_cache(maxsize=None)
 def installed_record() -> dict:
-    record = git("rev-parse", "--git-path", INSTALLED)
     try:
-        with open(record if os.path.isabs(record) else os.path.join(ROOT, record), encoding="utf-8") as handle:
+        with open(installed_file(Path(ROOT)), encoding="utf-8") as handle:
             found = json.load(handle)
     except (OSError, ValueError):
         return {}
@@ -364,6 +363,16 @@ def kit_owned(files: Mapping[str, dict] | None = None) -> set[str]:
     return {path for path, entry in (shell_files() if files is None else files).items() if entry.get("role") in KIT_ROLES}
 
 
+def foreign(path: str, owned: Set[str]) -> bool:
+    return ignored(path) or path.startswith(VENDORED) or path in owned
+
+
+def authored_files(fork: str, cwd: str | os.PathLike[str] = ROOT) -> list[str]:
+    owned = kit_owned()
+    changed = git_run("diff", "--name-only", "-M", "-z", fork, cwd=str(cwd)).stdout.split("\0")
+    return [path for path in changed if path and not foreign(path, owned)]
+
+
 def block_lines(text: str) -> set[int]:
     return {number for found in HARNESS_BLOCK.finditer(text)
             for number in range(text.count("\n", 0, found.start()) + 1, text.count("\n", 0, found.end()) + 2)}
@@ -385,14 +394,11 @@ def change_body() -> str:
 
 MACHINE_TEXT_PREFIXES = tuple(machine_text())
 
-LIVE_DOC_PREFIXES = (doc_path("features") + "/", *(posixpath.join(item.rstrip("/"), "") for item in rule_setting("doc-symbols", "live")))
+LIVE_DOC_PREFIXES = (doc_path("features") + "/",)
 DOCS_DIR = posixpath.join(posixpath.dirname(doc_path("index")), "")
-MACHINE_TEXT_SEGMENTS = ("/.claude/", "/.codex/", "/.cursor/")
+MACHINE_TEXT_SEGMENTS = tuple(f"/{folder}" for folder in AGENT_DIRS)
 
-IGNORED = tuple(get_list("ignored", []))
 DATED_NAME = re.compile(r"(?:^|-)\d{4}-\d{2}(?:-\d{2})?(?:-.*)?\.md$")
-GENERATED_SUFFIXES = (".Designer.cs", ".g.cs", ".gen.ts", ".gen.tsx", ".generated.ts")
-GENERATED_MARKERS = ("<auto-generated", "@generated", "auto-generated by", "AUTO-GENERATED", "DO NOT EDIT")
 TEST_PATH = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 DOTNET_SCENARIO = re.compile(
     r"^\s*\[\s*(?:(?:Fact|InlineData|MemberData)\b|"
@@ -412,7 +418,7 @@ def test_file(path: str, text: str) -> bool:
     pattern = scenario_pattern(path)
     return bool(pattern and (pattern is NODE_SCENARIO or pattern.search(text)))
 
-SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")
+SKILL_DIRS = (".agents/skills/", *(f"{folder}skills/" for folder in AGENT_DIRS))
 
 
 def unchecked(reason: object, unread: str) -> NoReturn:
@@ -433,6 +439,13 @@ def gate_git(*args: str, unread: str, env: Mapping[str, str] | None = None) -> s
         return git_run(*args, env=env).stdout
     except GitError as error:
         unchecked(error, unread)
+
+
+def reported(findings: Sequence[object]) -> int:
+    if findings and (path := os.environ.get(FINDINGS)):
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.writelines(" ".join(str(item).split()) + "\n" for item in findings)
+    return 1 if findings else 0
 
 
 def provisioning(tool: str) -> str:
@@ -521,9 +534,8 @@ def with_kit(paths: list[str], base: str) -> list[str]:
 
 
 def record_files(tree: str) -> dict:
-    record = git("rev-parse", "--path-format=absolute", "--git-path", INSTALLED, cwd=tree, check=False)
     try:
-        with open(record, encoding="utf-8") as handle:
+        with open(installed_file(Path(tree)), encoding="utf-8") as handle:
             found = json.load(handle).get("files", {})
     except (OSError, ValueError, AttributeError):
         return {}
@@ -538,10 +550,6 @@ def machine_text(path: str) -> bool:
     if any(path.startswith(prefix) for prefix in MACHINE_TEXT_PREFIXES):
         return True
     return any(segment in path for segment in MACHINE_TEXT_SEGMENTS)
-
-
-def generated_path(path: str) -> bool:
-    return path.endswith(GENERATED_SUFFIXES) or ignored_path(path, IGNORED)
 
 
 def dated(path: str) -> bool:
@@ -570,12 +578,6 @@ def heading_anchor(heading: str) -> str:
     text = "".join(part.strip("`") if part.startswith("`") else unemphasized(part) for part in parts)
     slug = re.sub(r"[^\w\- ]", "", text.strip().lower(), flags=re.UNICODE).replace(" ", "-")
     return re.sub("-{2,}", "-", slug) if importlib.import_module("forge").name == "gitlab" else slug
-
-
-def generated(path: str, text: str = "") -> bool:
-    if generated_path(path):
-        return True
-    return any(marker in text[:2048] for marker in GENERATED_MARKERS)
 
 
 def workflow_files() -> list[str]:

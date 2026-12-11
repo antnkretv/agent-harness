@@ -4,8 +4,7 @@ import os
 import posixpath
 import re
 from collections.abc import Set
-from ci_common import ROOT, generated_path, shell_files, msg, skill_path, tracked as listed
-from generated_sources import VENDORED
+from ci_common import AGENT_DIRS, ROOT, foreign, shell_files, msg, reported, skill_path, tracked as listed
 from code_text import frontend_surface, js_surface, powershell_surface, python_surface
 from shell_text import MSG_LINE, WORKFLOW_ROOT, balanced, lex, shell_surface, workflow_surface
 from text_primitives import KEY, Violation, is_shell, line_of
@@ -28,15 +27,14 @@ BORROWED_REGISTRY = {
     ".harness/project/checks/": ".harness/kit/scripts/messages.env",
     ".github/workflows/": ".harness/kit/scripts/messages.env",
     ".github/actions/": ".harness/kit/scripts/messages.env",
-    ".claude/": ".harness/kit/messages.env",
-    ".codex/": ".harness/kit/messages.env",
+    **{folder: ".harness/kit/messages.env" for folder in AGENT_DIRS},
 }
 
 SPEC = re.compile(r"%(.)", re.DOTALL)
 
 
 def tracked() -> list[str]:
-    return [p for p in listed() if not p.startswith(VENDORED) and not generated_path(p)]
+    return [p for p in listed() if not foreign(p, set())]
 
 
 def read(path: str) -> str:
@@ -269,8 +267,7 @@ def check(files: dict[str, str], surfaces) -> int:
         print(f"{v.path}:{v.line}: {v.rule}: {v.snippet.strip()[:120]}")
     if failed:
         print("\n" + msg("textreg_failed", len(failed)))
-        return 1
-    return 0
+    return reported(failed)
 
 
 def main(extra: tuple = ()) -> int:

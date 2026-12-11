@@ -1,0 +1,1 @@
+Круг ${LocalWork} подготовлен, ответы проходов сохранены: собери и опубликуй вердикты командой ./.harness/hooks/python.cmd .harness/kit/scripts/review/review-local.py --pr ${ChangeNumber} --work ${LocalWork} --collect --publish. Сбор сверяет журнал сессии: ответ, который он отклонил, передай тому же субагенту с текстом отказа, сохрани новый ответ и собери заново.

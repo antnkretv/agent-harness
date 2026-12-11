@@ -12,25 +12,25 @@ CATALOG_FILE = CATALOG
 SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "flag", "object")
 CHOICE_SHAPES = ("choice", "choices")
 # Поля настройки, которых читатель правила rule_setting не читает: значение - литерал манифеста или default.
-RULE_UNREAD = frozenset({"kind", "question", "labels", "requires", "origin", "sources", "secrets", "required"})
-# Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next.
+RULE_UNREAD = frozenset({"kind", "question", "labels", "requires", "keyRequires", "origin", "sources", "secrets", "required"})
+# Форма provider расширения agents: ее читают agent_hook.Agent.provider, agent_provider.KINDS и agent_links.
 TEXT, ARGV = {"shape": "text", "required": True}, {"shape": "texts", "required": True}
 PROVIDER = {"shape": "object", "properties": {
     "binary": TEXT, "model": TEXT, "efforts": {"shape": "object", "each": TEXT, "required": True},
     "commonPrompt": {**TEXT, "pattern": r"\.harness/kit/[^ ]+\.md"}, "hook": {**TEXT, "pattern": "[a-z][a-z0-9-]*"},
     "skillPrefix": {**TEXT, "pattern": r"[^\sA-Za-z0-9]"}, "journaled": {"shape": "flag", "required": True},
-    "secretOptional": {"shape": "flag", "required": True},
-    "strayCredentials": {**ARGV, "pattern": "[A-Z][A-Z0-9_]*", "minimum": 0}, "denies": {**ARGV, "minimum": 0},
-    "delegate": {"shape": "object", "required": True, "properties": {
-        "create": {"shape": "texts"}, "start": ARGV, "resume": ARGV, "mode": {"shape": "text", "pattern": "--[a-z-]+"},
-        "learn": {"shape": "text"}}}}}
+    "transcripts": {"shape": "flag", "required": True},
+    "secretOptional": {"shape": "flag", "required": True}, "folder": {**TEXT, "pattern": r"\.[a-z]+"},
+    "rules": {"shape": "text", "pattern": r"\.[a-z]+"}, "skills": {"shape": "flag"},
+    "instructions": {"shape": "text", "pattern": r"[A-Z]+\.md"},
+    "strayCredentials": {**ARGV, "pattern": "[A-Z][A-Z0-9_]*", "minimum": 0}, "denies": {**ARGV, "minimum": 0}}}
 NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 12, 14
 MODULE_FIELDS = frozenset({"question", "item", "requires", "events", "readsIssues", "agent", "secretsUse",
-                           "select", "default", "required", "off", "settings", "extensions"})
+                           "select", "default", "required", "off", "settings", "extensions", "gates"})
 EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
                               "origin", "workflows", "policies", "machineText"})
 SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "kind", "sources", "required", "default",
-                            "pattern", "minimum", "question", "labels", "requires", "secrets", "origin", "fixed"})
+                            "pattern", "minimum", "question", "labels", "requires", "keyRequires", "secrets", "origin", "fixed"})
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
 NAME_START = re.compile(r"[a-z.\d]")
@@ -96,11 +96,18 @@ def catalog_problems(modules: dict) -> list[str]:
             if "origin" in setting and (setting["origin"] not in ("path", "server") or setting.get("kind") != "fact"
                                         or setting.get("shape") != "text"):
                 problems.append(msg("kit_catalog_origin", place))
-            order = modules["order"]
+            order, module = modules["order"], where.partition("/")[0]
             for required in setting.get("requires", []):
-                owner, module = required.partition("/")[0], where.partition("/")[0]
-                if required not in paths or owner not in order or order.index(owner) >= order.index(module):
+                owners = [each.partition("/")[0] for each in required.split("|")]
+                if not set(required.split("|")) <= paths or "question" in setting and module in order \
+                        and any(owner not in order or order.index(owner) >= order.index(module) for owner in owners):
                     problems.append(msg("kit_catalog_setting_requires", place, required))
+            owned = setting.get("keyRequires", {})
+            default = setting.get("default")
+            if owned and (setting.get("shape") != "object" or default and not set(owned) <= set(default)):
+                problems.append(msg("kit_catalog_setting", place))
+            problems += [msg("kit_catalog_setting_requires", f"{place}.{key}", required) for key, requirements in owned.items()
+                         for required in requirements if not set(required.split("|")) <= paths]
     return [f"{CATALOG_FILE}: {line}" for line in problems]
 
 

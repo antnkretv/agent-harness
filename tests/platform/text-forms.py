@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -88,56 +89,117 @@ def checklist_cases(work: Path) -> None:
            done.stderr)
 
 
-def accepted(fact, context) -> bool:
+def git(*args: str, cwd: Path = ROOT) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
+
+
+def journaled(journal: Path, prompt: Path, answer: str, handback: bool = False) -> None:
+    content = "The report was delivered (its SubagentHandback call)." if handback else [{"type": "text", "text": answer}]
+    calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{prompt.name}", "name": "Task",
+                                                            "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
+             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}", "content": content}]},
+              **({"toolUseResult": {"handbackReport": answer}} if handback else {})}]
+    with journal.open("a", encoding="utf-8") as handle:
+        handle.write("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls))
+
+
+def edit_cases(work: Path) -> None:
+    import agent_results
+    import facts_change
+
+    tree = work / "tree"
+    git("worktree", "add", "-q", "--detach", str(tree), "HEAD")
     try:
-        fact(context)
+        if not (tree / ".harness" / "kit").exists():
+            (tree / ".harness" / "kit").symlink_to((ROOT / ".harness" / "kit").resolve())
+        angles = facts_change.processes()["simplification"]["angles"]
+        answer = "\n".join([f"- {angles[0]}: правка: `app.py`: общий хелпер вместо копии"]
+                           + [f"- {angle}: нет: дифф угла не касается" for angle in angles[1:]])
+        journal = work / "session.jsonl"
+        journal.write_text("", encoding="utf-8")
+        facts: dict = {}
+        state = {"rounds": [], "entry": {}, "agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}, "facts": facts}
+        context = SimpleNamespace(path=tree, data={"branch": "", "base": "HEAD", "path": str(tree)}, state=state,
+                                  head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: work / name,
+                                  remembered=lambda name, default=None: facts.get(name, default))
+
+        def run(name: str) -> bool:
+            return accepted(lambda: facts_change.subagent(context, SimpleNamespace(key=f"simplification/{name}"), None, head=context.head))
+
+        def prepare(name: str) -> None:
+            change = facts_change.subagent(context, SimpleNamespace(key=f"simplification/{name}"), None, head=context.head)
+            change(state)
+
+        def commit(title: str) -> None:
+            git("-c", f"core.hooksPath={tree / 'none'}", "commit", "-q", "--allow-empty", "-m", title, cwd=tree)
+            context.head = git("rev-parse", "HEAD", cwd=tree)
+
+        check = facts_change.edited("simplify")
+        outcome = check(context, {}, {})
+        report("шаг без отчета зовет субагента упрощения", outcome.variant == "launch", str(outcome))
+        prompt, response = Path(outcome.values["PromptPath"]), Path(outcome.values["ResponsePath"])
+        prepare("simplify")
+        before = context.head
+        commit("refactor: упрощение")
+        response.write_text(answer, encoding="utf-8")
+        report("без вызова субагента в журнале сессии шаг не закрыт", not run("simplify") and check(context, {}, {}).variant == "launch")
+        journaled(journal, prompt, "другой ответ")
+        report("вызов субагента с другим ответом шаг не закрывает", not run("simplify") and check(context, {}, {}).variant == "launch")
+        journaled(journal, prompt, answer)
+        report("вызов субагента с промптом шага и тем же ответом пишет отчет", run("simplify"))
+        outcome = check(context, {}, {})
+        path = Path(outcome.values.get("ReportPath", ""))
+        report("отчет субагента скрипт пишет в каталог сессий с меткой SHA головы после его коммита",
+               (outcome.variant, outcome.values.get("ReportLines")) == ("answer", "1") and before != context.head and path.is_file()
+               and f'"SHA": "{context.head}"' in path.read_text(encoding="utf-8"), str(outcome))
+        args = SimpleNamespace(answer=["1: принято"])
+        report("ответ не по форме строки отклонен", not accepted(lambda: facts_change.answer(context, None, args, head=context.head)))
+        args.answer = ["1: оставлено"]
+        report("ответ на строку с правкой принят", accepted(lambda: facts_change.answer(context, None, args, head=context.head)))
+        report("без зеленой сборки шаг не закрыт", check(context, {}, {}).variant == "build")
+        facts["build"] = {"head": context.head, "ok": True}
+        report("с ответом на каждую строку и зеленой сборкой шаг закрыт", check(context, {}, {}) is None)
+        numbers = agent_results.classes(facts_change.self_check_points(context))
+        prepare("self-check")
+        prompt, response = facts_change.edit_files(context, "self-check")
+        answer = "\n".join([f"- {numbers[0]}: находка: тело PR без адреса замены"]
+                           + [f"- {number}: нет: дифф пункта не касается" for number in numbers[1:]])
+        response.write_text(answer, encoding="utf-8")
+        journaled(journal, prompt, answer, handback=True)
+        report("самопроверку закрывает вызов субагента с ее промптом и отчетом из handbackReport", run("self-check"))
+        reported = context.head
+        commit("fix: самопроверка")
+        args.answer = [f"{numbers[0]}: исправлено: {reported[:12]}"]
+        stale = accepted(lambda: facts_change.answer(context, None, args, head=context.head))
+        args.answer = [f"{numbers[0]}: исправлено: {context.head[:12]}"]
+        report("находку самопроверки закрывает ответ с коммитом после отчета, а не коммит до него",
+               not stale and facts_change.edited("self-check")(context, {}, {}).variant == "answer"
+               and accepted(lambda: facts_change.answer(context, None, args, head=context.head))
+               and facts_change.edited("self-check")(context, {}, {}).variant == "build")
+        form, _ = skeleton("ChangeBody")
+        source = work / "body.md"
+        source.write_text(filled(form), encoding="utf-8")
+        done = subprocess.run([sys.executable, str(tree / ".harness/kit/scripts/text_templates.py"), "render", "change/description",
+                               "--set-file", f"ChangeBody={source}"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
+        described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
+        report("описание PR берет отчеты скрипта с ответами основного агента", "оставлено" in described
+               and "исправлено" in described, described)
+    finally:
+        git("worktree", "remove", "--force", str(tree))
+
+
+def accepted(call) -> bool:
+    try:
+        call()
     except RuntimeError:
         return False
     return True
 
 
-def report_cases(work: Path) -> None:
-    import agent_results
-    import facts_change
-    import generated_sources
-    import text_templates
-
-    blank, refusal = skeleton("SimplifyReport")
-    source = work / "simplify.md"
-    source.write_text(blank.replace(FILL, "- `kept.py`: правок нет"), encoding="utf-8")
-    done = text("render", "report/simplify", "--set-file", f"SimplifyReport={source}")
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    path, body = text_templates.head_report(str(ROOT), "report/simplify", head)
-    report("отчет упрощения найден для текущей головы", done.returncode == 0 and path == done.stdout.strip(), refusal or done.stderr)
-    report("отчет называет непокрытый файл списка", text_templates.uncovered(body, ["kept.py", "missed.py"]) == ["missed.py"], body)
-    angles = facts_change.processes()["simplification"]["angles"]
-    changed = SimpleNamespace(path=ROOT, head=head, data={"base": "HEAD"})
-    files = ["kept.py", *generated_sources.authored_files("HEAD", ROOT)]
-    for kept, label in ((angles[1:], "упрощение без строки одного из четырех агентов отклонено"),
-                        (angles, "упрощение со строкой каждого агента и файла принято")):
-        lines = [f"- {angle}: находок нет" for angle in kept] + [f"- `{path}`: правок нет" for path in files]
-        source.write_text(blank.replace(FILL, "\n".join(lines)), encoding="utf-8")
-        text("render", "report/simplify", "--set-file", f"SimplifyReport={source}")
-        report(label, accepted(facts_change.simplified, changed) == (kept == angles), str(angles))
-    checked_form, _ = skeleton("SelfCheckReport")
-    numbers = agent_results.classes((ROOT / ".harness/kit/prompts/steps/simplification/self-check.md").read_text(encoding="utf-8"))
-    for kept, label in ((numbers[:-1], "самопроверка без строки на пункт self-check.md отклонена"),
-                        (numbers, "самопроверка со строкой на каждый пункт self-check.md принята")):
-        source.write_text(checked_form.replace(FILL, "\n".join(f"- {number}: нет находок" for number in kept)), encoding="utf-8")
-        text("render", "report/self-check", "--set-file", f"SelfCheckReport={source}")
-        report(label, accepted(facts_change.self_checked, changed) == (kept == numbers), str(numbers))
-    form, _ = skeleton("ChangeBody")
-    source.write_text(filled(form), encoding="utf-8")
-    done = text("render", "change/description", "--set-file", f"ChangeBody={source}")
-    described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
-    report("описание PR берет отчеты текущей головы и метку ее SHA", "- `kept.py`: правок нет" in described and "- 1: нет находок" in described
-           and f'"SHA": "{head}"' in described, described)
-
-
 def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         checklist_cases(Path(folder))
-        report_cases(Path(folder))
+        edit_cases(Path(folder))
     if failed:
         print(f"text-forms: провалено {failed} из {checked}", file=sys.stderr)
         return 1

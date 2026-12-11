@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+from agent_hook import EDITS, PIPELINE_RUN, Agent, hooked, skill_call, strings, tool
+from executables import bash
+from manifest import installed_file, piped as conducted, root, top
+from platform_messages import msg
+
+ROOT = Path(root())
+HOOKS = ROOT / ".harness" / "kit" / "hooks"
+START = "session-start"
+AGENT_RUN = "HARNESS_AGENT_RUN"
+SETTINGS = re.compile(r"settings\.env|\*\.env|settings\.\*", re.I)
+PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
+
+
+def secret_read(payload: dict) -> bool:
+    inputs = payload.get("tool_input")
+    inputs = inputs if isinstance(inputs, dict) else payload.get("file_path")
+    return tool(payload) not in EDITS and any(SETTINGS.search(text) for text in strings(inputs))
+
+
+def pushed(payload: dict) -> bool:
+    inputs = payload.get("tool_input")
+    command = inputs.get("command") if isinstance(inputs, dict) else payload.get("command")
+    return bool(PUSH.search(str(command or "")))
+
+
+def piped(payload: dict) -> bool:
+    if os.environ.get(AGENT_RUN) or payload.get("prompt") and skill_call(str(payload["prompt"])):
+        return True
+    if PIPELINE_RUN in json.dumps(payload.get("tool_input")):
+        return True
+    try:
+        return conducted(top(Path(str(payload.get("cwd") or ROOT))))
+    except OSError:
+        return False
+
+
+def loader():
+    import ah
+    return ah
+
+
+def placed_tree() -> str:
+    try:
+        return json.loads(installed_file(ROOT).read_text(encoding="utf-8")).get("kit", "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def script_of(name: str) -> "Path | None":
+    return next((HOOKS / (name + suffix) for suffix in (".py", ".sh") if (HOOKS / (name + suffix)).is_file()), None)
+
+
+def pinned_tree() -> str:
+    try:
+        return json.loads((ROOT / ".harness" / "project" / "lock.json").read_bytes().decode("utf-8"))["kit"]["tree"]
+    except (OSError, ValueError, LookupError, TypeError):
+        return loader().locked().get("tree")
+
+
+def ready(name: str, network: bool) -> tuple[Path, bool]:
+    script, tree = script_of(name), pinned_tree()
+    if script is not None and not (tree and placed_tree() != tree):
+        return script, False
+    ah = loader()
+    done = ah.utility(ah.prepared(None, network), ["install"], stdout=sys.stderr, stderr=subprocess.PIPE, text=True,
+                      errors="replace")
+    sys.stderr.write(done.stderr)
+    said = [line for line in done.stderr.splitlines() if line.strip()]
+    if done.returncode:
+        sys.exit(said[-1] if said else str(done.returncode))
+    return script_of(name) or sys.exit(msg("hook_unknown", name)), True
+
+
+def refused(said: str, agent: Agent, rest: list[str]) -> int:
+    answer, code = agent.refuse((rest[1:2] or [""])[0], said)
+    if answer is None:
+        print(said, file=sys.stderr)
+    else:
+        print(json.dumps(answer, ensure_ascii=False))
+    return code
+
+
+def run(script: Path, name: str, rest: list[str], given: "bytes | None", fresh: bool) -> int:
+    os.environ["AGENT_PROJECT_DIR"] = ROOT.as_posix()
+    if script.suffix == ".py" and fresh:
+        return subprocess.run([sys.executable, str(script), *rest], input=given).returncode
+    if script.suffix == ".py":
+        if given is not None:
+            sys.stdin = io.TextIOWrapper(io.BytesIO(given), encoding=getattr(sys.stdin, "encoding", None) or "utf-8",
+                                         errors=getattr(sys.stdin, "errors", None) or "replace")
+        sys.argv, sys.path[0] = [str(script), *rest], str(script.parent)
+        runpy.run_path(str(script), run_name="__main__")
+        return 0
+    command = [bash(), str(script), *rest]
+    try:
+        return subprocess.run(command, cwd=ROOT, input=given).returncode
+    except OSError as error:
+        print(msg("hook_runner", name, error), file=sys.stderr)
+        return 1
+
+
+def main(args: list[str]) -> int:
+    network = args[:1] == ["--fetch"]
+    args = args[network:]
+    if not args or not args[0].replace("-", "").isalnum():
+        sys.exit(msg("hook_usage"))
+    name, rest, given = args[0], args[1:], None
+    agent = hooked(rest[0] if rest else "")
+    if name != START:
+        given = sys.stdin.buffer.read() if sys.stdin else b""
+        try:
+            payload = json.loads(given.decode("utf-8", "replace") or "{}")
+        except ValueError:
+            payload = {}
+        payload = payload if isinstance(payload, dict) else {}
+        if secret_read(payload):
+            return refused(msg("settings_read"), agent, rest)
+        if not piped(payload) and not (name == "agent-deny" and pushed(payload)):
+            return 0
+    try:
+        script, fresh = ready(name, network)
+    except (SystemExit, Exception) as error:
+        reason = str(error.code) if isinstance(error, SystemExit) else (str(error) or type(error).__name__)
+        if name != START:
+            return refused(msg("hook_refused", reason), agent, rest)
+        notice = agent.notice(msg("start_unplaced", reason))
+        if notice is None:
+            print(msg("start_unplaced", reason), file=sys.stderr)
+        else:
+            print(json.dumps(notice, ensure_ascii=False))
+        return 0
+    if name == START:
+        os.environ.update(agent.start_env())
+    return run(script, name, rest, given, fresh)

@@ -4,7 +4,7 @@
 #
 #   ensure-node.sh
 #
-# Где Node образа уже ведет NVM (есть алиас default, так в Codex), версия ставится им и
+# Где Node образа уже ведет NVM (есть алиас default, так в облачных образах агентов), версия ставится им и
 # становится default: оболочки агента берут Node из алиаса. Свой NVM не вводим:
 # иначе - архив nodejs.org в ~/.local/node. На PATH нужный Node кладет toolchain-env.sh.
 set -euo pipefail

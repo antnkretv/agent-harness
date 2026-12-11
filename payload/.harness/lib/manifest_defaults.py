@@ -70,12 +70,25 @@ def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
     return [required for required in spec.get("requires", []) if not paths & set(required.split("|"))]
 
 
+def owned_keys(meta: dict, paths: frozenset[str]) -> list[str]:
+    return [key for key, required in meta.get("keyRequires", {}).items() if not unmet({"requires": required}, paths)]
+
+
+def owned_value(meta: dict, value, paths: frozenset[str]):
+    if "keyRequires" not in meta or not isinstance(value, dict):
+        return value
+    kept = owned_keys(meta, paths)
+    return {key: item for key, item in value.items() if key in kept or key not in meta["keyRequires"]}
+
+
 def settings_in_force(specs: dict, paths: frozenset[str]) -> dict:
-    return {key: meta for key, meta in specs.items() if isinstance(meta, dict) and not unmet(meta, paths)}
+    return {key: meta for key, meta in specs.items() if isinstance(meta, dict) and not unmet(meta, paths)
+            and ("keyRequires" not in meta or owned_keys(meta, paths))}
 
 
 def setting_defaults(specs: dict, paths: frozenset[str]) -> dict:
-    return {key: copy.deepcopy(meta["default"]) for key, meta in settings_in_force(specs, paths).items() if "default" in meta}
+    return {key: owned_value(meta, copy.deepcopy(meta["default"]), paths)
+            for key, meta in settings_in_force(specs, paths).items() if "default" in meta}
 
 
 def setting_holders(project: dict, catalog: dict, rules: list = ()) -> list[tuple[str, dict, dict | None]]:
@@ -113,9 +126,19 @@ def doc_places(docs: dict) -> dict:
     return {**docs, "platform": platform}
 
 
-def ignored(project: dict, catalog: dict) -> list:
-    found = project.get("ignored") if isinstance(project, dict) else None
-    return found if isinstance(found, list) else list(catalog.get("ignored") or [])
+def ignored_default(project: dict, catalog: dict) -> list:
+    stacks = catalog.get("stacks") or {}
+    parts = [catalog.get("ignored") or [], *((stacks.get(stack) or {}).get("ignored") or [] for stack in app_stacks(project))]
+    return list(dict.fromkeys(item for part in parts for item in part))
+
+
+def module_gates(catalog: dict) -> list[dict]:
+    return [{"id": name, "module": module, **gate} for module, spec in (catalog.get("modules") or {}).items()
+            for name, gate in (spec.get("gates") or {}).items()]
+
+
+def kit_gates(methodology: dict, catalog: dict) -> dict[str, dict]:
+    return {record["id"]: record for record in [*methodology.get("checks", []), *methodology.get("rules", []), *module_gates(catalog)]}
 
 
 def merged(default, value):
@@ -135,7 +158,6 @@ def effective(project: dict, catalog: dict) -> dict:
     data = copy.deepcopy(project) if isinstance(project, dict) else {}
     own = data.get("docs") if isinstance(data.get("docs"), dict) else {}
     data["docs"] = merged(catalog.get("docs") or {}, own)
-    data["ignored"] = ignored(data, catalog)
     data["modules"] = _modules(data)
     data[GIT] = _git(data)
     paths = enabled(data)
@@ -226,8 +248,7 @@ DOC_PATH = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}(?:/|$))[\w.-]+(?:/[
 DOC_INDEX = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}/)[\w.-]+(?:/[\w.-]+)*/[\w.-]+\.md"}
 ROLES = "format|lint|analyze|architecture|test"
 RULE = {"doc": {"shape": "text", "pattern": r"[^\s#]+(#\S+)?", "required": True}, "gate": TEXT, "command": TEXTS,
-        "inputs": TEXTS, "copies": TEXTS, "base": {"shape": "flag"},
-        "module": {"shape": "text", "pattern": ID + "(/[a-z0-9-]+)?"}}
+        "inputs": TEXTS, "copies": TEXTS, "base": {"shape": "flag"}}
 COMMITS = ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert"]
 STACKS = ["node", "dotnet", "python", "go", "jvm", "other"]
 APP = {

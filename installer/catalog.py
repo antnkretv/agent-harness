@@ -174,7 +174,7 @@ def path_pattern(glob: str) -> re.Pattern[str]:
 def kit_files(kit: dict, modes: dict[str, bool]) -> dict[str, dict]:
     table = {}
     for path in sorted(set(modes) | set(kit["files"])):
-        rules = [rule for rule in kit["rules"] if path_pattern(rule["glob"]).match(path)]
+        rules = [rule for rule in kit["pathRules"] if path_pattern(rule["glob"]).match(path)]
         if not rules and path not in kit["files"]:
             continue
         meta = {"role": "managed"}
@@ -208,9 +208,9 @@ def payload_modes(folder: Path) -> dict[str, bool]:
 
 def load_kit(folder: Path) -> dict:
     kit = load_json(folder / KIT_MANIFEST, msg("no_kit", folder))
-    if "rules" in kit:
+    if "pathRules" in kit:
         kit["files"] = kit_files(kit, payload_modes(folder))
-        del kit["rules"]
+        del kit["pathRules"]
     return kit
 
 

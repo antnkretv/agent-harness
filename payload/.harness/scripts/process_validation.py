@@ -7,10 +7,10 @@ import json
 import os
 import re
 import sys
-import tomllib
-from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, methodology, msg, platform_messages, processes, rules_by_id, step_docs, title_key, workflow, workflow_files
+from pathlib import Path
+from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
 from kit_paths import visible_path
-from manifest import METHODOLOGY, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
+from manifest import AGENTS, METHODOLOGY, extensions, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, kit_gates, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
 from manifest_defaults import COMMITS as COMMIT_TYPES
 import pipeline_engine as engine
@@ -18,13 +18,14 @@ import facts_release
 import pipeline_facts
 from pipeline_state import Blocked
 import template_files
+from agent_hook import agent
 from agent_provider import KINDS
-from process_config import PHRASES, RUNNER_KINDS, review_prompt, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
+from process_config import PHRASES, review_prompt, agent_prompts, fallback, marker, passes, phrases, pass_values, prompt_text, tools
 from text_templates import fill
 from review_policy import round_paths
 
 
-ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate", "resume")
+ENGINE_FLAGS = ("session", "done", "run", "wait", "background", "leave", "report", "delegate")
 REQUIRED_PHRASES = ("decided-missing", "decided-empty", "decided-cut", "decided-resolved", "input-missing",
                     "input-diff", "input-context", "input-context-cut", "local-context-missing")
 
@@ -158,7 +159,7 @@ def check_paths(problems: list[str]) -> None:
     for rule in rules_by_id().values():
         if "off" in rule:
             continue
-        for path in (rule["doc"], *([rule["gate"]] if rule.get("gate") else [])):
+        for path in [rule[key] for key in ("doc", "gate") if rule.get(key)]:
             check_target(path, msg("pipeline_where_rule", rule["id"]), problems)
     for name in ("findings", "authorship"):
         check_target(methodology(f"policies.{name}")["doc"], msg("pipeline_where_policy", name), problems)
@@ -192,10 +193,6 @@ def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
 
 
 def check_fallback(problems: list[str]) -> None:
-    wait, work = fallback("waitMinutes"), fallback("timeoutMinutes")
-    if wait < work:
-        problems.append(msg("pipeline_fallback_wait_short", wait, work))
-
     labels = methodology("review")["labels"]
     if labels["local"] in (labels["request"], labels["failed"]):
         problems.append(msg("pipeline_fallback_label_clash"))
@@ -432,8 +429,7 @@ def fact_contexts() -> dict[str, str]:
             "budget": platform_messages.msg("pipeline_fact_budget"),
             "retries": platform_messages.msg("pipeline_fact_retries"),
             "waitMinutes": platform_messages.msg("pipeline_fact_waitminutes"),
-            "pollMinutes": platform_messages.msg("pipeline_fact_pollminutes"),
-            "timeoutMinutes": platform_messages.msg("pipeline_fact_timeoutminutes")}
+            "pollMinutes": platform_messages.msg("pipeline_fact_pollminutes")}
 
 
 def fact_pattern(field: str, value, numbers: list[str], contexts: dict[str, str]) -> re.Pattern[str] | None:
@@ -452,25 +448,6 @@ def fact_pattern(field: str, value, numbers: list[str], contexts: dict[str, str]
 
 WORKFLOW_LABEL = re.compile(r"label\.name[ \t]*==[ \t]*'([^']*)'")
 WORKFLOW_TITLE = re.compile(r"display_title[ \t]*,[ \t]*'([^']*)'")
-CODEX_MERGE_KEY = "git-pull-request-merge-method"
-CODEX_MERGE = re.compile(r"^[ \t]*git-pull-request-merge-method[ \t]*=[ \t]*[\"']([^\"']*)[\"']", re.M)
-
-
-def codex_merge_methods(text: str) -> list[str]:
-    try:
-        pending = [tomllib.loads(text)]
-    except tomllib.TOMLDecodeError:
-        return CODEX_MERGE.findall(text)
-    found = []
-    while pending:
-        for key, value in pending.pop().items():
-            if isinstance(value, dict):
-                pending.append(value)
-            elif key == CODEX_MERGE_KEY and isinstance(value, str):
-                found.append(value)
-    return found
-
-
 def check_tool_copies(problems: list[str]) -> None:
     labels = forge.declared_labels()
     label = methodology("review")["labels"]["request"]
@@ -487,12 +464,10 @@ def check_tool_copies(problems: list[str]) -> None:
                                     found.group(1), ", ".join(sorted(allowed)) or "-"))
     method = next((step["method"] for process in processes().values() for step in process["steps"]
                    if "merged" in step.get("done", []) and step.get("method")), "")
-    path = os.path.join(ROOT, ".codex", "config.toml")
-    if method and os.path.exists(path):
-        with open(path, encoding="utf-8") as handle:
-            for found in codex_merge_methods(handle.read()):
-                if found != method:
-                    problems.append(msg("pipeline_codex_merge_method", found, method))
+    for kind in extensions(AGENTS) if method else ():
+        for setting, found in agent(kind).merge_methods(Path(ROOT)):
+            if found != method:
+                problems.append(msg("pipeline_agent_merge_method", setting, found, method))
 
 
 def load_methodology() -> dict | None:
@@ -525,10 +500,7 @@ def check_references(methodology: dict, problems: list[str]) -> None:
             problems.append(msg("pipeline_contract_runner", where, "runner", name))
         elif "effort" not in known[name]:
             problems.append(msg("pipeline_runner_no_effort", where, name))
-    if methodology["review"]["fallback"]["runner"] not in known:
-        problems.append(msg("pipeline_contract_runner", "review.fallback.runner", "runner",
-                            methodology["review"]["fallback"]["runner"]))
-    rules = {rule["id"]: rule for rule in methodology["rules"]}
+    rules = kit_gates(methodology, manifest_catalog())
     for name, process in declared.items():
         for step in process["steps"]:
             stage = f"processes.{name}.{step['id']}"
@@ -631,8 +603,8 @@ def check_processes(methodology: dict, problems: list[str]) -> set[str]:
                                   problems)
     problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced)]
     check_actions(facts, actions, problems)
-    for name, values in (("report", ("SessionId", "GateCommand", "PipelineState")),
-                         ("delegate", ("SessionId", "GateCommand", "DelegateDoc")), ("wrong-copy", ("WorkTree",))):
+    for name, values in (("report", ("GateCommand", "PipelineState")),
+                         ("delegate", ("GateCommand", "DelegateDoc")), ("wrong-copy", ("WorkTree",))):
         check_variant(session[name], set(values), f"session.{name}", actions, problems)
     check_entries(methodology, problems)
     return referenced | {step["doc"] for process in declared.values() for step in process["steps"]}
@@ -691,7 +663,7 @@ def check_entries(methodology: dict, problems: list[str]) -> None:
             check_target(entry["delegate"], f"entries.{name}.delegate", problems)
         if entry["kind"] == "agent":
             try:
-                engine.audit_processes(pipeline, methodology["processes"], {rule["id"]: rule for rule in methodology["rules"]})
+                engine.audit_processes(pipeline, methodology["processes"], kit_gates(methodology, manifest_catalog()))
             except Blocked as error:
                 problems.append(f"entries.{name}: {error}")
 
@@ -809,15 +781,6 @@ def calling(calls: dict[str, list[tuple[str, str]]], command: str) -> str:
 
 
 def check_kinds(problems: list[str]) -> None:
-    from agent_runtime import COMMANDS, OUTCOMES
-    from session_log import READERS
-    for part, table in (("agent_runtime.COMMANDS", COMMANDS), ("agent_runtime.OUTCOMES", OUTCOMES),
-                        ("session_log.READERS", READERS)):
-        for kind in RUNNER_KINDS:
-            if kind not in table:
-                problems.append(msg("pipeline_runner_adapter_missing", kind, part))
-        for kind in sorted(set(table) - set(RUNNER_KINDS)):
-            problems.append(msg("pipeline_runner_adapter_extra", kind, part))
     from pipeline_readiness import Readiness
     coded = sorted(Readiness(None).ready_readers())
     if coded != sorted(engine.readers()):
@@ -1016,7 +979,7 @@ def diverged(problems: list[str]) -> int:
     print(msg("pipeline_diverged"), file=sys.stderr)
     for line in problems:
         print(f"  x {line}", file=sys.stderr)
-    return 1
+    return reported(problems)
 
 
 def check_prompts(problems: list[str]) -> None:

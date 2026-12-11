@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import filecmp
 import os
-import re
 import shutil
 import stat
 import subprocess
@@ -13,13 +12,22 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from agent_hook import known
+from manifest import AGENTS
 from platform_messages import msg
 
 SKILLS = ".agents/skills"
 RULES = ".agents/rules"
-ADAPTERS = ((".claude", ".md", True), (".cursor", ".mdc", False))
-AGENT_FOLDERS = {"agents/claude-code": ".claude", "agents/codex": ".codex", "agents/cursor": ".cursor"}
-RULE_FOLDERS = tuple(f"{folder}/rules" for folder in sorted(AGENT_FOLDERS.values()))
+PROVIDERS = [spec["provider"] for spec in known().values()]
+AGENT_FOLDERS = {f"{AGENTS}/{kind}": spec["provider"]["folder"] for kind, spec in known().items()}
+FOLDERS = tuple(sorted(AGENT_FOLDERS.values()))
+AGENT_DIRS = tuple(f"{folder}/" for folder in FOLDERS)
+ADAPTERS = tuple(sorted((provider["folder"], provider["rules"], provider.get("skills", False)) for provider in PROVIDERS
+                        if provider.get("rules")))
+RULE_FOLDERS = tuple(f"{folder}/rules" for folder in FOLDERS)
+AGENT_SUFFIXES = tuple(sorted({suffix for _, suffix, _ in ADAPTERS} - {".md"}))
+RULE_SUFFIXES = (".md", *AGENT_SUFFIXES)
+INSTRUCTIONS = tuple(sorted(provider["instructions"] for provider in PROVIDERS if provider.get("instructions")))
 
 
 def linked(path: str | os.PathLike[str]) -> bool:
@@ -28,34 +36,6 @@ def linked(path: str | os.PathLike[str]) -> bool:
     except OSError:
         return False
     return stat.S_ISLNK(found.st_mode) or bool(getattr(found, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
-
-
-def glob_pattern(pattern: str) -> str:
-    found, index = "", 0
-    while index < len(pattern):
-        if pattern.startswith("**/", index):
-            found, index = found + "(?:.*/)?", index + 3
-        elif pattern.startswith("**", index):
-            found, index = found + ".*", index + 2
-        elif pattern[index] == "*":
-            found, index = found + "[^/]*", index + 1
-        elif pattern[index] == "?":
-            found, index = found + "[^/]", index + 1
-        elif pattern[index] == "{" and "}" in pattern[index:]:
-            end = pattern.index("}", index)
-            found += "(?:" + "|".join(glob_pattern(part) for part in pattern[index + 1:end].split(",")) + ")"
-            index = end + 1
-        else:
-            found, index = found + re.escape(pattern[index]), index + 1
-    return found
-
-
-def glob_matches(pattern: str, path: str) -> bool:
-    pattern = pattern.strip().removeprefix("./")
-    if pattern.endswith("/"):
-        pattern += "**"
-    expression = re.compile(glob_pattern(pattern))
-    return bool(expression.fullmatch(path) or ("/" not in pattern and expression.fullmatch(path.rsplit("/", 1)[-1])))
 
 
 def chosen_folders(paths) -> set[str]:

@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import argparse
 from session_results import session_result
-from session_results import native_result
 from collections import Counter
 import json
 import ntpath
 import os
+from pathlib import Path
 import re
 import shlex
 import subprocess
@@ -15,6 +15,7 @@ from urllib.parse import unquote, urlsplit
 from ci_common import annotation, executable, forge, moment, msg, warn
 from session_cost import number, seconds, usage
 from manifest import catalog_module
+from agent_hook import agent, known
 
 MAX_TARGET = 120
 MAX_DOCS = 20
@@ -182,16 +183,6 @@ def detail(denial: dict) -> str:
     return name
 
 
-def uses(item: object) -> list:
-    if not isinstance(item, dict):
-        return []
-    message = item.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    if not isinstance(content, list):
-        return []
-    return [b for b in content if isinstance(b, dict) and b.get("type") == "tool_use"]
-
-
 def denials(final: dict, native: dict, notes: dict) -> list | None:
     ledger, vendor = final.get("denials"), native.get("permission_denials")
     if not isinstance(ledger, list) and not isinstance(vendor, list):
@@ -203,55 +194,22 @@ def denials(final: dict, native: dict, notes: dict) -> list | None:
     return [detail(row) if isinstance(row, dict) else msg("digest_denial_unreadable") for row in rows]
 
 
-def walk(items: list, turns: float | None, notes: dict) -> dict | None:
-    seen, fan = 0, {}
-    for item in items:
-        for block in uses(item):
-            seen += 1
-            if block.get("name") not in FANOUT_TOOLS:
-                continue
-            args = block.get("input") if isinstance(block.get("input"), dict) else {}
-            kind = line(args.get("subagent_type")) or msg("digest_type_unnamed")
-            fan[kind] = fan.get(kind, 0) + 1
-
-    if not seen and (turns is None or turns > 1):
+def walk(calls: list, turns: float | None, notes: dict) -> dict | None:
+    unread = sum(name is None for name, _ in calls)
+    if not calls and (turns is None or turns > 1):
         notes["walk"] = annotation("warning", "digest_no_tool_calls")
         return None
+    if calls and unread == len(calls):
+        notes["walk"] = annotation("warning", "digest_tool_unreadable", unread)
+        return None
+    if unread:
+        warn("digest_tool_unreadable", unread)
+    fan = {}
+    for name, args in calls:
+        if name in FANOUT_TOOLS:
+            kind = line(args.get("subagent_type")) or msg("digest_type_unnamed")
+            fan[kind] = fan.get(kind, 0) + 1
     return fan
-
-
-def tool_calls(items: list):
-    seen = set()
-    for index, item in enumerate(items):
-        if not isinstance(item, dict):
-            continue
-        for block in uses(item):
-            yield block.get("name"), block.get("input") if isinstance(block.get("input"), dict) else {}
-        thing = item.get("item") if isinstance(item.get("item"), dict) else {}
-        if item.get("type") == "item.completed" and thing.get("type") == "command_execution":
-            yield "Shell", {"command": thing.get("command")}
-        key = item.get("call_id") or f"#{index}"
-        if item.get("type") == "tool_call" and key not in seen:
-            seen.add(key)
-            found = cursor_call(item)
-            if found is not None:
-                yield found
-
-
-def native_executions(items: list) -> list[dict]:
-    found: dict[str, dict | None] = {}
-    for event in items:
-        payload = event.get("payload") if isinstance(event, dict) and event.get("type") == "event_msg" else None
-        item = payload.get("item") if isinstance(payload, dict) and payload.get("type") == "item_completed" else None
-        if not isinstance(item, dict) or item.get("type") != "CommandExecution" or not isinstance(item.get("id"), str) or not item["id"]:
-            continue
-        key = item["id"]
-        if key not in found:
-            found[key] = item
-        elif found[key] != item:
-            found[key] = None
-    return [item for item in found.values() if item and item.get("status") == "completed"
-            and type(item.get("exit_code")) is int and item["exit_code"] == 0]
 
 
 def native_script(argv: object) -> tuple[str, bool] | None:
@@ -418,9 +376,9 @@ def powershell_json(script: str, payload: object):
         raise ValueError(msg("digest_powershell_unread", str(error))) from error
 
 
-def native_reads(items: list, tree: str) -> list[str]:
+def native_reads(done: list[dict], tree: str) -> list[str]:
     executions, powershell = [], []
-    for item in native_executions(items):
+    for item in done:
         script = native_script(item.get("command"))
         cwd = native_cwd(item.get("cwd"))
         if script is None or not cwd:
@@ -523,9 +481,9 @@ def tree_file(target: str, tree: str) -> str:
     return os.path.relpath(full, tree).replace(os.sep, "/") if contained and os.path.isfile(full) else ""
 
 
-def reads(items: list, tree: str, *others: str, skills: bool = False) -> dict[str, int]:
+def reads(runner, items: list, tree: str, *others: str, skills: bool = False) -> dict[str, int]:
     roots = [os.path.realpath(root) for root in dict.fromkeys((tree, *others))]
-    calls = list(tool_calls(items))
+    calls = [(name, args) for name, args in runner.calls(items) if name]
     targets = [first(args, PATH_KEYS) for name, args in calls if name in READ_TOOLS]
     targets += [SKILL_DOC.format(args["skill"]) for name, args in calls
                 if skills and name == SKILL_TOOL and isinstance(args.get("skill"), str)]
@@ -535,7 +493,7 @@ def reads(items: list, tree: str, *others: str, skills: bool = False) -> dict[st
     for target, count in Counter(filter(None, targets)).items():
         if path := next(filter(None, (tree_file(target, root) for root in roots)), ""):
             found[path] += count
-    found.update(native_reads(items, roots[0]))
+    found.update(native_reads(runner.executions(items), roots[0]))
     return dict(found)
 
 
@@ -597,46 +555,8 @@ def vendor_unread(out: dict) -> dict:
     return out
 
 
-def read_claude_code(items: list, final: dict) -> dict:
-    native = native_result(items)
-    if not native:
-        return vendor_unread(cut_session(final))
-
-    notes: dict = {}
-    out = record(final, native, notes)
-    out["turns"] = number(native.get("num_turns"))
-    out["cost_usd"] = number(native.get("total_cost_usd"))
-    out["fanout"] = walk(items, out["turns"], notes)
-    out["documents"] = reads(items, session_tree(), skills=True)
-    return out if isinstance(native.get("permission_denials"), list) else vendor_unread(out)
-
-
-def read_codex(items: list, final: dict) -> dict:
-    out = record(final, {}, {"walk": annotation("warning", "codex_digest_no_walk")})
-    out["documents"] = reads(items, session_tree(), skills=True)
-    return out
-
-
-CURSOR_TOOL_SUFFIX = "ToolCall"
-CURSOR_SUBAGENT_KEYS = ("subagentType", "subagent_type")
-
-
-def cursor_call(event: dict) -> tuple[str, dict] | None:
-    call = event.get("tool_call")
-    if not isinstance(call, dict):
-        return None
-    tool = call.get("tool")
-    if isinstance(tool, dict) and isinstance(tool.get("case"), str):
-        named = [(tool["case"], tool.get("value"))]
-    else:
-        named = list(call.items())
-    named = [(key, value) for key, value in named if key.endswith(CURSOR_TOOL_SUFFIX)]
-    if len(named) != 1 or not isinstance(named[0][1], dict):
-        return None
-    name, body = named[0]
-    base = name[:-len(CURSOR_TOOL_SUFFIX)]
-    args = body.get("args")
-    return base[:1].upper() + base[1:], args if isinstance(args, dict) else {}
+def unwalked(final: dict) -> dict:
+    return record(final, {}, {"walk": annotation("warning", "digest_no_walk")})
 
 
 def first(args: dict, keys: tuple) -> str:
@@ -647,48 +567,41 @@ def first(args: dict, keys: tuple) -> str:
     return ""
 
 
-def cursor_walk(items: list, notes: dict) -> dict | None:
-    seen, unread, fan = set(), 0, {}
-    for index, item in enumerate(items):
-        if not isinstance(item, dict) or item.get("type") != "tool_call":
-            continue
-        key = item.get("call_id") or f"#{index}"
-        if key in seen:
-            continue
-        seen.add(key)
-        found = cursor_call(item)
-        if found is None:
-            unread += 1
-            continue
-        name, args = found
-        if name in FANOUT_TOOLS:
-            kind = first(args, CURSOR_SUBAGENT_KEYS) or msg("digest_type_unnamed")
-            fan[kind] = fan.get(kind, 0) + 1
-
-    if not seen:
-        notes["walk"] = annotation("warning", "digest_no_tool_calls")
-        return None
-    if unread == len(seen):
-        notes["walk"] = annotation("warning", "digest_cursor_tool_unreadable", unread)
-        return None
-    if unread:
-        warn("digest_cursor_tool_unreadable", unread)
-    return fan
+def runner(state: dict):
+    return agent(state.get("agent", ""))
 
 
-def read_cursor(items: list, final: dict) -> dict:
-    native = native_result(items)
-    if not native:
-        return cut_session(final)
-
-    notes: dict = {}
-    out = record(final, native, notes)
-    out["fanout"] = cursor_walk(items, notes)
-    out["documents"] = reads(items, session_tree(), skills=True)
-    return out
+def journals(state: dict) -> list[str]:
+    return state.get("agents", {}).get(state.get("agent", ""), {}).get("journals", [])
 
 
-READERS = {"claude-code": read_claude_code, "codex": read_codex, "cursor": read_cursor}
+def noted(state: dict, transcript: str) -> bool:
+    if not transcript or transcript in journals(state):
+        return False
+    state.setdefault("agents", {}).setdefault(state.get("agent", ""), {}).setdefault("journals", []).append(transcript)
+    return True
+
+
+def transcript(state: dict) -> str:
+    found = journals(state)
+    living = [path for path in found if os.path.isfile(path)]
+    return max(living, key=os.path.getmtime) if living else next(iter(found[::-1]), "")
+
+
+def subagent_journal(state: dict) -> str:
+    path = transcript(state) if runner(state).provider.get("journaled") else ""
+    if not path or not os.path.isfile(path):
+        raise RuntimeError(msg("gate_no_subagent"))
+    return path
+
+
+def subagent_answered(found, path: str, prompt: str, response: str) -> list:
+    items = [item for log in (path, *found.subjournals(path)) for item in journal(log)]
+    wanted, said = (Path(name).read_text(encoding="utf-8").strip() if os.path.isfile(name) else "" for name in (prompt, response))
+    if not wanted or not said or not any(wanted in asked and said in texts for asked, texts in found.subagents(items)):
+        raise RuntimeError(msg("gate_subagent_unjournaled", path, prompt, response))
+    return items
+
 
 TOKEN_TITLES = (
     ("input", msg("digest_tokens_input")),
@@ -763,8 +676,7 @@ def report(record: dict) -> None:
 
 def digest(path: str, kind: str) -> None:
     kind = kind or catalog_module("agents")["default"][0]
-    reader = READERS.get(kind)
-    if reader is None:
+    if kind not in known():
         warn("digest_kind_unknown", kind)
         return
 
@@ -778,7 +690,7 @@ def digest(path: str, kind: str) -> None:
         warn("digest_log_no_result", path)
         return
 
-    record = reader(items, final)
+    record = agent(kind).digest(items, final)
     if record["documents"] is not None:
         record["documents"] = merged(record["documents"], final.get("documents"))
     report(record)

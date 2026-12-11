@@ -5,6 +5,7 @@ import review_evidence
 import process_config
 import session_cost
 import session_log
+from agent_hook import agent
 import text_templates
 import argparse
 import json
@@ -202,7 +203,7 @@ class Pipeline:
                 self.state['usage'] = session_cost.total([self.state.get('usage', {}), spent])
                 items = session_log.journal(log)
                 self.state['documents'] = session_log.merged(self.state.get('documents'), files,
-                                                             session_log.reads(items, str(self.runtime.path), skills=True))
+                                                             session_log.reads(agent(kind), items, str(self.runtime.path), skills=True))
                 self.state['model'] = session_log.model_of(native_result(items), {}) or selected['model']
                 self.save()
         result = session_result(log)
@@ -255,13 +256,12 @@ class Pipeline:
         known = pipeline_facts.journaled(step)
         actions = pipeline_facts.actions()
         acts = [actions[fact.then] for fact in known if fact.then]
-        historical = any(fact.history for fact in known) or step.get('scope') == 'round'
+        historical = any(fact.history for fact in known)
         if historical and self.valid(record, record.get('snapshot', {})) and all((record.get('snapshot', {}).get(field) == snapshot[field] for field in ('task', 'policy', 'composition'))):
             observed = self.external(step)
             old_head = record.get('snapshot', {}).get('head', '')
             ancestry = git_run('merge-base', '--is-ancestor', old_head, snapshot['head'], cwd=self.runtime.path, check=False) if old_head else None
-            stable_transform = step.get('scope') == 'round' and record.get('snapshot', {}).get('source') == snapshot['source']
-            if (observed or stable_transform) and ancestry is not None and (ancestry.returncode == 0):
+            if observed and ancestry is not None and (ancestry.returncode == 0):
                 return 'success'
         stage, name = key.split('/', 1)
         process = next(entry['process'] for entry in self.steps if entry['id'] == stage)
@@ -377,9 +377,9 @@ class Pipeline:
     def run(self) -> int:
         if self.args.change and self.change().state == 'merged':
             return self.settled()
-        completed, cursor = (set(), 0)
-        while cursor < len(self.steps):
-            stage = self.steps[cursor]
+        completed, position = (set(), 0)
+        while position < len(self.steps):
+            stage = self.steps[position]
             name = stage['id']
             if not set(stage.get('requires', [])).issubset(completed):
                 raise Blocked(msg('runtime_incomplete_process_dependencies') + name)
@@ -401,8 +401,8 @@ class Pipeline:
                     raise Blocked(msg('runtime_bounded_changes_budget_exhausted'))
                 self.state['transitions'][name] = visits
                 target = transition['target']
-                cursor = next((index for index, entry in enumerate(self.steps) if entry['id'] == target))
-                affected = {entry['id'] for entry in self.steps[cursor:]}
+                position = next((index for index, entry in enumerate(self.steps) if entry['id'] == target))
+                affected = {entry['id'] for entry in self.steps[position:]}
                 self.state['records'] = {key: value for key, value in self.records.items() if key.partition('/')[0] not in affected}
                 self.records = self.state['records']
                 completed -= affected
@@ -413,5 +413,5 @@ class Pipeline:
             completed.add(name)
             if self.args.until == name:
                 return 0
-            cursor += 1
+            position += 1
         return 0

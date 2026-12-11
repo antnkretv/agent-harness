@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import FILES_STATE, HARNESS_BLOCK, KIT_LINK, ROOT, gate_git, installed_record, lock_kit, msg, shell_files  # noqa: E402
+from ci_common import FILES_STATE, HARNESS_BLOCK, KIT_LINK, ROOT, gate_git, installed_record, lock_kit, msg, reported, shell_files  # noqa: E402
 
 
 def written(path: str, entry: dict) -> bytes | None:
@@ -28,33 +28,29 @@ def main() -> int:
     if not files:
         print(msg("harness_files_no_lock", f"{KIT_LINK}/{FILES_STATE}"))
         return 1
-    failed = 0
+    failed = []
     pinned = lock_kit().get("tree", "")
     record = installed_record()
     if record and pinned and record.get("kit") != pinned:
-        failed += 1
-        print(msg("harness_files_stale", record.get("kit", "")[:12], pinned[:12]))
+        failed.append(msg("harness_files_stale", record.get("kit", "")[:12], pinned[:12]))
     for path, digest in record.get("files", {}).items():
         files.setdefault(path, {"role": "managed", "sha256": digest, "installed": True, "extend": record.get("extend", {}).get(path, "")})
     tracked = set(gate_git("ls-files", "-z", unread=msg("gate_tree_unread")).split("\0"))
     for path in sorted(path for path, entry in files.items() if entry.get("installed") and path in tracked):
-        failed += 1
-        print(msg("harness_files_tracked", path))
+        failed.append(msg("harness_files_tracked", path))
     for path, entry in sorted(files.items()):
         if not entry.get("sha256") or entry.get("role") == "seed":
             continue
         current = written(path, entry)
         if current is not None and hashlib.sha256(current).hexdigest() == entry["sha256"]:
             continue
-        failed += 1
-        if entry.get("role") == "block":
-            print(msg("harness_files_block", path))
-        else:
-            print(msg("harness_files_managed", path, entry.get("extend") or msg("harness_files_extend")))
+        failed.append(msg("harness_files_block", path) if entry.get("role") == "block"
+                      else msg("harness_files_managed", path, entry.get("extend") or msg("harness_files_extend")))
+    for line in failed:
+        print(line)
     if failed:
-        print(msg("harness_files_failed", failed))
-        return 1
-    return 0
+        print(msg("harness_files_failed", len(failed)))
+    return reported(failed)
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402
 from areas import load_map, resolve  # noqa: E402
-from ci_common import TASK_BASE, ROOT, UNCHECKED, bash, changed_since, executable, tool_path, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id  # noqa: E402
+from ci_common import FINDINGS, TASK_BASE, ROOT, UNCHECKED, bash, changed_since, executable, tool_path, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id  # noqa: E402
 from manifest import app_entries, own_entries, unset_roles  # noqa: E402
 from node_stack import install_roots  # noqa: E402
 
@@ -49,6 +50,7 @@ class Outcome:
     role: str = ""
     reason: str = ""
     tail: str = ""
+    findings: frozenset[str] = frozenset()
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
@@ -219,7 +221,12 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
         gate.command = [found, *gate.command]
     if gate.prepare:
         gate.prepare()
-    outcome = timed(title, gate.command, ROOT, gate.env)
+    with tempfile.TemporaryDirectory() as folder:
+        found = os.path.join(folder, FINDINGS)
+        outcome = timed(title, gate.command, ROOT, {**(gate.env or os.environ), FINDINGS: found})
+        if os.path.isfile(found):
+            with open(found, encoding="utf-8") as handle:
+                outcome.findings = frozenset(handle.read().splitlines())
     outcome.rule = gate.rule
     return outcome
 
@@ -259,8 +266,9 @@ def staged(outcomes: list[Outcome], path: str) -> None:
     rest = [o for o in outcomes if o.status in ("failed", "error") and o.rule not in failed and o.role not in roles]
     unchecked = [f"{o.title} - {o.reason or o.note}" for o in rest if o.code in NOT_RUN]
     left = [f"{o.title} - {o.note}" for o in rest if o.code not in NOT_RUN]
+    counts = {rule: len(set().union(*(o.findings for o in outcomes if o.rule == rule))) for rule in failed}
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        json.dump({"failed": failed, "roles": roles, "unchecked": unchecked, "left": left,
+        json.dump({"failed": failed, "counts": counts, "roles": roles, "unchecked": unchecked, "left": left,
                    "tails": {o.role or o.title: o.tail for o in outcomes if o.tail and (o.role in roles or o in rest)}},
                   handle, ensure_ascii=False, indent=2)
 

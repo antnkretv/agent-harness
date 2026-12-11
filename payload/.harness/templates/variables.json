@@ -7,7 +7,7 @@
     "commit/message": ["CommitSubject", "CommitBody"],
     "issue/task": ["IssueText"],
     "issue/request": [],
-    "issue/title": ["Summary", "Type", "Priority"],
+    "issue/title": ["Summary", "Type"],
     "notify/release": ["CompareLink", "ChangeCount", "Areas", "Issues", "PendingIssues", "FailedStage", "ReleaseBranch",
                        "BaseBranch", "CommitCount", "BackMergeChange", "RunLink"]
   },
@@ -67,10 +67,6 @@
       "about": "заметка агента в задаче после мержа промежуточного PR",
       "prompt": ".harness/kit/prompts/steps/merge/after-merge.md#after-merge"
     },
-    "Priority": {
-      "about": "метка приоритета задачи из настройки трекера priorities; неизвестен - пусто",
-      "prompt": ".harness/kit/process.md#12-задачи"
-    },
     "ReviewReport": {
       "about": "итог skill ah-review",
       "form": "forms/review",
@@ -89,12 +85,12 @@
       "prompt": ".agents/rules/ah-text.md#задачи-изменения-и-ответы-агента"
     },
     "SelfCheckReport": {
-      "about": "итог самопроверки по пунктам self-check",
+      "about": "отчет субагента самопроверки с ответами",
       "form": "forms/self-check",
       "prompt": ".harness/kit/prompts/steps/simplification/self-check.md#self-check"
     },
     "SimplifyReport": {
-      "about": "итог упрощения",
+      "about": "отчет субагента упрощения с ответами",
       "form": "forms/simplify",
       "prompt": ".agents/skills/ah-code-simplifier/SKILL.md#3-правки"
     },

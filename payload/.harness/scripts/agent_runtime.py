@@ -9,28 +9,20 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
 from pathlib import Path
 from ci_common import GitError, annotation, msg, warn
 from manifest import methodology
 from agent_lifecycle import execute, on_signal
-from agent_hook import DENIALS_ENV
+from agent_hook import DENIALS_ENV, agent
 import agent_links
 from agent_models import Outcome, Refused, Session, SessionError, Stopped
-from agent_provider import BINARIES, KINDS, SCHEMA, claude_command, codex_command, cursor_command, environment, identity, read_prompt
-from agent_results import classes, codex_outcome, coverage, coverage_report, events, stream_outcome, verdict
+from agent_provider import KINDS, SCHEMA, command, environment, identity, read_prompt
+from agent_results import classes, coverage, coverage_report, events, verdict
 from permission_policy import WRITE_TOOLS, declared_denies, tool_entries
 from pipeline_state import Blocked
 from task_workspace import Workspace
 import session_cost
 import text_templates
-
-COMMANDS: dict[str, Callable[[Session], list[str]]] = {
-    "claude-code": claude_command, "codex": codex_command, "cursor": cursor_command}
-
-OUTCOMES: dict[str, Callable[[Session, Path, int], Outcome]] = {
-    "claude-code": stream_outcome, "codex": codex_outcome, "cursor": stream_outcome}
-
 
 def denials(ledger: Path) -> list[dict] | None:
     try:
@@ -46,7 +38,7 @@ def run(args: argparse.Namespace) -> int:
     started = time.monotonic()
     temp = Path(tempfile.mkdtemp(prefix="agent-run-"))
     outcome, text, comments, covered, ok = Outcome(), "", [], None, False
-    session = None
+    session, runner = None, agent(args.provider)
     for name in ("SIGINT", "SIGTERM"):
         signal.signal(getattr(signal, name), on_signal)
     try:
@@ -58,8 +50,8 @@ def run(args: argparse.Namespace) -> int:
                                              else "review/output")
             prompt += "\n\n" + contract + "\n\n" + SCHEMA.read_text(encoding="utf-8")
         env = environment(args)
-        if not shutil.which(BINARIES[args.provider], path=env.get("PATH")):
-            raise SessionError(msg("agent_run_no_cli", BINARIES[args.provider], args.provider))
+        if not shutil.which(runner.provider["binary"], path=env.get("PATH")):
+            raise SessionError(msg("agent_run_no_cli", runner.provider["binary"], args.provider))
         workdir = Path(args.workdir or os.getcwd()).resolve()
         if args.detached:
             env["HARNESS_TASK_DETACHED"] = "1"
@@ -81,7 +73,7 @@ def run(args: argparse.Namespace) -> int:
             workdir = Path(data["path"])
         if args.mode == "reply":
             args.disallowed_tools = ",".join(filter(None, [args.disallowed_tools, *WRITE_TOOLS]))
-        args.disallowed_tools = ",".join(dict.fromkeys([*declared_denies(declared), *KINDS[args.provider]["denies"],
+        args.disallowed_tools = ",".join(dict.fromkeys([*declared_denies(declared), *runner.provider["denies"],
                                                         *tool_entries(args.disallowed_tools)]))
         session = Session(args, prompt, env, workdir, temp)
         env[DENIALS_ENV] = str(session.denials)
@@ -94,9 +86,9 @@ def run(args: argparse.Namespace) -> int:
                     agent_links.ensure(session.workdir)
                 except OSError as error:
                     raise SessionError(msg("agent_run_links_failed", error)) from None
-            code = execute(session, COMMANDS[args.provider](session), log)
+            code = execute(session, command(session, runner), log)
         for attempt in range(2):
-            outcome = OUTCOMES[args.provider](session, log, code)
+            outcome = runner.outcome(session, log, code)
             if not outcome.ok:
                 raise SessionError(outcome.text.strip() or msg("agent_run_failed", args.provider, code))
             if args.mode != "review":
@@ -110,9 +102,9 @@ def run(args: argparse.Namespace) -> int:
                     raise
                 print(refusal, file=sys.stderr, flush=True)
                 session.prompt += "\n\n" + text_templates.prompt("review/retry", {"Refusal": str(refusal)})
-                code = execute(session, COMMANDS[args.provider](session), log)
+                code = execute(session, command(session, runner), log)
         if args.mode == "review":
-            covered = coverage(log, session.workdir, args.inputs, f"{args.provider} {log}",
+            covered = coverage(runner, events(log), session.workdir, args.inputs, f"{args.provider} {log}",
                                required=args.review_purpose != "process-audit")
             print("\n".join(coverage_report(covered)), flush=True)
         ok = True
@@ -136,7 +128,7 @@ def run(args: argparse.Namespace) -> int:
         print(text, file=sys.stderr)
     row = {"type": "result", "subtype": "success" if ok else "error", "is_error": not ok, "result": text,
            "comments": comments, "coverage": covered, "duration_ms": (time.monotonic() - started) * 1000,
-           "usage": outcome.usage, "tiers": session_cost.session(str(log))["tiers"], "denials": refused,
+           "usage": outcome.usage, "tiers": session_cost.session(str(log), runner)["tiers"], "denials": refused,
            "provider": args.provider, "model": args.model, "effort": args.effort}
     with log.open("a", encoding="utf-8") as output:
         output.write("\n" + json.dumps(row, ensure_ascii=False) + "\n")
@@ -145,7 +137,7 @@ def run(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provider", choices=tuple(BINARIES), required=True)
+    parser.add_argument("--provider", choices=tuple(KINDS), required=True)
     parser.add_argument("--mode", choices=("review", "agent", "reply"), required=True)
     parser.add_argument("--review-purpose", choices=("review", "process-audit"), default="review")
     parser.add_argument("--inputs", default="")

@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, msg, workflow_files  # noqa: E402
+from ci_common import ROOT, msg, reported, workflow_files  # noqa: E402
 
 SEARCH = re.compile(r"(?:^|[|(;&]\s*)(grep|find)\b")
 GUARDED = re.compile(r"\|\|\s*(true|:|echo)\b")
@@ -24,17 +24,17 @@ def blocks(path: str):
             index += 1
             continue
         indent = len(lines[index]) - len(lines[index].lstrip())
-        body, cursor = [], index + 1
-        while cursor < len(lines):
-            line = lines[cursor]
+        body, position = [], index + 1
+        while position < len(lines):
+            line = lines[position]
             if line.strip() and len(line) - len(line.lstrip()) <= indent:
                 break
             body.append(line)
-            cursor += 1
+            position += 1
         window = lines[max(0, index - 12):index]
         if not any(CUSTOM_SHELL.match(l) for l in window):
             yield index + 2, body
-        index = cursor
+        index = position
 
 
 def statements(body: list[str]):
@@ -105,19 +105,14 @@ def problems(path: str) -> list[tuple[int, str]]:
 
 
 def main() -> int:
-    failed = 0
-    for path in workflow_files():
-        name = os.path.relpath(path, ROOT)
-        for line, message in problems(path):
-            failed += 1
-            print(f"{name}:{line}: {message}")
-
+    failed = [f"{os.path.relpath(path, ROOT)}:{line}: {message}" for path in workflow_files() for line, message in problems(path)]
+    for item in failed:
+        print(item)
     if failed:
         print()
-        print(msg("wfshell_failed", failed))
+        print(msg("wfshell_failed", len(failed)))
         print(msg("wfshell_hint"))
-        return 1
-    return 0
+    return reported(failed)
 
 
 if __name__ == "__main__":

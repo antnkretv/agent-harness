@@ -1,115 +1,68 @@
 {
   "rules": [
-    {"id": "secret-scan", "module": "secret-scan", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".gitleaks.toml"},
     {
       "id": "diagnostic-integrity",
-      "module": "core",
       "doc": "{{harness.docs}}/gates.md#целостность-диагностики",
       "gate": ".harness/kit/scripts/check/check-diagnostic-integrity.py"
     },
-    {"id": "commit-format", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
-    {"id": "findings-in-pr", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
-    {"id": "agent-signature", "module": "core", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
-    {
-      "id": "prose",
-      "module": "prose",
-      "doc": ".agents/rules/ah-text.md",
-      "gate": ".harness/kit/scripts/check/vale-lint.py",
-      "settings": {
-        "glossaryLevel": {"shape": "choice", "values": ["suggestion", "warning"], "default": "suggestion"},
-        "glossaryValueExceptions": {
-          "shape": "records",
-          "fields": {"required": ["path", "key", "value", "reason"]},
-          "default": []
-        },
-        "localeDictionaries": {"shape": "texts", "default": ["ru.json"]}
-      },
-      "inputs": [
-        ".vale.ini", ".vale/", ".harness/kit/scripts/code_text.py", ".harness/kit/scripts/text_primitives.py", ".harness/kit/scripts/ci_common.py",
-        ".harness/kit/lib/manifest.py", ".harness/project/manifest.json"
-      ]
-    },
+    {"id": "commit-format", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
+    {"id": "findings-in-pr", "doc": ".harness/kit/process.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
+    {"id": "agent-signature", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {
       "id": "comment-layer",
-      "module": "core",
       "doc": ".agents/rules/ah-code-comments.md",
-      "gate": ".harness/kit/scripts/check/check-comments.py",
-      "settings": {
-        "plain": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 3, "words": 40, "chars": 300}},
-        "doc": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 6, "words": 70, "chars": 500}},
-        "density": {
-          "shape": "object",
-          "properties": {"max": {"shape": "number", "minimum": 0}, "floor": {"shape": "number", "minimum": 0}},
-          "default": {"max": 0.25, "floor": 5}
-        },
-        "constantFloor": {"shape": "number", "minimum": 0, "default": 10}
-      }
-    },
-    {
-      "id": "harness-files",
-      "module": "core",
-      "doc": "{{harness.docs}}/harness-parameters.md#расширения-проекта",
-      "gate": ".harness/kit/scripts/check/check-harness-files.py"
+      "gate": ".harness/kit/scripts/check/check-comments.py"
     },
     {
       "id": "text-registry",
-      "module": "core",
       "doc": "{{harness.docs}}/gates.md#реестры-текста",
       "gate": ".harness/kit/scripts/check/check-text-registry.py"
     },
     {
       "id": "adr-reference",
-      "module": "core",
       "doc": ".agents/rules/ah-documentation.md",
       "gate": ".harness/kit/scripts/check/check-adr-refs.py"
     },
     {
       "id": "tool-pins",
-      "module": "core",
       "doc": "{{harness.docs}}/harness-parameters.md#внешние-зависимости",
       "gate": ".harness/kit/scripts/check/check-tool-pins.py"
     },
     {
-      "id": "requirements-registry",
-      "module": "sdd/speckit",
-      "doc": ".agents/rules/ah-specs.md#трассируемость-fr-nnn",
-      "gate": ".harness/kit/scripts/check/check-requirements-registry.py"
-    },
-    {
       "id": "docs-structure",
-      "module": "core",
       "doc": ".agents/rules/ah-documentation.md",
-      "gate": ".harness/kit/scripts/check/check-docs.py",
-      "settings": {
-        "checks": {
-          "shape": "choices",
-          "values": ["index", "names", "adr-headers", "types", "status-lexicon", "size"],
-          "default": []
-        }
-      }
+      "gate": ".harness/kit/scripts/check/check-docs.py"
     },
-    {"id": "agent-files", "module": "core", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
+    {"id": "agent-files", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
     {
       "id": "doc-symbols",
-      "module": "core",
       "doc": ".agents/rules/ah-documentation.md",
-      "gate": ".harness/kit/scripts/check/check-doc-symbols.py",
-      "settings": {"live": {"shape": "texts", "default": []}}
+      "gate": ".harness/kit/scripts/check/check-doc-symbols.py"
     },
     {
       "id": "test-usefulness",
-      "module": "core",
       "doc": ".agents/rules/ah-test-usefulness.md",
       "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
-    {"id": "app-hooks", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-app-hooks.py"},
-    {"id": "sdd", "module": "sdd/speckit", "doc": ".agents/rules/ah-specs.md"},
-    {"id": "sdd-market", "module": "sdd/speckit", "doc": ".agents/skills/speckit-market/SKILL.md"},
-    {"id": "sdd-clarify", "module": "sdd/speckit", "doc": ".agents/skills/speckit-clarify/SKILL.md"},
-    {"id": "issue-pipeline", "module": "core", "doc": ".agents/skills/ah-issue-dev/SKILL.md"},
+    {
+      "id": "pr-size",
+      "doc": ".harness/kit/process.md#3-pull-requests",
+      "gate": ".harness/kit/scripts/check/check-pr-size.py",
+      "settings": {
+        "files": {"shape": "number", "default": 50, "minimum": 1},
+        "lines": {"shape": "number", "default": 1500, "minimum": 1}
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "harness-files",
+      "doc": "{{harness.docs}}/harness-parameters.md#расширения-проекта",
+      "gate": ".harness/kit/scripts/check/check-harness-files.py"
+    },
+    {"id": "app-hooks", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-app-hooks.py"},
     {
       "id": "pipeline",
-      "module": "core",
       "doc": ".agents/skills/ah-issue-dev/pipeline.md",
       "gate": ".harness/kit/scripts/check/check-pipeline.py",
       "copies": [
@@ -121,35 +74,7 @@
         ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
       ]
     },
-    {"id": "project-gate", "module": "core", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".harness/kit/scripts/check/check-all.py", "base": true},
-    {"id": "code-review", "module": "review", "doc": ".agents/skills/ah-review/SKILL.md"},
-    {"id": "release-session", "module": "release/tag-flow", "doc": ".agents/skills/ah-release/SKILL.md"},
-    {"id": "architecture-review", "module": "core", "doc": ".agents/skills/ah-architecture-review/SKILL.md"},
-    {"id": "workflow-shell", "module": "core", "doc": "{{harness.docs}}/gates.md#имена-шагов", "gate": ".harness/kit/scripts/check/check-workflow-shell.py"},
-    {
-      "id": "workflow-names",
-      "module": "git/github",
-      "doc": "{{harness.docs}}/gates.md#имена-шагов",
-      "gate": ".harness/kit/scripts/check/check-workflow-names.py"
-    },
-    {
-      "id": "review-label",
-      "module": "review",
-      "doc": "{{harness.docs}}/gates.md#отказ-круга-виден-на-pr",
-      "gate": ".harness/kit/scripts/check/check-review-label.py"
-    },
-    {"id": "pr-issue-link", "module": "tracker", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"},
-    {
-      "id": "pr-size",
-      "module": "core",
-      "doc": ".harness/kit/process.md#3-pull-requests",
-      "gate": ".harness/kit/scripts/check/check-pr-size.py",
-      "settings": {
-        "files": {"shape": "number", "default": 50, "minimum": 1},
-        "lines": {"shape": "number", "default": 1500, "minimum": 1},
-        "exclude": {"shape": "texts", "default": ["*.lock", ".harness/project/lock.json", "*.lock.json", "*-lock.json", "*-lock.yaml"]}
-      }
-    }
+    {"id": "project-gate", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".harness/kit/scripts/check/check-all.py", "base": true}
   ],
   "runner": "issue-agent",
   "auditRunner": "review-requirements",
@@ -203,12 +128,6 @@
           "Bash(python3 .harness/kit/lib/forge.py tag:*)"
         ]
       }
-    },
-    "review-local": {
-      "tools": {
-        "allow": ["Read", "Grep", "Glob", "TodoWrite", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git status:*)"],
-        "deny": ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git commit:*)"]
-      }
     }
   },
   "entries": {
@@ -235,6 +154,7 @@
     "commit": {},
     "release-wait": {"id": "release-wait"}
   },
+  "tasks": {"root": ".harness/worktrees", "session": ".harness/session", "paths": {"tree": "tree", "session": "session", "review": "session/review-{head}"}},
   "pipelines": {
     "change": ["develop", "simplification", "draft-pr", "review", "final-gates", "merge"],
     "release": ["release-cut", "release-merge", "release-deliver", "release-back-merge"],
@@ -265,9 +185,29 @@
       "audit": true,
       "angles": ["Повторное использование", "Упрощение", "Эффективность", "Уровень правки"],
       "steps": [
-        {"id": "simplify", "executor": "agent", "needs": ["committed"], "done": ["simplified"], "scope": "round"},
+        {
+          "id": "simplify",
+          "executor": "agent",
+          "needs": ["committed"],
+          "done": ["simplified"],
+          "prompts": {
+            "launch": {"run": "simplify", "action": "subagent", "shared": true},
+            "answer": {"shared": true},
+            "build": {"run": "simplify", "action": "build", "shared": true, "prompt": ".harness/kit/prompts/session/command.md"}
+          }
+        },
         {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]},
-        {"id": "self-check", "executor": "agent", "needs": ["clean"], "done": ["self-checked"], "scope": "round"}
+        {
+          "id": "self-check",
+          "executor": "agent",
+          "needs": ["clean"],
+          "done": ["self-checked"],
+          "prompts": {
+            "launch": {"run": "self-check", "action": "subagent", "shared": true},
+            "answer": {"shared": true},
+            "build": {"run": "self-check", "action": "build", "shared": true, "prompt": ".harness/kit/prompts/session/command.md"}
+          }
+        }
       ]
     },
     "draft-pr": {
@@ -505,11 +445,9 @@
     "fallback": {
       "doc": ".agents/skills/ah-review/SKILL.md",
       "script": ".harness/kit/scripts/review/review-local.py",
-      "runner": "review-local",
       "waitMinutes": 45,
       "pollMinutes": 5,
-      "retries": 1,
-      "timeoutMinutes": 30
+      "retries": 1
     }
   },
   "tokens": {
@@ -518,7 +456,11 @@
     "localRound": "Локальный круг",
     "statusPrefix": "review",
     "findingsWaiver": "Отложено по просьбе:",
-    "sizeReason": "Превышение размера:"
+    "sizeReason": "Превышение размера:",
+    "report": {
+      "change": "правка", "finding": "находка", "none": "нет", "kept": "оставлено", "reverted": "откатано", "fixed": "исправлено",
+      "rejected": "отклонено"
+    }
   },
   "policies": {
     "findings": {

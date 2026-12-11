@@ -504,8 +504,8 @@ def command_session(args: argparse.Namespace) -> int:
 
 
 def stage_spent(workdir: Path, since: float) -> dict:
-    states = [pipeline_next.read_json(path, {}) for path in
-              journals(pipeline_next.common_dir(workdir)).glob("*/state.json") if path.stat().st_mtime >= since]
+    states = [pipeline_next.json_file(path) for path in
+              journals(workdir).glob("*/state.json") if path.stat().st_mtime >= since]
     models = Counter(state["model"] for state in states if state.get("model"))
     return {"usage": session_cost.total(state.get("usage", {}) for state in states),
             "documents": session_log.merged(*(state.get("documents") for state in states)),

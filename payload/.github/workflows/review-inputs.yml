@@ -10,7 +10,7 @@ permissions: {}
 
 jobs:
   signal:
-    runs-on: {{harness.runner.check}}
+    runs-on: {{harness.runner.review}}
     timeout-minutes: 1
     steps:
       - name: review-input-event
