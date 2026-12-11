@@ -22,10 +22,9 @@ from installer.catalog import (
     wanted,
 )
 from installer.documents import block_of, markers
-from installer.render import AGENT_SERVERS
+from installer.render import AGENT_SERVERS, fragment_folder
 from installer.links import installed_links, installed_test
 from installer.cli import archive_commands
-from installer.render import fragment_folder
 from installer.verify import purpose_key
 from installer.resources import (
     TEMPLATES as INSTALLER_MESSAGES,
