@@ -125,7 +125,7 @@ def composition(kit: dict) -> list[str]:
             problems.append(msg("kit_place_unknown", path, meta["place"]))
         if posixpath.basename(path) in GIT_READ and place_of(meta.get("role", "managed"), meta.get("place", "")) != "shell":
             problems.append(msg("kit_git_read_place", path))
-    for record in [*methodology["rules"], *shipped_module("lib/manifest.py").module_gates(modules)]:
+    for record in shipped_module("lib/manifest.py").kit_gates(methodology, modules).values():
         record = {"module": "core", **record}
         meta = kit["files"].get(source_of(record.get("gate") or ""))
         if record["module"] not in paths:
