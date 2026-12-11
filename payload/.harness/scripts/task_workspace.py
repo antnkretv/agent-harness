@@ -174,14 +174,14 @@ class Workspace:
         wanted = self.owner(self.root)
         branch = git("branch", "--show-current", cwd=self.root)
         if not branch or wanted and branch != wanted:
-            raise Blocked(msg("workspace_handoff_switch", self.root, wanted) if wanted else msg("workspace_detached"))
+            raise Blocked(msg("workspace_detached", self.root, wanted or msg("value_absent")))
         with self.allocation(), self.lock(branch, "pipeline"), self.lock(branch, "task"):
             data = self.read(branch)
             previous = self.location(data)
             head = git("rev-parse", "HEAD", cwd=self.root)
             if (data.get("phase") != "active" or not data.get("allocationHead")
                     or not self.attached(self.root, branch, head)):
-                raise Blocked(msg("workspace_handoff_switch", self.root, branch))
+                raise Blocked(msg("workspace_detached", self.root, branch))
             if previous != self.root and previous.exists() and (
                     git("branch", "--show-current", cwd=previous) or dirty(previous)
                     or Workspace(previous).common != self.common or git("rev-parse", "HEAD", cwd=previous) != head):
@@ -190,23 +190,21 @@ class Workspace:
             return self.validate(self.root)
 
     def take(self, branch: str) -> dict:
-        if not self.primary(self.root):
-            raise Blocked(msg("workspace_take_main", self.main))
         with self.allocation(), self.lock(branch, "pipeline"), self.lock(branch, "task"):
             data = self.read(branch)
             tree = self.location(data)
-            if tree != self.root and (tree / ".git").exists():
+            if tree != self.main and (tree / ".git").exists():
                 changed = (git("diff", "--name-only", "HEAD", cwd=tree).splitlines()
                            + git("ls-files", "--others", "--exclude-standard", cwd=tree).splitlines())
                 if changed:
-                    raise Blocked(msg("workspace_take_dirty", tree, ", ".join(changed)))
-                git("worktree", "remove", "--force", str(tree), cwd=self.root, auth=True)
-            if tree != self.root:
+                    raise Blocked(msg("workspace_dirty", f"{tree} ({', '.join(changed)})"))
+                git("worktree", "remove", "--force", str(tree), cwd=self.main, auth=True)
+            if tree != self.main:
                 remove_tree(tree)
-            git("worktree", "prune", cwd=self.root)
-            git("switch", "--quiet", branch, cwd=self.root)
-            self.adopt_copy(data, self.root)
-            return self.validate(self.root)
+            git("worktree", "prune", cwd=self.main)
+            git("switch", "--quiet", branch, cwd=self.main)
+            self.adopt_copy(data, self.main)
+            return self.validate(self.main)
 
     def worktrees(self) -> list[dict]:
         return [dict(field.partition(" ")[::2] for field in record.split("\0") if field)
@@ -314,7 +312,7 @@ class Workspace:
     def validate(self, path: Path, *, phases: tuple = ("active",)) -> dict:
         branch = git("branch", "--show-current", cwd=path)
         if not branch:
-            raise Blocked(msg("workspace_detached"))
+            raise Blocked(msg("workspace_detached", path, self.owner(path) or msg("value_absent")))
         data = self.read(branch)
         if (data.get("phase", "active") not in phases
                 or Path(data["path"]).resolve() != path.resolve()):
