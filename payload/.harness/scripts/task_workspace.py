@@ -492,7 +492,7 @@ class Workspace:
 
             data = {"branch": branch, "base": base, "issue": issue, "change": opened[0].number if opened else 0,
                     "phase": "allocating", "paths": self.layout, "terms": task_terms(base, terms or {}),
-                    "key": key, "baseSha": base_sha, "allocationHead": local or remote or base_sha}
+                    "baseSha": base_sha, "allocationHead": local or remote or base_sha}
             self.save(data)
             data = self.load(branch)
             self.session_dir(data).mkdir(parents=True, exist_ok=True)
