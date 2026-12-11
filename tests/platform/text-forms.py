@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -94,26 +93,18 @@ def git(*args: str, cwd: Path = ROOT) -> str:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
 
 
-def stub(work: Path) -> Path:
-    folder = work / "bin"
-    folder.mkdir(exist_ok=True)
-    calls = work / "calls.json"
-    path = folder / "claude"
-    path.write_text("#!" + sys.executable + "\nimport json, subprocess, sys\nfrom pathlib import Path\n"
-                    f"Path({str(calls)!r}).write_text(json.dumps(sys.argv[1:]))\nsys.stdin.read()\n"
-                    "subprocess.run(['git', '-c', 'core.hooksPath=' + str(Path.cwd() / 'none'), 'commit', '-q', '--allow-empty', '-m',"
-                    " 'refactor: упрощение'], check=True)\n"
-                    "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False,"
-                    f" 'result': Path({str(work / 'result.md')!r}).read_text(encoding='utf-8')}}))\n",
-                    encoding="utf-8")
-    path.chmod(0o755)
-    return calls
+def journaled(journal: Path, prompt: Path, answer: str) -> None:
+    calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{prompt.name}", "name": "Task",
+                                                            "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
+             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}",
+                                                       "content": [{"type": "text", "text": answer}]}]}}]
+    with journal.open("a", encoding="utf-8") as handle:
+        handle.write("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls))
 
 
 def edit_cases(work: Path) -> None:
     import agent_results
     import facts_change
-    import process_config
 
     tree = work / "tree"
     git("worktree", "add", "-q", "--detach", str(tree), "HEAD")
@@ -121,30 +112,43 @@ def edit_cases(work: Path) -> None:
         if not (tree / ".harness" / "kit").exists():
             (tree / ".harness" / "kit").symlink_to((ROOT / ".harness" / "kit").resolve())
         angles = facts_change.processes()["simplification"]["angles"]
-        lines = [f"- {angles[0]}: правка: `app.py`: общий хелпер вместо копии"] + [f"- {angle}: нет: дифф угла не касается" for angle in angles[1:]]
-        calls = stub(work)
-        (work / "result.md").write_text("Готово.\n\n" + "\n".join(lines), encoding="utf-8")
-        os.environ.update(PATH=f"{work / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}", CI="")
-        process_config.ci_kind = lambda role: "claude-code"
+        answer = "\n".join([f"- {angles[0]}: правка: `app.py`: общий хелпер вместо копии"]
+                           + [f"- {angle}: нет: дифф угла не касается" for angle in angles[1:]])
+        journal = work / "session.jsonl"
+        journal.write_text("", encoding="utf-8")
         facts: dict = {}
-        context = SimpleNamespace(path=tree, data={"branch": "", "base": "HEAD", "path": str(tree)}, state={"rounds": [], "entry": {}},
+        state = {"rounds": [], "entry": {}, "agent": "claude", "transcript": str(journal), "facts": facts}
+        context = SimpleNamespace(path=tree, data={"branch": "", "base": "HEAD", "path": str(tree)}, state=state,
                                   head=git("rev-parse", "HEAD", cwd=tree), state_path=lambda suffix: work / ("state" + suffix),
                                   remembered=lambda name, default=None: facts.get(name, default))
+
+        def run(name: str) -> bool:
+            return accepted(lambda: facts_change.subagent(context, SimpleNamespace(key=f"simplification/{name}"), None, head=context.head))
+
+        def prepare(name: str) -> None:
+            change = facts_change.subagent(context, SimpleNamespace(key=f"simplification/{name}"), None, head=context.head)
+            change(state)
+
+        def commit(title: str) -> None:
+            git("-c", f"core.hooksPath={tree / 'none'}", "commit", "-q", "--allow-empty", "-m", title, cwd=tree)
+            context.head = git("rev-parse", "HEAD", cwd=tree)
+
         check = facts_change.edited("simplify")
         outcome = check(context, {}, {})
-        report("шаг без отчета агента запускает агента упрощения", outcome.variant == "launch", str(outcome))
+        report("шаг без отчета зовет субагента упрощения", outcome.variant == "launch", str(outcome))
+        prompt, response = Path(outcome.values["PromptPath"]), Path(outcome.values["ResponsePath"])
+        prepare("simplify")
         before = context.head
-        facts_change.edit_agent(context, SimpleNamespace(key="simplification/simplify"), None, head=before)
-        argv = json.loads(calls.read_text(encoding="utf-8")) if calls.is_file() else []
-        denied = argv[argv.index("--disallowedTools") + 1].split(",") if "--disallowedTools" in argv else []
-        allowed = argv[argv.index("--allowedTools") + 1].split(",") if "--allowedTools" in argv else []
-        report("агент упрощения идет профилем правок: Edit и Write разрешены, push и смена ветки запрещены",
-               "Edit" in allowed and "Write" in allowed and not {"Edit", "Write"} & set(denied)
-               and {"Bash(git push:*)", "Bash(git checkout:*)", "Bash(git switch:*)"} <= set(denied), str(argv))
-        context.head = git("rev-parse", "HEAD", cwd=tree)
+        commit("refactor: упрощение")
+        response.write_text(answer, encoding="utf-8")
+        report("без вызова субагента в журнале сессии шаг не закрыт", not run("simplify") and check(context, {}, {}).variant == "launch")
+        journaled(journal, prompt, "другой ответ")
+        report("вызов субагента с другим ответом шаг не закрывает", not run("simplify") and check(context, {}, {}).variant == "launch")
+        journaled(journal, prompt, answer)
+        report("вызов субагента с промптом шага и тем же ответом пишет отчет", run("simplify"))
         outcome = check(context, {}, {})
         path = Path(outcome.values.get("ReportPath", ""))
-        report("отчет агента скрипт пишет в каталог сессий с меткой SHA головы после его коммита",
+        report("отчет субагента скрипт пишет в каталог сессий с меткой SHA головы после его коммита",
                (outcome.variant, outcome.values.get("ReportLines")) == ("answer", "1") and before != context.head and path.is_file()
                and f'"SHA": "{context.head}"' in path.read_text(encoding="utf-8"), str(outcome))
         args = SimpleNamespace(answer=["1: принято"])
@@ -155,12 +159,15 @@ def edit_cases(work: Path) -> None:
         facts["build"] = {"head": context.head, "ok": True}
         report("с ответом на каждую строку и зеленой сборкой шаг закрыт", check(context, {}, {}) is None)
         numbers = agent_results.classes(facts_change.self_check_points(context))
-        (work / "result.md").write_text("\n".join([f"- {numbers[0]}: находка: тело PR без адреса замены"]
-                                                  + [f"- {number}: нет: дифф пункта не касается" for number in numbers[1:]]), encoding="utf-8")
-        facts_change.edit_agent(context, SimpleNamespace(key="simplification/self-check"), None, head=context.head)
-        reported = git("rev-parse", "HEAD", cwd=tree)
-        git("-c", f"core.hooksPath={tree / 'none'}", "commit", "-q", "--allow-empty", "-m", "fix: самопроверка", cwd=tree)
-        context.head = git("rev-parse", "HEAD", cwd=tree)
+        prepare("self-check")
+        prompt, response = facts_change.edit_files(context, "self-check")
+        answer = "\n".join([f"- {numbers[0]}: находка: тело PR без адреса замены"]
+                           + [f"- {number}: нет: дифф пункта не касается" for number in numbers[1:]])
+        response.write_text(answer, encoding="utf-8")
+        journaled(journal, prompt, answer)
+        report("самопроверку закрывает вызов субагента с ее промптом и ответом", run("self-check"))
+        reported = context.head
+        commit("fix: самопроверка")
         args.answer = [f"{numbers[0]}: исправлено: {reported[:12]}"]
         stale = accepted(lambda: facts_change.answer(context, None, args, head=context.head))
         args.answer = [f"{numbers[0]}: исправлено: {context.head[:12]}"]
