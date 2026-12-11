@@ -280,11 +280,11 @@ def adapter_problems(kit: dict, modules: dict) -> list[str]:
 
 def agent_name_problems(kit: dict, modules: dict) -> list[str]:
     agents = modules["modules"]["agents"]["extensions"]
-    named = re.compile("|".join(map(re.escape, sorted({*agents, *(spec["provider"]["hook"] for spec in agents.values())}))), re.I)
+    named = re.compile(r"\b(?:" + "|".join(map(re.escape, sorted({*agents, *(spec["provider"]["hook"] for spec in agents.values())}))) + r")\b", re.I)
     problems = []
     for path, meta in sorted(kit["files"].items()):
         source = KIT / "payload" / path
-        if file_modules(meta) == ["core"] and path.endswith((".py", ".sh")) and source.is_file():
+        if file_modules(meta) == ["core"] and path.endswith((".py", ".sh", "messages.env")) and source.is_file():
             problems += [msg("kit_core_agent_name", path, found.group(0)) for found in named.finditer(source.read_text(encoding="utf-8"))][:1]
     return problems
 

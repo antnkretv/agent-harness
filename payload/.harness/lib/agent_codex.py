@@ -10,7 +10,7 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
-from agent_hook import Agent
+from agent_hook import Agent, known
 from executables import executable
 from platform_messages import msg
 
@@ -41,12 +41,12 @@ def sandbox_options(home: Path) -> list[str]:
         if selected not in ("mxc", "elevated", "unelevated") or not isinstance(prefer_mxc, bool):
             raise ValueError
     except (OSError, ValueError):
-        raise SessionError(msg("agent_run_codex_sandbox_config", path)) from None
+        raise SessionError(msg("agent_run_sandbox_config", path)) from None
     return ["--config", "features.prefer_mxc=" + json.dumps(prefer_mxc),
             "--config", "windows.sandbox=" + json.dumps(selected)]
 
 
-def probe(env: dict[str, str], workdir: Path, options: list[str]) -> None:
+def probe(env: dict[str, str], workdir: Path, options: list[str], title: str) -> None:
     from agent_models import SessionError
 
     command = [env["COMSPEC"], "/d", "/c", "exit", "0"] if os.name == "nt" else [shutil.which("true") or "/bin/true"]
@@ -54,7 +54,7 @@ def probe(env: dict[str, str], workdir: Path, options: list[str]) -> None:
         subprocess.run([executable("codex", path=env.get("PATH")), "sandbox", *options, "--config", 'sandbox_mode="read-only"', "--", *command],
                        cwd=workdir, env=env, check=True, timeout=PROBE_SECONDS, stdout=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as error:
-        raise SessionError(msg("agent_run_codex_sandbox", error)) from error
+        raise SessionError(msg("agent_run_sandbox", title, error)) from error
 
 
 MERGE_KEY = "git-pull-request-merge-method"
@@ -116,7 +116,7 @@ class Codex(Agent):
         if chatgpt:
             env.pop("CODEX_API_KEY", None)
         elif not env.get("CODEX_API_KEY"):
-            raise SessionError(msg("agent_run_no_auth_codex", home))
+            raise SessionError(msg("agent_run_no_login", known()[self.kind]["title"], home, "CODEX_API_KEY", "codex login --device-auth"))
         env["CODEX_HOME"] = str(home)
 
         options = sandbox_options(home)
@@ -134,7 +134,7 @@ class Codex(Agent):
             command += ["--config", "model_reasoning_effort=" + json.dumps(args.effort)]
         if session.review:
             command += ["--output-schema", str(SCHEMA), "--config", 'web_search="disabled"']
-            probe(env, session.workdir, options)
+            probe(env, session.workdir, options, known()[self.kind]["title"])
         session.undo.append(self.rules(home / "rules", executable_denies(args.disallowed_tools, session.readonly, REVIEW_ENFORCED)))
         command.append("-")
         return command
