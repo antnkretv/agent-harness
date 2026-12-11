@@ -382,13 +382,13 @@ Jira связывает с задачей сама по ключу. Без `trac
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
 | `agents.rounds` | `decision` | `number` | предел кругов ревью с правками, флаг `--rounds` скилла перекрывает |
-| `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code или `latest` |
-| `agents/codex.cli` | `decision` | `text` | версия CLI Codex или `latest` |
-| `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor или `latest` |
+| `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code в CI или `latest` |
+| `agents/codex.cli` | `decision` | `text` | версия CLI Codex в CI или `latest` |
+| `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor в CI или `latest` |
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки ([находки по пути](../../payload/.agents/rules/ah-scope-findings.md)) |
 | `agents.review` | `decision` | `choice` | где идут круги ревью сессии ([круг ревью](gates.md#круг-ревью)) |
 | `agents.developer` | `decision` | `choice` | агент стадий конвейера, агента задач и разбора алертов |
-| `agents.reviewer` | `decision` | `choice` | агент проходов ревью и аудитов, локально и в CI |
+| `agents.reviewer` | `decision` | `choice` | агент проходов ревью и аудитов в CI |
 | `agents/codex.auth` | `decision` | `choice` | вход Codex в CI: `api-key` или `chatgpt` |
 | `agents.pushback` | `decision` | `choice` | строгость спора агента с постановкой: `full`, `critical` или `none` |
 | `agents.envScript` | `fact` | `text` | скрипт `--export` окружения стека для [`session-env.sh`](../../payload/.harness/utils/provisioning/scripts/session-env.sh) |
@@ -478,7 +478,7 @@ Cursor Cloud. На Windows без права на символическую с�
 Круг ревью PR агентами в CI. Модуль ставит круг у площадки - `code-review.yml` у
 GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitlab/ci/review-round.yml` у GitLab, - его
 шаги `review-round.py`, запуск сессии агента `agent-run.py`, план и публикатор вердикта, гейт метки
-круга ([круг ревью](gates.md#круг-ревью)). Выключен - ревью идет локальным кругом скилла `ah-review`. Исполнителя
+круга ([круг ревью](gates.md#круг-ревью)). Выключен - ревью идет локальным кругом скилла `ah-review` субагентами сессии. Исполнителя
 задает `agents.reviewer` ([агенты в CI](#агенты-в-ci)).
 
 ### `issue-agent`
@@ -694,7 +694,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 Гейты стеков `build-diagnostics` и `node-adapter` - поле `gate` ролей приложения, а не записи `rules` ([точки входа](#точки-входа-приложения)).
 `build-diagnostics` ставит `.harness/dotnet/Harness.Build.targets` и блок `dotnet` в `Directory.Build.targets`.
 
-Скиллы `ah-code-simplifier` (агент шага `simplify`), `ah-docs-text`, `ah-code-docs` и `ah-log-inventory` -
+Скиллы `ah-code-simplifier` (субагент шага `simplify`), `ah-docs-text`, `ah-code-docs` и `ah-log-inventory` -
 часть ядра и ставятся всегда.
 
 ### Настройки правил
@@ -805,7 +805,7 @@ Vale проверяет только реестры текста, который
 ## Внешние зависимости
 
 Версии здесь не пишут: их держат машинные источники.
-Сверку с машиной печатает `doctor` установщика комплекта; зависимость невключенного пути не проверяется.
+Сверку с машиной печатает `doctor` установщика комплекта, CLI агентов - только `doctor --ci`; зависимость невключенного пути не проверяется.
 
 | Зависимость | Путь | Источник версии |
 | --- | --- | --- |
@@ -816,9 +816,9 @@ Vale проверяет только реестры текста, который
 | .NET SDK | `stack/dotnet` | `global.json` решения |
 | GitHub CLI `gh` | `git/github` | не закреплена, `gh` с PATH |
 | Spec Kit CLI | `sdd/speckit` | `.specify/init-options.json`, только для обновления `.specify/` |
-| Claude Code CLI | `agents/claude-code` | `agents.extensions.claude-code.settings.cli`, ставит `ensure-agent-cli.sh` |
-| Codex CLI | `agents/codex` | `agents.extensions.codex.settings.cli`, ставит `ensure-agent-cli.sh` |
-| Cursor Agent CLI | `agents/cursor` | `agents.extensions.cursor.settings.cli`, sha256 пакетов в `ensure-agent-cli.sh` |
+| Claude Code CLI, только CI | `agents/claude-code` | `agents.extensions.claude-code.settings.cli`, ставит `ensure-agent-cli.sh` |
+| Codex CLI, только CI | `agents/codex` | `agents.extensions.codex.settings.cli`, ставит `ensure-agent-cli.sh` |
+| Cursor Agent CLI, только CI | `agents/cursor` | `agents.extensions.cursor.settings.cli`, sha256 пакетов в `ensure-agent-cli.sh` |
 | csharp-ls | `stack/dotnet` | `installation.csharp` в `.lsp-mcp.json` |
 | typescript-language-server, TypeScript | `stack/node` | `installation.npm` в `.lsp-mcp.json` |
 | lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`, Node.js - с PATH |
