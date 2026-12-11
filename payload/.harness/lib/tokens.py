@@ -10,7 +10,7 @@ if HERE not in sys.path:
 import forge  # noqa: E402
 import manifest  # noqa: E402
 import tracker  # noqa: E402
-from manifest import environ  # noqa: E402
+from manifest import environ, masked  # noqa: E402
 from platform_messages import msg  # noqa: E402
 
 
@@ -51,7 +51,7 @@ def main() -> int:
     worst = 0
     for name in names:
         code, text = checked(name)
-        print(f"{name}: {text}")
+        print(f"{name}: {masked(text)}")
         worst = max(worst, code)
     return worst
 

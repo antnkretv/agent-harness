@@ -4,7 +4,7 @@ import functools
 import subprocess
 from collections.abc import Mapping
 
-from manifest import root
+from manifest import masked, root
 from platform_messages import msg
 
 NO_HOOKS = ("-c", "core.hooksPath=/dev/null")
@@ -38,7 +38,7 @@ def git_run(*args: str, cwd: str | None = None, env: Mapping[str, str] | None = 
                           env=token_env(env) if auth else env, input=input, capture_output=True, timeout=timeout, **text)
     if check and done.returncode:
         said = done.stderr.decode("utf-8", "replace") if binary else done.stderr
-        raise GitError(msg("git_failed", " ".join(args), said.strip() or msg("exit_code", done.returncode)))
+        raise GitError(masked(msg("git_failed", " ".join(args), said.strip() or msg("exit_code", done.returncode))))
     return done
 
 

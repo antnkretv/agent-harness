@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
@@ -24,6 +25,8 @@ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_FILES = ("project/", "settings.env")
 _CACHE: dict[str, dict] = {}
 GIVEN: dict[str, str] = {}
+SEEN: set[str] = set()
+CREDENTIAL_URL = re.compile(r"(\w+://)[^\s/@]+@")
 
 
 def project_root() -> str:
@@ -431,6 +434,20 @@ def local_settings() -> dict[str, str]:
 
 
 def environ(name: str, kind: str = "secret") -> str:
+    value = configured_value(name, kind)
+    if kind == "secret" and value:
+        SEEN.add(value)
+    return value
+
+
+def masked(text: object) -> str:
+    text = CREDENTIAL_URL.sub(r"\1***@", str(text))
+    for value in sorted(SEEN | {value for value in GIVEN.values() if value}, key=len, reverse=True):
+        text = text.replace(value, "***")
+    return text
+
+
+def configured_value(name: str, kind: str) -> str:
     if kind == "secret" and not in_ci():
         return local_settings().get(name, "")
     if os.environ.get(name):

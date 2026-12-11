@@ -4,6 +4,8 @@ import json
 from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timezone
 
+from manifest import masked
+
 TIMEOUT = 30
 PAGE = 100
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
@@ -44,6 +46,7 @@ def utc(text: str) -> str:
 def request(method: str, url: str, headers: Mapping[str, str], error: type[Exception], payload=None,
             ok: Collection[int] = (200,), raw: bool = False,
             private: Mapping[str, str] | None = None, denied: Callable[[int], str] | None = None):
+    import http.client
     import urllib.error
     import urllib.request
 
@@ -57,8 +60,8 @@ def request(method: str, url: str, headers: Mapping[str, str], error: type[Excep
             body, status = answer.read().decode("utf-8", "replace"), answer.status
     except urllib.error.HTTPError as failure:
         body, status = failure.read().decode("utf-8", "replace"), failure.code
-    except OSError as failure:
-        raise error(str(getattr(failure, "reason", failure))) from None
+    except (OSError, ValueError, http.client.HTTPException) as failure:
+        raise error(masked(getattr(failure, "reason", failure))) from None
     if raw and status in ok:
         return body
     try:
@@ -66,7 +69,7 @@ def request(method: str, url: str, headers: Mapping[str, str], error: type[Excep
     except ValueError:
         parsed = {"message": body[:300]}
     if status not in ok:
-        raise error(denial(status, f"HTTP {status}: {detail(parsed)}", denied), status)
+        raise error(masked(denial(status, f"HTTP {status}: {detail(parsed)}", denied)), status)
     return parsed
 
 
