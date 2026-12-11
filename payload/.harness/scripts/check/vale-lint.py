@@ -6,6 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import code_text  # noqa: E402
+from manifest import module_setting, project  # noqa: E402
 
 import argparse  # noqa: E402
 import json  # noqa: E402
@@ -30,7 +31,6 @@ from ci_common import (  # noqa: E402
     msg,
     kit_record,
     say,
-    setting,
     program,
     provisioning,
     reported,
@@ -55,7 +55,7 @@ COORDINATE = re.compile(
 
 
 GLOSSARY_RULE = ".vale/styles/HumanizedText/Glossary.yml"
-REGISTRY_FILES = ("messages.env", *setting("prose", "localeDictionaries"))
+REGISTRY_FILES = ("messages.env", *module_setting(project(), "prose", "localeDictionaries"))
 VALUES_FORMAT = ".messages.txt"
 
 
@@ -75,7 +75,7 @@ def glossary_rule() -> str | None:
     lines = [
         "extends: substitution",
         "message: " + quoted(msg("vale_glossary_rule", "%s", "%s")),
-        "level: " + setting("prose", "glossaryLevel"),
+        "level: " + module_setting(project(), "prose", "glossaryLevel"),
         "scope: text",
         "ignorecase: true",
         "nonword: true",
@@ -216,7 +216,7 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
     entries = []
     glossary_exceptions = {
         (entry["path"], entry["key"], entry["value"])
-        for entry in setting("prose", "glossaryValueExceptions")
+        for entry in module_setting(project(), "prose", "glossaryValueExceptions")
     }
     for path in paths:
         with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
