@@ -610,16 +610,14 @@ class Workspace:
             return {"branch": branch, "change": pull.number, "phase": "retired"}
         if self.root.is_relative_to(folder.resolve()):
             raise Blocked(msg("workspace_current", folder))
-        if command := self.unfinished(json_file(self.record(branch))):
-            raise Blocked(msg("workspace_pipeline_incomplete", branch, command))
         with self.lock(branch, "pipeline"), self.lock(branch, "task"):
+            if command := self.unfinished(json_file(self.record(branch))):
+                raise Blocked(msg("workspace_pipeline_incomplete", branch, command))
             if data is None:
                 return self.wreck(branch, pull, fetched)
             path = self.location(data)
             if self.primary(path):
                 raise Blocked(msg("workspace_current", path))
-            if command := self.unfinished(data):
-                raise Blocked(msg("workspace_pipeline_incomplete", branch, command))
             if data.get("change") not in (0, pull.number):
                 raise Blocked(msg("workspace_change_mismatch", branch))
             self.follow(data, pull)
