@@ -645,7 +645,7 @@ class GitHubForge(forge.Forge):
             return thread
         return self.api.gh_graphql(RESOLVE, thread=thread)["resolveReviewThread"]["thread"]["id"]
 
-    def closing_references(self, numbers: set[int], repo: str) -> set[str]:
+    def closing_references(self, numbers: set[int]) -> set[str]:
         if not numbers:
             return set()
         owner, name = self.api.slug()
@@ -660,7 +660,7 @@ class GitHubForge(forge.Forge):
             pulls = self.api.gh_graphql(query, read_only=True, owner=owner, name=name).get("repository") or {}
             return {str(node["number"]) for pull in pulls.values() if pull
                     for node in pull.get("closingIssuesReferences", {}).get("nodes", [])
-                    if node and in_repo(node, repo)}
+                    if node and in_repo(node, self.repo())}
 
         def from_body() -> set[str]:
             from markdown_text import without_code
@@ -797,7 +797,8 @@ class GitHubIssues(tracker.Tracker):
         return self.api.missing() or ("" if self.api.token() else msg("forge_no_token", TOKEN))
 
     def repo(self) -> str:
-        return self._code_repo()
+        code = self._code()
+        return code.repo() if code else ""
 
     def _code(self) -> GitHubForge | None:
         code = forge.active()
@@ -807,10 +808,6 @@ class GitHubIssues(tracker.Tracker):
         code = self._code()
         return code._server() if code else SERVER
 
-    def _code_repo(self) -> str:
-        code = self._code()
-        return code.repo() if code else ""
-
     def issue_url(self, number: int | str) -> str:
         return f"{self.api.server}/{self.repo()}/issues/{number}" if self.repo() else ""
 
@@ -818,16 +815,16 @@ class GitHubIssues(tracker.Tracker):
         return f"#{number}"
 
     def references(self, text: str) -> list[tracker.Reference]:
-        code, own = self._code_repo(), self.repo()
+        own = self.repo()
         return [tracker.Reference(found.group(3), found.group(1).lower() != "refs", found.group(0)) for found in REFERENCE.finditer(text)
-                if same_repo(found.group(2) or code, own)]
+                if same_repo(found.group(2) or own, own)]
 
     def sample_key(self) -> str:
         return "1"
 
     def closing_issues(self, changes: set[int]) -> set[str]:
         code = self._code()
-        return code.closing_references(changes, self.repo()) if code else super().closing_issues(changes)
+        return code.closing_references(changes) if code else super().closing_issues(changes)
 
     def issue_branches(self, number: str) -> tracker.IssueBranches | None:
         owner, name = self.api.slug()
@@ -835,7 +832,7 @@ class GitHubIssues(tracker.Tracker):
                  .get("repository") or {}).get("issue")
         if not issue:
             return None
-        linked, code = {}, self._code_repo()
+        linked, code = {}, self.repo()
         for node in (issue.get("linkedBranches") or {}).get("nodes") or []:
             ref = node.get("ref") or {}
             if ref.get("name") and in_repo(ref, code):
