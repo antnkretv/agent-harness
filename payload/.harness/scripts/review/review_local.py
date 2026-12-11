@@ -205,7 +205,7 @@ def collect(args: argparse.Namespace, journal: str) -> int:
     failed = report(results, work)
     if args.publish:
         publish(int(args.pr), results, values["label"])
-    if failed or args.keep or not args.publish:
+    if failed or not args.publish:
         say(TOOL, msg("local_trees_kept", head))
     else:
         drop_tree(head, base)
@@ -271,7 +271,7 @@ def run(args: argparse.Namespace) -> int:
         return 1
     from pipeline_next import agent_kind, resolve
 
-    state = resolve(Path(ROOT), args.session)
+    state = resolve(Path(ROOT), "")
     journal = session_log.subagent_journal(state)
     if args.collect:
         return collect(args, journal)
@@ -405,8 +405,6 @@ def main() -> int:
     parser.add_argument("--context", metavar="FILE")
     parser.add_argument("--base", metavar="REF")
     parser.add_argument("--work", metavar="DIR")
-    parser.add_argument("--keep", action="store_true")
-    parser.add_argument("--session", default="")
     parser.add_argument("--collect", action="store_true")
     parser.add_argument("--publish", action="store_true")
     args = parser.parse_args()
