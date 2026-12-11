@@ -4,7 +4,7 @@ import glob
 import json
 import os
 
-from agent_hook import Agent, strings
+from agent_hook import Agent, paired
 from executables import executable
 
 
@@ -74,8 +74,7 @@ class ClaudeCode(Agent):
                     asked[block.get("id")] = block["input"]
             for block in uses(item, "tool_result"):
                 answered[block.get("tool_use_id")] = block.get("content")
-        return [(str(args.get("prompt") or "").strip(), [text.strip() for text in strings(answered.get(key))])
-                for key, args in asked.items()]
+        return paired(asked, answered)
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         from session_cost import stream_spent

@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from agent_hook import hooked, skill_call
+from agent_hook import agent, hooked, skill_call
 from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
 from manifest import PIPELINE, TASK, common_dir, json_file, main_session, module_paths, session_folder, task_folder
@@ -829,9 +829,8 @@ def inherited(state: dict) -> str:
     skill = engine.skill_of(pipeline_of(entry))
     flags = [f"--{flag} {str(entry[flag]).removeprefix('origin/') if flag == 'base' else entry[flag]}"
              for flag in engine.skills()[skill]["flags"] if flag in entry]
-    from agent_provider import KINDS
 
-    return " ".join([KINDS[state.get("agent", "")]["skillPrefix"] + skill, *flags])
+    return " ".join([agent(state.get("agent", "")).provider["skillPrefix"] + skill, *flags])
 
 
 def alive(pid: int) -> bool:

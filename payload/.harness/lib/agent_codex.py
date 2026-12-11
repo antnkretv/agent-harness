@@ -10,7 +10,7 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
-from agent_hook import Agent, known
+from agent_hook import Agent, tool_entries
 from executables import executable
 from platform_messages import msg
 
@@ -80,7 +80,6 @@ class Codex(Agent):
     env = ("CODEX_HOME",)
 
     def deny(self, spec: str) -> list[str]:
-        from agent_hook import tool_entries
         from permission_policy import GLOB, SHELL_META, shell_command, unenforced
 
         rules, skipped = [], []
@@ -111,12 +110,12 @@ class Codex(Agent):
         from permission_policy import executable_denies
 
         args, env = session.args, session.env
-        home = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
+        home = Path(env.get("CODEX_HOME") or Path.home() / self.provider["folder"])
         chatgpt = (home / "auth.json").is_file()
         if chatgpt:
             env.pop("CODEX_API_KEY", None)
         elif not env.get("CODEX_API_KEY"):
-            raise SessionError(msg("agent_run_no_login", known()[self.kind]["title"], home, "CODEX_API_KEY", "codex login --device-auth"))
+            raise SessionError(msg("agent_run_no_login", self.title, home, "CODEX_API_KEY", "codex login --device-auth"))
         env["CODEX_HOME"] = str(home)
 
         options = sandbox_options(home)
@@ -134,7 +133,7 @@ class Codex(Agent):
             command += ["--config", "model_reasoning_effort=" + json.dumps(args.effort)]
         if session.review:
             command += ["--output-schema", str(SCHEMA), "--config", 'web_search="disabled"']
-            probe(env, session.workdir, options, known()[self.kind]["title"])
+            probe(env, session.workdir, options, self.title)
         session.undo.append(self.rules(home / "rules", executable_denies(args.disallowed_tools, session.readonly, REVIEW_ENFORCED)))
         command.append("-")
         return command
@@ -211,6 +210,6 @@ class Codex(Agent):
         return out
 
     def merge_methods(self, root: Path) -> list[tuple[str, str]]:
-        path = root / ".codex" / "config.toml"
+        path = root / self.provider["folder"] / "config.toml"
         found = merge_methods(path.read_text(encoding="utf-8")) if path.exists() else []
-        return [(f".codex/config.toml: {MERGE_KEY}", method) for method in found]
+        return [(f"{self.provider['folder']}/config.toml: {MERGE_KEY}", method) for method in found]

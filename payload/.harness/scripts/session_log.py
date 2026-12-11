@@ -148,7 +148,6 @@ FREE_KEYS = ("command", "query")
 HEAD_WORDS = 2
 
 FANOUT_TOOLS = ("Agent", "Task")
-SUBAGENT_KEYS = ("subagent_type", "subagentType")
 
 
 def messages(raw: str) -> list:
@@ -208,7 +207,7 @@ def walk(calls: list, turns: float | None, notes: dict) -> dict | None:
     fan = {}
     for name, args in calls:
         if name in FANOUT_TOOLS:
-            kind = first(args, SUBAGENT_KEYS) or msg("digest_type_unnamed")
+            kind = line(args.get("subagent_type")) or msg("digest_type_unnamed")
             fan[kind] = fan.get(kind, 0) + 1
     return fan
 

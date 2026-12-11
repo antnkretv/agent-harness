@@ -13,7 +13,7 @@ SETTING_SHAPES = ("text", "texts", "number", "records", "choice", "choices", "fl
 CHOICE_SHAPES = ("choice", "choices")
 # Поля настройки, которых читатель правила rule_setting не читает: значение - литерал манифеста или default.
 RULE_UNREAD = frozenset({"kind", "question", "labels", "requires", "origin", "sources", "secrets", "required"})
-# Форма provider расширения agents: ее читают agent_provider.KINDS, хуки и pipeline_next.
+# Форма provider расширения agents: ее читают agent_hook.Agent.provider, agent_provider.KINDS и agent_links.
 TEXT, ARGV = {"shape": "text", "required": True}, {"shape": "texts", "required": True}
 PROVIDER = {"shape": "object", "properties": {
     "binary": TEXT, "model": TEXT, "efforts": {"shape": "object", "each": TEXT, "required": True},
@@ -21,7 +21,7 @@ PROVIDER = {"shape": "object", "properties": {
     "skillPrefix": {**TEXT, "pattern": r"[^\sA-Za-z0-9]"}, "journaled": {"shape": "flag", "required": True},
     "transcripts": {"shape": "flag", "required": True},
     "secretOptional": {"shape": "flag", "required": True}, "folder": {**TEXT, "pattern": r"\.[a-z]+"},
-    "rules": {"shape": "text", "pattern": r"\.[a-z]+"}, "skills": {"shape": "flag", "required": True},
+    "rules": {"shape": "text", "pattern": r"\.[a-z]+"}, "skills": {"shape": "flag"},
     "instructions": {"shape": "text", "pattern": r"[A-Z]+\.md"},
     "strayCredentials": {**ARGV, "pattern": "[A-Z][A-Z0-9_]*", "minimum": 0}, "denies": {**ARGV, "minimum": 0}}}
 NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 12, 14

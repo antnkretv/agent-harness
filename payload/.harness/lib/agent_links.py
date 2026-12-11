@@ -18,15 +18,16 @@ from platform_messages import msg
 
 SKILLS = ".agents/skills"
 RULES = ".agents/rules"
-PROVIDERS = {f"{AGENTS}/{kind}": spec["provider"] for kind, spec in known().items()}
-AGENT_FOLDERS = {module: provider["folder"] for module, provider in PROVIDERS.items()}
+PROVIDERS = [spec["provider"] for spec in known().values()]
+AGENT_FOLDERS = {f"{AGENTS}/{kind}": spec["provider"]["folder"] for kind, spec in known().items()}
 FOLDERS = tuple(sorted(AGENT_FOLDERS.values()))
-ADAPTERS = tuple(sorted((provider["folder"], provider["rules"], provider["skills"]) for provider in PROVIDERS.values()
+AGENT_DIRS = tuple(f"{folder}/" for folder in FOLDERS)
+ADAPTERS = tuple(sorted((provider["folder"], provider["rules"], provider.get("skills", False)) for provider in PROVIDERS
                         if provider.get("rules")))
 RULE_FOLDERS = tuple(f"{folder}/rules" for folder in FOLDERS)
-RULE_SUFFIXES = tuple(sorted({".md", *(suffix for _, suffix, _ in ADAPTERS)}))
-AGENT_SUFFIXES = tuple(suffix for suffix in RULE_SUFFIXES if suffix != ".md")
-INSTRUCTIONS = tuple(sorted(provider["instructions"] for provider in PROVIDERS.values() if provider.get("instructions")))
+AGENT_SUFFIXES = tuple(sorted({suffix for _, suffix, _ in ADAPTERS} - {".md"}))
+RULE_SUFFIXES = (".md", *AGENT_SUFFIXES)
+INSTRUCTIONS = tuple(sorted(provider["instructions"] for provider in PROVIDERS if provider.get("instructions")))
 
 
 def linked(path: str | os.PathLike[str]) -> bool:

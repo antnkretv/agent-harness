@@ -21,10 +21,6 @@ def credentials(kind: str) -> tuple[str, ...]:
 
 KINDS = {kind: spec["provider"] for kind, spec in known().items()}
 
-TITLES = {kind: spec["title"] for kind, spec in known().items()}
-
-BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}
-
 CREDENTIALS = {kind: credentials(kind) for kind in KINDS}
 
 SECRETS = tuple(name for spec in known().values() for name in spec.get("secrets", []))
@@ -32,6 +28,10 @@ SECRETS = tuple(name for spec in known().values() for name in spec.get("secrets"
 
 def required(kind: str) -> tuple[str, ...]:
     return () if KINDS[kind]["secretOptional"] else CREDENTIALS[kind]
+
+
+def signed_in(env, kind: str) -> bool:
+    return not required(kind) or any(env.get(name) for name in required(kind))
 
 
 def session_link() -> str:
@@ -54,8 +54,7 @@ def authorized(provider: str) -> bool:
     given = (os.environ.get("AGENT_SECRET") or "").strip().lower()
     if given:
         return given == "true"
-    names = required(provider)
-    return not names or any(os.environ.get(name) for name in names)
+    return signed_in(os.environ, provider)
 
 
 REVIEW_ENV = (
@@ -139,7 +138,6 @@ def deny_hook(session: Session, kind: str) -> str:
 
 
 def command(session: Session, runner: Agent) -> list[str]:
-    names = required(runner.kind)
-    if in_ci() and names and not any(session.env.get(name) for name in names):
-        raise SessionError(msg("agent_run_no_auth", TITLES[runner.kind], ", ".join(names)))
+    if in_ci() and not signed_in(session.env, runner.kind):
+        raise SessionError(msg("agent_run_no_auth", runner.title, ", ".join(required(runner.kind))))
     return runner.command(session)

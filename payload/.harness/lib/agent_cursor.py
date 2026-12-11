@@ -6,7 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
-from agent_hook import WRITE_TOOLS, Agent, strings, tool_entries
+from agent_hook import WRITE_TOOLS, Agent, paired, tool_entries
 from agent_links import linked
 from executables import executable
 
@@ -37,7 +37,9 @@ def body(event: dict) -> tuple[str, dict] | None:
 
 def arguments(found: dict) -> dict:
     args = found.get("args")
-    return args if isinstance(args, dict) else {}
+    if not isinstance(args, dict):
+        return {}
+    return {**args, "subagent_type": args["subagentType"]} if args.get("subagentType") else args
 
 
 def denied(text: str) -> dict:
@@ -212,8 +214,7 @@ class Cursor(Agent):
                 asked.setdefault(key, arguments(call[1]))
                 if "result" in call[1]:
                     answered[key] = call[1]["result"]
-        return [(str(args.get("prompt") or "").strip(), [text.strip() for text in strings(answered.get(key))])
-                for key, args in asked.items()]
+        return paired(asked, answered)
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         from session_cost import stream_spent

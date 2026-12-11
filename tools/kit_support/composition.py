@@ -285,7 +285,8 @@ def agent_name_problems(kit: dict, modules: dict) -> list[str]:
     for path, meta in sorted(kit["files"].items()):
         source = KIT / "payload" / path
         if file_modules(meta) == ["core"] and path.endswith((".py", ".sh", "messages.env")) and source.is_file():
-            problems += [msg("kit_core_agent_name", path, found.group(0)) for found in named.finditer(source.read_text(encoding="utf-8"))][:1]
+            if found := named.search(source.read_text(encoding="utf-8")):
+                problems.append(msg("kit_core_agent_name", path, found.group(0)))
     return problems
 
 

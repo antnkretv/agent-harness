@@ -42,7 +42,7 @@ from ci_common import (  # noqa: E402
 )
 
 HOOK_IMPLEMENTATIONS_DIR = ".harness/hooks"
-AGENT_DIRS = tuple(f"{folder}/" for folder in agent_links.FOLDERS)
+AGENT_DIRS = agent_links.AGENT_DIRS
 HOOK_ADAPTER_DIRS = tuple(directory + "hooks" for directory in AGENT_DIRS)
 RULE_ADAPTER_DIRS = tuple(directory + "rules" for directory in AGENT_DIRS)
 SKILL_ADAPTER_DIRS = tuple(directory + "skills" for directory in AGENT_DIRS)
@@ -604,7 +604,7 @@ def check_rules() -> tuple[list[str], list[str]]:
                          for written, resolved, _ in resolved_links(target.relative_to(ROOT).as_posix(), os.path.dirname(place))
                          if not os.path.exists(resolved)]
     for path in own_files(agent_links.RULES):
-        if path.endswith(agent_links.RULE_SUFFIXES) and not path.endswith(".md"):
+        if path.endswith(agent_links.AGENT_SUFFIXES):
             problems.append(msg("docs_rule_agent_format", path, agent_links.RULES))
     for path in rule_paths():
         matchers = rule_matchers(path)

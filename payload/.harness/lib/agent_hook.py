@@ -20,8 +20,7 @@ SHELL_ENTRY = re.compile(r"^Bash\((.+)\)$")
 def skill_call(prompt: str) -> "re.Match | None":
     try:
         skills = list(manifest.skills())
-        prefixes = {str(spec["provider"]["skillPrefix"])
-                    for spec in manifest.catalog_module("agents")["extensions"].values()}
+        prefixes = {str(spec["provider"]["skillPrefix"]) for spec in known().values()}
     except (OSError, ValueError, LookupError, TypeError, AttributeError):
         return None
     names = "|".join(re.escape(str(name)) for name in skills)
@@ -87,6 +86,10 @@ class Agent:
     def provider(self) -> dict:
         return known().get(self.kind, {}).get("provider") or {}
 
+    @property
+    def title(self) -> str:
+        return known().get(self.kind, {}).get("title") or self.kind
+
     def reply(self, event: str, text: str) -> dict | None:
         if not text:
             return None
@@ -139,6 +142,11 @@ class Agent:
         from session_log import cut_session
 
         return cut_session(final)
+
+
+def paired(asked: dict, answered: dict) -> list[tuple[str, list[str]]]:
+    return [(str(args.get("prompt") or "").strip(), [text.strip() for text in strings(answered.get(key))])
+            for key, args in asked.items()]
 
 
 def known() -> dict[str, dict]:

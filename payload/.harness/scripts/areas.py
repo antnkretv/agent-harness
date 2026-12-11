@@ -8,11 +8,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
 from ci_common import DOCS_DIR, app_prefix, get_records, msg  # noqa: E402
-from agent_links import FOLDERS, INSTRUCTIONS  # noqa: E402
+from agent_links import AGENT_DIRS, INSTRUCTIONS  # noqa: E402
 
 SERVICE = {
     "docs": (DOCS_DIR, "specs/", "README.md", "AGENTS.md", *INSTRUCTIONS, "CONTRIBUTING.md", "REVIEW.md"),
-    "agents": (".agents/", *(f"{folder}/" for folder in FOLDERS), ".specify/"),
+    "agents": (".agents/", *AGENT_DIRS, ".specify/"),
 }
 SHARED = (
     ((".harness/kit/hooks/", ".harness/kit/lib/hook.sh"), ("agents",)),

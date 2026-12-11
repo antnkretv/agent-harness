@@ -69,11 +69,15 @@ def windows(spent: dict, rounds: list[dict]) -> tuple[tuple[float, float], ...]:
     return tuple((start, end) for start, end in merged)
 
 
+def transcripts(state: dict) -> bool:
+    return bool(session_log.runner(state).provider.get("transcripts"))
+
+
 def own(state: dict, spent: dict, known: dict | None = None) -> dict:
     path = session_log.transcript(state)
     since = min((str(value) for value in (state.get("since"), (known or {}).get("since")) if value),
                 key=moment, default="")
-    if state.get("agent") and not session_log.runner(state).provider.get("transcripts"):
+    if state.get("agent") and not transcripts(state):
         return {**ZERO, "since": since, "journal": True}
     dev = session_cost.session(path, session_log.runner(state), spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
         if path else None
@@ -96,12 +100,12 @@ def key(state: dict) -> str:
     return Path(session_log.transcript(state)).stem or state.get("since", "")
 
 
-def journaled(state: dict) -> bool:
-    return bool(session_log.runner(state).provider.get("transcripts")) or bool(session_log.transcript(state))
+def transcribed(state: dict) -> bool:
+    return transcripts(state) or bool(session_log.transcript(state))
 
 
 def pending(state: dict) -> bool:
-    return not session_log.transcript(state) and bool(session_log.runner(state).provider.get("transcripts"))
+    return not session_log.transcript(state) and transcripts(state)
 
 
 def entry(text: str, template: str) -> tuple[str, dict] | None:

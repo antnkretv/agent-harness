@@ -22,7 +22,6 @@ from git_command import git_run  # noqa: E402
 
 ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
-RULE_SUFFIXES = agent_links.RULE_SUFFIXES
 FOLDER_SUFFIX = {f"{folder}/rules": suffix for folder, suffix, _ in agent_links.ADAPTERS}
 PLAIN_RULES = tuple(f"{folder}/" for folder, suffix, _ in agent_links.ADAPTERS if suffix == ".md")
 KIT_RULE = "ah-"
@@ -218,7 +217,7 @@ class Plan:
     def rules(self) -> None:
         for directory in ADAPTER_RULES:
             for path in own_tree(directory):
-                if not path.endswith(RULE_SUFFIXES) or path not in self.tracked:
+                if not path.endswith(agent_links.RULE_SUFFIXES) or path not in self.tracked:
                     continue
                 if FOLDER_SUFFIX.get(directory, ".md") != ".md" and path.endswith(".md"):
                     self.problems.append(msg("agent_rules_folder_md", path, FOLDER_SUFFIX[directory], agent_links.RULES))
@@ -308,8 +307,7 @@ def rewrite_links(text: str, origin: str, final: str, plan: Plan) -> tuple[str, 
 
 
 def plain(path: str) -> str:
-    suffix = next((suffix for suffix in agent_links.AGENT_SUFFIXES if path.endswith(suffix)), "")
-    return path[:-len(suffix)] + ".md" if suffix else path
+    return re.sub(AGENT_SUFFIX.pattern + "$", ".md", path)
 
 
 def settled(path: str) -> str:
@@ -409,7 +407,7 @@ def compose(plan: Plan) -> dict[str, str]:
         if original is None:
             continue
         final = plan.moved(path)
-        markdown = path.endswith(RULE_SUFFIXES)
+        markdown = path.endswith(agent_links.RULE_SUFFIXES)
         text, lost = rewrite_links(original, path, final, plan) if markdown else (original, [])
         rule = markdown and final.startswith(agent_links.RULES + "/")
         crlf, bom = rule and "\r\n" in text, rule and text.startswith("\ufeff")

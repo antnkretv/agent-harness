@@ -16,7 +16,7 @@ from agent_lifecycle import execute, on_signal
 from agent_hook import DENIALS_ENV, agent
 import agent_links
 from agent_models import Outcome, Refused, Session, SessionError, Stopped
-from agent_provider import BINARIES, SCHEMA, command, environment, identity, read_prompt
+from agent_provider import KINDS, SCHEMA, command, environment, identity, read_prompt
 from agent_results import classes, coverage, coverage_report, events, verdict
 from permission_policy import WRITE_TOOLS, declared_denies, tool_entries
 from pipeline_state import Blocked
@@ -137,7 +137,7 @@ def run(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provider", choices=tuple(BINARIES), required=True)
+    parser.add_argument("--provider", choices=tuple(KINDS), required=True)
     parser.add_argument("--mode", choices=("review", "agent", "reply"), required=True)
     parser.add_argument("--review-purpose", choices=("review", "process-audit"), default="review")
     parser.add_argument("--inputs", default="")
