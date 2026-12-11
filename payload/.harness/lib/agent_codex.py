@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -54,6 +55,25 @@ def probe(env: dict[str, str], workdir: Path, options: list[str]) -> None:
                        cwd=workdir, env=env, check=True, timeout=PROBE_SECONDS, stdout=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as error:
         raise SessionError(msg("agent_run_codex_sandbox", error)) from error
+
+
+MERGE_KEY = "git-pull-request-merge-method"
+MERGE = re.compile(r"^[ \t]*git-pull-request-merge-method[ \t]*=[ \t]*[\"']([^\"']*)[\"']", re.M)
+
+
+def merge_methods(text: str) -> list[str]:
+    try:
+        pending = [tomllib.loads(text)]
+    except tomllib.TOMLDecodeError:
+        return MERGE.findall(text)
+    found = []
+    while pending:
+        for key, value in pending.pop().items():
+            if isinstance(value, dict):
+                pending.append(value)
+            elif key == MERGE_KEY and isinstance(value, str):
+                found.append(value)
+    return found
 
 
 class Codex(Agent):
@@ -189,3 +209,8 @@ class Codex(Agent):
         out = unwalked(final)
         out["documents"] = reads(self, items, session_tree(), skills=True)
         return out
+
+    def merge_methods(self, root: Path) -> list[tuple[str, str]]:
+        path = root / ".codex" / "config.toml"
+        found = merge_methods(path.read_text(encoding="utf-8")) if path.exists() else []
+        return [(f".codex/config.toml: {MERGE_KEY}", method) for method in found]

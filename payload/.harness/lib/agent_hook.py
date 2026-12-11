@@ -146,6 +146,9 @@ class Agent:
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         return []
 
+    def merge_methods(self, root) -> list[tuple[str, str]]:
+        return []
+
     def digest(self, items: list, final: dict) -> dict:
         from session_log import cut_session
 
