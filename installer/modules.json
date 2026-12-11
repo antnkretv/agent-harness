@@ -9,7 +9,7 @@
     "requirements": "docs/platform/requirements/registry.md",
     "product": "docs/product"
   },
-  "ignored": ["*.lock", "*lock.json", "*lock.yaml"],
+  "ignored": ["*.lock", "*.lock.json", "*-lock.json", "*-lock.yaml", ".harness/project/lock.json"],
   "machineText": [".agents/", ".claude/", ".codex/", ".cursor/", ".harness/hooks/", ".harness/kit/"],
   "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan"],
   "order": ["tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan"],
