@@ -17,8 +17,7 @@ if [ "$verdict" = exempt ]; then
   merge=1
 fi
 
-cfg_prefix="$(manifest_get '.project.gitConfigPrefix' '')"
-[ -n "$cfg_prefix" ] || die @commit_no_identity
+cfg_prefix="$(harness_python "$_MANIFEST_PY" prefix)" || die @commit_no_identity
 
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
 

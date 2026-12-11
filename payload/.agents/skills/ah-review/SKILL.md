@@ -21,7 +21,7 @@ description: Ревью PR проекта на шаге review ah-issue-dev. У�
    Выполни нужные стадии по ссылкам `doc` из плана.
 
 Перед запуском круга сверь с текущим diff заголовок PR, а тело, комментарии и документы - по пункту
-"Проза против головы" [аудита находок](../../../.harness/prompts/steps/verification/finding-audit.md). Формулировки -
+"Владелец" и "Текст" [прохода requirements](../../../.harness/prompts/review/requirements.md). Формулировки -
 по [стандарту текста](../../rules/ah-text.md).
 
 Запроси круг командой, которую называет шаг `review` конвейера: запрос мимо гейта конвейер не видит.
@@ -58,5 +58,5 @@ description: Ревью PR проекта на шаге review ah-issue-dev. У�
 ## Ответ
 
 В ответе укажи PR, тип круга, итоги проходов и незакрытые блокировки. Заполни слоты заготовки
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ReviewReport --out <файл>` и собери ответ командой
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ReviewReport` и собери ответ командой
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render report/review --set-file ReviewReport=<файл> --change <PR>`. Сам вызов ревью не переводит PR в Ready.

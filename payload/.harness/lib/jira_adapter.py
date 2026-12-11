@@ -59,7 +59,7 @@ class JiraTracker(tracker.Tracker):
 
     def missing(self) -> str:
         if not re.fullmatch(r"https?://\S+", self.site()):
-            return msg("jira_bad_url", self.site() or msg("jira_value_empty"))
+            return msg("jira_bad_url", self.site() or msg("value_empty"))
         if not self.projects():
             return msg("jira_no_project")
         token = configured("token")

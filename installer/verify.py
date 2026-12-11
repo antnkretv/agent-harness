@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .catalog import defaulted, effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, setting_or_default, validate, wanted
+from .catalog import effective, enabled, load_catalog, load_kit, load_methodology, lookup, manifest_defaults, setting_or_default, validate, wanted
 from .documents import ENTRY_LINES, block_text, markers, outside_text, unwired
 from .render import absent_paths, plan
 from .resources import (
@@ -216,8 +216,11 @@ def requirements(kit: dict, project: dict, ci: bool, root: Path | None = None, l
         expected = item.get("minimum") and ">= " + item["minimum"] or item.get("pinned") or item.get("verified") or "-"
         if not wanted(item, paths) or item.get("local") and (ci or not local):
             continue
+        if item.get("reviewer") and (lookup(project, "modules.agents.settings.review") != "local"
+                                     or lookup(project, "modules.agents.settings.reviewer") != item["reviewer"]):
+            continue
         hard = need == "required" or (need == "ci" and ci)
-        miss = "error" if hard else ("warning" if need == "ci" else "info")
+        miss = "error" if hard else ("warning" if need == "ci" or item.get("reviewer") else "info")
         purpose = msg(purpose_key(item["name"]))
         if "token" in item:
             name = token_name(project, item["token"])
@@ -287,6 +290,8 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
         if not isinstance(app, dict):
             continue
         for role, entry in layer["app_entries"](app).items():
+            if not entry["command"]:
+                continue
             try:
                 words = shlex.split(entry["command"])
             except ValueError:
@@ -358,7 +363,7 @@ def gates(root: Path, off: dict[str, str], absent: frozenset[str]) -> list[Findi
         [python, scripts + "check-text-registry.py"],
         [python, scripts + "check-comments.py", "--all"],
         [python, scripts + "check-adr-refs.py"],
-        [python, scripts + "check-area-profiles.py"],
+        [python, scripts + "check-app-hooks.py"],
         [python, scripts + "check-review-label.py"],
     ]
     for command in checks:
@@ -438,10 +443,10 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
 HARNESS_FILES = ".harness/kit/scripts/check/check-harness-files.py"
 
 
-def edited(root: Path, every: list, lock: dict) -> list[Finding]:
+def edited(root: Path, every: list, lock: dict, kit: dict) -> list[Finding]:
     planned = {item.path: item for item in every if item.place == "shell"}
     installer = Installer(root, True)
-    installer.shell(every, lock)
+    installer.shell(every, lock, kit)
     changed = {path for path, _ in installer.report}
     index = index_modes(root)
     found = [Finding("error", msg("verify_tracked_lock", item.path)) for item in every if item.place != "shell" and item.path in index]
@@ -494,7 +499,6 @@ def verify(args: argparse.Namespace) -> int:
     project = effective(raw)
     catalog = load_catalog()
     findings = [Finding("error", line) for line in validate(raw, root, catalog)]
-    findings += [Finding("error", msg("verify_manifest_default", PROJECT, key)) for key in defaulted(raw)]
     if findings:
         return reported(lock, findings)
     if manifest_moved(root, lock):
@@ -514,7 +518,7 @@ def verify(args: argparse.Namespace) -> int:
     off = disabled_gates(rules)
     every = plan(HERE, kit, catalog, project, root, lock)
     if HARNESS_FILES not in off:
-        findings += edited(root, every, lock)
+        findings += edited(root, every, lock, kit)
     findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project)))
     if not args.no_gates:
@@ -539,7 +543,7 @@ def status(args: argparse.Namespace) -> int:
     lock, kit = installed_kit(root)
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     installer = Installer(root, True)
-    installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock)
+    installer.shell(plan(HERE, kit, load_catalog(), project, root, lock), lock, kit)
     for path, state in installer.report:
         print(f"  {state:<14} {path}")
     findings = integrity(root, lock)

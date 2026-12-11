@@ -58,10 +58,19 @@ def glob_matches(pattern: str, path: str) -> bool:
     return bool(expression.fullmatch(path) or ("/" not in pattern and expression.fullmatch(path.rsplit("/", 1)[-1])))
 
 
+def chosen_folders(paths) -> set[str]:
+    return {folder for module, folder in AGENT_FOLDERS.items() if module in paths}
+
+
 def agent_folders(root: Path) -> set[str]:
     from manifest import modules_at
 
-    return {folder for module, folder in AGENT_FOLDERS.items() if module in modules_at(str(root))}
+    return chosen_folders(modules_at(str(root)))
+
+
+def ignore_lines(paths) -> str:
+    chosen = chosen_folders(paths)
+    return "".join(f"/{folder}/skills\n" * skills + f"/{folder}/rules/\n" for folder, _, skills in ADAPTERS if folder in chosen)
 
 
 def rule_files(root: Path) -> list[Path]:
@@ -144,7 +153,29 @@ def stale(root: Path, keep: set[Path]) -> list[Path]:
     return found
 
 
+def into(link: Path, root: Path) -> bool:
+    return linked(link) and Path(os.path.realpath(link)).is_relative_to(Path(os.path.realpath(root / ".agents")))
+
+
+def drop(link: Path) -> None:
+    if os.name == "nt" and link.is_dir():
+        os.rmdir(link)
+    else:
+        link.unlink()
+
+
+def retire(root: Path) -> None:
+    chosen = agent_folders(root)
+    for folder, _, _ in ADAPTERS:
+        if folder in chosen:
+            continue
+        skills = root / folder / "skills"
+        if into(skills, root):
+            drop(skills)
+
+
 def ensure(root: Path) -> None:
+    retire(root)
     links = wanted(root)
     tops = {root / folder / "rules" for folder, _, _ in ADAPTERS}
     for path in stale(root, set(links)):
@@ -159,13 +190,13 @@ def ensure(root: Path) -> None:
                 continue
             if link.is_dir() and not linked(link):
                 raise OSError(msg("agent_links_occupied", link.relative_to(root)))
-            link.unlink(missing_ok=True)
+            drop(link)
         make(link, target)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("agent_links_cli"))
-    parser.add_argument("root", help=msg("agent_links_cli_root"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root")
     root = Path(parser.parse_args().root)
     try:
         ensure(root)

@@ -14,9 +14,8 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402
 from areas import load_map, resolve  # noqa: E402
-from ci_common import TASK_BASE, ROOT, UNCHECKED, annotation, bash, changed_since, executable, tool_path, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id  # noqa: E402
-from manifest import own_entries, project_solutions, unset_roles  # noqa: E402
-from manifest_defaults import dotnet_apps  # noqa: E402
+from ci_common import TASK_BASE, ROOT, UNCHECKED, bash, changed_since, executable, tool_path, forge, gate_git, get_records, git, git_run, methodology, msg, program, provisioning, rules_by_id  # noqa: E402
+from manifest import app_entries, own_entries, unset_roles  # noqa: E402
 from node_stack import install_roots  # noqa: E402
 
 
@@ -34,6 +33,8 @@ class Gate:
     env: dict[str, str] | None = None
     role: str = ""
     off: dict | None = None
+    build: bool = False
+    keep: bool = False
 
 
 @dataclass
@@ -47,11 +48,13 @@ class Outcome:
     code: int | None = None
     role: str = ""
     reason: str = ""
+    tail: str = ""
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
 BUILD_GATES = ("build-diagnostics",)
 NOT_RUN = (UNCHECKED, 126, 127)
+TAIL = 2000
 
 
 def kit_env() -> dict[str, str]:
@@ -85,21 +88,16 @@ def tree_scan() -> Gate:
     return gate
 
 
-FORMATTER_INPUTS = (".csharpierignore", ".editorconfig", "dotnet-tools.json")
 CONFIGURATION = re.compile(r"(?:^|\s)(?:-c|--configuration)[\s=]+([\w.-]+)")
 
 
 def build_configuration(app: dict) -> str:
-    found = CONFIGURATION.search(app["check"])
+    found = CONFIGURATION.search(str(app_entries(app).get("analyze", {}).get("command") or ""))
     return found[1] if found else "Debug"
 
 
-def formatter_input(path: str) -> bool:
-    return path.endswith(".cs") or os.path.basename(path) in FORMATTER_INPUTS
-
-
 def plan(base: str, changed: list[str], docs: bool = False,
-         code_changed: list[str] | None = None, every: bool = False) -> tuple[list[Gate], list[dict]]:
+         code_changed: list[str] | None = None, stage: bool = False) -> tuple[list[Gate], list[dict]]:
     raised = resolve(changed, load_map())[0]
     code_changed = changed if code_changed is None else code_changed
     code_raised = raised if code_changed is changed else resolve(code_changed, load_map())[0]
@@ -120,7 +118,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
         Gate("requirements-registry", [python, scripts + "check-requirements-registry.py", "--base", base], docs=True),
         Gate("test-usefulness", [python, scripts + "check-test-budget.py", "--base", base]),
         Gate("review-label", [python, scripts + "check-review-label.py"]),
-        Gate("area-profiles", [python, scripts + "check-area-profiles.py"]),
+        Gate("app-hooks", [python, scripts + "check-app-hooks.py"]),
         Gate("comment-layer", [python, scripts + "check-comments.py", "--all"]),
         Gate("adr-reference", [python, scripts + "check-adr-refs.py", *(["--docs"] if docs else [])], docs=True),
         Gate("tool-pins", [python, scripts + "check-tool-pins.py"]),
@@ -140,21 +138,21 @@ def plan(base: str, changed: list[str], docs: bool = False,
     gates += [Gate(rule, record["command"], env=kit_env()) for rule, record in rules_by_id().items() if record.get("command")]
 
     apps = [app for app in get_records("apps", [])
-            if (every or app.get("id") in code_raised) and app.get("check")]
-    stacks = {app.get("stack") for app in apps}
-    if "node" in stacks:
-        gates.append(Gate("node-adapter", [python, scripts + "check-node-adapter.py"], code=True))
-    if project_solutions() and ("dotnet" in stacks or any(map(formatter_input, code_changed))):
-        gates.append(Gate("dotnet-format", [python, scripts + "check-dotnet-format.py"], code=True))
-    gates += [Gate("build-diagnostics", [python, scripts + "check-build-diagnostics.py", "--configuration", build_configuration(app),
-                                         "--solution", app["solution"]], code=True, title=app["solution"])
-              for app in dotnet_apps({"apps": apps})]
+            if stage or app.get("id") in code_raised]
     for app in apps:
-        gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"], role=f"{app['id']}/{role}",
+        for role, entry in app_entries(app).items():
+            if "gate" not in entry:
+                continue
+            command = [python, scripts + "check-build-diagnostics.py", "--configuration", build_configuration(app),
+                       "--solution", app["solution"]] if entry["gate"] in BUILD_GATES else \
+                [python, scripts + f"check-{entry['gate']}.py", "--app", app["id"]]
+            gates.append(Gate("", command, code=True, keep=stage, role=f"{app['id']}/{role}", off=entry.get("off"),
+                              title=msg("all_role_gate_title", app["id"], role, entry["gate"]), build=entry["gate"] in BUILD_GATES))
+        gates += [Gate("", [bash(), "-c", entry["command"]], code=True, keep=stage, cwd=entry["cwd"], role=f"{app['id']}/{role}",
                        off=entry.get("off"), title=msg("all_role_title", app["id"], role, entry["command"]))
                   for role, entry in own_entries(app).items()]
         if unset := unset_roles(app):
-            gates.append(Gate("", [], code=True, title=msg("all_roles_title", app["id"]), unset=unset))
+            gates.append(Gate("", [], code=True, keep=stage, title=msg("all_roles_title", app["id"]), unset=unset))
     return gates, apps
 
 
@@ -173,13 +171,17 @@ def close_group() -> None:
         print(end, flush=True)
 
 
-def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None = None) -> Outcome:
+def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None = None, keep: bool = False) -> Outcome:
     open_group(title)
     started = time.monotonic()
-    reason = ""
+    reason, tail = "", ""
     try:
         done = subprocess.run([executable(command[0]), *command[1:]], cwd=cwd, env=env, check=False, stderr=subprocess.PIPE,
-                              text=True, encoding="utf-8", errors="replace")
+                              stdout=subprocess.PIPE if keep else None, text=True, encoding="utf-8", errors="replace")
+        if keep:
+            sys.stdout.write(done.stdout)
+            sys.stdout.flush()
+            tail = (done.stdout + done.stderr).strip()[-TAIL:]
         sys.stderr.write(done.stderr)
         sys.stderr.flush()
         code = done.returncode
@@ -188,7 +190,7 @@ def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None =
     except OSError as error:
         code, status, note = 127, "error", msg("all_not_started", command[0], error.strerror)
     close_group()
-    return Outcome(title, status, time.monotonic() - started, note, code=code, reason=reason)
+    return Outcome(title, status, time.monotonic() - started, note, code=code, reason=reason, tail=tail if code else "")
 
 
 def disabled(title: str, off: dict) -> Outcome:
@@ -201,7 +203,7 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
     if gate.off:
         return disabled(gate.title, gate.off)
     if not gate.rule:
-        outcome = timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd))
+        outcome = timed(gate.title, gate.command, os.path.join(ROOT, gate.cwd), keep=gate.keep)
         outcome.role = gate.role
         return outcome
     title = f"{gate.rule}: {gate.title or label(gate.command)}"
@@ -222,17 +224,13 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
     return outcome
 
 
-def execute(gates: list[Gate], apps: list[dict]) -> list[Outcome]:
+def execute(gates: list[Gate]) -> list[Outcome]:
     registry = rules_by_id()
     outcomes = []
     for place in install_roots():
         if not os.path.isdir(os.path.join(ROOT, place, "node_modules")):
             outcomes.append(timed(msg("all_npm_ci", place), ["npm", "ci", "--no-audit", "--no-fund"], os.path.join(ROOT, place)))
-    outcomes += [gate_outcome(gate, registry) for gate in gates if not gate.code]
-    for app in apps:
-        outcomes.append(timed(msg("all_app_title", app["id"], app["check"]), [bash(), "-c", app["check"]],
-                              os.path.join(ROOT, app["path"])))
-    outcomes += [gate_outcome(gate, registry) for gate in gates if gate.code]
+    outcomes += [gate_outcome(gate, registry) for gate in sorted(gates, key=lambda gate: gate.code)]
     return outcomes
 
 
@@ -246,10 +244,11 @@ def report(outcomes: list[Outcome]) -> int:
     failed = [o for o in outcomes if o.status in ("failed", "error")]
     if forge.in_ci():
         for outcome in failed:
-            print(annotation("error", "value_pair", outcome.title, outcome.note))
+            print(forge.annotation("error", f"{outcome.title}: {outcome.note}"))
         forge.step_summary("\n".join(["```", *lines, "```", ""]))
     ran = [o for o in outcomes if o.status != "unset"]
-    print(msg("all_failed", len(failed), len(ran)) if failed else msg("all_passed", len(ran)))
+    if failed:
+        print(msg("all_failed", len(failed), len(ran)))
     return 1 if failed else 0
 
 
@@ -261,7 +260,9 @@ def staged(outcomes: list[Outcome], path: str) -> None:
     unchecked = [f"{o.title} - {o.reason or o.note}" for o in rest if o.code in NOT_RUN]
     left = [f"{o.title} - {o.note}" for o in rest if o.code not in NOT_RUN]
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        json.dump({"failed": failed, "roles": roles, "unchecked": unchecked, "left": left}, handle, ensure_ascii=False, indent=2)
+        json.dump({"failed": failed, "roles": roles, "unchecked": unchecked, "left": left,
+                   "tails": {o.role or o.title: o.tail for o in outcomes if o.tail and (o.role in roles or o in rest)}},
+                  handle, ensure_ascii=False, indent=2)
 
 
 def descends(rev: str) -> bool:
@@ -269,22 +270,17 @@ def descends(rev: str) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("all_cli"))
-    parser.add_argument("--base", default=TASK_BASE, help=msg("help_base"))
-    parser.add_argument("--list", action="store_true", help=msg("all_cli_list"))
-    parser.add_argument("--json", action="store_true", help=msg("help_json"))
-    parser.add_argument("--since", help=msg("all_cli_since"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default=TASK_BASE)
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--since")
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--gates-only", action="store_true",
-                       help=msg("all_cli_gates_only"))
-    scope.add_argument("--tree", action="store_true",
-                       help=msg("all_cli_tree"))
-    scope.add_argument("--docs", action="store_true",
-                       help=msg("all_cli_docs"))
-    scope.add_argument("--change", action="store_true",
-                       help=msg("all_cli_change"))
-    scope.add_argument("--stage", metavar="FILE",
-                       help=msg("all_cli_stage"))
+    scope.add_argument("--gates-only", action="store_true")
+    scope.add_argument("--tree", action="store_true")
+    scope.add_argument("--docs", action="store_true")
+    scope.add_argument("--change", action="store_true")
+    scope.add_argument("--stage", metavar="FILE")
     args = parser.parse_args()
 
     if not git("rev-parse", "--verify", "--quiet", args.base, check=False):
@@ -305,7 +301,7 @@ def main() -> int:
         gates = [gate for gate in gates if gate.rule in CHANGE_GATES]
     if args.gates_only or args.tree or args.docs or args.change:
         apps = []
-        gates = [gate for gate in gates if gate.rule not in BUILD_GATES]
+        gates = [gate for gate in gates if not gate.build]
     if args.list:
         planned = {"changed": len(changed), "since": since, "gates": [g.rule or g.title for g in gates if g.unset is None],
                    "apps": [app["id"] for app in apps], "unset": {g.title: g.unset for g in gates if g.unset is not None}}
@@ -318,7 +314,7 @@ def main() -> int:
         for title, missing in planned["unset"].items():
             print(msg("all_list_unset", title, ", ".join(missing)))
         return 0
-    outcomes = execute(gates, apps)
+    outcomes = execute(gates)
     if args.stage:
         staged(outcomes, args.stage)
     return report(outcomes)

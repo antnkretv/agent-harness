@@ -18,16 +18,17 @@ export HARNESS_SAY_PREFIX="agent-cli: "
 
 case "${1:-}" in
   -h|--help) print_header_help "$0"; exit 0 ;;
-  claude-code) COMMAND=claude; KEY=claudeVersion; PACKAGE=@anthropic-ai/claude-code ;;
-  codex)       COMMAND=codex; KEY=codexVersion; PACKAGE=@openai/codex ;;
-  cursor)      COMMAND=cursor-agent; KEY=cursorVersion; PACKAGE="" ;;
+  claude-code) COMMAND=claude; PACKAGE=@anthropic-ai/claude-code ;;
+  codex)       COMMAND=codex; PACKAGE=@openai/codex ;;
+  cursor)      COMMAND=cursor-agent; PACKAGE="" ;;
   "")          usage_die @agent_cli_usage ;;
   *)           reject_arg "$1" ;;
 esac
 PROVIDER=$1
+KEY="modules.agents.extensions.$PROVIDER.settings.cli"
 shift
 
-VERSION="$(manifest_get ".modules.agents.settings.cli.$KEY" '')"
+VERSION="$(manifest_get ".$KEY" '')"
 pinned_binary_args "$@"
 [ -n "$VERSION" ] || die @agent_cli_no_version "$KEY"
 

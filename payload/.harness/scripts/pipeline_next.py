@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from agent_hook import harness_root, session_file, sessions_dir, skill_call
+from agent_hook import common_dir, harness_root, session_file, sessions_dir, skill_call
 from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
 from manifest import module_paths
@@ -35,10 +35,7 @@ NEXT = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.p
 WATCH_SECONDS = 300
 WATCH_DAYS = 14
 WAIT_SECONDS = 100
-STALL = 3
-BACKGROUND_HOURS = 2
-PIPELINE_COMMANDS = ("pipeline-run.py", "review-local.py")
-NOTIFIED = re.compile(r"<tool-use-id>([^<\\]+)</tool-use-id>")
+STALL = 2
 
 @dataclass(frozen=True)
 class Step:
@@ -46,7 +43,6 @@ class Step:
     text: str
     terminal: bool = False
     head: str = ""
-    counted: bool = True
     anchor: str = ""
     report: dict | None = None
     poll: bool = False
@@ -62,10 +58,6 @@ def agent_kind(agent: str) -> str:
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def common(root: Path) -> Path:
-    return harness_root(root).parent
 
 
 def harness_dir(root: Path, name: str) -> Path:
@@ -155,39 +147,6 @@ def engage(root: Path, session: str, agent: str, transcript: str = "") -> dict:
 def remember(root: Path, state: dict, transcript: str) -> None:
     if transcript and state.get("transcript") != transcript:
         pin(root, state, transcript=transcript)
-
-
-def background(transcript: str) -> bool:
-    commands, launched, notified = set(), set(), set()
-    since = time.time() - BACKGROUND_HOURS * 3600
-    try:
-        with open(transcript, encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                if "<task-notification>" in line:
-                    notified.update(NOTIFIED.findall(line))
-                call = '"tool_use"' in line and any(name in line for name in PIPELINE_COMMANDS)
-                if not call and '"backgroundTaskId"' not in line and '"isAsync"' not in line:
-                    continue
-                try:
-                    item = json.loads(line)
-                    blocks = [block for block in item["message"]["content"] if isinstance(block, dict)]
-                except (ValueError, KeyError, TypeError):
-                    continue
-                for block in blocks:
-                    command = str((block.get("input") or {}).get("command", ""))
-                    if block.get("type") == "tool_use" and any(name in command for name in PIPELINE_COMMANDS):
-                        commands.add(block.get("id"))
-                result = item.get("toolUseResult")
-                if not isinstance(result, dict) or moment(str(item.get("timestamp", ""))) < since:
-                    continue
-                for use in filter(None, (block.get("tool_use_id") for block in blocks)):
-                    if result.get("isAsync") is True:
-                        launched.add(use)
-                    elif result.get("backgroundTaskId") and use in commands:
-                        launched.add(use)
-    except OSError:
-        return False
-    return bool(launched - notified)
 
 
 pipeline_of = engine.pipeline_of
@@ -316,12 +275,6 @@ def enter(root: Path, state: dict) -> dict:
     return state
 
 
-def local_model(agent: str) -> str:
-    from agent_provider import KINDS
-
-    return KINDS.get(agent, {}).get("model") or msg("gate_session_model")
-
-
 def entry_base(root: Path, session: str, base: str, branch: str) -> str:
     state = live(root, session)
     state = enter(root, state) if state else state
@@ -339,9 +292,8 @@ def attach(root: Path, session: str, data: dict) -> None:
         heard = state.get("heard", {})
         state = {**fresh_state(session, state["agent"], state.get("transcript", "")), "entry": dict(heard), "heard": heard}
     state.update(branch=data["branch"], change=data.get("change", 0))
-    facts_review.default_checks(state, data)
-    if pipeline_facts.produced(pipeline_steps(state), "reviewed"):
-        facts_review.default_review(state, data)
+    reviewed = pipeline_facts.produced(pipeline_steps(state), "reviewed")
+    facts_review.default_terms(state, data, ["checks", *(["review", "rounds"] if reviewed else [])])
     save(root, state)
 
 
@@ -463,12 +415,6 @@ class Session(Course):
     def state_path(self, suffix: str) -> Path:
         return state_file(self.root, self.state["session"]).with_suffix(suffix)
 
-    def agent_kind(self) -> str:
-        return agent_kind(self.state["agent"])
-
-    def local_model(self) -> str:
-        return local_model(self.agent_kind())
-
     def watching(self, change: int) -> bool:
         return watching(self.root, change)
 
@@ -510,7 +456,6 @@ class Session(Course):
         waiting = outcome.kind == "wait"
         return Step(spec.get("id", step["id"]), text + ("\n" + outcome.tail if outcome.tail else ""),
                     terminal=outcome.kind == "pause", head=head,
-                    counted=(not waiting) if outcome.counted is None else outcome.counted,
                     poll=waiting if outcome.poll is None else outcome.poll, key=engine.key(stage, step), spec=spec)
 
     def outcome(self, stage: dict, step: dict) -> pipeline_facts.Outcome | None:
@@ -687,6 +632,10 @@ class TaskSession(Session):
             raise RuntimeError(engine.walk((pair for pair in unbound.steps if pair[1].get("guard")), unbound.evaluate).text)
         offer.validate(self.pipeline, args)
         head = git("rev-parse", "HEAD", cwd=Path(data["path"])) if args.done or args.run else ""
+        if args.done:
+            for fact in pipeline_facts.facts(offer.acks[args.done][1]):
+                if fact.done:
+                    fact.done(self)
         actions = pipeline_facts.actions()
         changes = [found.run(self, None, args, head=head) for found in self.flagged(args)]
         if args.run in offer.runs and not offer.free(args.run):
@@ -702,8 +651,13 @@ class TaskSession(Session):
             green = state["acks"].get(name, {}).get("green", "")
             self.placed_kit()
             clean = not dirty(Path(data["path"]))
-            outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green,
-                                  state.get("entry", {}).get("checks") == "local")
+            marker = running_file(root, state["session"])
+            marker.write_text(json.dumps({"pid": os.getpid(), "step": args.run}), encoding="utf-8")
+            try:
+                outcome = run_command(step, data, self.state_path(f".{args.run}.log"), green,
+                                      state.get("entry", {}).get("checks") == "local")
+            finally:
+                marker.unlink(missing_ok=True)
             changes.append(lambda fresh: fresh["acks"].update(
                 {name: {"head": head, **outcome, "green": head if outcome["ok"] and clean else green}}))
 
@@ -788,10 +742,10 @@ def evaluate(root: Path, state: dict, reporting: bool = False) -> Step:
         step = flow.next()
         if reporting and step.report is None and stalled(state, step):
             pull, known = flow.report_parts()
-            step = replace(step, report=report(flow, pull, known, msg("gate_stall", step.id, STALL)))
+            step = replace(step, report=report(flow, pull, known, msg("gate_stall", step.id, STALL, next_command(state) + " --leave")))
         return step
     except forge.ForgeError as error:
-        return Step("forge", msg("gate_forge_paused", error), terminal=True, head=flow.head, counted=False)
+        return Step("forge", msg("gate_forge_paused", error), terminal=True, head=flow.head)
 
 
 def before_edit(root: Path, state: dict, paths: list[Path]) -> str:
@@ -897,7 +851,7 @@ def learned(log: Path, key: str) -> str:
 def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     import uuid
     from agent_provider import KINDS
-    from executables import command
+    from executables import command, launchable
 
     state = closed(root, session)
     if not state:
@@ -921,7 +875,7 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     if not resume:
         ident = "" if spec.get("learn") else str(uuid.uuid4())
         if spec.get("create"):
-            made = subprocess.run([*binary, *spec["create"]], cwd=root, capture_output=True, text=True, errors="replace", check=False)
+            made = subprocess.run(launchable([*binary, *spec["create"]]), cwd=root, capture_output=True, text=True, errors="replace", check=False)
             ident = made.stdout.strip().splitlines()[-1] if made.returncode == 0 and made.stdout.strip() else ""
             if not ident:
                 raise RuntimeError(msg("gate_delegate_chat", kind["binary"], (made.stderr or made.stdout).strip()[-300:]))
@@ -932,11 +886,12 @@ def delegate(root: Path, session: str, path: str, resume: bool = False) -> int:
     with log.open("a", encoding="utf-8") as output:
         detached = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
-        child = subprocess.Popen([*binary, *flags, text, *mode], cwd=root, stdout=output, stderr=subprocess.STDOUT,
-                                 **detached)
-    pin_closed(root, state, executor={"id": ident, "pid": child.pid, "log": str(log)})
-    print(msg("gate_delegate_started", child.pid, log), flush=True)
-    code = child.wait()
+        child = subprocess.Popen(launchable([*binary, *flags, *mode]), cwd=root, stdin=subprocess.PIPE, stdout=output,
+                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", **detached)
+        pin_closed(root, state, executor={"id": ident, "pid": child.pid, "log": str(log)})
+        print(msg("gate_delegate_started", child.pid, log), flush=True)
+        child.communicate(text)
+    code = child.returncode
     print(log.read_text(encoding="utf-8", errors="replace")[-4000:])
     return code
 
@@ -946,9 +901,21 @@ def pin_closed(root: Path, state: dict, **fields) -> None:
         save(root, {**(read_json(state_file(root, state["session"]), {}) or state), **fields})
 
 
+def running_file(root: Path, session: str) -> Path:
+    return state_file(root, session).with_suffix(".running")
+
+
+def running(root: Path, state: dict) -> bool:
+    marker = running_file(root, state["session"])
+    if alive(int(read_json(marker, {}).get("pid") or 0)):
+        return True
+    marker.unlink(missing_ok=True)
+    return False
+
+
 def on_stop(root: Path, state: dict, transcript: str = "") -> str:
     remember(root, state, transcript)
-    if background(transcript or change_cost.transcript(state)):
+    if running(root, state):
         return ""
     step = evaluate(root, state)
     key = key_of(step)
@@ -963,9 +930,9 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
             fresh["reported"] = key
             return
         stall = fresh.get("stall", {})
-        count = stall.get("count", 0) + 1 if stall.get("key") == key and step.counted else 1
+        count = stall.get("count", 0) + 1 if stall.get("key") == key else 1
         fresh["stall"] = {"key": key, "count": count}
-        told = "\n\n" + reported(fresh, msg("gate_stall", step.id, STALL)) if count == STALL else ""
+        told = "\n\n" + reported(fresh, msg("gate_stall", step.id, STALL, next_command(state) + " --leave")) if count == STALL else ""
         reply.append("" if count > STALL else step.text + told)
 
     update(root, state["session"], change)
@@ -1076,7 +1043,7 @@ def owned(step: Step, run: str) -> dict:
 
 
 def cli(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="pipeline-run.py next", description=msg("gate_cli"))
+    parser = argparse.ArgumentParser(prog="pipeline-run.py next")
     parser.add_argument("pipeline", choices=engine.entry_pipelines())
     parser.add_argument("--session", default="")
     parser.add_argument("--done", default="")
@@ -1117,7 +1084,7 @@ def cli(argv: list[str]) -> int:
 
 
 def await_merge(root: Path, change: int, detach: bool) -> int:
-    main = common(root).parent
+    main = common_dir(root).parent
     if watching(root, change):
         print(msg("gate_watch_running", change))
         return 0
@@ -1138,8 +1105,7 @@ def await_merge(root: Path, change: int, detach: bool) -> int:
             write_json(beat, {"pid": os.getpid(), "beat": now()})
             try:
                 pull = forge.change(change)
-            except forge.ForgeError as error:
-                print(msg("gate_watch_retry", WATCH_SECONDS // 60, error), file=sys.stderr, flush=True)
+            except forge.ForgeError:
                 pull = None
             if pull and pull.state in ("merged", "closed"):
                 if pull.state == "merged":

@@ -95,10 +95,10 @@ def tokens_table(found: dict[str, dict[str, float]], summed: dict[str, float] | 
     import text_templates
 
     if not found and any((summed or {}).get(field) for field in ("input", "output")):
-        found = {name or msg("token_absent"): summed}
+        found = {name or "-": summed}
 
     def cell(value: float | None) -> str:
-        return msg("token_absent") if value is None else f"{int(value):,}".replace(",", " ")
+        return "-" if value is None else f"{int(value):,}".replace(",", " ")
 
     rows, notes = [], []
     for model, tokens in sorted(found.items()):

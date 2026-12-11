@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, SKILL_DIRS, doc_path, generated_path, get_list, listed, msg, kit_record  # noqa: E402
+from ci_common import ROOT, SKILL_DIRS, dated, doc_path, generated_path, listed, msg, kit_record  # noqa: E402
 
 ADR_TREE = doc_path("adr")
 
@@ -23,7 +23,7 @@ def tree_areas() -> tuple[str, ...]:
 
 AREAS = tree_areas() or ("platform",)
 
-SKIP = (f"{ADR_TREE}/", *SKILL_DIRS, *get_list("docs.historicalPrefixes", ()))
+SKIP = (f"{ADR_TREE}/", *SKILL_DIRS)
 
 CITE = re.compile(r"ADR-(\d{4})")
 LINK = re.compile(r"\[[^\]]*\]\(([^)]*)\)")
@@ -76,7 +76,7 @@ def inspect(paths: list[str]) -> list[str]:
     area_of = areas()
     problems = []
     for path in paths:
-        if path.startswith(SKIP) or kit_record(path) or generated_path(path):
+        if path.startswith(SKIP) or dated(path) or kit_record(path) or generated_path(path):
             continue
         try:
             lines = open(os.path.join(ROOT, path), encoding="utf-8").read().splitlines()
@@ -91,10 +91,10 @@ def inspect(paths: list[str]) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("adr_refs_cli"))
+    parser = argparse.ArgumentParser()
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
-    scope.add_argument("--docs", action="store_true", help=msg("adr_refs_cli_docs"))
+    scope.add_argument("--files", nargs="+", metavar="PATH")
+    scope.add_argument("--docs", action="store_true")
     args = parser.parse_args()
 
     paths = args.files or [path for path in listed() if not args.docs or path.endswith((".md", ".mdc"))]

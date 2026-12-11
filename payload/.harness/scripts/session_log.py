@@ -812,9 +812,9 @@ def machine(record: dict, kind: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("digest_cli"))
-    parser.add_argument("log", help=msg("digest_cli_log"))
-    parser.add_argument("kind", nargs="?", default="", help=msg("digest_cli_kind"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("log")
+    parser.add_argument("kind", nargs="?", default="")
     args = parser.parse_args()
     try:
         digest(args.log, args.kind)

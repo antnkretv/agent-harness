@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import posixpath
 import re
@@ -10,10 +9,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import LIVE_DOC_PREFIXES, ROOT, UNCHECKED, generated, get_list, harness_file, kit_owned, methodology, msg, skill_path, tracked  # noqa: E402
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, ROOT, generated, get_list, kit_owned, methodology, msg, skill_path, tracked  # noqa: E402
 from generated_sources import authored  # noqa: E402
 
-SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/docs/" for path in get_list("apps[].path", [])
+SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/{DOCS_DIR}" for path in get_list("apps[].path", [])
                                 if (root := posixpath.normpath(path)) != ".")
 SPAN = re.compile(r"`([^`\n]{2,80})`")
 UPPER = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
@@ -72,23 +71,11 @@ def inside_longer(paths: list[str], unknown: set[str]) -> set[str]:
     return left
 
 
-def declared_scope() -> tuple[str, ...]:
-    try:
-        with open(harness_file("project/manifest.json"), encoding="utf-8") as handle:
-            docs = json.load(handle).get("docs") or {}
-    except (OSError, ValueError, AttributeError):
-        return ()
-    paths = docs.get("paths") if isinstance(docs.get("paths"), dict) else {}
-    found = [paths["features"]] if isinstance(paths.get("features"), str) else []
-    found += [item for item in docs.get("liveDocPrefixes") or [] if isinstance(item, str)]
-    return tuple(posixpath.join(item.rstrip("/"), "") for item in found)
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("symbols_cli"))
+    parser = argparse.ArgumentParser()
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help=msg("symbols_cli_all"))
-    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("symbols_cli_files"))
+    scope.add_argument("--all", action="store_true")
+    scope.add_argument("--files", nargs="+", metavar="PATH")
     args = parser.parse_args()
 
     files = tracked()
@@ -96,14 +83,7 @@ def main() -> int:
     docs = [path for path in (args.files or files)
             if path.startswith(SCOPE) and path.endswith(".md") and not skill_path(path) and authored(path, owned)]
     if not docs:
-        if args.files:
-            print(msg("symbols_nothing"))
-            return 0
-        declared = declared_scope()
-        if declared and not any(path.startswith(declared) for path in files):
-            print(msg("symbols_scope_empty", ", ".join(declared)), file=sys.stderr)
-            return UNCHECKED
-        print(msg("symbols_no_docs"))
+        print(msg("symbols_nothing"))
         return 0
 
     sources, known = code_tokens(code_files(files))

@@ -7,6 +7,7 @@ import sys
 from contextlib import nullcontext
 from pathlib import Path
 from ci_common import msg
+from executables import windows_line
 from agent_models import Session, SessionError, Stopped
 
 GRACE_SECONDS = 10
@@ -14,7 +15,7 @@ GRACE_SECONDS = 10
 WINDOWS_BOOTSTRAP = (
     "import os,subprocess,sys\n"
     "if os.read(0,1):\n"
-    " code=subprocess.call(sys.argv[1:],stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stderr)\n"
+    " code=subprocess.call(sys.argv[1],stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stderr)\n"
     " sys.exit(code if code<0x80000000 else code-0x100000000)\n"
 )
 
@@ -125,7 +126,7 @@ def execute(session: Session, command: list[str], log: Path) -> int:
     minutes = session.args.timeout_minutes
     with log.open("w", encoding="utf-8") as output, (WindowsJob() if os.name == "nt" else nullcontext()) as job:
         if job:
-            command = [sys.executable, "-I", "-S", "-c", WINDOWS_BOOTSTRAP, *command]
+            command = [sys.executable, "-I", "-S", "-c", WINDOWS_BOOTSTRAP, windows_line(command)]
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, env=session.env,
                                    cwd=session.workdir, text=True, encoding="utf-8", errors="replace", start_new_session=True)
         if job:

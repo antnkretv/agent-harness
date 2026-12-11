@@ -126,7 +126,7 @@ def severities(text: str) -> dict[tuple[str, str], str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("integrity_cli"))
+    parser = argparse.ArgumentParser()
     parser.add_argument("--base", default=TASK_BASE)
     args = parser.parse_args()
     gate_git("rev-parse", "--verify", args.base, unread=msg("gate_tree_unread"))

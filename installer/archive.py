@@ -87,7 +87,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     kit = load_kit(kit_dir)
     if kit.get("packed"):
         raise Refusal(msg("pack_full_kit", kit_dir))
-    catalog = load_json(kit_dir / CATALOG, msg("no_catalog", kit_dir / CATALOG))
+    catalog = load_json(kit_dir / CATALOG, msg("no_kit", kit_dir / CATALOG))
     decisions, modules, stacks = config_decisions(source, catalog)
     project = {"modules": modules, "apps": [{"stack": stack} for stack in stacks]}
     paths = enabled(project)

@@ -42,35 +42,32 @@ def resolved_context(items: list, authors: list[str]) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("threads_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
 
-    listing = commands.add_parser("list", help=msg("threads_cli_list"))
+    listing = commands.add_parser("list")
     listing.add_argument("pr", type=int)
-    listing.add_argument("--all", action="store_true", help=msg("threads_cli_all"))
-    listing.add_argument("--json", action="store_true", help=msg("help_json"))
+    listing.add_argument("--all", action="store_true")
+    listing.add_argument("--json", action="store_true")
     listing.add_argument(
         "--resolved-context",
         action="store_true",
-        help=msg("threads_cli_resolved"),
     )
     listing.add_argument(
         "--author",
         action="append",
         default=[],
         metavar="LOGIN",
-        help=msg("threads_cli_author"),
     )
 
-    answer = commands.add_parser("reply", help=msg("threads_cli_reply"))
+    answer = commands.add_parser("reply")
     answer.add_argument("thread")
     text = answer.add_mutually_exclusive_group(required=True)
     text.add_argument("--body")
-    text.add_argument("--body-file", dest="body", type=lambda path: Path(path).read_text(encoding="utf-8"),
-                      help=msg("threads_cli_body_file"))
+    text.add_argument("--body-file", dest="body", type=lambda path: Path(path).read_text(encoding="utf-8"))
     answer.add_argument("--resolve", action="store_true")
 
-    closing = commands.add_parser("resolve", help=msg("threads_cli_resolve"))
+    closing = commands.add_parser("resolve")
     closing.add_argument("threads", nargs="+")
 
     args = parser.parse_args()

@@ -249,7 +249,7 @@ def http_app(config: dict, stand: Stand):
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=msg("stand_server_cli"))
+    parser = argparse.ArgumentParser()
     parser.add_argument("--config", default=os.environ.get("STAND_CONFIG", "/config/stand.json"))
     parser.add_argument("--transport", choices=("http", "stdio"), default="http")
     args = parser.parse_args(argv)

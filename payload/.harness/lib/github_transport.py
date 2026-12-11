@@ -4,7 +4,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import time
 import rest
 from platform_messages import msg
@@ -38,7 +37,7 @@ class Api:
         self.account = ""
 
     def missing(self) -> str:
-        return "" if REPO.fullmatch(self.repo) else msg("github_bad_repo", self.repo or msg("github_value_empty"))
+        return "" if REPO.fullmatch(self.repo) else msg("github_bad_repo", self.repo or msg("value_empty"))
 
     def slug(self) -> tuple[str, str]:
         if self.missing():
@@ -60,7 +59,6 @@ class Api:
                     or any(part in str(error).lower() for part in TRANSIENT_ERRORS)))
                 if not read_only or not transient or attempt == READ_ATTEMPTS - 1:
                     raise
-                print(msg("github_read_retry", attempt + 2, READ_ATTEMPTS), file=sys.stderr, flush=True)
                 time.sleep(2 ** attempt)
 
     def gh(self, *args: str, payload: str | None = None, read_only: bool = False, token: str | None = None) -> str:

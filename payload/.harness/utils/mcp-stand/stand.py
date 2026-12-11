@@ -132,7 +132,7 @@ def steps(opener, origin: str, headers: dict, service: str | None) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=msg("stand_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check").add_argument("config")
     commands.add_parser("token")

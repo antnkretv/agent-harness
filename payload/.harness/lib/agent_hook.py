@@ -1,21 +1,15 @@
 from __future__ import annotations
 
 import fnmatch
-import importlib.util
 import json
 import os
-from pathlib import Path
 import re
 
-from manifest import root as project_root  # noqa: E402
+from manifest import dispatch  # noqa: E402
 
-SIBLING = Path(__file__).parents[1] / "hooks" / "dispatch.py"
-DISPATCH_FILE = SIBLING if SIBLING.is_file() else Path(project_root()) / ".harness" / "hooks" / "dispatch.py"
-DISPATCH_SPEC = importlib.util.spec_from_file_location("harness_dispatch", DISPATCH_FILE)
-DISPATCH = importlib.util.module_from_spec(DISPATCH_SPEC)
-DISPATCH_SPEC.loader.exec_module(DISPATCH)
+DISPATCH = dispatch()
 PIPELINE_RUN, EDITS = DISPATCH.PIPELINE_RUN, DISPATCH.EDITS
-harness_root, sessions_dir, session_file = DISPATCH.harness_root, DISPATCH.sessions_dir, DISPATCH.session_file
+common_dir, harness_root, sessions_dir, session_file = DISPATCH.common_dir, DISPATCH.harness_root, DISPATCH.sessions_dir, DISPATCH.session_file
 skill_call, tool = DISPATCH.skill_call, DISPATCH.tool
 
 DENIALS_ENV = "AGENT_DENIALS"

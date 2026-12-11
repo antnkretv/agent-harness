@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import contextlib
-from datetime import datetime, timezone
 import importlib.util
 import io
 import json
@@ -419,12 +418,12 @@ def check_session_gate() -> None:
         # без репозитория в сеть не ходит.
         manifest = read_json(repo / ".harness" / "project" / "manifest.json")
         modules = manifest.setdefault("modules", {})
-        for holder in modules.get("forge", {}).get("extensions", {}).values():
+        for holder in manifest.get("git", {}).get("extensions", {}).values():
             settings = holder.get("settings", {})
             settings.update({key: "" for key in ("repo", "project") if key in settings})
         modules.pop("tracker", None)
         (repo / ".harness" / "project" / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-        base = manifest.get("git", {}).get("baseBranch", "main")
+        base = manifest.get("git", {}).get("settings", {}).get("baseBranch", "main")
         origin = Path(work) / "origin.git"
         (repo / "file.txt").write_text("probe\n", encoding="utf-8")
         for command in (["init", "-q", "--bare", str(origin)], ["init", "-q", "-b", base], ["add", "file.txt"],
@@ -513,7 +512,7 @@ def check_session_gate() -> None:
         refused(edit(repo / "file.txt", ended), delegate, "edit in the main clone after a finished task")
         stub, received = Path(work) / "bin", Path(work) / "executor.txt"
         stub.mkdir()
-        (stub / "claude").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{received}'\n", encoding="utf-8")
+        (stub / "claude").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{received}'\ncat >> '{received}'\n", encoding="utf-8")
         (stub / "claude").chmod(0o755)
         task = Path(work) / "task.md"
         stubbed =probe_env(OFFLINE, PATH=f"{stub}{os.pathsep}{os.environ.get('PATH', '')}")
@@ -529,10 +528,10 @@ def check_session_gate() -> None:
         if not handed("--rounds 5 probe task").returncode or handed("probe task").returncode:
             fail("delegate must refuse a task that starts with a flag and run a plain one")
         argv = received.read_text(encoding="utf-8").split("\n")
-        if argv[:2] != ["-p", "--session-id"] or argv[3:5] != [inherited, ""] or argv[5:8] != ["probe task", "--permission-mode", "auto"] \
+        if argv[:2] != ["-p", "--session-id"] or argv[3:5] != ["--permission-mode", "auto"] or argv[5:8] != [inherited, "", "probe task"] \
                 or "--rounds" in "\n".join(argv):
             fail(f"fresh executor must get exactly the inherited conditions and the session permission mode: {argv!r}")
-        if handed("answer", "--resume").returncode or received.read_text(encoding="utf-8").split("\n")[:4] != ["-p", "--resume", argv[2], "answer"]:
+        if handed("answer", "--resume").returncode or received.read_text(encoding="utf-8").split("\n")[:6] != ["-p", "--resume", argv[2], "--permission-mode", "auto", "answer"]:
             fail("delegate --resume must continue the executor session with the human text only")
 
         # Вызов скилла без флагов условия наследует, вызов с флагами заменяет их целиком.
@@ -540,7 +539,7 @@ def check_session_gate() -> None:
         for prompt, expected in ((call + " next task", inherited), (replaced + " next task", replaced),
                                  ("next task", replaced)):
             hook("prompt", {"session_id": ended, "prompt": prompt, "permission_mode": "auto"})
-            if handed("probe task").returncode or received.read_text(encoding="utf-8").split("\n")[3] != expected:
+            if handed("probe task").returncode or received.read_text(encoding="utf-8").split("\n")[5] != expected:
                 fail(f"executor after {prompt!r} must get {expected!r}: {received.read_text(encoding='utf-8')!r}")
 
         # Codex узнает поток исполнителя из своего журнала, Cursor заводит чат заранее: передача и продолжение те же.
@@ -555,7 +554,7 @@ def check_session_gate() -> None:
             tool("pipeline-run.py", "next", "change", "--session", other)
             ended_file = session_file(repo, other)
             ended_file.write_text(json.dumps({**read_json(ended_file), "done": "probe"}), encoding="utf-8")
-            (stub / binary).write_text(f"#!/bin/sh\n{script}\nprintf '%s\\n' \"$@\" > '{received}'\n", encoding="utf-8")
+            (stub / binary).write_text(f"#!/bin/sh\n{script}\nprintf '%s\\n' \"$@\" > '{received}'\ncat >> '{received}'\n", encoding="utf-8")
             (stub / binary).chmod(0o755)
             for reported in ("", "dontAsk"):
                 if reported:
@@ -580,30 +579,18 @@ def check_session_gate() -> None:
                 if done.returncode or called not in received.read_text(encoding="utf-8").split("\n"):
                     fail(f"{agent} executor after {prompt!r} must get {called!r}: {done.stderr!r}")
 
-        # Гейты идут фоновой командой: остановка ждет ее уведомления, фоновый сервер ее не держит.
-        journal = Path(work) / "transcript.jsonl"
-        stamp = datetime.now(timezone.utc).isoformat()
-
-        def launch(use: str, command: str) -> str:
-            call = {"type": "assistant", "message": {"content": [
-                {"type": "tool_use", "id": use, "name": "Bash", "input": {"command": command}}]}}
-            done = {"type": "user", "timestamp": stamp, "toolUseResult": {"backgroundTaskId": use},
-                    "message": {"content": [{"type": "tool_result", "tool_use_id": use}]}}
-            return json.dumps(call) + "\n" + json.dumps(done) + "\n"
-
         implement = instruction("steps/develop/implement/implement")
-        stop = {"session_id": led, "transcript_path": str(journal)}
-        journal.write_text(launch("toolu_server", "npm run dev"), encoding="utf-8")
+        stop = {"session_id": led}
         if not implement.fullmatch(hook("stop", stop)[0].get("reason", "")):
-            fail("session gate must lead to the step while only a background server runs")
-        with journal.open("a", encoding="utf-8") as handle:
-            handle.write(launch("toolu_gates", NEXT_STEP + " --run gates"))
-        allowed(hook("stop", stop), "stop while pipeline gates run in the background")
-        notice = "<task-notification>\n<tool-use-id>toolu_gates</tool-use-id>\n<status>completed</status>"
-        with journal.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"type": "user", "message": {"content": notice}}) + "\n")
-        if not implement.fullmatch(hook("stop", stop)[0].get("reason", "")):
-            fail("session gate must lead to the step once the background gates have finished")
+            fail("session gate must lead to the step without a running step command")
+        marker = session_file(repo, led).with_suffix(".running")
+        marker.write_text(json.dumps({"pid": os.getpid(), "step": "gates"}), encoding="utf-8")
+        allowed(hook("stop", stop), "stop while a step command runs")
+        finished = subprocess.Popen([sys.executable, "-c", ""])
+        finished.wait()
+        marker.write_text(json.dumps({"pid": finished.pid, "step": "gates"}), encoding="utf-8")
+        if not implement.match(hook("stop", stop)[0].get("reason", "")) or marker.exists():
+            fail("session gate must lead to the step and drop the marker once the step command is gone")
 
         fault = registry(".harness/kit/messages.env", "gate_fault")
         engine = repo / ".harness" / "kit" / "scripts" / "pipeline_next.py"

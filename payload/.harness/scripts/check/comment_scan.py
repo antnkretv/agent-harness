@@ -340,11 +340,11 @@ def density(text: str, marked: set[int], counted: int) -> list[tuple[int, str, s
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("comments_cli"))
+    parser = argparse.ArgumentParser()
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--all", action="store_true", help=msg("comments_cli_all"))
-    scope.add_argument("--files", nargs="+", metavar="PATH", help=msg("help_files"))
-    parser.add_argument("--base", help=msg("help_base"))
+    scope.add_argument("--all", action="store_true")
+    scope.add_argument("--files", nargs="+", metavar="PATH")
+    parser.add_argument("--base")
     args = parser.parse_args()
 
     if "off" in rules_by_id()["comment-layer"]:

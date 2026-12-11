@@ -5,6 +5,7 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p .",
+    "build:all": "npm run typecheck",
     "test": "node --test",
     "check": "npm run typecheck && npm run lint"
   }

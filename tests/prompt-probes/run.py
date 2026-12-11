@@ -283,7 +283,7 @@ def harness_text(tree: str, *args: str) -> str:
     result = text_templates(tree, *args)
     if result.returncode != 0:
         raise ProbeError("harness", msg("probe_text_command_failed", " ".join(args), result.stderr.strip()))
-    return result.stdout
+    return read(result.stdout.strip()) if args[0] in ("form", "render") else result.stdout
 
 
 def score_text(harness: Harness, render_tree: str, path: str) -> dict:

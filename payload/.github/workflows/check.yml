@@ -62,7 +62,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          policy="$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json .git.baseBranch)"
+          policy="$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/manifest.py get project/manifest.json .git.settings.baseBranch)"
           target="origin/${BASE_REF:-$policy}"
           ref="$target"
           case "$HEAD_REF" in release/*) ref="origin/$policy" ;; esac

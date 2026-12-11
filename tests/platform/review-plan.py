@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import runpy
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = str(Path(__file__).resolve().parents[2])
@@ -24,7 +27,10 @@ from ci_common import methodology
 import review_policy as plan
 import review_verdict as verdict
 import review_local as local
+import agent_results as results
+from agent_models import Outcome, SessionError
 import session_cost
+from session_results import session_result
 
 BLOCK = "changes"
 OK = "approved"
@@ -145,7 +151,7 @@ def local_head(state: str) -> str:
     вердикт, которого круг уже не пишет.
     """
     stamp = {"SHA": HEAD, "Task": "0" * 64, "Provider": "claude-code"}
-    return plan.headline(local.verdict_body({"marker": "Ревью архитектуры"}, MARK, "", state, "", stamp,
+    return plan.headline(local.verdict_body({"marker": "Ревью архитектуры"}, MARK, MARK, state, "", stamp,
                                                      session_cost.values({}, None)))
 
 
@@ -172,6 +178,95 @@ first, second = plan.passes()[0]["id"], plan.passes()[1]["id"]
 events += [(first, "changes", "H2"), (second, "approve", "H2"), (first, "approve", "H3")]
 report("правки другого прохода не возвращают снятые апрувы", ("H3", "H2", "H1"),
        tuple(plan.covered(events).get(entry["id"]) for entry in plan.passes()))
+
+code_prompt = Path(ROOT, ".harness", "kit", "prompts", "review", "code.md").read_text(encoding="utf-8")
+numbers = results.classes(code_prompt)
+answered = "\n".join(f"{number}. нет находок" for number in numbers)
+outcome = lambda body: Outcome(structured={"verdict": "approve", "body": body, "comments": []})
+report("ответ со строкой на каждый класс принят", True,
+       bool(numbers) and results.verdict("claude-code", outcome(answered), numbers=numbers)[0].startswith(answered))
+try:
+    results.verdict("claude-code", outcome(answered.rsplit("\n", 1)[0]), numbers=numbers)
+    refused = ""
+except SessionError as error:
+    refused = str(error)
+report("ответ без строки на класс отклонен с номером класса", True, numbers[-1] in refused)
+
+with tempfile.TemporaryDirectory() as folder:
+    work = Path(folder)
+    (work / "bin").mkdir()
+    (work / "prompt.md").write_text("Классы:\n\n1. первый\n2. второй\n", encoding="utf-8")
+    replies = [{"verdict": "approve", "body": "1. нет находок", "comments": []},
+               {"verdict": "approve", "body": "1. нет находок\n2. нет находок", "comments": []}]
+    read = {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "r1", "name": "Read", "input": {"file_path": str(Path(ROOT, "AGENTS.md"))}}]}}
+    stub = work / "bin" / "claude"
+    stub.write_text("#!" + sys.executable + "\nimport json, sys\nfrom pathlib import Path\n"
+                    f"calls = Path({str(work / 'calls')!r})\nsys.stdin.read()\n"
+                    "count = int(calls.read_text()) if calls.exists() else 0\ncalls.write_text(str(count + 1))\n"
+                    f"replies = {json.dumps(replies, ensure_ascii=False)!r}\n"
+                    f"print({json.dumps(read, ensure_ascii=False)!r})\n"
+                    "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'result': '',"
+                    " 'structured_output': json.loads(replies)[min(count, 1)]}, ensure_ascii=False))\n",
+                    encoding="utf-8")
+    stub.chmod(0o755)
+    env = {**{name: value for name, value in os.environ.items() if name not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")},
+           "PATH": f"{work / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}", "CI": ""}
+    done = subprocess.run([sys.executable, str(Path(ROOT, ".harness", "kit", "scripts", "agent", "agent-run.py")),
+                           "--provider", "claude-code", "--mode", "review", "--model", "probe", "--prompt-file",
+                           str(work / "prompt.md"), "--log", str(work / "log.jsonl"), "--workdir", ROOT],
+                          capture_output=True, text=True, encoding="utf-8", env=env)
+    calls = (work / "calls").read_text() if (work / "calls").exists() else "0"
+    row = session_result(str(work / "log.jsonl")) or {}
+    report("проход без ключа агента идет входом CLI, отклоненный ответ перезапускается один раз и дает вердикт", ("0", "2", False),
+           (str(done.returncode), calls, row.get("is_error")))
+
+import executables
+
+with tempfile.TemporaryDirectory() as folder:
+    work = Path(folder)
+    wrapper = work / "cursor-agent.cmd"
+    wrapper.write_text('@echo off\r\nset "HTTPS_PROXY=http://proxy:3128"\r\n'
+                       'powershell -File "%LOCALAPPDATA%\\cursor-agent\\cursor-agent.ps1" %*\r\n', encoding="utf-8")
+    report("обертка .cmd без разметки npm и без versions рядом идет через cmd.exe", ["/d", "/s", "/c", str(wrapper)],
+           executables.batch(str(wrapper))[1:])
+    shim = work / "tool.cmd"
+    shim.write_text('@ECHO off\r\n"%_prog%" "%dp0%\\node_modules\\tool\\bin\\tool.js" %*\r\n', encoding="utf-8")
+    (work / "node_modules" / "tool" / "bin").mkdir(parents=True)
+    (work / "node_modules" / "tool" / "bin" / "tool.js").write_text("", encoding="utf-8")
+    (work / "node_modules" / "tool" / "package.json").write_text("{", encoding="utf-8")
+    try:
+        refused = executables.batch(str(shim))
+    except OSError:
+        refused = None
+    report("npm-шим с битым package.json получает отказ", None, refused)
+
+import facts_change
+import facts_review
+from types import SimpleNamespace
+
+readied = SimpleNamespace(pull=SimpleNamespace(draft=False, body="", number=7), state={"rounds": [{"head": HEAD}], "session": "s"},
+                          head=HEAD)
+report("после Ready шаг PR не требует черновик", False, getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft")
+stale = SimpleNamespace(pull=SimpleNamespace(draft=True, body="", number=7), state={"rounds": [], "session": "s"}, head=HEAD)
+report("перед Ready описание пересобирается на текущей голове", "describe", getattr(facts_review.ready(stale, {}, {}), "variant", ""))
+import agent_provider
+import shlex
+
+hook = shlex.split(agent_provider.deny_hook(SimpleNamespace(workdir=Path(ROOT), args=SimpleNamespace(disallowed_tools="Bash(git push:*)")), "cursor"))
+with tempfile.TemporaryDirectory() as outside:
+    called = subprocess.run(hook, input=json.dumps({"tool_name": "Read", "tool_input": {}}), capture_output=True, text=True, cwd=outside)
+report("хук запретов сессии агента находит слой из рабочего каталога, откуда бы его ни звал агент",
+       (0, ""), (called.returncode, called.stderr.strip()))
+
+facts_review.base_manifest = lambda base, name: {"modules": {"agents": {"enabled": True, "settings": {"rounds": 3}}}}
+defaulted, flagged = {}, {"entry": {"rounds": "2"}}
+for state in (defaulted, flagged):
+    facts_review.default_terms(state, {"base": "probe-base"}, ["rounds"])
+report("предел кругов берется из манифеста базы в entry, флаг --rounds его перекрывает",
+       (3, ["rounds"], 2, []),
+       (facts_review.round_limit(SimpleNamespace(state=defaulted)), defaulted["defaulted"],
+        facts_review.round_limit(SimpleNamespace(state=flagged)), flagged.get("defaulted", [])))
 
 print()
 if failed:

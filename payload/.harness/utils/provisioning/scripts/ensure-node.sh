@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ставит Node.js версии node_stack.py version: .node-version ближайший к каталогу приложения стека node, без него -
-# корневой, иначе modules.agents.settings.cli.nodeVersion. Под Node образа агента ensure-npm.sh не ставит npm из devEngines.
+# корневой, иначе nodeVersion стека node каталога комплекта. Под Node образа агента ensure-npm.sh не ставит npm из devEngines.
 #
 #   ensure-node.sh
 #

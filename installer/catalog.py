@@ -12,13 +12,13 @@ from .resources import (
     DOTNET_SDK,
     payload_module,
     DOCS_TOKEN,
+    DOCS_URL_TOKEN,
     CATALOG,
     KIT_MANIFEST,
     HERE,
     METHODOLOGY,
     SERVICE_AREAS,
     SETUP,
-    STACKS_WITH_ADAPTER,
     layer_manifest,
     load_json,
     msg,
@@ -32,7 +32,7 @@ from .resources import (
 
 @functools.cache
 def load_catalog() -> dict:
-    return load_json(HERE / CATALOG, msg("no_catalog", HERE / CATALOG))
+    return load_json(HERE / CATALOG, msg("no_kit", HERE / CATALOG))
 
 
 @functools.cache
@@ -48,14 +48,6 @@ def effective(project: dict) -> dict:
     return manifest_defaults().effective(project, load_catalog())
 
 
-def stripped(project: dict) -> dict:
-    return manifest_defaults().stripped(project, load_catalog())
-
-
-def defaulted(project: dict) -> list[str]:
-    return manifest_defaults().defaulted(project, load_catalog())
-
-
 def lookup(data: dict, path: str, missing=None):
     node = data
     for step in path.split("."):
@@ -63,6 +55,9 @@ def lookup(data: dict, path: str, missing=None):
             return missing
         node = node[step]
     return node
+
+
+GIT = manifest_defaults().GIT
 
 
 def modules_of(project: dict) -> dict:
@@ -80,7 +75,7 @@ def enabled(project: dict) -> frozenset[str]:
 
 def setting(project: dict, path: str, key: str, missing=None):
     name, _, extension = path.partition("/")
-    entry = modules_of(project).get(name)
+    entry = project.get(GIT) if name == GIT else modules_of(project).get(name)
     if not is_on(entry):
         return missing
     holder = ((entry.get("extensions") or {}).get(extension) or {}).get("settings") if extension else entry.get("settings")
@@ -89,7 +84,7 @@ def setting(project: dict, path: str, key: str, missing=None):
 
 def catalog_setting(path: str, key: str) -> dict:
     name, _, extension = path.partition("/")
-    spec = load_catalog()["modules"].get(name, {})
+    spec = load_catalog()[GIT] if name == GIT else load_catalog()["modules"].get(name, {})
     holder = spec.get("extensions", {}).get(extension, {}) if extension else spec
     return holder.get("settings", {}).get(key, {})
 
@@ -139,16 +134,17 @@ def shipped_bytes(kit_dir: Path, kit: dict, path: str, meta: dict) -> bytes:
     data = (kit_dir / "payload" / path).read_bytes()
     if DOCS_TOKEN.encode() in data:
         data = data.replace(DOCS_TOKEN.encode(), docs_url(kit, tracked_meta(meta)).encode())
+    data = data.replace(DOCS_URL_TOKEN.encode(), docs_url(kit).encode())
     return data
 
 
 @functools.cache
 def docs_defaults() -> tuple[tuple[str, str], ...]:
-    return tuple(sorted(load_catalog()["docs"]["defaults"]["paths"].items(), key=lambda pair: -len(pair[1])))
+    return tuple(sorted(manifest_defaults().doc_places(load_catalog()["docs"]).items(), key=lambda pair: -len(pair[1])))
 
 
 def docs_target(path: str, project: dict) -> str:
-    chosen = project["docs"]["paths"]
+    chosen = manifest_defaults().doc_places(project["docs"])
     for key, default in docs_defaults():
         if path == default or path.startswith(default + "/"):
             return chosen[key] + path[len(default):]
@@ -224,7 +220,7 @@ def shape_problems(value, spec: dict, where: str = "") -> list[str]:
 
 
 def app_shape(field: str) -> dict:
-    return manifest_defaults().APP[field]
+    return manifest_defaults().manifest_shape(load_catalog(), load_methodology())["properties"]["apps"]["properties"][field]
 
 
 def manifest_place(path: str) -> str:
@@ -304,7 +300,7 @@ def validate(raw: dict, root: Path, catalog: dict) -> list[str]:
     if problems:
         return problems
     project = effective(raw)
-    problems += branch_problems(project["git"]["baseBranch"], project["git"]["releaseBranch"])
+    problems += branch_problems(project["git"]["settings"]["baseBranch"], project["git"]["settings"]["releaseBranch"])
     problems += module_problems(project, catalog)
     for app in project.get("apps", []):
         problems += app_problems(app, root)
@@ -312,17 +308,13 @@ def validate(raw: dict, root: Path, catalog: dict) -> list[str]:
 
 
 def app_problems(app: dict, root: Path) -> list[str]:
-    where, path, stack, check = app["id"], app["path"], app["stack"], app["check"]
+    where, path, stack = app["id"], app["path"], app["stack"]
     problems = [msg("param_app_id_reserved", where, ", ".join(SERVICE_AREAS))] if where in SERVICE_AREAS else []
     if not (root / path).is_dir():
         problems.append(msg("param_app_path", where, path))
     elif path != posixpath.normpath(path) or path.startswith("/"):
         problems.append(msg("param_app_path_form", where, path, posixpath.normpath(path).strip("/")))
     package = root / path / "package.json"
-    if not full_check(check):
-        problems.append(msg("param_app_check", where))
-    elif problem := check_problem(stack, check, package_scripts(package)):
-        problems.append(msg("param_app_check_bad", where, problem))
     if stack == "node" and not package.is_file():
         problems.append(msg("param_node_package", where, path))
     if stack == "dotnet" and not inside(root, app.get("solution"), Path.is_file):
@@ -333,7 +325,7 @@ def app_problems(app: dict, root: Path) -> list[str]:
     for role, entry in entries.items():
         cwd = entry.get("cwd", path)
         if "command" not in entry:
-            if entry.get("enabled") is not False:
+            if entry.get("enabled") is not False and not entry.get("gate"):
                 problems.append(msg("param_app_entry_empty", where, role))
         elif not full_check(entry["command"]):
             problems.append(msg("param_app_check", where))
@@ -346,7 +338,7 @@ def app_problems(app: dict, root: Path) -> list[str]:
                  if not inside(root, config, Path.is_file)]
     problems += [msg("param_app_uses_missing", where, folder) for folder in app.get("uses", [])
                  if not inside(root, folder, Path.is_dir)]
-    if stack not in STACKS_WITH_ADAPTER and "architecture" not in entries:
+    if "architecture" not in (load_catalog()["stacks"].get(stack) or {}).get("roles", {}) and "architecture" not in entries:
         problems.append(msg("param_architecture", where, stack))
     return problems
 
@@ -371,4 +363,4 @@ def role_off(app: dict, role: str) -> bool:
 
 
 def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
-    return [required for required in spec.get("requires", []) if not paths & set(required.split("|"))]
+    return manifest_defaults().unmet(spec, paths)

@@ -7,12 +7,17 @@ import json
 import os
 import re
 import string
+import subprocess
 import sys
+import tempfile
 from collections.abc import Mapping
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, git, git_run, msg, required  # noqa: E402
+from agent_hook import sessions_dir  # noqa: E402
+from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, msg, required  # noqa: E402
+import template_files  # noqa: E402
 import text_data  # noqa: E402
 import text_forms  # noqa: E402
 from text_primitives import Violation, line_of  # noqa: E402
@@ -27,17 +32,21 @@ INLINE = re.compile(r"`[^`\n]*`")
 INLINE_SPLIT = re.compile(f"({INLINE.pattern})")
 PROMPT_CALL = re.compile(r"""\btext_templates\.prompt\(\s*["']([^"']+)["']""")
 TEMPLATES = text_forms.TEMPLATES
-NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
+NAME = template_files.NAME
+COMMENT = re.compile(r"<!--.*?-->")
 FIELDS = {"about", "form", "prompt", "required"}
 PARTS = "parts/"
 KEY = re.compile(r"""["']([A-Z][A-Za-z0-9]*)["']""")
 FORMS = text_forms.FORMS
 CALL = re.compile(r"""\btext_templates\.render\(\s*["']([^"']+)["']""")
 COMMAND = re.compile(r"\btext_templates\.py render ([a-z0-9-]+/[a-z0-9-]+)")
-RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "ChangeAttribution", "SessionLink", "SessionModel"}
+RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "ChangeAttribution", "ChangeReports", "SessionLink", "SessionModel"}
+REPORTS = ("report/simplify", "report/self-check")
+REPORT_LINE = r"^- `?{}`?: +\S"
 PUBLISHED = ("comment/", "issue/")
 DESCRIPTION = "change/description"
 COMMIT = "commit/message"
+TITLES = (template_files.COMMIT_TITLE, template_files.ISSUE_TITLE, template_files.BRANCH_NAME)
 FORBIDDEN = ("%s", "{{", "<!--", "](${")
 
 ROOTED = re.compile(r"\]\(/([^)\s#]+)")
@@ -81,18 +90,12 @@ def prompt_file(path: str, values: Mapping[str, object] | None = None) -> str:
     return fill(text, values or {})
 
 
-def names(text: str) -> list[str]:
-    return [found.group("braced") for found in Text.pattern.finditer(text)]
-
-
 @functools.lru_cache(maxsize=None)
 def source(template: str) -> str:
     try:
-        with open(os.path.join(TEMPLATES, *template.split("/")) + ".md", encoding="utf-8") as handle:
-            text = handle.read()
+        return template_files.read(template)
     except OSError:
         raise ValueError(msg("template_missing", template)) from None
-    return text[:-1] if text.endswith("\n") else text
 
 
 @functools.lru_cache(maxsize=None)
@@ -108,7 +111,7 @@ def variables() -> dict[str, dict]:
 def render(template: str, values: Mapping[str, object]) -> str:
     lines, dropped, kept, lost = [], False, False, False
     for line in source(template).split("\n"):
-        used = names(line)
+        used = template_files.names(line)
         current = {}
         for name in used:
             if name not in values:
@@ -135,8 +138,12 @@ def choices() -> dict[str, dict[str, str]]:
                          "review": msg("note_type_review"), "alert": msg("note_type_alert"),
                          "release": msg("note_type_release")},
             "RoundResult": {"approve": msg("round_result_approve"), "changes": msg("round_result_changes")},
-            "LocalReason": {"direct": msg("local_reason_direct"), "unavailable": msg("local_reason_unavailable"),
-                            "timeout": msg("local_reason_timeout")}}
+            "LocalReason": {"direct": "", "unavailable": msg("local_reason_unavailable")}}
+
+
+def local_round(mark: str, key: str) -> str:
+    reason = choice("LocalReason", key)
+    return f"{mark}: {reason}" if reason else mark
 
 
 def choice(name: str, key: str) -> str:
@@ -203,13 +210,13 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
     for template, places in called.items():
         if template not in shipped:
             found += [Violation(path, line, msg("template_call_missing"), template) for path, line in places]
-    used = set()
+    used = {name for given in data.get("overrides", {}).values() for name in given}
     keys = {key for path, body in files.items() if path.endswith(".py") for key in KEY.findall(body)}
     for template, (path, body) in shipped.items():
         if template not in called:
             found.append(Violation(path, 1, msg("template_uncalled"), template))
         for number, line in enumerate(body.split("\n"), 1):
-            for name in names(line):
+            for name in template_files.names(line):
                 used.add(name)
                 if name not in declared and name not in keys:
                     found.append(Violation(path, number, msg("template_variable_undeclared"), name))
@@ -221,10 +228,11 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
         if PROMPTS + name + ".md" not in files:
             found += [Violation(path, line, msg("prompt_call_missing"), name) for path, line in places]
     for path, body in prompts(files).items():
-        used.update(names(body))
+        used.update(template_files.names(body))
         for number, (line, inside) in enumerate(text_forms.fenced(body.split("\n")), 1):
             found.extend(Violation(path, number, msg("template_variable_undeclared"), name)
-                         for name in names(line) if not name.isupper() and name not in declared and name not in keys)
+                         for name in template_files.names(line)
+                         if not name.isupper() and name not in declared and name not in keys)
             prose = "" if inside else INLINE.sub("", line)
             found.extend(Violation(path, number, msg("prompt_placeholder_old"), token.group(0))
                          for token in [*OLD.finditer(line), *PRINTF.finditer(prose)])
@@ -245,6 +253,31 @@ def surface(files: Mapping[str, str]) -> list[Violation]:
             found.append(Violation(REGISTRY, number, msg("template_form_kit_missing"), form))
     found += [Violation(path, 1, msg("template_form_unnamed"), name)
               for name, (path, _) in kit_forms.items() if name not in named]
+    return found + project_problems(files)
+
+
+def project_problems(files: Mapping[str, str]) -> list[Violation]:
+    allowed, forms, found = template_files.overrides(), form_names(variables()), []
+    for path, body in sorted(files.items()):
+        if not path.startswith(template_files.PROJECT):
+            continue
+        name = path[len(template_files.PROJECT):].removesuffix(".md")
+        if not path.endswith(".md") or name not in allowed:
+            found.append(Violation(path, 1, msg("template_project_path"), ", ".join(allowed)))
+            continue
+        form = name in forms or text_forms.FILL in body
+        for number, line in enumerate(body.split("\n"), 1):
+            found += [Violation(path, number, msg("template_project_variable", name), variable)
+                      for variable in template_files.names(line) if variable not in allowed[name]]
+            found += [Violation(path, number, msg("template_forbidden"), token)
+                      for token in FORBIDDEN if token in line and not (form and token == "<!--")]
+            found += [Violation(path, number, msg("template_project_markup", name), comment)
+                      for comment in COMMENT.findall(line) if form and comment != text_forms.FILL
+                      and not text_forms.RULE.match(comment) and not text_forms.WHEN.fullmatch(" " + comment)]
+        if form and text_forms.FILL not in body:
+            found.append(Violation(path, 1, msg("template_form_unmarked", path), name))
+        elif form and (unknown := text_forms.unknown_keys(body)):
+            found.append(Violation(path, 1, msg("template_form_when_unknown", path, ", ".join(sorted(unknown))), name))
     return found
 
 
@@ -293,8 +326,8 @@ def command_list(_args: argparse.Namespace) -> int:
     called = calls(files)
     for template, (_path, text) in sorted(templates(files, named=form_names(variables())).items()):
         places = ", ".join(f"{path}:{line}" for path, line in called.get(template, []))
-        print(msg("template_list_line", template, ", ".join(dict.fromkeys(names(text))) or msg("value_absent"),
-                  places or msg("value_absent")))
+        listed = ", ".join(dict.fromkeys(template_files.names(text)))
+        print(msg("template_list_line", template, listed or msg("value_absent"), places or msg("value_absent")))
     return 0
 
 
@@ -304,14 +337,14 @@ def command_show(args: argparse.Namespace) -> int:
     print(text)
     print()
     shown: set[str] = set()
-    for name in dict.fromkeys(names(text)):
+    for name in dict.fromkeys(template_files.names(text)):
         if name in choices():
             print(msg("template_show_values", name,
                       ", ".join(f"{key} - {text}" for key, text in choices()[name].items())))
         elif name in declared:
             print(requirement_text(name, declared[name]["prompt"] not in shown))
             shown.add(declared[name]["prompt"])
-    if any(name in declared for name in names(text)):
+    if any(name in declared for name in template_files.names(text)):
         print("\n" + manner())
     return 0
 
@@ -332,17 +365,34 @@ def command_form(args: argparse.Namespace) -> int:
     spec = variables().get(args.name, {}).get("form")
     if not spec:
         raise ValueError(msg("template_form_unknown", args.name))
-    emit(args.out, text_forms.skeleton(spec))
+    emit(args.out, text_forms.skeleton(spec), args.name)
     print(requirement_text(args.name) + "\n" + manner(), file=sys.stderr)
     return 0
 
 
-def emit(out: str | None, text: str) -> None:
-    if out:
-        with open(out, "w", encoding="utf-8") as handle:
-            handle.write(text)
-    else:
-        sys.stdout.write(text)
+def head_report(tree: str, template: str, head: str) -> tuple[str, str]:
+    folder = sessions_dir(Path(tree))
+    found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
+        if folder.is_dir() else []
+    for path in found:
+        body = path.read_text(encoding="utf-8")
+        if text_data.marked(body, template).get("SHA") == head:
+            return str(path), text_data.unmarked(body)
+    return "", ""
+
+
+def uncovered(text: str, items: list[str]) -> list[str]:
+    return [item for item in items if not re.search(REPORT_LINE.format(re.escape(item)), text, re.M)]
+
+
+def emit(out: str | None, text: str, name: str) -> None:
+    if not out:
+        folder = sessions_dir(Path(ROOT))
+        folder.mkdir(parents=True, exist_ok=True)
+        out = str(folder / f"{name.replace('/', '-')}-{text_data.digest(text)[:12]}.md")
+        print(out)
+    with open(out, "w", encoding="utf-8") as handle:
+        handle.write(text)
 
 
 def pairs(items: list[str], read: bool) -> dict[str, str]:
@@ -409,6 +459,9 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
         if links:
             found["ChangeIssues"] = "\n".join(tracker.link_phrase(key, closing)
                                               for closing in (True, False) for key in links if links[key] is closing)
+    if "ChangeReports" in used:
+        head = git("rev-parse", "HEAD")
+        found["ChangeReports"] = "\n\n".join(text.strip() for _, text in (head_report(ROOT, name, head) for name in REPORTS) if text)
     if "ChangeStats" in used and (args.session or published):
         try:
             kept = change_cost.kept(published) if published else None
@@ -424,13 +477,15 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
             session, item = kept
             found["ChangeStats"] = change_cost.stats(item)
             data.update(Session=session, Dev=json.dumps(item, sort_keys=True))
+    if args.template == DESCRIPTION:
+        data["SHA"] = git("rev-parse", "HEAD")
     return found, data, tail if args.template == DESCRIPTION else ""
 
 
 def linked(text: str, change: bool) -> str:
     import forge
 
-    ref = git("rev-parse", "HEAD") if change else required("git.baseBranch")
+    ref = git("rev-parse", "HEAD") if change else required("git.settings.baseBranch")
     tree = ref if change else f"origin/{ref}"
 
     def absolute(found: re.Match) -> str:
@@ -451,21 +506,72 @@ def trailed(text: str, key: str, value: str) -> str:
     return git("interpret-trailers", "--if-exists", "doNothing", "--trailer", f"{key}: {value}", input=text + "\n")
 
 
+def commit_refusal(text: str) -> str:
+    with tempfile.TemporaryDirectory() as folder:
+        message = os.path.join(folder, "COMMIT_EDITMSG")
+        with open(message, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+        done = subprocess.run([bash(), harness_file("scripts/check/commit-format.sh"), message], cwd=ROOT,
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if done.returncode in (0, UNCHECKED):
+        sys.stderr.write(done.stderr)
+        return ""
+    return done.stderr.strip()
+
+
+def value_problem(template: str, name: str, value: str, known: bool) -> str:
+    if not known:
+        return msg("template_value_agent", template, name)
+    return msg("template_value_empty", template, name) if variables().get(name, {}).get("required") and not value else ""
+
+
+def command_title(args: argparse.Namespace) -> int:
+    allowed, declared = template_files.overrides()[args.template], variables()
+    given = {**pairs(args.set, False), **pairs(args.set_file, True)}
+    problems = [found for name, value in given.items()
+                if (found := value_problem(args.template, name, value, name in allowed and name in declared))]
+    if problems:
+        raise ValueError("\n".join(problems))
+    if args.template == template_files.BRANCH_NAME:
+        import tracker
+
+        title = tracker.branch_name(given.get("Type", ""), given.get("Slug", ""), given.get("IssueKey", ""))
+        fits = (tracker.active().branch_issue(title) or "") == given.get("IssueKey", "") \
+            and tracker.active().branch_parts(title) is not None
+    else:
+        if args.template == template_files.COMMIT_TITLE:
+            given["IssueKey"] = template_files.branch_issue() or ""
+        title = template_files.render_title(args.template, given)
+        fits = template_files.title_match(args.template, title, stored=False) is not None
+    if not fits:
+        raise ValueError(msg("template_title_mismatch", args.template, title))
+    emit(args.out, title + "\n", args.template) if args.out else print(title)
+    return 0
+
+
 def command_render(args: argparse.Namespace) -> int:
-    used = set(names(source(args.template)))
+    if args.template in TITLES:
+        return command_title(args)
+    used = set(template_files.names(source(args.template)))
     declared = variables()
     given = {**pairs(args.set, False), **pairs(args.set_file, True)}
+    problems = []
     for name in given:
         entry = declared.get(name, {})
-        if name not in used or not (entry or name in choices()):
-            raise ValueError(msg("template_value_agent", args.template, name))
-        if entry.get("required") and not given[name]:
-            raise ValueError(msg("template_value_empty", args.template, name))
-        if name in choices():
-            given[name] = choice(name, given[name])
-        elif entry.get("form"):
-            given[name] = text_forms.conform(name, entry["form"], given[name])
+        if found := value_problem(args.template, name, given[name], name in used and bool(entry or name in choices())):
+            problems.append(found)
+            continue
+        try:
+            if name in choices():
+                given[name] = choice(name, given[name])
+            elif entry.get("form"):
+                given[name] = text_forms.conform(name, entry["form"], given[name])
+        except ValueError as error:
+            problems.append(str(error))
+            continue
         given[name] = text_data.inert(given[name])
+    if problems:
+        raise ValueError("\n".join(problems))
     known, data, tail = runtime(args, used)
     values = {**{name: "" for name in used & RUNTIME}, **known, **given}
     text = render(args.template, values)
@@ -479,35 +585,39 @@ def command_render(args: argparse.Namespace) -> int:
     body = text + "\n"
     if args.template.startswith(PUBLISHED):
         body = published(args.template, text, data)
+    elif args.template in REPORTS:
+        body = text + "\n\n" + mark(args.template, {"SHA": git("rev-parse", "HEAD"), "Digest": text_data.digest(text)}) + "\n"
     elif args.template == DESCRIPTION:
         record = mark(args.template, {**data, "Digest": text_data.digest(text)})
         body = text + "\n\n" + record + ("\n\n" + tail if tail else "") + "\n"
-    emit(args.out, body)
+    if args.template == COMMIT and (refusal := commit_refusal(body)):
+        raise ValueError(refusal)
+    emit(args.out, body, args.template)
     return 0
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("templates_cli"))
+    parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list").set_defaults(run=command_list)
     show = commands.add_parser("show")
     show.add_argument("template")
     show.set_defaults(run=command_show)
-    blank = commands.add_parser("form", help=msg("templates_cli_form"))
+    blank = commands.add_parser("form")
     blank.add_argument("name", metavar="ИМЯ")
-    blank.add_argument("--out", help=msg("templates_cli_form_out"))
+    blank.add_argument("--out")
     blank.set_defaults(run=command_form)
-    draft = commands.add_parser("render", help=msg("templates_cli_render"))
+    draft = commands.add_parser("render")
     draft.add_argument("template")
     draft.add_argument("--set", action="append", default=[], metavar="ИМЯ=ТЕКСТ")
     draft.add_argument("--set-file", action="append", default=[], metavar="ИМЯ=ФАЙЛ")
-    draft.add_argument("--change", type=int, help=msg("help_pr"))
-    draft.add_argument("--commit", help=msg("templates_cli_commit"))
-    draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_issue"))
-    draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА", help=msg("templates_cli_refs"))
-    draft.add_argument("--session", help=msg("templates_cli_session"))
-    draft.add_argument("--attribution", metavar="СТРОКА", help=msg("templates_cli_attribution"))
-    draft.add_argument("--out", help=msg("templates_cli_out"))
+    draft.add_argument("--change", type=int)
+    draft.add_argument("--commit")
+    draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА")
+    draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА")
+    draft.add_argument("--session")
+    draft.add_argument("--attribution", metavar="СТРОКА")
+    draft.add_argument("--out")
     draft.set_defaults(run=command_render)
     args = parser.parse_args()
     try:

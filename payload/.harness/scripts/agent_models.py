@@ -9,6 +9,10 @@ class SessionError(RuntimeError):
     pass
 
 
+class Refused(SessionError):
+    pass
+
+
 class Stopped(Exception):
     def __init__(self, signum: int):
         super().__init__(signum)

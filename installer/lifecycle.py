@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .catalog import effective, load_kit
+from .catalog import GIT, effective, load_catalog, load_kit, load_methodology, manifest_defaults
 from .configure import origin_url
 from .prompt import answered, rollback
 from .install import apply, released_entry, tokens_asked
@@ -41,6 +41,7 @@ def configured(args: argparse.Namespace, change: bool) -> int:
             raise Refusal(msg("configure_answer_shape", pair))
         scripted[key.strip()] = value
     kit, restore = own_kit(), rollback(root)
+    before = json.loads((root / PROJECT).read_text(encoding="utf-8")) if quiet and (root / PROJECT).is_file() else None
     try:
         problems = answered(root, change, scripted)
         if problems:
@@ -52,8 +53,8 @@ def configured(args: argparse.Namespace, change: bool) -> int:
     except Refusal:
         restore()
         raise
-    if not quiet:
-        say("configure_done", PROJECT)
+    if quiet and before is not None:
+        say("upgrade_settings", *drift(before, json.loads((root / PROJECT).read_text(encoding="utf-8"))))
     given = getattr(args, "archive", None)
     if change and not given:
         return apply(argparse.Namespace(target=args.target, dry_run=False, archive=None, stage_gates=False))
@@ -67,6 +68,21 @@ def configured(args: argparse.Namespace, change: bool) -> int:
     finally:
         if not given:
             archive.unlink(missing_ok=True)
+
+
+def settings_of(project: dict) -> dict[str, tuple[object, dict]]:
+    return {f"{prefix}.settings.{key}": (value, specs.get(key, {}) if specs is not None else None)
+            for prefix, holder, specs in manifest_defaults().setting_holders(project, load_catalog(), load_methodology()["rules"])
+            if prefix.partition(".")[0] != GIT and isinstance(holder.get("settings"), dict) for key, value in holder["settings"].items()}
+
+
+def drift(before: dict, after: dict) -> tuple[str, str]:
+    now = settings_of(after)
+    shown = lambda value: json.dumps(value, ensure_ascii=False)
+    diverged = [f"{path}: {shown(value)} -> {shown(meta['default'])}" for path, (value, meta) in now.items()
+                if "default" in (meta or {}) and meta["default"] != value]
+    removed = [path for path, (_, meta) in settings_of(before).items() if path not in now and meta is not None]
+    return "; ".join(diverged) or msg("option_none"), ", ".join(removed) or msg("option_none")
 
 
 @staging

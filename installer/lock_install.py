@@ -345,8 +345,6 @@ def install(args: argparse.Namespace) -> int:
     layer_checked(root, every)
     installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""))
     git(root, "config", "core.hooksPath", GITHOOKS, check=False)
-    for path, state in installer.report:
-        print(f"  {state:<14} {path}")
     if installer.report:
         updated = sum(1 for _, state in installer.report if state == msg("state_updated"))
         say("install_summary", lock["kit"].get("version"), installer.unchanged + updated, len(installer.report))

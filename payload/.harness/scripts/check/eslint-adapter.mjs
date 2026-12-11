@@ -11,7 +11,7 @@ const { LAYER_CONFIG_PREFIX, layerFolder, layerProbes, layerSource } = await loa
 const configs = [await (await load(path.join(app, config))).default].flat(Infinity);
 const layered = configs.filter((entry) => entry?.name?.startsWith(LAYER_CONFIG_PREFIX));
 const roots = [...new Set(layered.map((entry) => `${layerSource(entry)}/`))];
-const { sources: given, modules } = JSON.parse(readFileSync(0, "utf8"));
+const { sources: given } = JSON.parse(readFileSync(0, "utf8"));
 const { ESLint } = createRequire(path.join(app, "package.json"))("eslint");
 const eslint = new ESLint({ cwd: app });
 const candidates = layered.length ? given.filter((file) => roots.some((dir) => file.startsWith(dir))) : given;
@@ -31,10 +31,6 @@ const boundary = (entry, rules) =>
       .map(([name, wanted]) => [name, { wanted, given: rules[name] ?? null }]),
   );
 const rulesOf = async (file) => (await eslint.calculateConfigForFile(path.join(app, file)))?.rules ?? {};
-const required = Object.assign(
-  {},
-  ...(await Promise.all(modules.map(async (file) => (await load(path.join(root, file))).required ?? {}))),
-);
 const [sourceRules, layers] = await Promise.all([
   Promise.all(sources.map(rulesOf)),
   Promise.all(
@@ -44,14 +40,12 @@ const [sourceRules, layers] = await Promise.all([
 const groups = {};
 sources.forEach((file, index) => {
   const all = sourceRules[index];
-  const rules = Object.fromEntries(Object.keys(required).map((name) => [name, all[name] ?? null]));
   const layer = layerOf(file);
   const imports = layer ? boundary(layer, all) : null;
-  groups[JSON.stringify([rules, imports])] ??= { file, rules, imports };
+  groups[JSON.stringify(imports)] ??= { file, imports };
 });
 
 console.log(JSON.stringify({
-  required,
   empty: folders.filter((dir) => !sources.some((file) => file.startsWith(dir))),
   sources: Object.values(groups),
   layers: Object.fromEntries(layers),

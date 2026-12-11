@@ -79,6 +79,10 @@ RESOLVE = """mutation($thread: ID!) {
   resolveReviewThread(input: {threadId: $thread}) { thread { id isResolved } }
 }"""
 
+DRAFT = """mutation($id: ID!) {
+  convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } }
+}"""
+
 READY = """mutation($id: ID!) {
   markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } }
 }"""
@@ -552,6 +556,12 @@ class GitHubForge(forge.Forge):
         if pull.get("draft"):
             self.api.gh_graphql_or(lambda: self.api.gh_graphql(READY, id=pull["node_id"]),
                                    lambda: self._call("POST", "pulls", str(number), CCR, "ready_for_review"))
+
+    def mark_draft(self, number: int) -> None:
+        pull = self._call("GET", "pulls", str(number))
+        if not pull.get("draft"):
+            self.api.gh_graphql_or(lambda: self.api.gh_graphql(DRAFT, id=pull["node_id"]),
+                                   lambda: self._call("POST", "pulls", str(number), CCR, "convert_to_draft"))
 
     def close_change(self, number: int) -> None:
         self._call("PATCH", "pulls", str(number), payload={"state": "closed"})

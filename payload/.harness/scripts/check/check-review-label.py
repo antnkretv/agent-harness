@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-import argparse
 import os
 import sys
 
@@ -60,7 +59,6 @@ def inspect(path: str, problems: list[str]) -> int:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=msg("review_label_cli")).parse_args()
     problems: list[str] = []
     seen = 0
     for path in workflow_files():

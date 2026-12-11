@@ -10,12 +10,11 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from ci_common import REVIEW_SCHEMA, ROOT, forge, git, linked, msg, warn
-from manifest import catalog_module
-from executables import command as executable_command
+from manifest import catalog_module, in_ci
+from executables import command as executable_command, launchable
 from agent_models import Session, SessionError
 from permission_policy import codex_deny, cursor_allow, cursor_deny, executable_denies
 
-HERE = Path(__file__).resolve().parent
 SCHEMA = Path(ROOT) / REVIEW_SCHEMA
 
 def credentials(kind: str) -> tuple[str, ...]:
@@ -69,7 +68,7 @@ def authorized(provider: str) -> bool:
 
 REVIEW_ENV = (
     "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP", "TERM", "CI",
-    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy",
+    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "NODE_USE_ENV_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy",
     "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO",
     "NVM_DIR", "DOTNET_ROOT", "CODEX_HOME", "CLAUDE_CONFIG_DIR",
     "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PATHEXT", "HOMEDRIVE", "HOMEPATH",
@@ -148,13 +147,13 @@ def write_private(path: Path, data: dict) -> None:
 
 
 def deny_hook(session: Session, kind: str) -> str:
-    return shlex.join([sys.executable, str(HERE.parent / "hooks" / "agent-deny.py"), kind,
-                       session.args.disallowed_tools])
+    hook = Path(session.workdir) / ".harness" / "kit" / "hooks" / "agent-deny.py"
+    return shlex.join([sys.executable, str(hook), kind, session.args.disallowed_tools])
 
 
 def claude_command(session: Session) -> list[str]:
     args, env = session.args, session.env
-    if not any(env.get(name) for name in CREDENTIALS["claude-code"]):
+    if in_ci() and not any(env.get(name) for name in CREDENTIALS["claude-code"]):
         raise SessionError(msg("agent_run_no_auth_claude"))
     command = [*executable_command("claude", path=env.get("PATH")), "-p", "--output-format", "stream-json", "--verbose", "--model", args.model,
                "--permission-mode", "dontAsk", "--no-session-persistence", "--strict-mcp-config"]
@@ -174,7 +173,7 @@ def claude_command(session: Session) -> list[str]:
         {"matcher": "*", "hooks": [{"type": "command", "command": deny_hook(session, "claude-code")}]}]}})
     command += ["--settings", str(settings)]
     if session.review:
-        command += ["--json-schema", SCHEMA.read_text(encoding="utf-8")]
+        command += ["--json-schema", json.dumps(json.loads(SCHEMA.read_text(encoding="utf-8")), separators=(",", ":"))]
     return command
 
 
@@ -238,7 +237,7 @@ def codex_rules(folder: Path, spec: str) -> Callable[[], None]:
 def codex_probe(env: dict[str, str], workdir: Path, sandbox_options: list[str]) -> None:
     probe = [env["COMSPEC"], "/d", "/c", "exit", "0"] if os.name == "nt" else [shutil.which("true") or "/bin/true"]
     try:
-        subprocess.run([*executable_command("codex", path=env.get("PATH")), "sandbox", *sandbox_options, "--config", 'sandbox_mode="read-only"', "--", *probe],
+        subprocess.run(launchable([*executable_command("codex", path=env.get("PATH")), "sandbox", *sandbox_options, "--config", 'sandbox_mode="read-only"', "--", *probe]),
                        cwd=workdir, env=env, check=True, timeout=PROBE_SECONDS, stdout=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as error:
         raise SessionError(msg("agent_run_codex_sandbox", error)) from error
@@ -246,7 +245,7 @@ def codex_probe(env: dict[str, str], workdir: Path, sandbox_options: list[str]) 
 
 def cursor_command(session: Session) -> list[str]:
     args = session.args
-    if not session.env.get("CURSOR_API_KEY"):
+    if in_ci() and not session.env.get("CURSOR_API_KEY"):
         raise SessionError(msg("agent_run_no_auth_cursor"))
     model = args.model
     if args.effort and "[" not in model and model != "auto":

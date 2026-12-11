@@ -9,10 +9,10 @@ description: Упрощение диффа ветки - четыре агент�
 
 ## 1. Дифф
 
-Охват - весь дифф ветки против базы вместе с незакоммиченными правками:
-`git diff --merge-base <база>`, где база - база задачи, которую печатает
+Охват - авторские файлы ветки против базы вместе с незакоммиченными правками, тот же список, что у ревью:
+`./.harness/hooks/python.cmd .harness/kit/scripts/check/check-pr-size.py --files --base <база>`, дифф - `git diff --merge-base <база> -- <файлы>`, где база - база задачи, которую печатает
 `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py check --print-base` (уже с `origin/`), а вне
-копии задачи - `origin/<git.baseBranch>` из [`.harness/project/manifest.json`](../../../.harness/project/manifest.json).
+копии задачи - `origin/<git.settings.baseBranch>` из [`.harness/project/manifest.json`](../../../.harness/project/manifest.json).
 
 ## 2. Четыре агента
 
@@ -21,8 +21,8 @@ description: Упрощение диффа ветки - четыре агент�
 только читают. Каждый возвращает находки: файл, строку, суть одной строкой и конкретную цену - что
 дублируется, тратится впустую или усложняет сопровождение. Пустой ответ допустим.
 
-Если сессия держит весь дифф в одном чтении, она проходит четыре угла сама, без агентов: на
-небольшом диффе четыре прогона стоят больше, чем находят.
+Без инструмента субагентов или с диффом, который сессия держит в одном чтении, она проходит четыре
+угла сама по очереди в том же ходе: на небольшом диффе четыре прогона стоят больше, чем находят.
 
 ### Повторное использование
 
@@ -59,6 +59,6 @@ description: Упрощение диффа ветки - четыре агент�
 обработай по политике попутных находок
 ([`.agents/rules/ah-scope-findings.md`](../../rules/ah-scope-findings.md)).
 
-В конце коротко назови, что исправлено и что пропущено, в слотах заготовки
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form SimplifyReport --out <файл>` и собери итог командой
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render report/simplify --set-file SimplifyReport=<файл>`.
+В конце закоммить правки и запиши на каждый угол §2 строку `` - <угол>: <что нашел и что предложил | находок нет> ``, а на каждый файл списка §1 - `` - `<файл>`: <что предложено; применено - коммит; отклонено - причина | правок нет> `` в слот заготовки
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form SimplifyReport` и собери итог без `--out` командой
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render report/simplify --set-file SimplifyReport=<файл>`: `--done simplify` примет только отчет текущей головы, покрывающий все углы и файлы, а описание PR возьмет его само.

@@ -11,7 +11,7 @@ import ci_common
 from executables import executable
 from facts_change import awaited, current_draft, labelled, mark_ready
 from manifest import workflow
-from facts_review import checks_default, observe_merged, observe_ready
+from facts_review import observe_merged, observe_ready, task_default
 from pipeline_facts import Action, Fact, act, end, wait
 from pipeline_state import Blocked
 from process_config import fallback
@@ -125,7 +125,7 @@ def release_ready(context, stage: dict, step: dict):
         return None
     sha = pull.head_sha
     base = branches(context)[1]
-    local = checks_default("origin/" + base) != "ci"
+    local = task_default("origin/" + base, "checks") != "ci"
     checks_found = checks_of(context, sha, False)
     check = checks_found.get(check_context())
     if getattr(check, "state", "") == "failure":
@@ -164,7 +164,7 @@ def merged(context, stage: dict, step: dict):
     if labelled([item for _, item in context.steps]):
         return awaited(context, step)
     pull = context.subject
-    local = checks_default("origin/" + branches(context)[1]) != "ci"
+    local = task_default("origin/" + branches(context)[1], "checks") != "ci"
     found = checks_of(context, pull.head_sha, False)
     if not pull.draft and not checks_state(found, skipped) and (local or green(found)) \
             and context.state.get("entry", {}).get("merge") == "agent" and not back_merge(step):

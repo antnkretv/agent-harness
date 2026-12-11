@@ -324,7 +324,7 @@ def row(message: Message) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=msg("inventory_cli"))
+    parser = argparse.ArgumentParser()
     parser.add_argument("--path", action="append", default=[])
     parser.add_argument("--summary", action="store_true")
     args = parser.parse_args()

@@ -6,6 +6,7 @@ import posixpath
 import re
 
 STACK = "stack"
+GIT = "git"
 
 
 def switched_off(entry: object) -> bool:
@@ -18,6 +19,11 @@ def module_on(entry: object) -> bool:
 
 def _modules(project: dict) -> dict:
     found = project.get("modules") if isinstance(project, dict) else None
+    return found if isinstance(found, dict) else {}
+
+
+def _git(project: dict) -> dict:
+    found = project.get("git") if isinstance(project, dict) else None
     return found if isinstance(found, dict) else {}
 
 
@@ -49,7 +55,8 @@ def dotnet_solutions(project: dict) -> list[str]:
 
 
 def enabled(project: dict) -> frozenset[str]:
-    paths = {"core"}
+    paths = {"core", GIT}
+    paths.update(f"{GIT}/{extension}" for extension in _extensions(_git(project)))
     for name, entry in _modules(project).items():
         if not module_on(entry):
             continue
@@ -59,10 +66,56 @@ def enabled(project: dict) -> frozenset[str]:
     return frozenset(paths)
 
 
-def _setting_defaults(spec: dict, paths: frozenset[str]) -> dict:
-    return {key: copy.deepcopy(meta["default"]) for key, meta in (spec.get("settings") or {}).items()
-            if isinstance(meta, dict) and "default" in meta
-            and all(required in paths for required in meta.get("requires", []))}
+def unmet(spec: dict, paths: frozenset[str]) -> list[str]:
+    return [required for required in spec.get("requires", []) if not paths & set(required.split("|"))]
+
+
+def settings_in_force(specs: dict, paths: frozenset[str]) -> dict:
+    return {key: meta for key, meta in specs.items() if isinstance(meta, dict) and not unmet(meta, paths)}
+
+
+def setting_defaults(specs: dict, paths: frozenset[str]) -> dict:
+    return {key: copy.deepcopy(meta["default"]) for key, meta in settings_in_force(specs, paths).items() if "default" in meta}
+
+
+def setting_holders(project: dict, catalog: dict, rules: list = ()) -> list[tuple[str, dict, dict | None]]:
+    found = []
+
+    def walk(prefix: str, holder: object, spec: dict | None) -> None:
+        if not isinstance(holder, dict):
+            return
+        found.append((prefix, holder, None if spec is None else spec.get("settings") or {}))
+        extensions = holder.get("extensions") if not switched_off(holder) else None
+        for name, part in extensions.items() if isinstance(extensions, dict) else ():
+            walk(f"{prefix}.extensions.{name}", part, None if spec is None else (spec.get("extensions") or {}).get(name))
+
+    data = project if isinstance(project, dict) else {}
+    walk(GIT, data.get(GIT), catalog.get(GIT))
+    for name, entry in _modules(data).items():
+        walk(f"modules.{name}", entry, (catalog.get("modules") or {}).get(name))
+    known = {rule["id"]: rule for rule in rules}
+    given = data.get("rules")
+    for name, entry in given.items() if isinstance(given, dict) else ():
+        walk(f"rules.{name}", entry, known.get(name))
+    return found
+
+
+def git_prefix(project: dict) -> str:
+    name = str(((project.get("project") if isinstance(project, dict) else None) or {}).get("name") or "")
+    return re.sub(r"-{2,}", "-", re.sub(r"[^a-z0-9-]", "-", name.lower())).strip("-") or "project"
+
+
+PLATFORM_DOCS = ("adr", "architecture", "delivery", "operations", "requirements")
+
+
+def doc_places(docs: dict) -> dict:
+    platform = posixpath.commonpath([str(docs[key]) for key in PLATFORM_DOCS if isinstance(docs.get(key), str)])
+    return {**docs, "platform": platform}
+
+
+def ignored(project: dict, catalog: dict) -> list:
+    found = project.get("ignored") if isinstance(project, dict) else None
+    return found if isinstance(found, list) else list(catalog.get("ignored") or [])
 
 
 def merged(default, value):
@@ -70,29 +123,6 @@ def merged(default, value):
         return {**{key: copy.deepcopy(item) for key, item in default.items() if key not in value},
                 **{key: merged(default.get(key), item) for key, item in value.items()}}
     return copy.deepcopy(value)
-
-
-def _pruned(default, value):
-    if isinstance(default, dict) and isinstance(value, dict):
-        left = {}
-        for key, item in value.items():
-            if key not in default:
-                left[key] = item
-            elif item != default[key]:
-                rest = _pruned(default[key], item)
-                if rest not in ({}, None) or not isinstance(item, dict):
-                    left[key] = rest
-        return left
-    return None if value == default else value
-
-
-def _covered(item, default: list) -> bool:
-    return item in default or isinstance(item, str) and any(
-        isinstance(prefix, str) and prefix.endswith("/") and prefix != "/" and item.startswith(prefix) for prefix in default)
-
-
-def _union(default: list, value: list) -> list:
-    return [*default, *(item for item in value if item not in default)]
 
 
 def _holder_settings(holder: dict, defaults: dict) -> None:
@@ -103,79 +133,16 @@ def _holder_settings(holder: dict, defaults: dict) -> None:
 
 def effective(project: dict, catalog: dict) -> dict:
     data = copy.deepcopy(project) if isinstance(project, dict) else {}
-    docs = catalog.get("docs") or {}
     own = data.get("docs") if isinstance(data.get("docs"), dict) else {}
-    found = merged(docs.get("defaults") or {}, {key: value for key, value in own.items() if key not in docs.get("unions", [])})
-    for key in docs.get("unions", []):
-        value = own.get(key)
-        found[key] = _union(list((docs.get("defaults") or {}).get(key, [])), value if isinstance(value, list) else [])
-    if found:
-        data["docs"] = found
-    specs = catalog.get("modules") or {}
-    modules = data["modules"] = _modules(data)
+    data["docs"] = merged(catalog.get("docs") or {}, own)
+    data["ignored"] = ignored(data, catalog)
+    data["modules"] = _modules(data)
+    data[GIT] = _git(data)
     paths = enabled(data)
-    for name, entry in modules.items():
-        spec = specs.get(name) or {}
-        if not module_on(entry) or not spec:
-            continue
-        _holder_settings(entry, _setting_defaults(spec, paths))
-        for extension, holder in _extensions(entry).items():
-            _holder_settings(holder, _setting_defaults((spec.get("extensions") or {}).get(extension) or {}, paths))
+    for _, holder, specs in setting_holders(data, catalog):
+        if specs is not None and module_on(holder):
+            _holder_settings(holder, setting_defaults(specs, paths))
     return data
-
-
-def stripped(project: dict, catalog: dict) -> dict:
-    data = copy.deepcopy(project) if isinstance(project, dict) else {}
-    docs = catalog.get("docs") or {}
-    if isinstance(data.get("docs"), dict):
-        defaults = docs.get("defaults") or {}
-        own = {}
-        for key, value in data["docs"].items():
-            if key in docs.get("unions", []) and isinstance(value, list):
-                kept = [item for item in value if not _covered(item, defaults.get(key, []))]
-                if kept:
-                    own[key] = kept
-            elif (kept := _pruned(defaults.get(key), value)) not in (None, {}):
-                own[key] = kept
-        if own:
-            data["docs"] = own
-        else:
-            del data["docs"]
-    paths = enabled(data)
-    specs = catalog.get("modules") or {}
-    for name, entry in _modules(data).items():
-        spec = specs.get(name) or {}
-        if not module_on(entry) or not spec:
-            continue
-        holders = [(entry, spec)] + [(holder, (spec.get("extensions") or {}).get(extension) or {})
-                                     for extension, holder in _extensions(entry).items()]
-        for holder, owner in holders:
-            if isinstance(holder.get("settings"), dict):
-                holder["settings"] = _pruned(_setting_defaults(owner, paths), holder["settings"]) or {}
-                if not holder["settings"]:
-                    del holder["settings"]
-        if entry.get("extensions") == {}:
-            del entry["extensions"]
-    return data
-
-
-def defaulted(project: dict, catalog: dict) -> list[str]:
-    raw = project if isinstance(project, dict) else {}
-    found = []
-    trimmed = stripped(raw, catalog)
-
-    def walk(before, after, path: str) -> None:
-        if isinstance(before, dict):
-            for key, value in before.items():
-                if not isinstance(after, dict) or key not in after:
-                    found.append(f"{path}{key}")
-                else:
-                    walk(value, after[key], f"{path}{key}.")
-        elif isinstance(before, list) and isinstance(after, list) and len(after) < len(before):
-            found.append(path.rstrip("."))
-
-    walk(raw, trimmed, "")
-    return found
 
 
 ENV_NAME = "[A-Z][A-Z0-9_]*"
@@ -219,14 +186,9 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
         return found + [msg("shape_value", where, key, spec["key"]) for key in {key for key in keys if keys.count(key) > 1}]
     if shape != "object":
         return []
-    if spec.get("off") and "enabled" in value:
-        place = f"{where}.enabled" if where else "enabled"
-        if value["enabled"] is not False:
-            return [msg("shape_value", place, json.dumps(value["enabled"]), "false")]
-        kept = {"settings": spec["properties"]["settings"]} if spec["off"] == "settings" \
-            else spec["properties"] if spec["off"] == "entry" else {}
-        return shape_problems({key: item for key, item in value.items() if key != "enabled"},
-                              {"shape": "object", "properties": kept}, where)
+    if spec.get("off") and value.get("enabled") is False:
+        kept = {key: inner for key, inner in spec["properties"].items() if key in ("enabled", *OFF_KEPT[spec["off"]])}
+        return shape_problems(value, {"shape": "object", "properties": kept}, where)
     properties, each = spec.get("properties"), spec.get("each")
     if each is not None and isinstance(spec.get("default"), dict) and spec["default"]:
         properties, each = dict.fromkeys(spec["default"], each), None
@@ -242,16 +204,20 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
     return found
 
 
-def _holder(spec: dict, extensions: dict | None = None) -> dict:
-    settings = spec.get("settings") or {}
+def _holder(spec: dict, extensions: dict | None = None, flag: bool = True) -> dict:
+    settings = {key: meta for key, meta in (spec.get("settings") or {}).items() if not meta.get("fixed")}
     properties = {"settings": {"shape": "object", "properties": settings,
                                "required": any(meta.get("required") and "default" not in meta for meta in settings.values())}}
+    if flag:
+        properties["enabled"] = ENABLED
     if extensions:
         properties["extensions"] = {"shape": "object", "properties": extensions}
-    return {"shape": "object", "off": True, "properties": properties}
+    return {"shape": "object", "off": "holder" if flag else None, "properties": properties}
 
 
 ID = "[a-z][a-z0-9-]*"
+ENABLED = {"shape": "flag", "required": True}
+OFF_KEPT = {"holder": (), "settings": ("settings",), "entry": ("command", "cwd", "gate")}
 TEXT = {"shape": "text"}
 TEXTS = {"shape": "texts"}
 COMMAND = {"shape": "text", "pattern": r"[^\n]*\S[^\n]*", "required": True}
@@ -264,30 +230,21 @@ RULE = {"doc": {"shape": "text", "pattern": r"[^\s#]+(#\S+)?", "required": True}
         "module": {"shape": "text", "pattern": ID + "(/[a-z0-9-]+)?"}}
 COMMITS = ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert"]
 STACKS = ["node", "dotnet", "python", "go", "jvm", "other"]
-DOC_KEYS = ("instructionRoots", "machineTextPrefixes", "liveDocPrefixes", "typedPrefixes", "generatedSegments",
-            "historicalPrefixes", "generatedPrefixes")
 APP = {
     "id": {"shape": "text", "pattern": "[a-z0-9][a-z0-9-]*", "required": True}, "path": {**TEXT, "required": True},
-    "stack": {"shape": "choice", "values": STACKS, "required": True}, "check": COMMAND,
-    "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "off": "entry",
-                                                            "properties": {"command": {**COMMAND, "required": False}, "cwd": TEXT}}},
+    "stack": {"shape": "choice", "values": STACKS, "required": True},
+    "entries": {"shape": "object", "names": ROLES, "each": {"shape": "object", "off": "entry", "properties": {
+        "enabled": ENABLED, "command": {**COMMAND, "required": False}, "cwd": TEXT}}},
     "configs": TEXTS, "uses": TEXTS, "doc": TEXT, "skill": TEXT, "solution": TEXT,
 }
 MANIFEST = {
     "project": {"shape": "object", "required": True, "properties": {
-        "name": {"shape": "text", "pattern": "[A-Za-z0-9][A-Za-z0-9 ._-]*", "required": True},
-        "gitConfigPrefix": {"shape": "text", "pattern": "[a-z0-9][a-z0-9-]*", "required": True}}},
-    "git": {"shape": "object", "required": True, "properties": {
-        "baseBranch": BRANCH, "releaseBranch": BRANCH,
-        "branchConvention": {"shape": "choice", "values": ["conventional", "gitflow"], "required": True}}},
-    "docs": {"shape": "object", "properties": {key: TEXTS for key in DOC_KEYS}},
+        "name": {"shape": "text", "pattern": "[A-Za-z0-9][A-Za-z0-9 ._-]*", "required": True}}},
+    "ignored": TEXTS,
     "apps": {"shape": "records", "key": "id", "properties": APP},
-    "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "off": True, "properties": RULE}},
-    "policies": {"shape": "object", "properties": {
-        "issues": {"shape": "object", "properties": {"priorities": TEXTS, "types": {"shape": "object", "names": ID, "each": {
-            "shape": "object", "properties": {"commit": {"shape": "choice", "values": COMMITS, "required": True}}}}}},
-        "size": {"shape": "object", "properties": {"exclude": TEXTS}},
-        "findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
+    "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "off": "settings", "properties": {
+        **RULE, "enabled": ENABLED, "settings": {"shape": "object"}}}},
+    "policies": {"shape": "object", "properties": {"findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
     "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},
                                                 "session": {"shape": "texts", "pattern": COMMAND["pattern"]}}},
 }
@@ -297,11 +254,17 @@ def manifest_shape(catalog: dict, methodology: dict) -> dict:
     specs = catalog.get("modules") or {}
     modules = {name: {**_holder(spec, {extension: _holder(meta) for extension, meta in (spec.get("extensions") or {}).items()}),
                       "required": bool(spec.get("required"))} for name, spec in specs.items()}
+    git_spec = catalog.get(GIT) or {}
+    git = {**_holder(git_spec, {extension: _holder(meta, flag=False) for extension, meta in (git_spec.get("extensions") or {}).items()},
+                     flag=False), "required": True}
     known = {rule["id"]: {"shape": "object", "off": "settings", "properties": {
-        "settings": {"shape": "object", "properties": rule.get("settings") or {}}}} for rule in methodology.get("rules", [])}
+        "enabled": ENABLED, "settings": {"shape": "object", "properties": rule.get("settings") or {}}}}
+             for rule in methodology.get("rules", [])}
     rules = {**MANIFEST["rules"], "properties": known}
-    paths = {"shape": "object", "properties": {key: DOC_INDEX if key == "index" else DOC_PATH
-                                               for key in (catalog.get("docs") or {}).get("defaults", {}).get("paths", {})}}
-    docs = {**MANIFEST["docs"], "properties": {**MANIFEST["docs"]["properties"], "paths": paths}}
-    return {"shape": "object", "properties": {**MANIFEST, "docs": docs, "rules": rules,
+    docs = {"shape": "object", "properties": {key: DOC_INDEX if key == "index" else DOC_PATH for key in catalog.get("docs") or {}}}
+    gates = sorted({gate for stack in (catalog.get("stacks") or {}).values() for gate in (stack.get("roles") or {}).values()})
+    entry = MANIFEST["apps"]["properties"]["entries"]["each"]
+    apps = {**MANIFEST["apps"], "properties": {**APP, "entries": {**APP["entries"], "each": {**entry, "properties": {
+        **entry["properties"], "gate": {"shape": "choice", "values": gates}}}}}}
+    return {"shape": "object", "properties": {**MANIFEST, GIT: git, "docs": docs, "rules": rules, "apps": apps,
                                               "modules": {"shape": "object", "required": True, "properties": modules}}}

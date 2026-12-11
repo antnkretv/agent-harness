@@ -173,18 +173,15 @@ if [ "$FORCE" = "0" ]; then
 fi
 
 if [ -n "$existing" ]; then
-  say @dotnet_sdk_present "$existing" "$( (cd "$SOLUTION_DIR" && "$existing/dotnet" --version) 2>/dev/null )"
   DOTNET_ROOT_RESOLVED="$existing"
 else
   fetch_installer
 
   if [ -n "$VERSION" ]; then
-    say @dotnet_sdk_installing "$VERSION" "$INSTALL_DIR"
     install_sdk --version "$VERSION" --install-dir "$INSTALL_DIR" --no-path
   else
     quality=()
     [ "$CHANNEL" != preview ] || quality=(--quality preview)
-    say @dotnet_sdk_installing_channel "$CHANNEL" "$INSTALL_DIR"
     install_sdk --channel "$CHANNEL" ${quality[@]+"${quality[@]}"} --install-dir "$INSTALL_DIR" --no-path
   fi
 
@@ -192,7 +189,6 @@ else
     || die @dotnet_sdk_still_bad "$INSTALL_DIR" "${GLOBAL_JSON:-global.json}"
 
   DOTNET_ROOT_RESOLVED="$INSTALL_DIR"
-  say @dotnet_sdk_installed "$( (cd "$SOLUTION_DIR" && "$INSTALL_DIR/dotnet" --version) 2>/dev/null )"
 fi
 
 
@@ -217,7 +213,6 @@ if [ "$WITH_RUNTIMES" = "1" ]; then
 
   for channel in $RUNTIMES; do
     runtime_present "$channel" && continue
-    say @dotnet_runtime_installing "$channel"
     fetch_installer
     run_installer --channel "$channel" --runtime aspnetcore \
       --install-dir "$DOTNET_ROOT_RESOLVED" --no-path \

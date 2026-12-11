@@ -17,6 +17,8 @@ harness_project_root() {
 }
 
 _HARNESS_ROOT="$(harness_project_root)" || _HARNESS_ROOT=""
+_HARNESS_MAIN="$(git -C "${_HARNESS_ROOT:-.}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
+  && _HARNESS_MAIN="${_HARNESS_MAIN%/*}" || _HARNESS_MAIN="${_HARNESS_ROOT:-.}"
 
 harness_settings() {
   local file line key
@@ -27,7 +29,7 @@ harness_settings() {
       unset "$key"
     done <"${BASH_SOURCE[0]%/*}/../settings.defaults.env"
   fi
-  for file in "${_HARNESS_ROOT:-.}/.harness/settings.env" "${BASH_SOURCE[0]%/*}/../settings.defaults.env"; do
+  for file in "$_HARNESS_MAIN/.harness/settings.env" "${BASH_SOURCE[0]%/*}/../settings.defaults.env"; do
     [ -r "$file" ] || continue
     while IFS= read -r line || [ -n "$line" ]; do
       line="${line%$'\r'}"

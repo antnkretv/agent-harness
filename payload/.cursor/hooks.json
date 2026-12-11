@@ -26,6 +26,10 @@
       {
         "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate cursor tool",
         "timeout": 60
+      },
+      {
+        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py forge-text-lint cursor",
+        "timeout": 60
       }
     ],
     "beforeReadFile": [

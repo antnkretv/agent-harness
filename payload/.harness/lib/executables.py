@@ -5,6 +5,7 @@ import os
 import re
 from pathlib import Path, PureWindowsPath
 import shutil
+import subprocess
 import sys
 
 
@@ -46,18 +47,27 @@ def cursor_node(versions: Path) -> list[str]:
     return [str(node), str(entry)]
 
 
+CMD_SWITCHES = ["/d", "/s", "/c"]
+
+CMD_META = re.compile(r'([()\[\]%!^"`<>&|;, *?])')
+
+
 def command(program: str, *, path: str | None = None) -> list[str]:
     resolved = executable(program, path=path)
-    shim = Path(resolved)
-    if os.name != "nt" or shim.suffix.lower() not in {".cmd", ".bat"}:
+    if os.name != "nt" or Path(resolved).suffix.lower() not in {".cmd", ".bat"}:
         return [resolved]
+    return batch(resolved, path=path)
+
+
+def batch(resolved: str, *, path: str | None = None) -> list[str]:
+    shim = Path(resolved)
     if shim.stem.lower() == "cursor-agent" and (shim.parent / "versions").is_dir():
         return cursor_node(shim.parent / "versions")
     try:
         found = re.search(r'"%dp0%[\\/](node_modules[\\/][^"\r\n]+\.(?:[cm]?js|exe))"',
-                          shim.read_text(encoding="utf-8"), re.I)
+                          shim.read_text(encoding="utf-8", errors="replace"), re.I)
         if found is None:
-            raise ValueError
+            return [os.environ.get("COMSPEC") or "cmd.exe", *CMD_SWITCHES, resolved]
         parts = PureWindowsPath(found[1]).parts
         package = shim.parent.joinpath(*parts[:3 if parts[1].startswith("@") else 2]).resolve()
         entry = shim.parent.joinpath(*parts).resolve()
@@ -83,3 +93,18 @@ def command(program: str, *, path: str | None = None) -> list[str]:
         if isinstance(error, OSError):
             text += " " + str(error)
         raise OSError(text) from error
+
+
+def cmd_argument(text: str) -> str:
+    quoted = '"' + re.sub(r'(\\*)$', r'\1\1', re.sub(r'(\\*)"', r'\1\1\\"', text)) + '"'
+    return CMD_META.sub(r'^^^\1', quoted)
+
+
+def windows_line(command: list[str]) -> str:
+    if command[1:4] != CMD_SWITCHES:
+        return subprocess.list2cmdline(command)
+    return subprocess.list2cmdline(command[:4]) + ' "' + " ".join(['"' + command[4] + '"', *map(cmd_argument, command[5:])]) + '"'
+
+
+def launchable(command: list[str]) -> list[str] | str:
+    return windows_line(command) if os.name == "nt" else command

@@ -54,7 +54,6 @@ pinned_binary_fetch() {
   trap 'rm -rf "$PINNED_BINARY_TMP"' EXIT
   archive="$PINNED_BINARY_TMP/$asset"
 
-  say @tool_downloading "$asset"
   fetch_file "$url" "$archive" || die @tool_download_failed "$url"
 
   if [ -n "$sum" ]; then
@@ -76,7 +75,6 @@ pinned_binary_verify() {
   local installed
   installed="$(installed_version "$1" || true)"
   [ "$installed" = "$VERSION" ] || die @tool_version_mismatch "$installed" "$VERSION"
-  say @tool_installed "$1" "$installed"
   pinned_binary_ci_path "$(dirname "$1")"
   printf '%s\n' "$1"
 }

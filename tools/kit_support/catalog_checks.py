@@ -24,13 +24,13 @@ PROVIDER = {"shape": "object", "properties": {
     "delegate": {"shape": "object", "required": True, "properties": {
         "create": {"shape": "texts"}, "start": ARGV, "resume": ARGV, "mode": {"shape": "text", "pattern": "--[a-z-]+"},
         "learn": {"shape": "text"}}}}}
-NAME_WORDS, SETTING_NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 8, 12, 14
-MODULE_FIELDS = frozenset({"title", "question", "item", "requires", "events", "readsIssues", "agent", "secretsUse",
+NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 12, 14
+MODULE_FIELDS = frozenset({"question", "item", "requires", "events", "readsIssues", "agent", "secretsUse",
                            "select", "default", "required", "off", "settings", "extensions"})
 EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
-                              "origin", "workflows", "policies"})
+                              "origin", "workflows", "policies", "machineText"})
 SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "kind", "sources", "required", "default",
-                            "pattern", "minimum", "title", "question", "labels", "requires", "secrets", "origin"})
+                            "pattern", "minimum", "question", "labels", "requires", "secrets", "origin", "fixed"})
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
 NAME_START = re.compile(r"[a-z.\d]")
@@ -45,7 +45,7 @@ def catalog_paths(modules: dict) -> frozenset[str]:
 
 def setting_holders(modules: dict):
     """Носители настроек каталога: модуль и каждое его расширение - путь и схемы настроек."""
-    for name, spec in modules["modules"].items():
+    for name, spec in {**modules["modules"], "git": modules["git"]}.items():
         settings = spec.get("settings", {})
         yield name, settings
         for extension, meta in spec.get("extensions", {}).items():
@@ -61,7 +61,6 @@ def catalog_problems(modules: dict) -> list[str]:
     paths = catalog_paths(modules)
     for name, spec in names.items():
         extensions = spec.get("extensions", {})
-        problems += text_breaks(f"{name}.title", spec.get("title"), NAME_WORDS, NAME_MARKS)
         if "question" in spec or spec.get("required"):
             problems += question_breaks(f"{name}.question", spec.get("question"))
         if "item" in spec:
@@ -108,7 +107,6 @@ def catalog_problems(modules: dict) -> list[str]:
 def setting_problems(place: str, setting: dict) -> list[str]:
     """Схема настройки SETTING_FIELDS: общая для настроек каталога и настроек правил методологии."""
     problems = unknown_fields(place, setting, SETTING_FIELDS)
-    problems += text_breaks(f"{place}.title", setting.get("title"), SETTING_NAME_WORDS, SETTING_NAME_MARKS)
     if setting.get("shape") not in SETTING_SHAPES:
         problems.append(msg("kit_catalog_setting", place))
     values = setting.get("values")
@@ -183,6 +181,7 @@ def every_module(modules: dict) -> dict:
     """Проект со всеми модулями и расширениями каталога."""
     return {"modules": {name: {"extensions": {extension: {} for extension in spec.get("extensions", {})}}
                         for name, spec in modules["modules"].items()},
+            "git": {"extensions": {extension: {} for extension in modules["git"]["extensions"]}},
             "apps": [{"stack": stack} for stack in modules["stacks"]]}
 
 

@@ -24,8 +24,8 @@ Git-стандарт и имена веток: [`.harness/kit/process.md`](../..
 
 - `--base <ветка>` - база ветки задачи и PR вместо базовой ветки проекта.
 - `--review local|ci` - только локальные круги ревью или круги в CI.
-- **Предел кругов:** `--rounds <N>|max|0` - после N-го круга с правками управление у человека, `max` -
-  без предела, `0` - без ревью.
+- **Предел кругов:** `--rounds <N>|max|0` вместо `agents.rounds` - после N-го круга с правками управление у человека,
+  `max` - без предела, `0` - без ревью.
 - `--merge agent` - PR после Ready вливает агент.
 - **Проверки перед Ready:** `--checks ci|local|none` - Check в CI (по умолчанию с модулем `ci`), локальный `check-all.py` (по умолчанию без него) на
   голове задачи вместо Check или без проверок. При `none` итоговый отчет и описание PR называют, что проверки
@@ -54,12 +54,12 @@ Issue, PR, коммит, комментарий и ответ пиши по ра
 оставь значимые результаты и ссылки на доказательства.
 
 {{#if module:tracker}}Новую issue начни с заготовки формы
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText --out <файл>`, заполни ее слоты и собери
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл> --out <файл>`.
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText`, заполни ее слоты и собери
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл>`.
 Заведи ее коннектором или `tracker.py create --title <заголовок> --body-file <файл> --label <тип>`.
 Заголовок и метки - по [`.harness/kit/process.md` §12](../../../.harness/process.md#12-задачи).
 {{/if}}
-{{#if module:forge/github}}Предпочитай GitHub connector; `gh` допустим как fallback.{{else}}Предпочитай
+{{#if module:git/github}}Предпочитай GitHub connector; `gh` допустим как fallback.{{else}}Предпочитай
 коннектор поставщика кода; запасной путь - `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`.{{/if}}{{#if module:tracker}}
 Запасной путь трекера - `./.harness/hooks/python.cmd .harness/kit/lib/tracker.py`.{{/if}} Перед записью проверь repository, issue/PR, base и head.
 Не публикуй секреты и вывод credential commands.
@@ -77,7 +77,7 @@ PR без мержа закрывай только командой `./.harness/
 ### pr-event
 
 Если работа началась из события PR, правь его head branch. Если запись туда запрещена, открой
-stacked PR с base на head исходного PR, а не новый PR в `{{git.baseBranch}}`.
+stacked PR с base на head исходного PR, а не новый PR в `{{git.settings.baseBranch}}`.
 
 ### issue-event
 
