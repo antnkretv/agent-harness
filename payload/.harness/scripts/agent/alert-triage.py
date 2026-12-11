@@ -751,7 +751,7 @@ def analysis(args: argparse.Namespace) -> int:
     with open(args.body_file, encoding="utf-8") as handle:
         text = text_templates.render("comment/note", {
             "NoteType": text_templates.choice("NoteType", "alert"), "AgentReply": inert(handle.read().strip()),
-            "SessionModel": agent_provider.session_model(), "SessionLink": agent_provider.session_link(),
+            "SessionModel": agent_provider.session_model({}), "SessionLink": agent_provider.session_link(),
             "SHA": git("rev-parse", "HEAD")})
     marks = [MARK.format(ANALYSIS, args.issue)]
     if args.pr:
