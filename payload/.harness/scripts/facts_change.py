@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
+from pathlib import Path
 import re
-import subprocess
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, agent_run_command, forge, git, git_run, methodology, msg, processes, tracker
+from ci_common import BASE_BRANCH, forge, git, git_run, methodology, msg, processes, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -252,7 +251,6 @@ def retire(pipeline, step: dict) -> None:
     Workspace(pipeline.runtime.path).finish(pipeline.change().number)
 
 
-EDIT_RUNNER = "code-edit"
 REPORTED = {
     "simplify": ("report/simplify", lambda body: text_templates.render("report/simplify", {
         "SimplifyReport": text_templates.form_text("SimplifyReport", body)})),
@@ -304,10 +302,10 @@ def self_check_points(context) -> str:
     return POINTS.search((context.path / doc).read_text(encoding="utf-8")).group(0)
 
 
-def edit_prompt(context, name: str) -> tuple[str, list[str]]:
+def edit_prompt(context, name: str, head: str) -> tuple[str, list[str]]:
     import agent_results
 
-    values = {"WorkTree": context.path, "BaseRef": context.data["base"]}
+    values = {"WorkTree": context.path, "BaseRef": context.data["base"], "Head": head}
     if name == "simplify":
         angles = processes()["simplification"]["angles"]
         return text_templates.prompt("agent/simplify", {**values, "Angles": ", ".join(angles)}), angles
@@ -315,30 +313,24 @@ def edit_prompt(context, name: str) -> tuple[str, list[str]]:
     return text_templates.prompt("agent/self-check", {**values, "SelfCheckItems": points}), agent_results.classes(points)
 
 
-def launch(context, name: str, before: str) -> None:
-    from process_config import ci_kind, fallback, runner_for
-    from session_results import session_result
+def edit_files(context, name: str) -> tuple[Path, Path]:
+    return context.state_path(f".{name}.prompt.md"), context.state_path(f".{name}.response.md")
+
+
+def verify(context, name: str, before: str, after: str) -> None:
+    from session_log import subagent_answered, subagent_journal
 
     tree = str(context.path)
-    text, items = edit_prompt(context, name)
-    runner = runner_for(EDIT_RUNNER, ci_kind("reviewer"))
-    prompt, log = context.state_path(f".{name}.prompt.md"), context.state_path(f".{name}.jsonl")
+    text, items = edit_prompt(context, name, before)
+    prompt, response = edit_files(context, name)
     prompt.write_text(text, encoding="utf-8")
-    command = agent_run_command(runner["kind"], "edit", runner["model"], runner["effort"], str(prompt), str(log), workdir=tree,
-                                allowed=",".join(runner["tools"]["allow"]), disallowed=",".join(runner["tools"]["deny"]),
-                                minutes=fallback("timeoutMinutes"))
-    env = {key: value for key, value in os.environ.items() if key != "CLAUDE_CODE_REMOTE"}
-    done = subprocess.run(command, cwd=tree, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
-    row = session_result(str(log)) or {}
-    if done.returncode or row.get("is_error") or not row:
-        raise RuntimeError(msg("gate_edit_failed", name, (str(row.get("result") or "") or done.stderr).strip()[-1500:], log))
-    after = git("rev-parse", "HEAD", cwd=tree)
+    subagent_answered(subagent_journal(context.state), str(prompt), str(response))
     if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
             or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
         raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))
-    lines = [inert(found.group(0)) for found in LINE.finditer(str(row.get("result") or ""))]
+    lines = [inert(found.group(0)) for found in LINE.finditer(response.read_text(encoding="utf-8"))]
     if missing := [item for item in items if item not in {LINE.match(line)["item"] for line in lines}]:
-        raise RuntimeError(msg("gate_report_uncovered", name, ", ".join(missing), log))
+        raise RuntimeError(msg("gate_report_uncovered", name, ", ".join(missing), response))
     write(context, "", name, {"SHA": after, "Branch": context.data["branch"], "Round": str(epoch(context.state, after)),
                               "Lines": json.dumps(lines, ensure_ascii=False), "Answers": "{}"})
 
@@ -352,7 +344,8 @@ def edited(name: str):
     def check(context, stage: dict, step: dict):
         path, data = report_of(context, name)
         if not path:
-            return act("launch")
+            prompt, response = edit_files(context, name)
+            return act("launch", {"PromptPath": prompt, "ResponsePath": response})
         if waiting := unanswered(data):
             return act("answer", {"ReportPath": path, "ReportLines": ", ".join(waiting)})
         return None if built(context) else act("build", {"BuildTail": context.remembered("build", {}).get("tail", "")})
@@ -360,14 +353,22 @@ def edited(name: str):
     return check
 
 
-def edit_agent(context, step, args, head: str = ""):
+def subagent(context, step, args, head: str = ""):
     from pipeline_next import run_command
+    from session_log import subagent_journal
 
     name = step.key.rpartition("/")[2]
     path, data = report_of(context, name, head)
     if not path:
-        launch(context, name, head)
-        return None
+        prepared = context.remembered(name, {})
+        if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
+            verify(context, name, prepared["head"], head)
+            return None
+        subagent_journal(context.state)
+        prompt, response = edit_files(context, name)
+        prompt.write_text(edit_prompt(context, name, head)[0], encoding="utf-8")
+        response.unlink(missing_ok=True)
+        return lambda fresh: fresh.setdefault("facts", {}).update({name: {"head": head, "rounds": len(fresh["rounds"])}})
     if waiting := unanswered(data):
         raise RuntimeError(msg("gate_report_unanswered", path, ", ".join(waiting)))
     outcome = run_command({"command": BUILD, "base": True}, context.data, context.state_path(".build.log"))
@@ -394,7 +395,7 @@ def answer(context, step, args, head: str = ""):
     write(context, path, name, {**data, "Answers": json.dumps(answers, ensure_ascii=False)})
 
 
-EDIT_VARIANTS = {"launch": (), "answer": ("ReportPath", "ReportLines"), "build": ("BuildTail",)}
+EDIT_VARIANTS = {"launch": ("PromptPath", "ResponsePath"), "answer": ("ReportPath", "ReportLines"), "build": ("BuildTail",)}
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
@@ -417,6 +418,6 @@ ACTIONS = {
                                            ("assume", {"action": "append", "default": [], "type": stated}),
                                            ("clarified", {"action": "store_true"}), ("sdd", {"default": ""}))),
     "retire-workspace": Action(apply=retire),
-    "edit-agent": Action(edit_agent),
+    "subagent": Action(subagent),
     "answer": Action(answer, flags=(("answer", {"action": "append", "default": [], "metavar": "N"}),)),
 }

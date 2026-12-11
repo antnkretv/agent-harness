@@ -106,7 +106,7 @@ def launched(args: argparse.Namespace) -> dict[str, str]:
 
 
 def environment(args: argparse.Namespace) -> dict[str, str]:
-    if args.mode not in ("agent", "edit"):
+    if args.mode != "agent":
         keep = set(REVIEW_ENV) | set(CREDENTIALS[args.provider])
         if os.name == "nt":
             keep = {name.upper() for name in keep}
@@ -117,8 +117,6 @@ def environment(args: argparse.Namespace) -> dict[str, str]:
     drop = {name for spec in KINDS.values() for name in spec["strayCredentials"]}
     drop |= {name for kind, names in CREDENTIALS.items() if kind != args.provider for name in names}
     env = {**{name: value for name, value in os.environ.items() if name not in drop}, **SESSION_MARK, **launched(args)}
-    if args.mode == "edit":
-        return env
     try:
         return forge.git_env(env)
     except forge.ForgeError as error:

@@ -146,7 +146,7 @@ def run(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--provider", choices=tuple(BINARIES), required=True)
-    parser.add_argument("--mode", choices=("review", "agent", "edit", "reply"), required=True)
+    parser.add_argument("--mode", choices=("review", "agent", "reply"), required=True)
     parser.add_argument("--review-purpose", choices=("review", "process-audit"), default="review")
     parser.add_argument("--inputs", default="")
     parser.add_argument("--model", required=True)

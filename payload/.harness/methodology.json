@@ -203,20 +203,6 @@
         ]
       }
     },
-    "code-edit": {
-      "effort": "high",
-      "tools": {
-        "allow": [
-          "Read", "Grep", "Glob", "TodoWrite", "Task", "Skill", "Edit", "Write", "Bash(git:*)", "Bash(npm:*)", "Bash(dotnet:*)",
-          "Bash(./.harness/hooks/python.cmd:*)", "Bash(.harness/hooks/python.cmd:*)"
-        ],
-        "deny": [
-          "WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git checkout:*)", "Bash(git switch:*)", "Bash(git branch:*)",
-          "Bash(git commit --amend:*)", "Bash(git rebase:*)", "Bash(git reset:*)", "Bash(git merge:*)", "Bash(git tag:*)",
-          "Bash(git worktree:*)", "Bash(git update-ref:*)"
-        ]
-      }
-    },
     "review-local": {
       "tools": {
         "allow": ["Read", "Grep", "Glob", "TodoWrite", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git status:*)"],
@@ -284,8 +270,8 @@
           "needs": ["committed"],
           "done": ["simplified"],
           "prompts": {
-            "launch": {"run": "simplify", "action": "edit-agent", "prompt": ".harness/kit/prompts/session/command.md"},
-            "build": {"run": "simplify", "action": "edit-agent", "prompt": ".harness/kit/prompts/session/command.md"}
+            "launch": {"run": "simplify", "action": "subagent"},
+            "build": {"run": "simplify", "action": "subagent", "prompt": ".harness/kit/prompts/session/command.md"}
           }
         },
         {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]},
@@ -295,8 +281,8 @@
           "needs": ["clean"],
           "done": ["self-checked"],
           "prompts": {
-            "launch": {"run": "self-check", "action": "edit-agent", "prompt": ".harness/kit/prompts/session/command.md"},
-            "build": {"run": "self-check", "action": "edit-agent", "prompt": ".harness/kit/prompts/session/command.md"}
+            "launch": {"run": "self-check", "action": "subagent"},
+            "build": {"run": "self-check", "action": "subagent", "prompt": ".harness/kit/prompts/session/command.md"}
           }
         }
       ]
