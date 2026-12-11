@@ -22,9 +22,8 @@ scripts=.harness/kit/utils/provisioning/scripts
 status=0
 failed=0
 
-common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
-log="$common/harness/session-start.log"
-if [ -z "$common" ] || ! { mkdir -p "$common/harness" && : > "$log"; } 2>/dev/null; then
+log="$REPO_ROOT/.harness/session/session-start.log"
+if ! { mkdir -p "${log%/*}" && : > "$log"; } 2>/dev/null; then
   log="$(mktemp)"
 fi
 
