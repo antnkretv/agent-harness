@@ -135,10 +135,11 @@ class Workspace:
         return self.lock("", "allocation")
 
     def place(self, data: dict, name: str, head: str = "") -> Path:
-        return Path(os.path.normpath(self.folder(data["branch"]) / data["paths"][name].replace("{head}", head[:12])))
+        relative = data["paths"]["tree"] if name == "tree" else self.layout[name].replace("{head}", head[:12])
+        return Path(os.path.normpath(self.folder(data["branch"]) / relative))
 
     def tree_of(self, branch: str) -> Path:
-        return self.place({"branch": branch, "paths": self.layout}, "tree")
+        return Path(os.path.normpath(self.folder(branch) / self.layout["tree"]))
 
     def review(self, data: dict, head: str) -> Path:
         return self.place(data, "review", head)
@@ -491,7 +492,7 @@ class Workspace:
             from facts_review import task_terms
 
             data = {"branch": branch, "base": base, "issue": issue, "change": opened[0].number if opened else 0,
-                    "phase": "allocating", "paths": self.layout, "terms": task_terms(base, terms or {}),
+                    "phase": "allocating", "paths": {"tree": self.layout["tree"]}, "terms": task_terms(base, terms or {}),
                     "baseSha": base_sha, "allocationHead": local or remote or base_sha}
             self.save(data)
             data = self.load(branch)

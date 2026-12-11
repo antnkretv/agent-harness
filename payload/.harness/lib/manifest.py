@@ -477,7 +477,7 @@ def task_folder(root: Path) -> Path | None:
 
 def session_folder(root: Path) -> Path:
     folder = task_folder(root)
-    return folder / json_file(folder / TASK)["paths"]["session"] if folder else main_session(root)
+    return folder / methodology("tasks.paths.session") if folder else main_session(root)
 
 
 def piped(root: Path) -> bool:
