@@ -737,7 +737,7 @@ def subagent_journal(state: dict) -> str:
 
     path = transcript(state)
     if state.get("agent") not in SUBAGENT_JOURNALS or not path or not os.path.isfile(path):
-        raise RuntimeError(msg("gate_no_subagent", state.get("agent") or "-"))
+        raise RuntimeError(msg("gate_no_subagent"))
     return path
 
 
