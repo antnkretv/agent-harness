@@ -202,12 +202,6 @@
           "Bash(python3 .harness/kit/lib/forge.py tag:*)"
         ]
       }
-    },
-    "review-local": {
-      "tools": {
-        "allow": ["Read", "Grep", "Glob", "TodoWrite", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git status:*)"],
-        "deny": ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git commit:*)"]
-      }
     }
   },
   "entries": {
@@ -522,11 +516,9 @@
     "fallback": {
       "doc": ".agents/skills/ah-review/SKILL.md",
       "script": ".harness/kit/scripts/review/review-local.py",
-      "runner": "review-local",
       "waitMinutes": 45,
       "pollMinutes": 5,
-      "retries": 1,
-      "timeoutMinutes": 30
+      "retries": 1
     }
   },
   "tokens": {

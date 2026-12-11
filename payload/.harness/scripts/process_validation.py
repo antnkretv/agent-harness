@@ -192,10 +192,6 @@ def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
 
 
 def check_fallback(problems: list[str]) -> None:
-    wait, work = fallback("waitMinutes"), fallback("timeoutMinutes")
-    if wait < work:
-        problems.append(msg("pipeline_fallback_wait_short", wait, work))
-
     labels = methodology("review")["labels"]
     if labels["local"] in (labels["request"], labels["failed"]):
         problems.append(msg("pipeline_fallback_label_clash"))
@@ -432,8 +428,7 @@ def fact_contexts() -> dict[str, str]:
             "budget": platform_messages.msg("pipeline_fact_budget"),
             "retries": platform_messages.msg("pipeline_fact_retries"),
             "waitMinutes": platform_messages.msg("pipeline_fact_waitminutes"),
-            "pollMinutes": platform_messages.msg("pipeline_fact_pollminutes"),
-            "timeoutMinutes": platform_messages.msg("pipeline_fact_timeoutminutes")}
+            "pollMinutes": platform_messages.msg("pipeline_fact_pollminutes")}
 
 
 def fact_pattern(field: str, value, numbers: list[str], contexts: dict[str, str]) -> re.Pattern[str] | None:
@@ -525,9 +520,6 @@ def check_references(methodology: dict, problems: list[str]) -> None:
             problems.append(msg("pipeline_contract_runner", where, "runner", name))
         elif "effort" not in known[name]:
             problems.append(msg("pipeline_runner_no_effort", where, name))
-    if methodology["review"]["fallback"]["runner"] not in known:
-        problems.append(msg("pipeline_contract_runner", "review.fallback.runner", "runner",
-                            methodology["review"]["fallback"]["runner"]))
     rules = {rule["id"]: rule for rule in methodology["rules"]}
     for name, process in declared.items():
         for step in process["steps"]:
