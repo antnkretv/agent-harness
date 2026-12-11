@@ -12,7 +12,7 @@
   "ignored": ["*.lock", "*lock.json", "*lock.yaml"],
   "machineText": [".agents/", ".claude/", ".codex/", ".cursor/", ".harness/hooks/", ".harness/kit/"],
   "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan"],
-  "order": ["tracker", "ci", "agents", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan"],
+  "order": ["tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan"],
   "stacks": {
     "dotnet": {
       "roles": {"analyze": "build-diagnostics"},
@@ -161,7 +161,8 @@
           "title": "Claude Code",
           "adapter": "agent_claude_code.ClaudeCode",
           "settings": {
-            "cli": {"shape": "text", "kind": "decision", "default": "2.1.280", "pattern": "[A-Za-z0-9_.-]+|latest", "requires": ["ci"]}
+            "cli": {"shape": "text", "kind": "decision", "default": "2.1.280", "pattern": "[A-Za-z0-9_.-]+|latest",
+                    "requires": ["review|issue-agent|alert-triage"]}
           },
           "secrets": ["CLAUDE_CODE_OAUTH_TOKEN"],
           "credentials": ["ANTHROPIC_API_KEY"],
@@ -190,7 +191,8 @@
           "title": "Codex",
           "adapter": "agent_codex.Codex",
           "settings": {
-            "cli": {"shape": "text", "kind": "decision", "default": "0.162.1", "pattern": "[A-Za-z0-9_.-]+|latest", "requires": ["ci"]},
+            "cli": {"shape": "text", "kind": "decision", "default": "0.162.1", "pattern": "[A-Za-z0-9_.-]+|latest",
+                    "requires": ["review|issue-agent|alert-triage"]},
             "auth": {
               "shape": "choice",
               "kind": "decision",
@@ -220,7 +222,8 @@
           "title": "Cursor",
           "adapter": "agent_cursor.Cursor",
           "settings": {
-            "cli": {"shape": "text", "kind": "decision", "default": "2026.10.22-27dcf5f", "pattern": "[A-Za-z0-9_.-]+|latest", "requires": ["ci"]}
+            "cli": {"shape": "text", "kind": "decision", "default": "2026.10.22-27dcf5f", "pattern": "[A-Za-z0-9_.-]+|latest",
+                    "requires": ["review|issue-agent|alert-triage"]}
           },
           "secrets": ["CURSOR_API_KEY"],
           "provider": {

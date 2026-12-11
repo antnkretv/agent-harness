@@ -566,6 +566,7 @@ def lenient(name: str, spec: dict, values: list[str], multi: bool, bounds: dict)
 
 def module_entries(s: Session, apps: list[dict], forge: str) -> dict:
     entries: dict = {}
+    chosen: dict[str, list[str]] = {}
     for name in s.catalog["order"]:
         spec = s.catalog["modules"][name]
         paths = enabled({"modules": entries, "apps": apps}) | {f"{GIT}/{forge}"}
@@ -581,10 +582,14 @@ def module_entries(s: Session, apps: list[dict], forge: str) -> dict:
                 entries[name] = {"enabled": False}
             continue
         s.answers.pop(f"modules.{name}.enabled", None)
-        chosen = [extension for extension in spec.get("extensions", {}) if extension in picked]
-        entries[name] = {"enabled": True, **module_settings(s, name, spec, chosen, entries)}
+        chosen[name] = [extension for extension in spec.get("extensions", {}) if extension in picked]
+        entries[name] = {"enabled": True, "extensions": {extension: {"enabled": True} for extension in chosen[name]}}
+    paths = enabled({"modules": entries, "apps": apps}) | {f"{GIT}/{forge}"}
+    for name, members in chosen.items():
+        spec = s.catalog["modules"][name]
+        entries[name] = {"enabled": True, **module_settings(s, name, spec, members, paths)}
         for extension in spec.get("extensions", {}):
-            if extension not in chosen and own_off(s, f"modules.{name}.extensions.{extension}"):
+            if extension not in members and own_off(s, f"modules.{name}.extensions.{extension}"):
                 entries[name].setdefault("extensions", {})[extension] = {"enabled": False}
     return entries
 
@@ -611,8 +616,7 @@ def holder_settings(s: Session, prefix: str, specs: dict, paths: frozenset[str])
     return values
 
 
-def module_settings(s: Session, name: str, spec: dict, chosen: list[str], entries: dict) -> dict:
-    paths = enabled({"modules": entries})
+def module_settings(s: Session, name: str, spec: dict, chosen: list[str], paths: frozenset[str]) -> dict:
     own = holder_settings(s, f"modules.{name}.settings", spec.get("settings", {}), paths)
     entry = {"settings": own} if own else {}
     if chosen:

@@ -96,10 +96,11 @@ def catalog_problems(modules: dict) -> list[str]:
             if "origin" in setting and (setting["origin"] not in ("path", "server") or setting.get("kind") != "fact"
                                         or setting.get("shape") != "text"):
                 problems.append(msg("kit_catalog_origin", place))
-            order = modules["order"]
+            order, module = modules["order"], where.partition("/")[0]
             for required in setting.get("requires", []):
-                owner, module = required.partition("/")[0], where.partition("/")[0]
-                if required not in paths or owner not in order or module in order and order.index(owner) >= order.index(module):
+                owners = [each.partition("/")[0] for each in required.split("|")]
+                if not set(required.split("|")) <= paths or "question" in setting and module in order \
+                        and any(owner not in order or order.index(owner) >= order.index(module) for owner in owners):
                     problems.append(msg("kit_catalog_setting_requires", place, required))
             owned = setting.get("keyRequires", {})
             default = setting.get("default")
