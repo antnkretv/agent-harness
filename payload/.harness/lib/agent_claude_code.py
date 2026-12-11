@@ -72,8 +72,10 @@ class ClaudeCode(Agent):
             for block in uses(item):
                 if block.get("name") in FANOUT_TOOLS and isinstance(block.get("input"), dict):
                     asked[block.get("id")] = block["input"]
+            result = item.get("toolUseResult") if isinstance(item, dict) else None
+            report = result.get("handbackReport") if isinstance(result, dict) else None
             for block in uses(item, "tool_result"):
-                answered[block.get("tool_use_id")] = block.get("content")
+                answered[block.get("tool_use_id")] = report if isinstance(report, str) else block.get("content")
         return paired(asked, answered)
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:

@@ -93,11 +93,12 @@ def git(*args: str, cwd: Path = ROOT) -> str:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
 
 
-def journaled(journal: Path, prompt: Path, answer: str) -> None:
+def journaled(journal: Path, prompt: Path, answer: str, handback: bool = False) -> None:
+    content = "The report was delivered (its SubagentHandback call)." if handback else [{"type": "text", "text": answer}]
     calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{prompt.name}", "name": "Task",
                                                             "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
-             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}",
-                                                       "content": [{"type": "text", "text": answer}]}]}}]
+             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}", "content": content}]},
+              **({"toolUseResult": {"handbackReport": answer}} if handback else {})}]
     with journal.open("a", encoding="utf-8") as handle:
         handle.write("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls))
 
@@ -164,8 +165,8 @@ def edit_cases(work: Path) -> None:
         answer = "\n".join([f"- {numbers[0]}: находка: тело PR без адреса замены"]
                            + [f"- {number}: нет: дифф пункта не касается" for number in numbers[1:]])
         response.write_text(answer, encoding="utf-8")
-        journaled(journal, prompt, answer)
-        report("самопроверку закрывает вызов субагента с ее промптом и ответом", run("self-check"))
+        journaled(journal, prompt, answer, handback=True)
+        report("самопроверку закрывает вызов субагента с ее промптом и отчетом из handbackReport", run("self-check"))
         reported = context.head
         commit("fix: самопроверка")
         args.answer = [f"{numbers[0]}: исправлено: {reported[:12]}"]
