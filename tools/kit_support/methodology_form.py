@@ -44,7 +44,7 @@ STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
     "workflow": choice("check", "review", "release"),
     "readiness": listed(record({"id": ID, "reader": choice("reviews", "threads", "checks")}, {"doc": PATH}), "id"),
     "handoff": record({"label": TEXT, "actor": choice("agent", "human")}), "method": choice("squash", "merge", "rebase"),
-    "scope": choice("round"), "transitions": record({}, {"changes": record({"target": ID})}),
+    "transitions": record({}, {"changes": record({"target": ID})}),
     "prompts": table(VARIANT), "interactive": FLAG, "guard": FLAG, "merges": record({"into": ROLES}, {"from": ROLES})})
 PASS = record({"id": ID, "budget": COUNT, "job": ID, "runner": ID},
               {"threads": FLAG, "context": FLAG, "prose": record({}, {"except": PATHS})})
@@ -76,6 +76,7 @@ METHODOLOGY = record({
                             "pollMinutes": COUNT, "retries": {"shape": "number", "minimum": 0, "required": True},
                             "timeoutMinutes": COUNT})}),
     "tokens": record({"verdicts": record({"approve": VERDICT, "changes": VERDICT}), "passMarkers": table(TEXT),
-                      "localRound": TEXT, "statusPrefix": ID, "findingsWaiver": TEXT, "sizeReason": TEXT}),
+                      "localRound": TEXT, "statusPrefix": ID, "findingsWaiver": TEXT, "sizeReason": TEXT,
+                      "report": record({name: TEXT for name in ("change", "finding", "none", "kept", "reverted", "fixed", "rejected")})}),
     "policies": POLICIES,
 })

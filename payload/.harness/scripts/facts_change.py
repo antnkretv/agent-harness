@@ -1,14 +1,19 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import re
+import subprocess
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, authored_files, forge, git, git_run, msg, processes, tracker
+from ci_common import BASE_BRANCH, agent_run_command, forge, git, git_run, methodology, msg, processes, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
-from task_workspace import Workspace
+from task_workspace import Workspace, dirty
+import text_data
 import text_templates
 
 
@@ -247,26 +252,149 @@ def retire(pipeline, step: dict) -> None:
     Workspace(pipeline.runtime.path).finish(pipeline.change().number)
 
 
-def reported(context, template: str, items: list[str]) -> None:
-    path, text = text_templates.head_report(str(context.path), template, context.head)
-    if not path:
-        raise RuntimeError(msg("gate_report_missing", template, context.head[:12], ", ".join(items) or "-"))
-    if missing := text_templates.uncovered(text, items):
-        raise RuntimeError(msg("gate_report_uncovered", path, ", ".join(missing)))
+EDIT_RUNNER = "code-edit"
+REPORTED = {
+    "simplify": ("report/simplify", lambda body: text_templates.render("report/simplify", {
+        "SimplifyReport": text_templates.form_text("SimplifyReport", body)})),
+    "self-check": ("report/self-check", lambda body: text_templates.render("report/self-check", {
+        "SelfCheckReport": text_templates.form_text("SelfCheckReport", body)})),
+}
+TOKENS = methodology("tokens.report")
+LINE = re.compile(rf"^- (?P<item>[^:\n]+?): (?P<kind>{TOKENS['change']}|{TOKENS['finding']}|{TOKENS['none']}): \S.*$", re.M)
+ANSWERS = {TOKENS["change"]: re.compile(rf"{TOKENS['kept']}|{TOKENS['reverted']}: \S.*"),
+           TOKENS["finding"]: re.compile(rf"{TOKENS['fixed']}: (?P<commit>[0-9a-f]{{7,40}})|{TOKENS['rejected']}: \S.*")}
+ANSWER = re.compile(r"(\d+): *(\S.*)")
+POINTS = re.compile(r"^1\. .*?(?=\n\n|\Z)", re.M | re.S)
+BUILD = ["python3", ".harness/kit/scripts/check/check-all.py"]
 
 
-def simplified(context) -> None:
-    fork = git_run("merge-base", context.data["base"], "HEAD", cwd=context.path).stdout.strip()
-    reported(context, "report/simplify", processes()["simplification"]["angles"] + authored_files(fork, context.path))
+def epoch(state: dict, head: str) -> int:
+    return len({item["head"] for item in state["rounds"] if item["head"] != head})
 
 
-def self_checked(context) -> None:
+def report_of(context, name: str, head: str = "") -> tuple[str, dict]:
+    head = head or context.head
+    return text_templates.task_report(str(context.path), REPORTED[name][0], context.data["branch"], head, epoch(context.state, head))
+
+
+def lines_of(data: dict) -> list[str]:
+    return json.loads(data.get("Lines") or "[]")
+
+
+def unanswered(data: dict) -> list[str]:
+    answers = json.loads(data.get("Answers") or "{}")
+    return [str(number) for number, line in enumerate(lines_of(data), 1)
+            if LINE.match(line)["kind"] in ANSWERS and str(number) not in answers]
+
+
+def inert(text: str) -> str:
+    return text_data.inert(text.strip()).replace("-->", "->")
+
+
+def write(context, path: str, name: str, data: dict) -> str:
+    answers = json.loads(data["Answers"])
+    body = "\n".join(f"- {number}. {line[2:]}" + (f"\n  - {answers[str(number)]}" if str(number) in answers else "")
+                     for number, line in enumerate(lines_of(data), 1))
+    template, render = REPORTED[name]
+    return text_templates.write_report(str(context.path), path, template, data, render(body))
+
+
+def self_check_points(context) -> str:
+    doc = next(step["doc"] for step in processes()["simplification"]["steps"] if step["id"] == "self-check")
+    return POINTS.search((context.path / doc).read_text(encoding="utf-8")).group(0)
+
+
+def edit_prompt(context, name: str) -> tuple[str, list[str]]:
     import agent_results
 
-    doc = next(step["doc"] for step in processes()["simplification"]["steps"] if step["id"] == "self-check")
-    reported(context, "report/self-check", agent_results.classes((context.path / doc).read_text(encoding="utf-8")))
+    values = {"WorkTree": context.path, "BaseRef": context.data["base"]}
+    if name == "simplify":
+        angles = processes()["simplification"]["angles"]
+        return text_templates.prompt("agent/simplify", {**values, "Angles": ", ".join(angles)}), angles
+    points = self_check_points(context)
+    return text_templates.prompt("agent/self-check", {**values, "SelfCheckItems": points}), agent_results.classes(points)
 
 
+def launch(context, name: str, before: str) -> None:
+    from process_config import ci_kind, fallback, runner_for
+    from session_results import session_result
+
+    tree = str(context.path)
+    text, items = edit_prompt(context, name)
+    runner = runner_for(EDIT_RUNNER, ci_kind("reviewer"))
+    prompt, log = context.state_path(f".{name}.prompt.md"), context.state_path(f".{name}.jsonl")
+    prompt.write_text(text, encoding="utf-8")
+    command = agent_run_command(runner["kind"], "edit", runner["model"], runner["effort"], str(prompt), str(log), workdir=tree,
+                                allowed=",".join(runner["tools"]["allow"]), disallowed=",".join(runner["tools"]["deny"]),
+                                minutes=fallback("timeoutMinutes"))
+    env = {key: value for key, value in os.environ.items() if key != "CLAUDE_CODE_REMOTE"}
+    done = subprocess.run(command, cwd=tree, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    row = session_result(str(log)) or {}
+    if done.returncode or row.get("is_error") or not row:
+        raise RuntimeError(msg("gate_edit_failed", name, (str(row.get("result") or "") or done.stderr).strip()[-1500:], log))
+    after = git("rev-parse", "HEAD", cwd=tree)
+    if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
+            or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
+        raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))
+    lines = [inert(found.group(0)) for found in LINE.finditer(str(row.get("result") or ""))]
+    if missing := [item for item in items if item not in {LINE.match(line)["item"] for line in lines}]:
+        raise RuntimeError(msg("gate_report_uncovered", name, ", ".join(missing), log))
+    write(context, "", name, {"SHA": after, "Branch": context.data["branch"], "Round": str(epoch(context.state, after)),
+                              "Lines": json.dumps(lines, ensure_ascii=False), "Answers": "{}"})
+
+
+def built(context) -> bool:
+    record = context.remembered("build", {})
+    return context.state.get("entry", {}).get("checks") == "none" or record.get("ok") and record.get("head") == context.head
+
+
+def edited(name: str):
+    def check(context, stage: dict, step: dict):
+        path, data = report_of(context, name)
+        if not path:
+            return act("launch")
+        if waiting := unanswered(data):
+            return act("answer", {"ReportPath": path, "ReportLines": ", ".join(waiting)})
+        return None if built(context) else act("build", {"BuildTail": context.remembered("build", {}).get("tail", "")})
+
+    return check
+
+
+def edit_agent(context, step, args, head: str = ""):
+    from pipeline_next import run_command
+
+    name = step.key.rpartition("/")[2]
+    path, data = report_of(context, name, head)
+    if not path:
+        launch(context, name, head)
+        return None
+    if waiting := unanswered(data):
+        raise RuntimeError(msg("gate_report_unanswered", path, ", ".join(waiting)))
+    outcome = run_command({"command": BUILD, "base": True}, context.data, context.state_path(".build.log"))
+    return lambda fresh: fresh.setdefault("facts", {}).update(build={"head": head, **outcome})
+
+
+def answer(context, step, args, head: str = ""):
+    head = head or context.head
+    found = [(name, *report_of(context, name, head)) for name in REPORTED]
+    name, path, data = next((item for item in found if item[1] and unanswered(item[2])), ("", "", {}))
+    if not path:
+        raise RuntimeError(msg("gate_answer_none"))
+    lines, answers = lines_of(data), json.loads(data["Answers"])
+    for given in args.answer:
+        parsed = ANSWER.fullmatch(given.strip())
+        number = int(parsed.group(1)) if parsed else 0
+        line = lines[number - 1] if 0 < number <= len(lines) else ""
+        rule = ANSWERS.get(LINE.match(line)["kind"]) if line else None
+        fits = rule.fullmatch(parsed.group(2)) if rule else None
+        commit = fits.groupdict().get("commit") if fits else None
+        if not fits or commit and (ancestor(context, commit, head) is not True or ancestor(context, commit, data["SHA"]) is not False):
+            raise RuntimeError(msg("gate_answer_invalid", given))
+        answers[str(number)] = inert(parsed.group(2))
+    write(context, path, name, {**data, "Answers": json.dumps(answers, ensure_ascii=False)})
+
+
+EDIT_VARIANTS = {"launch": (), "answer": ("ReportPath", "ReportLines"), "build": ("BuildTail",)}
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
@@ -281,12 +409,14 @@ FACTS = {
                        observe=observe_draft, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "MainClone")}, after="retire-workspace"),
-    "simplified": Fact(done=simplified),
-    "self-checked": Fact(done=self_checked),
+    "simplified": Fact(edited("simplify"), EDIT_VARIANTS, action="answer"),
+    "self-checked": Fact(edited("self-check"), EDIT_VARIANTS, action="answer"),
 }
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
                                            ("assume", {"action": "append", "default": [], "type": stated}),
                                            ("clarified", {"action": "store_true"}), ("sdd", {"default": ""}))),
     "retire-workspace": Action(apply=retire),
+    "edit-agent": Action(edit_agent),
+    "answer": Action(answer, flags=(("answer", {"action": "append", "default": [], "metavar": "N"}),)),
 }

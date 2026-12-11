@@ -42,7 +42,6 @@ CALL = re.compile(r"""\btext_templates\.render\(\s*["']([^"']+)["']""")
 COMMAND = re.compile(r"\btext_templates\.py render ([a-z0-9-]+/[a-z0-9-]+)")
 RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "ChangeAttribution", "ChangeReports", "SessionLink", "SessionModel"}
 REPORTS = ("report/simplify", "report/self-check")
-REPORT_LINE = r"^- `?{}`?: +\S"
 PUBLISHED = ("comment/", "issue/")
 DESCRIPTION = "change/description"
 COMMIT = "commit/message"
@@ -370,19 +369,29 @@ def command_form(args: argparse.Namespace) -> int:
     return 0
 
 
-def head_report(tree: str, template: str, head: str) -> tuple[str, str]:
+def task_report(tree: str, template: str, branch: str, head: str, round_: int | None = None) -> tuple[str, dict]:
     folder = sessions_dir(Path(tree))
     found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
         if folder.is_dir() else []
     for path in found:
-        body = path.read_text(encoding="utf-8")
-        if text_data.marked(body, template).get("SHA") == head:
-            return str(path), text_data.unmarked(body)
-    return "", ""
+        data = text_data.marked(path.read_text(encoding="utf-8"), template)
+        if (data.get("SHA") and data.get("Branch") == branch and (round_ is None or data.get("Round") == str(round_))
+                and git_run("merge-base", "--is-ancestor", data["SHA"], head, cwd=tree, check=False).returncode == 0):
+            return str(path), data
+    return "", {}
 
 
-def uncovered(text: str, items: list[str]) -> list[str]:
-    return [item for item in items if not re.search(REPORT_LINE.format(re.escape(item)), text, re.M)]
+def form_text(name: str, body: str) -> str:
+    return text_forms.located(variables()[name]["form"])[1].strip().replace(text_forms.FILL, body)
+
+
+def write_report(tree: str, path: str, template: str, data: Mapping[str, str], text: str) -> str:
+    folder = sessions_dir(Path(tree))
+    folder.mkdir(parents=True, exist_ok=True)
+    path = path or str(folder / f"{template.replace('/', '-')}-{text_data.digest(text + data['SHA'])[:12]}.md")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text + "\n\n" + mark(template, {**data, "Digest": text_data.digest(text)}) + "\n")
+    return path
 
 
 def emit(out: str | None, text: str, name: str) -> None:
@@ -460,8 +469,10 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
             found["ChangeIssues"] = "\n".join(tracker.link_phrase(key, closing)
                                               for closing in (True, False) for key in links if links[key] is closing)
     if "ChangeReports" in used:
-        head = git("rev-parse", "HEAD")
-        found["ChangeReports"] = "\n\n".join(text.strip() for _, text in (head_report(ROOT, name, head) for name in REPORTS) if text)
+        head, branch = git("rev-parse", "HEAD"), git("branch", "--show-current")
+        found["ChangeReports"] = "\n\n".join(
+            text_data.unmarked(Path(path).read_text(encoding="utf-8")).strip()
+            for path, _ in (task_report(ROOT, name, branch, head) for name in REPORTS) if path)
     if "ChangeStats" in used and (args.session or published):
         try:
             kept = change_cost.kept(published) if published else None
@@ -585,8 +596,6 @@ def command_render(args: argparse.Namespace) -> int:
     body = text + "\n"
     if args.template.startswith(PUBLISHED):
         body = published(args.template, text, data)
-    elif args.template in REPORTS:
-        body = text + "\n\n" + mark(args.template, {"SHA": git("rev-parse", "HEAD"), "Digest": text_data.digest(text)}) + "\n"
     elif args.template == DESCRIPTION:
         record = mark(args.template, {**data, "Digest": text_data.digest(text)})
         body = text + "\n\n" + record + ("\n\n" + tail if tail else "") + "\n"

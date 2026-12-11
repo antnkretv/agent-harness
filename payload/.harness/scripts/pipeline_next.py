@@ -478,8 +478,7 @@ class Session(Course):
                 return None
             return pipeline_facts.act("command", tail=ack.get("tail", ""))
         if kind == "agent":
-            epoch = len({item["head"] for item in self.state["rounds"] if item["head"] != self.head})
-            if (ack.get("epoch") == epoch) if step.get("scope") == "round" else (ack.get("head") == self.head):
+            if ack.get("head") == self.head:
                 return None
             return pipeline_facts.act("ack")
         return None
@@ -664,8 +663,7 @@ class TaskSession(Session):
         def change(fresh: dict) -> None:
             if args.done:
                 stage, step = offer.acks[args.done]
-                fresh["acks"][engine.key(stage, step)] = {
-                    "head": head, "epoch": len({item["head"] for item in fresh["rounds"] if item["head"] != head})}
+                fresh["acks"][engine.key(stage, step)] = {"head": head}
             for item in changes:
                 if item:
                     item(fresh)

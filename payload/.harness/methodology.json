@@ -278,9 +278,27 @@
       "audit": true,
       "angles": ["Повторное использование", "Упрощение", "Эффективность", "Уровень правки"],
       "steps": [
-        {"id": "simplify", "executor": "agent", "needs": ["committed"], "done": ["simplified"], "scope": "round"},
+        {
+          "id": "simplify",
+          "executor": "agent",
+          "needs": ["committed"],
+          "done": ["simplified"],
+          "prompts": {
+            "launch": {"run": "simplify", "action": "edit-agent", "prompt": ".harness/kit/prompts/session/command.md"},
+            "build": {"run": "simplify", "action": "edit-agent", "prompt": ".harness/kit/prompts/session/command.md"}
+          }
+        },
         {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]},
-        {"id": "self-check", "executor": "agent", "needs": ["clean"], "done": ["self-checked"], "scope": "round"}
+        {
+          "id": "self-check",
+          "executor": "agent",
+          "needs": ["clean"],
+          "done": ["self-checked"],
+          "prompts": {
+            "launch": {"run": "self-check", "action": "edit-agent", "prompt": ".harness/kit/prompts/session/command.md"},
+            "build": {"run": "self-check", "action": "edit-agent", "prompt": ".harness/kit/prompts/session/command.md"}
+          }
+        }
       ]
     },
     "draft-pr": {
@@ -531,7 +549,11 @@
     "localRound": "Локальный круг",
     "statusPrefix": "review",
     "findingsWaiver": "Отложено по просьбе:",
-    "sizeReason": "Превышение размера:"
+    "sizeReason": "Превышение размера:",
+    "report": {
+      "change": "правка", "finding": "находка", "none": "нет", "kept": "оставлено", "reverted": "откатано", "fixed": "исправлено",
+      "rejected": "отклонено"
+    }
   },
   "policies": {
     "findings": {
