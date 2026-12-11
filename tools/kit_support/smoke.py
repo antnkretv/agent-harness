@@ -345,7 +345,8 @@ class Smoke:
         run(["git", "checkout", "-q", "--", PROJECT], self.repo)
         self.check("defaults_refilled", "rounds" in refilled["modules"]["agents"]["settings"]
                    and "lines" in refilled["rules"]["pr-size"]["settings"] and refilled["rules"]["pr-size"]["settings"]["files"] == 77
-                   and refilled["ignored"] == self.read_json(PROJECT)["ignored"] and "**/Migrations/**" not in refilled["ignored"])
+                   and refilled["ignored"] == self.read_json(PROJECT)["ignored"]
+                   and ("**/Migrations/**" in refilled["ignored"]) == ("dotnet" in self.adapters))
         self.check("sessions_shared", len(folders) == 1 and kept.is_file() and not kept.is_relative_to(self.repo)
                    and "/sessions/" in kept.as_posix())
         lock = self.read_json(LOCK)["kit"]
