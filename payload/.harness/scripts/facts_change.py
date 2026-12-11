@@ -4,7 +4,7 @@ import argparse
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, forge, git, git_run, msg, processes, tracker
+from ci_common import BASE_BRANCH, authored_files, forge, git, git_run, msg, processes, tracker
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -256,8 +256,6 @@ def reported(context, template: str, items: list[str]) -> None:
 
 
 def simplified(context) -> None:
-    from generated_sources import authored_files
-
     fork = git_run("merge-base", context.data["base"], "HEAD", cwd=context.path).stdout.strip()
     reported(context, "report/simplify", processes()["simplification"]["angles"] + authored_files(fork, context.path))
 

@@ -15,8 +15,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 import ci_common  # noqa: E402
-from ci_common import TASK_BASE, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, msg, gate_git, kit_record, template_content, tracked  # noqa: E402
-from generated_sources import generated  # noqa: E402
+from ci_common import TASK_BASE, HARNESS_BLOCK, KIT_ROLES, ROOT, UNCHECKED, app_prefix, forge, get_records, ignored, msg, gate_git, kit_record, template_content, tracked  # noqa: E402
 import tool_pins  # noqa: E402
 
 SOURCE_SUFFIXES = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".astro"}
@@ -139,7 +138,7 @@ def main() -> int:
     node = "node" in tool_pins.stacks()
     for path in sorted(set(paths)):
         file = Path(ROOT, path)
-        if not file.is_file() or generated(path) or template_content(path):
+        if not file.is_file() or ignored(path) or template_content(path):
             continue
         if file.name == ".editorconfig" or file.name.endswith(".globalconfig"):
             if re.search(rf"^\s*build_property\.{AUTHORED}\s*=", file.read_text(encoding="utf-8"), re.MULTILINE | re.IGNORECASE):
@@ -190,7 +189,7 @@ def main() -> int:
             print(error.stderr, file=sys.stderr)
 
     changed = sorted(path for path in diffed
-                     if not kit_record(path) and not (Path(ROOT, path).is_file() and generated(path)))
+                     if not kit_record(path) and not (Path(ROOT, path).is_file() and ignored(path)))
     for path in changed:
         file = Path(ROOT, path)
         if not file.is_file() or not policy_file(path):

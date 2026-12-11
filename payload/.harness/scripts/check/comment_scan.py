@@ -5,7 +5,7 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, generated, kit_layer, listed, machine_text, msg, kit_record, rule_setting, rules_by_id, say, skill_path, test_file, tracked
+from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, ignored, kit_layer, listed, machine_text, msg, kit_record, rule_setting, rules_by_id, say, skill_path, test_file, tracked
 
 TOOL = "check-comments"
 STANDARD = rules_by_id()["comment-layer"]["doc"]
@@ -192,7 +192,7 @@ def blocks(found: list[tuple[int, str, str]]) -> list[list[tuple[int, str, str]]
 def inspect(path: str) -> list[tuple[int, str, str]]:
     with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as handle:
         text = handle.read()
-    if not family(path, text) or generated(path, text):
+    if not family(path, text) or ignored(path):
         return []
 
     found = comment_lines(path, text)

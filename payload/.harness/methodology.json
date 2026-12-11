@@ -146,8 +146,7 @@
       "gate": ".harness/kit/scripts/check/check-pr-size.py",
       "settings": {
         "files": {"shape": "number", "default": 50, "minimum": 1},
-        "lines": {"shape": "number", "default": 1500, "minimum": 1},
-        "exclude": {"shape": "texts", "default": ["*.lock", ".harness/project/lock.json", "*.lock.json", "*-lock.json", "*-lock.yaml"]}
+        "lines": {"shape": "number", "default": 1500, "minimum": 1}
       }
     }
   ],

@@ -21,7 +21,7 @@ from ci_common import (  # noqa: E402
     UNCHECKED,
     base_ref,
     changed_since,
-    generated,
+    ignored,
     listed,
     glossary_patterns,
     kit_layer,
@@ -165,7 +165,7 @@ def selectable(paths: list[str]) -> list[str]:
     for path in paths:
         if not checked(path):
             continue
-        if (skill_path(path) or (machine_text(path) and not registry_path(path)) or generated(path) or kit_record(path)
+        if (skill_path(path) or (machine_text(path) and not registry_path(path)) or ignored(path) or kit_record(path)
                 or kit_layer(path)):
             continue
         if not os.path.isfile(os.path.join(ROOT, path)):

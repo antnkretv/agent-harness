@@ -482,14 +482,14 @@ class Smoke:
     def update(self) -> None:
         """Обновление до следующей версии ставит ее файлы, а повторный apply ничего не меняет."""
         written = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
-        self.check("defaults_written", {"files", "lines", "exclude"} <= set(written))
+        self.check("defaults_written", {"files", "lines"} <= set(written))
 
         def edited(text: str) -> str:
             data = json.loads(text)
             rule = next(rule for rule in data["rules"] if rule["id"] == "pr-size")
             rule["settings"]["files"]["default"] = written["files"] + 10
             rule["settings"]["extra"] = {"shape": "number", "default": 7}
-            del rule["settings"]["exclude"]
+            del rule["settings"]["lines"]
             return json_text(data)
 
         version = following(self.kit)
@@ -505,7 +505,7 @@ class Smoke:
         self.installed = newer
         after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
-        self.check("defaults_upgrade", after.get("files") == written["files"] and after.get("extra") == 7 and "exclude" not in after)
+        self.check("defaults_upgrade", after.get("files") == written["files"] and after.get("extra") == 7 and "lines" not in after)
         self.commit(f"chore: установка комплекта {version}")
         self.released(newer)
         self.settled("update")

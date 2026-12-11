@@ -27,9 +27,10 @@ from ci_common import (  # noqa: E402
     app_prefix,
     dated,
     doc_path,
-    generated_path,
+    foreign,
     get_list,
     harness_file,
+    ignored,
     heading_anchor,
     kit_owned,
     linked,
@@ -161,7 +162,7 @@ def resolved_links(path: str, base: str | None = None) -> list[tuple[str, str, s
     return links
 
 
-def ignored(paths: set[str]) -> set[str]:
+def git_ignored(paths: set[str]) -> set[str]:
     inside = sorted(path for path in paths if path != ".." and not path.startswith("../"))
     kit = {path for path in inside if path.rstrip("/") == KIT_LINK or path.startswith(KIT_LINK + "/")}
     inside = [path for path in inside if path not in kit]
@@ -178,7 +179,7 @@ def check_links(files: list[str]) -> list[str]:
             if not os.path.exists(resolved):
                 written = posixpath.normpath(target.partition("#")[0].lstrip("/"))
                 missing.append((path, target, {resolved, written}))
-    skipped = ignored({place for _, _, places in missing for place in places})
+    skipped = git_ignored({place for _, _, places in missing for place in places})
     return [f"{path} => {target}" for path, target, places in missing if not places & skipped]
 
 
@@ -234,9 +235,9 @@ def mermaid_documents(every: list[str]) -> list[str]:
 
 
 def anchor_documents(every: list[str], kit: bool = False) -> list[str]:
-    owned = set() if kit else kit_owned()
+    owned = kit_owned()
     return [f for f in every if (f.endswith((".md", ".mdc")) or f in ROOT_ENTRY_DOCS)
-            and (kit or not skill_path(f)) and not generated_path(f) and f not in owned]
+            and (kit or not skill_path(f)) and not (ignored(f) if kit else foreign(f, owned))]
 
 
 def strip_fences(text: str) -> list[str]:
@@ -669,21 +670,21 @@ def code_paths(path: str) -> list[str]:
 def check_code_paths(files: list[str]) -> list[str]:
     owned = kit_owned()
     missing = []
-    for path in (f for f in files if f.endswith((".md", ".mdc")) and f not in owned):
+    for path in (f for f in files if f.endswith((".md", ".mdc")) and not foreign(f, owned)):
         for place in code_paths(path):
             rooted_place = posixpath.normpath(place.lstrip("/"))
             local = posixpath.normpath(posixpath.join(posixpath.dirname(path), place))
             if any(os.path.exists(os.path.join(ROOT, option)) for option in (rooted_place, local)):
                 continue
             missing.append((path, place, rooted_place))
-    skipped = {place.rstrip("/") for place in ignored({variant for _, _, place in missing for variant in (place, place + "/")})}
+    skipped = {place.rstrip("/") for place in git_ignored({variant for _, _, place in missing for variant in (place, place + "/")})}
     return [f"{path} => `{place}`" for path, place, rooted_place in missing if rooted_place not in skipped]
 
 
 def check_link_texts(files: list[str]) -> list[str]:
     owned = kit_owned()
     found = []
-    for path in (f for f in files if f.endswith((".md", ".mdc")) and f not in owned):
+    for path in (f for f in files if f.endswith((".md", ".mdc")) and not foreign(f, owned)):
         for text, target in re.findall(r"\[([^\]]*)\]\(([^)]+)\)", prose_links(readable(os.path.join(ROOT, path)))):
             target = unquote(destination(target)).partition("#")[0]
             name = text.strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip("`")

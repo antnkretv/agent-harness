@@ -98,8 +98,7 @@ arch(storage): отделить контракт хранилища от EF Core
 - PR несет одну тему: новая несвязанная работа идет отдельным PR.
   {{#if setting:agents.findings=same-pr}}Попутная находка остается здесь по [`ah-scope-findings.md`](../.agents/rules/ah-scope-findings.md).{{else}}С попутной находкой поступают по [`ah-scope-findings.md`](../.agents/rules/ah-scope-findings.md).{{/if}}
 - Предел размера PR задает правило `pr-size` манифеста: число файлов и строк диффа без путей
-  `ignored`, вендорного `.specify/`, шаблонов
-  `rules.pr-size.settings.exclude`, файлов с ролями `managed` и `json` в `.harness/kit/state/files.json` и
+  `ignored`, вендорного `.specify/`, файлов с ролями `managed` и `json` в `.harness/kit/state/files.json` и
   содержимого блоков harness в файлах с ролью `block`: их пишет установщик из комплекта, а строки блока
   project считаются. Release PR и обратное слияние несут уже проверенные PR и не считаются.
   - PR сверх предела делится в стек: следующий PR открывается с base на head предыдущего и несет свою

@@ -14,8 +14,7 @@ from urllib.request import url2pathname
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, UNCHECKED, annotation, tracked  # noqa: E402
-from generated_sources import generated as owned_generated  # noqa: E402
+from ci_common import ROOT, UNCHECKED, annotation, ignored, tracked  # noqa: E402
 from tool_pins import solution_projects  # noqa: E402
 
 LOG_NAME = "diagnostics.sarif"
@@ -23,10 +22,10 @@ SEMANTIC = re.compile(r"DiagnosticSuppressor \{ Suppression Id: [A-Z]+\d+, Suppr
 SOURCE_FILES = frozenset(tracked())
 
 
-def generated(path: str) -> bool:
+def skipped(path: str) -> bool:
     relative = (os.path.relpath(path, ROOT) if os.path.isabs(path) else path).replace(os.sep, "/")
     if relative in SOURCE_FILES:
-        return owned_generated(relative)
+        return ignored(relative)
     return not relative.startswith("../") and "/obj/" in relative
 
 
@@ -95,7 +94,7 @@ def diagnostics(path: str, folder: str) -> list[tuple[str, int, int, str, str, s
         about = rule_texts(run)
         for result in run.get("results", []):
             source = location(result)
-            if result.get("suppressions") and (generated(source[0]) or semantic_suppression(result)):
+            if result.get("suppressions") and (skipped(source[0]) or semantic_suppression(result)):
                 continue
             text = result.get("message", {}).get("text", "")
             rule = result.get("ruleId", "?")

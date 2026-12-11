@@ -6,9 +6,8 @@ import os
 import re
 from dataclasses import dataclass, field
 
-from ci_common import git, git_run, kit_owned, linked, msg, placed_digest, record_files
-from generated_sources import authored
-from manifest import methodology, rule_setting
+from ci_common import foreign, git, git_run, kit_owned, linked, msg, placed_digest, record_files
+from manifest import methodology
 
 
 def body_chars() -> int:
@@ -299,8 +298,8 @@ def expected(data: str) -> list[str]:
             paths += PLACE.findall(handle.read())
     except FileNotFoundError:
         pass
-    owned, exclude = kit_owned(), rule_setting("pr-size", "exclude")
-    return sorted({path for path in paths if authored(path, owned, exclude)})
+    owned = kit_owned()
+    return sorted({path for path in paths if not foreign(path, owned)})
 
 
 def unread(read: list[str], wanted: list[str]) -> list[str]:

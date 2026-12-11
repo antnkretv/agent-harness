@@ -8,9 +8,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import (TASK_BASE, ROOT, block_lines, change_body, kit_owned,  # noqa: E402
+from ci_common import (TASK_BASE, ROOT, authored_files, block_lines, change_body, foreign, kit_owned,  # noqa: E402
                        shell_files, msg, release_change, gate_git, git)
-from generated_sources import authored, authored_files  # noqa: E402
 from manifest import methodology, rule_setting, rules_by_id  # noqa: E402
 from markdown_text import without_code  # noqa: E402
 
@@ -79,8 +78,8 @@ def main() -> int:
         print("\n".join(authored_files(fork)))
         return 0
     entries = shell_files()
-    owned, exclude = kit_owned(entries), rule_setting("pr-size", "exclude")
-    rows = [row for row in numstat(fork, "HEAD") if authored(row[0], owned, exclude)]
+    owned = kit_owned(entries)
+    rows = [row for row in numstat(fork, "HEAD") if not foreign(row[0], owned)]
     files, lines, label = rule_setting("pr-size", "files"), rule_setting("pr-size", "lines"), methodology("tokens.sizeReason")
     blocks = {path for path, entry in entries.items() if entry.get("role") == "block"}
     project = project_lines(fork, [path for path, _ in rows if path in blocks])
