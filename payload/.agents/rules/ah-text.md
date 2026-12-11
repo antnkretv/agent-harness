@@ -246,8 +246,8 @@ Python, shell и другие стеки следуют одним требов�
 `./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py --glossary`; гейт `prose` отклоняет
 отставшие файлы.
 
-Уровень терминов глоссария и точные исключения значений реестров задают `rules.prose.settings.glossaryLevel` и
-`rules.prose.settings.glossaryValueExceptions` ([параметры `prose`]({{harness.docs}}/harness-parameters.md#prose)).{{/if}}
+Уровень терминов глоссария и точные исключения значений реестров задают `modules.prose.settings.glossaryLevel` и
+`modules.prose.settings.glossaryValueExceptions` ([параметры `prose`]({{harness.docs}}/harness-parameters.md#prose)).{{/if}}
 
 Самодостаточность, адресат, достоверность причины и необходимость текста проверяют вычитка и ревью
 по этому стандарту. Сокращение не меняет условие отказа, аргументы, действие или контракт

@@ -54,7 +54,7 @@ POLICIES = record({
     "permissions": record({"deny": listed(record({"id": ID, "bash": TEXT, "prefix": {"shape": "flag", "required": True}}), "id")}),
 })
 METHODOLOGY = record({
-    "rules": listed(record({"id": ID, "module": {**RULE["module"], "required": True}},
+    "rules": listed(record({"id": ID},
                            {**RULE, "settings": {"shape": "object", "names": "[a-z][A-Za-z]*", "each": {"shape": "object"}}}), "id"),
     "checks": listed(record({"id": ID, "doc": RULE["doc"], "gate": TEXT}, {"base": FLAG, "copies": RULE["copies"]}), "id"),
     "runner": ID, "auditRunner": ID,

@@ -26,7 +26,7 @@ PROVIDER = {"shape": "object", "properties": {
     "strayCredentials": {**ARGV, "pattern": "[A-Z][A-Z0-9_]*", "minimum": 0}, "denies": {**ARGV, "minimum": 0}}}
 NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 12, 14
 MODULE_FIELDS = frozenset({"question", "item", "requires", "events", "readsIssues", "agent", "secretsUse",
-                           "select", "default", "required", "off", "settings", "extensions"})
+                           "select", "default", "required", "off", "settings", "extensions", "gates"})
 EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
                               "origin", "workflows", "policies", "machineText"})
 SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "kind", "sources", "required", "default",

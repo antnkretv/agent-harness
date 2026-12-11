@@ -30,10 +30,10 @@ from ci_common import (  # noqa: E402
     msg,
     kit_record,
     say,
+    setting,
     program,
     provisioning,
     reported,
-    rule_setting,
     skill_path,
 )
 
@@ -55,7 +55,7 @@ COORDINATE = re.compile(
 
 
 GLOSSARY_RULE = ".vale/styles/HumanizedText/Glossary.yml"
-REGISTRY_FILES = ("messages.env", *rule_setting("prose", "localeDictionaries"))
+REGISTRY_FILES = ("messages.env", *setting("prose", "localeDictionaries"))
 VALUES_FORMAT = ".messages.txt"
 
 
@@ -75,7 +75,7 @@ def glossary_rule() -> str | None:
     lines = [
         "extends: substitution",
         "message: " + quoted(msg("vale_glossary_rule", "%s", "%s")),
-        "level: " + rule_setting("prose", "glossaryLevel"),
+        "level: " + setting("prose", "glossaryLevel"),
         "scope: text",
         "ignorecase: true",
         "nonword: true",
@@ -216,7 +216,7 @@ def lint_registries(vale: str, paths: list[str]) -> list[dict]:
     entries = []
     glossary_exceptions = {
         (entry["path"], entry["key"], entry["value"])
-        for entry in rule_setting("prose", "glossaryValueExceptions")
+        for entry in setting("prose", "glossaryValueExceptions")
     }
     for path in paths:
         with open(os.path.join(ROOT, path), encoding="utf-8") as handle:

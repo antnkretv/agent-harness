@@ -94,6 +94,7 @@
       "off": {
         "reason": "в проекте нет трекера задач"
       },
+      "gates": {"pr-issue-link": {"gate": ".harness/kit/scripts/check/check-pr-issue-link.py"}},
       "settings": {
         "priorities": {"shape": "texts", "kind": "decision", "default": ["P1", "P2", "P3"]}
       },
@@ -249,7 +250,8 @@
     "ci": {
       "question": "Включить гейты в CI?",
       "select": {"max": 0},
-      "off": {"reason": "гейты в CI не подключены"}
+      "off": {"reason": "гейты в CI не подключены"},
+      "gates": {"workflow-shell": {"gate": ".harness/kit/scripts/check/check-workflow-shell.py"}, "workflow-names": {"gate": ".harness/kit/scripts/check/check-workflow-names.py"}}
     },
     "review": {
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
@@ -258,7 +260,8 @@
       "events": true,
       "readsIssues": true,
       "select": {"max": 0},
-      "off": {"reason": "круг ревью в CI не подключен"}
+      "off": {"reason": "круг ревью в CI не подключен"},
+      "gates": {"review-label": {"gate": ".harness/kit/scripts/check/check-review-label.py"}}
     },
     "issue-agent": {
       "secretsUse": "агент задач в CI; нужны с первого обращения к нему в задаче или запросе",
@@ -343,6 +346,7 @@
       "item": "Spec Kit",
       "select": {"min": 1, "max": 1},
       "off": {"reason": "фичи ведутся без спецификаций"},
+      "gates": {"requirements-registry": {"gate": ".harness/kit/scripts/check/check-requirements-registry.py"}},
       "extensions": {"speckit": {"title": "Spec Kit", "machineText": [".specify/", "specs/"]}}
     },
     "release": {
@@ -359,12 +363,32 @@
     "prose": {
       "item": "Vale",
       "select": {"max": 0},
-      "off": {"reason": "тексты проекта не проверяет Vale"}
+      "off": {"reason": "тексты проекта не проверяет Vale"},
+      "gates": {
+        "prose": {
+          "gate": ".harness/kit/scripts/check/vale-lint.py",
+          "inputs": [
+            ".vale.ini", ".vale/", ".harness/kit/scripts/code_text.py", ".harness/kit/scripts/text_primitives.py", ".harness/kit/scripts/ci_common.py",
+            ".harness/kit/lib/manifest.py", ".harness/project/manifest.json"
+          ]
+        }
+      },
+      "settings": {
+        "glossaryLevel": {"shape": "choice", "values": ["suggestion", "warning"], "kind": "decision", "default": "suggestion"},
+        "glossaryValueExceptions": {
+          "shape": "records",
+          "fields": {"required": ["path", "key", "value", "reason"]},
+          "kind": "decision",
+          "default": []
+        },
+        "localeDictionaries": {"shape": "texts", "kind": "decision", "default": ["ru.json"]}
+      }
     },
     "secret-scan": {
       "item": "gitleaks",
       "select": {"max": 0},
-      "off": {"reason": "скан секретов gitleaks не подключен"}
+      "off": {"reason": "скан секретов gitleaks не подключен"},
+      "gates": {"secret-scan": {"gate": ".gitleaks.toml"}}
     },
     "notifications": {
       "requires": ["release|alert-triage"],

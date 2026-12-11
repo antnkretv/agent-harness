@@ -159,7 +159,7 @@ def check_paths(problems: list[str]) -> None:
     for rule in rules_by_id().values():
         if "off" in rule:
             continue
-        for path in (rule["doc"], *([rule["gate"]] if rule.get("gate") else [])):
+        for path in [rule[key] for key in ("doc", "gate") if rule.get(key)]:
             check_target(path, msg("pipeline_where_rule", rule["id"]), problems)
     for name in ("findings", "authorship"):
         check_target(methodology(f"policies.{name}")["doc"], msg("pipeline_where_policy", name), problems)
@@ -500,7 +500,7 @@ def check_references(methodology: dict, problems: list[str]) -> None:
             problems.append(msg("pipeline_contract_runner", where, "runner", name))
         elif "effort" not in known[name]:
             problems.append(msg("pipeline_runner_no_effort", where, name))
-    rules = kit_gates(methodology)
+    rules = kit_gates(methodology, manifest_catalog())
     for name, process in declared.items():
         for step in process["steps"]:
             stage = f"processes.{name}.{step['id']}"
@@ -663,7 +663,7 @@ def check_entries(methodology: dict, problems: list[str]) -> None:
             check_target(entry["delegate"], f"entries.{name}.delegate", problems)
         if entry["kind"] == "agent":
             try:
-                engine.audit_processes(pipeline, methodology["processes"], kit_gates(methodology))
+                engine.audit_processes(pipeline, methodology["processes"], kit_gates(methodology, manifest_catalog()))
             except Blocked as error:
                 problems.append(f"entries.{name}: {error}")
 

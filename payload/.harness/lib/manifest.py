@@ -272,8 +272,13 @@ def off_texts(catalog: dict, project: dict, path: str) -> dict:
     return {"reason": off.get("reason", msg("off_module", name)), "module": path}
 
 
-def kit_gates(methodology: dict) -> dict[str, dict]:
-    return {record["id"]: record for record in [*methodology.get("checks", []), *methodology.get("rules", [])]}
+def module_gates(catalog: dict) -> list[dict]:
+    return [{"id": name, "module": module, **gate} for module, spec in (catalog.get("modules") or {}).items()
+            for name, gate in (spec.get("gates") or {}).items()]
+
+
+def kit_gates(methodology: dict, catalog: dict) -> dict[str, dict]:
+    return {record["id"]: record for record in [*methodology.get("checks", []), *methodology.get("rules", []), *module_gates(catalog)]}
 
 
 def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
@@ -283,11 +288,12 @@ def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
     for record in methodology.get("rules", []):
         record = dict(record)
         known.add(record.get("id"))
-        entry = given.get(record.get("id"))
-        if switched_off(entry):
+        if switched_off(given.get(record.get("id"))):
             record["off"] = manifest_off()
-        elif record.get("module") not in paths:
-            record["off"] = off_texts(catalog, project, str(record.get("module")))
+        records.append(record)
+    for record in module_gates(catalog):
+        if record["module"] not in paths:
+            record["off"] = off_texts(catalog, project, record["module"])
         records.append(record)
     return records + [{"id": name, **record} for name, record in given.items()
                       if name not in known and isinstance(record, dict) and not switched_off(record)]

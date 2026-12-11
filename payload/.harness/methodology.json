@@ -1,37 +1,15 @@
 {
   "rules": [
-    {"id": "secret-scan", "module": "secret-scan", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".gitleaks.toml"},
     {
       "id": "diagnostic-integrity",
-      "module": "core",
       "doc": "{{harness.docs}}/gates.md#целостность-диагностики",
       "gate": ".harness/kit/scripts/check/check-diagnostic-integrity.py"
     },
-    {"id": "commit-format", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
-    {"id": "findings-in-pr", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
-    {"id": "agent-signature", "module": "core", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
-    {
-      "id": "prose",
-      "module": "prose",
-      "doc": ".agents/rules/ah-text.md",
-      "gate": ".harness/kit/scripts/check/vale-lint.py",
-      "settings": {
-        "glossaryLevel": {"shape": "choice", "values": ["suggestion", "warning"], "default": "suggestion"},
-        "glossaryValueExceptions": {
-          "shape": "records",
-          "fields": {"required": ["path", "key", "value", "reason"]},
-          "default": []
-        },
-        "localeDictionaries": {"shape": "texts", "default": ["ru.json"]}
-      },
-      "inputs": [
-        ".vale.ini", ".vale/", ".harness/kit/scripts/code_text.py", ".harness/kit/scripts/text_primitives.py", ".harness/kit/scripts/ci_common.py",
-        ".harness/kit/lib/manifest.py", ".harness/project/manifest.json"
-      ]
-    },
+    {"id": "commit-format", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
+    {"id": "findings-in-pr", "doc": ".harness/kit/process.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
+    {"id": "agent-signature", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {
       "id": "comment-layer",
-      "module": "core",
       "doc": ".agents/rules/ah-code-comments.md",
       "gate": ".harness/kit/scripts/check/check-comments.py",
       "settings": {
@@ -47,31 +25,21 @@
     },
     {
       "id": "text-registry",
-      "module": "core",
       "doc": "{{harness.docs}}/gates.md#реестры-текста",
       "gate": ".harness/kit/scripts/check/check-text-registry.py"
     },
     {
       "id": "adr-reference",
-      "module": "core",
       "doc": ".agents/rules/ah-documentation.md",
       "gate": ".harness/kit/scripts/check/check-adr-refs.py"
     },
     {
       "id": "tool-pins",
-      "module": "core",
       "doc": "{{harness.docs}}/harness-parameters.md#внешние-зависимости",
       "gate": ".harness/kit/scripts/check/check-tool-pins.py"
     },
     {
-      "id": "requirements-registry",
-      "module": "sdd/speckit",
-      "doc": ".agents/rules/ah-specs.md#трассируемость-fr-nnn",
-      "gate": ".harness/kit/scripts/check/check-requirements-registry.py"
-    },
-    {
       "id": "docs-structure",
-      "module": "core",
       "doc": ".agents/rules/ah-documentation.md",
       "gate": ".harness/kit/scripts/check/check-docs.py",
       "settings": {
@@ -82,37 +50,20 @@
         }
       }
     },
-    {"id": "agent-files", "module": "core", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
+    {"id": "agent-files", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
     {
       "id": "doc-symbols",
-      "module": "core",
       "doc": ".agents/rules/ah-documentation.md",
       "gate": ".harness/kit/scripts/check/check-doc-symbols.py",
       "settings": {"live": {"shape": "texts", "default": []}}
     },
     {
       "id": "test-usefulness",
-      "module": "core",
       "doc": ".agents/rules/ah-test-usefulness.md",
       "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
-    {"id": "workflow-shell", "module": "core", "doc": "{{harness.docs}}/gates.md#имена-шагов", "gate": ".harness/kit/scripts/check/check-workflow-shell.py"},
-    {
-      "id": "workflow-names",
-      "module": "git/github",
-      "doc": "{{harness.docs}}/gates.md#имена-шагов",
-      "gate": ".harness/kit/scripts/check/check-workflow-names.py"
-    },
-    {
-      "id": "review-label",
-      "module": "review",
-      "doc": "{{harness.docs}}/gates.md#отказ-круга-виден-на-pr",
-      "gate": ".harness/kit/scripts/check/check-review-label.py"
-    },
-    {"id": "pr-issue-link", "module": "tracker", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-pr-issue-link.py"},
     {
       "id": "pr-size",
-      "module": "core",
       "doc": ".harness/kit/process.md#3-pull-requests",
       "gate": ".harness/kit/scripts/check/check-pr-size.py",
       "settings": {

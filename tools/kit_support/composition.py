@@ -25,7 +25,7 @@ from installer.documents import block_of, markers
 from installer.render import AGENT_SERVERS, fragment_folder
 from installer.links import installed_links, installed_test
 from installer.cli import archive_commands
-from installer.verify import purpose_key
+from installer.verify import purpose_key, shipped_module
 from installer.resources import (
     TEMPLATES as INSTALLER_MESSAGES,
     DOCS_TOKEN,
@@ -125,7 +125,8 @@ def composition(kit: dict) -> list[str]:
             problems.append(msg("kit_place_unknown", path, meta["place"]))
         if posixpath.basename(path) in GIT_READ and place_of(meta.get("role", "managed"), meta.get("place", "")) != "shell":
             problems.append(msg("kit_git_read_place", path))
-    for record in methodology["rules"]:
+    for record in [*methodology["rules"], *shipped_module("lib/manifest.py").module_gates(modules)]:
+        record = {"module": "core", **record}
         meta = kit["files"].get(source_of(record.get("gate") or ""))
         if record["module"] not in paths:
             problems.append(msg("kit_rule_module_unknown", record["id"], record["module"]))

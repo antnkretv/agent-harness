@@ -142,8 +142,6 @@ def configured(s: Session) -> dict:
 def rule_entries(s: Session, paths: frozenset[str], given: dict) -> dict:
     found, known = {}, {rule["id"] for rule in load_methodology()["rules"]}
     for rule in load_methodology()["rules"]:
-        if rule.get("module", "core") not in paths:
-            continue
         entry = given.get(rule["id"]) if isinstance(given.get(rule["id"]), dict) else {}
         settings = manifest_defaults().setting_defaults(rule.get("settings") or {}, paths)
         own = {key: value for key, value in (entry.get("settings") if isinstance(entry.get("settings"), dict) else {}).items()
