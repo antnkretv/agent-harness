@@ -27,6 +27,8 @@ BINARIES = {kind: spec["binary"] for kind, spec in KINDS.items()}
 
 CREDENTIALS = {kind: credentials(kind) for kind in KINDS}
 
+SECRETS = tuple(name for spec in (catalog_module("agents").get("extensions") or {}).values() for name in spec.get("secrets", []))
+
 
 def hook_kind(agent: str) -> str:
     return next((kind for kind, spec in KINDS.items() if spec["hook"] == agent), agent)

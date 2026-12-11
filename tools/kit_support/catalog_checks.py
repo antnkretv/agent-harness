@@ -19,7 +19,9 @@ PROVIDER = {"shape": "object", "properties": {
     "binary": TEXT, "model": TEXT, "efforts": {"shape": "object", "each": TEXT, "required": True},
     "commonPrompt": {**TEXT, "pattern": r"\.harness/kit/[^ ]+\.md"}, "hook": {**TEXT, "pattern": "[a-z][a-z0-9-]*"},
     "skillPrefix": {**TEXT, "pattern": r"[^\sA-Za-z0-9]"}, "journaled": {"shape": "flag", "required": True},
-    "secretOptional": {"shape": "flag", "required": True},
+    "secretOptional": {"shape": "flag", "required": True}, "folder": {**TEXT, "pattern": r"\.[a-z]+"},
+    "rules": {"shape": "text", "pattern": r"\.[a-z]+"}, "skills": {"shape": "flag", "required": True},
+    "instructions": {"shape": "text", "pattern": r"[A-Z]+\.md"},
     "strayCredentials": {**ARGV, "pattern": "[A-Z][A-Z0-9_]*", "minimum": 0}, "denies": {**ARGV, "minimum": 0}}}
 NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 12, 14
 MODULE_FIELDS = frozenset({"question", "item", "requires", "events", "readsIssues", "agent", "secretsUse",

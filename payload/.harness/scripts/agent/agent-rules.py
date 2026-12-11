@@ -22,10 +22,11 @@ from git_command import git_run  # noqa: E402
 
 ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
 ADAPTER_SKILLS = tuple(f"{folder}/skills" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
-RULE_SUFFIXES = (".md", ".mdc")
-CURSOR_RULES = ".cursor/rules"
+RULE_SUFFIXES = agent_links.RULE_SUFFIXES
+FOLDER_SUFFIX = {f"{folder}/rules": suffix for folder, suffix, _ in agent_links.ADAPTERS}
+PLAIN_RULES = tuple(f"{folder}/" for folder, suffix, _ in agent_links.ADAPTERS if suffix == ".md")
 KIT_RULE = "ah-"
-CURSOR_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
+MDC_FORMAT = re.compile(r"(?<![\w./-])\.mdc\b")
 MANIFEST = ".harness/project/manifest.json"
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 LINK = re.compile(r"(\[[^\]]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
@@ -218,8 +219,8 @@ class Plan:
             for path in own_tree(directory):
                 if not path.endswith(RULE_SUFFIXES) or path not in self.tracked:
                     continue
-                if directory == CURSOR_RULES and path.endswith(".md"):
-                    self.problems.append(msg("agent_rules_cursor_md", path, agent_links.RULES))
+                if FOLDER_SUFFIX.get(directory, ".md") != ".md" and path.endswith(".md"):
+                    self.problems.append(msg("agent_rules_folder_md", path, FOLDER_SUFFIX[directory], agent_links.RULES))
                 else:
                     self.place_rule(path, directory)
         for path in own_tree(agent_links.RULES):
@@ -330,7 +331,7 @@ def outside_code(text: str, change) -> str:
 
 class Mentions:
 
-    ADAPTER_PATH = re.compile(r"(?<![\w./@-])((?:\.cursor|\.claude|\.codex)/(?:rules|skills)(?:/(?:[\w.@+*?-]|\{[^{}/\s]*\})+)*/?)")
+    ADAPTER_PATH = re.compile(r"(?<![\w./@-])((?:" + "|".join(map(re.escape, agent_links.FOLDERS)) + r")/(?:rules|skills)(?:/(?:[\w.@+*?-]|\{[^{}/\s]*\})+)*/?)")
 
     def __init__(self, plan: Plan) -> None:
         self.olds = dict(plan.moves)
@@ -354,7 +355,7 @@ class Mentions:
                       or place.rstrip("/") in self.roots]
             found += [msg("agent_rules_mention", path, number, place) for place in places]
             if any(old.endswith(".mdc") for old in self.olds):
-                found += [msg("agent_rules_mention", path, number, ".mdc") for _ in CURSOR_FORMAT.finditer(line)]
+                found += [msg("agent_rules_mention", path, number, ".mdc") for _ in MDC_FORMAT.finditer(line)]
         return found
 
     def translated(self, pattern: str) -> str:
@@ -414,7 +415,7 @@ def compose(plan: Plan) -> dict[str, str]:
             before = matchers_of(keys)
             matchers = mentions.matchers(before)
             if path != final or matchers != before:
-                if not before and path.startswith(".claude/"):
+                if not before and path.startswith(PLAIN_RULES):
                     keys["alwaysApply"] = "true"
                 keys["globs"], keys["paths"] = matchers, matchers
                 keys.setdefault("description", heading(body, fallback))

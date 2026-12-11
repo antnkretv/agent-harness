@@ -38,7 +38,7 @@ from message_format import LINE as MESSAGE_LINE, format_message, load  # noqa: E
 from executables import bash, executable, tool_path  # noqa: E402,F401
 from git_command import GitError, git, git_run  # noqa: E402,F401
 from text_data import file_hash  # noqa: E402,F401
-from agent_links import linked, make as ensure_link  # noqa: E402
+from agent_links import FOLDERS as AGENT_FOLDERS, linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from forge import READY_STATUS  # noqa: E402,F401
 from manifest import doc_path, get_list, get_records, harness_file, ignored, installed_file, machine_text, methodology, module_paths, project_solutions, required, root, rule_setting, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
@@ -396,7 +396,7 @@ MACHINE_TEXT_PREFIXES = tuple(machine_text())
 
 LIVE_DOC_PREFIXES = (doc_path("features") + "/", *(posixpath.join(item.rstrip("/"), "") for item in rule_setting("doc-symbols", "live")))
 DOCS_DIR = posixpath.join(posixpath.dirname(doc_path("index")), "")
-MACHINE_TEXT_SEGMENTS = ("/.claude/", "/.codex/", "/.cursor/")
+MACHINE_TEXT_SEGMENTS = tuple(f"/{folder}/" for folder in AGENT_FOLDERS)
 
 DATED_NAME = re.compile(r"(?:^|-)\d{4}-\d{2}(?:-\d{2})?(?:-.*)?\.md$")
 TEST_PATH = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
@@ -418,7 +418,7 @@ def test_file(path: str, text: str) -> bool:
     pattern = scenario_pattern(path)
     return bool(pattern and (pattern is NODE_SCENARIO or pattern.search(text)))
 
-SKILL_DIRS = (".agents/skills/", ".claude/skills/", ".codex/skills/", ".cursor/skills/")
+SKILL_DIRS = (".agents/skills/", *(f"{folder}/skills/" for folder in AGENT_FOLDERS))
 
 
 def unchecked(reason: object, unread: str) -> NoReturn:

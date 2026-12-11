@@ -874,7 +874,7 @@ class Smoke:
                 ("rule_clash", ".cursor/rules/backend/Coding.mdc", rule,
                  ".cursor/rules/backend/Coding.mdc и .agents/rules/backend/coding.md"),
                 ("rule_kit_name", ".cursor/rules/ah-specs.mdc", rule, ".cursor/rules/ah-specs.mdc и .agents/rules/ah-specs.md"),
-                ("rule_cursor_md", ".cursor/rules/notes.md", "# Notes\n", ".cursor/rules/notes.md: Cursor")):
+                ("rule_cursor_md", ".cursor/rules/notes.md", "# Notes\n", ".cursor/rules/notes.md")):
             self.write(path, text)
             run(["git", "add", "-f", "--", path], self.repo)
             self.expect(key, self.apply(), -1, reason=reason)

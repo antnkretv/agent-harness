@@ -12,13 +12,19 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from manifest import AGENTS, catalog_module
 from platform_messages import msg
 
 SKILLS = ".agents/skills"
 RULES = ".agents/rules"
-ADAPTERS = ((".claude", ".md", True), (".cursor", ".mdc", False))
-AGENT_FOLDERS = {"agents/claude-code": ".claude", "agents/codex": ".codex", "agents/cursor": ".cursor"}
-RULE_FOLDERS = tuple(f"{folder}/rules" for folder in sorted(AGENT_FOLDERS.values()))
+PROVIDERS = {f"{AGENTS}/{kind}": spec["provider"] for kind, spec in (catalog_module(AGENTS).get("extensions") or {}).items()}
+AGENT_FOLDERS = {module: provider["folder"] for module, provider in PROVIDERS.items()}
+FOLDERS = tuple(sorted(AGENT_FOLDERS.values()))
+ADAPTERS = tuple(sorted((provider["folder"], provider["rules"], provider["skills"]) for provider in PROVIDERS.values()
+                        if provider.get("rules")))
+RULE_FOLDERS = tuple(f"{folder}/rules" for folder in FOLDERS)
+RULE_SUFFIXES = tuple(sorted({".md", *(suffix for _, suffix, _ in ADAPTERS)}))
+INSTRUCTIONS = tuple(sorted(provider["instructions"] for provider in PROVIDERS.values() if provider.get("instructions")))
 
 
 def linked(path: str | os.PathLike[str]) -> bool:

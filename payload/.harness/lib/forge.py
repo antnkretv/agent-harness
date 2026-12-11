@@ -15,7 +15,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from git_command import git, git_run  # noqa: E402
-from manifest import adapter, git_prefix, methodology  # noqa: E402
+from manifest import AGENTS, adapter, catalog_module, git_prefix, methodology  # noqa: E402
 from manifest_defaults import GIT  # noqa: E402
 from platform_messages import msg  # noqa: E402
 from rest import emit  # noqa: E402
@@ -23,7 +23,8 @@ from rest import emit  # noqa: E402
 READY_STATUS = "pipeline/ready"
 LOG_LINES = 400
 CLOSE_NOTE = "comment/close-note"
-MENTION = re.compile(r"@(?:claude|codex|cursor)\b")
+HOOKS = [spec["provider"]["hook"] for spec in (catalog_module(AGENTS).get("extensions") or {}).values()]
+MENTION = re.compile(r"@(?:" + "|".join(map(re.escape, HOOKS)) + r")\b" if HOOKS else r"(?!)")
 
 
 class ForgeError(RuntimeError):

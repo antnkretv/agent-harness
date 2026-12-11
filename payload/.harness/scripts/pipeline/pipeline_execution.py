@@ -377,9 +377,9 @@ class Pipeline:
     def run(self) -> int:
         if self.args.change and self.change().state == 'merged':
             return self.settled()
-        completed, cursor = (set(), 0)
-        while cursor < len(self.steps):
-            stage = self.steps[cursor]
+        completed, position = (set(), 0)
+        while position < len(self.steps):
+            stage = self.steps[position]
             name = stage['id']
             if not set(stage.get('requires', [])).issubset(completed):
                 raise Blocked(msg('runtime_incomplete_process_dependencies') + name)
@@ -401,8 +401,8 @@ class Pipeline:
                     raise Blocked(msg('runtime_bounded_changes_budget_exhausted'))
                 self.state['transitions'][name] = visits
                 target = transition['target']
-                cursor = next((index for index, entry in enumerate(self.steps) if entry['id'] == target))
-                affected = {entry['id'] for entry in self.steps[cursor:]}
+                position = next((index for index, entry in enumerate(self.steps) if entry['id'] == target))
+                affected = {entry['id'] for entry in self.steps[position:]}
                 self.state['records'] = {key: value for key, value in self.records.items() if key.partition('/')[0] not in affected}
                 self.records = self.state['records']
                 completed -= affected
@@ -413,5 +413,5 @@ class Pipeline:
             completed.add(name)
             if self.args.until == name:
                 return 0
-            cursor += 1
+            position += 1
         return 0
