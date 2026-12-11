@@ -492,9 +492,10 @@ class Session(Course):
 
     def answer(self, stage: dict, step: dict, outcome: pipeline_facts.Outcome) -> Step:
         head = self.head if outcome.head is None else outcome.head
+        spec = engine.variant(step, outcome.variant) if outcome.variant else {}
         if outcome.kind == "end":
-            return self.final(outcome.verdict, outcome.reason, head=head)
-        spec = engine.variant(step, outcome.variant)
+            reason = engine.render(spec, {**self.values(step), **outcome.values}) if spec else outcome.reason
+            return self.final(outcome.verdict, reason, head=head)
         text = engine.render(spec, {**self.values(step), **outcome.values})
         waiting = outcome.kind == "wait"
         return Step(spec.get("id", step["id"]), text + ("\n" + outcome.tail if outcome.tail else ""),
@@ -1108,10 +1109,14 @@ def await_merge(root: Path, branch: str, detach: bool) -> int:
                 pull = forge.change(data["change"])
             except forge.ForgeError:
                 pull = None
+            workspace = Workspace(main)
+            if pull and pull.state == "merged" and workspace.unfinished(workspace.raw(branch)):
+                time.sleep(WATCH_SECONDS)
+                continue
             if pull and pull.state in ("merged", "closed"):
                 if pull.state == "merged":
                     beat.unlink(missing_ok=True)
-                    print(Workspace(main).cleanup(branch, observed=pull), flush=True)
+                    print(workspace.cleanup(branch, observed=pull), flush=True)
                 return 0
             time.sleep(WATCH_SECONDS)
         return 1

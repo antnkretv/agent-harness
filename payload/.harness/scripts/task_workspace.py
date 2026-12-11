@@ -9,7 +9,7 @@ import sys
 
 from ci_common import GitError, forge, git, install_kit, linked, msg, record_files, tracker
 from kit_paths import GITHOOKS_TASK
-from manifest import PIPELINE, common_dir, json_file, methodology, required
+from manifest import common_dir, methodology, required
 from manifest_defaults import COMMITS as COMMIT_TYPES
 from tracker import branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, locked, write_json
@@ -75,6 +75,7 @@ def issue_type(issue) -> str:
 
 
 TASK = "task.json"
+RUN_AFTER_MERGE = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py run change --until after-merge"
 STORE = ("pipeline", "agents")
 
 
@@ -625,14 +626,16 @@ class Workspace:
             return {"branch": branch, "change": pull.number, "phase": "retired"}
         if self.root.is_relative_to(folder.resolve()):
             raise Blocked(msg("workspace_current", folder))
+        if command := self.unfinished(self.raw(branch)):
+            raise Blocked(msg("workspace_pipeline_incomplete", branch, command))
         with self.lock(branch, "pipeline"), self.lock(branch, "task"):
             if data is None:
                 return self.wreck(branch, pull, fetched)
             path = self.location(data)
             if self.primary(path):
                 raise Blocked(msg("workspace_current", path))
-            if data.get("run") and not data.get("afterMerge"):
-                raise Blocked(msg("workspace_pipeline_incomplete", pull.number))
+            if command := self.unfinished(data):
+                raise Blocked(msg("workspace_pipeline_incomplete", branch, command))
             if data.get("change") not in (0, pull.number):
                 raise Blocked(msg("workspace_change_mismatch", branch))
             self.follow(data, pull)
@@ -694,18 +697,17 @@ class Workspace:
             git("update-ref", "-d", "refs/heads/" + branch, pull.head_sha, cwd=self.root)
         return {"branch": branch, "change": pull.number, "phase": "retired"}
 
-    def hand_back(self, branch: str) -> None:
-        main = self.main / methodology("tasks.session") / PIPELINE
-        state = json_file(main).get("pipeline", {})
-        data = self.raw(branch)
-        if state.get("task") != branch or not data.get("pipeline"):
-            return
-        entry = {**state.get("entry", {}), "base": data["base"], **data.get("terms", {})}
-        write_json(main, {"pipeline": {**data["pipeline"], "entry": entry, "branch": branch, "change": data.get("change", 0)},
-                          "agents": data.get("agents", {})})
+    def unfinished(self, data: dict) -> str:
+        if data.get("run") and not data.get("afterMerge"):
+            return RUN_AFTER_MERGE
+        if data.get("pipeline") and not data["pipeline"].get("done"):
+            from pipeline_engine import default_entry
+            from pipeline_next import NEXT
+
+            return NEXT.format(default_entry()["pipeline"]) + " --report -"
+        return ""
 
     def purge(self, branch: str) -> None:
-        self.hand_back(branch)
         folder = self.folder(branch).resolve()
         trees = [fields["worktree"] for fields in self.worktrees()
                  if fields.get("worktree") and Path(fields["worktree"]).resolve().is_relative_to(folder)]
@@ -737,6 +739,7 @@ class Workspace:
 
     def stray(self, branch: str) -> bool:
         return (self.broken(self.folder(branch)) and not self.raw(branch).get("change") and not self.holder(branch)
+                and not self.unfinished(self.raw(branch))
                 and not any(git("rev-parse", "--verify", "--quiet", ref + branch, cwd=self.root, check=False)
                             for ref in ("refs/heads/", "refs/remotes/origin/")))
 
@@ -789,7 +792,7 @@ class Workspace:
             if self.vacated(path, branch):
                 with self.allocation():
                     current = self.load(branch) if self.record(branch).is_file() else {}
-                    if current and not (current.get("run") and not current.get("afterMerge")):
+                    if current and not self.unfinished(current):
                         self.purge(branch)
                         results.append(msg("workspace_record_merged", number, branch))
                 return fetched

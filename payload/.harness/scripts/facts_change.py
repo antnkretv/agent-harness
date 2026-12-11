@@ -244,7 +244,7 @@ def observe_closed(pipeline) -> dict:
 
 
 def retired(context, stage: dict, step: dict):
-    return act("cleanup", {"ChangeNumber": context.pull.number, "TaskBranch": context.data["branch"],
+    return end("done", "", variant="cleanup", values={"ChangeNumber": context.pull.number, "TaskBranch": context.data["branch"],
                            "MainClone": context.workspace.main})
 
 
