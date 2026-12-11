@@ -389,7 +389,6 @@ Jira связывает с задачей сама по ключу. Без `trac
 | `agents.reviewer` | `decision` | `choice` | агент проходов ревью и аудитов в CI |
 | `agents/codex.auth` | `decision` | `choice` | вход Codex в CI: `api-key` или `chatgpt` |
 | `agents.pushback` | `decision` | `choice` | строгость спора агента с постановкой: `full`, `critical` или `none` |
-| `agents.envScript` | `fact` | `text` | скрипт `--export` окружения стека для [`session-env.sh`](../../payload/.harness/utils/provisioning/scripts/session-env.sh) |
 
 Версию CLI агента установка не спрашивает: ее меняют правкой манифеста и `apply`; CLI Cursor на native Windows ставит его собственный установщик; Node без `.node-version` - версия стека node комплекта. Процессы и промпты ссылаются полем `runner` на исполнителя: `review-code`, `review-requirements`,
 `review-architecture`, `issue-agent`, `alert-triage`; инструменты исполнителя - `runners.<id>.tools`

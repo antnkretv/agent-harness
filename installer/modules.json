@@ -148,7 +148,6 @@
           "kind": "decision",
           "default": "full"
         },
-        "envScript": {"shape": "text", "kind": "fact", "default": ""},
         "rounds": {"shape": "number", "kind": "decision", "default": 5, "minimum": 1}
       },
       "extensions": {

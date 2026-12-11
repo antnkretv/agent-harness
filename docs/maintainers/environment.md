@@ -3,7 +3,7 @@
 > **Тип (Diataxis):** Справочник
 
 Как облачная сессия агента и раннер CI получают тулчейн проекта. Что задает проект - setup script,
-`setup.session`, `agents.envScript`, версии инструментов - [справочник параметров](../reference/harness-parameters.md#настройки-окружения).
+`setup.session`, версии инструментов - [справочник параметров](../reference/harness-parameters.md#настройки-окружения).
 
 ## Python
 
