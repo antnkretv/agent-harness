@@ -174,7 +174,7 @@ def git_ignored(paths: set[str]) -> set[str]:
 
 def check_links(files: list[str]) -> list[str]:
     missing = []
-    for path in (f for f in files if f.endswith((".md", ".mdc"))):
+    for path in (f for f in files if f.endswith(agent_links.RULE_SUFFIXES)):
         for target, resolved, _ in resolved_links(path):
             if not os.path.exists(resolved):
                 written = posixpath.normpath(target.partition("#")[0].lstrip("/"))
@@ -595,7 +595,7 @@ def check_rules() -> tuple[list[str], list[str]]:
     chosen = agent_links.agent_folders(Path(ROOT))
     for directory in (folder + "/rules" for folder in sorted(chosen)):
         for path in own_files(directory):
-            if path.endswith((".md", ".mdc")) and path in own:
+            if path.endswith(agent_links.RULE_SUFFIXES) and path in own:
                 problems.append(msg("docs_rule_outside", path, agent_links.RULES))
     for link, target in agent_links.wanted(Path(ROOT)).items():
         place = link.relative_to(ROOT).as_posix()
@@ -670,7 +670,7 @@ def code_paths(path: str) -> list[str]:
 def check_code_paths(files: list[str]) -> list[str]:
     owned = kit_owned()
     missing = []
-    for path in (f for f in files if f.endswith((".md", ".mdc")) and not foreign(f, owned)):
+    for path in (f for f in files if f.endswith(agent_links.RULE_SUFFIXES) and not foreign(f, owned)):
         for place in code_paths(path):
             rooted_place = posixpath.normpath(place.lstrip("/"))
             local = posixpath.normpath(posixpath.join(posixpath.dirname(path), place))
@@ -684,11 +684,11 @@ def check_code_paths(files: list[str]) -> list[str]:
 def check_link_texts(files: list[str]) -> list[str]:
     owned = kit_owned()
     found = []
-    for path in (f for f in files if f.endswith((".md", ".mdc")) and not foreign(f, owned)):
+    for path in (f for f in files if f.endswith(agent_links.RULE_SUFFIXES) and not foreign(f, owned)):
         for text, target in re.findall(r"\[([^\]]*)\]\(([^)]+)\)", prose_links(readable(os.path.join(ROOT, path)))):
             target = unquote(destination(target)).partition("#")[0]
             name = text.strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip("`")
-            named = text.strip().startswith("`") or name.endswith((".md", ".mdc"))
+            named = text.strip().startswith("`") or name.endswith(agent_links.RULE_SUFFIXES)
             if not target or EXTERNAL.match(target) or not named or not FILE_NAME.match(name):
                 continue
             if name != posixpath.basename(target.rstrip("/")):

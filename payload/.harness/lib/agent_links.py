@@ -25,6 +25,7 @@ ADAPTERS = tuple(sorted((provider["folder"], provider["rules"], provider["skills
                         if provider.get("rules")))
 RULE_FOLDERS = tuple(f"{folder}/rules" for folder in FOLDERS)
 RULE_SUFFIXES = tuple(sorted({".md", *(suffix for _, suffix, _ in ADAPTERS)}))
+AGENT_SUFFIXES = tuple(suffix for suffix in RULE_SUFFIXES if suffix != ".md")
 INSTRUCTIONS = tuple(sorted(provider["instructions"] for provider in PROVIDERS.values() if provider.get("instructions")))
 
 
