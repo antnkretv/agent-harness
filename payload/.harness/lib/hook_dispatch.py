@@ -41,7 +41,7 @@ def piped(payload: dict) -> bool:
         return True
     try:
         return conducted(top(Path(str(payload.get("cwd") or ROOT))))
-    except (OSError, KeyError):
+    except OSError:
         return False
 
 
