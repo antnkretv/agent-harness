@@ -183,7 +183,11 @@ class Workspace:
 
     def take(self, branch: str) -> dict:
         with self.allocation(), self.lock(branch, "pipeline"), self.lock(branch, "task"):
-            tree = self.location(self.read(branch))
+            data = self.read(branch)
+            tree = self.location(data)
+            if not tree.exists():
+                git("worktree", "prune", cwd=self.root)
+                return data
             data = self.validate(tree)
             if self.primary(tree):
                 return data

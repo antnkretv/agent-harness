@@ -480,6 +480,13 @@ def check_task_folder() -> None:
             fail(f"handoff after take must make the main clone the task copy: {record!r}")
         git("switch", "-q", "--detach")
 
+        gone = started("probe-gone")
+        shutil.rmtree(gone["path"])
+        pipeline_tool(repo, "task-worktree.py", "take", gone["branch"])
+        if git("switch", "-q", gone["branch"]).returncode:
+            fail("take after the tree is removed must release the task branch for the main clone")
+        git("switch", "-q", "--detach")
+
         broken = started("probe-broken")
         folder = repo / ".harness" / "worktrees" / broken["branch"]
         (Path(broken["path"]) / ".git").unlink()
