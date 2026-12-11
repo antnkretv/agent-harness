@@ -477,7 +477,7 @@ def check_task_folder() -> None:
             fail("cleanup must remove a broken task folder")
 
         lock = read_json(repo / ".harness" / "project" / "lock.json")["kit"]
-        old = (repo.parent / ".harness-worktrees", repo / ".git" / "harness" / "tasks",
+        old = (repo.parent / ".harness-worktrees", repo / ".git" / "harness",
                Path.home() / ".cache" / f"{lock['name']}-{lock['version']}" / "sessions")
         if any(path.exists() for path in old):
             fail(f"task data must not land in the old places: {[str(path) for path in old if path.exists()]}")
@@ -749,16 +749,11 @@ def check_loader() -> None:
         expect_refusal(ah, entry, ah.MSG_download.split("%s")[0], "missing release", "--fetch")
         tree = kit_home(ah, root)
         record = {"kit": tree}
-        (root / "repo" / "harness").mkdir(parents=True)
-        (root / "repo" / "harness" / "installed.json").write_text(json.dumps(record), encoding="utf-8")
-        (root / ".git").write_text(f"gitdir: {root / 'repo'}\n", encoding="utf-8")
-        if entry.placed_tree() != tree:
-            fail("loader must find the installed record through a .git file without git")
-        (root / ".git").unlink()
-        (root / "repo").rename(root / ".git")
+        (root / ".harness" / "session").mkdir(parents=True)
+        (root / ".harness" / "session" / "installed.json").write_text(json.dumps(record), encoding="utf-8")
         if entry.placed_tree() != tree or entry.ready("probe", False) != (entry.HOOKS / "probe.py", False):
             fail("hook fast path must read the installed record without git")
-        shutil.rmtree(root / ".git")
+        shutil.rmtree(root / ".harness" / "session")
 
         def no_junction(command, *args, **kwargs):
             return subprocess.CompletedProcess(command, 1, "", "probe-access-denied")

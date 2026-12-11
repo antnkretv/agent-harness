@@ -433,6 +433,10 @@ def top(path: Path) -> Path:
     return next((folder for folder in (path, *path.parents) if (folder / ".git").exists()), path)
 
 
+def installed_file(root: Path) -> Path:
+    return root / methodology("tasks.session") / "installed.json"
+
+
 def tasks_dir(root: Path) -> Path:
     return common_dir(root).parent / methodology("tasks.root")
 

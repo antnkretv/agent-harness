@@ -11,7 +11,7 @@ from pathlib import Path
 
 from agent_hook import EDITS, PIPELINE_RUN, skill_call, strings, tool
 from executables import bash
-from manifest import git_dir, piped as conducted, root, top
+from manifest import installed_file, piped as conducted, root, top
 from platform_messages import msg
 
 ROOT = Path(root())
@@ -52,7 +52,7 @@ def loader():
 
 def placed_tree() -> str:
     try:
-        return json.loads((git_dir(ROOT) / "harness" / "installed.json").read_text(encoding="utf-8")).get("kit", "")
+        return json.loads(installed_file(ROOT).read_text(encoding="utf-8")).get("kit", "")
     except (OSError, ValueError, AttributeError):
         return ""
 

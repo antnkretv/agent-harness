@@ -41,7 +41,7 @@ from text_data import file_hash  # noqa: E402,F401
 from agent_links import linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from forge import READY_STATUS  # noqa: E402,F401
-from manifest import doc_path, get_list, get_records, harness_file, ignored, machine_text, methodology, module_paths, project_solutions, required, root, rule_setting, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
+from manifest import doc_path, get_list, get_records, harness_file, ignored, installed_file, machine_text, methodology, module_paths, project_solutions, required, root, rule_setting, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
 from manifest_defaults import app_prefix  # noqa: E402,F401
 
 ROOT = root()
@@ -173,7 +173,6 @@ def release_flow(branch: str) -> bool:
 
 
 LOCK = ".harness/project/lock.json"
-INSTALLED = "harness/installed.json"
 FILES_STATE = "state/files.json"
 
 
@@ -224,9 +223,8 @@ def pinned_kit(tree: str) -> str:
 
 
 def kit_stale(tree: str) -> bool:
-    record = git("rev-parse", "--git-path", INSTALLED, cwd=tree, check=False)
     try:
-        with open(os.path.join(tree, record), encoding="utf-8") as handle:
+        with open(installed_file(Path(tree)), encoding="utf-8") as handle:
             placed = json.load(handle).get("kit", "")
     except (OSError, ValueError, AttributeError):
         placed = ""
@@ -261,8 +259,8 @@ def place_trusted(tree: str) -> None:
         cleared(path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         ensure_link(Path(path), Path(tree, place))
-    kept = git("rev-parse", "--path-format=absolute", "--git-path", INSTALLED, cwd=tree)
-    os.makedirs(os.path.dirname(kept), exist_ok=True)
+    kept = installed_file(Path(tree))
+    kept.parent.mkdir(parents=True, exist_ok=True)
     with open(kept, "w", encoding="utf-8") as handle:
         json.dump(record, handle, ensure_ascii=False, indent=2)
 
@@ -337,9 +335,8 @@ def base_read(base: str, path: str) -> bytes | None:
 
 @functools.lru_cache(maxsize=None)
 def installed_record() -> dict:
-    record = git("rev-parse", "--git-path", INSTALLED)
     try:
-        with open(record if os.path.isabs(record) else os.path.join(ROOT, record), encoding="utf-8") as handle:
+        with open(installed_file(Path(ROOT)), encoding="utf-8") as handle:
             found = json.load(handle)
     except (OSError, ValueError):
         return {}
@@ -537,9 +534,8 @@ def with_kit(paths: list[str], base: str) -> list[str]:
 
 
 def record_files(tree: str) -> dict:
-    record = git("rev-parse", "--path-format=absolute", "--git-path", INSTALLED, cwd=tree, check=False)
     try:
-        with open(record, encoding="utf-8") as handle:
+        with open(installed_file(Path(tree)), encoding="utf-8") as handle:
             found = json.load(handle).get("files", {})
     except (OSError, ValueError, AttributeError):
         return {}
