@@ -95,9 +95,6 @@
         "reason": "в проекте нет трекера задач"
       },
       "gates": {"pr-issue-link": {"gate": ".harness/kit/scripts/check/check-pr-issue-link.py"}},
-      "settings": {
-        "priorities": {"shape": "texts", "kind": "decision", "default": ["P1", "P2", "P3"]}
-      },
       "extensions": {
         "github-issues": {
           "title": "GitHub Issues",

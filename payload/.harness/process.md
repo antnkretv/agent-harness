@@ -264,11 +264,9 @@ Git-хуки комплект ставит всегда. Вне конвейер
 ## 12. Задачи
 
 {{#if module:tracker}}
-- Заголовок по шаблону `issue/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)) - одна фраза о проблеме или результате прикладным языком: тип и приоритет
-  несут метки; собирает его `text_templates.py render issue/title --set Summary=<итог>`.
-- Метка типа - ровно один тип Conventional Commits из §1, метка приоритета - из
-  `modules.tracker.settings.priorities` манифеста, когда приоритет известен; в GitHub Issues
-  метки создает `forge-setup.py`.
+- Заголовок по шаблону `issue/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)) - одна фраза о проблеме или результате прикладным языком: тип
+  несет метка; собирает его `text_templates.py render issue/title --set Summary=<итог>`.
+- Метка типа - ровно один тип Conventional Commits из §1; в GitHub Issues метки создает `forge-setup.py`.
 - Разделы тела задает форма задачи ([где лежит]({{harness.docs}}/templates.md#где-лежат)), текст - по
   [стандарту текста](../.agents/rules/ah-text.md#задачи-изменения-и-ответы-агента). Разделы:
   - "Проблема" - коротко и прикладным языком: при каком условии что происходит, что ожидается и к чему
