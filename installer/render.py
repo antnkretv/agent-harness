@@ -14,6 +14,7 @@ from .catalog import (
     docs_target,
     enabled,
     holds,
+    load_methodology,
     lookup,
     manifest_defaults,
     owner,
@@ -95,6 +96,8 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
             for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
+        "harness.tasksRoot": load_methodology()["tasks"]["root"],
+        "harness.tasksSession": load_methodology()["tasks"]["session"],
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
