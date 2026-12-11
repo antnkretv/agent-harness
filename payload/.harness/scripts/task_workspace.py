@@ -172,9 +172,8 @@ class Workspace:
             data = self.read(branch)
             previous = self.location(data)
             head = git("rev-parse", "HEAD", cwd=self.root)
-            if (data.get("phase") != "active" or not data.get("allocationHead")
-                    or not self.attached(self.root, branch, head)):
-                raise Blocked(msg("workspace_detached", self.root, branch))
+            if data.get("phase") != "active" or not self.attached(self.root, branch, head):
+                raise Blocked(msg("workspace_record_invalid", branch))
             if previous != self.root and previous.exists() and (
                     git("branch", "--show-current", cwd=previous) or dirty(previous)
                     or Workspace(previous).common != self.common or git("rev-parse", "HEAD", cwd=previous) != head):
