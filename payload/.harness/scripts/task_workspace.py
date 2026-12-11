@@ -9,7 +9,7 @@ import sys
 
 from ci_common import GitError, forge, git, install_kit, linked, msg, record_files, tracker
 from kit_paths import GITHOOKS_TASK
-from manifest import common_dir, methodology, required
+from manifest import TASK, common_dir, methodology, required, task_folder, tasks_dir
 from manifest_defaults import COMMITS as COMMIT_TYPES
 from tracker import branch_name, slug_of, valid_slug
 from pipeline_state import Blocked, locked, write_json
@@ -74,7 +74,6 @@ def issue_type(issue) -> str:
     return next((label for label in getattr(issue, "labels", ()) if label in COMMIT_TYPES), "fix")
 
 
-TASK = "task.json"
 RUN_AFTER_MERGE = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py run change --until after-merge"
 STORE = ("pipeline", "agents")
 
@@ -115,7 +114,7 @@ class Workspace:
         self.root = Path(root).resolve()
         self.common = common_dir(self.root)
         self.main = self.common.parent
-        self.directory = self.main / methodology("tasks.root")
+        self.directory = tasks_dir(self.root)
         self.layout = methodology("tasks.paths")
         self.directory.mkdir(parents=True, exist_ok=True)
 
@@ -148,15 +147,8 @@ class Workspace:
         return self.place(data, "session")
 
     def owner(self, path: Path) -> str:
-        path = path.resolve()
-        if not path.is_relative_to(self.directory):
-            return ""
-        for folder in (path, *path.parents):
-            if folder == self.directory:
-                return ""
-            if (folder / TASK).is_file():
-                return folder.relative_to(self.directory).as_posix()
-        return ""
+        folder = task_folder(path)
+        return folder.relative_to(self.directory).as_posix() if folder else ""
 
     def location(self, data: dict) -> Path:
         path = self.place(data, "tree")
