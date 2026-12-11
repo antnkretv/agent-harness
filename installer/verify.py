@@ -432,9 +432,6 @@ def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str
     return found
 
 
-HARNESS_FILES = ".harness/kit/scripts/check/check-harness-files.py"
-
-
 def edited(root: Path, every: list, lock: dict, kit: dict) -> list[Finding]:
     planned = {item.path: item for item in every if item.place == "shell"}
     installer = Installer(root, True)
@@ -509,8 +506,7 @@ def verify(args: argparse.Namespace) -> int:
         findings.append(Finding("error", msg("verify_hooks_path", hooks or "-")))
     off = disabled_gates(rules)
     every = plan(HERE, kit, catalog, project, root, lock)
-    if HARNESS_FILES not in off:
-        findings += edited(root, every, lock, kit)
+    findings += edited(root, every, lock, kit)
     findings += project_files(root, every, project)
     absent = frozenset(visible_path(path) for path in absent_paths(kit, enabled(project)))
     if not args.no_gates:

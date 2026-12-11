@@ -272,10 +272,14 @@ def off_texts(catalog: dict, project: dict, path: str) -> dict:
     return {"reason": off.get("reason", msg("off_module", name)), "module": path}
 
 
+def kit_gates(methodology: dict) -> dict[str, dict]:
+    return {record["id"]: record for record in [*methodology.get("checks", []), *methodology.get("rules", [])]}
+
+
 def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
     given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     paths = enabled(project)
-    records, known = [], set()
+    records, known = [dict(record) for record in methodology.get("checks", [])], set()
     for record in methodology.get("rules", []):
         record = dict(record)
         known.add(record.get("id"))

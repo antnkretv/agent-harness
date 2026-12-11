@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
 from kit_paths import visible_path
-from manifest import AGENTS, METHODOLOGY, extensions, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, module_paths, problems as manifest_problems, project as manifest_project, rule_records
+from manifest import AGENTS, METHODOLOGY, extensions, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, kit_gates, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
 from manifest_defaults import COMMITS as COMMIT_TYPES
 import pipeline_engine as engine
@@ -500,7 +500,7 @@ def check_references(methodology: dict, problems: list[str]) -> None:
             problems.append(msg("pipeline_contract_runner", where, "runner", name))
         elif "effort" not in known[name]:
             problems.append(msg("pipeline_runner_no_effort", where, name))
-    rules = {rule["id"]: rule for rule in methodology["rules"]}
+    rules = kit_gates(methodology)
     for name, process in declared.items():
         for step in process["steps"]:
             stage = f"processes.{name}.{step['id']}"
@@ -663,7 +663,7 @@ def check_entries(methodology: dict, problems: list[str]) -> None:
             check_target(entry["delegate"], f"entries.{name}.delegate", problems)
         if entry["kind"] == "agent":
             try:
-                engine.audit_processes(pipeline, methodology["processes"], {rule["id"]: rule for rule in methodology["rules"]})
+                engine.audit_processes(pipeline, methodology["processes"], kit_gates(methodology))
             except Blocked as error:
                 problems.append(f"entries.{name}: {error}")
 

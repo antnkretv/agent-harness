@@ -56,6 +56,7 @@ POLICIES = record({
 METHODOLOGY = record({
     "rules": listed(record({"id": ID, "module": {**RULE["module"], "required": True}},
                            {**RULE, "settings": {"shape": "object", "names": "[a-z][A-Za-z]*", "each": {"shape": "object"}}}), "id"),
+    "checks": listed(record({"id": ID, "doc": RULE["doc"], "gate": TEXT}, {"base": FLAG, "copies": RULE["copies"]}), "id"),
     "runner": ID, "auditRunner": ID,
     "runners": table(record({}, {"effort": TEXT, "prompt": PATH, "tools": record({"allow": TEXTS, "deny": TEXTS})})),
     "entries": table(record({"kind": choice("skill", "agent"), "pipeline": ID, "workspace": choice("task", "main")}, {

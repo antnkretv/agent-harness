@@ -46,12 +46,6 @@
       }
     },
     {
-      "id": "harness-files",
-      "module": "core",
-      "doc": "{{harness.docs}}/harness-parameters.md#расширения-проекта",
-      "gate": ".harness/kit/scripts/check/check-harness-files.py"
-    },
-    {
       "id": "text-registry",
       "module": "core",
       "doc": "{{harness.docs}}/gates.md#реестры-текста",
@@ -102,22 +96,6 @@
       "doc": ".agents/rules/ah-test-usefulness.md",
       "gate": ".harness/kit/scripts/check/check-test-budget.py"
     },
-    {"id": "app-hooks", "module": "core", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-app-hooks.py"},
-    {
-      "id": "pipeline",
-      "module": "core",
-      "doc": ".agents/skills/ah-issue-dev/pipeline.md",
-      "gate": ".harness/kit/scripts/check/check-pipeline.py",
-      "copies": [
-        ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md",
-        "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/process.md",
-        "{{docs.delivery}}/*.md", "{{docs.operations}}/*.md", ".agents/skills/ah-issue-dev/pipeline.md",".harness/kit/prompts/*/*.md",
-        ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md",
-        ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*/messages.env", ".harness/kit/scripts/*.py",
-        ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
-      ]
-    },
-    {"id": "project-gate", "module": "core", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".harness/kit/scripts/check/check-all.py", "base": true},
     {"id": "workflow-shell", "module": "core", "doc": "{{harness.docs}}/gates.md#имена-шагов", "gate": ".harness/kit/scripts/check/check-workflow-shell.py"},
     {
       "id": "workflow-names",
@@ -142,6 +120,28 @@
         "lines": {"shape": "number", "default": 1500, "minimum": 1}
       }
     }
+  ],
+  "checks": [
+    {
+      "id": "harness-files",
+      "doc": "{{harness.docs}}/harness-parameters.md#расширения-проекта",
+      "gate": ".harness/kit/scripts/check/check-harness-files.py"
+    },
+    {"id": "app-hooks", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-app-hooks.py"},
+    {
+      "id": "pipeline",
+      "doc": ".agents/skills/ah-issue-dev/pipeline.md",
+      "gate": ".harness/kit/scripts/check/check-pipeline.py",
+      "copies": [
+        ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md",
+        "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/process.md",
+        "{{docs.delivery}}/*.md", "{{docs.operations}}/*.md", ".agents/skills/ah-issue-dev/pipeline.md",".harness/kit/prompts/*/*.md",
+        ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md",
+        ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*/messages.env", ".harness/kit/scripts/*.py",
+        ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
+      ]
+    },
+    {"id": "project-gate", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".harness/kit/scripts/check/check-all.py", "base": true}
   ],
   "runner": "issue-agent",
   "auditRunner": "review-requirements",
