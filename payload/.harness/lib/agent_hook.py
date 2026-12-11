@@ -146,11 +146,7 @@ def known() -> dict[str, dict]:
 
 
 def agent(kind: str) -> Agent:
-    try:
-        found = manifest.adapter_class(manifest.AGENTS, kind) if kind in known() else None
-    except ImportError:
-        found = None
-    runner = (found or Agent)()
+    runner = (manifest.adapter_class(manifest.AGENTS, kind) or Agent)()
     runner.kind = kind
     return runner
 
