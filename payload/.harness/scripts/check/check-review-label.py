@@ -10,7 +10,7 @@ import process_validation  # noqa: E402
 
 import re  # noqa: E402
 
-from ci_common import ROOT, forge, msg, reported, workflow_files  # noqa: E402
+from ci_common import ROOT, forge, msg, workflow_files  # noqa: E402
 
 REQUEST = forge.review_label()
 FAILED = forge.review_label("failed")
@@ -76,7 +76,7 @@ def main() -> int:
         print(f"  {problem}")
     print()
     print(msg("review_label_hint", REQUEST, FAILED))
-    return reported(problems)
+    return 1
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, msg, reported, workflow_files  # noqa: E402
+from ci_common import ROOT, msg, workflow_files  # noqa: E402
 from text_primitives import line_of  # noqa: E402
 
 STEP = re.compile(r"^[ \t]*-[ \t]+(?:&[\w-]+[ \t]*\n[ \t]+)?name:[ \t]*(\S.*?)[ \t]*$", re.MULTILINE)
@@ -41,7 +41,8 @@ def main() -> int:
         print()
         print(msg("wfnames_count", len(split)))
         print(msg("wfnames_doc"))
-    return reported(sorted(split))
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
