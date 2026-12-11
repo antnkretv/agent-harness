@@ -48,7 +48,7 @@ run @session_tools_failed "$scripts/ensure-tools.sh"
 
 run hard "$scripts/ensure-toolchain-profile.sh"
 
-write_session_env() { "$scripts/session-env.sh" --export >> "$AGENT_ENV_FILE"; }
+write_session_env() { "$scripts/toolchain-env.sh" --export >> "$AGENT_ENV_FILE"; }
 if [ -n "${AGENT_ENV_FILE:-}" ]; then
   run @session_env_failed write_session_env
 fi
