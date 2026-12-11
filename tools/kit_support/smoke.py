@@ -383,6 +383,10 @@ class Smoke:
         self.check("prompts_called", not uncalled)
         if uncalled:
             print("\n".join(uncalled), flush=True)
+        (self.repo / ".harness/kit").unlink()
+        done = run(["bash", ".harness/hooks/python.cmd", ".harness/hooks/dispatch.py", "--fetch", "session-start", "claude"], self.repo)
+        self.check("hooks_fetched", done.returncode == 0 and self.linked()
+                   and (self.repo / ".harness/kit/lib/hook_dispatch.py").is_file())
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         for key, command in SELF_TESTS:
             self.expect(key, command)
