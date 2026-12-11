@@ -713,17 +713,18 @@ class Workspace:
     def vacated(self, path: Path, branch: str) -> bool:
         return self.primary(path) and not self.holder(branch)
 
+    def unreferenced(self, branch: str) -> bool:
+        return not any(git("rev-parse", "--verify", "--quiet", ref + branch, cwd=self.root, check=False)
+                       for ref in ("refs/heads/", "refs/remotes/origin/"))
+
     def abandoned(self, data: dict) -> bool:
-        path = Path(data["path"])
-        return (data.get("phase") == "active" and not data.get("change") and self.vacated(path, data["branch"])
-                and not any(git("rev-parse", "--verify", "--quiet", ref + data["branch"], cwd=self.root, check=False)
-                            for ref in ("refs/heads/", "refs/remotes/origin/")))
+        return (data.get("phase") == "active" and not data.get("change") and self.vacated(Path(data["path"]), data["branch"])
+                and self.unreferenced(data["branch"]))
 
     def stray(self, branch: str) -> bool:
-        return (self.broken(self.folder(branch)) and not json_file(self.record(branch)).get("change") and not self.holder(branch)
-                and not self.unfinished(json_file(self.record(branch)))
-                and not any(git("rev-parse", "--verify", "--quiet", ref + branch, cwd=self.root, check=False)
-                            for ref in ("refs/heads/", "refs/remotes/origin/")))
+        data = json_file(self.record(branch))
+        return (self.broken(self.folder(branch)) and not data.get("change") and not self.holder(branch)
+                and not self.unfinished(data) and self.unreferenced(branch))
 
     def reap_folder(self, branch: str, results: list[str], fetched: bool) -> bool:
         if self.broken(self.folder(branch)):
