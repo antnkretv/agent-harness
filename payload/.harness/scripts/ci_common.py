@@ -394,7 +394,7 @@ def change_body() -> str:
 
 MACHINE_TEXT_PREFIXES = tuple(machine_text())
 
-LIVE_DOC_PREFIXES = (doc_path("features") + "/", *(posixpath.join(item.rstrip("/"), "") for item in rule_setting("doc-symbols", "live")))
+LIVE_DOC_PREFIXES = (doc_path("features") + "/",)
 DOCS_DIR = posixpath.join(posixpath.dirname(doc_path("index")), "")
 MACHINE_TEXT_SEGMENTS = tuple(f"/{folder}" for folder in AGENT_DIRS)
 

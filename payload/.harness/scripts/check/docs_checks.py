@@ -35,7 +35,6 @@ from ci_common import (  # noqa: E402
     kit_owned,
     linked,
     msg,
-    rule_setting,
     template_content,
     tracked as listed,
     skill_path,
@@ -757,18 +756,13 @@ def main() -> int:
     if args.area == "docs":
         files = [f for f in every if in_docs_area(f)]
         print(msg("docs_area_docs", len(files)))
-        conventions = {
-            "index": lambda: report(msg("docs_title_index"), check_index(files), msg("docs_hint_index", INDEX)),
-            "names": lambda: report(msg("docs_title_names"), check_names(files), msg("docs_hint_names")),
-            "adr-headers": lambda: report(msg("docs_title_adr_header"), check_adr_headers(files),
-                                          msg("docs_hint_adr_header")),
-            "types": lambda: report(msg("docs_title_types"), check_types(every), msg("docs_hint_types")),
-            "status-lexicon": lambda: report(msg("docs_title_status"), check_status_lexicon(files),
-                                             msg("docs_hint_status")),
-            "size": lambda: report(msg("docs_title_size"), check_size(files), msg("docs_hint_size")),
-        }
-        found += [conventions[name]() for name in rule_setting("docs-structure", "checks") if name in conventions]
         found += [
+            report(msg("docs_title_index"), check_index(files), msg("docs_hint_index", INDEX)),
+            report(msg("docs_title_names"), check_names(files), msg("docs_hint_names")),
+            report(msg("docs_title_adr_header"), check_adr_headers(files), msg("docs_hint_adr_header")),
+            report(msg("docs_title_types"), check_types(every), msg("docs_hint_types")),
+            report(msg("docs_title_status"), check_status_lexicon(files), msg("docs_hint_status")),
+            report(msg("docs_title_size"), check_size(files), msg("docs_hint_size")),
             report(msg("docs_title_links"), check_links(files + [f for f in every if platform_document(f)]),
                    msg("docs_hint_links")),
             report(msg("docs_title_secrets"), check_secrets(files),

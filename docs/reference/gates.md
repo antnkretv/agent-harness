@@ -261,10 +261,10 @@ export default defineConfig(
 | `build-diagnostics` | `dotnet build <решение> -c Release` пишет журнал анализаторов. Предупреждение чинится по месту, однотипные - `dotnet format analyzers <решение> --diagnostics <код>` по одному правилу |
 | `diagnostic-integrity` | Подавления снимаются: `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `NoWarn` и выключенные анализаторы в `.csproj` и `.props`; код чинится под правило. Правило, которое проекту не подходит, выключает конфиг проверок приложения из `apps[].configs`, а не исходник |
 | `node-adapter` | Конфиг ESLint приложения подключает правила адаптера: недостающее правило и слой называет гейт |
-| `docs-structure`, `doc-symbols`, `adr-reference` | Ссылки, якоря, имена кода и ADR в документах чинятся по выводу гейта; проверки `rules.docs-structure.settings.checks` проект включает по одной ([настройки правил](harness-parameters.md#docs-structure)) |
+| `docs-structure`, `doc-symbols`, `adr-reference` | Ссылки, якоря, имена кода и ADR в документах чинятся по выводу гейта |
 | `text-registry` | Текст для людей переносится в реестр своего корня ([реестры текста](#реестры-текста)) |
 | `prose` | Замечания Vale в значениях реестров чинятся по [стандарту текста](../../payload/.agents/rules/ah-text.md) |
-| `comment-layer` | Комментарии чинятся по [стандарту комментариев](../../payload/.agents/rules/ah-code-comments.md); пределы - [настройки правила](harness-parameters.md#comment-layer) |
+| `comment-layer` | Комментарии чинятся по [стандарту комментариев](../../payload/.agents/rules/ah-code-comments.md) |
 | `test-usefulness` | Сценарии без своего правила удаляются по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) |
 
 Правило, не применимое к проекту, остается снятым: запись `"enabled": false` у `rules.<id>`

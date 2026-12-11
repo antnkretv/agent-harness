@@ -11,17 +11,7 @@
     {
       "id": "comment-layer",
       "doc": ".agents/rules/ah-code-comments.md",
-      "gate": ".harness/kit/scripts/check/check-comments.py",
-      "settings": {
-        "plain": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 3, "words": 40, "chars": 300}},
-        "doc": {"shape": "object", "each": {"shape": "number", "minimum": 1}, "default": {"lines": 6, "words": 70, "chars": 500}},
-        "density": {
-          "shape": "object",
-          "properties": {"max": {"shape": "number", "minimum": 0}, "floor": {"shape": "number", "minimum": 0}},
-          "default": {"max": 0.25, "floor": 5}
-        },
-        "constantFloor": {"shape": "number", "minimum": 0, "default": 10}
-      }
+      "gate": ".harness/kit/scripts/check/check-comments.py"
     },
     {
       "id": "text-registry",
@@ -41,21 +31,13 @@
     {
       "id": "docs-structure",
       "doc": ".agents/rules/ah-documentation.md",
-      "gate": ".harness/kit/scripts/check/check-docs.py",
-      "settings": {
-        "checks": {
-          "shape": "choices",
-          "values": ["index", "names", "adr-headers", "types", "status-lexicon", "size"],
-          "default": []
-        }
-      }
+      "gate": ".harness/kit/scripts/check/check-docs.py"
     },
     {"id": "agent-files", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
     {
       "id": "doc-symbols",
       "doc": ".agents/rules/ah-documentation.md",
-      "gate": ".harness/kit/scripts/check/check-doc-symbols.py",
-      "settings": {"live": {"shape": "texts", "default": []}}
+      "gate": ".harness/kit/scripts/check/check-doc-symbols.py"
     },
     {
       "id": "test-usefulness",
