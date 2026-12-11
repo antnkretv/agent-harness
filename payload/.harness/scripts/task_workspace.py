@@ -185,13 +185,12 @@ class Workspace:
         with self.allocation(), self.lock(branch, "pipeline"), self.lock(branch, "task"):
             data = self.read(branch)
             tree = self.location(data)
-            if tree != self.main and (tree / ".git").exists():
-                changed = (git("diff", "--name-only", "HEAD", cwd=tree).splitlines()
-                           + git("ls-files", "--others", "--exclude-standard", cwd=tree).splitlines())
-                if changed:
-                    raise Blocked(msg("workspace_dirty", f"{tree} ({', '.join(changed)})"))
-                git("worktree", "remove", "--force", str(tree), cwd=self.main, auth=True)
             if tree != self.main:
+                if (tree / ".git").exists():
+                    changed = git("status", "--porcelain", "--untracked-files=all", cwd=tree)
+                    if changed:
+                        raise Blocked(msg("workspace_dirty", f"{tree} ({'; '.join(changed.splitlines())})"))
+                    git("worktree", "remove", "--force", str(tree), cwd=self.main, auth=True)
                 remove_tree(tree)
             git("worktree", "prune", cwd=self.main)
             git("switch", "--quiet", branch, cwd=self.main)
