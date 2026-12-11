@@ -994,6 +994,10 @@ class Smoke:
                        and sums.read_text(encoding="utf-8").split()[0] == sha256(cached.read_bytes()) == sha256(data))
             self.check("token_stored", f"GH_TOKEN={secret}" in self.read(SETTINGS).splitlines()
                        and secret not in done.output and "GH_TOKEN: " in done.output)
+            shown = run(self.harness("doctor"), self.repo, {"CI": "", "HTTPS_PROXY": "http://127.0.0.1:9",
+                                                            "https_proxy": "http://127.0.0.1:9"})
+            shown = shown.stdout + shown.stderr
+            self.check("token_doctor_hidden", "GH_TOKEN" in shown and secret not in shown)
             self.write(SETTINGS, "GH_TOKEN=\n")
             self.expect("token_doctor", self.harness("doctor"), 1, reason="GH_TOKEN", env={"CI": ""})
 

@@ -841,13 +841,22 @@ def pipeline_modes() -> None:
             denied(call("tool", {**free, key: "probe-run", "tool_input": {"command": NEXT_STEP}}), refusal,
                    "a pipeline-run.py call when the layer cannot be placed")
 
-            reads = [{"tool_name": "Read", "tool_input": {"file_path": str(secret)}}]
+            shell = "Shell" if agent == "cursor" else "Bash"
+            reads = [{"tool_name": "Read", "tool_input": {"file_path": str(secret)}},
+                     {"tool_name": "Grep", "tool_input": {"pattern": "TOKEN", "glob": "settings.*"}},
+                     *({"tool_name": shell, "tool_input": {"command": command}} for command in (
+                         "cat .harness/settings.env", "head -n 5 ../.harness/settings.env", "cat .harness/*",
+                         "Get-Content .harness\\Settings.ENV", "gc ..\\.harness\\settings.env",
+                         "$p='.harness\\settings.env'; gc $p", "findstr TOKEN .harness\\*.env",
+                         "type .harness\\settings.env", "[IO.File]::ReadAllText('.harness\\settings.env')"))]
             for session in ("probe-free", led):
                 for payload in reads:
                     denied(call("tool", {key: session, **payload}), entry.MSG_settings_read, f"{payload} in {session}")
                 if agent == "cursor":
                     denied(call("read", {key: session, "file_path": str(secret)}), entry.MSG_settings_read,
                            f"beforeReadFile of settings.env in {session}")
+            neutral(call("tool", {key: "probe-free", "tool_name": shell, "tool_input": {
+                "command": "./.harness/hooks/python.cmd .harness/kit/lib/tokens.py GH_TOKEN"}}), "a kit script call")
             if agent == "cursor":
                 neutral(call("read", {key: "probe-free", "file_path": str(root / "README.md")}), "beforeReadFile")
             os.environ[entry.AGENT_RUN] = "1"
