@@ -337,14 +337,15 @@ class Smoke:
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_text("kept\n", encoding="utf-8")
         trimmed = self.read_json(PROJECT)
-        del trimmed["modules"]["agents"]["settings"]["rounds"], trimmed["rules"]["pr-size"]["settings"]["lines"]
+        del trimmed["modules"]["agents"]["settings"]["rounds"], trimmed["rules"]["pr-size"]["settings"]["lines"], trimmed["ignored"]
         trimmed["rules"]["pr-size"]["settings"]["files"] = 77
         self.write_json(PROJECT, trimmed)
         self.expect("sessions_reinstall", self.apply())
         refilled = self.read_json(PROJECT)
-        self.check("defaults_refilled", "rounds" in refilled["modules"]["agents"]["settings"]
-                   and "lines" in refilled["rules"]["pr-size"]["settings"] and refilled["rules"]["pr-size"]["settings"]["files"] == 77)
         run(["git", "checkout", "-q", "--", PROJECT], self.repo)
+        self.check("defaults_refilled", "rounds" in refilled["modules"]["agents"]["settings"]
+                   and "lines" in refilled["rules"]["pr-size"]["settings"] and refilled["rules"]["pr-size"]["settings"]["files"] == 77
+                   and refilled["ignored"] == self.read_json(PROJECT)["ignored"] and "**/Migrations/**" not in refilled["ignored"])
         self.check("sessions_shared", len(folders) == 1 and kept.is_file() and not kept.is_relative_to(self.repo)
                    and "/sessions/" in kept.as_posix())
         lock = self.read_json(LOCK)["kit"]
@@ -367,10 +368,19 @@ class Smoke:
                                                 "--assume", " "], -1, reason="--assume")
         self.expect("pr_size_over", [sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--base", self.base],
                     1)
-        (self.repo / PROJECT).write_text(saved, encoding="utf-8")
+        team = json.loads(saved)
+        team["ignored"].append("smoke-team/")
+        self.write_json(PROJECT, team)
+        planted = ("deps/kept.txt", "deps/smoke.lock", "smoke-team/view.txt")
+        for path in planted:
+            self.write(path, "smoke\n")
+        run(["git", "add", "--", *planted], self.repo)
         listed = run([sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--files", "--base", self.base],
                      self.repo).stdout.splitlines()
-        self.check("pr_size_files", "docs/README.md" in listed and LOCK not in listed
+        run(["git", "rm", "-q", "-f", "--", *planted], self.repo)
+        (self.repo / PROJECT).write_text(saved, encoding="utf-8")
+        self.check("pr_size_files", "docs/README.md" in listed and "deps/kept.txt" in listed and LOCK not in listed
+                   and "deps/smoke.lock" not in listed and "smoke-team/view.txt" not in listed
                    and not any(path.startswith(".harness/hooks/") for path in listed))
         uncalled = uncalled_prompts(self.repo, run)
         self.check("prompts_called", not uncalled)
@@ -606,6 +616,13 @@ class Smoke:
         self.expect("editorconfig_weakening", [sys.executable, ".harness/kit/scripts/check/check-diagnostic-integrity.py",
                                                          "--base", self.installed_head], -1, reason="CA1000")
         self.restore()
+        designer = "src/Modules/Sample/Sample.Domain/Shared/Smoke.Designer.cs"
+        self.write(designer, "namespace Smoke;\n")
+        run(["git", "add", "--", designer], self.repo)
+        listed = run([sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--files", "--base", self.base],
+                     self.repo).stdout.splitlines()
+        self.check("dotnet_ignored", "**/Migrations/**" in self.read_json(PROJECT)["ignored"] and designer not in listed)
+        self.restore()
 
     def gitlab_jira(self) -> None:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, verify проходит, повторный apply ничего не
@@ -725,6 +742,8 @@ class Smoke:
         if stack == "node":
             analyze = next(app for app in self.read_json(PROJECT)["apps"] if app["id"] == "web")["entries"]["analyze"]
             self.check("node_build", analyze == {"enabled": True, "command": "npm run build:all"})
+            ignored = self.read_json(PROJECT)["ignored"]
+            self.check("node_ignored", "*-lock.json" in ignored and "**/Migrations/**" not in ignored)
             skills = self.repo / ".claude" / "skills"
             self.check("cursor_only_links", not os.path.lexists(skills) and "/.claude/" not in self.read(".gitignore"))
             skills.parent.mkdir()
