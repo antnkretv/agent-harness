@@ -259,6 +259,13 @@ with tempfile.TemporaryDirectory() as outside:
 report("хук запретов сессии агента находит слой из рабочего каталога, откуда бы его ни звал агент",
        (0, ""), (called.returncode, called.stderr.strip()))
 
+import pipeline_next
+
+stuck = [pipeline_next.Step("review", f"круг не выполнен: таймаут {n}", key="change/review") for n in range(3)]
+counted = {"stall": {"key": pipeline_next.key_of(stuck[0]), "count": pipeline_next.STALL}}
+report("шаг без головы с меняющимся текстом останавливается на втором повторе", True,
+       all(pipeline_next.stalled(counted, step) for step in stuck[1:]))
+
 facts_review.base_manifest = lambda base, name: {"modules": {"agents": {"enabled": True, "settings": {"rounds": 3}}}}
 defaulted, flagged = {}, {"entry": {"rounds": "2"}}
 for state in (defaulted, flagged):

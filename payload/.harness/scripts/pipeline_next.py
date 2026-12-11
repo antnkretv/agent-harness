@@ -23,7 +23,7 @@ import facts_change
 import facts_release
 import facts_review
 import pipeline_facts
-from pipeline_state import Blocked, digest, locked, write_json
+from pipeline_state import Blocked, locked, write_json
 from process_config import fallback
 import change_cost
 import session_cost
@@ -346,7 +346,7 @@ def summary(root: Path, state: dict, text: str) -> str:
 
 
 def key_of(step: Step) -> str:
-    return step.id + ":" + (step.head or digest(step.anchor or step.text)[:16])
+    return (step.key or step.id) + ":" + (step.head or "-")
 
 
 def stalled(state: dict, step: Step) -> bool:
