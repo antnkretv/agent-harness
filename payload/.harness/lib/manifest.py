@@ -152,12 +152,8 @@ def values(path: str, file: str = MANIFEST):
 
 
 def get_list(path: str, default, file: str = MANIFEST):
-    if "[]." in path:
-        return values(path, file) or default
-    value = _walk(path, file)
-    if isinstance(value, list):
-        return value or default
-    return default
+    value = values(path, file) if "[]." in path else _walk(path, file)
+    return value if isinstance(value, list) else default
 
 
 def get_record(path: str, default, file: str = MANIFEST):
@@ -619,7 +615,7 @@ def main() -> int:
         return 0
     if args.command == "get":
         found = values(args.path, args.file)
-        if not found:
+        if found is None:
             return 1
         for item in found:
             if item is not None:
