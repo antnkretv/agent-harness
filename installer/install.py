@@ -231,6 +231,7 @@ def apply(args: argparse.Namespace) -> int:
             stage_changed(root, before)
             gated = True
             staged = stage_gates(root, project)
+            project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
             write_lock(root, kit, tree)
             git(root, "add", "--", PROJECT, LOCK)
     if shown:

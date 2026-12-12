@@ -833,6 +833,18 @@ class Smoke:
             self.restore()
         self.expect(step("stack_verify", stack), self.harness("verify"))
         self.settled(stack)
+        if stack == "node":
+            self.unwired()
+
+    def unwired(self) -> None:
+        config = next(app for app in self.read_json(PROJECT)["apps"] if app["id"] == "web")["path"] + "/eslint.config.js"
+        lines = [line for line in self.read(config).splitlines() if "eslint-boundaries.js" not in line]
+        self.write(config, "const ownBoundaries = () => [];\n" + "\n".join(lines).replace("layerBoundaries", "ownBoundaries") + "\n")
+        self.commit("chore: ESLint без адаптера")
+        staged = run(self.apply() + ["--stage-gates"], self.repo)
+        web = next(app for app in self.read_json(PROJECT)["apps"] if app["id"] == "web")
+        self.check("stage_role_ready", staged.returncode == 0 and web["entries"]["architecture"].get("enabled") is False
+                   and installer_msg("apply_remediation") not in staged.stdout)
 
     def built(self, kit: Path, name: str) -> Path:
         """Архив сборки, как его собирает kit.py build: каталог комплекта и tar.gz рядом."""
