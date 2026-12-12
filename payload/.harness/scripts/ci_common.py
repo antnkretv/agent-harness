@@ -46,7 +46,6 @@ from manifest_defaults import app_prefix  # noqa: E402,F401
 
 ROOT = root()
 UNCHECKED = 3
-FINDINGS = "HARNESS_FINDINGS"
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
@@ -442,9 +441,6 @@ def gate_git(*args: str, unread: str, env: Mapping[str, str] | None = None) -> s
 
 
 def reported(findings: Sequence[object]) -> int:
-    if findings and (path := os.environ.get(FINDINGS)):
-        with open(path, "a", encoding="utf-8") as handle:
-            handle.writelines(" ".join(str(item).split()) + "\n" for item in findings)
     return 1 if findings else 0
 
 

@@ -28,6 +28,7 @@ from .resources import (
     kit_tree,
     prefixes,
     kit_root,
+    layer_manifest,
     load_json,
     loader,
     manifest_rewritten,
@@ -95,7 +96,7 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
         done = run_gate(root, ["bash", "-c", '. "$1" && shift && exec "$@"', "-", PROVISIONING + "toolchain-env.sh",
                                sys.executable, CHECK_ALL, "--base", base, "--stage", str(out)])
         if not out.is_file():
-            return {"failed": [], "counts": {}, "roles": [], "left": [], "tails": {},
+            return {"failed": [], "roles": [], "left": [], "tails": {},
                     "unchecked": missing + [msg("stage_not_run", CHECK_ALL, (done.stderr or done.stdout).strip()[-check_tail():])]}
         result = json.loads(out.read_text(encoding="utf-8"))
     result["unchecked"] = missing + result["unchecked"]
@@ -110,6 +111,12 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
 
     manifest_rewritten(root, edit)
     return result
+
+
+def disabled_tools(project: dict) -> list[str]:
+    roles = [f"apps.{app['id']}.entries.{role}" for app in project.get("apps", [])
+             for role, entry in layer_manifest()["app_entries"](app).items() if "off" in entry]
+    return roles + [f"rules.{rule}" for rule, entry in project.get("rules", {}).items() if manifest_defaults().switched_off(entry)]
 
 
 STAGE_SHOWN = 5
@@ -244,11 +251,6 @@ def apply(args: argparse.Namespace) -> int:
     if not args.dry_run and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
     elif not args.dry_run and args.stage_gates:
-        if disabled := [msg("stage_disabled_rule", rule, staged["counts"][rule]) for rule in staged["failed"]] + \
-                ["apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
-            say("stage_disabled")
-            for line in disabled:
-                print("  - " + line)
         for name, tail in staged["tails"].items():
             say("stage_tail", name)
             print("\n".join("    " + line for line in tail.splitlines()))
@@ -259,6 +261,9 @@ def apply(args: argparse.Namespace) -> int:
                     print("  - " + line)
         if not any(staged.values()):
             say("stage_clean")
+        if tools := ", ".join(disabled_tools(project)):
+            say("stage_disabled", tools)
+            say("stage_request", tools)
     if not args.dry_run and released:
         if args.archive:
             kept(Path(args.archive), loader().home_of(kit).parent)

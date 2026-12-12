@@ -903,18 +903,17 @@ class Smoke:
         self.write_json(PROJECT, manifest)
         self.commit("chore: установка комплекта")
         self.write("tsconfig.tsbuildinfo", "{}\n")
-        summary = self.work / "stage.json"
-        run([sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", "HEAD", "--stage", str(summary)], self.repo)
-        counted = json.loads(summary.read_text(encoding="utf-8")).get("counts") if summary.is_file() else None
         stage = run(self.apply() + ["--stage-gates"], self.repo)
         self.check("stage_gates", stage.returncode == 0 and "SMOKE_TAIL_MARK" in stage.stdout + stage.stderr)
-        self.check("stage_rule_count", (counted or {}).get("docs-structure") == 1)
-        if stage.returncode or (counted or {}).get("docs-structure") != 1:
-            print(stage.stdout + stage.stderr, counted, flush=True)
+        rules = self.read_json(PROJECT).get("rules", {})
+        tools = ", ".join(["apps.svc.entries.architecture"] + [f"rules.{rule}" for rule, entry in rules.items() if entry.get("enabled") is False])
+        tail = [installer_msg("stage_disabled", tools), installer_msg("stage_request", tools)]
+        self.check("stage_report_lines", "rules.docs-structure" in tools and stage.stdout.splitlines()[-2:] == tail)
+        if stage.returncode or stage.stdout.splitlines()[-2:] != tail:
+            print(stage.stdout + stage.stderr, flush=True)
         self.check("stage_role_off", any(entry.get("enabled") is False
                                                     for app in self.read_json(PROJECT).get("apps", [])
                                                     for entry in app.get("entries", {}).values()))
-        rules = self.read_json(PROJECT).get("rules", {})
         staged = run(["git", "diff", "--cached", "--name-only"], self.repo).stdout.split()
         self.check("stage_off", any(entry.get("enabled") is False for entry in rules.values())
                    and PROJECT in staged and set(staged) <= {PROJECT, ".harness/project/lock.json"})
