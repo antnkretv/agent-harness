@@ -9,18 +9,17 @@
     "requirements": "docs/platform/requirements/registry.md",
     "product": "docs/product"
   },
-  "ignored": ["*.lock", "*.lock.json", "*-lock.json", "*-lock.yaml", ".harness/project/lock.json"],
   "machineText": [".agents/", ".claude/", ".codex/", ".cursor/", ".harness/hooks/", ".harness/kit/"],
   "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan", "lsp"],
   "order": ["tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan", "lsp"],
   "stacks": {
     "dotnet": {
       "roles": {"analyze": "build-diagnostics"},
-      "ignored": ["**/Migrations/**", "*.Designer.cs", "*.g.cs"]
+      "ignored": ["packages.lock.json", "**/Migrations/**", "*.Designer.cs", "*.g.cs"]
     },
     "node": {
       "roles": {"architecture": "node-adapter"},
-      "ignored": ["*.gen.ts", "*.gen.tsx", "*.generated.ts"],
+      "ignored": ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "*.gen.ts", "*.generated.ts"],
       "nodeVersion": "24.22.0"
     }
   },

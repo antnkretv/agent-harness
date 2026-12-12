@@ -17,7 +17,7 @@ from path_glob import glob_matches  # noqa: E402
 import manifest  # noqa: E402
 if "--root" in sys.argv[:-1]:
     manifest.set_root(sys.argv[sys.argv.index("--root") + 1])
-from ci_common import CODE_SPAN, ROOT, kit_owned, listed, msg, template_content  # noqa: E402
+from ci_common import CODE_SPAN, ROOT, kit_owned, kit_record, listed, msg, template_content  # noqa: E402
 from git_command import git_run  # noqa: E402
 
 ADAPTER_RULES = tuple(f"{folder}/rules" for folder in sorted(agent_links.agent_folders(Path(ROOT))))
@@ -400,8 +400,7 @@ def compose(plan: Plan) -> dict[str, str]:
     written: dict[str, str] = {}
     twins = plan.twin_files()
     for path in sorted(set(plan.files) | set(plan.moves)):
-        if (path in plan.owned or path in twins or path == ".harness/project/lock.json"
-                or posixpath.basename(path).endswith("ignore")):
+        if path in plan.owned or path in twins or kit_record(path) or posixpath.basename(path).endswith("ignore"):
             continue
         original = textual(path)
         if original is None:

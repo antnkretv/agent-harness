@@ -364,7 +364,7 @@ def kit_owned(files: Mapping[str, dict] | None = None) -> set[str]:
 
 
 def foreign(path: str, owned: Set[str]) -> bool:
-    return ignored(path) or path.startswith(VENDORED) or path in owned
+    return ignored(path) or kit_record(path) or path.startswith(VENDORED) or path in owned
 
 
 def authored_files(fork: str, cwd: str | os.PathLike[str] = ROOT) -> list[str]:

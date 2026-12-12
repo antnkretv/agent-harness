@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .catalog import effective, enabled, is_on, load_catalog, load_kit, load_methodology, manifest_defaults, validate
+from .catalog import effective, enabled, ignored_found, is_on, load_catalog, load_kit, load_methodology, manifest_defaults, validate
 from .documents import json_text
 from .render import VALE_CONFIG, VALE_GLOSSARY, plan, remediation
 from .resources import (
@@ -140,7 +140,7 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
     return installer, placed_layer(root, planned, kit, tree, quiet, warned, gitignored(planned))
 
 
-def filled_defaults(data: dict, catalog: dict) -> dict | None:
+def filled_defaults(root: Path, data: dict, catalog: dict) -> dict | None:
     paths, added = enabled(effective(data)), False
     for _, holder, specs in manifest_defaults().setting_holders(data, catalog, load_methodology()["rules"]):
         if specs is None or not is_on(holder):
@@ -151,8 +151,10 @@ def filled_defaults(data: dict, catalog: dict) -> dict | None:
         if missing:
             holder["settings"] = {**values, **missing}
             added = True
-    if not isinstance(data.get("ignored"), list):
-        data["ignored"], added = manifest_defaults().ignored_default(data, catalog), True
+    current = data["ignored"] if isinstance(data.get("ignored"), list) else None
+    missing = [item for item in ignored_found(root, data, catalog) if item not in (current or [])]
+    if current is None or missing:
+        data["ignored"], added = [*(current or []), *missing], True
     return data if added else None
 
 
@@ -165,7 +167,7 @@ def apply(args: argparse.Namespace) -> int:
     kit = load_kit(kit_dir)
     catalog = load_catalog()
     if not args.dry_run:
-        manifest_rewritten(root, lambda data: filled_defaults(data, catalog))
+        manifest_rewritten(root, lambda data: filled_defaults(root, data, catalog))
     raw = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     project = effective(raw)
     problems = validate(raw, root, catalog)

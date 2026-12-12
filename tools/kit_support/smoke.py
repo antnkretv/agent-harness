@@ -138,6 +138,7 @@ RULES_OFF = ("comment-layer",)
 PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
 LSP_CONFIG = ".harness/kit/utils/provisioning/lsp-mcp.json"
 LSP_SERVERS = {"dotnet": "csharp", "node": "typescript"}
+STACK_IGNORED = {"dotnet": [], "node": ["package-lock.json"]}
 MODULE_FILES = (".vale.ini", ".vale", ".gitleaks.toml", PROVISIONING + "ensure-vale.sh", PROVISIONING + "ensure-gitleaks.sh")
 CORE_FILES = (".harness/kit/hooks/comments-file.sh", *(f".agents/skills/{name}/SKILL.md"
                                                        for name in ("ah-code-simplifier", "ah-docs-text", "ah-code-docs", "ah-log-inventory")))
@@ -340,16 +341,16 @@ class Smoke:
         self.expect("check_all", [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base])
         self.expect("kit_anchors", [sys.executable, ".harness/kit/scripts/check/check-docs.py", "--anchors", "--kit-files"])
         trimmed = self.read_json(PROJECT)
-        del trimmed["modules"]["agents"]["settings"]["rounds"], trimmed["rules"]["pr-size"]["settings"]["lines"], trimmed["ignored"]
+        del trimmed["modules"]["agents"]["settings"]["rounds"], trimmed["rules"]["pr-size"]["settings"]["lines"]
+        trimmed["ignored"] = ["smoke-team/"]
         trimmed["rules"]["pr-size"]["settings"]["files"] = 77
         self.write_json(PROJECT, trimmed)
         self.expect("defaults_reinstall", self.apply())
         refilled = self.read_json(PROJECT)
-        run(["git", "checkout", "-q", "--", PROJECT], self.repo)
+        run(["git", "checkout", "-q", "HEAD", "--", PROJECT], self.repo)
         self.check("defaults_refilled", "rounds" in refilled["modules"]["agents"]["settings"]
                    and "lines" in refilled["rules"]["pr-size"]["settings"] and refilled["rules"]["pr-size"]["settings"]["files"] == 77
-                   and refilled["ignored"] == self.read_json(PROJECT)["ignored"]
-                   and ("**/Migrations/**" in refilled["ignored"]) == ("dotnet" in self.adapters))
+                   and refilled["ignored"] == ["smoke-team/", *self.read_json(PROJECT)["ignored"]])
         tracked = run(["git", "ls-files", "--", ".harness"], self.repo).stdout.split()
         self.check("reference_local", (self.repo / ".harness/kit/reference/gates.md").is_file()
                    and not any(path.startswith(".harness/kit/") for path in tracked)
@@ -367,7 +368,7 @@ class Smoke:
         team = json.loads(saved)
         team["ignored"].append("smoke-team/")
         self.write_json(PROJECT, team)
-        planted = ("deps/kept.txt", "deps/smoke.lock", "smoke-team/view.txt")
+        planted = ("deps/kept.txt", "smoke-team/view.txt")
         for path in planted:
             self.write(path, "smoke\n")
         run(["git", "add", "--", *planted], self.repo)
@@ -376,7 +377,7 @@ class Smoke:
         run(["git", "rm", "-q", "-f", "--", *planted], self.repo)
         (self.repo / PROJECT).write_text(saved, encoding="utf-8")
         self.check("pr_size_files", "docs/README.md" in listed and "deps/kept.txt" in listed and LOCK not in listed
-                   and "deps/smoke.lock" not in listed and "smoke-team/view.txt" not in listed
+                   and "smoke-team/view.txt" not in listed
                    and not any(path.startswith(".harness/hooks/") for path in listed))
         uncalled = uncalled_prompts(self.repo, run)
         self.check("prompts_called", not uncalled)
@@ -665,9 +666,10 @@ class Smoke:
         designer = "src/Modules/Sample/Sample.Domain/Shared/Smoke.Designer.cs"
         self.write(designer, "namespace Smoke;\n")
         run(["git", "add", "--", designer], self.repo)
+        self.expect("dotnet_ignored_found", self.apply())
         listed = run([sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--files", "--base", self.base],
                      self.repo).stdout.splitlines()
-        self.check("dotnet_ignored", designer not in listed)
+        self.check("dotnet_ignored", designer not in listed and self.read_json(PROJECT)["ignored"][-1] == "*.Designer.cs")
         self.restore()
 
     def gitlab_jira(self) -> None:
@@ -802,6 +804,7 @@ class Smoke:
         self.check(step("lsp_default", stack), self.read_json(PROJECT)["modules"].get("lsp", {}).get("enabled") is True
                    and [server["id"] for server in self.read_json(LSP_CONFIG)["servers"]] == [LSP_SERVERS[stack]]
                    and "lsp" in self.read_json(config)["mcpServers"])
+        self.check(step("stack_ignored", stack), self.read_json(PROJECT)["ignored"] == STACK_IGNORED[stack])
         unplaced = self.read_json(INSTALLED_ABSENT)
         self.check(step("stack_absent", stack), all(not (self.repo / path).exists() and source_of(path) in unplaced
                                                          for path in absent))

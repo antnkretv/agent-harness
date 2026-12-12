@@ -44,6 +44,12 @@ def manifest_defaults():
     return payload_module("manifest_defaults", MANIFEST_DEFAULTS)
 
 
+def ignored_found(root: Path | None, project: dict, catalog: dict) -> list[str]:
+    files = [path for path in git(root, "ls-files", "-z", check=False).split("\0") if path] if root else []
+    matches = payload_module("path_glob", ".harness/lib/path_glob.py").glob_matches
+    return [item for item in manifest_defaults().ignored_candidates(project, catalog) if any(matches(item, path) for path in files)]
+
+
 def effective(project: dict) -> dict:
     return manifest_defaults().effective(project, load_catalog())
 

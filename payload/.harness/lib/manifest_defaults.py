@@ -126,10 +126,9 @@ def doc_places(docs: dict) -> dict:
     return {**docs, "platform": platform}
 
 
-def ignored_default(project: dict, catalog: dict) -> list:
+def ignored_candidates(project: dict, catalog: dict) -> list:
     stacks = catalog.get("stacks") or {}
-    parts = [catalog.get("ignored") or [], *((stacks.get(stack) or {}).get("ignored") or [] for stack in app_stacks(project))]
-    return list(dict.fromkeys(item for part in parts for item in part))
+    return list(dict.fromkeys(item for stack in app_stacks(project) for item in (stacks.get(stack) or {}).get("ignored") or []))
 
 
 def module_gates(catalog: dict) -> list[dict]:
