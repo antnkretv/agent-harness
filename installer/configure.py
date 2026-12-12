@@ -13,10 +13,11 @@ from .catalog import (
     shape_problems,
     branch_problems,
     enabled,
+    found_files,
+    ignored_found,
     is_on,
     load_catalog,
     lookup,
-    ignored_found,
     manifest_defaults,
     manifest_place,
     modules_of,
@@ -244,13 +245,6 @@ def module_question(s: Session, ident: str, name: str, kind: str, default, names
     names = names if names is not None else list(spec.get("extensions", {}))
     return Question(ident, kind, spec["question"], [option(item, spec["extensions"][item]["title"]) for item in names], default,
                     module_parser(names, 1, None, True) if kind == "multi" else one_of(names))
-
-
-def found_files(root: Path | None, wanted) -> list[str]:
-    if root is None:
-        return []
-    listed = git(root, "ls-files", "-z", "--cached", check=False).split("\0")
-    return sorted(path for path in set(listed) if path and "node_modules/" not in path and wanted(path))
 
 
 def folder_of(path: str) -> str:

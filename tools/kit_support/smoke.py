@@ -350,7 +350,7 @@ class Smoke:
         run(["git", "checkout", "-q", "HEAD", "--", PROJECT], self.repo)
         self.check("defaults_refilled", "rounds" in refilled["modules"]["agents"]["settings"]
                    and "lines" in refilled["rules"]["pr-size"]["settings"] and refilled["rules"]["pr-size"]["settings"]["files"] == 77
-                   and refilled["ignored"] == ["smoke-team/", *self.read_json(PROJECT)["ignored"]])
+                   and refilled["ignored"] == ["smoke-team/"])
         tracked = run(["git", "ls-files", "--", ".harness"], self.repo).stdout.split()
         self.check("reference_local", (self.repo / ".harness/kit/reference/gates.md").is_file()
                    and not any(path.startswith(".harness/kit/") for path in tracked)
@@ -666,10 +666,13 @@ class Smoke:
         designer = "src/Modules/Sample/Sample.Domain/Shared/Smoke.Designer.cs"
         self.write(designer, "namespace Smoke;\n")
         run(["git", "add", "--", designer], self.repo)
+        unset = self.read_json(PROJECT)
+        del unset["ignored"]
+        self.write_json(PROJECT, unset)
         self.expect("dotnet_ignored_found", self.apply())
         listed = run([sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--files", "--base", self.base],
                      self.repo).stdout.splitlines()
-        self.check("dotnet_ignored", designer not in listed and self.read_json(PROJECT)["ignored"][-1] == "*.Designer.cs")
+        self.check("dotnet_ignored", designer not in listed and "*.Designer.cs" in self.read_json(PROJECT)["ignored"])
         self.restore()
 
     def gitlab_jira(self) -> None:

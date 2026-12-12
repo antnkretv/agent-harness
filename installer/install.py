@@ -151,10 +151,8 @@ def filled_defaults(root: Path, data: dict, catalog: dict) -> dict | None:
         if missing:
             holder["settings"] = {**values, **missing}
             added = True
-    current = data["ignored"] if isinstance(data.get("ignored"), list) else None
-    missing = [item for item in ignored_found(root, data, catalog) if item not in (current or [])]
-    if current is None or missing:
-        data["ignored"], added = [*(current or []), *missing], True
+    if not isinstance(data.get("ignored"), list):
+        data["ignored"], added = ignored_found(root, data, catalog), True
     return data if added else None
 
 
