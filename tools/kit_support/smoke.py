@@ -311,7 +311,16 @@ class Smoke:
         self.check("rules_untracked", bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
         self.commit("chore: установка комплекта")
+        left = run(["git", "checkout", "-q", self.base], self.repo).returncode == 0 and not (self.repo / ".gitignore").exists()
+        elsewhere = run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
+        back = run(["git", "checkout", "-q", "-"], self.repo).returncode == 0
+        self.check("local_ignored_elsewhere", left and back and (self.repo / SETTINGS).is_file() and record_path(self.repo).is_file()
+                   and not any(line[3:].startswith(".harness/") for line in elsewhere))
+        exclude = self.repo / ".git/info/exclude"
+        settled = exclude.read_bytes()
+        exclude.write_bytes(settled.replace(b"# harness:end core\n", b"/stale-line\n# harness:end core\n"))
         self.expect("stage_gates", self.apply() + ["--stage-gates"])
+        self.check("exclude_settled", exclude.read_bytes() == settled)
         project = self.read_json(PROJECT)
         self.check("stage_clean", not any(entry.get("enabled") is False for entry in project.get("rules", {}).values()))
         self.commit("chore: гейты на коде проекта")
@@ -747,8 +756,10 @@ class Smoke:
         seen = run([sys.executable, "-c", f"import sys; sys.path.insert(0, {lib!r}); import manifest; "
                                           f"manifest.set_root({str(copy)!r}); print(manifest.environ('GITLAB_TOKEN') or '-')"],
                    copy, {"GITLAB_TOKEN": "", "CI": ""}).stdout.strip()
+        excluded = (self.repo / ".git/info/exclude").read_text(encoding="utf-8").splitlines()
         run(["git", "worktree", "remove", "--force", str(copy)], self.repo)
-        self.check("settings_main_clone", seen == "from-settings" and not (copy / SETTINGS).exists())
+        self.check("settings_main_clone", seen == "from-settings" and not (copy / SETTINGS).exists()
+                   and excluded.count("# harness:begin core") == 1 and excluded.count("# harness:end core") == 1)
         for name, env, said in (("local", {"GITLAB_TOKEN": "from-os", "CI": ""}, "from-settings"),
                                 ("ci", {"GITLAB_TOKEN": "from-os", "CI": "true"}, "from-os")):
             done = run(read, self.repo, env)

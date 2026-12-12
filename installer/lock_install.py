@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 from .catalog import effective, load_catalog, load_methodology
-from .documents import json_text
+from .documents import block_of, json_text, markers
 from .render import plan
 from .resources import (GITHOOKS, KIT_LINK, KIT_MANIFEST, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
                         msg, payload_module, prefixes, repository, say, sha256, visible_path)
@@ -28,6 +28,8 @@ BUILT = ".built"
 AGENT_LINKS = ".harness/lib/agent_links.py"
 AGENT_RULES = ".harness/scripts/agent/agent-rules.py"
 EXCLUDE = "info/exclude"
+GITIGNORE = ".gitignore"
+CORE = "core"
 SECTION = "# harness:begin ", "# harness:end "
 LOCK_TRIES, LOCK_PAUSE, LOCK_STALE = 300, 0.05, 10
 INSTALL_WAIT = 600
@@ -125,7 +127,7 @@ def serialized(root: Path):
         yield
 
 
-def exclude(root: Path, paths: list[str]) -> None:
+def exclude(root: Path, paths: list[str], ignored: list[str] | None) -> None:
     target = git_file(root, EXCLUDE)
     key = git(root, "rev-parse", "--absolute-git-dir")
     common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
@@ -138,7 +140,9 @@ def exclude(root: Path, paths: list[str]) -> None:
             text = target.read_text(encoding="utf-8") if target.is_file() else ""
             own, sections = exclude_sections(text)
             sections = {name: lines for name, lines in sections.items()
-                        if name != key and listed(name, common, live)}
+                        if name != key and (name == CORE or listed(name, common, live))}
+            if ignored is not None:
+                sections[CORE] = ignored
             sections[key] = ["/" + path for path in sorted(paths)]
             lines = own + [line for name, found in sections.items() for line in (SECTION[0] + name, *found, SECTION[1] + name)]
             fresh = "\n".join(lines) + "\n"
@@ -150,6 +154,13 @@ def exclude(root: Path, paths: list[str]) -> None:
         lock.unlink(missing_ok=True)
     else:
         os.replace(lock, target)
+
+
+def gitignored(every: list) -> list[str]:
+    item = next(item for item in every if item.path == GITIGNORE)
+    text = item.content.decode("utf-8")
+    span = block_of(text, *markers(item.path, CORE))
+    return text[span[0]:span[1]].splitlines()[1:-1]
 
 
 def linked(path: Path) -> bool:
@@ -268,7 +279,7 @@ def retired(root: Path, paths, keep: set[str]) -> list[str]:
     return gone
 
 
-def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
+def place_files(root: Path, every: list, kit: dict, tree: str, ignored: list[str] | None) -> Installer:
     items = relinked([item for item in every if item.place == "lock"])
     record = record_path(root)
     previous = recorded(record)
@@ -286,7 +297,7 @@ def place_files(root: Path, every: list, kit: dict, tree: str) -> Installer:
             links += [item.path for item in items if item.path.startswith(link + "/")]
         else:
             links.append(link)
-    exclude(root, links)
+    exclude(root, links, ignored)
     loader().linked(root / KIT_LINK, build)
     for link in links:
         target = root / kit_path(link)
@@ -324,9 +335,10 @@ def layer_checked(root: Path, every: list) -> None:
         raise Refusal(planned.stderr.strip())
 
 
-def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False, warned: bool = True) -> Installer:
+def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False, warned: bool = True,
+                 ignored: list[str] | None = None) -> Installer:
     with serialized(root):
-        installer = place_files(root, every, kit, tree)
+        installer = place_files(root, every, kit, tree, ignored)
         moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if not quiet:
             print(moved.stdout, end="")

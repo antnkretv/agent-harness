@@ -38,7 +38,7 @@ from .resources import (
     stage_changed,
     worktree_state,
 )
-from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
+from .lock_install import archive_build, gitignored, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
 from .verify import TOKEN_UNCHECKED, run_gate, token_needs, token_state
 
@@ -137,7 +137,7 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
     untracked = sorted(path for path in index_modes(root) if path in outside)
     if untracked:
         git(root, "rm", "-q", "--cached", "--", *untracked)
-    return installer, placed_layer(root, planned, kit, tree, quiet, warned)
+    return installer, placed_layer(root, planned, kit, tree, quiet, warned, gitignored(planned))
 
 
 def filled_defaults(data: dict, catalog: dict) -> dict | None:
