@@ -43,7 +43,7 @@ CILESS = {"github": ("https://github.com/example/smoke.git", ("git=github", "git
                       "modules.tracker.extensions.jira.settings.url=https://example.atlassian.net",
                       "modules.tracker.extensions.jira.settings.projects=PROJ"))}
 NODE_FILES = (".harness/kit/lib/eslint-boundaries.js", ".harness/kit/scripts/check/check-node-adapter.py")
-DOTNET_FILES = (".harness/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
+DOTNET_FILES = (".harness/kit/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
 IDENTITY = {"GIT_AUTHOR_NAME": "smoke", "GIT_AUTHOR_EMAIL": "smoke@example.invalid",
             "GIT_COMMITTER_NAME": "smoke", "GIT_COMMITTER_EMAIL": "smoke@example.invalid"}
 EDITED = ".agents/skills/ah-issue-dev/delegated-task.md"

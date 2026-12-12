@@ -715,7 +715,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 | `test-usefulness` | `check-test-budget.py`: бюджет новых тестов PR по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) | - |
 
 Гейты стеков `build-diagnostics` и `node-adapter` - поле `gate` ролей приложения, а не записи `rules` ([точки входа](#точки-входа-приложения)).
-`build-diagnostics` ставит `.harness/dotnet/Harness.Build.targets` и блок `dotnet` в `Directory.Build.targets`.
+`build-diagnostics` подключает `.harness/kit/dotnet/Harness.Build.targets` к сборке роли `analyze` свойством `CustomAfterMicrosoftCommonTargets`, файлов в проекте не ставит.
 
 Скиллы `ah-code-simplifier` (субагент шага `simplify`), `ah-docs-text`, `ah-code-docs` и `ah-log-inventory` -
 часть ядра и ставятся всегда.

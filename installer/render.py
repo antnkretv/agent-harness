@@ -4,7 +4,6 @@ import datetime
 import functools
 import json
 import os
-import posixpath
 import re
 import runpy
 import tomllib
@@ -27,11 +26,9 @@ from .documents import block_of, json_indent, json_text, kit_lists, markers, mer
 from .links import target_of
 from .resources import (
     agent_links,
-    DOTNET_STACK,
     KIT_LINK,
     document_seed,
     project_ignored,
-    PROJECT_BLOCK,
     CONDITION,
     ENTRY,
     HASH_MARKERS,
@@ -339,9 +336,6 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
                               meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else "", path))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
-    if DOTNET_STACK in paths:
-        items += {item.path: item for item in (dotnet_wiring(root, posixpath.dirname(solution))
-                                               for solution in manifest_defaults().dotnet_solutions(project))}.values()
     items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
     return items
 
@@ -375,26 +369,8 @@ def shell_state(items: list[Item]) -> dict:
     return dict(sorted(state.items()))
 
 
-DOTNET_TARGETS = "Directory.Build.targets"
-
-
 def kit_ships(kit: dict) -> frozenset[str]:
-    return frozenset({*kit["files"], *kit.get("absent", []), DOTNET_TARGETS})
-
-
-def dotnet_wiring(root: Path, folder: str) -> Item:
-    chain = [folder]
-    while chain[-1]:
-        chain.append(os.path.dirname(chain[-1]))
-    home = next((step for step in chain if (root / step / DOTNET_TARGETS).is_file()), folder)
-    path = f"{home}/{DOTNET_TARGETS}" if home else DOTNET_TARGETS
-    up = os.path.relpath(".", home or ".").replace(os.sep, "/")
-    prefix = "" if up == "." else up + "/"
-    begin, end = markers(path, "dotnet")
-    imported = f"$(MSBuildThisFileDirectory){prefix}.harness/dotnet/Harness.Build.targets"
-    own = "\n  ".join(markers(path, PROJECT_BLOCK))
-    text = f'<Project>\n  {own}\n  {begin}\n  <Import Project="{imported}" />\n  {end}\n</Project>\n'
-    return Item(path, "block", DOTNET_STACK, text.encode("utf-8"), False, "dotnet", source=DOTNET_TARGETS)
+    return frozenset({*kit["files"], *kit.get("absent", [])})
 
 
 NODE_ADAPTER = "layerBoundaries"

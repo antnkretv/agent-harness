@@ -641,10 +641,18 @@ class Smoke:
             self.check("dotnet_format_found", bool(found) and all(app["entries"].get("format", {}).get("command")
                                                                     == "dotnet csharpier check ." for app in found))
         self.restore()
+        self.check("dotnet_no_wiring", not any(path.endswith("Directory.Build.targets")
+                                               for path in run(["git", "ls-files", "--cached", "--others"], self.repo).stdout.splitlines()))
         self.plant("Unused.cs", "src/Modules/Sample/Sample.Domain/Shared/Services/Unused.cs")
-        run(["dotnet", "build", "Sample.slnx", "-c", "Release"], self.repo / "src")
         self.expect("dotnet_diagnostics", [sys.executable, ".harness/kit/scripts/check/check-build-diagnostics.py",
-                                                       "--configuration", "Release", "--solution", "src/Sample.slnx"], -1, reason="CS0168")
+                                           "--app", apps[0]["id"]], -1, reason="CS0168")
+        self.check("dotnet_sarif", bool(list((self.repo / "src").glob("**/obj/Release/**/diagnostics.sarif"))))
+        self.restore()
+        self.write("src/Directory.Build.props", "<Project><PropertyGroup><CustomAfterMicrosoftCommonTargets>own.targets"
+                   "</CustomAfterMicrosoftCommonTargets></PropertyGroup></Project>\n")
+        run(["git", "add", "--", "src/Directory.Build.props"], self.repo)
+        self.expect("dotnet_own_targets", [sys.executable, ".harness/kit/scripts/check/check-build-diagnostics.py",
+                                           "--app", apps[0]["id"]], -1, reason="src/Directory.Build.props")
         self.restore()
         self.write("src/.editorconfig", "[*.cs]\ndotnet_diagnostic.CA1000.severity = none\n")
         self.expect("editorconfig_weakening", [sys.executable, ".harness/kit/scripts/check/check-diagnostic-integrity.py",

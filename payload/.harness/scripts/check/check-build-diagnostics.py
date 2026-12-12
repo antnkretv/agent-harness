@@ -6,18 +6,25 @@ import glob
 import json
 import os
 import re
+import shlex
+import subprocess
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, UNCHECKED, annotation, ignored, tracked  # noqa: E402
+from ci_common import ROOT, UNCHECKED, annotation, bash, get_records, harness_file, ignored, tracked  # noqa: E402
+from manifest import app_entries  # noqa: E402
 from tool_pins import solution_projects  # noqa: E402
 
 LOG_NAME = "diagnostics.sarif"
+TARGETS = "dotnet/Harness.Build.targets"
+PROPERTY = "CustomAfterMicrosoftCommonTargets"
+ASSIGNED = re.compile(rf"<{PROPERTY}\b|[-/]p(?:roperty)?:{PROPERTY}\s*=", re.I)
+MSBUILD_FILES = (".props", ".targets", ".csproj", ".rsp")
+CONFIGURATION = re.compile(r"(?:^|\s)(?:-c|--configuration)[\s=]+([\w.-]+)")
 SEMANTIC = re.compile(r"DiagnosticSuppressor \{ Suppression Id: [A-Z]+\d+, Suppression Justification: [^\r\n{}]* \}")
 SOURCE_FILES = frozenset(tracked())
 
@@ -36,32 +43,15 @@ def semantic_suppression(result: dict) -> bool:
     return all(SEMANTIC.fullmatch(suppression.get("properties", {}).get("suppressionType", "")) for suppression in suppressions)
 
 
-def project_graph(project: str) -> set[str]:
-    seen: set[str] = set()
-    pending = [os.path.abspath(project)]
-    while pending:
-        current = pending.pop()
-        if current in seen:
-            continue
-        seen.add(current)
-        for reference in ET.parse(current).getroot().findall(".//{*}ProjectReference"):
-            include = reference.get("Include", "").replace("\\", "/")
-            pending.append(os.path.normpath(os.path.join(os.path.dirname(current), include)))
-    return {os.path.dirname(path) for path in seen}
-
-
-def logs(configuration: str, solution: str, folder: str, project: str | None) -> list[str]:
-    if project is None:
-        solution_root = os.path.abspath(os.path.join(ROOT, folder))
-        directories = {
-            os.path.dirname(os.path.join(ROOT, path))
-            for path in SOURCE_FILES
-            if path.endswith(".csproj") and os.path.isfile(os.path.join(ROOT, path))
-            and os.path.commonpath((solution_root, os.path.abspath(os.path.join(ROOT, path)))) == solution_root
-        }
-        directories |= {str(path.parent) for path in solution_projects(Path(ROOT, solution))}
-    else:
-        directories = project_graph(project)
+def logs(configuration: str, solution: str) -> list[str]:
+    solution_root = os.path.abspath(os.path.join(ROOT, os.path.dirname(solution)))
+    directories = {
+        os.path.dirname(os.path.join(ROOT, path))
+        for path in SOURCE_FILES
+        if path.endswith(".csproj") and os.path.isfile(os.path.join(ROOT, path))
+        and os.path.commonpath((solution_root, os.path.abspath(os.path.join(ROOT, path)))) == solution_root
+    }
+    directories |= {str(path.parent) for path in solution_projects(Path(ROOT, solution))}
     return [
         path
         for directory in directories
@@ -86,7 +76,7 @@ def rule_texts(run: dict) -> dict[str, str]:
     return {rule["id"]: (rule.get("fullDescription") or {}).get("text") or rule.get("helpUri", "") for rule in rules}
 
 
-def diagnostics(path: str, folder: str) -> list[tuple[str, int, int, str, str, str, str]]:
+def diagnostics(path: str) -> list[tuple[str, int, int, str, str, str, str]]:
     with open(path, encoding="utf-8") as handle:
         log = json.load(handle)
     found = []
@@ -102,20 +92,42 @@ def diagnostics(path: str, folder: str) -> list[tuple[str, int, int, str, str, s
     return found
 
 
+def own_targets(solution: str, command: str) -> list[str]:
+    home = os.path.dirname(os.path.join(ROOT, solution))
+    files = []
+    for path in SOURCE_FILES:
+        folder = os.path.dirname(os.path.join(ROOT, path))
+        if path.endswith(MSBUILD_FILES) and os.path.commonpath((home, folder)) in (home, folder) \
+                and os.path.isfile(os.path.join(ROOT, path)) and ASSIGNED.search(Path(ROOT, path).read_text(encoding="utf-8", errors="replace")):
+            files.append(path)
+    return files + [command] * bool(ASSIGNED.search(command)) + ["$" + PROPERTY] * (PROPERTY in os.environ)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--configuration", required=True)
-    parser.add_argument("--solution", required=True)
-    parser.add_argument("--project")
+    parser.add_argument("--app", required=True)
     args = parser.parse_args()
 
-    folder = os.path.dirname(args.solution) or "."
-    paths = logs(args.configuration, args.solution, folder, args.project)
+    app = next((app for app in get_records("apps", []) if app.get("id") == args.app and app.get("stack") == "dotnet"), {})
+    entry = next((entry for entry in app_entries(app).values() if entry.get("gate") == "build-diagnostics"), None) if app else None
+    chosen = CONFIGURATION.search(entry["command"]) if entry else None
+    configuration = chosen[1] if chosen else "Debug"
+    if not entry or not entry["command"]:
+        print(annotation("error", "diag_no_logs", LOG_NAME, configuration))
+        return UNCHECKED
+    if clash := own_targets(app["solution"], entry["command"]):
+        print(annotation("error", "diag_custom_targets", ", ".join(clash), PROPERTY))
+        return 1
+    built = subprocess.run([bash(), "-c", f"{entry['command']} -p:{PROPERTY}={shlex.quote(harness_file(TARGETS))}"],
+                           cwd=os.path.join(ROOT, entry["cwd"]), check=False)
+    if built.returncode:
+        return built.returncode
+    paths = logs(configuration, app["solution"])
     if not paths:
-        print(annotation("error", "diag_no_logs", LOG_NAME, args.configuration))
+        print(annotation("error", "diag_no_logs", LOG_NAME, configuration))
         return UNCHECKED
 
-    found = sorted({item for path in paths for item in diagnostics(path, folder)})
+    found = sorted({item for path in paths for item in diagnostics(path)})
     for file, line, column, level, rule, text, about in found:
         print(f"{file}({line},{column}): {level} {rule}: {text}")
         if about:
