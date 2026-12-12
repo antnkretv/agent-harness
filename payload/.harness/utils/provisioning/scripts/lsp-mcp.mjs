@@ -19,13 +19,14 @@ function projectRoot() {
   }
   return process.env.AGENT_PROJECT_DIR;
 }
-const config = JSON.parse(fs.readFileSync(path.join(root, ".harness/.lsp-mcp.json"), "utf8"));
+const provisioning = path.resolve(path.dirname(script), "..");
+const config = JSON.parse(fs.readFileSync(path.join(provisioning, "lsp-mcp.json"), "utf8"));
 const exe = name => process.platform === "win32" ? `${name}.exe` : name;
 const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData/Local");
 const home = path.resolve(process.env.HARNESS_LSP_HOME || (process.platform === "win32"
   ? path.join(localAppData, "harness-lsp")
   : path.join(os.homedir(), ".local/share/harness-lsp")));
-const patch = path.join(root, config.installation.bridgePatch);
+const patch = path.join(provisioning, config.installation.bridgePatch);
 const npmPrefix = path.join(home, "npm", createHash("sha256")
   .update(JSON.stringify(Object.entries(config.installation.npm).sort()))
   .update(fs.readFileSync(patch)).digest("hex").slice(0, 16));

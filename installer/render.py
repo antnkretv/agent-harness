@@ -320,12 +320,11 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
             data = agent_config(path, data.decode("utf-8"), servers).encode("utf-8")
             if not data:
                 continue
-        if meta.get("role") == "json":
+        fragments = [found for name in sorted(paths) if (found := kit_dir / "fragments" / fragment_folder(name) / path).is_file()]
+        if meta.get("role") == "json" or fragments:
             merged = json.loads(data)
-            for name in sorted(paths):
-                fragment = kit_dir / "fragments" / fragment_folder(name) / path
-                if fragment.is_file():
-                    merged = merge_json(merged, json.loads(fragment.read_text(encoding="utf-8")))
+            for fragment in fragments:
+                merged = merge_json(merged, json.loads(fragment.read_text(encoding="utf-8")))
             if path == CLAUDE_SETTINGS and servers:
                 merged = merge_json(merged, claude_servers(servers))
             data = json_text(merged, json_indent(data)).encode("utf-8")

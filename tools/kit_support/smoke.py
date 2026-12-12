@@ -136,6 +136,8 @@ GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
 RULES_OFF = ("comment-layer",)
 PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
+LSP_CONFIG = ".harness/kit/utils/provisioning/lsp-mcp.json"
+LSP_SERVERS = {"dotnet": "csharp", "node": "typescript"}
 MODULE_FILES = (".vale.ini", ".vale", ".gitleaks.toml", PROVISIONING + "ensure-vale.sh", PROVISIONING + "ensure-gitleaks.sh")
 CORE_FILES = (".harness/kit/hooks/comments-file.sh", *(f".agents/skills/{name}/SKILL.md"
                                                        for name in ("ah-code-simplifier", "ah-docs-text", "ah-code-docs", "ah-log-inventory")))
@@ -798,7 +800,8 @@ class Smoke:
             skills.parent.rmdir()
         config = ".cursor/mcp.json" if stack == "node" else ".mcp.json"
         self.check(step("lsp_default", stack), self.read_json(PROJECT)["modules"].get("lsp", {}).get("enabled") is True
-                   and (self.repo / ".harness/.lsp-mcp.json").is_file() and "lsp" in self.read_json(config)["mcpServers"])
+                   and [server["id"] for server in self.read_json(LSP_CONFIG)["servers"]] == [LSP_SERVERS[stack]]
+                   and "lsp" in self.read_json(config)["mcpServers"])
         unplaced = self.read_json(INSTALLED_ABSENT)
         self.check(step("stack_absent", stack), all(not (self.repo / path).exists() and source_of(path) in unplaced
                                                          for path in absent))
@@ -809,7 +812,7 @@ class Smoke:
             self.owner_answers["modules.lsp"] = "off"
             self.answered("lsp_off", self.change())
             self.check("lsp_off_servers", self.read_json(config)["mcpServers"] == {"docs": own}
-                       and not (self.repo / ".harness/.lsp-mcp.json").exists())
+                       and not (self.repo / LSP_CONFIG).exists())
             del self.owner_answers["modules.lsp"]
             self.restore()
         if stack == "node":
@@ -844,7 +847,7 @@ class Smoke:
         self.bootstrap()
         if not self.answered("bare_init", self.init()):
             return
-        self.check("bare_no_servers", not any((self.repo / path).exists() for path in (".mcp.json", ".cursor/mcp.json", ".harness/.lsp-mcp.json")))
+        self.check("bare_no_servers", not any((self.repo / path).exists() for path in (".mcp.json", ".cursor/mcp.json", LSP_CONFIG)))
         self.commit("chore: установка комплекта")
         self.expect("bare_verify", self.harness("verify"))
 
