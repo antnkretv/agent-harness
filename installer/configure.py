@@ -129,7 +129,7 @@ def configured(s: Session) -> dict:
     else:
         derive(s, "modules.agents.settings.review", mode)
     apps = apps_of(s, identity["project"]["name"])
-    extras_of(s, review == ON)
+    extras_of(s, apps, review == ON)
     modules = module_entries(s, apps, forge)
     specs = s.catalog[GIT]["extensions"][forge].get("settings", {})
     identity[GIT]["extensions"] = {forge: {"settings": holder_settings(s, f"{GIT}.extensions.{forge}.settings", specs,
@@ -434,9 +434,9 @@ def module_on(s: Session, name: str) -> bool | None:
     return value not in (OFF, [OFF]) and value != "" and value is not None
 
 
-def extras_of(s: Session, review: bool) -> list[str]:
+def extras_of(s: Session, apps: list[dict], review: bool) -> list[str]:
     catalog = s.catalog["modules"]
-    paths = {"core", GIT, "tracker"} if module_on(s, "tracker") else {"core", GIT}
+    paths = set(enabled({"apps": apps})) | ({"tracker"} if module_on(s, "tracker") else set())
     for name, key in ((GIT, GIT), ("tracker", "modules.tracker")):
         value = answered(s, key)
         if isinstance(value, str) and value != OFF:
@@ -454,9 +454,10 @@ def extras_of(s: Session, review: bool) -> list[str]:
         if problem := unmet_extras(catalog, [name for name in s.reopened[EXTRAS] if name in names], paths):
             raise Refusal(problem)
     known = [module_on(s, name) for name in names]
-    inferred = [name for name, on in zip(names, known) if on] or [NONE] if any(on is not None for on in known) else None
+    default = [name for name, on in zip(names, known) if on is None and catalog[name].get("default") == ON]
+    inferred = [name for name, on in zip(names, known) if on] + default or [NONE] if any(on is not None for on in known) else None
     picked = s.ask(Question(EXTRAS, "multi", msg("q_extras"), [option(name, catalog[name]["item"]) for name in names]
-                            + [option(NONE, msg("option_nothing"))], [NONE], extras_parser(catalog, names, paths)),
+                            + [option(NONE, msg("option_nothing"))], default or [NONE], extras_parser(catalog, names, paths)),
                    inferred=inferred)
     clash = [name for name, on in given.items() if on != (name in picked)]
     if clash and EXTRAS in s.incoming:

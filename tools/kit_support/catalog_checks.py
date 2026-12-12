@@ -85,7 +85,7 @@ def catalog_problems(modules: dict) -> list[str]:
             off = spec.get("off", {})
             problems += text_breaks(f"{name}.off.reason", off.get("reason"), REASON_WORDS)
         default = spec.get("default")
-        if default is not None and not set(default if isinstance(default, list) else [default]) <= set(extensions):
+        if default is not None and not set(default if isinstance(default, list) else [default]) <= (set(extensions) or {"on"}):
             problems.append(msg("kit_catalog_module_default", name))
     for where, settings in setting_holders(modules):
         for key, setting in settings.items():

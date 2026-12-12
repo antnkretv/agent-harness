@@ -133,16 +133,6 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 | `stack/dotnet` | журнал SARIF ([.NET](gates.md#net)) |
 | `stack/node` | границы слоев ESLint, хук ESLint по файлу, гейт `node-adapter` |
 
-Стек `dotnet` или `node` ставит агентам разработки языковой сервер своего стека: мост MCP
-[`lsp-mcp.mjs`](../../payload/.harness/utils/provisioning/scripts/lsp-mcp.mjs), установщик
-[`ensure-lsp.sh`](../../payload/.harness/utils/provisioning/scripts/ensure-lsp.sh) и
-[`.lsp-mcp.json`](../../payload/.lsp-mcp.json) с серверами включенных стеков: `csharp-ls` у `dotnet`,
-`typescript-language-server` у `node`. Сервер `lsp` попадает в конфиг MCP каждого включенного агента
-([серверы MCP агентов](#серверы-mcp-агентов)). Серверы ставят старт сессии и setup script облачного агента.
-Первый запуск моста доставляет недостающее сам, поэтому подключение сервера ждет до пяти минут: `MCP_TIMEOUT` в
-`.claude/settings.json`, `startup_timeout_sec` в `.codex/config.toml`. Мосту нужен Node.js, серверу
-C# - .NET SDK проекта.
-
 ### Раздел `docs`
 
 | Ключ | По умолчанию | Что задает |
@@ -511,8 +501,8 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 Комплект пишет в конфиг MCP каждого включенного агента только свои серверы: `.mcp.json` и
 `enabledMcpjsonServers` в `.claude/settings.json` у Claude Code, `.cursor/mcp.json` у Cursor,
-`.codex/config.toml` у Codex. Это сервер `lsp` стеков `dotnet` и `node` и серверы стендов
-`stands/mcp-stand`. Внешние серверы (документация, поиск, образцы интерфейсов) команда добавляет в эти
+`.codex/config.toml` у Codex. Это сервер модуля `lsp` и серверы стендов
+`stands/mcp-stand`; без серверов конфиг не создается. Внешние серверы (документация, поиск, образцы интерфейсов) команда добавляет в эти
 конфиги сама своими ключами: комплект их не снимает.
 
 ### `alert-triage`
@@ -673,6 +663,18 @@ Vale проверяет только реестры текста, который
 Скан секретов gitleaks: `.gitleaks.toml`, `ensure-gitleaks.sh` и гейт `secret-scan`. Выключен - секреты в
 изменениях ищут ревью и защита поставщика кода.
 
+### `lsp`
+
+Языковой сервер стека `dotnet` или `node` у агентов разработки - пункт вопроса "Что еще включить?", отмеченный по умолчанию: мост MCP
+[`lsp-mcp.mjs`](../../payload/.harness/utils/provisioning/scripts/lsp-mcp.mjs), установщик
+[`ensure-lsp.sh`](../../payload/.harness/utils/provisioning/scripts/ensure-lsp.sh) и
+[`.harness/.lsp-mcp.json`](../../payload/.harness/.lsp-mcp.json) с серверами включенных стеков: `csharp-ls` у `dotnet`,
+`typescript-language-server` у `node`. Сервер `lsp` попадает в конфиг MCP каждого включенного агента
+([серверы MCP агентов](#серверы-mcp-агентов)). Без стека `dotnet` или `node` модуля нет. Серверы ставят старт сессии и setup script облачного агента.
+Первый запуск моста доставляет недостающее сам, поэтому подключение сервера ждет до пяти минут: `MCP_TIMEOUT` в
+`.claude/settings.json`, `startup_timeout_sec` в `.codex/config.toml`. Мосту нужен Node.js, серверу
+C# - .NET SDK проекта.
+
 ## Как снять правило
 
 Правила комплекта - в `.harness/kit/methodology.json`, решения проекта - в разделе `rules` манифеста.
@@ -791,9 +793,9 @@ GitHub и CI GitLab; программу выключенного модуля о
 | Claude Code CLI, только CI | `agents/claude-code` | `agents.extensions.claude-code.settings.cli`, ставит `ensure-agent-cli.sh` |
 | Codex CLI, только CI | `agents/codex` | `agents.extensions.codex.settings.cli`, ставит `ensure-agent-cli.sh` |
 | Cursor Agent CLI, только CI | `agents/cursor` | `agents.extensions.cursor.settings.cli`, sha256 пакетов в `ensure-agent-cli.sh` |
-| csharp-ls | `stack/dotnet` | `installation.csharp` в `.lsp-mcp.json` |
-| typescript-language-server, TypeScript | `stack/node` | `installation.npm` в `.lsp-mcp.json` |
-| lsp-mcp-server, Node.js | `stack/dotnet`, `stack/node` | `installation.npm` в `.lsp-mcp.json`, Node.js - с PATH |
+| csharp-ls | `lsp` и `stack/dotnet` | `installation.csharp` в `.harness/.lsp-mcp.json` |
+| typescript-language-server, TypeScript | `lsp` и `stack/node` | `installation.npm` в `.harness/.lsp-mcp.json` |
+| lsp-mcp-server, Node.js | `lsp` | `installation.npm` в `.harness/.lsp-mcp.json`, Node.js - с PATH |
 | пакет `mcp`, образ Python | `stands/mcp-stand` | `requirements.txt` и digest образа в `Dockerfile` mcp-stand |
 
 ## Конвейер ah-issue-dev и площадка

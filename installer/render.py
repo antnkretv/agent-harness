@@ -22,7 +22,7 @@ from .catalog import (
     role_off,
     wanted,
 )
-from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
+from .documents import block_of, json_indent, json_text, markers, merge_json, seed_bytes, shipped_values
 from .links import target_of
 from .resources import (
     agent_links,
@@ -140,8 +140,7 @@ LSP_SERVER = {"script": kit_path(LSP_BRIDGE), "timeout": 300}
 
 
 def agent_servers(kit: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:
-    bridge = {**kit.get("absent", {}), **kit["files"]}[LSP_BRIDGE]
-    servers = {"lsp": LSP_SERVER} if wanted(bridge, paths) else {}
+    servers = {"lsp": LSP_SERVER} if wanted(kit["files"][LSP_BRIDGE], paths) else {}
     for record in setting_or_default(project, "stands/mcp-stand", "list") or []:
         servers[record["name"]] = {"url": record["url"]}
     return servers
@@ -200,14 +199,14 @@ def same_server(left: dict, right: dict) -> bool:
 
 def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
     agent = AGENT_SERVERS[path]
+    if not servers:
+        return ""
     if agent == "codex":
         lines = []
         for name, server in servers.items():
             key = name if TOML_KEY.fullmatch(name) else json.dumps(name)
             lines += [f"[mcp_servers.{key}]", *(f"{field} = {json.dumps(value, ensure_ascii=False)}"
                                                 for field, value in agent_server(agent, server).items()), ""]
-        if not servers:
-            return ""
         begin, end = (marker.format(id="core") for marker in HASH_MARKERS)
         return text.rstrip("\n") + "\n\n" + "\n".join([begin, *lines]) + end + "\n"
     data = json.loads(text)
@@ -358,7 +357,7 @@ def shell_state(items: list[Item]) -> dict:
         elif item.role == "seed":
             entry["sha256"] = sha256(seed_bytes(item.path, item.content))
         elif item.role == "json":
-            entry["lists"] = kit_lists(json.loads(item.content))
+            entry["lists"] = shipped_values(json.loads(item.content))
         elif item.role == "block":
             text = item.content.decode("utf-8")
             span = block_of(text, *markers(item.path, item.block))
@@ -367,10 +366,6 @@ def shell_state(items: list[Item]) -> dict:
             entry["extend"] = item.extend
         state[item.path] = entry
     return dict(sorted(state.items()))
-
-
-def kit_ships(kit: dict) -> frozenset[str]:
-    return frozenset({*kit["files"], *kit.get("absent", [])})
 
 
 NODE_ADAPTER = "layerBoundaries"

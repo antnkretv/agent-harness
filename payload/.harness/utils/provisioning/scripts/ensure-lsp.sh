@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Языковые серверы и MCP-мост агентов; серверы и версии объявляет .lsp-mcp.json.
+# Языковые серверы и MCP-мост агентов; серверы и версии объявляет .harness/.lsp-mcp.json.
 #   ensure-lsp.sh [--force]
 set -euo pipefail
 

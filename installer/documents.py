@@ -51,13 +51,17 @@ def unshipped(mine, shipped: dict, path: str):
         return kept or DROPPED
     if path in shipped and isinstance(mine, list):
         return [item for item in mine if item not in shipped[path]] or DROPPED
-    return mine
+    return DROPPED if path in shipped and mine == shipped[path] else mine
 
 
-def kit_lists(data, path: str = "") -> dict[str, list]:
+def hollow(value) -> bool:
+    return isinstance(value, (dict, list)) and all(map(hollow, value.values() if isinstance(value, dict) else value))
+
+
+def shipped_values(data, path: str = "") -> dict:
     if isinstance(data, dict):
-        return {found: items for key, value in data.items() for found, items in kit_lists(value, f"{path}/{key}").items()}
-    return {path: data} if isinstance(data, list) and data else {}
+        return {found: items for key, value in data.items() for found, items in shipped_values(value, f"{path}/{key}").items()}
+    return {} if data == [] else {path: data}
 
 
 def keyed(value) -> bool:

@@ -19,7 +19,7 @@ function projectRoot() {
   }
   return process.env.AGENT_PROJECT_DIR;
 }
-const config = JSON.parse(fs.readFileSync(path.join(root, ".lsp-mcp.json"), "utf8"));
+const config = JSON.parse(fs.readFileSync(path.join(root, ".harness/.lsp-mcp.json"), "utf8"));
 const exe = name => process.platform === "win32" ? `${name}.exe` : name;
 const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData/Local");
 const home = path.resolve(process.env.HARNESS_LSP_HOME || (process.platform === "win32"

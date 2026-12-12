@@ -11,8 +11,8 @@
   },
   "ignored": ["*.lock", "*.lock.json", "*-lock.json", "*-lock.yaml", ".harness/project/lock.json"],
   "machineText": [".agents/", ".claude/", ".codex/", ".cursor/", ".harness/hooks/", ".harness/kit/"],
-  "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan"],
-  "order": ["tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan"],
+  "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan", "lsp"],
+  "order": ["tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan", "lsp"],
   "stacks": {
     "dotnet": {
       "roles": {"analyze": "build-diagnostics"},
@@ -386,6 +386,13 @@
       "select": {"max": 0},
       "off": {"reason": "скан секретов gitleaks не подключен"},
       "gates": {"secret-scan": {"gate": ".gitleaks.toml"}}
+    },
+    "lsp": {
+      "requires": ["stack/dotnet|stack/node"],
+      "item": "LSP",
+      "select": {"max": 0},
+      "default": "on",
+      "off": {"reason": "агенты читают код без языкового сервера"}
     },
     "notifications": {
       "requires": ["release|alert-triage"],

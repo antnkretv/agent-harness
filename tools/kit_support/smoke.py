@@ -84,6 +84,8 @@ def matrix_cases(base: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
 
     cases = []
     for name, module in catalog()["modules"].items():
+        if any(option.startswith("stack/") for requirement in module.get("requires", []) for option in requirement.split("|")):
+            continue
         values = [*module.get("extensions", {})] or ["on"]
         values += ["off"] if chosen(name, "") and "off" in module else []
         cases += [(f"{name}={value}", answered(name, value)) for value in values if not chosen(name, value)]
@@ -311,9 +313,9 @@ class Smoke:
         self.check("rules_untracked", bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
         self.commit("chore: установка комплекта")
+        ignore = self.repo / ".gitignore"
         left = run(["git", "checkout", "-q", self.base], self.repo).returncode == 0 \
             and not (ignore.exists() and "# harness:begin core" in ignore.read_text(encoding="utf-8"))
-        ignore = self.repo / ".gitignore"
         elsewhere = run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
         back = run(["git", "checkout", "-q", "-"], self.repo).returncode == 0
         self.check("local_ignored_elsewhere", left and back and (self.repo / SETTINGS).is_file() and record_path(self.repo).is_file()
@@ -623,7 +625,7 @@ class Smoke:
         self.restore()
 
     def dotnet(self) -> None:
-        """Журнал SARIF блока комплекта ловит предупреждение компилятора, а гейт целостности диагностики - ослабление
+        """Журнал SARIF сборки гейта ловит заглушенное предупреждение компилятора, а гейт целостности диагностики - ослабление
         severity в .editorconfig."""
         apps = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
         self.check("dotnet_architecture_off", bool(apps) and all(app["entries"].get("architecture") == {"enabled": False}
@@ -794,10 +796,22 @@ class Smoke:
             self.expect("cursor_only_apply", self.apply())
             self.check("cursor_only_retired", not os.path.lexists(skills))
             skills.parent.rmdir()
+        config = ".cursor/mcp.json" if stack == "node" else ".mcp.json"
+        self.check(step("lsp_default", stack), self.read_json(PROJECT)["modules"].get("lsp", {}).get("enabled") is True
+                   and (self.repo / ".harness/.lsp-mcp.json").is_file() and "lsp" in self.read_json(config)["mcpServers"])
         unplaced = self.read_json(INSTALLED_ABSENT)
         self.check(step("stack_absent", stack), all(not (self.repo / path).exists() and source_of(path) in unplaced
                                                          for path in absent))
         self.commit("chore: установка комплекта")
+        if stack == "dotnet":
+            own = {"type": "http", "url": "https://docs.example.com/mcp"}
+            self.write_json(config, {"mcpServers": {**self.read_json(config)["mcpServers"], "docs": own}})
+            self.owner_answers["modules.lsp"] = "off"
+            self.answered("lsp_off", self.change())
+            self.check("lsp_off_servers", self.read_json(config)["mcpServers"] == {"docs": own}
+                       and not (self.repo / ".harness/.lsp-mcp.json").exists())
+            del self.owner_answers["modules.lsp"]
+            self.restore()
         if stack == "node":
             self.write("web/package-lock.json", "{}\n")
             self.write("web/kept.txt", "kept\n")
@@ -830,6 +844,7 @@ class Smoke:
         self.bootstrap()
         if not self.answered("bare_init", self.init()):
             return
+        self.check("bare_no_servers", not any((self.repo / path).exists() for path in (".mcp.json", ".cursor/mcp.json", ".harness/.lsp-mcp.json")))
         self.commit("chore: установка комплекта")
         self.expect("bare_verify", self.harness("verify"))
 
