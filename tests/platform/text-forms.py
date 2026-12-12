@@ -93,12 +93,17 @@ def git(*args: str, cwd: Path = ROOT) -> str:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
 
 
-def journaled(journal: Path, prompt: Path, answer: str, handback: bool = False) -> None:
-    content = "The report was delivered (its SubagentHandback call)." if handback else [{"type": "text", "text": answer}]
-    calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{prompt.name}", "name": "Task",
+def journaled(journal: Path, prompt: Path, answer: str, form: str = "content") -> None:
+    content = [{"type": "text", "text": answer}] if form == "content" else "The report was delivered (its SubagentHandback call)."
+    results = {"content": {}, "string": {"handbackReport": answer}, "object": {"handbackReport": {"text": answer, "toolUseId": "h"}},
+               "background": {"status": "async_launched", "agentId": f"a{prompt.name}"}}
+    calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{prompt.name}", "name": "Task" if form == "content" else "Agent",
                                                             "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
              {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}", "content": content}]},
-              **({"toolUseResult": {"handbackReport": answer}} if handback else {})}]
+              "toolUseResult": results[form]}]
+    if form == "background":
+        calls.append({"type": "attachment", "attachment": {"type": "queued_command", "origin": {
+            "kind": "peer", "from": f"a{prompt.name}", "handback": True, "handbackReportText": answer}}})
     with journal.open("a", encoding="utf-8") as handle:
         handle.write("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls))
 
@@ -165,8 +170,10 @@ def edit_cases(work: Path) -> None:
         answer = "\n".join([f"- {numbers[0]}: находка: тело PR без адреса замены"]
                            + [f"- {number}: нет: дифф пункта не касается" for number in numbers[1:]])
         response.write_text(answer, encoding="utf-8")
-        journaled(journal, prompt, answer, handback=True)
-        report("самопроверку закрывает вызов субагента с ее промптом и отчетом из handbackReport", run("self-check"))
+        for form in ("string", "object", "background"):
+            journal.write_text("", encoding="utf-8")
+            journaled(journal, prompt, answer, form)
+            report(f"самопроверку закрывает вызов субагента с ее промптом и отчетом в журнале формы {form}", run("self-check"))
         reported = context.head
         commit("fix: самопроверка")
         args.answer = [f"{numbers[0]}: исправлено: {reported[:12]}"]
