@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import functools
 import json
-import os
 import re
 import stat
 import tomllib
@@ -84,13 +83,11 @@ class Installer:
     def put(self, path: str, data: bytes) -> None:
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        if target.is_file() and not target.is_symlink() and target.read_bytes() == data:
+        if target.is_symlink():
+            target.unlink()
+        elif target.is_file() and target.read_bytes() == data:
             return
-        fresh = target.with_name(f".{target.name}.{os.getpid()}.harness-new")
-        fresh.write_bytes(data)
-        if target.is_file() and not target.is_symlink():
-            os.chmod(fresh, target.stat().st_mode)
-        os.replace(fresh, target)
+        target.write_bytes(data)
 
     @functools.cached_property
     def index(self) -> dict[str, str]:

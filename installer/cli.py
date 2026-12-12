@@ -59,9 +59,12 @@ def archive_commands() -> set[str]:
 
 
 def main() -> int:
+    args = parser().parse_args()
     try:
-        args = parser().parse_args()
         return args.handler(args)
     except Refusal as refusal:
         print(str(refusal), file=sys.stderr)
+        return 1
+    except OSError as error:
+        print(msg("upgrade_step_failed", args.command, error), file=sys.stderr)
         return 1

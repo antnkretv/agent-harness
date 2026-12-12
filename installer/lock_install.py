@@ -318,9 +318,7 @@ def place_files(root: Path, every: list, kit: dict, tree: str, ignored: list[str
         installer.unchanged += len(items)
     if not record.is_file() or record.read_text(encoding="utf-8") != text:
         record.parent.mkdir(parents=True, exist_ok=True)
-        fresh = record.with_name(f".{record.name}.{os.getpid()}.harness-new")
-        fresh.write_text(text, encoding="utf-8", newline="\n")
-        os.replace(fresh, record)
+        record.write_text(text, encoding="utf-8", newline="\n")
     for old in build.parent.glob(f"{copy}-*"):
         if old != build and old.is_dir():
             shutil.rmtree(old, ignore_errors=True)
