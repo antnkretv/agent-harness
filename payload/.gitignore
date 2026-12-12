@@ -1,24 +1,10 @@
 # harness:begin core
 /.harness/kit
-*.harness-new
 /.harness/settings.env
 /{{harness.tasksRoot}}/
 /{{harness.tasksSession}}/
-{{harness.agentLinks}}.claude/worktrees/
-{{harness.valeIgnore}}__pycache__/
-*.py[cod]
-.env
-.env.local
-.env.*.local
-*.secret
-{{#if stack:node}}
-node_modules/
-{{/if}}{{#if stack:dotnet}}
-bin/
-obj/
-TestResults/
-{{/if}}
-# harness:end core
+/.harness/**/__pycache__/
+{{harness.agentLinks}}{{harness.valeIgnore}}# harness:end core
 
 # project:begin
 # project:end

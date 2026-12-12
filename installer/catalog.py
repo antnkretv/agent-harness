@@ -94,7 +94,7 @@ def setting_or_default(project: dict, path: str, key: str):
 
 
 def condition_path(kind: str, value: str) -> str | None:
-    return {"module": value, "stack": f"stack/{value}"}.get(kind)
+    return value if kind == "module" else None
 
 
 def setting_condition(value: str) -> tuple[str, str, str]:

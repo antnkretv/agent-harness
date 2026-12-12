@@ -311,7 +311,9 @@ class Smoke:
         self.check("rules_untracked", bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
         self.commit("chore: установка комплекта")
-        left = run(["git", "checkout", "-q", self.base], self.repo).returncode == 0 and not (self.repo / ".gitignore").exists()
+        left = run(["git", "checkout", "-q", self.base], self.repo).returncode == 0 \
+            and not (ignore.exists() and "# harness:begin core" in ignore.read_text(encoding="utf-8"))
+        ignore = self.repo / ".gitignore"
         elsewhere = run(["git", "status", "--porcelain", "--untracked-files=all"], self.repo).stdout.splitlines()
         back = run(["git", "checkout", "-q", "-"], self.repo).returncode == 0
         self.check("local_ignored_elsewhere", left and back and (self.repo / SETTINGS).is_file() and record_path(self.repo).is_file()
