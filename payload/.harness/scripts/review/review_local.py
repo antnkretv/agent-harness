@@ -175,8 +175,7 @@ def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, sta
 def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: str, stamp: dict) -> dict:
     try:
         runner = agent(plan["provider"])
-        items = session_log.subagent_answered(runner, journal, item["prompt"], item["response"])
-        text = Path(item["response"]).read_text(encoding="utf-8")
+        items, text = session_log.subagent_answered(runner, journal, item["prompt"], item["response"])
         data = agent_results.json_object(text)
         result, comments = agent_results.verdict(plan["provider"], Outcome(text=text, structured=data)) \
             if isinstance(data, dict) and "verdict" in data else (text, None)

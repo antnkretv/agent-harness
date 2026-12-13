@@ -135,7 +135,7 @@ def update(root: Path, change) -> dict:
 
 def forget(root: Path) -> None:
     folder, path = place(root)
-    for item in (heard_file(root), running_file(root), *delegated_files(root)):
+    for item in (heard_file(root), running_file(root), delegated_file(root)):
         item.unlink(missing_ok=True)
     main = main_session(root) / PIPELINE
     if folder:
@@ -796,7 +796,7 @@ def on_prompt(root: Path, transcript: str = "", prompt: str = "") -> str:
         kept = entry is None or not entry and pipeline_of(ended.get("entry", {})) == pipeline_of({})
         renewed = {**ended, **({} if kept else {"entry": entry})}
         save(root, renewed)
-        delegated_files(root)[0].unlink(missing_ok=True)
+        delegated_file(root).unlink(missing_ok=True)
         return delegation(renewed)
     if entry is not None:
         write_json(heard_file(root), entry)
@@ -857,39 +857,34 @@ def alive(pid: int) -> bool:
     return True
 
 
-def delegated_files(root: Path) -> tuple[Path, Path]:
-    folder = session_dir(root)
-    return folder / "delegate.md", folder / "delegate.response.md"
+def delegated_file(root: Path) -> Path:
+    return session_dir(root) / "delegate.md"
 
 
 def delegating(root: Path) -> bool:
-    prompt, response = delegated_files(root)
-    return prompt.is_file() and not response.is_file()
+    return delegated_file(root).is_file()
 
 
 def delegate(root: Path, path: str) -> int:
-    prompt, response = delegated_files(root)
-    if prompt.is_file() and response.is_file():
-        state = load(root)
-        session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), str(prompt), str(response))
-        print(response.read_text(encoding="utf-8"))
-        prompt.unlink()
-        response.unlink()
-        return 0
-    state = closed(root)
-    if not state:
-        raise RuntimeError(msg("gate_delegate_open"))
+    prompt = delegated_file(root)
     try:
         body = Path(path).read_text(encoding="utf-8").strip()
     except OSError as error:
         raise RuntimeError(msg("gate_delegate_unread", path, error.strerror or error)) from None
     if not body or body.split()[0].startswith("--"):
         raise RuntimeError(msg("gate_delegate_body", path))
+    if prompt.is_file() and prompt.read_text(encoding="utf-8").endswith("\n\n" + body):
+        state = load(root)
+        print(session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), str(prompt))[1])
+        prompt.unlink()
+        return 0
+    state = closed(root)
+    if not state:
+        raise RuntimeError(msg("gate_delegate_open"))
     session_log.subagent_journal(state)
     write_json(heard_file(root), state.get("entry", {}))
     prompt.write_text(inherited(state) + "\n\n" + body, encoding="utf-8")
-    response.unlink(missing_ok=True)
-    print(msg("gate_delegate_prompt", prompt, response))
+    print(msg("gate_delegate_prompt", prompt))
     return 0
 
 

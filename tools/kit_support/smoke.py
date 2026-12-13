@@ -482,7 +482,7 @@ class Smoke:
             adapter.write_text("from agent_hook import Agent\n\n\nclass Probe(Agent):\n"
                                "    def refuse(self, event, text):\n        return {'probe': event, 'deny': text}, 0\n\n"
                                "    def subagents(self, items):\n"
-                               "        return [(item['ask'], [item['said']]) for item in items if 'ask' in item]\n",
+                               "        return [(item['ask'], item['said']) for item in items if 'ask' in item]\n",
                                encoding="utf-8")
             payload = json.dumps({"tool_name": "Read", "tool_input": {"file_path": SETTINGS}})
             done = run(["bash", "-c", f"printf '%s' '{payload}' | .harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate probe tool"],
@@ -494,14 +494,15 @@ class Smoke:
             for kind, row in (("probe", {"ask": "Проверь дифф", "said": "Находок нет"}), ("cursor", task)):
                 journal, prompt, response = (self.work / f"{kind}.{name}" for name in ("jsonl", "prompt.md", "response.md"))
                 journal.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
-                prompt.write_text("Проверь дифф\n", encoding="utf-8")
                 verify = ("import sys\nsys.path[:0] = ['.harness/kit/lib', '.harness/kit/scripts']\nimport session_log\n"
                           f"state = {{'agent': {kind!r}, 'agents': {{{kind!r}: {{'journals': [{str(journal)!r}]}}}}}}\n"
                           "session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), "
                           f"{str(prompt)!r}, {str(response)!r})\n")
-                for title, said, code in (("subagent_journaled", "Находок нет", 0), ("subagent_other", "Есть находка", -1)):
-                    response.write_text(said + "\n", encoding="utf-8")
+                for title, asked, code in (("subagent_journaled", "Проверь дифф", 0), ("subagent_other", "Проверь другое", -1)):
+                    prompt.write_text(asked + "\n", encoding="utf-8")
+                    response.unlink(missing_ok=True)
                     self.expect(step(title, kind), [sys.executable, "-c", verify], code, reason="" if code == 0 else str(journal))
+                    self.check(step(title + "_response", kind), response.is_file() == (code == 0))
         finally:
             catalog_path.write_text(saved, encoding="utf-8")
             adapter.unlink(missing_ok=True)

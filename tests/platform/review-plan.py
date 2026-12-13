@@ -230,7 +230,7 @@ with tempfile.TemporaryDirectory() as folder:
     (work / "input" / "pr.diff").write_text("", encoding="utf-8")
     prompt, response, journal = work / "code.prompt.md", work / "code.response.md", work / "session.jsonl"
     prompt.write_text("Проход code: разбери дифф.\n", encoding="utf-8")
-    response.write_text("1. нет находок\nVERDICT: approve\n", encoding="utf-8")
+    reply = "1. нет находок\nVERDICT: approve"
     item = {"id": "code", "prompt": str(prompt), "response": str(response)}
     pass_plan = {"provider": "cursor", "reason": MARK, "head": str(head)}
     stamp = {"SHA": HEAD, "Provider": "cursor", "Task": "0" * 64, "Round": "1", "Reason": "direct"}
@@ -241,13 +241,14 @@ with tempfile.TemporaryDirectory() as folder:
     alone = local.answer(entry, item, pass_plan, MARK, str(journal), str(work), stamp)
     task = {"type": "tool_call", "subtype": "completed", "call_id": "s1", "tool_call": {"taskToolCall": {
         "args": {"prompt": "Ограничения сессии.\n\n" + prompt.read_text(encoding="utf-8"), "subagentType": "reviewer"},
-        "result": {"success": {"text": response.read_text(encoding="utf-8")}}}}}
+        "result": {"success": {"text": reply}}}}}
     with journal.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(task, ensure_ascii=False) + "\n")
     joined = local.answer(entry, item, pass_plan, MARK, str(journal), str(work), stamp)
     report("проход локального круга без вызова субагента в журнале сессии вердикта не дает", ("", True),
            (alone.get("state"), str(journal) in alone.get("problem", "")))
-    report("вызов субагента с промптом прохода и тем же ответом дает вердикт прохода", "approve", joined.get("state") or joined.get("problem"))
+    report("ответ субагента с промптом прохода из журнала сборщик сам пишет в файл ответа и дает вердикт прохода", ("approve", reply + "\n"),
+           (joined.get("state") or joined.get("problem"), response.is_file() and response.read_text(encoding="utf-8")))
 
 import facts_change
 import facts_review

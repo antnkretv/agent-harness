@@ -96,14 +96,19 @@ def git(*args: str, cwd: Path = ROOT) -> str:
 def journaled(journal: Path, prompt: Path, answer: str, form: str = "content") -> None:
     content = [{"type": "text", "text": answer}] if form == "content" else "The report was delivered (its SubagentHandback call)."
     results = {"content": {}, "string": {"handbackReport": answer}, "object": {"handbackReport": {"text": answer, "toolUseId": "h"}},
-               "background": {"status": "async_launched", "agentId": f"a{prompt.name}"}}
+               "background": {"status": "async_launched", "agentId": f"a{prompt.name}"}, **dict.fromkeys(("handback", "final", "stub"), {"agentId": f"a{prompt.name}"})}
     calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{prompt.name}", "name": "Task" if form == "content" else "Agent",
                                                             "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
              {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}", "content": content}]},
               "toolUseResult": results[form]}]
-    if form == "background":
+    if form in ("background", "handback"):
         calls.append({"type": "attachment", "attachment": {"type": "queued_command", "origin": {
             "kind": "peer", "from": f"a{prompt.name}", "handback": True, "handbackReportText": answer}}})
+    if form == "final":
+        own = journal.with_suffix("") / "subagents" / f"agent-a{prompt.name}.jsonl"
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_text(json.dumps({"type": "assistant", "isSidechain": True, "agentId": f"a{prompt.name}",
+                                   "message": {"content": [{"type": "text", "text": answer}]}}, ensure_ascii=False) + "\n", encoding="utf-8")
     with journal.open("a", encoding="utf-8") as handle:
         handle.write("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls))
 
@@ -142,16 +147,18 @@ def edit_cases(work: Path) -> None:
         check = facts_change.edited("simplify")
         outcome = check(context, {}, {})
         report("шаг без отчета зовет субагента упрощения", outcome.variant == "launch", str(outcome))
-        prompt, response = Path(outcome.values["PromptPath"]), Path(outcome.values["ResponsePath"])
+        prompt, response = facts_change.edit_files(context, "simplify")
         prepare("simplify")
         before = context.head
         commit("refactor: упрощение")
-        response.write_text(answer, encoding="utf-8")
         report("без вызова субагента в журнале сессии шаг не закрыт", not run("simplify") and check(context, {}, {}).variant == "launch")
-        journaled(journal, prompt, "другой ответ")
-        report("вызов субагента с другим ответом шаг не закрывает", not run("simplify") and check(context, {}, {}).variant == "launch")
+        other = work / "other.prompt.md"
+        other.write_text("другой промпт", encoding="utf-8")
+        journaled(journal, other, answer)
+        report("вызов субагента с другим промптом шаг не закрывает", not run("simplify") and check(context, {}, {}).variant == "launch")
         journaled(journal, prompt, answer)
-        report("вызов субагента с промптом шага и тем же ответом пишет отчет", run("simplify"))
+        report("ответ субагента с промптом шага из журнала скрипт сам пишет в файл ответа и отчет",
+               run("simplify") and response.read_text(encoding="utf-8") == answer + "\n")
         outcome = check(context, {}, {})
         path = Path(outcome.values.get("ReportPath", ""))
         report("отчет субагента скрипт пишет в каталог сессий с меткой SHA головы после его коммита",
@@ -166,11 +173,13 @@ def edit_cases(work: Path) -> None:
         report("с ответом на каждую строку и зеленой сборкой шаг закрыт", check(context, {}, {}) is None)
         numbers = agent_results.classes(facts_change.self_check_points(context))
         prepare("self-check")
-        prompt, response = facts_change.edit_files(context, "self-check")
+        prompt = facts_change.edit_files(context, "self-check")[0]
         answer = "\n".join([f"- {numbers[0]}: находка: тело PR без адреса замены"]
                            + [f"- {number}: нет: дифф пункта не касается" for number in numbers[1:]])
-        response.write_text(answer, encoding="utf-8")
-        for form in ("string", "object", "background"):
+        journal.write_text("", encoding="utf-8")
+        journaled(journal, prompt, answer, "stub")
+        report("заглушка доставки отчета без самого отчета самопроверку не закрывает", not run("self-check"))
+        for form in ("string", "object", "background", "handback", "final"):
             journal.write_text("", encoding="utf-8")
             journaled(journal, prompt, answer, form)
             report(f"самопроверку закрывает вызов субагента с ее промптом и отчетом в журнале формы {form}", run("self-check"))

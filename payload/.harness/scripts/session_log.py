@@ -595,12 +595,23 @@ def subagent_journal(state: dict) -> str:
     return path
 
 
-def subagent_answered(found, path: str, prompt: str, response: str) -> list:
-    items = [item for log in (path, *found.subjournals(path)) for item in journal(log)]
-    wanted, said = (Path(name).read_text(encoding="utf-8").strip() if os.path.isfile(name) else "" for name in (prompt, response))
-    if not wanted or not said or not any(wanted in asked and said in texts for asked, texts in found.subagents(items)):
-        raise RuntimeError(msg("gate_subagent_unjournaled", path, prompt, response))
-    return items
+def subagent_items(found, path: str) -> list:
+    return [item for log in (path, *found.subjournals(path)) for item in journal(log)]
+
+
+def subagent_reply(pairs: list, prompt: str) -> str:
+    wanted = Path(prompt).read_text(encoding="utf-8").strip() if os.path.isfile(prompt) else ""
+    return next((said for asked, said in reversed(pairs) if wanted and wanted in asked and said), "")
+
+
+def subagent_answered(found, path: str, prompt: str, response: str = "") -> tuple[list, str]:
+    items = subagent_items(found, path)
+    said = subagent_reply(found.subagents(items), prompt)
+    if not said:
+        raise RuntimeError(msg("gate_subagent_unjournaled", path, prompt))
+    if response:
+        Path(response).write_text(said + "\n", encoding="utf-8")
+    return items, said
 
 
 TOKEN_TITLES = (

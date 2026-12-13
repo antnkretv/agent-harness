@@ -203,7 +203,7 @@ class Cursor(Agent):
             found.append((call[0], arguments(call[1])) if call else (None, {}))
         return found
 
-    def subagents(self, items: list) -> list[tuple[str, list[str]]]:
+    def subagents(self, items: list) -> list[tuple[str, str]]:
         from session_log import FANOUT_TOOLS
 
         asked, answered = {}, {}
@@ -212,8 +212,8 @@ class Cursor(Agent):
             if call and call[0] in FANOUT_TOOLS:
                 key = item.get("call_id") or f"#{index}"
                 asked.setdefault(key, arguments(call[1]))
-                if "result" in call[1]:
-                    answered[key] = call[1]["result"]
+                if isinstance(call[1].get("result"), dict):
+                    answered[key] = call[1]["result"].get("success")
         return paired(asked, answered)
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:

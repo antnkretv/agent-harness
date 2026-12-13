@@ -36,6 +36,14 @@ def strings(value: object) -> list[str]:
     return [value] if isinstance(value, str) else []
 
 
+def reply_text(value: object) -> str:
+    if isinstance(value, dict):
+        value = value.get("text")
+    if isinstance(value, list):
+        return "\n".join(filter(None, map(reply_text, value)))
+    return value.strip() if isinstance(value, str) else ""
+
+
 def tool(payload: dict) -> str:
     return re.sub(r"[^a-z]", "", str(payload.get("tool_name") or "").lower())
 
@@ -129,7 +137,7 @@ class Agent:
     def executions(self, items: list) -> list[dict]:
         return []
 
-    def subagents(self, items: list) -> list[tuple[str, list[str]]]:
+    def subagents(self, items: list) -> list[tuple[str, str]]:
         return []
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
@@ -144,9 +152,8 @@ class Agent:
         return cut_session(final)
 
 
-def paired(asked: dict, answered: dict) -> list[tuple[str, list[str]]]:
-    return [(str(args.get("prompt") or "").strip(), [text.strip() for text in strings(answered.get(key))])
-            for key, args in asked.items()]
+def paired(asked: dict, answered: dict) -> list[tuple[str, str]]:
+    return [(str(args.get("prompt") or "").strip(), reply_text(answered.get(key))) for key, args in asked.items()]
 
 
 def known() -> dict[str, dict]:

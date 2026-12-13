@@ -4,7 +4,7 @@ import glob
 import json
 import os
 
-from agent_hook import Agent, paired
+from agent_hook import Agent, paired, reply_text
 from executables import executable
 
 
@@ -64,29 +64,28 @@ class ClaudeCode(Agent):
         return [(str(block.get("name") or ""), block["input"] if isinstance(block.get("input"), dict) else {})
                 for item in items for block in uses(item)]
 
-    def subagents(self, items: list) -> list[tuple[str, list[str]]]:
+    def subagents(self, items: list) -> list[tuple[str, str]]:
         from session_log import FANOUT_TOOLS
 
-        asked, answered, launched, handed = {}, {}, {}, {}
+        asked, results, handed, final = {}, {}, {}, {}
         for item in items:
             if not isinstance(item, dict):
                 continue
+            if item.get("isSidechain") and item.get("type") == "assistant" and (text := reply_text(uses(item, "text"))):
+                final[item.get("agentId")] = text
             for block in uses(item):
                 if block.get("name") in FANOUT_TOOLS and isinstance(block.get("input"), dict):
                     asked[block.get("id")] = block["input"]
             attachment = item.get("attachment") if isinstance(item.get("attachment"), dict) else {}
             origin = attachment.get("origin") if isinstance(attachment.get("origin"), dict) else {}
             if origin.get("handback"):
-                handed.setdefault(origin.get("from"), []).append(origin.get("handbackReportText"))
+                handed[origin.get("from")] = origin.get("handbackReportText")
             result = item.get("toolUseResult") if isinstance(item.get("toolUseResult"), dict) else {}
-            report = result.get("handbackReport")
-            report = report.get("text") if isinstance(report, dict) else report
             for block in uses(item, "tool_result"):
-                if result.get("status") == "async_launched":
-                    launched[block.get("tool_use_id")] = result.get("agentId")
-                else:
-                    answered[block.get("tool_use_id")] = report if isinstance(report, str) else block.get("content")
-        answered.update({key: handed.get(agent) for key, agent in launched.items()})
+                results[block.get("tool_use_id")] = (result, block.get("content"))
+        answered = {key: reply_text(result.get("handbackReport")) or reply_text(handed.get(result.get("agentId")))
+                    or (final.get(result["agentId"], "") if result.get("agentId") else reply_text(content))
+                    for key, (result, content) in results.items()}
         return paired(asked, answered)
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:

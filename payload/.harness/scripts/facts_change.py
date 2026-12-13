@@ -324,11 +324,11 @@ def verify(context, name: str, before: str, after: str) -> None:
     tree = str(context.path)
     items = edit_prompt(context, name, before)[1]
     prompt, response = edit_files(context, name)
-    subagent_answered(runner(context.state), subagent_journal(context.state), str(prompt), str(response))
+    said = subagent_answered(runner(context.state), subagent_journal(context.state), str(prompt), str(response))[1]
     if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
             or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
         raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))
-    lines = [inert(found.group(0)) for found in LINE.finditer(response.read_text(encoding="utf-8"))]
+    lines = [inert(found.group(0)) for found in LINE.finditer(said)]
     if missing := [item for item in items if item not in {LINE.match(line)["item"] for line in lines}]:
         raise RuntimeError(msg("gate_report_uncovered", name, ", ".join(missing), response))
     write(context, "", name, {"SHA": after, "Branch": context.data["branch"], "Round": str(epoch(context.state, after)),
@@ -344,8 +344,7 @@ def edited(name: str):
     def check(context, stage: dict, step: dict):
         path, data = report_of(context, name)
         if not path:
-            prompt, response = edit_files(context, name)
-            return act("launch", {"PromptPath": prompt, "ResponsePath": response})
+            return act("launch", {"PromptPath": edit_files(context, name)[0]})
         if waiting := unanswered(data):
             return act("answer", {"ReportPath": path, "ReportLines": ", ".join(waiting)})
         return None if built(context) else act("build", {"BuildTail": context.remembered("build", {}).get("tail", "")})
@@ -395,7 +394,7 @@ def answer(context, step, args, head: str = ""):
     write(context, path, name, {**data, "Answers": json.dumps(answers, ensure_ascii=False)})
 
 
-EDIT_VARIANTS = {"launch": ("PromptPath", "ResponsePath"), "answer": ("ReportPath", "ReportLines"), "build": ("BuildTail",)}
+EDIT_VARIANTS = {"launch": ("PromptPath",), "answer": ("ReportPath", "ReportLines"), "build": ("BuildTail",)}
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",

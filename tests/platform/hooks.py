@@ -574,7 +574,7 @@ def check_session_gate() -> None:
         refused(started(), delegate, "new pipeline entry after a finished task")
         refused(edit(repo / "file.txt"), delegate, "edit in the main clone after a finished task")
         task = Path(work) / "task.md"
-        prompt, response = main / "delegate.md", main / "delegate.response.md"
+        prompt = main / "delegate.md"
 
         def handed(body: str) -> subprocess.CompletedProcess:
             task.write_text(body, encoding="utf-8")
@@ -586,19 +586,20 @@ def check_session_gate() -> None:
         journal.write_text("", encoding="utf-8")
         if not handed("--rounds 5 probe task").returncode or handed("probe task").returncode:
             fail("delegate must refuse a task that starts with a flag and prepare a plain one")
-        if not prompt.is_file() or prompt.read_text(encoding="utf-8") != inherited + "\n\nprobe task" or response.exists():
+        if not prompt.is_file() or prompt.read_text(encoding="utf-8") != inherited + "\n\nprobe task":
             fail(f"subagent prompt must carry exactly the inherited conditions and the task: {prompt.exists() and prompt.read_text(encoding='utf-8')!r}")
         allowed(edit(repo / "file.txt"), "edit while the subagent runs the handed task")
-        response.write_text("probe result", encoding="utf-8")
         if not handed("probe task").returncode or not prompt.is_file():
             fail("delegate must refuse a subagent answer missing from the session journal")
+        if handed("probe other").returncode or not prompt.read_text(encoding="utf-8").endswith("probe other") or handed("probe task").returncode:
+            fail("delegate must replace a pending task with a new one")
         calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "d1", "name": "Task",
                                                                 "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
                  {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "d1",
                                                            "content": [{"type": "text", "text": "probe result"}]}]}}]
         journal.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls), encoding="utf-8")
         done = handed("probe task")
-        if done.returncode or "probe result" not in done.stdout or prompt.exists() or response.exists():
+        if done.returncode or "probe result" not in done.stdout or prompt.exists():
             fail(f"delegate must accept a journaled subagent answer and hand it back: {done.stdout!r} {done.stderr!r}")
         refused(edit(repo / "file.txt"), delegate, "edit after the handed task is answered")
 
