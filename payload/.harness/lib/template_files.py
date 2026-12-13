@@ -83,8 +83,14 @@ def value_patterns(name: str) -> dict[str, str]:
         import tracker
 
         return {"Type": "|".join(map(re.escape, COMMITS)), "Scope": SCOPE, "Breaking": "!", "Summary": SUMMARY,
-                **({"IssueKey": issue} if (issue := tracker.active().key) else {})}
+                **({"IssueKey": re.escape(issue_prefix()) + issue} if (issue := tracker.active().key) else {})}
     return {"Type": "|".join(map(re.escape, COMMITS)), "Summary": SUMMARY}
+
+
+def issue_prefix() -> str:
+    import tracker
+
+    return "" if read(COMMIT_TITLE).startswith("${IssueKey}") else tracker.issue_ref("")
 
 
 def branch_issue() -> str | None:
@@ -92,8 +98,10 @@ def branch_issue() -> str | None:
     from git_command import git_run
 
     done = git_run("symbolic-ref", "--short", "-q", "HEAD", check=False)
-    branch = done.stdout.strip() if done.returncode == 0 else ""
-    return (tracker.branch_issue(branch) or "") if branch else None
+    if done.returncode or not (branch := done.stdout.strip()):
+        return None
+    issue = tracker.branch_issue(branch)
+    return issue_prefix() + issue if issue else ""
 
 
 def template_pattern(name: str, values: dict[str, str], fixed: dict[str, str] | None = None) -> re.Pattern:

@@ -10,20 +10,20 @@
 Заголовок задает шаблон `commit/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)), в комплекте - Conventional Commits:
 
 ```text
-${Type}(${Scope})${Breaking}: ${Summary}
+${Type}(${Scope})${Breaking}: ${IssueKey} ${Summary}
 ```
 
 - `Type` - один из {{harness.commitTypes}}.
 - `Scope` - область, модуль или ADR; нужна, если без нее заголовок неоднозначен.
 - `Breaking` - `!` у несовместимого изменения или футер `BREAKING CHANGE:`.
-- `Summary` - по-русски, по существу; заголовок целиком - до 72 символов.
+- `IssueKey` - ключ задачи из имени ветки, первое слово описания; `Summary` - по-русски, по существу; заголовок целиком - до 72 символов.
 - Тело - по [стандарту текста](../.agents/rules/ah-text.md).
 - Агент собирает заголовок командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=<тип> --set Summary=<итог>`, сообщение - командой
   `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text
-fix(pricing): исключить закрытые тарифы из расчета
+fix(pricing): {{#if module:tracker/jira}}PROJ-12{{else}}#12{{/if}} исключить закрытые тарифы из расчета
 arch(storage): отделить контракт хранилища от EF Core
 ```
 

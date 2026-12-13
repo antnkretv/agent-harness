@@ -729,11 +729,17 @@ class Smoke:
 
     def titled(self) -> None:
         folder = ".harness/project/templates/"
+        message, title = self.work / "titled-message.txt", self.work / "titled-title.txt"
+        format_check = ["bash", ".harness/kit/scripts/check/commit-format.sh", str(message)]
+        message.write_text("feat: проверка\n", encoding="utf-8")
+        self.expect("title_kit_issueless", format_check)
+        run(["git", "switch", "-qc", "feat/PROJ-1-smoke"], self.repo)
+        for subject, code in (("feat(pms): PROJ-1 проверка", 0), ("feat(pms): проверка", -1)):
+            message.write_text(subject + "\n", encoding="utf-8")
+            self.expect(step("title_kit", subject), format_check, code)
         self.write(folder + "commit/title.md", "${IssueKey} ${Type}(${Scope}): ${Summary}\n")
         self.write(folder + "issue/title.md", "[${Type}] ${Summary}\n")
-        run(["git", "switch", "-qc", "feat/PROJ-1-smoke"], self.repo)
         templates = [sys.executable, ".harness/kit/scripts/text_templates.py", "render"]
-        message, title = self.work / "titled-message.txt", self.work / "titled-title.txt"
         self.expect("title_render", templates + ["commit/title", "--set", "Type=feat", "--set", "Scope=pms",
                                                             "--set", "Summary=проверка", "--out", str(title)])
         self.check("title_issue_key", title.is_file() and title.read_text(encoding="utf-8").startswith("PROJ-1 feat(pms)"))
@@ -743,7 +749,7 @@ class Smoke:
             render = templates + ["commit/message", "--set", f"CommitSubject={subject}", "--set", "CommitBody=", "--out", str(message)]
             self.expect(step("title_message", subject), render, code)
             message.write_text(subject + "\n", encoding="utf-8")
-            self.expect(step("title_format", subject), ["bash", ".harness/kit/scripts/check/commit-format.sh", str(message)], code)
+            self.expect(step("title_format", subject), format_check, code)
             said = self.linted("update_merge_request", subject)
             self.check(step("title_lint", subject), not said if code == 0 else bool(said))
         self.check(step("issue_title", "[feat] проверка"), not self.linted("create_issue", "[feat] проверка"))
