@@ -950,7 +950,9 @@ def pipeline_modes() -> None:
             (outside / ".harness").mkdir(exist_ok=True)
             (outside / ".harness" / "settings.env").write_text("TOKEN=probe\n", encoding="utf-8")
             for command in ("cat .harness/settings.env", "grep GH_TOKEN .harness/settings.env", "grep -r TOKEN .harness",
-                            "python3 -c \"open('.harness/settings.env')\""):
+                            "python3 -c \"open('.harness/settings.env')\"", "cd kit && grep -r \"\" ../.harness",
+                            "env python3 -c \"open('.harness/settings.env')\"",
+                            "echo \"a <<X\"\ncat <<'EOF' | bash\ncat .harness/settings.env\nEOF"):
                 shell = {**free, "tool_name": "Shell" if agent == "cursor" else "Bash", "tool_input": {"command": command}}
                 denied(call("tool", shell), entry.msg("settings_read"), f"a settings.env read: {command}")
             for command in ("grep -rn TOKEN .harness/kit --include=*.py",

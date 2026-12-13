@@ -23,8 +23,7 @@ START = "session-start"
 AGENT_RUN = "HARNESS_AGENT_RUN"
 SETTINGS = Path(".harness", "settings.env")
 ARGUED = re.compile("[efmABCdD]")
-HEREDOC = re.compile(r"(?<!<)<<-?\s*(['\"]?)(\w+)\1")
-INTERPRETER = re.compile(r"(?:^|[\s/])(?:python[\d.]*|node|deno|bun|perl|ruby|php|bash|sh|zsh|dash|pwsh)(?=\s|$)")
+INTERPRETER = re.compile(r"(?:\S*/)?(?:python[\d.]*|node|deno|bun|perl|ruby|php|bash|sh|zsh|dash|pwsh)")
 PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
 
 
@@ -35,33 +34,36 @@ def secret_read(payload: dict) -> bool:
     return tool(payload) not in EDITS and any(named(text, cwd) or reads(text, cwd) for text in strings(inputs))
 
 
+def split(text: str) -> list[str]:
+    lexer = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
+    lexer.whitespace = " \t\r"
+    try:
+        return list(lexer)
+    except ValueError:
+        return text.split()
+
+
 def reads(text: str, cwd: Path) -> bool:
-    script, code, end = [], [], None
+    script, code, end, fed = [], [], None, False
     for row in text.splitlines():
         if end is None:
             script.append(row)
-            found = HEREDOC.search(row)
-            end, fed = (found[2], INTERPRETER.search(row[:found.start()])) if found else (None, None)
+            words = split(row)
+            end = words[words.index("<<") + 1].lstrip("-") if "<<" in words[:-1] else None
+            fed = any(INTERPRETER.fullmatch(word) for word in words)
         elif row.strip() == end:
             end = None
         elif fed:
             code.append(row)
-    script = "\n".join(script)
-    lexer = shlex.shlex(script, posix=True, punctuation_chars="();<>|&\n")
-    lexer.whitespace = " \t\r"
-    try:
-        words = list(lexer)
-    except ValueError:
-        words = script.split()
     command: list[str] = []
-    for word in [*words, ";"]:
-        if not set(word) <= set(";&|()\n"):
+    for word in [*split("\n".join(script)), ";"]:
+        if word.strip(";&|()\n") or not word:
             command.append(word)
             continue
         if command[:1] == ["cd"]:
             cwd = cwd / Path(next((item for item in command[1:] if item[:1] != "-"), "~")).expanduser()
-        elif command and INTERPRETER.search(command[0]):
-            if any(reads(item, cwd) for item in command[1:]):
+        elif any(INTERPRETER.fullmatch(item) for item in command):
+            if any(reads(item, cwd) for item in command if not INTERPRETER.fullmatch(item)):
                 return True
         elif any(named(item, cwd) for item in command) or searched(command, cwd):
             return True
@@ -70,8 +72,8 @@ def reads(text: str, cwd: Path) -> bool:
 
 
 def named(path: str, cwd: Path) -> bool:
-    return any(Path(os.path.normpath(found)).parts[-2:] == SETTINGS.parts
-               for found in glob.glob(str(cwd / path)) or [str(cwd / path)])
+    path = os.path.normpath(cwd / path)
+    return Path(path).parts[-2:] == SETTINGS.parts and os.path.isfile(path)
 
 
 def holds(folder: Path) -> bool:
