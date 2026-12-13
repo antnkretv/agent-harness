@@ -1076,7 +1076,7 @@ def await_merge(root: Path, branch: str, detach: bool) -> int:
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as handle:
             subprocess.Popen([sys.executable, str(Path(__file__).parent / "pipeline" / "task-worktree.py"), "await-merge",
-                              branch, "--root", str(main)],
+                              branch, "--root", str(root)],
                              cwd=main, stdin=subprocess.DEVNULL, stdout=handle, stderr=handle, **flags)
         print(msg("gate_watch_started", branch, log))
         return 0

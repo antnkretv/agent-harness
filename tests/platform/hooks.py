@@ -496,6 +496,41 @@ def check_task_folder() -> None:
             fail("cleanup must remove a broken task folder")
 
 
+def check_merge_watch() -> None:
+    if not shutil.which("git"):
+        print("SKIP merge watch: git is unavailable")
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+        repo = task_repo(work)
+        task = json.loads(pipeline_tool(repo, "task-worktree.py", "start", "--type", "chore", "--key", "probe-watch", "--json"))
+        folder = repo / ".harness" / "worktrees" / task["branch"]
+        record = read_json(folder / "task.json")
+        (folder / "task.json").write_text(json.dumps({**record, "change": 5}), encoding="utf-8")
+        tree = Path(task["path"])
+        shutil.copytree(repo / ".harness", tree / ".harness", ignore=shutil.ignore_patterns("worktrees", "session"))
+        manifest = repo / ".harness" / "project" / "manifest.json"
+        stale = read_json(manifest)
+        stale.pop("git", None)
+        manifest.write_text(json.dumps(stale), encoding="utf-8")
+        pipeline_tool(tree, "task-worktree.py", "await-merge", task["branch"], "--detach", cwd=tree)
+        log = repo / ".harness" / "session" / ("watch-" + task["branch"].replace("/", "-") + ".log")
+        unset = registry(".harness/kit/messages.env", "forge_unset")
+        beats, pid = 0, 0
+        for _ in range(40):
+            time.sleep(0.25)
+            if log.is_file() and unset.search(log.read_text(encoding="utf-8")):
+                break
+            pid = read_json(folder / "watch.json").get("pid", 0) if (folder / "watch.json").is_file() else 0
+            beats = beats + 1 if pid else 0
+            if beats == 6:
+                break
+        if pid:
+            with contextlib.suppress(OSError):
+                os.kill(pid, 15)
+        if beats < 6:
+            fail(f"await-merge must take the forge of the calling copy: {log.read_text(encoding='utf-8') if log.is_file() else ''}")
+
+
 def check_session_gate() -> None:
     if not shutil.which("git"):
         print("SKIP session gate: git is unavailable")
@@ -957,6 +992,7 @@ def main() -> int:
         check_agent_branches()
         check_session_gate()
         check_task_folder()
+        check_merge_watch()
         check_loader()
         check_pipeline_modes()
         check_forge_pause()

@@ -15,7 +15,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from git_command import git, git_run  # noqa: E402
-from manifest import adapter, git_prefix, methodology  # noqa: E402
+from manifest import MANIFEST, adapter, git_prefix, harness_file, methodology  # noqa: E402
 from agent_hook import known  # noqa: E402
 from manifest_defaults import GIT  # noqa: E402
 from platform_messages import msg  # noqa: E402
@@ -476,7 +476,7 @@ def declared_labels() -> set[str]:
 def active() -> Forge:
     found = adapter(GIT)
     if found is None:
-        sys.exit(msg("forge_unset"))
+        sys.exit(msg("forge_unset", harness_file(MANIFEST)))
     return found
 
 
