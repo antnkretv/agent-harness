@@ -22,10 +22,10 @@ from installer.catalog import (
     wanted,
 )
 from installer.documents import block_of, markers
+from installer.render import AGENT_SERVERS, fragment_folder
 from installer.links import installed_links, installed_test
 from installer.cli import archive_commands
-from installer.render import fragment_folder
-from installer.verify import purpose_key
+from installer.verify import purpose_key, shipped_module
 from installer.resources import (
     TEMPLATES as INSTALLER_MESSAGES,
     DOCS_TOKEN,
@@ -86,10 +86,10 @@ def composition(kit: dict) -> list[str]:
     problems += [msg("kit_missing", path) for path in sorted(declared - present)]
     # Правила и отличия записей читаются из исходного kit.json: load_kit отдает уже развернутую таблицу.
     source = json.loads((KIT / KIT_MANIFEST).read_text(encoding="utf-8"))
-    problems += [msg("kit_rule_unused", rule["glob"]) for rule in source["rules"]
+    problems += [msg("kit_rule_unused", rule["glob"]) for rule in source["pathRules"]
                  if not any(path_pattern(rule["glob"]).match(path.removeprefix("payload/")) for path in present)]
     fields = set(FILE_FIELDS) - {"executable"}
-    for rule in source["rules"]:
+    for rule in source["pathRules"]:
         problems += unknown_fields(rule["glob"], rule, fields | {"glob"}, "kit_field_unknown")
     for path, meta in source["files"].items():
         problems += unknown_fields(path, meta, fields, "kit_field_unknown")
@@ -125,7 +125,8 @@ def composition(kit: dict) -> list[str]:
             problems.append(msg("kit_place_unknown", path, meta["place"]))
         if posixpath.basename(path) in GIT_READ and place_of(meta.get("role", "managed"), meta.get("place", "")) != "shell":
             problems.append(msg("kit_git_read_place", path))
-    for record in methodology["rules"]:
+    for record in shipped_module("lib/manifest.py").kit_gates(methodology, modules).values():
+        record = {"module": "core", **record}
         meta = kit["files"].get(source_of(record.get("gate") or ""))
         if record["module"] not in paths:
             problems.append(msg("kit_rule_module_unknown", record["id"], record["module"]))
@@ -154,7 +155,8 @@ def composition(kit: dict) -> list[str]:
         if meta.get("role") == "block":
             if path.endswith(".md"):
                 problems.append(msg("kit_block_markdown", path))
-            for begin, end in (markers(path, meta.get("app", "core")), markers(path, PROJECT_BLOCK)):
+            kinds = (PROJECT_BLOCK,) if path in AGENT_SERVERS else (meta.get("app", "core"), PROJECT_BLOCK)
+            for begin, end in (markers(path, kind) for kind in kinds):
                 if block_of(text, begin, end) is None:
                     problems.append(msg("kit_block_markers", path, begin))
     problems += project_link_problems(kit)
@@ -162,6 +164,7 @@ def composition(kit: dict) -> list[str]:
     problems += workflow_role_problems(modules)
     problems += event_reader_problems(modules, methodology)
     problems += adapter_problems(kit, modules)
+    problems += agent_name_problems(kit, modules)
     problems += wiring_problems(kit, files, paths)
     problems += reference_problems(kit, modules)
     problems += rule_reference_problems(methodology)
@@ -273,6 +276,18 @@ def adapter_problems(kit: dict, modules: dict) -> list[str]:
             text = (KIT / "payload" / path).read_text(encoding="utf-8") if shipped else ""
             if not re.search(rf"^class {re.escape(cls)}\b", text, re.M):
                 problems.append(msg("kit_adapter_broken", f"{name}/{extension}", named, path))
+    return problems
+
+
+def agent_name_problems(kit: dict, modules: dict) -> list[str]:
+    agents = modules["modules"]["agents"]["extensions"]
+    named = re.compile(r"\b(?:" + "|".join(map(re.escape, sorted({*agents, *(spec["provider"]["hook"] for spec in agents.values())}))) + r")\b", re.I)
+    problems = []
+    for path, meta in sorted(kit["files"].items()):
+        source = KIT / "payload" / path
+        if file_modules(meta) == ["core"] and path.endswith((".py", ".sh", "messages.env")) and source.is_file():
+            if found := named.search(source.read_text(encoding="utf-8")):
+                problems.append(msg("kit_core_agent_name", path, found.group(0)))
     return problems
 
 

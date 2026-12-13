@@ -2,9 +2,7 @@
 	"permissions": {
 		"allow": [
 			"Bash(git push --force-with-lease*)",
-			"Bash(git push * --force-with-lease*)",
-			"Read(~/.cache/{{harness.cache}}/sessions/**)",
-			"Edit(~/.cache/{{harness.cache}}/sessions/**)"
+			"Bash(git push * --force-with-lease*)"
 		],
 		"deny": [
 			"Read(./.harness/settings.env)"
@@ -37,7 +35,7 @@
 		],
 		"PreToolUse": [
 			{
-				"matcher": "Bash",
+				"matcher": "Bash|Read|Grep|Glob",
 				"hooks": [
 					{
 						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" agent-deny claude",

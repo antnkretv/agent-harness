@@ -10,20 +10,20 @@
 Заголовок задает шаблон `commit/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)), в комплекте - Conventional Commits:
 
 ```text
-${Type}(${Scope})${Breaking}: ${Summary}
+${Type}(${Scope})${Breaking}: ${IssueKey} ${Summary}
 ```
 
 - `Type` - один из {{harness.commitTypes}}.
 - `Scope` - область, модуль или ADR; нужна, если без нее заголовок неоднозначен.
 - `Breaking` - `!` у несовместимого изменения или футер `BREAKING CHANGE:`.
-- `Summary` - по-русски, по существу; заголовок целиком - до 72 символов.
+- `IssueKey` - ключ задачи из имени ветки, первое слово описания; `Summary` - по-русски, по существу; заголовок целиком - до 72 символов.
 - Тело - по [стандарту текста](../.agents/rules/ah-text.md).
 - Агент собирает заголовок командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=<тип> --set Summary=<итог>`, сообщение - командой
   `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл>`
   и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
 
 ```text
-fix(pricing): исключить закрытые тарифы из расчета
+fix(pricing): {{#if module:tracker/jira}}PROJ-12{{else}}#12{{/if}} исключить закрытые тарифы из расчета
 arch(storage): отделить контракт хранилища от EF Core
 ```
 
@@ -98,8 +98,7 @@ arch(storage): отделить контракт хранилища от EF Core
 - PR несет одну тему: новая несвязанная работа идет отдельным PR.
   {{#if setting:agents.findings=same-pr}}Попутная находка остается здесь по [`ah-scope-findings.md`](../.agents/rules/ah-scope-findings.md).{{else}}С попутной находкой поступают по [`ah-scope-findings.md`](../.agents/rules/ah-scope-findings.md).{{/if}}
 - Предел размера PR задает правило `pr-size` манифеста: число файлов и строк диффа без путей
-  `ignored`, вендорного `.specify/`, шаблонов
-  `rules.pr-size.settings.exclude`, файлов с ролями `managed` и `json` в `.harness/kit/state/files.json` и
+  `ignored`, вендорного `.specify/`, записи `.harness/project/lock.json`, файлов с ролями `managed` и `json` в `.harness/kit/state/files.json` и
   содержимого блоков harness в файлах с ролью `block`: их пишет установщик из комплекта, а строки блока
   project считаются. Release PR и обратное слияние несут уже проверенные PR и не считаются.
   - PR сверх предела делится в стек: следующий PR открывается с base на head предыдущего и несет свою
@@ -265,11 +264,9 @@ Git-хуки комплект ставит всегда. Вне конвейер
 ## 12. Задачи
 
 {{#if module:tracker}}
-- Заголовок по шаблону `issue/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)) - одна фраза о проблеме или результате прикладным языком: тип и приоритет
-  несут метки; собирает его `text_templates.py render issue/title --set Summary=<итог>`.
-- Метка типа - ровно один тип Conventional Commits из §1, метка приоритета - из
-  `modules.tracker.settings.priorities` манифеста, когда приоритет известен; в GitHub Issues
-  метки создает `forge-setup.py`.
+- Заголовок по шаблону `issue/title` ([шаблоны]({{harness.docs}}/templates.md#где-лежат)) - одна фраза о проблеме или результате прикладным языком: тип
+  несет метка; собирает его `text_templates.py render issue/title --set Summary=<итог>`.
+- Метка типа - ровно один тип Conventional Commits из §1; в GitHub Issues метки создает `forge-setup.py`.
 - Разделы тела задает форма задачи ([где лежит]({{harness.docs}}/templates.md#где-лежат)), текст - по
   [стандарту текста](../.agents/rules/ah-text.md#задачи-изменения-и-ответы-агента). Разделы:
   - "Проблема" - коротко и прикладным языком: при каком условии что происходит, что ожидается и к чему

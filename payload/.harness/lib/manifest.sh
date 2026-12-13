@@ -12,10 +12,8 @@ _manifest_raw() {
   esac
   [ -r "$_HARNESS_ROOT/$place" ] || return 1
 
-  out="$(harness_python "$_MANIFEST_PY" get "${2:-project/manifest.json}" "$1" 2>/dev/null | tr -d '\r')" || out=""
-
-  [ -n "$out" ] || return 1
-  printf '%s\n' "$out"
+  out="$(harness_python "$_MANIFEST_PY" get "${2:-project/manifest.json}" "$1" 2>/dev/null)" || return 1
+  printf '%s\n' "${out//$'\r'/}"
 }
 
 manifest_get() {

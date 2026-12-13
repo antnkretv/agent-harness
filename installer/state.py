@@ -2,15 +2,14 @@ from __future__ import annotations
 
 import functools
 import json
-import os
 import re
 import stat
 import tomllib
 from pathlib import Path
 
-from .documents import (block_of, compose, converted, entry_markers, json_indent, json_text, layout, markers, merge_json,
-                        overlay_json, seed_bytes, unwired)
-from .render import AGENT_SERVERS, kit_ships, server_clashes
+from .documents import (DROPPED, block_of, compose, converted, entry_markers, hollow, json_indent, json_text, layout, markers,
+                        merge_json, overlay_json, seed_bytes, unshipped, unwired)
+from .render import AGENT_SERVERS, server_clashes
 from .resources import (
     Item,
     POSIX_MODES,
@@ -43,7 +42,7 @@ class Installer:
 
     def shell(self, every: list[Item], lock: dict, kit: dict) -> None:
         self.run([item for item in every if item.place == "shell"], lock,
-                 frozenset(item.path for item in every if item.place == "lock"), kit_ships(kit))
+                 frozenset(item.path for item in every if item.place == "lock"), frozenset({*kit["files"], *kit.get("absent", [])}))
 
     def run(self, planned: list[Item], lock: dict, kept: frozenset[str], ships: frozenset[str]) -> None:
         handlers = {"managed": self.managed, "json": self.managed, "seed": self.seed, "block": self.block}
@@ -84,13 +83,11 @@ class Installer:
     def put(self, path: str, data: bytes) -> None:
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        if target.is_file() and not target.is_symlink() and target.read_bytes() == data:
+        if target.is_symlink():
+            target.unlink()
+        elif target.is_file() and target.read_bytes() == data:
             return
-        fresh = target.with_name(f".{target.name}.{os.getpid()}.harness-new")
-        fresh.write_bytes(data)
-        if target.is_file() and not target.is_symlink():
-            os.chmod(fresh, target.stat().st_mode)
-        os.replace(fresh, target)
+        target.write_bytes(data)
 
     @functools.cached_property
     def index(self) -> dict[str, str]:
@@ -126,7 +123,14 @@ class Installer:
         if not target.is_file():
             return
         rest = None
-        if entry.get("role") == "block":
+        if entry.get("role") == "json":
+            current = target.read_bytes()
+            try:
+                found = unshipped(json.loads(current), entry.get("lists", {}), "")
+            except json.JSONDecodeError as error:
+                raise Refusal(msg("json_broken", path, error)) from None
+            rest = None if found is DROPPED or hollow(found) else json_text(found, json_indent(current))
+        elif entry.get("role") == "block":
             text = target.read_bytes().decode("utf-8", "replace")
             span = block_of(text, *entry_markers(path, entry))
             if span is None:

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import review_policy
 import session_cost
+import session_log
 import text_templates
 from ci_common import forge, git, moment, msg
 from text_data import mark, marked, marks, opening, unmarked
@@ -68,15 +69,17 @@ def windows(spent: dict, rounds: list[dict]) -> tuple[tuple[float, float], ...]:
     return tuple((start, end) for start, end in merged)
 
 
-def own(state: dict, spent: dict, known: dict | None = None) -> dict:
-    from agent_provider import journaled_agents
+def transcripts(state: dict) -> bool:
+    return bool(session_log.runner(state).provider.get("transcripts"))
 
-    path = transcript(state)
+
+def own(state: dict, spent: dict, known: dict | None = None) -> dict:
+    path = session_log.transcript(state)
     since = min((str(value) for value in (state.get("since"), (known or {}).get("since")) if value),
                 key=moment, default="")
-    if state.get("agent") and state["agent"] not in journaled_agents():
+    if state.get("agent") and not transcripts(state):
         return {**ZERO, "since": since, "journal": True}
-    dev = session_cost.session(path, spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
+    dev = session_cost.session(path, session_log.runner(state), spent["agents"], windows(spent, state.get("rounds", [])), moment(since)) \
         if path else None
     if not dev or not dev["read"]:
         return {**ZERO, "since": since}
@@ -93,22 +96,16 @@ def missing(item: dict) -> bool:
     return empty(item) and not item.get("journal")
 
 
-def transcript(state: dict) -> str:
-    found = [path for path in (state.get("transcript", ""), session_cost.located(state.get("session", ""))) if path]
-    living = [path for path in found if Path(path).is_file()]
-    return max(living, key=lambda path: Path(path).stat().st_mtime) if living else next(iter(found), "")
+def key(state: dict) -> str:
+    return Path(session_log.transcript(state)).stem or state.get("since", "")
 
 
-def journaled(state: dict) -> bool:
-    from agent_provider import journaled_agents
-
-    return state.get("agent") in journaled_agents() or bool(transcript(state))
+def transcribed(state: dict) -> bool:
+    return transcripts(state) or bool(session_log.transcript(state))
 
 
 def pending(state: dict) -> bool:
-    from agent_provider import journaled_agents
-
-    return not transcript(state) and state.get("agent") in journaled_agents()
+    return not session_log.transcript(state) and transcripts(state)
 
 
 def entry(text: str, template: str) -> tuple[str, dict] | None:
@@ -181,35 +178,37 @@ def work_tree() -> Path:
     return Path(git("rev-parse", "--show-toplevel", cwd=Path.cwd()))
 
 
-def state(session: str, work: Path | None = None) -> dict:
+def current() -> dict:
     import pipeline_next
 
-    return pipeline_next.resolve(work or work_tree(), session)
+    try:
+        return pipeline_next.live(work_tree())
+    except (OSError, ValueError, KeyError, RuntimeError):
+        return {}
 
 
-def dev(session: str, number: int | None = None) -> dict:
+def dev(found: dict, number: int | None = None) -> dict:
     work = work_tree()
-    found = state(session, work)
     spent = spent_of(forge.notes(number), forge.reviews(number)) if number is not None else review([])
     import pipeline_next
 
     return {**own(found, spent), "terms": pipeline_next.terms(found), **documents(found, work)}
 
 
-def reread(session: str, item: dict) -> dict:
-    return {**item, **documents(state(session), work_tree())}
+def reread(found: dict, item: dict) -> dict:
+    return {**item, **documents(found, work_tree())}
 
 
 def documents(state: dict, work: Path) -> dict:
-    if forge.in_ci() or not (path := transcript(state)):
+    if forge.in_ci() or not (path := session_log.transcript(state)):
         return {}
     import pipeline_next
-    import session_log
 
     since = moment(state.get("since", ""))
-    items = [item for log in (path, *session_cost.subagents(path)) for item in session_log.journal(log, since)]
-    docs = session_log.top(session_log.reads(items, str(work), str(pipeline_next.common_dir(work).parent), skills=True))
-    return {"documents": docs, "kind": pipeline_next.agent_kind(state.get("agent", ""))} if docs else {}
+    runner = session_log.runner(state)
+    items = [item for log in (path, *runner.subjournals(path)) for item in session_log.journal(log, since)]
+    docs = session_log.top(session_log.reads(runner, items, str(work), str(pipeline_next.common_dir(work).parent), skills=True))
+    return {"documents": docs, "kind": state.get("agent", "")} if docs else {}
 
 
 def round_result(number: int, state: dict, head: str, verdict: str) -> None:
@@ -217,9 +216,9 @@ def round_result(number: int, state: dict, head: str, verdict: str) -> None:
     spent = spent_of(notes, forge.reviews(number))
     written = {(data.get("Session"), data.get("SHA"), data.get("Result")) for data in
                (marked(item.body, "comment/round-result") for item in notes if item.author == login)}
-    if head not in spent["heads"] or (state["session"], head, verdict) in written:
+    if head not in spent["heads"] or (key(state), head, verdict) in written:
         return
-    before = records(forge.change_body(number), notes, login).get(state["session"], ZERO)
+    before = records(forge.change_body(number), notes, login).get(key(state), ZERO)
     current = own(state, spent, before)
     delta = {**{key: max(0, current[key] - int(before[key])) for key in COUNTS if key in before},
              "model": current["model"]}
@@ -232,7 +231,7 @@ def round_result(number: int, state: dict, head: str, verdict: str) -> None:
     text = text_templates.render("comment/round-result", {
         "RoundStats": block, "ReviewRound": str(spent["rounds"]), "ReviewIcon": review_policy.icon(verdict),
         "RoundResult": text_templates.choice("RoundResult", verdict)})
-    record = mark("comment/round-result", {"Session": state["session"], "SHA": head, "Result": verdict,
+    record = mark("comment/round-result", {"Session": key(state), "SHA": head, "Result": verdict,
                                             "Dev": json.dumps(current, sort_keys=True)})
     forge.comment(number, f"{text}\n\n{record}")
 
@@ -241,12 +240,12 @@ def publish(number: int, state: dict) -> None:
     notes = forge.notes(number)
     spent = spent_of(notes, forge.reviews(number))
     sessions = records(forge.change_body(number), notes, forge.login())
-    current = own(state, spent, sessions.get(state["session"]))
+    current = own(state, spent, sessions.get(key(state)))
     if current["in"] or current["out"] or current["seconds"]:
-        sessions[state["session"]] = current
+        sessions[key(state)] = current
     total = {key: sum(int(item[key]) for item in sessions.values()) for key in COUNTS
              if all(key in item for item in sessions.values())}
-    lead = sessions.get(state["session"]) or (list(sessions.values())[-1] if sessions else ZERO)
+    lead = sessions.get(key(state)) or (list(sessions.values())[-1] if sessions else ZERO)
     usage = {"dev": session_cost.rounded(whole([part(item.get("usage"), bool(item.get("in") or item.get("out")))
                                                 for item in sessions.values()])),
              "review": session_cost.rounded(spent["usage"])}

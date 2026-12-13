@@ -34,6 +34,7 @@ class Gate:
     role: str = ""
     off: dict | None = None
     build: bool = False
+    covered: bool = False
     keep: bool = False
 
 
@@ -88,14 +89,6 @@ def tree_scan() -> Gate:
     return gate
 
 
-CONFIGURATION = re.compile(r"(?:^|\s)(?:-c|--configuration)[\s=]+([\w.-]+)")
-
-
-def build_configuration(app: dict) -> str:
-    found = CONFIGURATION.search(str(app_entries(app).get("analyze", {}).get("command") or ""))
-    return found[1] if found else "Debug"
-
-
 def plan(base: str, changed: list[str], docs: bool = False,
          code_changed: list[str] | None = None, stage: bool = False) -> tuple[list[Gate], list[dict]]:
     raised = resolve(changed, load_map())[0]
@@ -143,13 +136,11 @@ def plan(base: str, changed: list[str], docs: bool = False,
         for role, entry in app_entries(app).items():
             if "gate" not in entry:
                 continue
-            command = [python, scripts + "check-build-diagnostics.py", "--configuration", build_configuration(app),
-                       "--solution", app["solution"]] if entry["gate"] in BUILD_GATES else \
-                [python, scripts + f"check-{entry['gate']}.py", "--app", app["id"]]
-            gates.append(Gate("", command, code=True, keep=stage, role=f"{app['id']}/{role}", off=entry.get("off"),
+            gates.append(Gate("", [python, scripts + f"check-{entry['gate']}.py", "--app", app["id"]], code=True, keep=stage, role=f"{app['id']}/{role}", off=entry.get("off"),
                               title=msg("all_role_gate_title", app["id"], role, entry["gate"]), build=entry["gate"] in BUILD_GATES))
         gates += [Gate("", [bash(), "-c", entry["command"]], code=True, keep=stage, cwd=entry["cwd"], role=f"{app['id']}/{role}",
-                       off=entry.get("off"), title=msg("all_role_title", app["id"], role, entry["command"]))
+                       off=entry.get("off"), title=msg("all_role_title", app["id"], role, entry["command"]),
+                       covered=entry.get("gate") in BUILD_GATES)
                   for role, entry in own_entries(app).items()]
         if unset := unset_roles(app):
             gates.append(Gate("", [], code=True, keep=stage, title=msg("all_roles_title", app["id"]), unset=unset))
@@ -302,6 +293,8 @@ def main() -> int:
     if args.gates_only or args.tree or args.docs or args.change:
         apps = []
         gates = [gate for gate in gates if not gate.build]
+    else:
+        gates = [gate for gate in gates if not gate.covered]
     if args.list:
         planned = {"changed": len(changed), "since": since, "gates": [g.rule or g.title for g in gates if g.unset is None],
                    "apps": [app["id"] for app in apps], "unset": {g.title: g.unset for g in gates if g.unset is not None}}

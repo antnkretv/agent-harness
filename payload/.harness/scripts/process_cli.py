@@ -14,7 +14,7 @@ def emit_fallback() -> int:
 
     print(f"label={methodology('review.labels.local')}")
     print(f"mark={methodology('tokens.localRound')}")
-    for key in ("script", "waitMinutes", "pollMinutes", "retries", "timeoutMinutes"):
+    for key in ("script", "waitMinutes", "pollMinutes", "retries"):
         print(f"{key}={fallback(key)}")
     return 0
 

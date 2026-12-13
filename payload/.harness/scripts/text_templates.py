@@ -15,8 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
-from agent_hook import sessions_dir  # noqa: E402
 from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, msg, required  # noqa: E402
+from manifest import session_folder  # noqa: E402
 import template_files  # noqa: E402
 import text_data  # noqa: E402
 import text_forms  # noqa: E402
@@ -42,7 +42,6 @@ CALL = re.compile(r"""\btext_templates\.render\(\s*["']([^"']+)["']""")
 COMMAND = re.compile(r"\btext_templates\.py render ([a-z0-9-]+/[a-z0-9-]+)")
 RUNTIME = {"ChangeLink", "SHA", "ChangeIssues", "ChangeStats", "ChangeAttribution", "ChangeReports", "SessionLink", "SessionModel"}
 REPORTS = ("report/simplify", "report/self-check")
-REPORT_LINE = r"^- `?{}`?: +\S"
 PUBLISHED = ("comment/", "issue/")
 DESCRIPTION = "change/description"
 COMMIT = "commit/message"
@@ -370,24 +369,34 @@ def command_form(args: argparse.Namespace) -> int:
     return 0
 
 
-def head_report(tree: str, template: str, head: str) -> tuple[str, str]:
-    folder = sessions_dir(Path(tree))
+def task_report(tree: str, template: str, branch: str, head: str, round_: int | None = None) -> tuple[str, dict]:
+    folder = session_folder(Path(tree))
     found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
         if folder.is_dir() else []
     for path in found:
-        body = path.read_text(encoding="utf-8")
-        if text_data.marked(body, template).get("SHA") == head:
-            return str(path), text_data.unmarked(body)
-    return "", ""
+        data = text_data.marked(path.read_text(encoding="utf-8"), template)
+        if (data.get("SHA") and data.get("Branch") == branch and (round_ is None or data.get("Round") == str(round_))
+                and git_run("merge-base", "--is-ancestor", data["SHA"], head, cwd=tree, check=False).returncode == 0):
+            return str(path), data
+    return "", {}
 
 
-def uncovered(text: str, items: list[str]) -> list[str]:
-    return [item for item in items if not re.search(REPORT_LINE.format(re.escape(item)), text, re.M)]
+def form_text(name: str, body: str) -> str:
+    return text_forms.located(variables()[name]["form"])[1].strip().replace(text_forms.FILL, body)
+
+
+def write_report(tree: str, path: str, template: str, data: Mapping[str, str], text: str) -> str:
+    folder = session_folder(Path(tree))
+    folder.mkdir(parents=True, exist_ok=True)
+    path = path or str(folder / f"{template.replace('/', '-')}-{text_data.digest(text + data['SHA'])[:12]}.md")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text + "\n\n" + mark(template, {**data, "Digest": text_data.digest(text)}) + "\n")
+    return path
 
 
 def emit(out: str | None, text: str, name: str) -> None:
     if not out:
-        folder = sessions_dir(Path(ROOT))
+        folder = session_folder(Path(ROOT))
         folder.mkdir(parents=True, exist_ok=True)
         out = str(folder / f"{name.replace('/', '-')}-{text_data.digest(text)[:12]}.md")
         print(out)
@@ -421,11 +430,14 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
         found["SHA"] = git("rev-parse", "--verify", "--quiet", args.commit + "^{commit}", check=False)
         if not found["SHA"]:
             raise ValueError(msg("template_commit_unknown", args.commit))
+    import change_cost
+
+    state = change_cost.current() if used & {"SessionModel", "ChangeStats"} else {}
     if used & {"SessionLink", "SessionModel"}:
         from agent_provider import session_link, session_model
 
         try:
-            found["SessionLink"], found["SessionModel"] = session_link(), session_model(args.session or "")
+            found["SessionLink"], found["SessionModel"] = session_link(), session_model(state)
         except RuntimeError as error:
             raise ValueError(str(error)) from None
     data = {key: value for key, value in found.items() if key not in ("SessionLink", "SessionModel")}
@@ -435,8 +447,6 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
             published = forge.change_body(args.change) or ""
         except RuntimeError as error:
             raise ValueError(str(error)) from None
-    import change_cost
-
     if "ChangeAttribution" in used and "ChangeAttribution" not in found and published:
         if previous := change_cost.marked(published, args.template).get("ChangeAttribution"):
             found["ChangeAttribution"] = data["ChangeAttribution"] = previous
@@ -460,17 +470,20 @@ def runtime(args: argparse.Namespace, used: set[str]) -> tuple[dict[str, str], d
             found["ChangeIssues"] = "\n".join(tracker.link_phrase(key, closing)
                                               for closing in (True, False) for key in links if links[key] is closing)
     if "ChangeReports" in used:
-        head = git("rev-parse", "HEAD")
-        found["ChangeReports"] = "\n\n".join(text.strip() for _, text in (head_report(ROOT, name, head) for name in REPORTS) if text)
-    if "ChangeStats" in used and (args.session or published):
+        head, branch = git("rev-parse", "HEAD"), git("branch", "--show-current")
+        found["ChangeReports"] = "\n\n".join(
+            text_data.unmarked(Path(path).read_text(encoding="utf-8")).strip()
+            for path, _ in (task_report(ROOT, name, branch, head) for name in REPORTS) if path)
+    if "ChangeStats" in used and (state or published):
+        key = change_cost.key(state) if state else ""
         try:
             kept = change_cost.kept(published) if published else None
-            if args.session and (not kept or kept[0] == args.session and change_cost.missing(kept[1])):
+            if state and (not kept or kept[0] == key and change_cost.missing(kept[1])):
                 from agent_provider import session_link
 
-                kept = args.session, {**change_cost.dev(args.session, args.change), "link": session_link()}
-            elif args.session and kept[0] == args.session:
-                kept = args.session, change_cost.reread(args.session, kept[1])
+                kept = key, {**change_cost.dev(state, args.change), "link": session_link()}
+            elif state and kept[0] == key:
+                kept = key, change_cost.reread(state, kept[1])
         except RuntimeError as error:
             raise ValueError(str(error)) from None
         if kept:
@@ -585,8 +598,6 @@ def command_render(args: argparse.Namespace) -> int:
     body = text + "\n"
     if args.template.startswith(PUBLISHED):
         body = published(args.template, text, data)
-    elif args.template in REPORTS:
-        body = text + "\n\n" + mark(args.template, {"SHA": git("rev-parse", "HEAD"), "Digest": text_data.digest(text)}) + "\n"
     elif args.template == DESCRIPTION:
         record = mark(args.template, {**data, "Digest": text_data.digest(text)})
         body = text + "\n\n" + record + ("\n\n" + tail if tail else "") + "\n"
@@ -615,7 +626,6 @@ def main() -> int:
     draft.add_argument("--commit")
     draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА")
     draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА")
-    draft.add_argument("--session")
     draft.add_argument("--attribution", metavar="СТРОКА")
     draft.add_argument("--out")
     draft.set_defaults(run=command_render)

@@ -1,1 +1,1 @@
-${Type}(${Scope})${Breaking}: ${Summary}
+${Type}(${Scope})${Breaking}: ${IssueKey} ${Summary}

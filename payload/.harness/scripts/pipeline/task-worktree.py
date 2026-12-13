@@ -21,7 +21,8 @@ def main() -> int:
     from ci_common import TASK_BASE, git, msg
 
     parser = argparse.ArgumentParser(parents=[rooted])
-    parser.add_argument("command", choices=("start", "check", "ci", "cleanup", "await-merge", "refs", "handoff"))
+    parser.add_argument("command", choices=("start", "take", "check", "ci", "cleanup", "await-merge", "refs", "handoff"))
+    parser.add_argument("branch", nargs="?", default="")
     parser.add_argument("--issue", default="")
     parser.add_argument("--key", default="")
     parser.add_argument("--type", default="")
@@ -31,7 +32,6 @@ def main() -> int:
     parser.add_argument("--push", action="store_true")
     parser.add_argument("--print-base", action="store_true")
     parser.add_argument("--phase", default="")
-    parser.add_argument("--session", default="")
     parser.add_argument("--detach", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
@@ -44,14 +44,16 @@ def main() -> int:
 
     try:
         if args.command == "start":
+            from pipeline_next import attach, entry
+
             workspace = Workspace(root)
-            if args.session:
-                from pipeline_next import attach, entry_base
-                args.base = entry_base(root, args.session, args.base, workspace.find(args.issue, args.key, args.type, args.base))
-            data = workspace.start(issue=args.issue, key=args.key, kind=args.type, base=args.base, change=args.change)
-            if args.session:
-                attach(root, args.session, data)
+            given = entry(root, args.base, workspace.find(args.issue, args.key, args.type, args.base))
+            data = workspace.start(issue=args.issue, key=args.key, kind=args.type, base=given.get("base", ""),
+                                   change=args.change, terms=given)
+            attach(root, data)
             emit(data)
+        elif args.command == "take":
+            emit(Workspace(root).take(args.branch))
         elif args.command == "handoff":
             emit(Workspace(root).handoff())
         elif args.command == "check":
@@ -70,11 +72,11 @@ def main() -> int:
             check_ci(root, args.base or TASK_BASE, os.environ.get("PR_BRANCH") or git("branch", "--show-current", cwd=root))
         elif args.command == "await-merge":
             from pipeline_next import await_merge
-            return await_merge(root, args.change, args.detach)
+            return await_merge(root, args.branch or git("branch", "--show-current", cwd=root), args.detach)
         elif args.command == "cleanup":
             workspace = Workspace(root)
-            if args.change:
-                emit(workspace.cleanup(args.change))
+            if args.branch:
+                emit(workspace.cleanup(args.branch))
             else:
                 print("\n".join(workspace.reap()))
         elif args.command == "refs" and args.phase == "prepared" and os.environ.get("HARNESS_TASK_BRANCH"):

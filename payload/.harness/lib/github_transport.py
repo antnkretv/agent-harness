@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import time
 import rest
+from manifest import masked
 from platform_messages import msg
 
 SERVER = "https://github.com"
@@ -79,7 +80,7 @@ class Api:
         except subprocess.TimeoutExpired:
             raise self.refused(msg("github_gh_timeout", TIMEOUT)) from None
         if done.returncode != 0:
-            why = done.stderr.strip() or done.stdout.strip() or msg("github_gh_failed")
+            why = masked(done.stderr.strip() or done.stdout.strip() or msg("github_gh_failed"))
             code = int(found.group(1)) if (found := HTTP.search(why)) else None
             raise self.refused(rest.denial(code, why, self.denied), code)
         return done.stdout

@@ -8,7 +8,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, SKILL_DIRS, dated, doc_path, generated_path, listed, msg, kit_record  # noqa: E402
+from ci_common import ROOT, SKILL_DIRS, dated, doc_path, ignored, listed, msg, kit_record, reported  # noqa: E402
+from agent_links import RULE_SUFFIXES  # noqa: E402
 
 ADR_TREE = doc_path("adr")
 
@@ -76,7 +77,7 @@ def inspect(paths: list[str]) -> list[str]:
     area_of = areas()
     problems = []
     for path in paths:
-        if path.startswith(SKIP) or dated(path) or kit_record(path) or generated_path(path):
+        if path.startswith(SKIP) or dated(path) or kit_record(path) or ignored(path):
             continue
         try:
             lines = open(os.path.join(ROOT, path), encoding="utf-8").read().splitlines()
@@ -97,7 +98,7 @@ def main() -> int:
     scope.add_argument("--docs", action="store_true")
     args = parser.parse_args()
 
-    paths = args.files or [path for path in listed() if not args.docs or path.endswith((".md", ".mdc"))]
+    paths = args.files or [path for path in listed() if not args.docs or path.endswith(RULE_SUFFIXES)]
     problems = inspect(paths)
     if not problems:
         return 0
@@ -105,7 +106,7 @@ def main() -> int:
     for item in problems:
         print(item)
     print(msg("adr_failed", len(problems)))
-    return 1
+    return reported(problems)
 
 
 if __name__ == "__main__":

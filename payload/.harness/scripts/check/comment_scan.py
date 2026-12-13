@@ -5,12 +5,14 @@ import os
 import posixpath
 import re
 import sys
-from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, generated, kit_layer, listed, machine_text, msg, kit_record, rule_setting, rules_by_id, say, skill_path, test_file, tracked
+from ci_common import ROOT, UNCHECKED, base_ref, changed_since, gate_git, ignored, kit_layer, listed, machine_text, msg, kit_record, reported, rules_by_id, say, skill_path, test_file, tracked
 
 TOOL = "check-comments"
 STANDARD = rules_by_id()["comment-layer"]["doc"]
 
-SETTINGS = {key: rule_setting("comment-layer", key) for key in ("plain", "doc", "density", "constantFloor")}
+LIMITS = {"plain": {"lines": 3, "words": 40, "chars": 300}, "doc": {"lines": 6, "words": 70, "chars": 500}}
+DENSITY_MAX, DENSITY_FLOOR = 0.25, 5
+CONSTANT_FLOOR = 10
 
 HASH_SUFFIXES = (".sh", ".bash", ".ps1", ".psm1", ".yml", ".yaml", ".py", ".toml")
 CONSTANT_SUFFIXES = (".cs", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
@@ -192,7 +194,7 @@ def blocks(found: list[tuple[int, str, str]]) -> list[list[tuple[int, str, str]]
 def inspect(path: str) -> list[tuple[int, str, str]]:
     with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as handle:
         text = handle.read()
-    if not family(path, text) or generated(path, text):
+    if not family(path, text) or ignored(path):
         return []
 
     found = comment_lines(path, text)
@@ -226,7 +228,7 @@ def inspect(path: str) -> list[tuple[int, str, str]]:
         docs = documenting(group)
         if not docs:
             counted += len(group)
-        problems.extend(volume(group, docs, SETTINGS["doc" if docs else "plain"]))
+        problems.extend(volume(group, docs, LIMITS["doc" if docs else "plain"]))
 
     marked = {number for number, _b, _k in found}
     problems.extend(density(text, marked | printed, counted))
@@ -306,7 +308,7 @@ def constants(path: str, text: str, found: list[tuple[int, str, str]], marked: s
         for line, body, _kind in found
         for match in COMMENT_NUMBER.finditer(doc_text(body))
     ]
-    values = {value for _line, _raw, value in mentioned if abs(value) >= SETTINGS["constantFloor"] or not value.is_integer()}
+    values = {value for _line, _raw, value in mentioned if abs(value) >= CONSTANT_FLOOR or not value.is_integer()}
     if not values:
         return []
     code = "\n".join(line for index, line in enumerate(text.splitlines(), start=1) if index not in marked)
@@ -334,9 +336,9 @@ def constants(path: str, text: str, found: list[tuple[int, str, str]], marked: s
 def density(text: str, marked: set[int], counted: int) -> list[tuple[int, str, str]]:
     code = sum(1 for number, line in enumerate(text.splitlines(), start=1)
                if line.strip() and number not in marked)
-    if not code or counted < SETTINGS["density"]["floor"] or counted <= code * SETTINGS["density"]["max"]:
+    if not code or counted < DENSITY_FLOOR or counted <= code * DENSITY_MAX:
         return []
-    return [(1, "density", msg("comments_density", counted, code, int(SETTINGS["density"]["max"] * 100)))]
+    return [(1, "density", msg("comments_density", counted, code, int(DENSITY_MAX * 100)))]
 
 
 def main() -> int:
@@ -365,12 +367,12 @@ def main() -> int:
         return 0
 
     findings = {path: problems for path in files if (problems := inspect(path))}
-    for path in sorted(findings):
-        for number, rule, message in findings[path]:
-            print(f"{path}:{number}: {rule}: {message}")
+    lines = [f"{path}:{number}: {rule}: {message}" for path in sorted(findings) for number, rule, message in findings[path]]
+    for line in lines:
+        print(line)
 
     if not findings:
         return 0
 
     say(TOOL, msg("comments_failed", len(findings), STANDARD), sys.stderr)
-    return 1
+    return reported(lines)

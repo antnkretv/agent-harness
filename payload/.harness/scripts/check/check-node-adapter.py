@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, UNCHECKED, app_prefix, generated_path, get_records, harness_file, msg, tracked  # noqa: E402
+from ci_common import ROOT, UNCHECKED, ignored, app_prefix, get_records, harness_file, msg, tracked  # noqa: E402
 
 CONFIGS = ("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts")
 SOURCE = re.compile(r"\.(ts|tsx|mts|cts)$")
@@ -65,7 +65,7 @@ def check_app(app: dict, files: list[str]) -> list[str]:
     if config is None:
         return [msg("node_adapter_no_config", app["id"], folder)]
     sources = [path for path in files if path.startswith(prefix) and SOURCE.search(path)
-               and "/node_modules/" not in path and not path.endswith(".d.ts") and not generated_path(path)]
+               and "/node_modules/" not in path and not path.endswith(".d.ts") and not ignored(path)]
     if not sources:
         return [msg("node_adapter_no_sources", app["id"])]
     found, error = adapter_config(folder, config, [path[len(prefix):] for path in sources])

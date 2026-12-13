@@ -6,7 +6,7 @@ SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci=on", "mo
                  "modules.alert-triage.settings.pathsFile=deploy/edge.py",
                  "modules.prose=on", "modules.secret-scan=on")
 FORGE_ANSWERS = ("git=github", "git.extensions.github.settings.repo=example/smoke",
-                 "modules.tracker=github-issues", "modules.tracker.extensions.github-issues.settings.repo=example/smoke")
+                 "modules.tracker=github-issues")
 TOOL_ANSWERS = ("modules.sdd=speckit",)
 # Значения настроек каталога в переборе матрицы по имени настройки: обязательных и необязательных, которые матрица задает.
 MATRIX_VALUES = {"repo": "example/smoke", "project": "acme/smoke", "url": "https://example.com",
@@ -43,7 +43,7 @@ CILESS = {"github": ("https://github.com/example/smoke.git", ("git=github", "git
                       "modules.tracker.extensions.jira.settings.url=https://example.atlassian.net",
                       "modules.tracker.extensions.jira.settings.projects=PROJ"))}
 NODE_FILES = (".harness/kit/lib/eslint-boundaries.js", ".harness/kit/scripts/check/check-node-adapter.py")
-DOTNET_FILES = (".harness/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
+DOTNET_FILES = (".harness/kit/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
 IDENTITY = {"GIT_AUTHOR_NAME": "smoke", "GIT_AUTHOR_EMAIL": "smoke@example.invalid",
             "GIT_COMMITTER_NAME": "smoke", "GIT_COMMITTER_EMAIL": "smoke@example.invalid"}
 EDITED = ".agents/skills/ah-issue-dev/delegated-task.md"
