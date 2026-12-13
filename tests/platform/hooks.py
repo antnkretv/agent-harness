@@ -949,13 +949,16 @@ def pipeline_modes() -> None:
 
             (outside / ".harness").mkdir(exist_ok=True)
             (outside / ".harness" / "settings.env").write_text("TOKEN=probe\n", encoding="utf-8")
-            for command in ("cat .harness/settings.env", "grep -r TOKEN .harness",
-                            "python3 -c \"print(open('.harness/settings.env').read())\""):
+            for command in ("cat .harness/settings.env", "grep GH_TOKEN .harness/settings.env", "grep -r TOKEN .harness",
+                            "python3 -c \"open('.harness/settings.env')\""):
                 shell = {**free, "tool_name": "Shell" if agent == "cursor" else "Bash", "tool_input": {"command": command}}
                 denied(call("tool", shell), entry.msg("settings_read"), f"a settings.env read: {command}")
             for command in ("grep -rn TOKEN .harness/kit --include=*.py",
-                            "cd .harness && grep -rIl --exclude=settings.env TOKEN kit hooks project"):
-                neutral(call("tool", {**shell, "tool_input": {"command": command}}), f"a search past settings.env: {command}")
+                            "cd .harness && grep -rIl --exclude=settings.env TOKEN kit hooks project",
+                            "cat > x.ts <<'EOF'\n/** doc */\nEOF", "cat x.ts /**", "echo \"путь .harness/settings.env в тексте\"",
+                            "git commit -m \"docs: упомянуть .harness/settings.env\"",
+                            "gh api repos/o/r/issues/1/comments -f body=\"см. .harness/settings.env\""):
+                neutral(call("tool", {**shell, "tool_input": {"command": command}}), f"a command past settings.env: {command}")
             if agent == "cursor":
                 neutral(call("read", {**free, "file_path": str(root / "README.md")}), "beforeReadFile")
             os.environ[entry.AGENT_RUN] = "1"
