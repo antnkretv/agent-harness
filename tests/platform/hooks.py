@@ -935,9 +935,15 @@ def pipeline_modes() -> None:
             denied(call("tool", {**status, "tool_input": {"command": NEXT_STEP}}), refusal,
                    "a pipeline-run.py call when the layer cannot be placed")
 
-            shell = {**free, "tool_name": "Shell" if agent == "cursor" else "Bash",
-                     "tool_input": {"command": "cat .harness/settings.env"}}
-            denied(call("tool", shell), entry.msg("settings_read"), "a settings.env read")
+            (outside / ".harness").mkdir(exist_ok=True)
+            (outside / ".harness" / "settings.env").write_text("TOKEN=probe\n", encoding="utf-8")
+            for command in ("cat .harness/settings.env", "grep -r TOKEN .harness",
+                            "python3 -c \"print(open('.harness/settings.env').read())\""):
+                shell = {**free, "tool_name": "Shell" if agent == "cursor" else "Bash", "tool_input": {"command": command}}
+                denied(call("tool", shell), entry.msg("settings_read"), f"a settings.env read: {command}")
+            for command in ("grep -rn TOKEN .harness/kit --include=*.py",
+                            "cd .harness && grep -rIl --exclude=settings.env TOKEN kit hooks project"):
+                neutral(call("tool", {**shell, "tool_input": {"command": command}}), f"a search past settings.env: {command}")
             if agent == "cursor":
                 neutral(call("read", {**free, "file_path": str(root / "README.md")}), "beforeReadFile")
             os.environ[entry.AGENT_RUN] = "1"

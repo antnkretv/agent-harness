@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import fnmatch
+import glob
 import io
 import json
 import os
 import re
 import runpy
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -18,14 +21,76 @@ ROOT = Path(root())
 HOOKS = ROOT / ".harness" / "kit" / "hooks"
 START = "session-start"
 AGENT_RUN = "HARNESS_AGENT_RUN"
-SETTINGS = re.compile(r"settings\.env|\*\.env|settings\.\*", re.I)
+SETTINGS = Path(".harness", "settings.env")
+ARGUED = re.compile("[efmABCdD]")
+SEPARATORS = {"&&", "||", ";", ";;", "|", "&", "(", ")"}
 PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
 
 
 def secret_read(payload: dict) -> bool:
     inputs = payload.get("tool_input")
     inputs = inputs if isinstance(inputs, dict) else payload.get("file_path")
-    return tool(payload) not in EDITS and any(SETTINGS.search(text) for text in strings(inputs))
+    cwd = Path(str(payload.get("cwd") or ROOT))
+    return tool(payload) not in EDITS and any(named(text, cwd) or reads(text, cwd) for text in strings(inputs))
+
+
+def reads(text: str, cwd: Path) -> bool:
+    for row in text.splitlines():
+        try:
+            words = list(shlex.shlex(row, posix=True, punctuation_chars=True))
+        except ValueError:
+            words = row.split()
+        command: list[str] = []
+        for word in [*words, ";"]:
+            if word not in SEPARATORS:
+                command.append(word)
+                continue
+            if command[:1] == ["cd"]:
+                cwd = cwd / Path(next((item for item in command[1:] if item[:1] != "-"), "~")).expanduser()
+            elif any(named(item, cwd) for item in command) or searched(command, cwd):
+                return True
+            command = []
+    return False
+
+
+def named(path: str, cwd: Path) -> bool:
+    if SETTINGS.as_posix() in path.replace("\\", "/"):
+        return True
+    path = os.path.normpath(os.path.join(cwd, path))
+    return fnmatch.fnmatch(os.path.join(os.path.dirname(os.path.dirname(path)), SETTINGS), path)
+
+
+def holds(folder: Path) -> bool:
+    return ((folder / SETTINGS).is_file()
+            or folder.name == SETTINGS.parent.name and (folder / SETTINGS.name).is_file()
+            or (ROOT / SETTINGS).is_file() and (ROOT / SETTINGS).resolve().is_relative_to(folder))
+
+
+def searched(command: list[str], cwd: Path) -> bool:
+    if os.path.basename(command[0] if command else "") not in ("grep", "egrep", "fgrep"):
+        return False
+    recursive, given, roots, globs = False, False, [], {"--exclude": [], "--include": [], "--exclude-dir": []}
+    words = iter(command[1:])
+    for word in words:
+        option, _, value = word.partition("=")
+        if word in ("-e", "-f", "--regexp", "--file"):
+            given = bool(next(words, ""))
+        elif word in globs:
+            globs[word].append(next(words, ""))
+        elif option in globs:
+            globs[option].append(value)
+        elif word in ("--recursive", "--dereference-recursive", "--directories=recurse", "-drecurse") \
+                or word == "-d" and next(words, "") == "recurse" \
+                or word[:1] == "-" and word[1:2] != "-" and set("rR") & set(ARGUED.split(word[1:])[0]):
+            recursive = True
+        elif word[:1] != "-":
+            roots.append(word)
+    kept = (not any(fnmatch.fnmatch(SETTINGS.name, pattern) for pattern in globs["--exclude"])
+            and not any(fnmatch.fnmatch(SETTINGS.parent.name, pattern) for pattern in globs["--exclude-dir"])
+            and (not globs["--include"] or any(fnmatch.fnmatch(SETTINGS.name, pattern) for pattern in globs["--include"])))
+    roots = roots if given else roots[1:]
+    return recursive and kept and any(holds(Path(found).resolve()) for item in roots or ["."]
+                                      for found in glob.glob(str(cwd / item)) or [cwd / item])
 
 
 def pushed(payload: dict) -> bool:
