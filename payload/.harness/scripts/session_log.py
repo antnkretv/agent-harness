@@ -588,11 +588,22 @@ def transcript(state: dict) -> str:
     return max(living, key=os.path.getmtime) if living else next(iter(found[::-1]), "")
 
 
-def subagent_journal(state: dict) -> str:
+def session_journal(state: dict) -> str:
     path = transcript(state) if runner(state).provider.get("journaled") else ""
     if not path or not os.path.isfile(path):
-        raise RuntimeError(msg("gate_no_subagent"))
+        raise RuntimeError(msg("gate_no_journal"))
     return path
+
+
+def journal_mark(state: dict) -> dict:
+    path = transcript(state)
+    return {"journal": path, "items": len(journal(path))} if path and os.path.isfile(path) else {}
+
+
+def spoke(state: dict, mark: dict) -> bool:
+    path = session_journal(state)
+    items = journal(path)
+    return bool(runner(state).said(items[mark.get("items", 0):] if mark.get("journal") == path else items))
 
 
 def subagent_items(found, path: str) -> list:

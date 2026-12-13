@@ -875,13 +875,13 @@ def delegate(root: Path, path: str) -> int:
         raise RuntimeError(msg("gate_delegate_body", path))
     if prompt.is_file() and prompt.read_text(encoding="utf-8").endswith("\n\n" + body):
         state = load(root)
-        print(session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), str(prompt))[1])
+        print(session_log.subagent_answered(session_log.runner(state), session_log.session_journal(state), str(prompt))[1])
         prompt.unlink()
         return 0
     state = closed(root)
     if not state:
         raise RuntimeError(msg("gate_delegate_open"))
-    session_log.subagent_journal(state)
+    session_log.session_journal(state)
     write_json(heard_file(root), state.get("entry", {}))
     prompt.write_text(inherited(state) + "\n\n" + body, encoding="utf-8")
     print(msg("gate_delegate_prompt", prompt))

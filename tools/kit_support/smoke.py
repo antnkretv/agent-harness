@@ -496,7 +496,7 @@ class Smoke:
                 journal.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
                 verify = ("import sys\nsys.path[:0] = ['.harness/kit/lib', '.harness/kit/scripts']\nimport session_log\n"
                           f"state = {{'agent': {kind!r}, 'agents': {{{kind!r}: {{'journals': [{str(journal)!r}]}}}}}}\n"
-                          "session_log.subagent_answered(session_log.runner(state), session_log.subagent_journal(state), "
+                          "session_log.subagent_answered(session_log.runner(state), session_log.session_journal(state), "
                           f"{str(prompt)!r}, {str(response)!r})\n")
                 for title, asked, code in (("subagent_journaled", "Проверь дифф", 0), ("subagent_other", "Проверь другое", -1)):
                     prompt.write_text(asked + "\n", encoding="utf-8")

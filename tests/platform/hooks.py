@@ -616,7 +616,15 @@ def check_session_gate() -> None:
         (main / "entry.json").unlink(missing_ok=True)
         leave()
 
-        allowed(started(), "first pipeline call")
+        spoken = Path(work) / "spoken.jsonl"
+
+        def said() -> None:
+            with spoken.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "возражений нет"}]}},
+                                        ensure_ascii=False) + "\n")
+
+        said()
+        allowed(started(transcript_path=str(spoken)), "first pipeline call")
         refused(edit(repo / "file.txt"), instruction("steps/develop/claim/claim"), "edit before claim")
         claimed = json.loads(tool("task-worktree.py", "start", "--type", "chore", "--key", "probe", "--json"))
         copy = Path(claimed["path"])
@@ -628,7 +636,12 @@ def check_session_gate() -> None:
         refused(edit(copy / "file.txt", cwd=copy), instruction("steps/develop/clarify/ask"), "edit before clarify in the task tree")
         tombstone.write_text(pointer, encoding="utf-8")
         refused(edit(copy / "file.txt"), instruction("steps/develop/clarify/ask"), "edit before clarify")
-        tool("pipeline-run.py", "next", "change", "--clarified", cwd=copy)
+        done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--assume", "probe"],
+                   cwd=copy, env=probe_env(OFFLINE, PYTHONIOENCODING="utf-8"))
+        if done.returncode == 0 or not registry(".harness/kit/scripts/messages.env", "gate_clarify_silent").search(done.stderr):
+            fail(f"clarify must refuse assumptions without a message to the human after the step: {done.stderr!r}")
+        said()
+        tool("pipeline-run.py", "next", "change", "--assume", "probe", cwd=copy)
         allowed(edit(copy / "file.txt"), "edit in the task copy after clarify")
         refused(edit(repo / "file.txt"), instruction("session/wrong-copy"), "edit outside the task copy")
 

@@ -168,6 +168,16 @@ class Codex(Agent):
                 found.append(("Shell", {"command": thing.get("command")}))
         return found
 
+    def said(self, items: list) -> list[str]:
+        found = []
+        for item in items:
+            payload = item.get("payload") if isinstance(item, dict) and isinstance(item.get("payload"), dict) else {}
+            thing = item.get("item") if isinstance(item, dict) and isinstance(item.get("item"), dict) else {}
+            for kind, text in ((payload.get("type"), payload.get("message")), (thing.get("type"), thing.get("text"))):
+                if kind == "agent_message" and isinstance(text, str) and text.strip():
+                    found.append(text)
+        return found
+
     def executions(self, items: list) -> list[dict]:
         found: dict[str, dict | None] = {}
         for event in items:

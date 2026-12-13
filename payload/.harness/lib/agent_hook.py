@@ -44,6 +44,21 @@ def reply_text(value: object) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def uses(item: object, kind: str = "tool_use") -> list:
+    if not isinstance(item, dict):
+        return []
+    message = item.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, list):
+        return []
+    return [block for block in content if isinstance(block, dict) and block.get("type") == kind]
+
+
+def assistant_texts(items: list) -> list[str]:
+    return [block["text"] for item in items if isinstance(item, dict) and "assistant" in (item.get("type"), item.get("role"))
+            and not item.get("isSidechain") for block in uses(item, "text") if isinstance(block.get("text"), str) and block["text"].strip()]
+
+
 def tool(payload: dict) -> str:
     return re.sub(r"[^a-z]", "", str(payload.get("tool_name") or "").lower())
 
@@ -139,6 +154,9 @@ class Agent:
 
     def subagents(self, items: list) -> list[tuple[str, str]]:
         return []
+
+    def said(self, items: list) -> list[str]:
+        return assistant_texts(items)
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         return []

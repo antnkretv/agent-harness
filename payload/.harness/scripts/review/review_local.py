@@ -278,7 +278,7 @@ def run(args: argparse.Namespace) -> int:
     from pipeline_next import resolve
 
     state = resolve(Path(ROOT))
-    journal = session_log.subagent_journal(state)
+    journal = session_log.session_journal(state)
     if args.collect:
         return collect(args, journal)
     base_ref = args.base or change.base_sha

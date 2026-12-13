@@ -8,6 +8,7 @@ import sys
 
 import change_cost
 from ci_common import BASE_BRANCH, forge, git, git_run, methodology, msg, processes, tracker
+from manifest import module_setting, project
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -50,6 +51,10 @@ def clarified(context, stage: dict, step: dict):
         return pause("wait", values, edits=track)
     if clarify.get("questions"):
         return act("answered", values, edits=track)
+    if not context.remembered("clarify_asked"):
+        from session_log import journal_mark
+
+        context.keep(clarify_asked=journal_mark(context.state))
     return act("ask", values, edits=track)
 
 
@@ -60,6 +65,12 @@ def stated(text: str) -> str:
 
 
 def note_clarify(context, step, args, head: str = ""):
+    from session_log import spoke
+
+    if (args.assume or args.clarified) and module_setting(project(), "agents", "pushback") == "full" \
+            and not spoke(context.state, context.remembered("clarify_asked", {})):
+        raise RuntimeError(msg("gate_clarify_silent"))
+
     def change(fresh: dict) -> None:
         clarify = fresh.setdefault("clarify", {})
         if args.question:
@@ -319,12 +330,12 @@ def edit_files(context, name: str) -> tuple[Path, Path]:
 
 
 def verify(context, name: str, before: str, after: str) -> None:
-    from session_log import runner, subagent_answered, subagent_journal
+    from session_log import runner, subagent_answered, session_journal
 
     tree = str(context.path)
     items = edit_prompt(context, name, before)[1]
     prompt, response = edit_files(context, name)
-    said = subagent_answered(runner(context.state), subagent_journal(context.state), str(prompt), str(response))[1]
+    said = subagent_answered(runner(context.state), session_journal(context.state), str(prompt), str(response))[1]
     if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
             or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
         raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))
@@ -353,14 +364,14 @@ def edited(name: str):
 
 
 def subagent(context, step, args, head: str = ""):
-    from session_log import subagent_journal
+    from session_log import session_journal
 
     name = step.key.rpartition("/")[2]
     prepared = context.remembered(name, {})
     if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
         verify(context, name, prepared["head"], head)
         return None
-    subagent_journal(context.state)
+    session_journal(context.state)
     prompt, response = edit_files(context, name)
     prompt.write_text(edit_prompt(context, name, head)[0], encoding="utf-8")
     response.unlink(missing_ok=True)

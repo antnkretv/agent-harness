@@ -4,18 +4,8 @@ import glob
 import json
 import os
 
-from agent_hook import Agent, paired, reply_text
+from agent_hook import Agent, paired, reply_text, uses
 from executables import executable
-
-
-def uses(item: object, kind: str = "tool_use") -> list:
-    if not isinstance(item, dict):
-        return []
-    message = item.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    if not isinstance(content, list):
-        return []
-    return [block for block in content if isinstance(block, dict) and block.get("type") == kind]
 
 
 class ClaudeCode(Agent):
