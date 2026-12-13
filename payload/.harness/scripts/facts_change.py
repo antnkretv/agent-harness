@@ -329,6 +329,13 @@ def edit_files(context, name: str) -> tuple[Path, Path]:
     return context.session_file(f"{name}.prompt.md"), context.session_file(f"{name}.response.md")
 
 
+def deferred(field: str, text: str) -> str:
+    import text_gate
+
+    fault = text_gate.deferral(field, text) if text_gate.defer_checked() else ""
+    return fault and fault + "\n\n" + text_gate.defer_note()
+
+
 def verify(context, name: str, before: str, after: str) -> None:
     from session_log import runner, subagent_answered, session_journal
 
@@ -342,6 +349,9 @@ def verify(context, name: str, before: str, after: str) -> None:
     lines = [inert(found.group(0)) for found in LINE.finditer(said)]
     if missing := [item for item in items if item not in {LINE.match(line)["item"] for line in lines}]:
         raise RuntimeError(msg("gate_report_uncovered", name, ", ".join(missing), response))
+    if fault := deferred(name, "\n".join(line[LINE.match(line).end("kind") + 2:] for line in lines)):
+        prompt.write_text(edit_prompt(context, name, before)[0] + "\n\n" + fault, encoding="utf-8")
+        raise RuntimeError(msg("gate_report_deferred", name, fault, prompt))
     write(context, "", name, {"SHA": after, "Branch": context.data["branch"], "Round": str(epoch(context.state, after)),
                               "Lines": json.dumps(lines, ensure_ascii=False), "Answers": "{}"})
 
@@ -354,7 +364,7 @@ def built(context) -> bool:
 def edited(name: str):
     def check(context, stage: dict, step: dict):
         path, data = report_of(context, name)
-        if not path:
+        if not path or (not context.pull and data["SHA"] != context.head):
             return act("launch", {"PromptPath": edit_files(context, name)[0]})
         if waiting := unanswered(data):
             return act("answer", {"ReportPath": path, "ReportLines": ", ".join(waiting)})
@@ -370,7 +380,7 @@ def subagent(context, step, args, head: str = ""):
     prepared = context.remembered(name, {})
     if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
         verify(context, name, prepared["head"], head)
-        return None
+        return lambda fresh: fresh.setdefault("facts", {}).pop(name, None)
     session_journal(context.state)
     prompt, response = edit_files(context, name)
     prompt.write_text(edit_prompt(context, name, head)[0], encoding="utf-8")
@@ -401,6 +411,8 @@ def answer(context, step, args, head: str = ""):
         commit = fits.groupdict().get("commit") if fits else None
         if not fits or commit and (ancestor(context, commit, head) is not True or ancestor(context, commit, data["SHA"]) is not False):
             raise RuntimeError(msg("gate_answer_invalid", given))
+        if fault := deferred(str(number), parsed.group(2)):
+            raise RuntimeError(fault)
         answers[str(number)] = inert(parsed.group(2))
     write(context, path, name, {**data, "Answers": json.dumps(answers, ensure_ascii=False)})
 

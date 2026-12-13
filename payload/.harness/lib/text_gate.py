@@ -53,6 +53,19 @@ def deferrals(text: str) -> list[str]:
     return [phrase for phrase in phrases if phrase in body]
 
 
+def defer_checked() -> bool:
+    return setting("agents", "findings") == "same-pr" and "off" not in rules_by_id().get("findings-in-pr", {})
+
+
+def deferral(field: str, text: str) -> str:
+    found = deferrals(text)
+    return msg("textlint_deferred", field, ', '.join(found)) if found else ""
+
+
+def defer_note() -> str:
+    return msg("textlint_defer_note", f" ({methodology('policies.findings.doc')})", waiver())
+
+
 def verdict(text: str) -> bool:
     return marked(text, "review/verdict").get("ReviewMode", "").startswith(methodology("tokens.localRound"))
 
@@ -110,13 +123,11 @@ def evaluate(payload: dict) -> str | None:
     if not chunks and not absent:
         return None
 
-    rules = rules_by_id()
-    checks_defer = action not in tools.documents and setting("agents", "findings") == "same-pr" \
-        and "off" not in rules.get("findings-in-pr", {})
+    checks_defer = action not in tools.documents and defer_checked()
     style: list[str] = []
     defer: list[str] = []
     unsigned: list[str] = absent
-    marks = [] if "off" in rules.get("agent-signature", {}) else signatures()
+    marks = [] if "off" in rules_by_id().get("agent-signature", {}) else signatures()
     capped = payload.get("capped", True)
     for field, text in chunks:
         reviewed = field == "body" and action in tools.comments and verdict(text)
@@ -138,16 +149,15 @@ def evaluate(payload: dict) -> str | None:
             unsigned.append(msg("textlint_altered", field, template))
         if trailer and field == merge.body and trailer not in text.splitlines():
             unsigned.append(msg("textlint_change_trailer", field, trailer, number))
-        found = deferrals(text) if checks_defer and not reviewed else []
-        if found:
-            defer.append(msg("textlint_deferred", field, ', '.join(found)))
+        if checks_defer and not reviewed and (found := deferral(field, text)):
+            defer.append(found)
 
     if not style and not defer and not unsigned:
         return None
 
     reason = msg("textlint_failed", project_name()) + "\n" + "\n".join(defer + unsigned + style)
     if defer:
-        reason += "\n\n" + msg("textlint_defer_note", f" ({methodology('policies.findings.doc')})", waiver())
+        reason += "\n\n" + defer_note()
     return reason
 
 

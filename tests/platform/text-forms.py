@@ -21,6 +21,7 @@ SCRIPTS = ROOT / ".harness" / "kit" / "scripts"
 TEXT = SCRIPTS / "text_templates.py"
 sys.path[:0] = [str(SCRIPTS)]
 import script_paths  # noqa: E402,F401
+from manifest import session_folder  # noqa: E402
 from text_forms import FILL, WHEN  # noqa: E402
 
 failed = 0
@@ -129,12 +130,19 @@ def edit_cases(work: Path) -> None:
         journal.write_text("", encoding="utf-8")
         facts: dict = {}
         state = {"rounds": [], "entry": {}, "agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}, "facts": facts}
-        context = SimpleNamespace(path=tree, data={"branch": "", "base": "HEAD", "path": str(tree)}, state=state,
-                                  head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: work / name,
+        sessions = session_folder(tree)
+        sessions.mkdir(parents=True, exist_ok=True)
+        context = SimpleNamespace(path=tree, data={"branch": "", "base": "HEAD", "path": str(tree)}, state=state, pull=object(),
+                                  head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: sessions / name,
                                   remembered=lambda name, default=None: facts.get(name, default))
 
         def run(name: str) -> bool:
-            return accepted(lambda: facts_change.subagent(context, SimpleNamespace(key=f"simplification/{name}"), None, head=context.head))
+            changes = []
+            done = accepted(lambda: changes.append(facts_change.subagent(context, SimpleNamespace(key=f"simplification/{name}"), None,
+                                                                         head=context.head)))
+            for change in filter(None, changes):
+                change(state)
+            return done
 
         def prepare(name: str) -> None:
             change = facts_change.subagent(context, SimpleNamespace(key=f"simplification/{name}"), None, head=context.head)
@@ -180,6 +188,8 @@ def edit_cases(work: Path) -> None:
         journaled(journal, prompt, answer, "stub")
         report("заглушка доставки отчета без самого отчета самопроверку не закрывает", not run("self-check"))
         for form in ("string", "object", "background", "handback", "final"):
+            if "self-check" not in facts:
+                prepare("self-check")
             journal.write_text("", encoding="utf-8")
             journaled(journal, prompt, answer, form)
             report(f"самопроверку закрывает вызов субагента с ее промптом и отчетом в журнале формы {form}", run("self-check"))
@@ -200,6 +210,32 @@ def edit_cases(work: Path) -> None:
         described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
         report("описание PR берет отчеты скрипта с ответами основного агента", "оставлено" in described
                and "исправлено" in described, described)
+        context.pull = None
+        report("до черновика PR новая голова требует нового упрощения", check(context, {}, {}).variant == "launch")
+
+        def answered(name: str, lines: list[str]) -> bool:
+            prompt = facts_change.edit_files(context, name)[0]
+            journal.write_text("", encoding="utf-8")
+            journaled(journal, prompt, "\n".join(lines))
+            return run(name)
+
+        prepare("simplify")
+        answered("simplify", [f"- {angle}: нет: дифф угла не касается" for angle in angles])
+        facts["build"] = {"head": context.head, "ok": True}
+        prepare("self-check")
+        prompt = facts_change.edit_files(context, "self-check")[0]
+        asked = prompt.read_text(encoding="utf-8")
+        clean = [f"- {number}: нет: дифф пункта не касается" for number in numbers]
+        refused = not answered("self-check", [f"- {numbers[0]}: нет: вынесено отдельной задачей"] + clean[1:])
+        report("отчет шага с отсрочкой не принят, промпт перезапуска несет отказ",
+               refused and prompt.read_text(encoding="utf-8").startswith(asked + "\n\n")
+               and facts_change.edited("self-check")(context, {}, {}).variant == "launch")
+        report("перезапуск шага с отказом дает новый отчет той же головы", answered("self-check", clean)
+               and facts_change.edited("self-check")(context, {}, {}) is None)
+        done = subprocess.run([sys.executable, str(tree / ".harness/kit/scripts/text_templates.py"), "render", "change/description",
+                               "--set-file", f"ChangeBody={source}"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
+        report("после перезапуска шага описание PR собирается без отсрочки",
+               done.returncode == 0 and "отдельной задачей" not in Path(done.stdout.strip()).read_text(encoding="utf-8"), done.stderr)
     finally:
         git("worktree", "remove", "--force", str(tree))
 
