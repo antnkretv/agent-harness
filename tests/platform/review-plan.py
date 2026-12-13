@@ -229,7 +229,7 @@ with tempfile.TemporaryDirectory() as folder:
     (work / "input").mkdir()
     (work / "input" / "pr.diff").write_text("", encoding="utf-8")
     prompt, response, journal = work / "code.prompt.md", work / "code.response.md", work / "session.jsonl"
-    prompt.write_text("Проход code: разбери дифф.\n", encoding="utf-8")
+    prompt.write_text("Проход code: разбери дифф.\n\n1. первый класс\n", encoding="utf-8")
     reply = "1. нет находок\nVERDICT: approve"
     item = {"id": "code", "prompt": str(prompt), "response": str(response)}
     pass_plan = {"provider": "cursor", "reason": MARK, "head": str(head)}
@@ -249,6 +249,14 @@ with tempfile.TemporaryDirectory() as folder:
            (alone.get("state"), str(journal) in alone.get("problem", "")))
     report("ответ субагента с промптом прохода из журнала сборщик сам пишет в файл ответа и дает вердикт прохода", ("approve", reply + "\n"),
            (joined.get("state") or joined.get("problem"), response.is_file() and response.read_text(encoding="utf-8")))
+    wider = work / "wide.prompt.md"
+    wider.write_text(prompt.read_text(encoding="utf-8") + "2. второй класс\n", encoding="utf-8")
+    task["tool_call"]["taskToolCall"]["args"]["prompt"] = wider.read_text(encoding="utf-8")
+    with journal.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({**task, "call_id": "s2"}, ensure_ascii=False) + "\n")
+    uncovered = local.answer(entry, {**item, "prompt": str(wider)}, pass_plan, MARK, str(journal), str(work), stamp)
+    report("ответ прохода локального круга без строки на класс отклонен с номером класса", ("", True),
+           (uncovered.get("state"), "2" in uncovered.get("problem", "")))
 
 import facts_change
 import facts_review

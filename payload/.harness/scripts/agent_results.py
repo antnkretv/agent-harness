@@ -91,9 +91,10 @@ def classes(prompt: str) -> list[str]:
     return list(dict.fromkeys(CLASS.findall(prompt)))
 
 
-def unanswered(body: str, numbers: list[str]) -> list[str]:
+def check_classes(provider: str, body: str, numbers: list[str]) -> None:
     given = set(ANSWERED.findall(body))
-    return [number for number in numbers if number not in given]
+    if missing := [number for number in numbers if number not in given]:
+        raise Refused(msg("agent_run_review_classes", provider, ", ".join(missing)))
 
 
 def verdict(provider: str, outcome: Outcome, *, purpose: str = "review", numbers: list[str] | None = None) -> tuple[str, list[dict]]:
@@ -110,8 +111,7 @@ def verdict(provider: str, outcome: Outcome, *, purpose: str = "review", numbers
         raise SessionError("\n".join(filter(None, (msg("agent_run_review_blocked", provider), body))))
     if purpose == "review":
         check_body(provider, body)
-        if missing := unanswered(body, numbers or []):
-            raise Refused(msg("agent_run_review_classes", provider, ", ".join(missing)))
+        check_classes(provider, body, numbers or [])
     return (body + "\nVERDICT: " + data["verdict"],
             [{"path": item["path"], "line": item["line"], "side": item.get("side", forge.RIGHT), "body": item["body"]}
              for item in comments])
