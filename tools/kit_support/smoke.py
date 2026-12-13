@@ -629,6 +629,13 @@ class Smoke:
         self.expect("node_wiring", [sys.executable, ".harness/kit/scripts/check/check-node-adapter.py"], -1,
                     reason="layerBoundaries")
         self.restore()
+        copy = self.work / "node-copy"
+        run(["git", "worktree", "add", "-q", "--detach", str(copy)], self.repo)
+        run([sys.executable, LOADER, "install"], copy)
+        self.expect("node_copy_build", [sys.executable, ".harness/kit/scripts/check/check-all.py", "--base", self.base],
+                    cwd=copy)
+        self.check("node_copy_deps", (copy / "node_modules").is_dir())
+        run(["git", "worktree", "remove", "--force", str(copy)], self.repo)
 
     def dotnet(self) -> None:
         """Журнал SARIF сборки гейта ловит заглушенное предупреждение компилятора, а гейт целостности диагностики - ослабление
