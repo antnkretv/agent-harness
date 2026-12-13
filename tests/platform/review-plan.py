@@ -255,8 +255,15 @@ import facts_review
 from types import SimpleNamespace
 
 readied = SimpleNamespace(pull=SimpleNamespace(draft=False, body="", number=7), state={"rounds": [{"head": HEAD}], "session": "s"},
-                          head=HEAD)
-report("после Ready шаг PR не требует черновик", False, getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft")
+                          head=HEAD, data={"base": "main"})
+report("Ready вне шага ready во время круга возвращает PR в черновик", "draft", getattr(facts_change.opened(readied, {}, {}), "variant", ""))
+import pipeline_next
+
+pipeline_next.update = lambda root, change: change(readied.state)
+facts_review.ready_journal(SimpleNamespace(readiness=SimpleNamespace(ready_inputs=lambda: None, ready=lambda: 0), snapshot=dict,
+                                           runtime=SimpleNamespace(path=ROOT)), {})
+report("после Ready удаленного круга шагом ready шаг PR не требует черновик", False,
+       getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft")
 stale = SimpleNamespace(pull=SimpleNamespace(draft=True, body="", number=7), state={"rounds": [], "session": "s"}, head=HEAD)
 report("перед Ready описание пересобирается на текущей голове", "describe", getattr(facts_review.ready(stale, {}, {}), "variant", ""))
 import agent_provider
@@ -267,8 +274,6 @@ with tempfile.TemporaryDirectory() as outside:
     called = subprocess.run(hook, input=json.dumps({"tool_name": "Read", "tool_input": {}}), capture_output=True, text=True, cwd=outside)
 report("хук запретов сессии агента находит слой из рабочего каталога, откуда бы его ни звал агент",
        (0, ""), (called.returncode, called.stderr.strip()))
-
-import pipeline_next
 
 stuck = [pipeline_next.Step("review", f"круг не выполнен: таймаут {n}", key="change/review") for n in range(3)]
 counted = {"stall": {"key": pipeline_next.key_of(stuck[0]), "count": pipeline_next.STALL}}

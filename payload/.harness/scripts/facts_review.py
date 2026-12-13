@@ -406,14 +406,22 @@ def owned_ready(context, head: str) -> None:
 def mark_ready(context, step, args, head: str = ""):
     owned_ready(context, head)
     marked_ready(context.pull.number, head)
+    return readied
+
+
+def readied(state: dict) -> None:
+    state["readied"] = True
 
 
 def ready_journal(pipeline, step: dict) -> None:
+    from pipeline_next import update
+
     pipeline.readiness.ready_inputs()
     before = pipeline.snapshot()
     pipeline.readiness.ready()
     if pipeline.snapshot() != before:
         raise Blocked(msg('runtime_head_base_changed_while_marking_ready'))
+    update(Path(pipeline.runtime.path), readied)
 
 
 def handoff(context, step, args, head: str = ""):
