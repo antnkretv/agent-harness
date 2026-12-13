@@ -44,6 +44,19 @@ def manifest_defaults():
     return payload_module("manifest_defaults", MANIFEST_DEFAULTS)
 
 
+def found_files(root: Path | None, wanted) -> list[str]:
+    if root is None:
+        return []
+    listed = git(root, "ls-files", "-z", "--cached", check=False).split("\0")
+    return sorted(path for path in set(listed) if path and "node_modules/" not in path and wanted(path))
+
+
+def ignored_found(root: Path | None, project: dict, catalog: dict) -> list[str]:
+    files = found_files(root, bool)
+    matches = payload_module("path_glob", ".harness/lib/path_glob.py").glob_matches
+    return [item for item in manifest_defaults().ignored_candidates(project, catalog) if any(matches(item, path) for path in files)]
+
+
 def effective(project: dict) -> dict:
     return manifest_defaults().effective(project, load_catalog())
 
@@ -94,7 +107,7 @@ def setting_or_default(project: dict, path: str, key: str):
 
 
 def condition_path(kind: str, value: str) -> str | None:
-    return {"module": value, "stack": f"stack/{value}"}.get(kind)
+    return value if kind == "module" else None
 
 
 def setting_condition(value: str) -> tuple[str, str, str]:
@@ -174,7 +187,7 @@ def path_pattern(glob: str) -> re.Pattern[str]:
 def kit_files(kit: dict, modes: dict[str, bool]) -> dict[str, dict]:
     table = {}
     for path in sorted(set(modes) | set(kit["files"])):
-        rules = [rule for rule in kit["rules"] if path_pattern(rule["glob"]).match(path)]
+        rules = [rule for rule in kit["pathRules"] if path_pattern(rule["glob"]).match(path)]
         if not rules and path not in kit["files"]:
             continue
         meta = {"role": "managed"}
@@ -208,9 +221,9 @@ def payload_modes(folder: Path) -> dict[str, bool]:
 
 def load_kit(folder: Path) -> dict:
     kit = load_json(folder / KIT_MANIFEST, msg("no_kit", folder))
-    if "rules" in kit:
+    if "pathRules" in kit:
         kit["files"] = kit_files(kit, payload_modes(folder))
-        del kit["rules"]
+        del kit["pathRules"]
     return kit
 
 

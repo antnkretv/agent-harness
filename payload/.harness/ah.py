@@ -83,9 +83,7 @@ def unpacked(archive: Path, home: Path, tree: str) -> Path:
 
 
 def marked(home: Path, tree: str) -> None:
-    fresh = home.parent / f".kit.tree.{os.getpid()}"
-    fresh.write_text(tree, encoding="utf-8")
-    os.replace(fresh, home.parent / "kit.tree")
+    (home.parent / "kit.tree").write_text(tree, encoding="utf-8")
 
 
 def cached(home: Path, tree: str) -> bool:
@@ -197,21 +195,16 @@ def claimed(guard: Path) -> Path:
 
 
 def relinked(link: Path, home: Path) -> None:
+    if link.is_symlink() or link.is_file():
+        link.unlink()
+    elif os.path.lexists(link):
+        os.rmdir(link)
     if os.name == "nt":
-        if link.is_symlink() or link.is_file():
-            link.unlink()
-        elif os.path.lexists(link):
-            os.rmdir(link)
         done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(home)], capture_output=True, text=True, errors="replace")
         if done.returncode:
             sys.exit(msg("junction", link, (done.stderr or done.stdout).strip() or done.returncode))
         return
-    if os.path.lexists(link) and not link.is_symlink():
-        os.rmdir(link) if link.is_dir() else link.unlink()
-    fresh = link.with_name(f".kit.{os.getpid()}.harness-new")
-    fresh.unlink(missing_ok=True)
-    fresh.symlink_to(home, target_is_directory=True)
-    os.replace(fresh, link)
+    link.symlink_to(home, target_is_directory=True)
 
 
 def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProcess:

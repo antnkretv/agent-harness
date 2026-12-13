@@ -111,7 +111,7 @@ def main() -> int:
             agent_hook.note(payload, bool(reason))
     except OSError as error:
         print(msg("perms_ledger_unwritten", error), file=sys.stderr)
-    output = agent_hook.answer(agent, reason)
+    output = agent_hook.hooked(agent).reply("tool", reason)
     if output:
         print(json.dumps(output, ensure_ascii=False))
     return 0

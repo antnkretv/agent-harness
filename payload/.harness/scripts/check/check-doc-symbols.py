@@ -9,8 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, ROOT, generated, get_list, kit_owned, methodology, msg, skill_path, tracked  # noqa: E402
-from generated_sources import authored  # noqa: E402
+from ci_common import DOCS_DIR, LIVE_DOC_PREFIXES, ROOT, foreign, get_list, ignored, kit_owned, methodology, msg, reported, skill_path, tracked  # noqa: E402
 
 SCOPE = LIVE_DOC_PREFIXES + tuple(f"{root}/{DOCS_DIR}" for path in get_list("apps[].path", [])
                                 if (root := posixpath.normpath(path)) != ".")
@@ -50,12 +49,11 @@ def code_tokens(paths: list[str]) -> tuple[list[str], set[str]]:
     seen: set[str] = set()
     kept: list[str] = []
     for path in paths:
-        text = read(path)
-        if generated(path, text):
+        if ignored(path):
             seen.update(TOKEN.findall(re.sub(r"[^A-Za-z0-9]+", " ", path)))
             continue
         kept.append(path)
-        seen.update(TOKEN.findall(text))
+        seen.update(TOKEN.findall(read(path)))
     return kept, seen
 
 
@@ -81,7 +79,7 @@ def main() -> int:
     files = tracked()
     owned = kit_owned()
     docs = [path for path in (args.files or files)
-            if path.startswith(SCOPE) and path.endswith(".md") and not skill_path(path) and authored(path, owned)]
+            if path.startswith(SCOPE) and path.endswith(".md") and not skill_path(path) and not foreign(path, owned)]
     if not docs:
         print(msg("symbols_nothing"))
         return 0
@@ -104,8 +102,7 @@ def main() -> int:
         print()
         print(msg("symbols_missing", len(missing)))
         print(msg("symbols_hint"))
-        return 1
-    return 0
+    return reported([f"{path}: {name}" for path, absent in missing.items() for name in absent])
 
 
 if __name__ == "__main__":

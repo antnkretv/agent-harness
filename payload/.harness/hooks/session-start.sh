@@ -6,10 +6,6 @@ set -euo pipefail
 
 export HARNESS_SAY_PREFIX='session-start: '
 
-if [ "${1:-}" = claude ]; then
-  AGENT_REMOTE="${CLAUDE_CODE_REMOTE:-false}" AGENT_ENV_FILE="${CLAUDE_ENV_FILE:-}"
-fi
-
 REPO_ROOT="$(harness_project_root)"
 cd "$REPO_ROOT" || exit 1
 
@@ -26,9 +22,8 @@ scripts=.harness/kit/utils/provisioning/scripts
 status=0
 failed=0
 
-common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
-log="$common/harness/session-start.log"
-if [ -z "$common" ] || ! { mkdir -p "$common/harness" && : > "$log"; } 2>/dev/null; then
+log="$REPO_ROOT/.harness/session/session-start.log"
+if ! { mkdir -p "${log%/*}" && : > "$log"; } 2>/dev/null; then
   log="$(mktemp)"
 fi
 
@@ -53,7 +48,7 @@ run @session_tools_failed "$scripts/ensure-tools.sh"
 
 run hard "$scripts/ensure-toolchain-profile.sh"
 
-write_session_env() { "$scripts/session-env.sh" --export >> "$AGENT_ENV_FILE"; }
+write_session_env() { "$scripts/toolchain-env.sh" --export >> "$AGENT_ENV_FILE"; }
 if [ -n "${AGENT_ENV_FILE:-}" ]; then
   run @session_env_failed write_session_env
 fi

@@ -16,8 +16,7 @@ def wanted_labels() -> dict[str, str]:
     if "alert-triage" in module_paths():
         labels[str(setting("alert-triage", "label"))] = msg("setup_label_description")
     if "tracker/github-issues" in module_paths():
-        labels.update({**{name: title("issue_type", name) for name in COMMIT_TYPES},
-                       **dict.fromkeys(setting("tracker", "priorities"), msg("setup_label_description"))})
+        labels.update({name: title("issue_type", name) for name in COMMIT_TYPES})
     return labels
 
 

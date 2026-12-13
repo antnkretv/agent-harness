@@ -1,7 +1,7 @@
 # Документация {{project.name}}
 
 Справка комплекта harness - [ее индекс]({{harness.docs}}/README.md). Правила проекта - [`.agents/rules/`](/.agents/rules/),
-карта документов и приложений - правило `ah-documentation`, раздел "Карта ролей".
+карта документов и приложений - [`ah-documentation`](/.agents/rules/ah-documentation.md#карта-ролей).
 
 ## Документы проекта
 

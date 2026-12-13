@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .catalog import effective, enabled, is_on, load_catalog, load_kit, load_methodology, manifest_defaults, validate
+from .catalog import effective, enabled, ignored_found, is_on, load_catalog, load_kit, load_methodology, manifest_defaults, validate
 from .documents import json_text
 from .render import VALE_CONFIG, VALE_GLOSSARY, plan, remediation
 from .resources import (
@@ -28,6 +28,7 @@ from .resources import (
     kit_tree,
     prefixes,
     kit_root,
+    layer_manifest,
     load_json,
     loader,
     manifest_rewritten,
@@ -38,7 +39,7 @@ from .resources import (
     stage_changed,
     worktree_state,
 )
-from .lock_install import archive_build, layer_checked, placed_layer, record_path, recorded
+from .lock_install import archive_build, gitignored, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
 from .verify import TOKEN_UNCHECKED, run_gate, token_needs, token_state
 
@@ -112,6 +113,12 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
     return result
 
 
+def disabled_tools(project: dict) -> list[str]:
+    roles = [f"apps.{app['id']}.entries.{role}" for app in project.get("apps", [])
+             for role, entry in layer_manifest()["app_entries"](app).items() if "off" in entry]
+    return roles + [f"rules.{rule}" for rule, entry in project.get("rules", {}).items() if manifest_defaults().switched_off(entry)]
+
+
 STAGE_SHOWN = 5
 ENTRY, RELEASE_ENTRY = "AGENT_HARNESS_ENTRY", "release"
 SKILL = "skills/harness-init/SKILL.md"
@@ -137,10 +144,10 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
     untracked = sorted(path for path in index_modes(root) if path in outside)
     if untracked:
         git(root, "rm", "-q", "--cached", "--", *untracked)
-    return installer, placed_layer(root, planned, kit, tree, quiet, warned)
+    return installer, placed_layer(root, planned, kit, tree, quiet, warned, gitignored(planned))
 
 
-def filled_defaults(data: dict, catalog: dict) -> dict | None:
+def filled_defaults(root: Path, data: dict, catalog: dict) -> dict | None:
     paths, added = enabled(effective(data)), False
     for _, holder, specs in manifest_defaults().setting_holders(data, catalog, load_methodology()["rules"]):
         if specs is None or not is_on(holder):
@@ -151,6 +158,8 @@ def filled_defaults(data: dict, catalog: dict) -> dict | None:
         if missing:
             holder["settings"] = {**values, **missing}
             added = True
+    if not isinstance(data.get("ignored"), list):
+        data["ignored"], added = ignored_found(root, data, catalog), True
     return data if added else None
 
 
@@ -163,7 +172,7 @@ def apply(args: argparse.Namespace) -> int:
     kit = load_kit(kit_dir)
     catalog = load_catalog()
     if not args.dry_run:
-        manifest_rewritten(root, lambda data: filled_defaults(data, catalog))
+        manifest_rewritten(root, lambda data: filled_defaults(root, data, catalog))
     raw = load_json(root / PROJECT, msg("no_project", root / PROJECT))
     project = effective(raw)
     problems = validate(raw, root, catalog)
@@ -229,6 +238,7 @@ def apply(args: argparse.Namespace) -> int:
             stage_changed(root, before)
             gated = True
             staged = stage_gates(root, project)
+            project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
             write_lock(root, kit, tree)
             git(root, "add", "--", PROJECT, LOCK)
     if shown:
@@ -241,9 +251,6 @@ def apply(args: argparse.Namespace) -> int:
     if not args.dry_run and pending:
         say("stage_uncommitted", ", ".join(pending[:STAGE_SHOWN]))
     elif not args.dry_run and args.stage_gates:
-        if disabled := [f"rules.{rule}" for rule in staged["failed"]] + [
-                "apps.{}.entries.{}".format(*item.split("/")) for item in staged["roles"]]:
-            say("stage_disabled", ", ".join(disabled))
         for name, tail in staged["tails"].items():
             say("stage_tail", name)
             print("\n".join("    " + line for line in tail.splitlines()))
@@ -254,6 +261,9 @@ def apply(args: argparse.Namespace) -> int:
                     print("  - " + line)
         if not any(staged.values()):
             say("stage_clean")
+        if tools := ", ".join(disabled_tools(project)):
+            say("stage_disabled", tools)
+            say("stage_request", tools)
     if not args.dry_run and released:
         if args.archive:
             kept(Path(args.archive), loader().home_of(kit).parent)

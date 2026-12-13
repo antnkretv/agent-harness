@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Сохраняет подключение окружения сессии session-env.sh в файлах старта Bash пользователя.
+# Сохраняет подключение окружения сессии toolchain-env.sh в файлах старта Bash пользователя.
 #   ensure-toolchain-profile.sh
 set -euo pipefail
 
@@ -13,7 +13,7 @@ case "${1:-}" in
   *) reject_arg "$1" ;;
 esac
 
-harness_python - "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/session-env.sh" <<'PYTHON'
+harness_python - "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/toolchain-env.sh" <<'PYTHON'
 import os
 import re
 import shlex

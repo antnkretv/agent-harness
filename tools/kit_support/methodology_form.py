@@ -15,6 +15,7 @@ COUNT = {"shape": "number", "minimum": 1, "required": True}
 CHARS = {"shape": "number", "minimum": 200, "required": True}
 FLAG = {"shape": "flag"}
 VERDICT = {"shape": "text", "pattern": r"[^A-ZА-ЯЁ\s]+", "required": True}
+MODULE = {"shape": "text", "pattern": ID["pattern"] + "(/[a-z0-9-]+)?"}
 
 
 def record(required: dict, optional: dict | None = None) -> dict:
@@ -36,7 +37,7 @@ def listed(item: dict, key: str) -> dict:
 
 DETOUR = record({"pipeline": ID, "into": choice("base", "production"), "resume": choice("restart", "none"), "command": TEXTS},
                 {"abandon": FLAG})
-VARIANT = record({}, {"prompt": PATH, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR})
+VARIANT = record({}, {"prompt": PATH, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR, "shared": FLAG})
 SESSION = record({}, {"id": ID, "run": ID, "action": ID})
 ROLES = {"shape": "choices", "values": ["base", "production", "cut", "back"], "required": True}
 STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
@@ -44,7 +45,7 @@ STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
     "workflow": choice("check", "review", "release"),
     "readiness": listed(record({"id": ID, "reader": choice("reviews", "threads", "checks")}, {"doc": PATH}), "id"),
     "handoff": record({"label": TEXT, "actor": choice("agent", "human")}), "method": choice("squash", "merge", "rebase"),
-    "scope": choice("round"), "transitions": record({}, {"changes": record({"target": ID})}),
+    "transitions": record({}, {"changes": record({"target": ID})}),
     "prompts": table(VARIANT), "interactive": FLAG, "guard": FLAG, "merges": record({"into": ROLES}, {"from": ROLES})})
 PASS = record({"id": ID, "budget": COUNT, "job": ID, "runner": ID},
               {"threads": FLAG, "context": FLAG, "prose": record({}, {"except": PATHS})})
@@ -54,14 +55,16 @@ POLICIES = record({
     "permissions": record({"deny": listed(record({"id": ID, "bash": TEXT, "prefix": {"shape": "flag", "required": True}}), "id")}),
 })
 METHODOLOGY = record({
-    "rules": listed(record({"id": ID, "module": {**RULE["module"], "required": True}},
+    "rules": listed(record({"id": ID},
                            {**RULE, "settings": {"shape": "object", "names": "[a-z][A-Za-z]*", "each": {"shape": "object"}}}), "id"),
+    "checks": listed(record({"id": ID, "doc": RULE["doc"], "gate": TEXT}, {"base": FLAG, "copies": RULE["copies"]}), "id"),
     "runner": ID, "auditRunner": ID,
     "runners": table(record({}, {"effort": TEXT, "prompt": PATH, "tools": record({"allow": TEXTS, "deny": TEXTS})})),
     "entries": table(record({"kind": choice("skill", "agent"), "pipeline": ID, "workspace": choice("task", "main")}, {
-        "default": FLAG, "flags": table(TEXT), "delegate": PATH, "module": RULE["module"],
+        "default": FLAG, "flags": table(TEXT), "delegate": PATH, "module": MODULE,
         "until": {**TEXTS, "pattern": r"[a-z][a-z0-9-]*(\.[0-9]+)?(/[a-z][a-z0-9-]*)?"}})),
     "session": record({name: SESSION for name in ("ack", "command", "handoff", "watch", "report", "delegate", "wrong-copy", "commit", "release-wait")}),
+    "tasks": record({"root": PATH, "session": PATH, "paths": record({name: PATH for name in ("tree", "session", "review")})}),
     "pipelines": table(IDS),
     "processes": table(record({"doc": PATH, "steps": listed(STEP, "id")}, {"audit": FLAG, "angles": TEXTS})),
     "review": record({
@@ -72,10 +75,10 @@ METHODOLOGY = record({
         "prose": record({"suffixes": {**TEXTS, "pattern": r"\.[a-z0-9]+"}},
                         {"also": PATHS, "except": PATHS, "machineTextExcept": PATHS}),
         "passes": listed(PASS, "id"),
-        "fallback": record({"doc": PATH, "script": PATH, "runner": ID, "waitMinutes": COUNT,
-                            "pollMinutes": COUNT, "retries": {"shape": "number", "minimum": 0, "required": True},
-                            "timeoutMinutes": COUNT})}),
+        "fallback": record({"doc": PATH, "script": PATH, "waitMinutes": COUNT, "pollMinutes": COUNT,
+                            "retries": {"shape": "number", "minimum": 0, "required": True}})}),
     "tokens": record({"verdicts": record({"approve": VERDICT, "changes": VERDICT}), "passMarkers": table(TEXT),
-                      "localRound": TEXT, "statusPrefix": ID, "findingsWaiver": TEXT, "sizeReason": TEXT}),
+                      "localRound": TEXT, "statusPrefix": ID, "findingsWaiver": TEXT, "sizeReason": TEXT,
+                      "report": record({name: TEXT for name in ("change", "finding", "none", "kept", "reverted", "fixed", "rejected")})}),
     "policies": POLICIES,
 })

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 from typing import NamedTuple
 
 from .resources import BLOCK_MARKERS, HASH_MARKERS, PROJECT_BLOCK
@@ -52,13 +51,17 @@ def unshipped(mine, shipped: dict, path: str):
         return kept or DROPPED
     if path in shipped and isinstance(mine, list):
         return [item for item in mine if item not in shipped[path]] or DROPPED
-    return mine
+    return DROPPED if path in shipped and mine == shipped[path] else mine
 
 
-def kit_lists(data, path: str = "") -> dict[str, list]:
+def hollow(value) -> bool:
+    return isinstance(value, (dict, list)) and all(map(hollow, value.values() if isinstance(value, dict) else value))
+
+
+def shipped_values(data, path: str = "") -> dict:
     if isinstance(data, dict):
-        return {found: items for key, value in data.items() for found, items in kit_lists(value, f"{path}/{key}").items()}
-    return {path: data} if isinstance(data, list) and data else {}
+        return {found: items for key, value in data.items() for found, items in shipped_values(value, f"{path}/{key}").items()}
+    return {} if data == [] else {path: data}
 
 
 def keyed(value) -> bool:
@@ -100,27 +103,15 @@ def block_text(data: bytes, begin: str, end: str) -> bytes | None:
 
 class Layout(NamedTuple):
     title: str
-    head: str
     mine: str
     outside: list[str]
-    tail: str
     project_first: bool
-
-
-def project_wrapper(path: str, text: str) -> tuple[str, str, str]:
-    if not path.endswith((".props", ".targets")):
-        return "", text, ""
-    text = re.sub(r"<Project\b([^>]*?)\s*/>", r"<Project\1>\n</Project>", text, count=1)
-    opening, closing = re.search(r"<Project\b[^>]*>", text), text.rfind("</Project>")
-    if opening is None or closing < opening.end():
-        return "", text, ""
-    return text[:opening.end()], text[opening.end():closing], text[closing:]
 
 
 def layout(path: str, text: str, kit: str) -> Layout:
     lines = text.lstrip("\n").split("\n", 1)
     title = lines[0] if path.endswith(".md") and lines[0].startswith("# ") else ""
-    head, body, tail = project_wrapper(path, (lines[1] if len(lines) > 1 else "") if title else text)
+    body = (lines[1] if len(lines) > 1 else "") if title else text
     pair = {name: markers(path, name) for name in (kit, PROJECT_BLOCK)}
     spans = {name: block_of(body, *pair[name]) for name in pair}
     mine = ""
@@ -133,7 +124,7 @@ def layout(path: str, text: str, kit: str) -> Layout:
         cursor = stop
     outside.append(body[cursor:])
     first = bool(spans[PROJECT_BLOCK] and spans[kit] and spans[PROJECT_BLOCK][0] < spans[kit][0])
-    return Layout(title, head, mine, outside, tail, first)
+    return Layout(title, mine, outside, first)
 
 
 def outside_text(path: str, text: str, kit: str) -> str:
@@ -149,10 +140,8 @@ def compose(path: str, current: str, template: str, kit: str) -> str:
         outside[0] = "\n".join(lines[len(preamble):])
     content = "\n\n".join([found.mine] * bool(found.mine) + [part.lstrip("\n").rstrip() for part in outside if part.strip()])
     begin, end = markers(path, PROJECT_BLOCK)
-    own = begin + "\n" + (content + "\n" if content else "") + ("  " if found.head else "") + end
+    own = begin + "\n" + (content + "\n" if content else "") + end
     first, second = (own, block) if layout(path, template, kit).project_first else (block, own)
-    if found.head or found.tail:
-        return found.head + "\n  " + first + "\n  " + second + "\n" + found.tail
     return (found.title + "\n\n" if found.title else "") + first + "\n\n" + second + "\n"
 
 

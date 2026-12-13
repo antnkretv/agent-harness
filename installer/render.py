@@ -4,7 +4,6 @@ import datetime
 import functools
 import json
 import os
-import posixpath
 import re
 import runpy
 import tomllib
@@ -14,6 +13,7 @@ from .catalog import (
     docs_target,
     enabled,
     holds,
+    load_methodology,
     lookup,
     manifest_defaults,
     owner,
@@ -22,15 +22,13 @@ from .catalog import (
     role_off,
     wanted,
 )
-from .documents import block_of, json_indent, json_text, kit_lists, markers, merge_json, seed_bytes
+from .documents import block_of, json_indent, json_text, markers, merge_json, seed_bytes, shipped_values
 from .links import target_of
 from .resources import (
     agent_links,
-    DOTNET_STACK,
     KIT_LINK,
     document_seed,
     project_ignored,
-    PROJECT_BLOCK,
     CONDITION,
     ENTRY,
     HASH_MARKERS,
@@ -85,6 +83,7 @@ ALL_GATES = "./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py
 
 def computed(kit: dict, project: dict) -> dict[str, str]:
     paths = enabled(project)
+    tasks = load_methodology()["tasks"]
     vale = wanted({**kit.get("absent", {}), **kit["files"]}[VALE_CONFIG], paths)
     apps = [app for app in project.get("apps", []) if isinstance(app, dict)]
     areas = [f"| `{app['path'].rstrip('/')}/` | {markdown_cell(app.get('doc') or '-')} | "
@@ -95,7 +94,8 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
             for app, link in zip(apps, links)]
     return {
         "harness.kitVersion": kit["version"],
-        "harness.cache": f"{kit['name']}-{kit['version']}",
+        "harness.tasksRoot": tasks["root"],
+        "harness.tasksSession": tasks["session"],
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
@@ -140,8 +140,7 @@ LSP_SERVER = {"script": kit_path(LSP_BRIDGE), "timeout": 300}
 
 
 def agent_servers(kit: dict, project: dict, paths: frozenset[str]) -> dict[str, dict]:
-    bridge = {**kit.get("absent", {}), **kit["files"]}[LSP_BRIDGE]
-    servers = {"lsp": LSP_SERVER} if wanted(bridge, paths) else {}
+    servers = {"lsp": LSP_SERVER} if wanted(kit["files"][LSP_BRIDGE], paths) else {}
     for record in setting_or_default(project, "stands/mcp-stand", "list") or []:
         servers[record["name"]] = {"url": record["url"]}
     return servers
@@ -200,14 +199,16 @@ def same_server(left: dict, right: dict) -> bool:
 
 def agent_config(path: str, text: str, servers: dict[str, dict]) -> str:
     agent = AGENT_SERVERS[path]
+    if not servers:
+        return ""
     if agent == "codex":
         lines = []
         for name, server in servers.items():
             key = name if TOML_KEY.fullmatch(name) else json.dumps(name)
             lines += [f"[mcp_servers.{key}]", *(f"{field} = {json.dumps(value, ensure_ascii=False)}"
                                                 for field, value in agent_server(agent, server).items()), ""]
-        end = HASH_MARKERS[1].format(id="core")
-        return text.replace(end, "\n".join(lines) + end)
+        begin, end = (marker.format(id="core") for marker in HASH_MARKERS)
+        return text.rstrip("\n") + "\n\n" + "\n".join([begin, *lines]) + end + "\n"
     data = json.loads(text)
     for name, server in servers.items():
         data["mcpServers"][name] = agent_server(agent, server)
@@ -317,12 +318,13 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         data = prune(path, data)
         if path in AGENT_SERVERS:
             data = agent_config(path, data.decode("utf-8"), servers).encode("utf-8")
-        if meta.get("role") == "json":
+            if not data:
+                continue
+        fragments = [found for name in sorted(paths) if (found := kit_dir / "fragments" / fragment_folder(name) / path).is_file()]
+        if meta.get("role") == "json" or fragments:
             merged = json.loads(data)
-            for name in sorted(paths):
-                fragment = kit_dir / "fragments" / fragment_folder(name) / path
-                if fragment.is_file():
-                    merged = merge_json(merged, json.loads(fragment.read_text(encoding="utf-8")))
+            for fragment in fragments:
+                merged = merge_json(merged, json.loads(fragment.read_text(encoding="utf-8")))
             if path == CLAUDE_SETTINGS and servers:
                 merged = merge_json(merged, claude_servers(servers))
             data = json_text(merged, json_indent(data)).encode("utf-8")
@@ -332,9 +334,6 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
                               meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else "", path))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
-    if DOTNET_STACK in paths:
-        items += {item.path: item for item in (dotnet_wiring(root, posixpath.dirname(solution))
-                                               for solution in manifest_defaults().dotnet_solutions(project))}.values()
     items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))
     return items
 
@@ -357,7 +356,7 @@ def shell_state(items: list[Item]) -> dict:
         elif item.role == "seed":
             entry["sha256"] = sha256(seed_bytes(item.path, item.content))
         elif item.role == "json":
-            entry["lists"] = kit_lists(json.loads(item.content))
+            entry["lists"] = shipped_values(json.loads(item.content))
         elif item.role == "block":
             text = item.content.decode("utf-8")
             span = block_of(text, *markers(item.path, item.block))
@@ -366,28 +365,6 @@ def shell_state(items: list[Item]) -> dict:
             entry["extend"] = item.extend
         state[item.path] = entry
     return dict(sorted(state.items()))
-
-
-DOTNET_TARGETS = "Directory.Build.targets"
-
-
-def kit_ships(kit: dict) -> frozenset[str]:
-    return frozenset({*kit["files"], *kit.get("absent", []), DOTNET_TARGETS})
-
-
-def dotnet_wiring(root: Path, folder: str) -> Item:
-    chain = [folder]
-    while chain[-1]:
-        chain.append(os.path.dirname(chain[-1]))
-    home = next((step for step in chain if (root / step / DOTNET_TARGETS).is_file()), folder)
-    path = f"{home}/{DOTNET_TARGETS}" if home else DOTNET_TARGETS
-    up = os.path.relpath(".", home or ".").replace(os.sep, "/")
-    prefix = "" if up == "." else up + "/"
-    begin, end = markers(path, "dotnet")
-    imported = f"$(MSBuildThisFileDirectory){prefix}.harness/dotnet/Harness.Build.targets"
-    own = "\n  ".join(markers(path, PROJECT_BLOCK))
-    text = f'<Project>\n  {own}\n  {begin}\n  <Import Project="{imported}" />\n  {end}\n</Project>\n'
-    return Item(path, "block", DOTNET_STACK, text.encode("utf-8"), False, "dotnet", source=DOTNET_TARGETS)
 
 
 NODE_ADAPTER = "layerBoundaries"

@@ -62,8 +62,6 @@ LEFTOVER = re.compile(r"\{\{(?:#(?:if|unless)\b[^}]*|/(?:if|unless)|else)\}\}")
 MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s#]+)(#[^)\s]*)?\)")
 BLOCK_MARKERS = {
     ".md": ("<!-- harness:begin {id} -->", "<!-- harness:end {id} -->"),
-    ".props": ("<!-- harness:begin {id} -->", "<!-- harness:end {id} -->"),
-    ".targets": ("<!-- harness:begin {id} -->", "<!-- harness:end {id} -->"),
 }
 HASH_MARKERS = ("# harness:begin {id}", "# harness:end {id}")
 PROJECT_BLOCK = "project"
@@ -304,7 +302,6 @@ def read_lock(root: Path) -> dict:
     return lock
 
 
-DOTNET_STACK = "stack/dotnet"
 CONFIG = "config.json"
 OFF, NONE, ON = "off", "none", "on"
 IDENTITY = ("project.name",)
