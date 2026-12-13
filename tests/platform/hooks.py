@@ -479,6 +479,18 @@ def check_task_folder() -> None:
         if Path(os.path.normpath(folder / record["paths"]["tree"])) != repo.resolve():
             fail(f"handoff after take must make the main clone the task copy: {record!r}")
         git("switch", "-q", "--detach")
+        copy = Path(work) / "copy"
+        git("worktree", "add", "-q", str(copy), taken["branch"])
+        shutil.copytree(repo / ".harness", copy / ".harness", ignore=shutil.ignore_patterns("worktrees", "session"))
+        pipeline_tool(copy, "task-worktree.py", "handoff", cwd=copy)
+        if git("config", "--worktree", "--get", "core.hooksPath").stdout.strip():
+            fail("handoff to another copy must return the shared hooks to the previous copy")
+        if not git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty",
+                   "-m", "probe", cwd=copy).returncode:
+            fail("after handoff the task commit-msg hook must refuse a commit without the task key")
+        pipeline_tool(copy, "task-worktree.py", "take", taken["branch"], cwd=copy)
+        if git("config", "--worktree", "--get", "core.hooksPath", cwd=copy).stdout.strip():
+            fail("take must return the shared hooks to the released copy")
 
         gone = started("probe-gone")
         shutil.rmtree(gone["path"])

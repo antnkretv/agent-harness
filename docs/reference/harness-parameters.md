@@ -580,8 +580,8 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 Вне конвейера хуки ничего не проверяют и не блокируют: основной клон получает только хуки синхронизации.
 `post-checkout` ставит версию комплекта из lock после переключения ветки, `post-merge` - после мержа и
 очищает завершенные рабочие копии. Оба ничего не печатают и не завершаются ошибкой. Хуки ниже стоят
-только в рабочих копиях задач: выделение `task-worktree.py start` ставит копии `core.hooksPath` =
-`.harness/kit/githooks/task` (`extensions.worktreeConfig`), а скиллы `harness-init` и `harness-sync`
+только в рабочих копиях задач: `task-worktree.py start` и `handoff` ставят копии `core.hooksPath` =
+`.harness/kit/githooks/task` (`extensions.worktreeConfig`), `take` и конец задачи его снимают, а скиллы `harness-init` и `harness-sync`
 коммитят и пушат с `-c core.hooksPath=.harness/kit/githooks/task`. Все хуки запускаются через `/bin/sh`;
 хуки копии задачи берут bash по абсолютному пути из стандартных каталогов, а bash из PATH - последним.
 

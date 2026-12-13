@@ -179,6 +179,9 @@ class Workspace:
                     or Workspace(previous).common != self.common or git("rev-parse", "HEAD", cwd=previous) != head):
                 raise Blocked(msg("workspace_record_invalid", branch))
             self.adopt_copy(data, self.root)
+            self.hooked(self.root, True)
+            if previous != self.root and previous.exists() and not self.owner(previous):
+                self.hooked(previous, False)
             return self.validate(self.root)
 
     def take(self, branch: str) -> dict:
@@ -194,6 +197,8 @@ class Workspace:
             if changed:
                 raise Blocked(msg("workspace_dirty", f"{tree} ({'; '.join(changed.splitlines())})"))
             git("switch", "--quiet", "--detach", cwd=tree)
+            if not self.owner(tree):
+                self.hooked(tree, False)
             return {"released": branch, "path": str(tree)}
 
     def worktrees(self) -> list[dict]:
@@ -327,6 +332,8 @@ class Workspace:
                 raise Blocked(msg("workspace_change_mismatch", data["branch"]))
             data["run"] = False
             self.save(data)
+            if not self.owner(self.root):
+                self.hooked(self.root, False)
 
     def find(self, issue: str = "", key: str = "", kind: str = "", base: str = "") -> str:
         if not (issue or key):
@@ -540,9 +547,16 @@ class Workspace:
         installed = install_kit(str(path))
         if installed is not None and installed.returncode:
             raise Blocked(msg("workspace_install_failed", path, (installed.stderr or installed.stdout).strip()))
-        if not self.primary(path) and git("config", "--worktree", "--get", "core.hooksPath", cwd=path, check=False) != GITHOOKS_TASK:
+        if not self.primary(path):
+            self.hooked(path, True)
+
+    def hooked(self, path: Path, held: bool) -> None:
+        current = git("config", "--worktree", "--get", "core.hooksPath", cwd=path, check=False)
+        if held and current != GITHOOKS_TASK:
             git("config", "extensions.worktreeConfig", "true", cwd=path)
             git("config", "--worktree", "core.hooksPath", GITHOOKS_TASK, cwd=path)
+        elif not held and current == GITHOOKS_TASK:
+            git("config", "--worktree", "--unset", "core.hooksPath", cwd=path)
 
     def absorbed(self, base_sha: str, head: str) -> bool:
         merged = git("merge-tree", "--write-tree", base_sha, head, cwd=self.root, check=False, auth=True)
