@@ -767,7 +767,7 @@ class Workspace:
         data = json_file(self.state(branch))
         if data.get("run"):
             return RUN_AFTER_MERGE
-        if data.get("since") and not data.get("done"):
+        if data.get("since") and not data.get("done") and not data.get("superseded"):
             from pipeline_engine import default_entry
             from pipeline_next import NEXT
 

@@ -522,6 +522,17 @@ def check_task_folder() -> None:
                 or heard.exists()):
             fail(f"task terms come from the heard entry, else from the command line, else from the defaults: {terms!r}")
 
+        heard.write_text(json.dumps({"merge": "human"}), encoding="utf-8")
+        readied = json.loads(pipeline_tool(repo, "task-worktree.py", "start", "--type", "chore", "--key", "probe-ready", "--json"))
+        record = repo / ".harness" / "worktrees" / readied["branch"]
+        state = record / "session" / "state.json"
+        state.write_text(json.dumps({**read_json(state), "readied": 1}), encoding="utf-8")
+        run_python(GATE, json.dumps({"cwd": str(repo), "prompt": "/ah-issue-dev 32"}), "claude", "prompt", root=repo, drop=OFFLINE)
+        superseded = bool(read_json(state).get("superseded")) and heard.is_file()
+        following = json.loads(pipeline_tool(repo, "task-worktree.py", "start", "--type", "chore", "--key", "probe-next", "--json"))
+        if not superseded or git("branch", "--show-current").stdout.strip() != following["branch"] or heard.exists():
+            fail("a new skill call after Ready with a human merge must start a new task in the main clone, not continue the old one")
+
 
 def check_release_folder() -> None:
     if not shutil.which("git"):
@@ -787,16 +798,13 @@ def check_session_delegate(probe: SessionProbe) -> None:
         fail(f"delegate must accept a journaled subagent answer and hand it back: {done.stdout!r} {done.stderr!r}")
     refused(probe.edit(repo / "file.txt"), delegate, "edit after the handed task is answered")
 
-    # Вызов скилла без флагов условия наследует, вызов с флагами заменяет их целиком.
-    replaced = call + " --base other-base --merge human"
-    for said_text, expected in ((call + " next task", inherited), (replaced + " next task", replaced + " --worktree"),
-                                ("next task", replaced + " --worktree")):
-        probe.hook("prompt", {"prompt": said_text})
-        if handed("probe task").returncode or prompt.read_text(encoding="utf-8").split("\n")[0] != expected:
-            fail(f"subagent after {said_text!r} must get {expected!r}: {prompt.exists() and prompt.read_text(encoding='utf-8')!r}")
-    allowed(probe.started(), "pipeline entry of the subagent")
+    # Новый вызов скилла человеком после завершенной задачи - новая задача, а не поручение субагенту.
+    told, _ = probe.hook("prompt", {"prompt": call + " --base other-base next task"})
+    if told or read_json(probe.heard) != {"base": "other-base"} or not read_json(state).get("superseded"):
+        fail(f"a new skill call after a finished task must start a new task, not a delegation: {told!r}")
+    allowed(probe.started(), "pipeline entry of a new task after a finished one")
     if "other-base" not in probe.conditions():
-        fail("subagent pipeline must inherit the conditions of the last skill call")
+        fail("a new task after a finished one must take the conditions of its own skill call")
 
 
 def check_session_fault(probe: SessionProbe) -> None:

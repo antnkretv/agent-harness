@@ -109,7 +109,7 @@ def state_lock(root: Path):
 
 def live(root: Path) -> dict:
     state = load(root)
-    return state if state.get("since") and not state.get("done") else {}
+    return state if state.get("since") and not state.get("done") and not state.get("superseded") else {}
 
 
 def closed(root: Path) -> dict:
@@ -313,7 +313,7 @@ def attach(root: Path, data: dict) -> None:
     with waiting(folder / "state.lock"):
         path = workspace.state(data["branch"])
         doc = json_file(path)
-        if not (doc.get("since") and not doc.get("done")):
+        if not (doc.get("since") and not doc.get("done") and not doc.get("superseded")):
             write_json(path, {**fresh_state(""), "heard": json_file(heard), **cleared(folder, path.parent, doc)})
     heard.unlink(missing_ok=True)
 
@@ -798,16 +798,19 @@ def delegation(state: dict) -> str:
 def on_prompt(root: Path, transcript: str = "", prompt: str = "") -> str:
     human = not prompt.lstrip().startswith(NOTIFICATION)
     entry = spoken(root, prompt)
-    ended = closed(root)
-    if ended and human:
-        if entry and "error" in entry:
+    ended, current = closed(root), live(root)
+    if entry is not None and human and (ended or awaiting(current)) and root.resolve() == Workspace(root).main:
+        if "error" in entry:
             return msg("gate_entry_flag", entry["error"])
-        kept = entry is None or not entry and pipeline_of(ended.get("entry", {})) == pipeline_of({})
-        if not kept:
-            write_json(heard_file(root), entry)
         delegated_file(root).unlink(missing_ok=True)
-        return delegation({**ended, **({} if kept else {"entry": entry})})
-    if entry is not None and not live(root):
+        write_json(heard_file(root), entry)
+        with state_lock(root):
+            save(root, {**load(root), "superseded": now()})
+        return ""
+    if ended and human and not ended.get("superseded"):
+        delegated_file(root).unlink(missing_ok=True)
+        return delegation(ended)
+    if entry is not None and not current:
         heard_file(root).parent.mkdir(parents=True, exist_ok=True)
         write_json(heard_file(root), entry)
 
@@ -820,14 +823,18 @@ def on_prompt(root: Path, transcript: str = "", prompt: str = "") -> str:
                 facts_change.answered(state)
         session_log.noted(state, transcript)
 
-    if live(root):
+    if current:
         update(root, heard)
     return ""
 
 
+def awaiting(state: dict) -> bool:
+    return bool(state.get("readied")) and state.get("entry", {}).get("merge") != "agent"
+
+
 def after_close(root: Path, starting: bool, paths: list[Path]) -> str:
     state = closed(root)
-    if not state or delegating(root):
+    if not state or delegating(root) or state.get("superseded"):
         return ""
     if starting:
         return delegation(state)
