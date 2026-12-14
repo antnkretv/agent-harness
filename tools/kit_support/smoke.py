@@ -314,6 +314,8 @@ class Smoke:
         self.seed(pairs(self.answers()))
         if not self.answered("configure", self.init()):
             return False
+        written = self.read_json(PROJECT).get("docs", {})
+        self.check("docs_existing_only", "features" not in written and all((self.repo / path).exists() for path in written.values()))
         files = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))["files"]
         rules = [path for path, meta in files.items() if path.startswith(".agents/rules/ah-") and meta.get("module") == "core"]
         excluded = (self.repo / ".git/info/exclude").read_text(encoding="utf-8").splitlines()
