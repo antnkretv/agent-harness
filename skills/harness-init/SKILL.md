@@ -5,7 +5,8 @@ description: Первая установка комплекта agent-harness в
 
 # Установка harness
 
-Установка - один PR из ветки `chore/harness-install` в `<base>`, ветку разработки проекта. Агент выполняет
+Установка - один PR из ветки `chore/harness-install-v<версия>` в `<base>`, ветку разработки проекта; `<версия>` - поле
+`version` из `$KIT/installer/kit.json` как есть, например `1.1.6`. Агент выполняет
 скилл из каталога `skills/` распакованного комплекта `KIT`: скилл и установщик никуда не копируются, каждая
 команда установщика идет из `KIT` - `"$KIT/payload/.harness/hooks/python.cmd" "$KIT/installer/ah.py" <команда> --target .`.
 Порядок шагов задает скилл, параметры и коды команды - ее `--help` и вывод. Что нужно на Windows - строка
@@ -54,7 +55,7 @@ rm -rf "$KIT" && mkdir -p "$KIT" && tar -xzf <архив> -C "$KIT" --strip-comp
 
 ```bash
 git fetch origin <base>
-git switch -c chore/harness-install origin/<base>
+git switch -c chore/harness-install-v<версия> origin/<base>
 ```
 
 Коммит и push идут из этого клона с хуками копии задачи: `git -c core.hooksPath=.harness/kit/githooks/task ...`.

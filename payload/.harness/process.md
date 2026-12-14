@@ -70,9 +70,10 @@ arch(storage): отделить контракт хранилища от EF Core
   `{слаг}` - кебаб-кейс по смыслу задачи, до 64 символов: строчная латиница, цифры, одиночные дефисы.
   Слаг ветки без задачи не начинается с ключа задачи трекера (у номеров - с `<число>-`): такое имя
   читалось бы как ветка задачи, и `task-worktree.py` его отклоняет.
-  Примеры шаблона комплекта: {{#if module:tracker/jira}}`feat/PROJ-42-form-field-drag`{{else}}`feat/42-form-field-drag`{{/if}}, `chore/harness-1-1-0`;
+  Примеры шаблона комплекта: {{#if module:tracker/jira}}`feat/PROJ-42-form-field-drag`{{else}}`feat/42-form-field-drag`{{/if}}, `chore/update-node-toolchain`;
   gitflow: {{#if module:tracker/jira}}`feature/PROJ-42-form-field-drag`{{else}}`feature/42-form-field-drag`{{/if}}, `hotfix/123-payment-timeout`.
-- Ветки `release/vX.Y.Z` и `back-merge/...` задает процесс релиза (§11), шаблон их не меняет.
+- Ветки `release/vX.Y.Z` и `back-merge/...` задает процесс релиза (§11), `chore/harness-install-v<версия>` и
+  `chore/harness-update-v<версия>` - скиллы установки и обновления комплекта; шаблон их не меняет.
 - Ветку агента выделяет до запуска и убирает после мержа только `task-worktree.py`:
   [авторская рабочая копия](../.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия). Событие задачи в CI выделяет ветку до
   сессии: тип - метка типа задачи, тип Conventional Commits из §1, без
