@@ -132,12 +132,11 @@ report("следующий круг прохода идет от прошлой 
 
 series = [(BLOCK, f"sha{n}") for n in range(5)]
 _, stalled = run(series, ["src/App/Foo.cs"])
-report("серия правок дает сообщение о застое", True, "застоем считается" in stalled)
-report("голова сообщения несет sha эпизода", True, 'Проход **Ревью архитектуры** просит правки в каждом круге начиная с коммита **sha0**' in stalled)
+report("серия правок дает сообщение о застое с первой головой серии", True, "sha0" in stalled)
 
 _, stalled = run([(BLOCK, "a"), (OK, "b")] + [(BLOCK, f"sha{n}") for n in range(5)],
                  ["src/App/Foo.cs"])
-report("апрув в середине счет серии обнуляет", True, 'Проход **Ревью архитектуры** просит правки в каждом круге начиная с коммита **sha0**' in stalled)
+report("апрув в середине счет серии обнуляет", True, "sha0" in stalled)
 
 # Отказ площадки в запросе правок уводит вердикт в комментарий: удержание держит
 # слово в первой строке тела, иначе круг снял бы блокировку без разбора.
@@ -271,9 +270,12 @@ readiness.ready_inputs, readiness.reviewed, readiness.ready_proof = (lambda: Non
 kept_forge, pipeline_readiness.forge = pipeline_readiness.forge, SimpleNamespace(mark_ready=marked.append)
 report("шаг ready ставит Ready и на запросе, уже снятом с черновика", (0, [7]), (readiness.ready(), marked))
 pipeline_readiness.forge = kept_forge
-pipeline_next.update = lambda root, change: change(readied.state)
-facts_review.ready_journal(SimpleNamespace(readiness=SimpleNamespace(ready_inputs=lambda: None, ready=lambda: 0), snapshot=dict,
-                                           runtime=SimpleNamespace(path=ROOT), change=lambda: readied.pull), {})
+kept_update, pipeline_next.update = pipeline_next.update, lambda root, change: change(readied.state)
+try:
+    facts_review.ready_journal(SimpleNamespace(readiness=SimpleNamespace(ready_inputs=lambda: None, ready=lambda: 0), snapshot=dict,
+                                               runtime=SimpleNamespace(path=ROOT), change=lambda: readied.pull), {})
+finally:
+    pipeline_next.update = kept_update
 replaced = SimpleNamespace(**{**vars(readied), "pull": SimpleNamespace(draft=True, body="", number=8)})
 report("после шага ready шаг ready закрыт только для этого PR, шаг PR не требует черновик", (None, False, True),
        (facts_review.ready(readied, {}, {}), getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft",

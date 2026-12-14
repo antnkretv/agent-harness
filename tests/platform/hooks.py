@@ -595,223 +595,272 @@ def check_merge_watch() -> None:
             fail("await-merge --detach must write its log to the task session folder")
 
 
+def allowed(result: tuple[dict, str], case: str) -> None:
+    if result != ({}, ""):
+        fail(f"session gate must allow silently: {case}: {result!r}")
+
+
+def refused(result: tuple[dict, str], expected: re.Pattern[str], case: str) -> str:
+    output = result[0].get("hookSpecificOutput", {})
+    reason = output.get("permissionDecisionReason", "")
+    if output.get("permissionDecision") != "deny" or not expected.fullmatch(reason):
+        fail(f"session gate must refuse: {case}: {result!r}")
+    return reason
+
+
+class SessionProbe:
+    """Пробный клон с хуком сессии: каждый сценарий гейта сессии начинает со своего клона."""
+
+    def __init__(self, work: str):
+        self.work = Path(work)
+        self.repo = task_repo(work)
+        self.tasks = self.repo / ".harness" / "worktrees"
+        self.heard = self.tasks / ".entry.json"
+        self.spoken = self.work / "spoken.jsonl"
+        # Условия входа задает сообщение человека, которое начинается с вызова скилла: остальное их не меняет.
+        doc = read_json(self.repo / ".harness" / "kit" / "methodology.json")["processes"]["develop"]["doc"]
+        self.call = "/" + Path(doc).parent.name
+
+    def tool(self, name: str, *args: str, cwd: Path | None = None) -> str:
+        return pipeline_tool(self.repo, name, *args, cwd=cwd or self.repo)
+
+    def hook(self, event: str, payload: dict, agent: str = "claude", cwd: Path | None = None) -> tuple[dict, str]:
+        code, stdout, stderr = run_python(GATE, json.dumps({"cwd": str(cwd or self.repo), **payload}), agent, event,
+                                          root=self.repo, drop=OFFLINE)
+        if code != 0:
+            fail(f"session gate {event} hook failed: exit={code}, stderr={stderr!r}")
+        return (json.loads(stdout) if stdout else {}), stderr
+
+    def edit(self, path: Path, cwd: Path | None = None) -> tuple[dict, str]:
+        return self.hook("tool", {"tool_name": "Edit", "tool_input": {"file_path": str(path)}}, cwd=cwd)
+
+    def started(self, **extra: str) -> tuple[dict, str]:
+        return self.hook("tool", {"tool_name": "Bash", "tool_input": {"command": NEXT_STEP}, **extra})
+
+    def claim(self, key: str, *flags: str, cwd: Path | None = None) -> dict:
+        return json.loads(self.tool("task-worktree.py", "start", "--type", "chore", "--key", key, *flags, "--json", cwd=cwd))
+
+    def conditions(self) -> str:
+        return self.tool("pipeline-run.py", "next", "change").splitlines()[-1]
+
+    def said(self) -> None:
+        with self.spoken.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "возражений нет"}]}},
+                                    ensure_ascii=False) + "\n")
+
+    def clarified(self) -> Path:
+        """Задача probe в основном клоне после шага clarify; возвращает каталог задачи."""
+        self.hook("prompt", {"prompt": self.call + " task"})
+        self.said()
+        self.started(transcript_path=str(self.spoken))
+        folder = self.tasks / self.claim("probe")["branch"]
+        self.started(transcript_path=str(self.spoken))
+        self.said()
+        self.tool("pipeline-run.py", "next", "change", "--assume")
+        return folder
+
+
+def session_entry(probe: SessionProbe) -> None:
+    """Флаги входа берутся только из сообщения человека с вызовом скилла; грязный основной клон задачу не начинает."""
+    repo, heard, call = probe.repo, probe.heard, probe.call
+    allowed(probe.edit(repo / "file.txt"), "edit outside the pipeline")
+    flags = " --base probe-base --review local --rounds 1 --merge agent"
+    probe.hook("prompt", {"prompt": "/probe " + call + flags})
+    probe.started()
+    if heard.exists():
+        fail("session gate must ignore entry flags that do not open a human message")
+    probe.hook("prompt", {"prompt": call + flags + " task --merge human"})
+    if not re.search(r"probe-base\b.*\blocal\b.*\b1\b.*\bagent\b", probe.conditions()):
+        fail("session gate must take entry flags from a human message that starts with the skill call")
+    probe.hook("prompt", {"prompt": call + " --rounds abc task"})
+    code, _, stderr = run_python(".harness/kit/scripts/pipeline/pipeline-run.py", "", "next", "change",
+                                 root=repo, drop=OFFLINE)
+    if code == 0 or "--rounds abc" not in stderr:
+        fail(f"session gate must refuse --rounds abc: exit={code}, stderr={stderr!r}")
+    heard.unlink()
+
+    (repo / "stray.txt").write_text("probe\n", encoding="utf-8")
+    probe.hook("prompt", {"prompt": call + " task"})
+    code, _, stderr = run_python(".harness/kit/scripts/pipeline/task-worktree.py", "", "start", "--type", "chore",
+                                 "--key", "probe-dirty", root=repo, drop=OFFLINE)
+    if code == 0 or not registry(".harness/kit/scripts/messages.env", "workspace_main_dirty").search(stderr):
+        fail(f"start without --worktree must refuse a dirty main clone: {code} {stderr!r}")
+
+
+def session_clarify(probe: SessionProbe) -> None:
+    """Задача в основном клоне: правка ждет clarify, --assume требует сообщения человеку, остановка ведет к шагу."""
+    repo, tasks = probe.repo, probe.tasks
+    probe.hook("prompt", {"prompt": probe.call + " task"})
+    probe.said()
+    allowed(probe.started(transcript_path=str(probe.spoken)), "first pipeline call")
+    claimed = probe.claim("probe")
+    folder = tasks / claimed["branch"]
+    record = read_json(folder / "task.json")
+    if (Path(claimed["path"]) != repo or (folder / "tree").exists() or not (folder / "session" / "state.json").is_file()
+            or "pipeline" in record or probe.heard.exists()
+            or run(["git", "branch", "--show-current"], cwd=repo, env=probe_env()).stdout.strip() != claimed["branch"]):
+        fail(f"start without --worktree must switch the main clone and lay out the task folder without tree/: {claimed!r}")
+    probe.started(transcript_path=str(probe.spoken))
+    refused(probe.edit(repo / "file.txt"), instruction("steps/develop/clarify/ask"), "edit before clarify in the main clone")
+    done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--assume"],
+               cwd=repo, env=probe_env(OFFLINE, PYTHONIOENCODING="utf-8"))
+    if done.returncode == 0 or not registry(".harness/kit/scripts/messages.env", "gate_clarify_silent").search(done.stderr):
+        fail(f"clarify must refuse the --assume mark without a message to the human after the step: {done.stderr!r}")
+    probe.said()
+    probe.tool("pipeline-run.py", "next", "change", "--assume")
+    allowed(probe.edit(repo / "file.txt"), "edit in the task clone after clarify")
+
+    implement = instruction("steps/develop/implement/implement")
+    if not implement.fullmatch(probe.hook("stop", {})[0].get("reason", "")):
+        fail("session gate must lead to the step without a running step command")
+    marker = folder / "session" / "running.json"
+    marker.write_text(json.dumps({"pid": os.getpid(), "step": "gates"}), encoding="utf-8")
+    allowed(probe.hook("stop", {}), "stop while a step command runs")
+    finished = subprocess.Popen([sys.executable, "-c", ""])
+    finished.wait()
+    marker.write_text(json.dumps({"pid": finished.pid, "step": "gates"}), encoding="utf-8")
+    if not implement.match(probe.hook("stop", {})[0].get("reason", "")) or marker.exists():
+        fail("session gate must lead to the step and drop the marker once the step command is gone")
+    if (repo / ".harness" / "session").exists():
+        fail("the pipeline must not create .harness/session in the main clone")
+
+
+def session_worktree(probe: SessionProbe) -> None:
+    """Вторая задача с --worktree получает свое дерево и свой clarify, первая задача идет дальше."""
+    repo, tasks = probe.repo, probe.tasks
+    probe.clarified()
+    probe.heard.write_text(json.dumps({"worktree": "true"}), encoding="utf-8")
+    second = probe.claim("probe-tree")
+    copy = Path(second["path"])
+    if copy != tasks / second["branch"] / "tree" or not (copy / ".git").is_file():
+        fail(f"start with --worktree must lay out the task tree: {second!r}")
+    shutil.copytree(repo / ".harness", copy / ".harness", ignore=shutil.ignore_patterns("worktrees"), dirs_exist_ok=True)
+    refused(probe.edit(copy / "file.txt", cwd=copy), instruction("steps/develop/clarify/ask"), "edit before clarify in the task tree")
+    allowed(probe.edit(repo / "file.txt"), "edit of the first task after clarify while the second one runs")
+
+
+def session_delegate(probe: SessionProbe) -> None:
+    """После завершенной задачи новое сообщение уходит субагенту с унаследованными условиями."""
+    repo, call, work = probe.repo, probe.call, probe.work
+    folder = probe.clarified()
+    journal = work / "ended.jsonl"
+    state = folder / "session" / "state.json"
+    inherited = call + " --base probe-base --review local --merge agent --worktree"
+    ended = read_json(state)
+    state.write_text(json.dumps({**ended, "heard": {"base": "probe-base", "review": "local", "merge": "agent"},
+                                 "agents": {ended["agent"]: {"journals": [str(journal)]}}, "done": "probe"}), encoding="utf-8")
+    delegate = instruction("session/delegate")
+    told, _ = probe.hook("prompt", {"prompt": "next task"})
+    if not delegate.fullmatch(told.get("hookSpecificOutput", {}).get("additionalContext", "")):
+        fail(f"session gate must hand a message after a finished task to a subagent: {told!r}")
+    refused(probe.started(), delegate, "new pipeline entry after a finished task")
+    refused(probe.edit(repo / "file.txt"), delegate, "edit in the main clone after a finished task")
+    task = work / "task.md"
+    prompt = folder / "session" / "delegate.md"
+
+    def handed(body: str) -> subprocess.CompletedProcess:
+        task.write_text(body, encoding="utf-8")
+        return run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change",
+                    "--delegate", str(task)], cwd=repo, env=probe_env(OFFLINE))
+
+    if not handed("probe task").returncode or prompt.exists():
+        fail("delegate must refuse a session without a subagent journal")
+    journal.write_text("", encoding="utf-8")
+    if not handed("--rounds 5 probe task").returncode or handed("probe task").returncode:
+        fail("delegate must refuse a task that starts with a flag and prepare a plain one")
+    if not prompt.is_file() or prompt.read_text(encoding="utf-8") != inherited + "\n\nprobe task":
+        fail(f"subagent prompt must carry exactly the inherited conditions and the task: {prompt.exists() and prompt.read_text(encoding='utf-8')!r}")
+    allowed(probe.edit(repo / "file.txt"), "edit while the subagent runs the handed task")
+    if not handed("probe task").returncode or not prompt.is_file():
+        fail("delegate must refuse a subagent answer missing from the session journal")
+    if handed("probe other").returncode or not prompt.read_text(encoding="utf-8").endswith("probe other") or handed("probe task").returncode:
+        fail("delegate must replace a pending task with a new one")
+    calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "d1", "name": "Task",
+                                                            "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
+             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "d1",
+                                                       "content": [{"type": "text", "text": "probe result"}]}]}}]
+    journal.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls), encoding="utf-8")
+    done = handed("probe task")
+    if done.returncode or "probe result" not in done.stdout or prompt.exists():
+        fail(f"delegate must accept a journaled subagent answer and hand it back: {done.stdout!r} {done.stderr!r}")
+    refused(probe.edit(repo / "file.txt"), delegate, "edit after the handed task is answered")
+
+    # Вызов скилла без флагов условия наследует, вызов с флагами заменяет их целиком.
+    replaced = call + " --base other-base --merge human"
+    for said_text, expected in ((call + " next task", inherited), (replaced + " next task", replaced + " --worktree"),
+                                ("next task", replaced + " --worktree")):
+        probe.hook("prompt", {"prompt": said_text})
+        if handed("probe task").returncode or prompt.read_text(encoding="utf-8").split("\n")[0] != expected:
+            fail(f"subagent after {said_text!r} must get {expected!r}: {prompt.exists() and prompt.read_text(encoding='utf-8')!r}")
+    allowed(probe.started(), "pipeline entry of the subagent")
+    if "other-base" not in probe.conditions():
+        fail("subagent pipeline must inherit the conditions of the last skill call")
+
+
+def session_fault(probe: SessionProbe) -> None:
+    """Ошибка движка: остановка называет ее один раз, правка в клоне отказывает с ее текстом, вне клона проходит."""
+    repo, work = probe.repo, probe.work
+    probe.clarified()
+    fault = registry(".harness/kit/messages.env", "gate_fault")
+    engine = repo / ".harness" / "kit" / "scripts" / "pipeline_next.py"
+    working = engine.read_text(encoding="utf-8")
+
+    # Падает только оценка шага на остановке: успешная правка не возвращает уже показанную ошибку.
+    engine.write_text(working + "\n\ndef on_stop(*_):\n    raise RuntimeError('probe-stop-fault')\n", encoding="utf-8")
+    stopped, _ = probe.hook("stop", {})
+    if stopped.get("decision") != "block" or not fault.fullmatch(stopped.get("reason", "")):
+        fail(f"session gate must report a failed stop evaluation: {stopped!r}")
+    if probe.edit(repo / "file.txt")[0]:
+        fail("session gate must allow an edit the engine accepts while stop evaluation fails")
+    repeated, _ = probe.hook("stop", {})
+    if repeated:
+        fail(f"session gate must report the same engine error once: {repeated!r}")
+
+    engine.write_text("raise RuntimeError('probe-fault')\n", encoding="utf-8")
+    if "probe-fault" not in refused(probe.edit(repo / "file.txt"), fault, "edit with a broken engine"):
+        fail("session gate refusal does not name the engine error")
+    allowed(probe.edit(work / "outside.txt", cwd=work), "broken engine and an event outside the clone")
+    told, _ = probe.hook("prompt", {})
+    if not fault.fullmatch(told.get("hookSpecificOutput", {}).get("additionalContext", "")):
+        fail(f"session gate must report a broken engine on a prompt: {told!r}")
+    # Cursor на сообщение человека текста не возвращает: показ ошибки остается за остановкой.
+    if probe.hook("prompt", {}, "cursor")[0] != {"continue": True}:
+        fail("session gate must let a Cursor prompt through")
+    followup, _ = probe.hook("stop", {}, "cursor")
+    if not fault.fullmatch(followup.get("followup_message", "")):
+        fail(f"session gate must report a broken engine on a Cursor stop after a prompt: {followup!r}")
+    if probe.hook("stop", {}, "cursor")[0]:
+        fail("session gate must report a broken engine on a Cursor stop once")
+
+
+def session_reclaim(probe: SessionProbe) -> None:
+    """Новый claim ветки после --leave начинает сессию задачи заново."""
+    folder = probe.clarified()
+    state = folder / "session" / "state.json"
+    leftover = folder / "session" / "report-simplify-probe.md"
+    leftover.write_text("probe\n", encoding="utf-8")
+    state.write_text(json.dumps({**read_json(state), "facts": {"simplified": "probe"}, "journals": {"probe": {}}}), encoding="utf-8")
+    probe.tool("pipeline-run.py", "next", "change", "--leave")
+    probe.heard.write_text(json.dumps({"merge": "agent"}), encoding="utf-8")
+    probe.claim("probe")
+    fresh = read_json(state)
+    if leftover.exists() or fresh.get("heard") != {"merge": "agent"} or "facts" in fresh or "journals" in fresh:
+        fail(f"a new claim of a left branch must start from a clean task session: {fresh!r}")
+
+
 def check_session_gate() -> None:
     if not shutil.which("git"):
         print("SKIP session gate: git is unavailable")
         return
-
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
-        repo = task_repo(work)
-        tasks = repo / ".harness" / "worktrees"
-        heard = tasks / ".entry.json"
-
-        def tool(name: str, *args: str, cwd: Path = repo) -> str:
-            return pipeline_tool(repo, name, *args, cwd=cwd)
-
-        def hook(event: str, payload: dict, agent: str = "claude", cwd: Path = repo) -> tuple[dict, str]:
-            code, stdout, stderr = run_python(GATE, json.dumps({"cwd": str(cwd), **payload}), agent, event, root=repo,
-                                              drop=OFFLINE)
-            if code != 0:
-                fail(f"session gate {event} hook failed: exit={code}, stderr={stderr!r}")
-            return (json.loads(stdout) if stdout else {}), stderr
-
-        def edit(path: Path, cwd: Path = repo) -> tuple[dict, str]:
-            return hook("tool", {"tool_name": "Edit", "tool_input": {"file_path": str(path)}}, cwd=cwd)
-
-        def started(**extra: str) -> tuple[dict, str]:
-            return hook("tool", {"tool_name": "Bash", "tool_input": {"command": NEXT_STEP}, **extra})
-
-        def allowed(result: tuple[dict, str], case: str) -> None:
-            if result != ({}, ""):
-                fail(f"session gate must allow silently: {case}: {result!r}")
-
-        def refused(result: tuple[dict, str], expected: re.Pattern[str], case: str) -> str:
-            output = result[0].get("hookSpecificOutput", {})
-            reason = output.get("permissionDecisionReason", "")
-            if output.get("permissionDecision") != "deny" or not expected.fullmatch(reason):
-                fail(f"session gate must refuse: {case}: {result!r}")
-            return reason
-
-        def claim(key: str, *flags: str, cwd: Path = repo) -> dict:
-            return json.loads(tool("task-worktree.py", "start", "--type", "chore", "--key", key, *flags, "--json", cwd=cwd))
-
-        allowed(edit(repo / "file.txt"), "edit outside the pipeline")
-
-        # Условия входа задает сообщение человека, которое начинается с вызова скилла: остальное их не меняет.
-        call = "/" + Path(read_json(repo / ".harness" / "kit" / "methodology.json")["processes"]["develop"]["doc"]).parent.name
-        flags = " --base probe-base --review local --rounds 1 --merge agent"
-
-        def conditions() -> str:
-            return tool("pipeline-run.py", "next", "change").splitlines()[-1]
-
-        hook("prompt", {"prompt": "/probe " + call + flags})
-        started()
-        if heard.exists():
-            fail("session gate must ignore entry flags that do not open a human message")
-        hook("prompt", {"prompt": call + flags + " task --merge human"})
-        if not re.search(r"probe-base\b.*\blocal\b.*\b1\b.*\bagent\b", conditions()):
-            fail("session gate must take entry flags from a human message that starts with the skill call")
-        hook("prompt", {"prompt": call + " --rounds abc task"})
-        code, _, stderr = run_python(".harness/kit/scripts/pipeline/pipeline-run.py", "", "next", "change",
-                                     root=repo, drop=OFFLINE)
-        if code == 0 or "--rounds abc" not in stderr:
-            fail(f"session gate must refuse --rounds abc: exit={code}, stderr={stderr!r}")
-        heard.unlink()
-
-        (repo / "stray.txt").write_text("probe\n", encoding="utf-8")
-        hook("prompt", {"prompt": call + " task"})
-        code, _, stderr = run_python(".harness/kit/scripts/pipeline/task-worktree.py", "", "start", "--type", "chore",
-                                     "--key", "probe-dirty", root=repo, drop=OFFLINE)
-        if code == 0 or not registry(".harness/kit/scripts/messages.env", "workspace_main_dirty").search(stderr):
-            fail(f"start without --worktree must refuse a dirty main clone: {code} {stderr!r}")
-        (repo / "stray.txt").unlink()
-
-        spoken = Path(work) / "spoken.jsonl"
-
-        def said() -> None:
-            with spoken.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "возражений нет"}]}},
-                                        ensure_ascii=False) + "\n")
-
-        said()
-        allowed(started(transcript_path=str(spoken)), "first pipeline call")
-        claimed = claim("probe")
-        folder = tasks / claimed["branch"]
-        record = read_json(folder / "task.json")
-        if (Path(claimed["path"]) != repo or (folder / "tree").exists() or not (folder / "session" / "state.json").is_file()
-                or "pipeline" in record or heard.exists()
-                or run(["git", "branch", "--show-current"], cwd=repo, env=probe_env()).stdout.strip() != claimed["branch"]):
-            fail(f"start without --worktree must switch the main clone and lay out the task folder without tree/: {claimed!r}")
-        started(transcript_path=str(spoken))
-        refused(edit(repo / "file.txt"), instruction("steps/develop/clarify/ask"), "edit before clarify in the main clone")
-        done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--assume"],
-                   cwd=repo, env=probe_env(OFFLINE, PYTHONIOENCODING="utf-8"))
-        if done.returncode == 0 or not registry(".harness/kit/scripts/messages.env", "gate_clarify_silent").search(done.stderr):
-            fail(f"clarify must refuse the --assume mark without a message to the human after the step: {done.stderr!r}")
-        said()
-        tool("pipeline-run.py", "next", "change", "--assume")
-        allowed(edit(repo / "file.txt"), "edit in the task clone after clarify")
-
-        implement = instruction("steps/develop/implement/implement")
-        if not implement.fullmatch(hook("stop", {})[0].get("reason", "")):
-            fail("session gate must lead to the step without a running step command")
-        marker = folder / "session" / "running.json"
-        marker.write_text(json.dumps({"pid": os.getpid(), "step": "gates"}), encoding="utf-8")
-        allowed(hook("stop", {}), "stop while a step command runs")
-        finished = subprocess.Popen([sys.executable, "-c", ""])
-        finished.wait()
-        marker.write_text(json.dumps({"pid": finished.pid, "step": "gates"}), encoding="utf-8")
-        if not implement.match(hook("stop", {})[0].get("reason", "")) or marker.exists():
-            fail("session gate must lead to the step and drop the marker once the step command is gone")
-
-        heard.write_text(json.dumps({"worktree": "true"}), encoding="utf-8")
-        second = claim("probe-tree")
-        copy = Path(second["path"])
-        if copy != tasks / second["branch"] / "tree" or not (copy / ".git").is_file():
-            fail(f"start with --worktree must lay out the task tree: {second!r}")
-        shutil.copytree(repo / ".harness", copy / ".harness", ignore=shutil.ignore_patterns("worktrees"),
-                        dirs_exist_ok=True)
-        refused(edit(copy / "file.txt", cwd=copy), instruction("steps/develop/clarify/ask"), "edit before clarify in the task tree")
-        allowed(edit(repo / "file.txt"), "edit of the first task after clarify while the second one runs")
-        if (repo / ".harness" / "session").exists():
-            fail("the pipeline must not create .harness/session in the main clone")
-
-        journal = Path(work) / "ended.jsonl"
-        state = folder / "session" / "state.json"
-        inherited = call + " --base probe-base --review local --merge agent --worktree"
-        ended = read_json(state)
-        state.write_text(json.dumps({**ended, "heard": {"base": "probe-base", "review": "local", "merge": "agent"},
-                                     "agents": {ended["agent"]: {"journals": [str(journal)]}}, "done": "probe"}), encoding="utf-8")
-        delegate = instruction("session/delegate")
-        told, _ = hook("prompt", {"prompt": "next task"})
-        if not delegate.fullmatch(told.get("hookSpecificOutput", {}).get("additionalContext", "")):
-            fail(f"session gate must hand a message after a finished task to a subagent: {told!r}")
-        refused(started(), delegate, "new pipeline entry after a finished task")
-        refused(edit(repo / "file.txt"), delegate, "edit in the main clone after a finished task")
-        task = Path(work) / "task.md"
-        prompt = folder / "session" / "delegate.md"
-
-        def handed(body: str) -> subprocess.CompletedProcess:
-            task.write_text(body, encoding="utf-8")
-            return run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change",
-                        "--delegate", str(task)], cwd=repo, env=probe_env(OFFLINE))
-
-        if not handed("probe task").returncode or prompt.exists():
-            fail("delegate must refuse a session without a subagent journal")
-        journal.write_text("", encoding="utf-8")
-        if not handed("--rounds 5 probe task").returncode or handed("probe task").returncode:
-            fail("delegate must refuse a task that starts with a flag and prepare a plain one")
-        if not prompt.is_file() or prompt.read_text(encoding="utf-8") != inherited + "\n\nprobe task":
-            fail(f"subagent prompt must carry exactly the inherited conditions and the task: {prompt.exists() and prompt.read_text(encoding='utf-8')!r}")
-        allowed(edit(repo / "file.txt"), "edit while the subagent runs the handed task")
-        if not handed("probe task").returncode or not prompt.is_file():
-            fail("delegate must refuse a subagent answer missing from the session journal")
-        if handed("probe other").returncode or not prompt.read_text(encoding="utf-8").endswith("probe other") or handed("probe task").returncode:
-            fail("delegate must replace a pending task with a new one")
-        calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "d1", "name": "Task",
-                                                                "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
-                 {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "d1",
-                                                           "content": [{"type": "text", "text": "probe result"}]}]}}]
-        journal.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls), encoding="utf-8")
-        done = handed("probe task")
-        if done.returncode or "probe result" not in done.stdout or prompt.exists():
-            fail(f"delegate must accept a journaled subagent answer and hand it back: {done.stdout!r} {done.stderr!r}")
-        refused(edit(repo / "file.txt"), delegate, "edit after the handed task is answered")
-
-        # Вызов скилла без флагов условия наследует, вызов с флагами заменяет их целиком.
-        replaced = call + " --base other-base --merge human"
-        for said_text, expected in ((call + " next task", inherited), (replaced + " next task", replaced + " --worktree"),
-                                    ("next task", replaced + " --worktree")):
-            hook("prompt", {"prompt": said_text})
-            if handed("probe task").returncode or prompt.read_text(encoding="utf-8").split("\n")[0] != expected:
-                fail(f"subagent after {said_text!r} must get {expected!r}: {prompt.exists() and prompt.read_text(encoding='utf-8')!r}")
-        allowed(started(), "pipeline entry of the subagent")
-        if "other-base" not in conditions():
-            fail("subagent pipeline must inherit the conditions of the last skill call")
-        heard.unlink(missing_ok=True)
-        state.write_text(json.dumps({key: value for key, value in read_json(state).items() if key != "done"}), encoding="utf-8")
-
-        fault = registry(".harness/kit/messages.env", "gate_fault")
-        engine = repo / ".harness" / "kit" / "scripts" / "pipeline_next.py"
-        working = engine.read_text(encoding="utf-8")
-
-        # Падает только оценка шага на остановке: успешная правка не возвращает уже показанную ошибку.
-        engine.write_text(working + "\n\ndef on_stop(*_):\n    raise RuntimeError('probe-stop-fault')\n", encoding="utf-8")
-        stopped, _ = hook("stop", {})
-        if stopped.get("decision") != "block" or not fault.fullmatch(stopped.get("reason", "")):
-            fail(f"session gate must report a failed stop evaluation: {stopped!r}")
-        if edit(repo / "file.txt")[0]:
-            fail("session gate must allow an edit the engine accepts while stop evaluation fails")
-        repeated, _ = hook("stop", {})
-        if repeated:
-            fail(f"session gate must report the same engine error once: {repeated!r}")
-
-        engine.write_text("raise RuntimeError('probe-fault')\n", encoding="utf-8")
-        if "probe-fault" not in refused(edit(repo / "file.txt"), fault, "edit with a broken engine"):
-            fail("session gate refusal does not name the engine error")
-        allowed(edit(Path(work) / "outside.txt", cwd=Path(work)), "broken engine and an event outside the clone")
-        told, _ = hook("prompt", {})
-        if not fault.fullmatch(told.get("hookSpecificOutput", {}).get("additionalContext", "")):
-            fail(f"session gate must report a broken engine on a prompt: {told!r}")
-        # Cursor на сообщение человека текста не возвращает: показ ошибки остается за остановкой.
-        if hook("prompt", {}, "cursor")[0] != {"continue": True}:
-            fail("session gate must let a Cursor prompt through")
-        followup, _ = hook("stop", {}, "cursor")
-        if not fault.fullmatch(followup.get("followup_message", "")):
-            fail(f"session gate must report a broken engine on a Cursor stop after a prompt: {followup!r}")
-        if hook("stop", {}, "cursor")[0]:
-            fail("session gate must report a broken engine on a Cursor stop once")
-        engine.write_text(working, encoding="utf-8")
-
-        leftover = folder / "session" / "report-simplify-probe.md"
-        leftover.write_text("probe\n", encoding="utf-8")
-        state.write_text(json.dumps({**read_json(state), "facts": {"simplified": "probe"}, "journals": {"probe": {}}}), encoding="utf-8")
-        tool("pipeline-run.py", "next", "change", "--leave")
-        heard.write_text(json.dumps({"merge": "agent"}), encoding="utf-8")
-        claim("probe")
-        fresh = read_json(state)
-        if leftover.exists() or fresh.get("heard") != {"merge": "agent"} or "facts" in fresh or "journals" in fresh:
-            fail(f"a new claim of a left branch must start from a clean task session: {fresh!r}")
+    failed = []
+    for scenario in (session_entry, session_clarify, session_worktree, session_delegate, session_fault, session_reclaim):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+            try:
+                scenario(SessionProbe(work))
+            except AssertionError as error:
+                failed.append(f"{scenario.__name__}: {error}")
+    if failed:
+        fail("\n".join(failed))
 
 
 class Proxy:
@@ -1084,26 +1133,21 @@ def check_forge_pause() -> None:
         fail(f"a forge refusal must pause the task without a final report: {step!r}")
 
 
+CHECKS = (check_text_lint, check_findings_gate, check_close_gate, check_merge_gate, check_push_gate, check_pipeline_deny,
+          check_release_merge, check_marker_gate, check_agent_branches, check_session_gate, check_task_folder,
+          check_release_folder, check_merge_watch, check_loader, check_pipeline_modes, check_forge_pause)
+
+
 def main() -> int:
-    try:
-        check_text_lint()
-        check_findings_gate()
-        check_close_gate()
-        check_merge_gate()
-        check_push_gate()
-        check_pipeline_deny()
-        check_release_merge()
-        check_marker_gate()
-        check_agent_branches()
-        check_session_gate()
-        check_task_folder()
-        check_release_folder()
-        check_merge_watch()
-        check_loader()
-        check_pipeline_modes()
-        check_forge_pause()
-    except (AssertionError, OSError, ValueError, json.JSONDecodeError) as error:
-        print(f"hooks: FAIL: {error}", file=sys.stderr)
+    """Проверки идут все: падение одной не скрывает остальные."""
+    failed = []
+    for check in CHECKS:
+        try:
+            check()
+        except (AssertionError, OSError, ValueError, json.JSONDecodeError) as error:
+            failed.append(check.__name__)
+            print(f"hooks: FAIL {check.__name__}: {error}", file=sys.stderr)
+    if failed:
         return 1
     print("hooks: shared logic, agent dialects and manifests passed")
     return 0

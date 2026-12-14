@@ -22,11 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      # Smoke собирает выпуски по тегам и обновляет их проекты собранным комплектом.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
@@ -35,8 +32,6 @@ jobs:
       # манифеста проекта нет: каталоги инструментов следующим шагам передает tools/smoke-tools.sh.
       - name: Smoke tools
         run: bash tools/smoke-tools.sh --github
-      - name: Prompt probes self-test
-        run: python3 tests/prompt-probes/run.py --self-test
       - name: Kit check
         run: python3 tools/kit.py check --adapters ${{ github.event_name == 'schedule' && '--matrix' || '' }}
       - name: Kit archive

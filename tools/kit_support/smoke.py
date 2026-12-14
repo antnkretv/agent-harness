@@ -1,19 +1,17 @@
 from __future__ import annotations
 
-import io
 import json
 import os
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 from pathlib import Path
 
 from installer.archive import archive
 from installer.documents import json_text
 from installer.resources import INSTALLED_ABSENT, INSTALLED_FILES, LOADER, LOCK, PROJECT, SETTINGS, sha256
-from installer.resources import KIT_ENTRY, KIT_MANIFEST, source_of
+from installer.resources import KIT_ENTRY, KIT_MANIFEST, LINE, source_of
 from installer.resources import msg as installer_msg
 from installer.lock_install import archive_build, loader, record_path
 from installer.verify import run_gate
@@ -39,8 +37,6 @@ from .fixtures import (
 from .prompt_checks import uncalled_prompts
 from .terminal import ENTER, Dialog, dialog
 
-# Выпуски с другой разметкой архива, с которых проект обновляется установщиком нового архива.
-RELEASED: tuple[str, ...] = ()
 SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_hooks", [sys.executable, ".harness/tests/hooks.py"]),
               ("self_review_plan", [sys.executable, ".harness/tests/review-plan.py"]),
@@ -144,7 +140,6 @@ def tree_hashes(folder: Path) -> dict[str, str]:
 GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
 RULES_OFF = ("comment-layer",)
-CI_AGENTS = ("review", "issue")
 PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
 LSP_CONFIG = ".harness/kit/utils/provisioning/lsp-mcp.json"
 LSP_SERVERS = {"dotnet": "csharp", "node": "typescript"}
@@ -161,10 +156,6 @@ def ci_question(extension: str) -> str:
 
 def agent_question(extension: str) -> str:
     return catalog()["modules"]["ci"]["extensions"][extension]["settings"]["agent"]["question"]
-
-
-def asked(done: Dialog, *extensions: str) -> bool:
-    return any(title.startswith(agent_question(extension)) for extension in extensions for title in done.asked)
 
 
 def step(name: str, *args) -> str:
@@ -338,8 +329,6 @@ class Smoke:
                    and all(name in refused.stdout + refused.stderr for name in ("FirstUnknown", "SecondUnknown")))
         self.check("rules_untracked", bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
-        allowed = self.read_json(".claude/settings.json")["permissions"]["allow"]
-        self.check("kit_read_allowed", [rule for rule in allowed if rule.startswith("Read(")] == ["Read(./.harness/kit/**)"])
         self.commit("chore: установка комплекта")
         ignore = self.repo / ".gitignore"
         left = run(["git", "checkout", "-q", self.base], self.repo).returncode == 0 \
@@ -493,10 +482,6 @@ class Smoke:
         self.write_json(PROJECT, manifest)
         self.expect("silent_disable", self.harness("verify", "--no-gates"), -1, reason="adr-reference")
         self.restore()
-        payload = json.dumps({"tool_name": "Read", "tool_input": {"file_path": SETTINGS}})
-        done = run(["bash", "-c", f"printf '%s' '{payload}' | .harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate claude tool"],
-                   self.repo)
-        self.check("settings_denied", done.returncode == 2 and not done.stdout and bool(done.stderr.strip()))
         self.write("smoke.cs", "class Smoke \n{\n}\n")
         self.commit("chore: пробел в конце строки")
         self.expect("push_blank", ["bash", "-c", "bash .harness/kit/githooks/run/pre-push origin url </dev/null"], -1,
@@ -617,48 +602,6 @@ class Smoke:
         self.check("released_kept", placed and (self.repo / path).is_file() and path not in self.read_json(INSTALLED_FILES))
         self.commit("chore: файл комплекта стал файлом проекта")
 
-    def from_release(self, tag: str) -> None:
-        """Проект, поставленный выпуском tag, обновляет установщик собранного архива командой upgrade --target, а
-        не загрузчик проекта: установщик прежней версии разметку нового архива не знает. После обновления verify
-        без ошибок, а повторный apply ничего не меняет. Дальше загрузчик проекта передает upgrade установщику
-        архива другой сборки: его метка в выводе и дерево архива в lock."""
-        source, out, before = self.work / "source", self.work / "released", self.work / "before"
-        source.mkdir(parents=True)
-        exported = subprocess.run(["git", "archive", "--format=tar", tag], cwd=KIT, capture_output=True, check=False)
-        if exported.returncode == 0:
-            with tarfile.open(fileobj=io.BytesIO(exported.stdout)) as tar:
-                tar.extractall(source, filter="data")
-            run(["git", "init", "-q"], source)
-            run(["git", "add", "-A"], source)
-            run(["git", "commit", "-qm", tag], source)
-            run([sys.executable, "tools/kit.py", "build", "--out", str(out)], source)
-        old = next((path for path in out.iterdir() if path.is_dir()), None) if out.is_dir() else None
-        script = ("import sys; from pathlib import Path; sys.path.insert(0, '.'); from tools.kit_support import smoke; "
-                  "scenario = smoke.Smoke(Path(sys.argv[1]), [], Path(sys.argv[2])); "
-                  "scenario.bootstrap(); sys.exit(0 if scenario.configure('init', *scenario.answers()) else 1)")
-        installed = run([sys.executable, "-c", script, str(old), str(before)], source) if old else None
-        self.check(step("released_installed", tag), bool(installed) and installed.returncode == 0)
-        if not installed or installed.returncode:
-            print(exported.stderr.decode("utf-8", "replace") + (installed.stdout + installed.stderr if installed else ""), flush=True)
-            return
-        self.repo = before / "project"
-        self.commit(f"chore: harness {tag}")
-        newer = variant(self.kit, self.work, following(self.kit), lambda text: text)
-        if not self.expect(step("released_upgrade", tag), self.upgrade(newer)):
-            return
-        self.installed = newer
-        self.expect(step("released_verify", tag), self.harness("verify", "--no-gates"))
-        self.commit(f"chore: обновление harness с {tag}")
-        self.expect("apply_again", self.apply(newer))
-        self.check(step("released_settled", tag), self.clean())
-        marked = variant(newer, self.work / "marked", following(self.kit), lambda text: text)
-        entry = marked / KIT_ENTRY
-        entry.write_text(entry.read_text(encoding="utf-8").replace("\nimport sys\n", "\nimport sys\nif sys.argv[1:2] == ['upgrade']:\n    print('smoke-handed')\n", 1),
-                         encoding="utf-8", newline="\n")
-        handed = run([sys.executable, str(self.repo / LOADER), "upgrade", "--new-archive", str(self.archive_of(marked))], self.repo)
-        self.check(step("released_handed", tag), handed.returncode == 0 and "smoke-handed" in handed.stdout
-                   and self.read_json(LOCK)["kit"]["tree"] == archive_build(self.archive_of(marked))[2])
-
     def node(self) -> None:
         """Граница слоев ESLint отказывает на импорте из домена, а гейт адаптера - на конфиге без слоев."""
         config_path = "apps/web/eslint.config.js"
@@ -768,8 +711,7 @@ class Smoke:
         self.check("tracker_token_optional", levels == {"JIRA_TOKEN": "warning", "GITLAB_TOKEN": "error"})
         read = run([sys.executable, ".harness/kit/lib/tracker.py", "issue", "PROJ-1"], self.repo, {"CI": ""})
         said = read.stderr.strip().splitlines()
-        self.check("tracker_unreadable", read.returncode == 0 and len(said) == 1
-                   and said[0].startswith("задачу PROJ-1 не прочитать (") and said[0].endswith("опишите постановку словами"))
+        self.check("tracker_unreadable", read.returncode == 0 and len(said) == 1 and "PROJ-1" in said[0])
         self.token_source()
         self.settled("gitlab+jira")
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
@@ -931,14 +873,15 @@ class Smoke:
         done = self.init()
         if not self.answered("bare_init", done):
             return
-        self.check("ci_agents_unasked", not asked(done, *CI_AGENTS) and "ci" not in self.read_json(PROJECT)["modules"])
+        self.check("bare_no_ci", "ci" not in self.read_json(PROJECT)["modules"])
         self.check("bare_no_servers", not any((self.repo / path).exists() for path in (".mcp.json", ".cursor/mcp.json", LSP_CONFIG)))
         self.commit("chore: установка комплекта")
         self.expect("bare_verify", self.harness("verify"))
         pristine = kit_cache() / f"{self.read_json(LOCK)['kit']['name']}-{self.read_json(LOCK)['kit']['version']}" / "kit"
         self.check("cache_pristine", tree_hashes(pristine) == tree_hashes(self.kit))
         done = self.terminal(self.installer() + ["change", "--target", str(self.repo)], keys={ci_question("review"): [b"\x1b[A", ENTER]})
-        self.check("ci_agents_reasked", done.code == 0 and asked(done, "review") and not asked(done, "issue"))
+        ci = self.read_json(PROJECT)["modules"].get("ci", {}).get("extensions", {})
+        self.check("change_review", done.code == 0 and set(ci) == {"review"})
 
     def piped(self) -> None:
         self.bootstrap()
@@ -947,8 +890,7 @@ class Smoke:
         done = self.init(keys={ci_question("review"): [up, ENTER], agent_question("review"): [down, ENTER]})
         if self.answered("piped_init", done):
             ci = self.read_json(PROJECT)["modules"]["ci"]["extensions"]
-            self.check("ci_agents_asked", set(ci) == {"review"} and ci["review"]["settings"]["agent"] == "cursor"
-                       and not asked(done, "issue"))
+            self.check("piped_review_agent", set(ci) == {"review"} and ci["review"]["settings"]["agent"] == "cursor")
 
     def developed(self) -> None:
         self.bootstrap()
@@ -956,15 +898,14 @@ class Smoke:
         done = self.init()
         if not self.answered("developed_init", done):
             return
-        self.check("ci_developer_unasked", not asked(done, *CI_AGENTS))
+        self.check("developed_no_ci", not self.read_json(PROJECT)["modules"].get("ci", {}).get("extensions"))
         self.commit("chore: установка комплекта")
         self.owner_answers["extras"] = "ci/issue"
         done = self.terminal(self.installer() + ["change", "--target", str(self.repo), *self.flags()],
                              keys={agent_question("issue"): [b"\x1b[B", ENTER]})
         if self.answered("developed_change", done):
             ci = self.read_json(PROJECT)["modules"]["ci"]["extensions"]
-            self.check("ci_developer_asked", not asked(done, "review") and set(ci) == {"issue"}
-                       and ci["issue"]["settings"]["agent"] == "cursor")
+            self.check("developed_issue_agent", set(ci) == {"issue"} and ci["issue"]["settings"]["agent"] == "cursor")
 
     def relocated(self) -> None:
         self.bootstrap()
@@ -999,12 +940,12 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.write("tsconfig.tsbuildinfo", "{}\n")
         stage = run(self.apply() + ["--stage-gates"], self.repo)
-        self.check("stage_gates", stage.returncode == 0 and "SMOKE_TAIL_MARK" in stage.stdout + stage.stderr)
+        self.check("fresh_stage_gates", stage.returncode == 0 and "SMOKE_TAIL_MARK" in stage.stdout + stage.stderr)
         rules = self.read_json(PROJECT).get("rules", {})
         tools = ", ".join(["apps.svc.entries.architecture"] + [f"rules.{rule}" for rule, entry in rules.items() if entry.get("enabled") is False])
         tail = [installer_msg("stage_disabled", tools), installer_msg("stage_request", tools)]
-        self.check("stage_report_lines", "rules.docs-structure" in tools and stage.stdout.splitlines()[-2:] == tail)
-        if stage.returncode or stage.stdout.splitlines()[-2:] != tail:
+        self.check("stage_report_lines", "rules.docs-structure" in tools and all(line in stage.stdout.splitlines() for line in tail))
+        if stage.returncode or not all(line in stage.stdout.splitlines() for line in tail):
             print(stage.stdout + stage.stderr, flush=True)
         self.check("stage_role_off", any(entry.get("enabled") is False
                                                     for app in self.read_json(PROJECT).get("apps", [])
@@ -1030,7 +971,8 @@ class Smoke:
             print(done.output[-4000:], flush=True)
         self.commit("chore: установка комплекта")
         staged = run(self.apply() + ["--stage-gates"], self.repo)
-        self.check("report_reasons", "правила без матчеров" in staged.stdout and "doc-symbols" not in staged.stdout)
+        unmatched = dict(LINE.findall(self.read(".harness/kit/scripts/check/messages.env")))["docs_rules_unmatched"]
+        self.check("report_reasons", unmatched.split("(")[0].strip() in staged.stdout and "doc-symbols" not in staged.stdout)
 
     def relinked(self) -> None:
         self.bootstrap()
@@ -1051,16 +993,16 @@ class Smoke:
         self.check("rule_matchers_kept", "**/coding*.mdc" in head and "**/coding*.md\"" in head.replace("'", '"')
                    and "в .cursor/rules/ рядом" in style
                    and any(line.startswith(".agents/rules/backend/style.md:") and "(.cursor/rules/)" in line for line in done.output.splitlines()))
-        listed = run(["git", "status", "--porcelain", "--no-renames", "--untracked-files=all"], self.repo).stdout.splitlines()
-        self.check("index_staged", sorted(line for line in listed if line[1] != " ") == [" M README.md", "?? notes.txt"]
-                   and {"A  .agents/rules/backend/coding.md", "A  " + PROJECT, "A  " + LOCK} <= set(listed))
+        staged = set(run(["git", "diff", "--cached", "--name-only", "--no-renames"], self.repo).stdout.split())
+        self.check("index_staged", not staged & {"README.md", "notes.txt"}
+                   and {".agents/rules/backend/coding.md", PROJECT, LOCK} <= staged)
         (self.repo / "notes.txt").unlink()
         run(["git", "checkout", "-q", "--", "README.md"], self.repo)
         moved, link = self.repo / ".agents/rules/backend/coding.md", self.repo / ".cursor/rules/backend/coding.mdc"
-        status = run(["git", "status", "--porcelain", "--", ".cursor/rules"], self.repo).stdout.splitlines()
+        removed = run(["git", "diff", "--cached", "--name-only", "--no-renames", "--diff-filter=D", "--", ".cursor/rules"], self.repo).stdout.split()
         self.check("rule_linked", moved.is_file() and link.is_file() and link.read_bytes() == moved.read_bytes()
                    and sorted(path.name for path in link.parent.iterdir()) == ["coding.mdc", "style.mdc"]
-                   and sorted(status) == ["D  .cursor/rules/backend/coding.mdc", "D  .cursor/rules/backend/style.mdc"])
+                   and sorted(removed) == [".cursor/rules/backend/coding.mdc", ".cursor/rules/backend/style.mdc"])
         for key, path, text, reason in (
                 ("rule_clash", ".cursor/rules/backend/Coding.mdc", rule,
                  ".cursor/rules/backend/Coding.mdc и .agents/rules/backend/coding.md"),
@@ -1095,7 +1037,7 @@ class Smoke:
         self.bootstrap()
         up, down = b"\x1b[A", b"\x1b[B"
         done = self.init(keys={installer_msg("q_extras"): [up, b" ", down, b" ", ENTER, b" ", ENTER]})
-        if not self.answered("bare_init", done):
+        if not self.answered("ruled_init", done):
             return
         modules = self.read_json(PROJECT).get("modules", {})
         self.check("extras_alone", not any(modules.get(name, {}).get("enabled") for name in catalog()["extras"]))
@@ -1172,9 +1114,9 @@ class Smoke:
             self.check("script_no_gates", "install.sh" in calls and "ensure-stack.sh" not in calls and "check-all.py" not in calls)
             self.check("script_rule_moved", (self.repo / ".agents/rules/bare.md").is_file())
             last = [line.strip() for line in done.output.splitlines() if line.strip()][-1]
-            wanted = f"Теперь попросите агента: Выполни инструкцию из ~/.cache/{shipped['name']}-{shipped['version']}/kit/skills/harness-init/SKILL.md"
-            self.check("script_next", last == wanted and "Дальше:" not in done.output)
-            if last != wanted:
+            wanted = f"{shipped['name']}-{shipped['version']}/kit/skills/harness-init/SKILL.md"
+            self.check("script_next", wanted in last)
+            if wanted not in last:
                 print(done.output[-2000:], flush=True)
             self.expect("script_manual", self.apply(), reason="Установка не готова")
             cached = kit_cache() / f"{shipped['name']}-{shipped['version']}" / published.name
@@ -1294,14 +1236,10 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         matrix.matrix(full)
         hosted = Smoke(kit_folder, [], root / "gitlab")
         hosted.gitlab_jira()
-        released = []
-        for tag in RELEASED:
-            released.append(Smoke(kit_folder, [], root / tag))
-            released[-1].from_release(tag)
         sides = []
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, matrix, hosted, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

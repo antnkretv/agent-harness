@@ -139,7 +139,8 @@ export default defineConfig(
 
 Гейт `test-usefulness` считает новые сценарии PR по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md):
 в .NET - `[Fact]`, `[InlineData]`, `[MemberData]` и `[Test]`, `[TestCase]`, `[TestCaseSource]` NUnit в
-любом файле `.cs`, в Node - `it` и `test`, включая `it.each`, в файлах `*.test.*` и `*.spec.*`. Сценарий,
+любом файле `.cs`, в Node - `it` и `test`, включая `it.each`, в файлах `*.test.*` и `*.spec.*`, в Python -
+функции `test*` в файлах `test_*.py` и `*_test.py`. Сценарий,
 перенесенный без правки, не считается. Строки `[MemberData]`, `[TestCaseSource]`, таблицы `each` и
 кейсы внутри одного метода по диффу не перечислить: их считает аудит. Самопроверки гейт не считает.
 

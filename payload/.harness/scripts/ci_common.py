@@ -405,17 +405,21 @@ DOTNET_SCENARIO = re.compile(
     r"(?:Attribute)?(?=\s*(?:\(|\])))", re.M
 )
 NODE_SCENARIO = re.compile(r"^\s*(?:it|test)\s*(?:\.\s*each\s*(?:\(|`)|\()", re.M)
+PYTHON_TEST_PATH = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
+PYTHON_SCENARIO = re.compile(r"^\s*(?:async\s+)?def\s+test\w*\s*\(", re.M)
 
 
 def scenario_pattern(path: str) -> re.Pattern | None:
     if path.endswith(".cs"):
         return DOTNET_SCENARIO
+    if PYTHON_TEST_PATH.search(path):
+        return PYTHON_SCENARIO
     return NODE_SCENARIO if TEST_PATH.search(path) else None
 
 
 def test_file(path: str, text: str) -> bool:
     pattern = scenario_pattern(path)
-    return bool(pattern and (pattern is NODE_SCENARIO or pattern.search(text)))
+    return bool(pattern and (pattern is not DOTNET_SCENARIO or pattern.search(text)))
 
 SKILL_DIRS = (".agents/skills/", *(f"{folder}skills/" for folder in AGENT_DIRS))
 

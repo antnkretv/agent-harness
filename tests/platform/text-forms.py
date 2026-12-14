@@ -120,11 +120,11 @@ def edit_cases(work: Path) -> None:
     import agent_results
     import facts_change
 
-    tree = work / "tree"
-    git("worktree", "add", "-q", "-b", "probe-forms", str(tree), "HEAD")
-    folder = Path(ROOT, ".harness", "worktrees", "probe-forms")
+    tree, branch = work / "tree", f"probe-forms-{os.getpid()}"
+    git("worktree", "add", "-q", "-b", branch, str(tree), "HEAD")
+    folder = Path(ROOT, ".harness", "worktrees", branch)
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "task.json").write_text(json.dumps({"branch": "probe-forms", "base": "HEAD",
+    (folder / "task.json").write_text(json.dumps({"branch": branch, "base": "HEAD",
                                                   "paths": {"tree": os.path.relpath(tree, folder)}}), encoding="utf-8")
     try:
         if not (tree / ".harness" / "kit").exists():
@@ -138,7 +138,7 @@ def edit_cases(work: Path) -> None:
         state = {"rounds": [], "entry": {}, "agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}, "facts": facts}
         sessions = session_folder(tree)
         sessions.mkdir(parents=True, exist_ok=True)
-        context = SimpleNamespace(path=tree, data={"branch": "probe-forms", "base": "HEAD", "path": str(tree)}, state=state, pull=object(),
+        context = SimpleNamespace(path=tree, data={"branch": branch, "base": "HEAD", "path": str(tree)}, state=state, pull=object(),
                                   head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: sessions / name,
                                   remembered=lambda name, default=None: facts.get(name, default),
                                   keep=lambda **fields: facts.update(fields))
@@ -266,7 +266,7 @@ def edit_cases(work: Path) -> None:
                (refused, run("simplify"), check(context, {}, {})) == (True, True, None))
     finally:
         git("worktree", "remove", "--force", str(tree))
-        git("branch", "-D", "probe-forms")
+        git("branch", "-D", branch)
         shutil.rmtree(folder, ignore_errors=True)
 
 
