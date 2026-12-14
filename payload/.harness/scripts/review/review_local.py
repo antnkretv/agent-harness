@@ -18,6 +18,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 from ci_common import ROOT, SCRIPT_TREE, forge, git, methodology, msg, say
@@ -339,13 +340,23 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
     warn_drift(base)
     head_sha, base_sha = git("rev-parse", "HEAD", cwd=head), git("rev-parse", "HEAD", cwd=base)
     review_inputs.write_inputs(head, data, git("merge-base", base_sha, head_sha, cwd=head), head_sha)
+    login = forge.login()
+    verdicts = [item.body for item in sorted([*(note for note in forge.notes(int(args.pr)) if note.author == login),
+                                               *forge.reviews(int(args.pr))], key=lambda item: item.created)
+                if review_policy.head_of(item.body)]
     passes = []
     for entry in entries:
         name = entry["id"]
-        fields = emit_pass(base, name, str(args.pr), kind, data)
+        marker = review_policy.marker(entry)
+        since = next((review_policy.head_of(body) for body in reversed(verdicts)
+                      if review_policy.MARKUP.sub("", review_policy.headline(body)).startswith(marker)), "")
+        own = os.path.join(work, f"{name}-input")
+        shutil.copytree(data, own)
+        review_inputs.write_fixes(head, own, since, head_sha, base_sha)
+        fields = emit_pass(base, name, str(args.pr), kind, own)
         given = context if entry.get("context") else ""
         prompt = os.path.join(work, f"{name}.prompt.md")
-        Path(prompt).write_text(pass_prompt(fields["prompt"], base, values["prompt"], base_ref, reason, given, missing, data),
+        Path(prompt).write_text(pass_prompt(fields["prompt"], base, values["prompt"], base_ref, reason, given, missing, own),
                                 encoding="utf-8")
         passes.append({"id": name, "prompt": prompt, "response": os.path.join(work, f"{name}.response.md"), "context": given})
     plan = {"pr": str(args.pr), "head_sha": head_sha, "base_sha": base_sha, "head": head, "base": base,

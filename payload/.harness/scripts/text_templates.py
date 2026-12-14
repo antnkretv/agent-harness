@@ -369,13 +369,13 @@ def command_form(args: argparse.Namespace) -> int:
     return 0
 
 
-def task_report(tree: str, template: str, branch: str, head: str, round_: int | None = None) -> tuple[str, dict]:
+def task_report(tree: str, template: str, branch: str, head: str) -> tuple[str, dict]:
     folder = session_folder(Path(tree))
     found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
         if folder and folder.is_dir() else []
     for path in found:
         data = text_data.marked(path.read_text(encoding="utf-8"), template)
-        if (data.get("SHA") and data.get("Branch") == branch and (round_ is None or data.get("Round") == str(round_))
+        if (data.get("SHA") and data.get("Branch") == branch
                 and git_run("merge-base", "--is-ancestor", data["SHA"], head, cwd=tree, check=False).returncode == 0):
             return str(path), data
     return "", {}

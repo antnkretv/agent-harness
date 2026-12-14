@@ -125,6 +125,10 @@ current = plan.Mark(OK, marker, HEAD, base="base-a", policy="policy-a", task="ta
 report("другие база, политика и постановка наследуют апрув", OK,
        plan.counts([current], marker, HEAD, "base-b", "policy-b", "task-b")[1])
 
+rounds = [plan.Mark(BLOCK, marker, sha) for sha in ("first", "second")]
+report("следующий круг прохода идет от прошлой проверенной головы, застой называет первую голову серии",
+       ("second", "first"), plan.counts(rounds, marker, "third")[3:])
+
 series = [(BLOCK, f"sha{n}") for n in range(5)]
 _, stalled = run(series, ["src/App/Foo.cs"])
 report("серия правок дает сообщение о застое", True, "застоем считается" in stalled)

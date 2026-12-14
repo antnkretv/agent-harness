@@ -140,7 +140,8 @@ def edit_cases(work: Path) -> None:
         sessions.mkdir(parents=True, exist_ok=True)
         context = SimpleNamespace(path=tree, data={"branch": "probe-forms", "base": "HEAD", "path": str(tree)}, state=state, pull=object(),
                                   head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: sessions / name,
-                                  remembered=lambda name, default=None: facts.get(name, default))
+                                  remembered=lambda name, default=None: facts.get(name, default),
+                                  keep=lambda **fields: facts.update(fields))
 
         def run(name: str) -> bool:
             changes = []
@@ -219,7 +220,8 @@ def edit_cases(work: Path) -> None:
         report("описание PR берет отчеты скрипта с ответами основного агента", "оставлено" in described
                and "исправлено" in described, described)
         context.pull = None
-        report("до черновика PR новая голова требует нового упрощения", check(context, {}, {}).variant == "launch")
+        commit("fix: правка после упрощения")
+        report("коммит после упрощения шаг упрощения не открывает", check(context, {}, {}) is None)
 
         def answered(name: str, lines: list[str]) -> bool:
             prompt = facts_change.issued(context, name)
@@ -227,9 +229,10 @@ def edit_cases(work: Path) -> None:
             journaled(journal, prompt, "\n".join(lines))
             return run(name)
 
-        prepare("simplify")
-        answered("simplify", [f"- {angle}: нет: дифф угла не касается" for angle in angles])
         facts["build"] = {"head": context.head, "ok": True}
+        facts.pop("self-checked", None)
+        for kept in sessions.glob("report-self-check-*.md"):
+            kept.unlink()
         prepare("self-check")
         prompt = facts_change.edit_files(context, "self-check")[0]
         asked = prompt.read_text(encoding="utf-8")
@@ -247,6 +250,8 @@ def edit_cases(work: Path) -> None:
                                "--set-file", f"ChangeBody={source}"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
         report("после перезапуска шага описание PR собирается без отсрочки",
                done.returncode == 0 and "отдельной задачей" not in done.stdout, done.stderr)
+        commit("fix: правка после самопроверки")
+        report("коммит после самопроверки ее не открывает", facts_change.edited("self-check")(context, {}, {}) is None)
     finally:
         git("worktree", "remove", "--force", str(tree))
         git("branch", "-D", "probe-forms")

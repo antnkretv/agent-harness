@@ -288,18 +288,14 @@ LINE = re.compile(rf"^- (?P<item>[^:\n]+?): (?P<kind>{TOKENS['change']}|{TOKENS[
 ANSWERS = {TOKENS["change"]: re.compile(rf"{TOKENS['kept']}|{TOKENS['reverted']}: \S.*"),
            TOKENS["finding"]: re.compile(rf"{TOKENS['fixed']}: (?P<commit>[0-9a-f]{{7,40}})|{TOKENS['rejected']}: \S.*")}
 ANSWER = re.compile(r"(\d+): *(\S.*)")
+DONE = {"simplify": "simplified", "self-check": "self-checked"}
 POINTS = re.compile(r"^1\. .*?(?=\n\n|\Z)", re.M | re.S)
 TITLE = re.compile(r"^(\d+)\. \*\*(.+?)\.\*\*", re.M)
 BUILD = ["python3", ".harness/kit/scripts/check/check-all.py"]
 
 
-def epoch(state: dict, head: str) -> int:
-    return len({item["head"] for item in state["rounds"] if item["head"] != head})
-
-
 def report_of(context, name: str, head: str = "") -> tuple[str, dict]:
-    head = head or context.head
-    return text_templates.task_report(str(context.path), REPORTED[name][0], context.data["branch"], head, epoch(context.state, head))
+    return text_templates.task_report(str(context.path), REPORTED[name][0], context.data["branch"], head or context.head)
 
 
 def lines_of(data: dict) -> list[str]:
@@ -382,7 +378,7 @@ def verify(context, name: str, before: str, after: str) -> None:
         fresh = prompt.with_name(f"{name}-{max(reissued(context, name), default=1) + 1}.prompt.md")
         fresh.write_text(edit_prompt(context, name, before)[0] + "\n\n" + fault, encoding="utf-8")
         raise RuntimeError(msg("gate_report_deferred", name, fault, fresh))
-    write(context, "", name, {"SHA": after, "Branch": context.data["branch"], "Round": str(epoch(context.state, after)),
+    write(context, "", name, {"SHA": after, "Branch": context.data["branch"],
                               "Lines": json.dumps(lines, ensure_ascii=False), "Answers": "{}"})
     for path in reissued(context, name).values():
         path.unlink()
@@ -395,12 +391,17 @@ def built(context) -> bool:
 
 def edited(name: str):
     def check(context, stage: dict, step: dict):
+        if context.remembered(DONE[name]):
+            return None
         path, data = report_of(context, name)
-        if not path or (not context.pull and data["SHA"] != context.head):
+        if not path:
             return act("launch", {"PromptPath": issued(context, name)})
         if waiting := unanswered(data):
             return act("answer", {"ReportPath": path, "ReportLines": ", ".join(waiting)})
-        return None if built(context) else act("build", {"BuildTail": context.remembered("build", {}).get("tail", "")})
+        if not built(context):
+            return act("build", {"BuildTail": context.remembered("build", {}).get("tail", "")})
+        context.keep(**{DONE[name]: context.head})
+        return None
 
     return check
 
