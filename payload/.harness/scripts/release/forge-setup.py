@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 
@@ -107,6 +108,7 @@ def ensure_event_hook() -> int:
 
 
 def main() -> int:
+    argparse.ArgumentParser().parse_args()
     print_secrets()
     if forge.missing():
         print(msg("setup_unavailable", forge.missing()), file=sys.stderr)
