@@ -355,6 +355,8 @@
             "docs": ["specs/"],
             "tooling": [".specify/"],
             "vendored": [".specify/"],
+            "kit": {".specify/": "specify/"},
+            "links": {".specify/memory/": 1, ".specify/": 1},
             "prose": {"also": [".specify/feature.json"], "machineTextExcept": ["specs/"]},
             "release": ["specs/**", ".specify/**"]
           },
