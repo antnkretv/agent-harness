@@ -136,6 +136,11 @@ def kit_cache() -> Path:
     return Path(ENV["HOME"]) / ".cache"
 
 
+def tree_hashes(folder: Path) -> dict[str, str]:
+    return {path.relative_to(folder).as_posix(): sha256(path.read_bytes()) for path in sorted(folder.rglob("*"))
+            if path.is_file() and "__pycache__" not in path.parts}
+
+
 GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
 RULES_OFF = ("comment-layer",)
@@ -916,6 +921,8 @@ class Smoke:
         self.check("bare_no_servers", not any((self.repo / path).exists() for path in (".mcp.json", ".cursor/mcp.json", LSP_CONFIG)))
         self.commit("chore: установка комплекта")
         self.expect("bare_verify", self.harness("verify"))
+        pristine = kit_cache() / f"{self.read_json(LOCK)['kit']['name']}-{self.read_json(LOCK)['kit']['version']}" / "kit"
+        self.check("cache_pristine", tree_hashes(pristine) == tree_hashes(self.kit))
         done = self.terminal(self.installer() + ["change", "--target", str(self.repo)], keys={ci_question("review"): [b"\x1b[A", ENTER]})
         self.check("ci_agents_reasked", done.code == 0 and asked(done, "review") and not asked(done, "issue"))
 
