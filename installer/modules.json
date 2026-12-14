@@ -251,7 +251,7 @@
     },
     "review": {
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
-      "question": "Включить конвеер в CI?",
+      "question": "Включить конвейер в CI?",
       "agent": "reviewer",
       "events": true,
       "readsIssues": true,
