@@ -939,10 +939,16 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
             fresh["reported"] = key
             return
         stall, place = fresh.get("stall", {}), step.key or step.id
+        if fresh.get("muted") == place:
+            return
+        fresh.pop("muted", None)
         count = stall.get("count", 0) + 1 if stall.get("key") == place else 1
         fresh["stall"] = {"key": place, "count": count}
-        told = "\n\n" + reported(fresh, msg("gate_stall", step.id, STALL, next_command(state) + " --leave")) if count == STALL else ""
-        reply.append("" if count > STALL else step.text + told)
+        told = ""
+        if count == STALL:
+            fresh["muted"] = place
+            told = "\n\n" + reported(fresh, msg("gate_stall", step.id, STALL, next_command(state) + " --leave"))
+        reply.append(step.text + told)
 
     update(root, change)
     return reply[0] if reply else ""

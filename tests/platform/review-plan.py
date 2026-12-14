@@ -381,15 +381,17 @@ with tempfile.TemporaryDirectory() as folder:
 kept_flow = (pipeline_next.evaluate, pipeline_next.update, pipeline_next.remember, pipeline_next.running)
 try:
     stall_state: dict = {"entry": {}}
-    heads = iter(["h1", "h2", "h3"])
+    heads = iter(["h1", "h2", "h3", "h4"])
     pipeline_next.evaluate = lambda root, state: pipeline_next.Step(id="simplify", text="шаг", key="simplification/simplify",
                                                                     head=next(heads))
     pipeline_next.update = lambda root, change: (change(stall_state), stall_state)[1]
     pipeline_next.remember = lambda *args: None
     pipeline_next.running = lambda root: False
     replies = [pipeline_next.on_stop(Path(ROOT), stall_state) for _ in range(3)]
-    report("повтор шага считается по шагу, а не по голове: второй повтор называет --leave, третьего нет",
-           (True, True, ""), (replies[0] == "шаг", "--leave" in replies[1], replies[2]))
+    stall_state.pop("stall")
+    replies.append(pipeline_next.on_stop(Path(ROOT), stall_state))
+    report("повтор шага считается по шагу, а не по голове: второй повтор называет --leave, третьего и четвертого нет",
+           (True, True, "", ""), (replies[0] == "шаг", "--leave" in replies[1], replies[2], replies[3]))
 finally:
     pipeline_next.evaluate, pipeline_next.update, pipeline_next.remember, pipeline_next.running = kept_flow
 
