@@ -101,6 +101,7 @@
     ".harness/process.md": {"render": true},
     ".harness/ah.py": {"place": "shell"},
     ".harness/dotnet/Harness.Build.targets": {"module": "stack/dotnet"},
+    ".harness/hooks/agent.cmd": {"place": "shell"},
     ".harness/hooks/cursor-relay.py": {"module": "agents/cursor"},
     ".harness/hooks/dispatch.py": {"place": "shell"},
     ".harness/hooks/eslint-file.sh": {"module": "stack/node"},

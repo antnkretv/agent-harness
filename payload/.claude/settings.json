@@ -15,7 +15,7 @@
 				"matcher": "startup|resume",
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" --fetch session-start claude",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" --fetch session-start claude",
 						"statusMessage": "Настройка окружения (toolchain из манифеста проекта)...",
 						"timeout": 900,
 						"type": "command"
@@ -27,7 +27,7 @@
 			{
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" agent-gate claude prompt",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-gate claude prompt",
 						"timeout": 60,
 						"type": "command"
 					}
@@ -39,7 +39,7 @@
 				"matcher": "Bash|Read|Grep|Glob",
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" agent-deny claude",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-deny claude",
 						"timeout": 60,
 						"type": "command"
 					}
@@ -49,7 +49,7 @@
 				"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" agent-gate claude tool",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-gate claude tool",
 						"timeout": 60,
 						"type": "command"
 					}
@@ -61,7 +61,7 @@
 				"matcher": "Edit|Write",
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" comments-file",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" comments-file",
 						"statusMessage": "Слой комментариев по изменённому файлу…",
 						"timeout": 120,
 						"type": "command"
@@ -73,7 +73,7 @@
 			{
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" agent-gate claude stop",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-gate claude stop",
 						"statusMessage": "Конвейер разработки: следующий шаг…",
 						"timeout": 180,
 						"type": "command"

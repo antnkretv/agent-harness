@@ -420,9 +420,14 @@ class Smoke:
         if uncalled:
             print("\n".join(uncalled), flush=True)
         (self.repo / ".harness/kit").unlink()
-        done = run(["bash", ".harness/hooks/python.cmd", ".harness/hooks/dispatch.py", "--fetch", "session-start", "claude"], self.repo)
-        self.check("hooks_fetched", done.returncode == 0 and self.linked()
-                   and (self.repo / ".harness/kit/lib/hook_dispatch.py").is_file())
+        commands = [hook["command"] for groups in self.read_json(".claude/settings.json")["hooks"].values()
+                    for group in groups for hook in group["hooks"]]
+        hooks = [run(["bash", "-c", f"printf '{{}}' | {command}"], self.repo, {"CLAUDE_PROJECT_DIR": str(self.repo)})
+                 for command in commands]
+        self.check("hooks_unlinked_silent", all(done.returncode == 0 and not done.stdout + done.stderr for done in hooks)
+                   and not (self.repo / ".harness/kit").exists())
+        relinked = run([sys.executable, LOADER, "install"], self.repo)
+        self.check("hooks_relinked", relinked.returncode == 0 and self.linked())
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         for key, command in SELF_TESTS:
             self.expect(key, command)
