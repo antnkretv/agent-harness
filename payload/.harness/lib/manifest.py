@@ -532,8 +532,8 @@ def masked(text: object) -> str:
 
 
 def configured_value(name: str, kind: str) -> str:
-    if kind == "secret" and not in_ci():
-        return local_settings().get(name, "")
+    if kind == "secret" and not in_ci() and (value := local_settings().get(name)):
+        return value
     if os.environ.get(name):
         return os.environ[name]
     prefix = _SLOTS[kind]

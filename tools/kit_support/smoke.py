@@ -47,7 +47,7 @@ SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_text_forms", [sys.executable, ".harness/tests/text-forms.py"]))
 
 ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
-          and not key.startswith("HARNESS_TASK_")},
+          and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")},
        **IDENTITY, "PYTHONIOENCODING": "utf-8"}
 
 
@@ -811,7 +811,7 @@ class Smoke:
         self.restore()
 
     def token_source(self) -> None:
-        """Токен площадки локально берется только из .harness/settings.env, а в CI - только из переменной окружения."""
+        """Токен площадки локально берется из .harness/settings.env, без значения там - из переменной окружения, а в CI - только из нее."""
         read = [sys.executable, "-c", "import sys; sys.path.insert(0, '.harness/kit/lib'); import manifest; "
                                       "print(manifest.environ('GITLAB_TOKEN') or '-')"]
         settings = self.repo / SETTINGS
@@ -832,6 +832,8 @@ class Smoke:
             done = run(read, self.repo, env)
             self.check(step("token_source", name), done.stdout.strip() == said)
         settings.write_text(kept, encoding="utf-8")
+        done = run(read, self.repo, {"GITLAB_TOKEN": "from-os", "CI": ""})
+        self.check("token_source_environment", done.stdout.strip() == "from-os")
 
     def stacked(self, stack: str, absent: tuple[str, ...]) -> None:
         """Проект одного стека: адаптер и гейты другого стека не ставятся, verify проходит, повторный apply ничего
