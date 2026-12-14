@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 import json
 from pathlib import Path
 import re
@@ -59,12 +58,6 @@ def clarified(context, stage: dict, step: dict):
     return act("ask", values)
 
 
-def stated(text: str) -> str:
-    if not text.strip():
-        raise argparse.ArgumentTypeError(msg("gate_assume_empty"))
-    return text.strip()
-
-
 def note_clarify(context, step, args, head: str = ""):
     from session_log import spoke
 
@@ -80,7 +73,6 @@ def note_clarify(context, step, args, head: str = ""):
         waiting = clarify.get("questions") and not clarify.get("answered")
         if args.clarified or args.assume and not waiting:
             clarify["done"] = True
-        fresh["assumptions"] = fresh.get("assumptions", []) + args.assume
 
     return change
 
@@ -88,10 +80,6 @@ def note_clarify(context, step, args, head: str = ""):
 def answered(state: dict) -> None:
     if state.get("clarify", {}).get("questions"):
         state["clarify"]["answered"] = True
-
-
-def assumptions(context, live) -> dict:
-    return {"Assumptions": "\n".join("- " + item for item in context.state.get("assumptions", [])) or msg("value_no")}
 
 
 def ancestor(context, commit: str, of: str) -> bool | None:
@@ -466,8 +454,7 @@ def answer(context, step, args, head: str = ""):
 EDIT_VARIANTS = {"launch": ("PromptPath",), "answer": ("ReportPath", "ReportLines"), "build": ("BuildTail",)}
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
-    "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
-                      report=assumptions),
+    "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify"),
     "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
     "planned": Fact(planned, {"plan": ("PlanPrompt",)}),
@@ -484,7 +471,7 @@ FACTS = {
 }
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
-                                           ("assume", {"action": "append", "default": [], "type": stated}),
+                                           ("assume", {"action": "store_true"}),
                                            ("clarified", {"action": "store_true"}))),
     "retire-workspace": Action(apply=retire),
     "subagent": Action(subagent),

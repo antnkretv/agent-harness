@@ -355,7 +355,7 @@ def report(flow: "Session", pull, known: bool | None, outcome: str) -> dict:
     state = flow.state
     found = {"PipelineState": outcome, "EntryTerms": terms(state),
              "ChangeLink": forge.change_link(pull.number) if pull else str(state.get("change") or "-"),
-             "ReviewVerdicts": msg("value_unavailable"), "Assumptions": msg("value_no")}
+             "ReviewVerdicts": msg("value_unavailable")}
     for fact in pipeline_facts.reported(flow.step_list):
         found.update(fact.report(flow, known))
     return found

@@ -691,12 +691,12 @@ def check_session_gate() -> None:
         refused(edit(copy / "file.txt", cwd=copy), instruction("steps/develop/clarify/ask"), "edit before clarify in the task tree")
         tombstone.write_text(pointer, encoding="utf-8")
         refused(edit(copy / "file.txt"), instruction("steps/develop/clarify/ask"), "edit before clarify")
-        done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--assume", "probe"],
+        done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--assume"],
                    cwd=copy, env=probe_env(OFFLINE, PYTHONIOENCODING="utf-8"))
         if done.returncode == 0 or not registry(".harness/kit/scripts/messages.env", "gate_clarify_silent").search(done.stderr):
-            fail(f"clarify must refuse assumptions without a message to the human after the step: {done.stderr!r}")
+            fail(f"clarify must refuse the --assume mark without a message to the human after the step: {done.stderr!r}")
         said()
-        tool("pipeline-run.py", "next", "change", "--assume", "probe", cwd=copy)
+        tool("pipeline-run.py", "next", "change", "--assume", cwd=copy)
         allowed(edit(copy / "file.txt"), "edit in the task copy after clarify")
         refused(edit(repo / "file.txt"), instruction("session/wrong-copy"), "edit outside the task copy")
 

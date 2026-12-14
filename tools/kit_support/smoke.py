@@ -397,8 +397,6 @@ class Smoke:
         self.expect("symbols_nothing", [sys.executable, ".harness/kit/scripts/check/check-doc-symbols.py"])
         self.expect("plan_change", [sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py", "plan", "change"],
                     reason='"steps"')
-        self.expect("assume_empty", [sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py", "next", "change",
-                                                "--assume", " "], -1, reason="--assume")
         self.expect("pr_size_over", [sys.executable, ".harness/kit/scripts/check/check-pr-size.py", "--base", self.base],
                     1)
         team = json.loads(saved)
