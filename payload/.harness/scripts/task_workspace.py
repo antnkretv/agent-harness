@@ -74,6 +74,7 @@ def issue_type(issue) -> str:
 
 
 RUN_AFTER_MERGE = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py run change --until after-merge"
+TAKE = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py take {}"
 STORE = ("pipeline", "agents")
 
 
@@ -182,7 +183,8 @@ class Workspace:
             self.hooked(self.root, True)
             if previous != self.root and previous.exists() and not self.owner(previous):
                 self.hooked(previous, False)
-            return self.validate(self.root)
+            self.validate(self.root)
+            return {"branch": branch, "path": str(self.root), "back": TAKE.format(branch)}
 
     def take(self, branch: str) -> dict:
         with self.allocation(), self.lock(branch, "pipeline"), self.lock(branch, "task"):

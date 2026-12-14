@@ -474,7 +474,9 @@ def check_task_folder() -> None:
         if refused.stdout.strip() != "True" or not (tree / ".git").is_file():
             fail(f"cleanup before merge must refuse as unmerged and keep the tree: {refused.stdout!r} {refused.stderr!r}")
         git("switch", "-q", taken["branch"])
-        pipeline_tool(repo, "task-worktree.py", "handoff")
+        handed = pipeline_tool(repo, "task-worktree.py", "handoff")
+        if handed.splitlines()[:1] != [f"branch={taken['branch']}"]:
+            fail(f"handoff must print the task branch first: {handed!r}")
         record = read_json(folder / "task.json")
         if Path(os.path.normpath(folder / record["paths"]["tree"])) != repo.resolve():
             fail(f"handoff after take must make the main clone the task copy: {record!r}")
