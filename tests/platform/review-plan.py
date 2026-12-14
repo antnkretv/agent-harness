@@ -160,6 +160,16 @@ def local_head(state: str) -> str:
                                                      session_cost.values({}, None)))
 
 
+def round_verdict(sha: str) -> str:
+    stamp = {"SHA": sha, "Task": "0" * 64, "Provider": "claude-code"}
+    return local.verdict_body({"marker": "Ревью архитектуры"}, MARK, MARK, "changes", "", stamp, session_cost.values({}, None))
+
+
+report("второй круг берет базой дельты голову первого, третий - голову второго, первый - базу задачи",
+       ("", "a" * 40, "b" * 40),
+       tuple(local.checked_head(found, "Ревью архитектуры") for found in ([], [round_verdict("a" * 40)],
+                                                                          [round_verdict("a" * 40), round_verdict("b" * 40)])))
+
 head_ok = local_head("approve")
 head_block = local_head("changes")
 

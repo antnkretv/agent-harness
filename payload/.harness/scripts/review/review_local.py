@@ -315,6 +315,11 @@ def run(args: argparse.Namespace) -> int:
         raise
 
 
+def checked_head(verdicts: list[str], marker: str) -> str:
+    return next((review_policy.head_of(body) for body in reversed(verdicts)
+                 if review_policy.MARKUP.sub("", review_policy.headline(body)).startswith(marker)), "")
+
+
 def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, kind: str) -> int:
     values = local_config(base_reader(base), base)
     reason = text_templates.local_round(values["mark"], args.reason)
@@ -351,9 +356,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
     passes = []
     for entry in entries:
         name = entry["id"]
-        marker = review_policy.marker(entry)
-        since = next((review_policy.head_of(body) for body in reversed(verdicts)
-                      if review_policy.MARKUP.sub("", review_policy.headline(body)).startswith(marker)), "")
+        since = checked_head(verdicts, review_policy.marker(entry))
         own = os.path.join(work, f"{name}-input")
         shutil.copytree(data, own)
         review_inputs.write_fixes(head, own, since, head_sha, base_sha)
