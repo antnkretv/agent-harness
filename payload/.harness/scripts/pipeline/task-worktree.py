@@ -45,13 +45,11 @@ def main() -> int:
 
     try:
         if args.command == "start":
-            from pipeline_next import attach, entry
+            from pipeline_next import attach
 
             workspace = Workspace(root)
-            given = entry(root, args.base)
-            given.update({"worktree": "true"} if args.worktree else {})
-            data = workspace.start(issue=args.issue, key=args.key, kind=args.type, base=given.get("base", ""),
-                                   change=args.change, terms=given)
+            data = workspace.start(issue=args.issue, key=args.key, kind=args.type, change=args.change,
+                                   flags={"base": args.base, "worktree": "true" if args.worktree else ""})
             attach(root, data)
             emit(data)
         elif args.command == "take":

@@ -383,7 +383,7 @@ class Workspace:
                         self.unbound(data, change)
                         self.follow(data, pull)
                     return data
-        return self.start(issue=issue, key=key, kind=kind, base=base, change=change)
+        return self.start(issue=issue, key=key, kind=kind, change=change, flags={"base": base}, heard=False)
 
     def bind(self, change: int) -> None:
         branch = git("branch", "--show-current", cwd=self.root)
@@ -417,8 +417,11 @@ class Workspace:
                 self.run_mark(self.validate(self.root)["branch"], True)
             yield
 
-    def start(self, *, issue: str = "", key: str = "", kind: str = "", base: str = "", change: int = 0,
-              terms: dict | None = None) -> dict:
+    def start(self, *, issue: str = "", key: str = "", kind: str = "", change: int = 0, flags: dict | None = None,
+              heard: bool = True) -> dict:
+        from pipeline_next import conditions
+
+        terms = conditions(self.root, flags or {}, heard)
         for result in self.reap():
             print(result, file=sys.stderr)
         pull = forge.change(change) if change else None
@@ -426,7 +429,7 @@ class Workspace:
             raise Blocked(msg("workspace_change_mismatch", str(change)))
         if not (pull or issue or kind and key):
             raise Blocked(msg("workspace_identity_required"))
-        base = base or "origin/" + (pull.base if pull else required("git.settings.baseBranch"))
+        base = terms.get("base") or "origin/" + (pull.base if pull else required("git.settings.baseBranch"))
         if not base.startswith("origin/") or not git("remote", "get-url", "origin", cwd=self.root, check=False):
             raise Blocked(msg("workspace_base_invalid", base))
         git("check-ref-format", "refs/heads/" + base[7:], cwd=self.root)
@@ -492,7 +495,7 @@ class Workspace:
                     return data
             from facts_review import task_terms
 
-            given = task_terms(base, terms or {})
+            given = task_terms(base, terms)
             apart = given["worktree"] == "true"
             if apart and (path.exists() or linked(path)):
                 raise Blocked(msg("workspace_collision", branch, path))
