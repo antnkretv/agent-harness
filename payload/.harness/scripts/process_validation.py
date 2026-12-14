@@ -984,7 +984,8 @@ def diverged(problems: list[str]) -> int:
 
 def check_prompts(problems: list[str]) -> None:
     for kind, spec in KINDS.items():
-        check_target(spec["commonPrompt"], msg("pipeline_where_agent_prompt", kind), problems)
+        for path in spec["commonPrompts"]:
+            check_target(path, msg("pipeline_where_agent_prompt", kind), problems)
     for item in agent_prompts():
         check_target(item["prompt"], msg("pipeline_where_agent_prompt", item["id"]), problems)
         for key in ("allow", "deny"):

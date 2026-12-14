@@ -1,24 +1,25 @@
 # draft-pr
 
-1. Push branch и открой draft PR в базу задачи: ее называет инструкция шага и поле `base` вывода
-   `task-worktree.py start`, без флага входа `--base` это `{{git.settings.baseBranch}}` (хотфикс - в `{{git.settings.releaseBranch}}`). Описание начни с заготовки формы
-   `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody` (печатает ее в stdout) и собери командой
-   `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=-`, подав заполненную заготовку в stdin:
-   разделы заполняешь по [`.harness/kit/process.md` §3](../../../process.md#3-pull-requests), разметку формы
-   соблюдаешь по [`templates.md`]({{harness.docs}}/templates.md#где-лежат), а затраты разработки команда подставит сама. С issue добавь
+1. **Открытие.** Запушь ветку и открой черновой PR в базу задачи. Базу называет инструкция шага и поле
+   `base` вывода `task-worktree.py start`; без флага входа `--base` это `{{git.settings.baseBranch}}`,
+   у хотфикса - `{{git.settings.releaseBranch}}`. Если PR уже есть, переиспользуй его.
+2. **Описание.** Заготовку печатает
+   `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody`. Заполни
+   разделы по [`.harness/kit/process.md` §3](../../../process.md#3-pull-requests) с разметкой по
+   [`templates.md`]({{harness.docs}}/templates.md#где-лежат) и подай заготовку в stdin
+   `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=-`.
+   Затраты разработки команда подставит сама. С issue добавь
    {{#if module:tracker/jira}}`--issue PROJ-123` (строка `Closes PROJ-123`), а если приемка задачи продолжается после этого PR - `--refs PROJ-123`.{{else}}`--issue N` (строка `Closes #N`), а если приемка задачи продолжается после этого PR - `--refs N`.{{/if}}
-   Правленое описание собери той же командой с `--change <PR>` из новой заготовки: перенеси в ее слоты
-   разделы опубликованного описания. `--issue` и `--refs` оставь,
-   только если меняешь связи с задачей: что команда переносит из опубликованного описания, называет
-   [`templates.md`]({{harness.docs}}/templates.md#тексты-агента).
-   Вывод `render` публикуй без правок и без файла: новое описание - при открытии PR, правленое - коннектором поставщика кода или
-   командой `./.harness/hooks/python.cmd .harness/kit/lib/forge.py edit-change <PR> --body -` с выводом `render` в stdin.
-   Без коннектора PR открывает команда `./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head <ветка> --base <база> --title "<заголовок>" --body - --draft`.
-   Заголовок - по [`.harness/kit/process.md` §3](../../../process.md#3-pull-requests); после смены
-   заголовка коммита его меняет `forge.py edit-change <PR> --title "<заголовок>"`, с `--body` или без.
-2. **Номер PR.** Регистрировать PR не нужно: номер PR за веткой конвейер запишет сам, а PR trailer
-   следующим commits поставит `commit-msg`.
-
-Если PR уже существует, переиспользуй его. Не переписывай первые commits ради
-trailer. Заголовок и commits идут по шаблону `commit/title`; тело описывает результат и проверки,
-а не процесс работы агента.
+   Вывод `render` публикуй без правок и без файла: коннектором поставщика кода или командой
+   `./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head <ветка> --base <база> --title "<заголовок>" --body - --draft`.
+3. **Правка описания.** Собери описание той же командой с `--change <PR>`, перенеся в слоты новой
+   заготовки разделы опубликованного описания. `--issue` и `--refs` давай, только если меняешь связи с
+   задачей: что команда переносит сама, называет
+   [`templates.md`]({{harness.docs}}/templates.md#тексты-агента). Опубликуй коннектором или
+   `forge.py edit-change <PR> --body -` с выводом `render` в stdin.
+4. **Заголовок** - по [`.harness/kit/process.md` §3](../../../process.md#3-pull-requests). После смены
+   заголовка коммита поменяй его `forge.py edit-change <PR> --title "<заголовок>"`, с `--body` или без.
+   Заголовок PR и коммиты идут по шаблону `commit/title`; их тело описывает результат и проверки, а не
+   процесс работы агента.
+5. **Номер PR** регистрировать не нужно: конвейер запишет его за веткой, а трейлер `PR` следующим
+   коммитам поставит `commit-msg`. Первые коммиты ради трейлера не переписывай.

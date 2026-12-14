@@ -61,7 +61,7 @@ def runner_for(name: str, kind: str) -> dict:
         raise ValueError(msg("pipeline_runner_kind_unknown", name, repr(kind), ', '.join(RUNNER_KINDS)))
     spec = KINDS[kind]
     return {"kind": kind, "model": spec["model"], "effort": spec["efforts"].get(effort(name), ""), "tools": tools(name),
-            "commonPrompt": spec["commonPrompt"]}
+            "commonPrompts": spec["commonPrompts"]}
 
 
 def selected_runner(name: str) -> dict:
@@ -128,7 +128,7 @@ def session(name: str, change: str = "", data: str = "", decided: str = "", kind
 
 def agent_text(entry: dict, runner: dict) -> str:
     parts = []
-    for path in (entry.get("prompt", ""), runner["commonPrompt"]):
+    for path in (entry.get("prompt", ""), *runner["commonPrompts"]):
         try:
             with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
                 parts.append(handle.read().strip())
