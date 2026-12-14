@@ -80,7 +80,7 @@ def one_of(values: list[str]):
 
 def matching(pattern: str):
     def parse(raw):
-        text = str(raw).strip()
+        text = present(raw)
         if not re.fullmatch(pattern, text):
             raise ValueError(msg("answer_pattern", text, pattern))
         return text
