@@ -5,7 +5,7 @@
 				"hooks": [
 					{
 						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" forge-text-lint claude",
-						"statusMessage": "Проверка текста перед отправкой в GitHub...",
+						"statusMessage": "Проверка текста перед публикацией в GitHub",
 						"timeout": 60,
 						"type": "command"
 					}

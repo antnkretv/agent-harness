@@ -16,7 +16,7 @@
 				"hooks": [
 					{
 						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" --fetch session-start claude",
-						"statusMessage": "Настройка окружения (toolchain из манифеста проекта)...",
+						"statusMessage": "Подготовка окружения сессии",
 						"timeout": 900,
 						"type": "command"
 					}
@@ -58,11 +58,11 @@
 		],
 		"PostToolUse": [
 			{
-				"matcher": "Edit|Write",
+				"matcher": "Edit|Write|MultiEdit",
 				"hooks": [
 					{
 						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" comments-file",
-						"statusMessage": "Слой комментариев по изменённому файлу…",
+						"statusMessage": "Проверка комментариев в измененном файле",
 						"timeout": 120,
 						"type": "command"
 					}
@@ -74,7 +74,7 @@
 				"hooks": [
 					{
 						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-gate claude stop",
-						"statusMessage": "Конвейер разработки: следующий шаг…",
+						"statusMessage": "Проверка шага конвейера",
 						"timeout": 180,
 						"type": "command"
 					}
