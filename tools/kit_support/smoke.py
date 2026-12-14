@@ -135,6 +135,7 @@ def kit_cache() -> Path:
 GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
 RULES_OFF = ("comment-layer",)
+CI_AGENTS = ("developer", "reviewer")
 PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
 LSP_CONFIG = ".harness/kit/utils/provisioning/lsp-mcp.json"
 LSP_SERVERS = {"dotnet": "csharp", "node": "typescript"}
@@ -879,11 +880,33 @@ class Smoke:
     def bare(self) -> None:
         """Голая установка: ah init на пустом репозитории без ответов ставит только ядро, verify - без ошибок."""
         self.bootstrap()
-        if not self.answered("bare_init", self.init()):
+        done = self.init()
+        if not self.answered("bare_init", done):
             return
+        settings = catalog()["modules"]["agents"]["settings"]
+        written = self.read_json(PROJECT)["modules"]["agents"]["settings"]
+        self.check("ci_agents_unasked", not any(title.startswith(settings[key]["question"]) for key in CI_AGENTS for title in done.asked)
+                   and all(written[key] == catalog()["modules"]["agents"]["default"][0] for key in CI_AGENTS))
         self.check("bare_no_servers", not any((self.repo / path).exists() for path in (".mcp.json", ".cursor/mcp.json", LSP_CONFIG)))
         self.commit("chore: установка комплекта")
         self.expect("bare_verify", self.harness("verify"))
+        done = self.terminal(self.installer() + ["change", "--target", str(self.repo)],
+                             keys={catalog()["modules"]["review"]["question"]: [b"\x1b[A", ENTER]})
+        self.check("ci_agents_reasked", done.code == 0 and all(any(title.startswith(settings[key]["question"]) for title in done.asked)
+                                                               for key in CI_AGENTS))
+
+    def piped(self) -> None:
+        self.bootstrap()
+        self.owner_answers["modules.agents"] = "claude-code,cursor"
+        modules = catalog()["modules"]
+        up, down = b"\x1b[A", b"\x1b[B"
+        done = self.init(keys={modules["review"]["question"]: [up, ENTER],
+                               modules["agents"]["settings"]["developer"]["question"]: [down, ENTER]})
+        if self.answered("piped_init", done):
+            project = self.read_json(PROJECT)
+            written = project["modules"]["agents"]["settings"]
+            self.check("ci_agents_asked", (written["developer"], written["reviewer"]) == ("cursor", "claude-code")
+                       and project["modules"]["review"]["enabled"] is True)
 
     def relocated(self) -> None:
         self.bootstrap()
@@ -1190,6 +1213,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         report.reported()
         fresh = Smoke(kit_folder, [], root / "fresh")
         fresh.fresh()
+        piped = Smoke(kit_folder, [], root / "piped")
+        piped.piped()
         relocated = Smoke(kit_folder, [], root / "relocated")
         relocated.relocated()
         ruled = Smoke(kit_folder, [], root / "ruled")
@@ -1212,6 +1237,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, relocated, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, piped, relocated, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

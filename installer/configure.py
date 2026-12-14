@@ -119,12 +119,20 @@ def configured(s: Session) -> dict:
     forge = forge_of(s, origin)
     tracker_of(s, forge)
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
-    for key in ("developer", "reviewer"):
-        meta, holder = s.catalog["modules"]["agents"]["settings"][key], "modules.agents.settings"
-        titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
-        s.ask(Question(f"{holder}.{key}", "single", meta["question"], titles, agents[0], one_of(agents)))
     s.ask(yesno("modules.ci", s.catalog["modules"]["ci"]["question"], OFF))
     review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
+    turned = review == ON and not installed_on(s.root, "review")
+    for key in ("developer", "reviewer"):
+        ident = f"modules.agents.settings.{key}"
+        if review == ON:
+            if turned and ident not in s.incoming:
+                s.answers.pop(ident, None)
+            titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
+            s.ask(Question(ident, "single", s.catalog["modules"]["agents"]["settings"][key]["question"], titles, agents[0],
+                           one_of(agents)))
+        else:
+            kept = s.stored(ident, one_of(agents))
+            s.pick(ident, agents[0] if kept is MISSING else kept)
     mode = "ci" if review == ON else "local"
     if "modules.review" in s.incoming:
         s.pick("modules.agents.settings.review", mode)
@@ -141,6 +149,11 @@ def configured(s: Session) -> dict:
                **({"apps": apps} if apps else {}), "modules": modules}
     rules = rule_entries(s, enabled(project), own.pop("rules"))
     return {**project, **({"rules": rules} if rules else {}), **{key: value for key, value in own.items() if value}}
+
+
+def installed_on(root: Path | None, name: str) -> bool:
+    target = root / PROJECT if root is not None else None
+    return target is not None and target.is_file() and is_on(modules_of(load_json(target, msg("no_project", target))).get(name))
 
 
 def rule_entries(s: Session, paths: frozenset[str], given: dict) -> dict:

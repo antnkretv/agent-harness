@@ -121,7 +121,7 @@
       }
     },
     "agents": {
-      "question": "Какие агенты?",
+      "question": "Какие агенты подключаем?",
       "select": {"min": 1},
       "default": ["cursor"],
       "required": true,
@@ -138,14 +138,14 @@
           "values": ["claude-code", "codex", "cursor"],
           "kind": "decision",
           "default": "cursor",
-          "question": "Агент разработки?"
+          "question": "Агент разработки в CI?"
         },
         "reviewer": {
           "shape": "choice",
           "values": ["claude-code", "codex", "cursor"],
           "kind": "decision",
           "default": "cursor",
-          "question": "Агент ревью?"
+          "question": "Агент ревью в CI?"
         },
         "pushback": {
           "shape": "choice",
@@ -251,7 +251,7 @@
     },
     "review": {
       "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
-      "question": "Включить ревью в CI?",
+      "question": "Включить конвеер в CI?",
       "agent": "reviewer",
       "events": true,
       "readsIssues": true,
