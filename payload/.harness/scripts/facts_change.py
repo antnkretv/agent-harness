@@ -4,11 +4,13 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 import change_cost
 from ci_common import BASE_BRANCH, forge, git, git_run, methodology, msg, processes, tracker
-from manifest import module_setting, project
+from executables import executable
+from manifest import catalog_spec, extensions, module_setting, project
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -73,7 +75,8 @@ def note_clarify(context, step, args, head: str = ""):
     def change(fresh: dict) -> None:
         clarify = fresh.setdefault("clarify", {})
         if args.question:
-            clarify.update(questions=clarify.get("questions", []) + args.question, answered=False, done=False)
+            clarify.update(questions=([] if clarify.get("done") else clarify.get("questions", [])) + args.question,
+                           answered=False, done=False)
         waiting = clarify.get("questions") and not clarify.get("answered")
         if args.clarified or args.assume and not waiting:
             clarify["done"] = True
@@ -116,10 +119,39 @@ def observe_base(pipeline) -> dict:
     return {'base': base}
 
 
+def planner(state: dict) -> dict | None:
+    if state.get("entry", {}).get("plan") != "true":
+        return None
+    found = next((catalog_spec(f"plan/{name}").get("plan") for name in extensions("plan")), None)
+    if not found:
+        raise RuntimeError(msg("gate_plan_off"))
+    return found
+
+
+def task_commits(context) -> int:
+    return int(git("rev-list", "--count", "--no-merges", context.data["base"] + "..HEAD", cwd=context.path))
+
+
+def planned(context, stage: dict, step: dict):
+    found = planner(context.state)
+    if found is None or context.remembered("plan_commits") is not None:
+        return None
+    if subprocess.run([executable(found["ready"][0]), *found["ready"][1:], "--base", context.data["base"]], cwd=context.path,
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0:
+        context.keep(plan_commits=task_commits(context))
+        return None
+    return act("plan", {"PlanPrompt": (context.path / found["prompt"]).read_text(encoding="utf-8").strip()})
+
+
 def commits(context, stage: dict, step: dict):
     if context.dirty:
         return act("commit")
-    return None if context.committed else act("implement")
+    found = planner(context.state)
+    if not found:
+        return None if context.committed else act("implement", {"ImplementPlan": ""})
+    if task_commits(context) > context.remembered("plan_commits"):
+        return None
+    return act("implement", {"ImplementPlan": "\n\n" + (context.path / found["implement"]).read_text(encoding="utf-8").strip()})
 
 
 def observe_commits(pipeline) -> dict:
@@ -434,7 +466,8 @@ FACTS = {
                       report=assumptions),
     "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
-    "committed": Fact(commits, {"commit": (), "implement": ()}, observe=observe_commits, evidence=observe_commits,
+    "planned": Fact(planned, {"plan": ("PlanPrompt",)}),
+    "committed": Fact(commits, {"commit": (), "implement": ("ImplementPlan",)}, observe=observe_commits, evidence=observe_commits,
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
     "pushed": Fact(pushed, dict.fromkeys(("push", "pull", "rewritten"), ("TaskBranch",))),

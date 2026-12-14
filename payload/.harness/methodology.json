@@ -138,7 +138,7 @@
       "workspace": "task",
       "until": ["merge/ready"],
       "delegate": ".agents/skills/ah-issue-dev/delegated-task.md",
-      "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none"}
+      "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none", "plan": "(true)?"}
     },
     "ah-release": {"kind": "skill", "pipeline": "release", "workspace": "main", "module": "release/tag-flow", "flags": {"merge": "human|agent"}},
     "issue": {"kind": "agent", "module": "ci/issue", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
@@ -176,7 +176,8 @@
           "guard": true,
           "prompts": {"wait": {"id": "clarify-wait"}, "answered": {"id": "clarify-answered"}}
         },
-        {"id": "sync-base", "executor": "agent", "needs": ["clarified"], "done": ["base-merged"]},
+        {"id": "plan", "executor": "agent", "needs": ["clarified"], "done": ["planned"]},
+        {"id": "sync-base", "executor": "agent", "needs": ["planned"], "done": ["base-merged"]},
         {"id": "implement", "executor": "agent", "needs": ["base-merged"], "done": ["committed"], "gates": ["commit-format"]}
       ]
     },

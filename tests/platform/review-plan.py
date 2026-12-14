@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = str(Path(__file__).resolve().parents[2])
 runpy.run_path(os.path.join(ROOT, ".harness", "kit", "scripts", "script_paths.py"))
-from ci_common import methodology
+from ci_common import git, methodology
 import review_policy as plan
 import review_verdict as verdict
 import review_local as local
@@ -316,6 +316,63 @@ for review in (False, True):
     modes += [facts_review.task_terms("probe-base", {})["review"], facts_review.task_terms("probe-base", {"review": "local"})["review"]]
 report("круг ревью идет в CI только при включенном ci.review, флаг --review local его перекрывает", ["local", "local", "ci", "local"], modes)
 
+from manifest import catalog_spec, module_paths
+
+if "plan/speckit" in module_paths():
+    contract = catalog_spec("plan/speckit")["plan"]
+
+    class Probe(SimpleNamespace):
+        def remembered(self, name, default=None):
+            return self.facts.get(name, default)
+
+        def keep(self, **fields):
+            self.facts.update(fields)
+
+    def commit(work: Path, title: str) -> None:
+        git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", title,
+            cwd=work)
+
+    kept_extensions = facts_change.extensions
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        git("init", "-q", cwd=work)
+        (work / ".harness").mkdir()
+        (work / ".harness" / "kit").symlink_to(Path(ROOT, ".harness", "kit").resolve(), target_is_directory=True)
+        (work / ".git" / "info" / "exclude").write_text("/.harness/\n", encoding="utf-8")
+        commit(work, "base")
+        base = git("rev-parse", "HEAD", cwd=work)
+        planning = Probe(state={"entry": {"plan": "true"}}, path=work, data={"base": base}, dirty=False, facts={})
+        plain = Probe(state={"entry": {}}, path=work, data={"base": base}, dirty=False, committed=False, facts={})
+        plan_text = (work / contract["prompt"]).read_text(encoding="utf-8").strip()
+        try:
+            report("без --plan шага plan нет, implement без промпта расширения", (None, ""),
+                   (facts_change.planned(plain, {}, {}), facts_change.commits(plain, {}, {}).values["ImplementPlan"]))
+            track = work / "specs" / "001-probe"
+            track.mkdir(parents=True)
+            (track / "tasks.md").write_text("# Задачи\n\n- [ ] T001 проба плана\n", encoding="utf-8")
+            (work / ".specify").mkdir()
+            (work / ".specify" / "feature.json").write_text(json.dumps({"feature_directory": "specs/001-probe"}), encoding="utf-8")
+            waiting = facts_change.planned(planning, {}, {})
+            report("с --plan шаг plan выдает промпт расширения, пока план не закоммичен",
+                   ("plan", plan_text), (getattr(waiting, "variant", ""), getattr(waiting, "values", {}).get("PlanPrompt")))
+            git("add", "-A", cwd=work)
+            commit(work, "plan")
+            implement = facts_change.commits(planning, {}, {}) if facts_change.planned(planning, {}, {}) is None else None
+            report("закоммиченный план закрывает шаг plan, implement без своих коммитов идет по промпту расширения",
+                   (work / contract["implement"]).read_text(encoding="utf-8").strip(),
+                   getattr(implement, "values", {}).get("ImplementPlan", "").strip())
+            commit(work, "implement")
+            report("коммит после плана закрывает implement", None, facts_change.commits(planning, {}, {}))
+            facts_change.extensions = lambda module: {}
+            try:
+                facts_change.planner({"entry": {"plan": "true"}})
+            except RuntimeError:
+                refused = True
+            else:
+                refused = False
+            report("с --plan без модуля plan вход отказывает", True, refused)
+        finally:
+            facts_change.extensions = kept_extensions
 
 print()
 if failed:

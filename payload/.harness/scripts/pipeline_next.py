@@ -237,6 +237,10 @@ def bound(workspace: Workspace, state: dict) -> dict | None:
     return workspace.load(branch)
 
 
+def switch(pattern: str) -> bool:
+    return bool(re.fullmatch(pattern, ""))
+
+
 def spoken(root: Path, prompt: str) -> dict | None:
     called = skill_call(prompt)
     if not called:
@@ -246,6 +250,9 @@ def spoken(root: Path, prompt: str) -> dict | None:
     entry = {} if spec["pipeline"] == pipeline_of({}) else {"pipeline": spec["pipeline"]}
     while words and words[0].startswith("--"):
         flag, value = words[0][2:], "".join(words[1:2])
+        if flag in spec["flags"] and switch(spec["flags"][flag]):
+            entry[flag], words = "true", words[1:]
+            continue
         if flag not in spec["flags"] or not re.fullmatch(spec["flags"][flag], value):
             return {"error": " ".join(words[:2])}
         entry[flag] = value
@@ -274,6 +281,7 @@ def enter(root: Path, state: dict) -> dict:
             heard["base"] = "origin/" + heard["base"].removeprefix("origin/")
         known = state.get("entry", {})
         entry_module(pipeline_of(heard))
+        facts_change.planner({"entry": heard})
         if known and pipeline_of(known) != pipeline_of(heard):
             leave = next_command(state, pipeline_of(known)) + " --leave"
             raise RuntimeError(msg("gate_entry_pipeline", engine.skill_of(pipeline_of(heard)), leave))
@@ -826,8 +834,14 @@ def after_close(root: Path, starting: bool, paths: list[Path]) -> str:
 def inherited(state: dict) -> str:
     entry = state.get("entry", {})
     skill = engine.skill_of(pipeline_of(entry))
-    flags = [f"--{flag} {str(entry[flag]).removeprefix('origin/') if flag == 'base' else entry[flag]}"
-             for flag in engine.skills()[skill]["flags"] if flag in entry]
+    known = engine.skills()[skill]["flags"]
+    flags = []
+    for flag in (flag for flag in known if flag in entry):
+        if switch(known[flag]):
+            flags += [f"--{flag}"] if entry[flag] == "true" else []
+        else:
+            value = str(entry[flag])
+            flags.append(f"--{flag} {value.removeprefix('origin/') if flag == 'base' else value}")
 
     return " ".join([agent(state.get("agent", "")).provider["skillPrefix"] + skill, *flags])
 

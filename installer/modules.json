@@ -338,6 +338,11 @@
         "speckit": {
           "title": "Spec Kit",
           "machineText": [".specify/", "specs/"],
+          "plan": {
+            "prompt": ".harness/kit/plan/speckit/plan.md",
+            "implement": ".harness/kit/plan/speckit/implement.md",
+            "ready": ["python3", ".harness/kit/plan/speckit/ready.py"]
+          },
           "fragments": {
             "document-roles": "| `specs/<track>/` | активное требование и план |\n| [`specs/README.md`](../../specs/README.md) | статусы треков |\n| `.specify/memory/constitution.md` | принципы проекта |\n| `.specify/templates/` | шаблоны артефактов Spec Kit |\n",
             "document-conventions": " и артефакты Spec Kit в `specs/`",
