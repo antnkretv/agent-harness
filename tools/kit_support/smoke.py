@@ -556,6 +556,11 @@ class Smoke:
                                  "--title", "chore: проба", "--body", "-"], cwd=self.repo, env=ENV, input="без маркера\n",
                                 capture_output=True, text=True, encoding="utf-8")
         self.check("open_change_stdin", opened.returncode == 1 and bool(opened.stderr.strip()))
+        spoken = "текст вместо пути " * 40
+        passed = [subprocess.run([sys.executable, ".harness/kit/lib/" + tool, *command, "--body", spoken], cwd=self.repo, env=ENV,
+                                 capture_output=True, text=True, encoding="utf-8")
+                  for tool, command in (("forge.py", ["comment", "1"]), ("tracker.py", ["update", "PROJ-1"]))]
+        self.check("body_text_refused", all(done.returncode != 0 and spoken not in done.stderr for done in passed))
         self.restore()
         self.write(folder + "comment/note.md", "${AgentReply}\n")
         self.expect("project_template_path", self.harness("verify", "--no-probes"), -1, reason=folder + "comment/note.md")
