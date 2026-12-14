@@ -157,9 +157,11 @@ def edit_cases(work: Path) -> None:
         report("шаг без отчета зовет субагента упрощения", outcome.variant == "launch", str(outcome))
         prompt, response = facts_change.edit_files(context, "simplify")
         prepare("simplify")
+        given = prompt.read_text(encoding="utf-8")
         before = context.head
         commit("refactor: упрощение")
-        report("без вызова субагента в журнале сессии шаг не закрыт", not run("simplify") and check(context, {}, {}).variant == "launch")
+        report("без вызова субагента в журнале сессии шаг не закрыт, выданный промпт не меняется",
+               not run("simplify") and check(context, {}, {}).variant == "launch" and prompt.read_text(encoding="utf-8") == given)
         other = work / "other.prompt.md"
         other.write_text("другой промпт", encoding="utf-8")
         journaled(journal, other, answer)
@@ -214,7 +216,7 @@ def edit_cases(work: Path) -> None:
         report("до черновика PR новая голова требует нового упрощения", check(context, {}, {}).variant == "launch")
 
         def answered(name: str, lines: list[str]) -> bool:
-            prompt = facts_change.edit_files(context, name)[0]
+            prompt = facts_change.issued(context, name)
             journal.write_text("", encoding="utf-8")
             journaled(journal, prompt, "\n".join(lines))
             return run(name)
@@ -227,9 +229,11 @@ def edit_cases(work: Path) -> None:
         asked = prompt.read_text(encoding="utf-8")
         clean = [f"- {number}: нет: дифф пункта не касается" for number in numbers]
         refused = not answered("self-check", [f"- {numbers[0]}: нет: вынесено отдельной задачей"] + clean[1:])
-        report("отчет шага с отсрочкой не принят, промпт перезапуска несет отказ",
-               refused and prompt.read_text(encoding="utf-8").startswith(asked + "\n\n")
-               and facts_change.edited("self-check")(context, {}, {}).variant == "launch")
+        fresh = facts_change.issued(context, "self-check")
+        report("отчет шага с отсрочкой не принят, выданный промпт цел, отказ несет новый промпт перезапуска",
+               refused and prompt.read_text(encoding="utf-8") == asked and fresh != prompt
+               and fresh.read_text(encoding="utf-8").startswith(asked + "\n\n")
+               and facts_change.edited("self-check")(context, {}, {}).values.get("PromptPath") == fresh)
         report("перезапуск шага с отказом дает новый отчет той же головы", answered("self-check", clean)
                and facts_change.edited("self-check")(context, {}, {}) is None)
         done = subprocess.run([sys.executable, str(tree / ".harness/kit/scripts/text_templates.py"), "render", "change/description",
