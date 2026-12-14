@@ -15,7 +15,7 @@ import sys
 import time
 
 from agent_hook import agent, hooked, skill_call
-from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
+from ci_common import change_env, forge, git, kit_stale, moment, msg
 from executables import executable
 from manifest import ENTRY, TASK, common_dir, json_file, module_paths, session_folder, state_file, task_folder, tasks_dir
 import pipeline_engine as engine
@@ -37,6 +37,7 @@ WATCH_SECONDS = 300
 WATCH_DAYS = 14
 WAIT_SECONDS = 100
 STALL = 2
+GATE_MARKS = ("OK   ", "SKIP ", "FAIL ", "ERR  ", "NONE ")
 
 @dataclass(frozen=True)
 class Step:
@@ -370,7 +371,7 @@ def key_of(step: Step) -> str:
 
 def stalled(state: dict, step: Step) -> bool:
     stall = state.get("stall", {})
-    return stall.get("key") == key_of(step) and stall.get("count", 0) >= STALL
+    return stall.get("key") == (step.key or step.id) and stall.get("count", 0) >= STALL
 
 
 class Course:
@@ -918,9 +919,9 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
             reply.append("" if fresh.get("reported") == key else step.text)
             fresh["reported"] = key
             return
-        stall = fresh.get("stall", {})
-        count = stall.get("count", 0) + 1 if stall.get("key") == key else 1
-        fresh["stall"] = {"key": key, "count": count}
+        stall, place = fresh.get("stall", {}), step.key or step.id
+        count = stall.get("count", 0) + 1 if stall.get("key") == place else 1
+        fresh["stall"] = {"key": place, "count": count}
         told = "\n\n" + reported(fresh, msg("gate_stall", step.id, STALL, next_command(state) + " --leave")) if count == STALL else ""
         reply.append("" if count > STALL else step.text + told)
 
@@ -959,8 +960,14 @@ def run_command(step: dict, data: dict, log: Path, green: str = "", full: bool =
     with log.open("w", encoding="utf-8") as handle:
         code = subprocess.run(command, cwd=data["path"], env=env, stdout=handle, stderr=subprocess.STDOUT,
                               check=False).returncode
-    tail = log_tail(log, 15).rstrip()
-    print(tail)
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    print("\n".join(lines[-15:]))
+    end = max((index for index, line in enumerate(lines) if line.startswith(GATE_MARKS)), default=-1)
+    start = end
+    while start > 0 and lines[start - 1].startswith(GATE_MARKS):
+        start -= 1
+    failed = [line for line in lines[start:end + 1] if line.startswith(("FAIL ", "ERR "))] if end >= 0 else []
+    tail = "\n".join([*failed, str(log)]) if failed else "\n".join(lines[-15:]) if code else ""
     return {"ok": code == 0, "tail": tail}
 
 

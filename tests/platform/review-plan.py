@@ -301,7 +301,7 @@ report("хук запретов сессии агента находит сло�
        (0, ""), (called.returncode, called.stderr.strip()))
 
 stuck = [pipeline_next.Step("review", f"круг не выполнен: таймаут {n}", key="change/review") for n in range(3)]
-counted = {"stall": {"key": pipeline_next.key_of(stuck[0]), "count": pipeline_next.STALL}}
+counted = {"stall": {"key": stuck[0].key, "count": pipeline_next.STALL}}
 report("шаг без головы с меняющимся текстом останавливается на втором повторе", True,
        all(pipeline_next.stalled(counted, step) for step in stuck[1:]))
 
@@ -377,6 +377,30 @@ if "plan/speckit" in module_paths():
             report("с --plan без модуля plan вход отказывает", True, refused)
         finally:
             facts_change.extensions = kept_extensions
+
+
+with tempfile.TemporaryDirectory() as folder:
+    log = Path(folder) / "gates.log"
+    printed = ("print('FAIL src/app.test.ts\\n\\nOK   lint (1 s)\\nSKIP prose (0 s) - выключено\\nFAIL build: npm run build (3 s) - код 1'"
+               "'\\nГейты проекта: отказов 1 из 3.'); raise SystemExit(1)")
+    outcome = pipeline_next.run_command({"command": [sys.executable, "-c", printed]}, {"path": folder}, log)
+    report("в промпт шага из отчета гейтов идут только проваленные гейты и путь к журналу",
+           ["FAIL build: npm run build (3 s) - код 1", str(log)], outcome["tail"].splitlines())
+
+kept_flow = (pipeline_next.evaluate, pipeline_next.update, pipeline_next.remember, pipeline_next.running)
+try:
+    stall_state: dict = {"entry": {}}
+    heads = iter(["h1", "h2", "h3"])
+    pipeline_next.evaluate = lambda root, state: pipeline_next.Step(id="simplify", text="шаг", key="simplification/simplify",
+                                                                    head=next(heads))
+    pipeline_next.update = lambda root, change: (change(stall_state), stall_state)[1]
+    pipeline_next.remember = lambda *args: None
+    pipeline_next.running = lambda root: False
+    replies = [pipeline_next.on_stop(Path(ROOT), stall_state) for _ in range(3)]
+    report("повтор шага считается по шагу, а не по голове: второй повтор называет --leave, третьего нет",
+           (True, True, ""), (replies[0] == "шаг", "--leave" in replies[1], replies[2]))
+finally:
+    pipeline_next.evaluate, pipeline_next.update, pipeline_next.remember, pipeline_next.running = kept_flow
 
 print()
 if failed:
