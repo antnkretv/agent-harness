@@ -53,8 +53,10 @@
     {"glob": "docs/**", "module": "core", "role": "seed"}
   ],
   "files": {
+    ".agents/rules/ah-adr.md": {"role": "managed", "render": true},
     ".agents/rules/ah-code-comments.md": {"role": "managed", "extend": ".agents/rules/code-comments.md"},
     ".agents/rules/ah-documentation.md": {"role": "managed", "render": true, "extend": ".agents/rules/documentation.md"},
+    ".agents/rules/ah-log-messages.md": {"role": "managed"},
     ".agents/rules/ah-scope-findings.md": {"role": "managed", "render": true},
     ".agents/rules/ah-specs.md": {"module": "plan/speckit", "role": "managed", "render": true},
     ".agents/rules/ah-test-usefulness.md": {"role": "managed", "extend": ".agents/rules/test-usefulness.md"},

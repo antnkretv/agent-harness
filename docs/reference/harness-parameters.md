@@ -406,12 +406,12 @@ methodology с настройкой `tools` расширения `ci/issue` ил
 `alwaysApply` для Cursor, `paths` для Claude Code, матчеры на одни пути. Правило не ссылается на правила,
 скиллы и хуки в каталоге агента: их видит один агент.
 
-Правила комплекта называются с префиксом `ah-`, как его скиллы: `ah-text.md`, `ah-code-comments.md`,
-`ah-test-usefulness.md`, `ah-documentation.md`, `ah-scope-findings.md` и `ah-specs.md`. Они обновляются вместе с
-комплектом, и проект их не правит: гейт `harness-files` отклоняет правку. Дополнение проекта к норме - свое
-правило рядом с тем же именем без префикса (`text.md`, `code-comments.md`, `test-usefulness.md`,
-`documentation.md`) и теми же матчерами: агент читает оба правила. Глоссарий `product-terms.md` - заготовка,
-его ведет проект.
+Правила комплекта называются с префиксом `ah-`, как его скиллы: `ah-text.md`, `ah-log-messages.md`,
+`ah-code-comments.md`, `ah-test-usefulness.md`, `ah-documentation.md`, `ah-adr.md`, `ah-scope-findings.md` и
+`ah-specs.md`. Они обновляются вместе с комплектом, и проект их не правит: гейт `harness-files` отклоняет
+правку. Дополнение проекта к норме - свое правило рядом с тем же именем без префикса (`text.md`,
+`code-comments.md`, `test-usefulness.md`, `documentation.md`) и теми же матчерами: агент читает оба правила.
+Глоссарий `product-terms.md` - заготовка, его ведет проект.
 
 В каталогах агентов правила лежат только ссылками `.claude/rules/<подкаталог>/<имя>.md` и
 `.cursor/rules/<подкаталог>/<имя>.mdc` с именем и подкаталогом правила; скиллы Claude Code читает
