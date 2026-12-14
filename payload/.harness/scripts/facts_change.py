@@ -301,6 +301,7 @@ ANSWERS = {TOKENS["change"]: re.compile(rf"{TOKENS['kept']}|{TOKENS['reverted']}
            TOKENS["finding"]: re.compile(rf"{TOKENS['fixed']}: (?P<commit>[0-9a-f]{{7,40}})|{TOKENS['rejected']}: \S.*")}
 ANSWER = re.compile(r"(\d+): *(\S.*)")
 POINTS = re.compile(r"^1\. .*?(?=\n\n|\Z)", re.M | re.S)
+TITLE = re.compile(r"^(\d+)\. \*\*(.+?)\.\*\*", re.M)
 BUILD = ["python3", ".harness/kit/scripts/check/check-all.py"]
 
 
@@ -329,8 +330,11 @@ def inert(text: str) -> str:
 
 def write(context, path: str, name: str, data: dict) -> str:
     answers = json.loads(data["Answers"])
-    body = "\n".join(f"- {number}. {line[2:]}" + (f"\n  - {answers[str(number)]}" if str(number) in answers else "")
-                     for number, line in enumerate(lines_of(data), 1))
+    titles = dict(TITLE.findall(self_check_points(context))) if name == "self-check" else {}
+    found = [LINE.match(line) for line in lines_of(data)]
+    body = "\n".join(f"- {number}. {titles.get(item['item'], item['item'])}{item.string[item.end('item'):]}"
+                     + (f"\n  - {answers[str(number)]}" if str(number) in answers else "")
+                     for number, item in enumerate(found, 1))
     template, render = REPORTED[name]
     return text_templates.write_report(str(context.path), path, template, data, render(body))
 
