@@ -13,8 +13,8 @@
 ## Инструменты разбора
 
 Скрипты `forge.py`, `tracker.py` и `text_templates.py` (команды `form` и `render`) описаны ниже.
-Телеметрию читай только `./.harness/hooks/python.cmd .harness/kit/scripts/agent/alerts.py` (ниже -
-`alerts.py`), доступ у него на чтение:
+Телеметрию читай только командами `./.harness/hooks/python.cmd .harness/kit/scripts/agent/alerts.py`
+(ниже - `alerts.py`); доступ у них на чтение, а `analysis` публикует разбор:
 
 - `prom '<PromQL>' [--range 3h] [--step 5m] [--end <время>]`, `loki '<LogQL>' [--since 2h] [--limit 100]`;
 - `traces '<TraceQL>' [--since 3h]` и `trace <trace_id>` - трассы Tempo: где запрос тратит время и
