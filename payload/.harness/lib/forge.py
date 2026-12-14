@@ -19,7 +19,7 @@ from manifest import MANIFEST, adapter, git_prefix, harness_file, methodology  #
 from agent_hook import known  # noqa: E402
 from manifest_defaults import GIT  # noqa: E402
 from platform_messages import msg  # noqa: E402
-from rest import emit  # noqa: E402
+from rest import body_file, emit  # noqa: E402
 
 READY_STATUS = "pipeline/ready"
 LOG_LINES = 400
@@ -516,7 +516,6 @@ def pairs(parser: argparse.ArgumentParser, items: list[str]) -> list[tuple[str, 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser()
     commands = root.add_subparsers(dest="command", required=True)
-    body = argparse.FileType("r", encoding="utf-8")
 
     def numbered(name: str) -> argparse.ArgumentParser:
         command = commands.add_parser(name)
@@ -534,20 +533,20 @@ def parser() -> argparse.ArgumentParser:
     numbered("change")
     numbered("notes")
     numbered("reviews")
-    numbered("comment").add_argument("--body", required=True, type=body)
+    numbered("comment").add_argument("--body", required=True, type=body_file)
     label = numbered("label")
     label.add_argument("--add", action="append", default=[], metavar="NAME")
     label.add_argument("--remove", action="append", default=[], metavar="NAME")
     numbered("request-review")
     numbered("ready")
-    numbered("close-change").add_argument("--body", required=True, type=body)
+    numbered("close-change").add_argument("--body", required=True, type=body_file)
     edited = numbered("edit-change")
-    edited.add_argument("--body", type=body)
+    edited.add_argument("--body", type=body_file)
     edited.add_argument("--title")
     opened = commands.add_parser("open-change")
     for option in ("--head", "--base", "--title"):
         opened.add_argument(option, required=True)
-    opened.add_argument("--body", required=True, type=body)
+    opened.add_argument("--body", required=True, type=body_file)
     opened.add_argument("--draft", action="store_true")
     opened.add_argument("--label", action="append", default=[])
     checks = commands.add_parser("checks")

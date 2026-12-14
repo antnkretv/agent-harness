@@ -74,11 +74,7 @@ runtime_channels_from_repo() {
 
 if [ -z "$VERSION" ] && [ -z "$CHANNEL" ]; then
   VERSION="$PINNED"
-  if [ -z "$VERSION" ]; then
-    CHANNEL="$(runtime_channels_from_repo "$SOLUTION_DIR" | sort -t. -k1,1n | tail -n 1)"
-    CHANNEL="${CHANNEL:-LTS}"
-    warn @dotnet_sdk_no_global_json "$CHANNEL"
-  fi
+  [ -n "$VERSION" ] || die @dotnet_sdk_no_global_json "$SOLUTION_DIR"
 fi
 
 

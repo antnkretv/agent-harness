@@ -15,7 +15,7 @@ if HERE not in sys.path:
 from manifest import adapter, required  # noqa: E402
 from template_files import BRANCH_NAME, FLOWS, SLUG, render_title, template_pattern, value_patterns  # noqa: E402
 from platform_messages import msg  # noqa: E402
-from rest import emit  # noqa: E402
+from rest import body_file, emit  # noqa: E402
 
 
 class TrackerError(RuntimeError):
@@ -240,6 +240,9 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
         from text_gate import refusal
 
         body = args.body.read()
+        if not body.strip():
+            print(msg("body_not_file"), file=sys.stderr)
+            return 1
         if args.command == "comment":
             body = sign(body)
         if args.command == "create" and not title_match(ISSUE_TITLE, args.title.strip()):
@@ -274,10 +277,10 @@ def main() -> int:
     for write in (commands.add_parser("comment"),
                   commands.add_parser("update")):
         write.add_argument("key")
-        write.add_argument("--body", required=True, type=argparse.FileType("r", encoding="utf-8"))
+        write.add_argument("--body", required=True, type=body_file)
     create = commands.add_parser("create")
     create.add_argument("--title", required=True)
-    create.add_argument("--body", required=True, type=argparse.FileType("r", encoding="utf-8"))
+    create.add_argument("--body", required=True, type=body_file)
     create.add_argument("--label", action="append", default=[])
     args = parser.parse_args()
     adapter = active()

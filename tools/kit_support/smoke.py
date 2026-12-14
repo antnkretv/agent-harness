@@ -47,7 +47,7 @@ SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_text_forms", [sys.executable, ".harness/tests/text-forms.py"]))
 
 ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
-          and not key.startswith("HARNESS_TASK_")},
+          and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")},
        **IDENTITY, "PYTHONIOENCODING": "utf-8"}
 
 
@@ -314,6 +314,8 @@ class Smoke:
         self.seed(pairs(self.answers()))
         if not self.answered("configure", self.init()):
             return False
+        written = self.read_json(PROJECT).get("docs", {})
+        self.check("docs_existing_only", "features" not in written and all((self.repo / path).exists() for path in written.values()))
         files = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))["files"]
         rules = [path for path, meta in files.items() if path.startswith(".agents/rules/ah-") and meta.get("module") == "core"]
         excluded = (self.repo / ".git/info/exclude").read_text(encoding="utf-8").splitlines()
@@ -556,6 +558,11 @@ class Smoke:
                                  "--title", "chore: проба", "--body", "-"], cwd=self.repo, env=ENV, input="без маркера\n",
                                 capture_output=True, text=True, encoding="utf-8")
         self.check("open_change_stdin", opened.returncode == 1 and bool(opened.stderr.strip()))
+        spoken = "текст вместо пути " * 40
+        passed = [subprocess.run([sys.executable, ".harness/kit/lib/" + tool, *command, "--body", spoken], cwd=self.repo, env=ENV,
+                                 capture_output=True, text=True, encoding="utf-8")
+                  for tool, command in (("forge.py", ["comment", "1"]), ("tracker.py", ["update", "PROJ-1"]))]
+        self.check("body_text_refused", all(done.returncode != 0 and spoken not in done.stderr for done in passed))
         self.restore()
         self.write(folder + "comment/note.md", "${AgentReply}\n")
         self.expect("project_template_path", self.harness("verify", "--no-probes"), -1, reason=folder + "comment/note.md")
@@ -674,6 +681,11 @@ class Smoke:
         """Журнал SARIF сборки гейта ловит заглушенное предупреждение компилятора, а гейт целостности диагностики - ослабление
         severity в .editorconfig."""
         apps = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
+        (self.repo / "src/global.json").unlink()
+        shown = run(self.harness("apply"), self.repo)
+        sdk = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-dotnet-sdk.sh", "--repo", "src", "--no-runtimes"], self.repo)
+        self.restore()
+        self.check("dotnet_unpinned", "src/global.json" in shown.stdout and sdk.returncode == 1)
         self.check("dotnet_architecture_off", bool(apps) and all(app["entries"].get("architecture") == {"enabled": False}
                                                                            for app in apps))
         self.check("dotnet_format_off", all(app["entries"].get("format") == {"enabled": False} for app in apps))
@@ -811,7 +823,7 @@ class Smoke:
         self.restore()
 
     def token_source(self) -> None:
-        """Токен площадки локально берется только из .harness/settings.env, а в CI - только из переменной окружения."""
+        """Токен площадки локально берется из .harness/settings.env, без значения там - из переменной окружения, а в CI - только из нее."""
         read = [sys.executable, "-c", "import sys; sys.path.insert(0, '.harness/kit/lib'); import manifest; "
                                       "print(manifest.environ('GITLAB_TOKEN') or '-')"]
         settings = self.repo / SETTINGS
@@ -832,6 +844,8 @@ class Smoke:
             done = run(read, self.repo, env)
             self.check(step("token_source", name), done.stdout.strip() == said)
         settings.write_text(kept, encoding="utf-8")
+        done = run(read, self.repo, {"GITLAB_TOKEN": "from-os", "CI": ""})
+        self.check("token_source_environment", done.stdout.strip() == "from-os")
 
     def stacked(self, stack: str, absent: tuple[str, ...]) -> None:
         """Проект одного стека: адаптер и гейты другого стека не ставятся, verify проходит, повторный apply ничего

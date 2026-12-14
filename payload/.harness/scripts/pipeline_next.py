@@ -297,12 +297,11 @@ def enter(root: Path, state: dict) -> dict:
     return state
 
 
-def entry(root: Path, base: str) -> dict:
-    given = checked(json_file(heard_file(root)))
-    wanted = given.get("base", "")
-    if base and wanted and base != wanted:
-        raise RuntimeError(msg("gate_entry_base", wanted, base))
-    return {**given, "base": base or wanted}
+def conditions(root: Path, flags: dict, heard: bool = True) -> dict:
+    found, owner = heard_file(root), live(root)
+    if heard and found.is_file() and not (owner and engine.entry_of(state_pipeline(owner))["workspace"] == "main"):
+        return checked(json_file(found))
+    return checked({key: value for key, value in flags.items() if value})
 
 
 def attach(root: Path, data: dict) -> None:
@@ -957,7 +956,7 @@ def resolve(root: Path) -> dict:
         return state
     if not heard_file(root).is_file():
         raise RuntimeError(msg("gate_session_unknown", root))
-    given = checked(json_file(heard_file(root)))
+    given = conditions(root, {})
     if engine.entry_of(pipeline_of(given))["workspace"] != "main":
         return {**fresh_state(""), "entry": given}
     workspace = Workspace(root)

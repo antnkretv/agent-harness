@@ -569,7 +569,7 @@ def stands_of(s: Session) -> None:
 
 
 def docs_entries(s: Session) -> dict:
-    return {**json.loads(json.dumps(DOCS)), **s.value("docs", object_parser, {}, decision=False)}
+    return s.value("docs", object_parser, {}, decision=False)
 
 
 def choice_values(name: str, spec: dict, paths: frozenset[str]) -> tuple[list[str], bool, dict]:

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timezone
 
 from manifest import masked
+from platform_messages import msg
 
 TIMEOUT = 30
 PAGE = 100
@@ -91,3 +94,12 @@ def pages(fetch: Callable[[str], object], path: str, error: type[Exception]) -> 
 
 def emit(value) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=2))
+
+
+def body_file(value: str):
+    if value == "-":
+        return sys.stdin
+    try:
+        return open(value, encoding="utf-8")
+    except (OSError, ValueError):
+        raise argparse.ArgumentTypeError(msg("body_not_file")) from None

@@ -513,6 +513,15 @@ def check_task_folder() -> None:
         if folder.exists():
             fail("cleanup must remove a broken task folder")
 
+        heard = repo / ".harness" / "worktrees" / ".entry.json"
+        heard.write_text(json.dumps({"merge": "agent"}), encoding="utf-8")
+        chosen = started("probe-heard")
+        plain = json.loads(pipeline_tool(repo, "task-worktree.py", "start", "--type", "chore", "--key", "probe-plain", "--json"))
+        terms = [read_json(repo / ".harness" / "worktrees" / data["branch"] / "task.json")["terms"] for data in (taken, chosen, plain)]
+        if ([(found["worktree"], found["merge"]) for found in terms] != [("true", "human"), ("false", "agent"), ("false", "human")]
+                or heard.exists()):
+            fail(f"task terms come from the heard entry, else from the command line, else from the defaults: {terms!r}")
+
 
 def check_release_folder() -> None:
     if not shutil.which("git"):
@@ -529,10 +538,14 @@ def check_release_folder() -> None:
         probe = ("import sys, json; sys.path[:0] = ['.harness/kit/scripts', '.harness/kit/lib']; import script_paths; "
                  "from task_workspace import Workspace; workspace = Workspace('.')\n"
                  "data = workspace.release({'merge': 'agent'})\n"
+                 "from pathlib import Path; from pipeline_next import attach, conditions, heard_file\n"
+                 "heard_file(Path('.')).write_text('{}'); attach(Path('.'), data)\n"
+                 "heard_file(Path('.')).write_text(json.dumps({'merge': 'agent'}))\n"
+                 "fixed = conditions(Path('.'), {'worktree': 'true'}).get('worktree')\n"
                  "workspace.reap()\nkept = workspace.record(data['branch']).is_file()\n"
                  "folder = workspace.folder(data['branch'])\n"
                  "workspace.released_folder(data['branch'])\n"
-                 "print(json.dumps({'terms': data['terms'], 'path': data['path'], 'kept': kept, 'gone': not folder.exists()}))")
+                 "print(json.dumps({'terms': data['terms'], 'path': data['path'], 'kept': kept, 'gone': not folder.exists(), 'fixed': fixed}))")
         done = run([sys.executable, "-c", probe], cwd=repo, env=probe_env(OFFLINE))
         found = json.loads(done.stdout.strip().splitlines()[-1]) if done.returncode == 0 and done.stdout.strip() else {}
         branch = run(["git", "branch", "--show-current"], cwd=repo, env=probe_env()).stdout.strip()
@@ -541,6 +554,8 @@ def check_release_folder() -> None:
             fail(f"release must keep its folder through cleanup and remove it on finish: {found!r} {branch!r} {done.stderr!r}")
         if (repo / ".harness" / "session").exists():
             fail("release must not create .harness/session in the main clone")
+        if found.get("fixed") != "true":
+            fail(f"a fix start in a live release session must keep its own flags over another session's entry: {found!r}")
 
 
 def check_merge_watch() -> None:
