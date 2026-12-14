@@ -332,7 +332,13 @@ class Smoke:
         exclude = self.repo / ".git/info/exclude"
         settled = exclude.read_bytes()
         exclude.write_bytes(settled.replace(b"# harness:end core\n", b"/stale-line\n# harness:end core\n"))
-        self.expect("stage_gates", self.apply() + ["--stage-gates"])
+        ignore.write_text(self.read(".gitignore").replace("# harness:end core\n", "/stale-line\n/kept-line\n# harness:end core\n")
+                          .replace("# project:end\n", "/kept-line\n# project:end\n"), encoding="utf-8")
+        done = run(self.apply() + ["--stage-gates"], self.repo)
+        self.check("stage_gates", done.returncode == 0)
+        named = [line for line in done.stdout.splitlines() if "-line" in line]
+        self.check("ignore_dropped", len(named) == 1 and "/stale-line" in named[0] and "/kept-line" not in named[0]
+                   and "/stale-line" not in self.read(".gitignore"))
         self.check("exclude_settled", exclude.read_bytes() == settled)
         project = self.read_json(PROJECT)
         self.check("stage_clean", not any(entry.get("enabled") is False for entry in project.get("rules", {}).values()))

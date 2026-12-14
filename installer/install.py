@@ -24,6 +24,7 @@ from .resources import (
     ignored_lines,
     index_modes,
     GITHOOKS,
+    GITIGNORE,
     kit_path,
     kit_tree,
     prefixes,
@@ -241,6 +242,8 @@ def apply(args: argparse.Namespace) -> int:
             project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
             write_lock(root, kit, tree)
             git(root, "add", "--", PROJECT, LOCK)
+    if shown and installer.dropped:
+        print(f"{GITIGNORE}: {', '.join(installer.dropped)} - {msg('state_retired')}")
     if shown:
         say("apply_summary", len(installer.report) + installer.notes + installer.unchanged, len(installer.report))
     remedies = [] if released else installer.warnings + remediation(root, project)

@@ -11,6 +11,7 @@ from .documents import (DROPPED, block_of, compose, converted, entry_markers, ho
                         merge_json, overlay_json, seed_bytes, unshipped, unwired)
 from .render import AGENT_SERVERS, server_clashes
 from .resources import (
+    GITIGNORE,
     Item,
     POSIX_MODES,
     Refusal,
@@ -38,6 +39,7 @@ class Installer:
         self.warnings: list[str] = []
         self.unchanged = 0
         self.moded: set[str] = set()
+        self.dropped: list[str] = []
         self.placed = placed
 
     def shell(self, every: list[Item], lock: dict, kit: dict) -> None:
@@ -215,6 +217,10 @@ class Installer:
                               for name, other in clashes)
             raise Refusal(msg("apply_servers_clash", item.path, named))
         joined = compose(item.path, current, text, item.block)
+        if item.path == GITIGNORE and found is not None:
+            kept = set(joined.splitlines())
+            self.dropped += [line for line in current[found[0]:found[1]].splitlines()
+                             if line.strip() and not line.startswith("#") and line not in kept]
         if item.path.endswith(".toml"):
             try:
                 tomllib.loads(joined)

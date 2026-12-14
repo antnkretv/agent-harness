@@ -50,6 +50,7 @@ DOTNET_SDK = ".harness/lib/dotnet_sdk.py"
 PROJECT = ".harness/project/manifest.json"
 METHODOLOGY = ".harness/methodology.json"
 SETTINGS = ".harness/settings.env"
+GITIGNORE = ".gitignore"
 SETTINGS_DEFAULTS = ".harness/settings.defaults.env"
 SETUP = "setup"
 OWN_SECTIONS = ("rules", "policies", SETUP)
@@ -107,7 +108,7 @@ def check_ignore(root: Path, paths) -> list[tuple[str, str, str, str]]:
 
 def project_ignored(root: Path, paths) -> list[tuple[str, str, str, str]]:
     return [record for record in check_ignore(root, paths)
-            if not record[1].startswith("!") and Path(record[2]).name == ".gitignore" and not Path(record[2]).is_absolute()]
+            if not record[1].startswith("!") and Path(record[2]).name == GITIGNORE and not Path(record[2]).is_absolute()]
 
 
 def document_seed(path: str, entry: dict) -> bool:
