@@ -7,6 +7,8 @@ import os
 from agent_hook import Agent, paired, reply_text, uses
 from executables import executable
 
+HANDBACK = "SubagentHandback"
+
 
 class ClaudeCode(Agent):
     env = ("CLAUDE_CONFIG_DIR",)
@@ -66,6 +68,8 @@ class ClaudeCode(Agent):
             for block in uses(item):
                 if block.get("name") in FANOUT_TOOLS and isinstance(block.get("input"), dict):
                     asked[block.get("id")] = block["input"]
+                if item.get("isSidechain") and block.get("name") == HANDBACK and isinstance(block.get("input"), dict):
+                    handed[item.get("agentId")] = block["input"].get("message")
             attachment = item.get("attachment") if isinstance(item.get("attachment"), dict) else {}
             origin = attachment.get("origin") if isinstance(attachment.get("origin"), dict) else {}
             if origin.get("handback"):

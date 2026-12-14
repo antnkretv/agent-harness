@@ -100,7 +100,8 @@ def git(*args: str, cwd: Path = ROOT) -> str:
 def journaled(journal: Path, prompt: Path, answer: str, form: str = "content") -> None:
     content = [{"type": "text", "text": answer}] if form == "content" else "The report was delivered (its SubagentHandback call)."
     results = {"content": {}, "string": {"handbackReport": answer}, "object": {"handbackReport": {"text": answer, "toolUseId": "h"}},
-               "background": {"status": "async_launched", "agentId": f"a{prompt.name}"}, **dict.fromkeys(("handback", "final", "stub"), {"agentId": f"a{prompt.name}"})}
+               "background": {"status": "async_launched", "agentId": f"a{prompt.name}"}, **dict.fromkeys(("handback", "final", "stub"), {"agentId": f"a{prompt.name}"}),
+               "subagent": {"isAsync": True, "status": "async_launched", "agentId": f"a{prompt.name}"}}
     calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{prompt.name}", "name": "Task" if form == "content" else "Agent",
                                                             "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
              {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}", "content": content}]},
@@ -108,11 +109,20 @@ def journaled(journal: Path, prompt: Path, answer: str, form: str = "content") -
     if form in ("background", "handback"):
         calls.append({"type": "attachment", "attachment": {"type": "queued_command", "origin": {
             "kind": "peer", "from": f"a{prompt.name}", "handback": True, "handbackReportText": answer}}})
+    own = journal.with_suffix("") / "subagents" / f"agent-a{prompt.name}.jsonl"
+    side = {"isSidechain": True, "agentId": f"a{prompt.name}"}
     if form == "final":
-        own = journal.with_suffix("") / "subagents" / f"agent-a{prompt.name}.jsonl"
         own.parent.mkdir(parents=True, exist_ok=True)
-        own.write_text(json.dumps({"type": "assistant", "isSidechain": True, "agentId": f"a{prompt.name}",
-                                   "message": {"content": [{"type": "text", "text": answer}]}}, ensure_ascii=False) + "\n", encoding="utf-8")
+        own.write_text(json.dumps({"type": "assistant", **side, "message": {"content": [{"type": "text", "text": answer}]}},
+                                  ensure_ascii=False) + "\n", encoding="utf-8")
+    if form == "subagent":
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in (
+            {"type": "assistant", **side, "message": {"content": [{"type": "text", "text": "Сверяю дифф."}]}},
+            {"type": "assistant", **side, "message": {"content": [{"type": "tool_use", "id": "h", "name": "SubagentHandback",
+                                                                  "input": {"message": answer}}]}},
+            {"type": "user", **side, "message": {"content": [{"type": "tool_result", "tool_use_id": "h",
+                                                             "content": [{"type": "text", "text": '{"success":true}'}]}]}})), encoding="utf-8")
     with journal.open("a", encoding="utf-8") as handle:
         handle.write("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls))
 
@@ -197,7 +207,7 @@ def edit_cases(work: Path) -> None:
         journal.write_text("", encoding="utf-8")
         journaled(journal, prompt, answer, "stub")
         report("заглушка доставки отчета без самого отчета самопроверку не закрывает", not run("self-check"))
-        for form in ("string", "object", "background", "handback", "final"):
+        for form in ("subagent", "string", "object", "background", "handback", "final"):
             if "self-check" not in facts:
                 prepare("self-check")
             journal.write_text("", encoding="utf-8")
