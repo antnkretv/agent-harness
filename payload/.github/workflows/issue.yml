@@ -1,4 +1,4 @@
-name: issue-agent
+name: issue
 
 on:
   issue_comment:
@@ -70,7 +70,7 @@ jobs:
     runs-on: {{harness.runner.issue}}
     timeout-minutes: 60
     concurrency:
-      group: issue-agent-${{ needs.gate.outputs.number }}
+      group: issue-${{ needs.gate.outputs.number }}
       cancel-in-progress: true
     permissions:
       contents: read

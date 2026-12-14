@@ -316,8 +316,8 @@ Check в CI идет на каждом запросе; Ready ждет его з�
 | --- | --- | --- |
 | `gates` | `check.yml` | `harness-check` |
 | `review` | `code-review.yml`, `review-inputs.yml` | задачи `.gitlab/ci/review-round.yml`, `harness-invalidate`, `harness-event` без `ci/issue` |
-| `issue` | `issue-agent.yml` | `harness-agent-duplicate`, `harness-agent`, `harness-event` |
-| `alerts` | `alert-triage.yml` | - |
+| `issue` | `issue.yml` | `harness-agent-duplicate`, `harness-agent`, `harness-event` |
+| `alerts` | `alerts.yml` | - |
 | `release` | `release.yml`, `release-cut.yml`, `project-deploy.yml` | задачи `.gitlab/ci/release-pipeline.yml`, `.gitlab/ci/project-deploy.yml`, `harness-release-cut` |
 
 Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/auth.json` лежит в его томе.
@@ -482,8 +482,8 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 #### `ci/issue`
 
 Агент в CI: его будит обращение к агенту в начале комментария или ревью и конец круга ревью на PR
-конвейера; требует `tracker`. Расширение ставит воркфлоу агента у площадки - `issue-agent.yml`
-у GitHub, `.gitlab/ci/agent.yml` у GitLab, - и промпт агента; событие GitLab разбирает задача
+конвейера; требует `tracker`. Расширение ставит воркфлоу агента у площадки - `issue.yml`
+у GitHub, `.gitlab/ci/issue.yml` у GitLab, - и промпт агента; событие GitLab разбирает задача
 `harness-event` из `.gitlab/ci/events.yml`. Выключено - задачу и PR ведет агент разработчика скиллом
 `ah-issue-dev`. Токен записи агента: секрет `GH_TOKEN` у GitHub, переменная
 `GITLAB_TOKEN` у GitLab. Исполнителя задает `ci/issue.agent` ([агенты в CI](#агенты-в-ci)).
@@ -491,7 +491,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 #### `ci/alerts`
 
 Разбор горящих алертов агентом в CI; требует `git/github` и `tracker/github-issues`. Расширение ставит
-конвейер `alert-triage.yml`, шаги и инструмент телеметрии `alerts.py` и промпт агента. Отбор
+конвейер `alerts.yml`, шаги и инструмент телеметрии `alerts.py` и промпт агента. Отбор
 читает алерты через Grafana и ведет issue на ключ алерта; агент читает Prometheus, Loki и Tempo
 через прокси источников той же Grafana по путям маршрута раннера разбора
 ([как идет разбор](#как-идет-разбор)). Выключен - алерты разбирает дежурный. Токен записи

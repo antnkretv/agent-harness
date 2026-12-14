@@ -14,9 +14,9 @@
 | `code-review.yml`, GitLab `review.yml` -> `review-round.yml` | `ci/review` | метка `review.labels.request` | круг ревью, статусы `review/<проход>` и `pipeline/ready` |
 | `review-inputs.yml` | `ci/review` | построчный комментарий, ревью | сигнал без прав, его конец запускает `code-review` |
 | GitLab `events.yml` | `ci/review`, `ci/issue` | вебхук | маршрут события в рабочий конвейер |
-| `issue-agent.yml`, GitLab `agent.yml` | `ci/issue` | обращение к агенту, конец круга | сессия агента задач |
+| `issue.yml` у GitHub и GitLab | `ci/issue` | обращение к агенту, конец круга | сессия агента задач |
 | `release.yml`, `release-cut.yml`, `project-deploy.yml` | `release/tag-flow` | push в `git.settings.releaseBranch`, ручной | [релиз](../reference/release.md#конвейер-релиза) |
-| `alert-triage.yml` | `ci/alerts` | расписание, ручной | [разбор алертов](../reference/harness-parameters.md#как-идет-разбор) |
+| `alerts.yml` | `ci/alerts` | расписание, ручной | [разбор алертов](../reference/harness-parameters.md#как-идет-разбор) |
 
 Файлы CI ставит расширение поставщика кода, модули добавляют свои поверх. Пул раннеров вида задания
 - настройка `runners` поставщика кода.
@@ -86,7 +86,7 @@
 ## Инварианты без проверки
 
 - `run-name` в `code-review.yml` совпадает с `round_title` в `github_adapter.py`: по нему прогоны круга
-  находят `issue-agent.yml` и `github_evidence.py`.
+  находят `issue.yml` и `github_evidence.py`.
 - Строку `FAIL <гейт> (<N> s)` отчета `check-all.py` читает `facts_review.GATE_FAILED`. Сменишь формат -
   шаг `gates` перестанет отличать красную базу от поломки PR.
 - Модули `facts_*.py` не импортируют `pipeline_next.py` и `pipeline_engine.py`.

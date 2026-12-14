@@ -1,4 +1,4 @@
-name: alert-triage
+name: alerts
 
 on:
   schedule:
@@ -26,7 +26,7 @@ jobs:
     runs-on: {{harness.runner.alerts}}
 {{/if}}    timeout-minutes: 10
     concurrency:
-      group: alert-triage-select
+      group: alerts-select
       cancel-in-progress: false
     permissions:
       actions: read
@@ -87,7 +87,7 @@ jobs:
       matrix:
         issue: ${{ fromJSON(needs.select.outputs.issues) }}
     concurrency:
-      group: alert-triage-${{ matrix.issue }}
+      group: alerts-${{ matrix.issue }}
       cancel-in-progress: false
     permissions:
       id-token: write

@@ -34,7 +34,7 @@ GITLAB_ANSWERS = ("modules.ci.extensions.issue.settings.agent=cursor", "modules.
                   'git.extensions.gitlab.settings.runners={"review": ["docker"]}',
                   "modules.stands=mcp-stand",
                   'modules.stands.extensions.mcp-stand.settings.list=[{"name": "production", "url": "%s"}]' % SMOKE_STAND_URL)
-GITLAB_PIPELINES = ("common", "harness", "events", "review", "agent", "release")
+GITLAB_PIPELINES = ("common", "harness", "events", "review", "issue", "release")
 CI_PATHS = (".github/workflows", ".github/actions", ".gitlab/ci", ".gitlab-ci.yml")
 CILESS = {"github": ("https://github.com/example/smoke.git", ("git=github", "git.extensions.github.settings.repo=example/smoke")),
           "gitlab": ("git@gitlab.example.com:acme/platform/smoke.git",

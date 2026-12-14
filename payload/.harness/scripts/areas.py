@@ -17,8 +17,8 @@ SERVICE = {
 SHARED = (
     ((".harness/kit/hooks/", ".harness/kit/lib/hook.sh"), ("agents",)),
     ((".github/workflows/", ".gitlab/", ".gitlab-ci.yml", ".harness/kit/githooks/"), "deploy"),
-    ((".github/workflows/issue-agent.yml", ".github/workflows/code-review.yml", ".github/workflows/alert-triage.yml",
-      ".gitlab/ci/events.yml", ".gitlab/ci/review.yml", ".gitlab/ci/review-round.yml", ".gitlab/ci/agent.yml"), ()),
+    ((".github/workflows/issue.yml", ".github/workflows/code-review.yml", ".github/workflows/alerts.yml",
+      ".gitlab/ci/events.yml", ".gitlab/ci/review.yml", ".gitlab/ci/review-round.yml", ".gitlab/ci/issue.yml"), ()),
     ((".harness/kit/utils/mcp-stand/",), ()),
     ((".harness/kit/scripts/",), ("docs", "agents")),
     ((".vale.ini", ".vale/"), ("docs",)),
