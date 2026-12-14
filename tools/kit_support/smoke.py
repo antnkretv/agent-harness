@@ -158,6 +158,10 @@ def agent_question(extension: str) -> str:
     return catalog()["modules"]["ci"]["extensions"][extension]["settings"]["agent"]["question"]
 
 
+def asked(done, *extensions: str) -> bool:
+    return any(title.startswith(agent_question(extension)) for extension in extensions for title in done.asked)
+
+
 def step(name: str, *args) -> str:
     return " ".join([name, *map(str, args)])
 
@@ -883,7 +887,7 @@ class Smoke:
         done = self.init()
         if not self.answered("bare_init", done):
             return
-        self.check("bare_no_ci", "ci" not in self.read_json(PROJECT)["modules"])
+        self.check("bare_no_ci", "ci" not in self.read_json(PROJECT)["modules"] and not asked(done, "review", "issue"))
         self.check("bare_no_servers", not any((self.repo / path).exists() for path in (".mcp.json", ".cursor/mcp.json", LSP_CONFIG)))
         self.commit("chore: установка комплекта")
         self.expect("bare_verify", self.harness("verify"))
@@ -908,14 +912,16 @@ class Smoke:
         done = self.init()
         if not self.answered("developed_init", done):
             return
-        self.check("developed_no_ci", not self.read_json(PROJECT)["modules"].get("ci", {}).get("extensions"))
+        self.check("developed_no_ci", not self.read_json(PROJECT)["modules"].get("ci", {}).get("extensions")
+                   and not asked(done, "review", "issue"))
         self.commit("chore: установка комплекта")
         self.owner_answers["extras"] = "ci/issue"
         done = self.terminal(self.installer() + ["change", "--target", str(self.repo), *self.flags()],
                              keys={agent_question("issue"): [b"\x1b[B", ENTER]})
         if self.answered("developed_change", done):
             ci = self.read_json(PROJECT)["modules"]["ci"]["extensions"]
-            self.check("developed_issue_agent", set(ci) == {"issue"} and ci["issue"]["settings"]["agent"] == "cursor")
+            self.check("developed_issue_agent", set(ci) == {"issue"} and ci["issue"]["settings"]["agent"] == "cursor"
+                       and not asked(done, "review"))
 
     def relocated(self) -> None:
         self.bootstrap()
