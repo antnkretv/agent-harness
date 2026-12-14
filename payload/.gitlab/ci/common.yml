@@ -23,7 +23,7 @@ variables:
     - |
       set -euo pipefail
       scripts=.harness/kit/utils/provisioning/scripts
-      bash "$scripts/ensure-stack.sh"
+      bash "$scripts/ensure-stack.sh" || [ $? -eq 3 ]
       bash "$scripts/ensure-tools.sh"
       . "$scripts/toolchain-env.sh"
       if [ -n "${AGENT_PROVIDER:-}" ]; then

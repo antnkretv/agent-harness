@@ -83,7 +83,7 @@ def main() -> int:
         else:
             text = msg("dotnet_sdk_missing", where)
         print(text, file=sys.stderr)
-        return 1
+        return 3 if found.problem == "missing" else 1
     print(f"file={found.path}")
     print(f"version={found.version}")
     print(f"exact={'true' if found.exact else 'false'}")

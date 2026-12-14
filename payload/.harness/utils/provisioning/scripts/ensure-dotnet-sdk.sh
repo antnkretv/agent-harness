@@ -6,7 +6,7 @@
 #                        [--runtimes "11.0"] [--no-runtimes]
 #                        [--ci] [--force]
 #
-# Код возврата: 0 - пригодный SDK на месте (стоял или поставлен), 1 - нет.
+# Код возврата: 0 - пригодный SDK на месте (стоял или поставлен), 1 - нет, 3 - у решения нет global.json.
 
 set -euo pipefail
 
@@ -56,10 +56,13 @@ GLOBAL_JSON=""
 PINNED=""
 SOLUTION_DIR="${REPO:-$PWD}"
 HARNESS_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+PIN_CODE=0
 if pin="$(harness_python "$HARNESS_HOME/lib/dotnet_sdk.py" --folder "$SOLUTION_DIR" \
     "$(harness_project_root)")"; then
   GLOBAL_JSON="$(printf '%s\n' "$pin" | sed -n 's/^file=//p')"
   PINNED="$(printf '%s\n' "$pin" | sed -n 's/^version=//p')"
+else
+  PIN_CODE=$?
 fi
 
 runtime_channels_from_repo() {
@@ -74,7 +77,7 @@ runtime_channels_from_repo() {
 
 if [ -z "$VERSION" ] && [ -z "$CHANNEL" ]; then
   VERSION="$PINNED"
-  [ -n "$VERSION" ] || die @dotnet_sdk_no_global_json "$SOLUTION_DIR"
+  [ -n "$VERSION" ] || exit "$([ "$PIN_CODE" -eq 3 ] && echo 3 || echo 1)"
 fi
 
 

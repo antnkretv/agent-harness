@@ -32,6 +32,10 @@ run() {
   shift
   before="$(wc -l < "$log")"
   "$@" >> "$log" 2>&1 </dev/null && return 0
+  if [ $? -eq 3 ] && [ "${1##*/}" = ensure-stack.sh ]; then
+    tail -n "+$((before + 1))" "$log" | tail -n 15
+    return 0
+  fi
   failed=1
   local say=("$failure")
   if [ "$failure" = hard ]; then
