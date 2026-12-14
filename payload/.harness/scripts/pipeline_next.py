@@ -119,10 +119,10 @@ def close(root: Path, state: dict) -> None:
     with state_lock(root):
         current = load(root)
         save(root, {**(current if current.get("since") else state), "done": now()})
-    released(root, state)
+    drop_release(root, state)
 
 
-def released(root: Path, state: dict) -> None:
+def drop_release(root: Path, state: dict) -> None:
     workspace = Workspace(root)
     if state.get("branch") and workspace.releasing(state["branch"]):
         workspace.released_folder(state["branch"])
@@ -151,7 +151,7 @@ def forget(root: Path) -> None:
             write_json(path, kept)
         else:
             path.unlink(missing_ok=True)
-    released(root, state)
+    drop_release(root, state)
 
 
 def pin(root: Path, state: dict, **fields) -> None:
