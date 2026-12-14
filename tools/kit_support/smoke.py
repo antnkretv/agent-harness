@@ -679,6 +679,11 @@ class Smoke:
         """Журнал SARIF сборки гейта ловит заглушенное предупреждение компилятора, а гейт целостности диагностики - ослабление
         severity в .editorconfig."""
         apps = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
+        (self.repo / "src/global.json").unlink()
+        shown = run(self.harness("apply"), self.repo)
+        sdk = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-dotnet-sdk.sh", "--repo", "src", "--no-runtimes"], self.repo)
+        self.restore()
+        self.check("dotnet_unpinned", "src/global.json" in shown.stdout and sdk.returncode == 1)
         self.check("dotnet_architecture_off", bool(apps) and all(app["entries"].get("architecture") == {"enabled": False}
                                                                            for app in apps))
         self.check("dotnet_format_off", all(app["entries"].get("format") == {"enabled": False} for app in apps))
