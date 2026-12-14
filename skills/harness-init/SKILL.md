@@ -91,7 +91,7 @@ git switch -c chore/harness-install-v<версия>
    `apply`) задай во фронтматтере `globs` и `paths` на одни пути или `alwaysApply: true` по содержанию
    и обследованию. Область не следует из текста - спроси владельца одним списком по всем таким правилам.
    Перенос документации и подгонка кода под будущий модуль - отдельные задачи проекта.
-4. Закоммить установку и запусти `apply --stage-gates`: он ставит инструменты стеков (`ensure-stack.sh`)
+4. Закоммить установку и запусти `apply --stage-gates`: он ставит инструменты стеков (`.harness/kit/utils/provisioning/scripts/ensure-stack.sh`)
    и выключает красные гейты и роли (`"enabled": false` у `rules.<id>` и `apps[].entries.<роль>`).
    Их включение - отдельные PR ([поэтапное включение]({{harness.docs}}/gates.md#поэтапное-включение-гейтов)).
 
@@ -111,7 +111,7 @@ git switch -c chore/harness-install-v<версия>
    `.git/info/exclude`: их нет в индексе, это не ошибка. Просмотри индекс, затем `verify --no-gates`.
 2. Коммит - по `.harness/kit/process.md` §4. Сообщение пиши в файл инструментом записи файла, а не
    аргументом: в PowerShell кавычки и кириллица обрезают сообщение.
-3. Тело PR: `text_templates.py form ChangeBody` => заполни => `text_templates.py render change/description --set-file ChangeBody=-`.
+3. Тело PR: `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody` => заполни => `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=-`.
    В разделе "Что не сделано и почему" - ссылка {{harness.docsUrl}}/gates.md#поэтапное-включение-гейтов без пересказа.
 4. PR черновиком (§1 и §3 `process.md`):
 
@@ -128,9 +128,9 @@ git switch -c chore/harness-install-v<версия>
 - [ ] `ah init` пройден: есть `.harness/project/lock.json`;
 - [ ] повторный `apply` печатает `изменено: 0`;
 - [ ] `verify --no-gates`: ошибок 0;
-- [ ] `check-all.py --base origin/<base>` без отказов; при `ci/gates` - еще зеленый Check на голове PR;
+- [ ] `./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py --base origin/<base>` без отказов; при `ci/gates` - еще зеленый Check на голове PR;
 - [ ] PR установки открыт черновиком;
-- [ ] доступы и секреты CI из `forge-setup.py` названы в отчете действием владельца.
+- [ ] доступы и секреты CI из `.harness/kit/scripts/release/forge-setup.py` названы в отчете действием владельца.
 
 Перечень действий владельца в отчете не считается их выполнением.
 
