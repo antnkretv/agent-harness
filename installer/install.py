@@ -87,7 +87,7 @@ def check_tail() -> int:
 
 
 def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
-    base = "origin/" + str(project.get("git", {}).get("baseBranch") or "develop")
+    base = "origin/" + str(project.get("git", {}).get("settings", {}).get("baseBranch") or "develop")
     if not git(root, "rev-parse", "--verify", "--quiet", base, check=False):
         base = "HEAD"
     stack = run_gate(root, ["bash", PROVISIONING + "ensure-stack.sh"])

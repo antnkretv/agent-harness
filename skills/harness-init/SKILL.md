@@ -59,12 +59,11 @@ rm -rf "$KIT" && mkdir -p "$KIT" && tar -xzf <архив> -C "$KIT" --strip-comp
 
 ## 4. Ветка установки
 
-Клон стоит на `<base>` без своих коммитов поверх `origin/<base>` и без незакоммиченных правок, кроме
+Установка идет от текущей ветки клона без незакоммиченных правок, кроме
 установки командой выпуска: `git switch -c` переносит ее как есть.
 
 ```bash
-git fetch origin <base>
-git switch -c chore/harness-install-v<версия> origin/<base>
+git switch -c chore/harness-install-v<версия>
 ```
 
 Коммит и push - с хуками копии задачи: `git -c core.hooksPath=.harness/kit/githooks/task ...`.
