@@ -477,6 +477,9 @@ def check_task_folder() -> None:
         handed = pipeline_tool(repo, "task-worktree.py", "handoff")
         if handed.splitlines()[:1] != [f"branch={taken['branch']}"]:
             fail(f"handoff must print the task branch first: {handed!r}")
+        if (repo / ".harness" / "worktrees" / ".locks").exists() or not all(
+                (folder / f"{name}.lock").is_file() for name in ("pipeline", "task")):
+            fail("task locks must live in the task folder, not in .harness/worktrees/.locks")
         record = read_json(folder / "task.json")
         if Path(os.path.normpath(folder / record["paths"]["tree"])) != repo.resolve():
             fail(f"handoff after take must make the main clone the task copy: {record!r}")
@@ -503,6 +506,7 @@ def check_task_folder() -> None:
 
         broken = started("probe-broken")
         folder = repo / ".harness" / "worktrees" / broken["branch"]
+        pipeline_tool(repo, "task-worktree.py", "take", broken["branch"])
         (Path(broken["path"]) / ".git").unlink()
         git("update-ref", "-d", "refs/heads/" + broken["branch"])
         pipeline_tool(repo, "task-worktree.py", "cleanup")

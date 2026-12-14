@@ -126,12 +126,13 @@ class Workspace:
         return self.folder(branch) / TASK
 
     def lock(self, branch: str, name: str):
-        path = self.directory / ".locks" / f"{branch}.{name}.lock".lstrip(".")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        return locked(path)
+        folder = self.folder(branch)
+        if not folder.is_dir():
+            raise Blocked(msg("workspace_record_invalid", branch))
+        return locked(folder / f"{name}.lock")
 
     def allocation(self):
-        return self.lock("", "allocation")
+        return locked(self.directory / ".allocation.lock")
 
     def place(self, data: dict, name: str, head: str = "") -> Path:
         relative = data["paths"]["tree"] if name == "tree" else self.layout[name].replace("{head}", head[:12])
@@ -592,8 +593,7 @@ class Workspace:
 
     @contextmanager
     def session(self, path: Path):
-        branch = git("branch", "--show-current", cwd=path)
-        with self.lock(branch, "task"):
+        with self.lock(self.validate(path)["branch"], "task"):
             yield self.validate(path)
             self.validate(path)
 
@@ -625,36 +625,43 @@ class Workspace:
             return {"branch": branch, "change": pull.number, "phase": "retired"}
         if self.root.is_relative_to(folder.resolve()):
             raise Blocked(msg("workspace_current", folder))
-        with self.lock(branch, "pipeline"), self.lock(branch, "task"):
-            if command := self.unfinished(json_file(self.record(branch))):
-                raise Blocked(msg("workspace_pipeline_incomplete", branch, command))
-            if data is None:
-                return self.wreck(branch, pull, fetched)
-            path = self.location(data)
-            if self.primary(path):
-                raise Blocked(msg("workspace_current", path))
-            if data.get("change") not in (0, pull.number):
-                raise Blocked(msg("workspace_change_mismatch", branch))
-            self.follow(data, pull)
-            if not fetched:
-                git("fetch", "--prune", "origin", cwd=self.root, auth=True)
-            self.landed(pull)
-            current = self.caught_up(pull)
-            if current and current != pull.head_sha and self.attached(path, branch, current):
-                self.fast_forward(path, current, pull.head_sha)
-            self.validate(path, phases=("active", "retiring"))
-            if not self.attached(path, branch, pull.head_sha):
-                raise Blocked(msg("workspace_record_invalid", branch))
-            if dirty(path):
-                raise Blocked(msg("workspace_dirty", path))
-            if git("rev-parse", "HEAD", cwd=path) != pull.head_sha:
-                raise Blocked(msg("workspace_head_changed", branch))
-            if not self.absorbed(pull.merge_sha, pull.head_sha):
-                raise Blocked(msg("workspace_unpreserved", pull.number))
-            data.update(phase="retiring", change=pull.number)
-            self.save(data)
-            with self.allocation():
-                return self.retire(data, path, pull)
+        path = None
+        if folder.is_dir():
+            with self.lock(branch, "pipeline"), self.lock(branch, "task"):
+                if command := self.unfinished(json_file(self.record(branch))):
+                    raise Blocked(msg("workspace_pipeline_incomplete", branch, command))
+                path = self.retirable(data, pull, fetched) if data else None
+        if data is None:
+            return self.wreck(branch, pull, fetched)
+        with self.allocation():
+            return self.retire(data, path, pull)
+
+    def retirable(self, data: dict, pull, fetched: bool) -> Path:
+        branch = data["branch"]
+        path = self.location(data)
+        if self.primary(path):
+            raise Blocked(msg("workspace_current", path))
+        if data.get("change") not in (0, pull.number):
+            raise Blocked(msg("workspace_change_mismatch", branch))
+        self.follow(data, pull)
+        if not fetched:
+            git("fetch", "--prune", "origin", cwd=self.root, auth=True)
+        self.landed(pull)
+        current = self.caught_up(pull)
+        if current and current != pull.head_sha and self.attached(path, branch, current):
+            self.fast_forward(path, current, pull.head_sha)
+        self.validate(path, phases=("active", "retiring"))
+        if not self.attached(path, branch, pull.head_sha):
+            raise Blocked(msg("workspace_record_invalid", branch))
+        if dirty(path):
+            raise Blocked(msg("workspace_dirty", path))
+        if git("rev-parse", "HEAD", cwd=path) != pull.head_sha:
+            raise Blocked(msg("workspace_head_changed", branch))
+        if not self.absorbed(pull.merge_sha, pull.head_sha):
+            raise Blocked(msg("workspace_unpreserved", pull.number))
+        data.update(phase="retiring", change=pull.number)
+        self.save(data)
+        return path
 
     def wreck(self, branch: str, pull, fetched: bool) -> dict:
         holder = self.holder(branch)
@@ -671,9 +678,10 @@ class Workspace:
         current = self.caught_up(pull)
         if not self.absorbed(pull.merge_sha, pull.head_sha):
             raise Blocked(msg("workspace_unpreserved", pull.number))
-        self.purge(branch)
-        if current:
-            git("update-ref", "-d", "refs/heads/" + branch, current, cwd=self.root)
+        with self.allocation():
+            self.purge(branch)
+            if current:
+                git("update-ref", "-d", "refs/heads/" + branch, current, cwd=self.root)
         return {"branch": branch, "change": pull.number, "phase": "retired"}
 
     def retire(self, data: dict, path: Path, pull) -> dict:
