@@ -220,7 +220,7 @@
             "folder": ".cursor",
             "rules": ".mdc",
             "skillPrefix": "/",
-            "journaled": true,
+            "journaled": false,
             "transcripts": false,
             "secretOptional": false,
             "strayCredentials": [],

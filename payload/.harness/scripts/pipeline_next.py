@@ -877,13 +877,15 @@ def delegate(root: Path, path: str) -> int:
         raise RuntimeError(msg("gate_delegate_body", path))
     if prompt.is_file() and prompt.read_text(encoding="utf-8").endswith("\n\n" + body):
         state = load(root)
-        print(session_log.subagent_answered(session_log.runner(state), session_log.session_journal(state), str(prompt))[1])
+        if session_log.journaled(state):
+            print(session_log.subagent_answered(session_log.runner(state), session_log.session_journal(state), str(prompt))[1])
         prompt.unlink()
         return 0
     state = closed(root)
     if not state:
         raise RuntimeError(msg("gate_delegate_open"))
-    session_log.session_journal(state)
+    if session_log.journaled(state):
+        session_log.session_journal(state)
     heard = {**(json_file(heard_file(root)) if heard_file(root).is_file() else state.get("heard", {})), "worktree": "true"}
     write_json(heard_file(root), heard)
     prompt.write_text(inherited({**state, "entry": heard}) + "\n\n" + body, encoding="utf-8")
@@ -915,6 +917,7 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
     reply = []
 
     def change(fresh: dict) -> None:
+        fresh["stopped"] = now()
         if step.terminal:
             reply.append("" if fresh.get("reported") == key else step.text)
             fresh["reported"] = key
@@ -1034,6 +1037,20 @@ class Offer:
                 raise RuntimeError(msg("gate_step_unknown", step, flag, ", ".join(fits or every)))
 
 
+def answered(flow: "Session", text: str) -> None:
+    name = (flow.next().key or "").rpartition("/")[2]
+    if name in facts_change.REPORTED:
+        target = facts_change.edit_files(flow, name)[1]
+    else:
+        plan = flow.workspace.review(flow.data, flow.head) / "round.json" if isinstance(flow, TaskSession) and flow.data else Path()
+        target = next((Path(item["response"]) for item in json_file(plan).get("passes", [])
+                       if not Path(item["response"]).is_file()), None)
+    if target is None or not text.strip():
+        raise RuntimeError(msg("gate_answer_none"))
+    target.write_text(text.strip() + "\n", encoding="utf-8")
+    print(target)
+
+
 def owned(step: Step, run: str) -> dict:
     if not step.spec or step.spec.get("run") != run:
         raise RuntimeError(msg("gate_owned_early", run) + "\n" + step.text)
@@ -1071,7 +1088,14 @@ def cli(argv: list[str]) -> int:
             if state.get("branch"):
                 raise RuntimeError(msg("gate_entry_bound", state["branch"], next_command(state) + " --leave"))
             pin(root, state, entry={**state.get("entry", {}), "pipeline": args.pipeline})
+        piped_answer = "-" in args.answer
+        if piped_answer:
+            args.answer.remove("-")
+            answered(session_for(root, state), sys.stdin.read())
         state = session_for(root, state).act(args) or state
+        if args.done or args.run or piped_answer or any(getattr(args, flag) for found in pipeline_facts.actions().values()
+                                                        for flag, _ in found.flags):
+            update(root, lambda fresh: fresh.pop("stall", None))
         print(waited(root, state, args).text)
         return 0
     except (RuntimeError, OSError, ValueError, KeyError, forge.ForgeError) as error:

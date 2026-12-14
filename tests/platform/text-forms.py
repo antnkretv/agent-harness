@@ -252,6 +252,18 @@ def edit_cases(work: Path) -> None:
                done.returncode == 0 and "отдельной задачей" not in done.stdout, done.stderr)
         commit("fix: правка после самопроверки")
         report("коммит после самопроверки ее не открывает", facts_change.edited("self-check")(context, {}, {}) is None)
+        facts.pop("simplified", None)
+        for kept in sessions.glob("report-simplify-*.md"):
+            kept.unlink()
+        state["agent"] = "cursor"
+        facts["build"] = {"head": context.head, "ok": True}
+        prepare("simplify")
+        response = facts_change.edit_files(context, "simplify")[1]
+        response.write_text(f"- {angles[0]}: нет: дифф угла не касается\n", encoding="utf-8")
+        refused = not run("simplify")
+        response.write_text("\n".join(f"- {angle}: нет: дифф угла не касается" for angle in angles) + "\n", encoding="utf-8")
+        report("агент без журнала закрывает упрощение ответом из stdin с первого раза, ответ без строк на пункты отклонен",
+               (refused, run("simplify"), check(context, {}, {})) == (True, True, None))
     finally:
         git("worktree", "remove", "--force", str(tree))
         git("branch", "-D", "probe-forms")

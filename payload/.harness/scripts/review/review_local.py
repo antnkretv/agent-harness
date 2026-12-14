@@ -181,7 +181,8 @@ def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: s
         result, comments = agent_results.verdict(plan["provider"], Outcome(text=text, structured=data)) \
             if isinstance(data, dict) and "verdict" in data else (text, None)
         agent_results.check_classes(plan["provider"], result, agent_results.classes(Path(item["prompt"]).read_text(encoding="utf-8")))
-        covered = agent_results.coverage(runner, items, Path(plan["head"]), os.path.join(work, INPUT_DIR), journal)
+        covered = agent_results.coverage(runner, items, Path(plan["head"]), os.path.join(work, INPUT_DIR), journal,
+                                         required=bool(journal))
     except (SessionError, RuntimeError, OSError) as error:
         return {"id": entry["id"], "state": "", "problem": str(error)}
     return format_result(entry, result, mark, plan["reason"], work, covered, stamp, session_cost.values({}, None), comments)
@@ -204,6 +205,9 @@ def collect(args: argparse.Namespace, journal: str) -> int:
     stamp = {"SHA": plan["head_sha"], "Provider": plan["provider"], "Task": plan["task_hash"],
              "Round": change_cost.round_of(int(args.pr), plan["head_sha"]), "Reason": plan["reason_key"]}
     results = [answer(entries[item["id"]], item, plan, values["mark"], journal, work, stamp) for item in plan["passes"]]
+    for item, result in zip(plan["passes"], results):
+        if not journal and not result.get("state"):
+            Path(item["response"]).unlink(missing_ok=True)
     failed = report(results, work)
     if args.publish:
         publish(int(args.pr), results, values["label"])
@@ -217,7 +221,7 @@ def collect(args: argparse.Namespace, journal: str) -> int:
 def format_result(entry: dict, text: str, mark: str, reason: str, work: str, covered: object, stamp: dict,
                   cost: dict, comments: list[dict] | None = None) -> dict:
     name = entry["id"]
-    if not isinstance(covered, dict) or not agent_results.listed(covered.get("read")):
+    if not isinstance(covered, dict) or covered.get("journal") and not agent_results.listed(covered.get("read")):
         return {"id": name, "state": "", "problem": msg("local_no_coverage", name)}
     with open(os.path.join(work, f"{name}.coverage.json"), "w", encoding="utf-8") as handle:
         json.dump(covered, handle, ensure_ascii=False, indent=2)
@@ -280,7 +284,7 @@ def run(args: argparse.Namespace) -> int:
     from pipeline_next import resolve
 
     state = resolve(Path(ROOT))
-    journal = session_log.session_journal(state)
+    journal = session_log.session_journal(state) if session_log.journaled(state) else ""
     if args.collect:
         return collect(args, journal)
     base_ref = args.base or change.base_sha

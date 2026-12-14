@@ -159,13 +159,15 @@ def carry(context) -> Outcome:
 
 
 def prepared(context, head: str) -> str:
-    from session_log import runner, subagent_items, session_journal, subagent_reply
+    from session_log import journaled, runner, subagent_items, session_journal, subagent_reply
     from task_workspace import Workspace
 
     plan = Workspace(context.data["path"]).review(context.data, head) / "round.json"
     data = json.loads(plan.read_text(encoding="utf-8")) if plan.is_file() else {}
     if data.get("head_sha") != head:
         return ""
+    if not journaled(context.state):
+        return str(plan.parent) if all(Path(item["response"]).is_file() for item in data["passes"]) else ""
     found = runner(context.state)
     pairs = found.subagents(subagent_items(found, session_journal(context.state)))
     return str(plan.parent) if all(subagent_reply(pairs, item["prompt"]) for item in data["passes"]) else ""

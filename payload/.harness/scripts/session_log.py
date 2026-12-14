@@ -588,8 +588,12 @@ def transcript(state: dict) -> str:
     return max(living, key=os.path.getmtime) if living else next(iter(found[::-1]), "")
 
 
+def journaled(state: dict) -> bool:
+    return bool(runner(state).provider.get("journaled"))
+
+
 def session_journal(state: dict) -> str:
-    path = transcript(state) if runner(state).provider.get("journaled") else ""
+    path = transcript(state) if journaled(state) else ""
     if not path or not os.path.isfile(path):
         raise RuntimeError(msg("gate_no_journal"))
     return path
@@ -601,6 +605,8 @@ def journal_mark(state: dict) -> dict:
 
 
 def spoke(state: dict, mark: dict) -> bool:
+    if not journaled(state):
+        return state.get("stopped", "") > mark.get("at", "")
     path = session_journal(state)
     items = journal(path)
     return bool(runner(state).said(items[mark.get("items", 0):] if mark.get("journal") == path else items))
@@ -616,6 +622,11 @@ def subagent_reply(pairs: list, prompt: str) -> str:
 
 
 def subagent_answered(found, path: str, prompt: str, response: str = "") -> tuple[list, str]:
+    if not found.provider.get("journaled"):
+        said = Path(response).read_text(encoding="utf-8").strip() if response and os.path.isfile(response) else ""
+        if not said:
+            raise RuntimeError(msg("gate_no_journal"))
+        return [], said
     items = subagent_items(found, path)
     said = subagent_reply(found.subagents(items), prompt)
     if not said:

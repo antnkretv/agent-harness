@@ -517,9 +517,7 @@ class Smoke:
                        self.repo)
             answer = json.loads(done.stdout or "{}")
             self.check("probe_settings_denied", done.returncode == 0 and answer.get("probe") == "tool" and bool(answer.get("deny")))
-            task = {"type": "tool_call", "call_id": "s1", "tool_call": {"taskToolCall": {
-                "args": {"prompt": "Проверь дифф", "subagentType": "reviewer"}, "result": {"success": {"text": "Находок нет"}}}}}
-            for kind, row in (("probe", {"ask": "Проверь дифф", "said": "Находок нет"}), ("cursor", task)):
+            for kind, row in (("probe", {"ask": "Проверь дифф", "said": "Находок нет"}),):
                 journal, prompt, response = (self.work / f"{kind}.{name}" for name in ("jsonl", "prompt.md", "response.md"))
                 journal.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
                 verify = ("import sys\nsys.path[:0] = ['.harness/kit/lib', '.harness/kit/scripts']\nimport session_log\n"

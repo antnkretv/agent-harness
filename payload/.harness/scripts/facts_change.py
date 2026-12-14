@@ -54,7 +54,7 @@ def clarified(context, stage: dict, step: dict):
     if not context.remembered("clarify_asked"):
         from session_log import journal_mark
 
-        context.keep(clarify_asked=journal_mark(context.state))
+        context.keep(clarify_asked=journal_mark(context.state) or {"at": context.now()})
     return act("ask", values)
 
 
@@ -362,12 +362,13 @@ def deferred(field: str, text: str) -> str:
 
 
 def verify(context, name: str, before: str, after: str) -> None:
-    from session_log import runner, subagent_answered, session_journal
+    from session_log import journaled, runner, subagent_answered, session_journal
 
     tree = str(context.path)
     items = edit_prompt(context, name, before)[1]
     prompt, response = issued(context, name), edit_files(context, name)[1]
-    said = subagent_answered(runner(context.state), session_journal(context.state), str(prompt), str(response))[1]
+    journal = session_journal(context.state) if journaled(context.state) else ""
+    said = subagent_answered(runner(context.state), journal, str(prompt), str(response))[1]
     if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
             or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
         raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))
@@ -407,14 +408,15 @@ def edited(name: str):
 
 
 def subagent(context, step, args, head: str = ""):
-    from session_log import session_journal
+    from session_log import journaled, session_journal
 
     name = step.key.rpartition("/")[2]
     prepared = context.remembered(name, {})
     if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
         verify(context, name, prepared["head"], head)
         return lambda fresh: fresh.setdefault("facts", {}).pop(name, None)
-    session_journal(context.state)
+    if journaled(context.state):
+        session_journal(context.state)
     prompt, response = edit_files(context, name)
     for path in reissued(context, name).values():
         path.unlink()

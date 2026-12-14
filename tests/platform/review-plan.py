@@ -232,33 +232,21 @@ with tempfile.TemporaryDirectory() as folder:
     (head / "app.py").write_text("print()\n", encoding="utf-8")
     (work / "input").mkdir()
     (work / "input" / "pr.diff").write_text("", encoding="utf-8")
-    prompt, response, journal = work / "code.prompt.md", work / "code.response.md", work / "session.jsonl"
+    prompt, response = work / "code.prompt.md", work / "code.response.md"
     prompt.write_text("Проход code: разбери дифф.\n\n1. первый класс\n", encoding="utf-8")
     reply = "1. нет находок\nVERDICT: approve"
     item = {"id": "code", "prompt": str(prompt), "response": str(response)}
     pass_plan = {"provider": "cursor", "reason": MARK, "head": str(head)}
     stamp = {"SHA": HEAD, "Provider": "cursor", "Task": "0" * 64, "Round": "1", "Reason": "direct"}
     entry = {"id": "code", "marker": "Ревью кода"}
-    read = {"type": "tool_call", "subtype": "completed", "call_id": "r1",
-            "tool_call": {"readToolCall": {"args": {"path": str(head / "app.py")}}}}
-    journal.write_text(json.dumps(read) + "\n", encoding="utf-8")
-    alone = local.answer(entry, item, pass_plan, MARK, str(journal), str(work), stamp)
-    task = {"type": "tool_call", "subtype": "completed", "call_id": "s1", "tool_call": {"taskToolCall": {
-        "args": {"prompt": "Ограничения сессии.\n\n" + prompt.read_text(encoding="utf-8"), "subagentType": "reviewer"},
-        "result": {"success": {"text": reply}}}}}
-    with journal.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(task, ensure_ascii=False) + "\n")
-    joined = local.answer(entry, item, pass_plan, MARK, str(journal), str(work), stamp)
-    report("проход локального круга без вызова субагента в журнале сессии вердикта не дает", ("", True),
-           (alone.get("state"), str(journal) in alone.get("problem", "")))
-    report("ответ субагента с промптом прохода из журнала сборщик сам пишет в файл ответа и дает вердикт прохода", ("approve", reply + "\n"),
-           (joined.get("state") or joined.get("problem"), response.is_file() and response.read_text(encoding="utf-8")))
+    alone = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp)
+    response.write_text(reply + "\n", encoding="utf-8")
+    joined = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp)
+    report("проход локального круга агента без журнала без ответа в stdin вердикта не дает, с ответом дает", ("", "approve"),
+           (alone.get("state"), joined.get("state") or joined.get("problem")))
     wider = work / "wide.prompt.md"
     wider.write_text(prompt.read_text(encoding="utf-8") + "2. второй класс\n", encoding="utf-8")
-    task["tool_call"]["taskToolCall"]["args"]["prompt"] = wider.read_text(encoding="utf-8")
-    with journal.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps({**task, "call_id": "s2"}, ensure_ascii=False) + "\n")
-    uncovered = local.answer(entry, {**item, "prompt": str(wider)}, pass_plan, MARK, str(journal), str(work), stamp)
+    uncovered = local.answer(entry, {**item, "prompt": str(wider)}, pass_plan, MARK, "", str(work), stamp)
     report("ответ прохода локального круга без строки на класс отклонен с номером класса", ("", True),
            (uncovered.get("state"), "2" in uncovered.get("problem", "")))
 
