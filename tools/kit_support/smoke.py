@@ -871,6 +871,9 @@ class Smoke:
         web = next(app for app in self.read_json(PROJECT)["apps"] if app["id"] == "web")
         self.check("stage_role_ready", staged.returncode == 0 and web["entries"]["architecture"].get("enabled") is False
                    and installer_msg("apply_remediation") not in staged.stdout)
+        fresh = self.walk(pairs(("modules.agents=cursor", *stack_answers(self.adapters), *FORGE_ANSWERS, *TOOL_ANSWERS)))
+        web = next(app for app in self.read_json(PROJECT)["apps"] if app["id"] == "web")
+        self.check("init_role_off", fresh and web["entries"]["architecture"].get("enabled") is False)
 
     def built(self, kit: Path, name: str) -> Path:
         """Архив сборки, как его собирает kit.py build: каталог комплекта и tar.gz рядом."""

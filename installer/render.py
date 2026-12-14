@@ -387,9 +387,14 @@ def wiring_text(root: Path, config: Path) -> tuple[str, list[str]]:
             found = next((Path(base + suffix).resolve() for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
             if found is None and not Path(base).is_relative_to(root / KIT_LINK):
                 lost.append(f"{current.relative_to(root.resolve()).as_posix()} => {specifier}")
-            elif found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
+            elif found is not None and found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
                 pending.append(found)
     return "\n".join(texts), lost
+
+
+def node_wiring(root: Path, path: str) -> tuple[bool, list[str]]:
+    found = [wiring_text(root, config) for config in sorted((root / path).glob("eslint.config.*"))]
+    return NODE_ADAPTER in "".join(text for text, _ in found), [item for _, lost in found for item in lost]
 
 
 def remediation(root: Path, project: dict) -> list[str]:
@@ -407,8 +412,8 @@ def remediation(root: Path, project: dict) -> list[str]:
     for app in project.get("apps", []) if "stack/node" in enabled(project) else []:
         if app.get("stack") != "node":
             continue
-        found = [wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*"))]
-        lines += [msg("remediation_node_import", app["id"], item) for _, lost in found for item in lost]
-        if NODE_ADAPTER not in "".join(text for text, _ in found) and not role_off(app, "architecture"):
+        wired, lost = node_wiring(root, app["path"])
+        lines += [msg("remediation_node_import", app["id"], item) for item in lost]
+        if not wired and not role_off(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
     return lines

@@ -44,6 +44,7 @@ from .questions import (
     present,
     setting_parser,
 )
+from .render import node_wiring
 from .resources import (
     APP_FIELDS,
     BRANCH,
@@ -396,6 +397,8 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
     entries = {role: {"enabled": True, **({"gate": gates[role]} if role in gates else {}), **entry}
                for role, entry in app.get("entries", {}).items()}
     added = {role: {"enabled": True, **entry} for role, entry in found.items() if role not in entries}
+    if "architecture" in added and app["stack"] == "node" and root is not None and not node_wiring(root, app["path"])[0]:
+        added["architecture"]["enabled"] = False
     missing = {role: {"enabled": False} for role in manifest_defaults().ROLES.split("|") if role not in entries and role not in added}
     return {**entries, **added, **missing}
 
