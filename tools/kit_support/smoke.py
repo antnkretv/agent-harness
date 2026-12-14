@@ -1045,7 +1045,10 @@ class Smoke:
         self.check("modules_unpicked", not any((self.repo / path).exists() for path in MODULE_FILES)
                    and all((self.repo / path).is_file() for path in CORE_FILES))
         project = self.read_json(PROJECT)
-        project["rules"] = {rule: {"enabled": False} for rule in RULES_OFF}
+        gate, ran = ".harness/project/checks/own.sh", self.work / "own-gate-ran"
+        self.write(gate, f'touch "{ran}"\n')
+        project["rules"] = {**{rule: {"enabled": False} for rule in RULES_OFF},
+                            "own-off": {"enabled": False, "doc": "README.md", "gate": gate, "command": ["bash", gate]}}
         self.write_json(PROJECT, project)
         if not self.expect("rules_off", self.apply()):
             return
@@ -1054,6 +1057,8 @@ class Smoke:
                    and all("comments-file" in self.read(path) for path in AGENT_HOOKS if (self.repo / path).is_file()))
         self.commit("chore: правила выключены")
         self.expect("rules_verify", self.harness("verify"))
+        checked = run([sys.executable, ".harness/kit/scripts/check/check-all.py"], self.repo)
+        self.check("own_rule_off", checked.returncode == 0 and not ran.exists() and "own-off" in self.read_json(PROJECT)["rules"])
         self.owner_answers.update({f"modules.{name}": "on" for name in EXTRA_MODULES})
         if not self.answered("modules_on", self.change()):
             return

@@ -262,7 +262,7 @@ MANIFEST = {
         "name": {"shape": "text", "pattern": "[A-Za-z0-9][A-Za-z0-9 ._-]*", "required": True}}},
     "ignored": TEXTS,
     "apps": {"shape": "records", "key": "id", "properties": APP},
-    "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "off": "settings", "properties": {
+    "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "properties": {
         **RULE, "enabled": ENABLED, "settings": {"shape": "object"}}}},
     "policies": {"shape": "object", "properties": {"findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
     "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},

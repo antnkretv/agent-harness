@@ -101,7 +101,8 @@ def registry(root: Path, methodology: dict, project: dict, catalog: dict, rules:
     known = set(shipped_module("lib/manifest.py").kit_gates(methodology, catalog))
     given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     found = [Finding("error", msg("verify_disabled_unknown", name)) for name, entry in given.items()
-             if isinstance(entry, dict) and entry.get("enabled") is False and name not in known]
+             if isinstance(entry, dict) and entry.get("enabled") is False and name not in known
+             and not (entry.get("gate") or entry.get("command"))]
     found += [Finding("error", msg("verify_module_twice", name)) for name in twice(rules)]
     for rule in rules:
         command = rule.get("command")

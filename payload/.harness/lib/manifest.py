@@ -281,8 +281,8 @@ def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
         if record["module"] not in paths:
             record["off"] = off_texts(catalog, project, record["module"])
         records.append(record)
-    return records + [{"id": name, **record} for name, record in given.items()
-                      if name not in known and isinstance(record, dict) and not switched_off(record)]
+    return records + [{"id": name, **record, **({"off": manifest_off()} if switched_off(record) else {})}
+                      for name, record in given.items() if name not in known and isinstance(record, dict)]
 
 
 def rules() -> list[dict]:
