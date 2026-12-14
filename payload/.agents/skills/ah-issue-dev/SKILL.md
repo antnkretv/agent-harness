@@ -67,8 +67,8 @@ description: Ведет задачу по конвейеру проекта от
 
 ### pr-event
 
-Работа из события PR правит его head branch. Запись туда запрещена - открой stacked PR с base на head
-исходного PR, а не в `{{git.settings.baseBranch}}`.
+Работа из события PR правит его head branch. Если запись в head branch запрещена - открой stacked PR с base
+на head исходного PR, а не в `{{git.settings.baseBranch}}`.
 
 ### issue-event
 
