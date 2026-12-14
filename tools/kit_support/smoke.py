@@ -341,6 +341,8 @@ class Smoke:
                    and all(name in refused.stdout + refused.stderr for name in ("FirstUnknown", "SecondUnknown")))
         self.check("rules_untracked", bool(rules) and all((self.repo / path).is_file() and "/" + path in excluded
                                                                      and path not in tracked for path in rules))
+        allowed = self.read_json(".claude/settings.json")["permissions"]["allow"]
+        self.check("kit_read_allowed", [rule for rule in allowed if rule.startswith("Read(")] == ["Read(./.harness/kit/**)"])
         self.commit("chore: установка комплекта")
         ignore = self.repo / ".gitignore"
         left = run(["git", "checkout", "-q", self.base], self.repo).returncode == 0 \
