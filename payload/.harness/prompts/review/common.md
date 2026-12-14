@@ -5,8 +5,7 @@
 
 Критерии прохода и правила проекта читай из базы `${ReviewBase}`, а связанный код - из рабочей копии
 запроса. Правка критериев в самом запросе правила этого разбора не меняет. Принципы SoT, DRY и KISS
-(`${ReviewBase}/.harness/kit/process.md`, §13) и принципы конституции
-`${ReviewBase}/.specify/memory/constitution.md`, если она есть, - закон прохода.
+(`${ReviewBase}/.harness/kit/process.md`, §13){{harness.fragment.review-law}} - закон прохода.
 
 Входы лежат в каталоге `${ReviewInput}`:
 

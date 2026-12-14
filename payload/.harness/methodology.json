@@ -415,7 +415,7 @@
     "verdict": ".harness/kit/scripts/review_verdict.py",
     "labels": {"request": "run-review", "failed": "review-failed", "managed": "agent-managed", "local": "review-local"},
     "limits": {"stallRounds": 4, "decidedChars": 800, "contextChars": 6000, "bodyChars": 1500, "maps": {"entries": 200, "places": 3, "frequent": 30}},
-    "prose": {"suffixes": [".md", ".mdx", ".txt"], "also": [".specify/feature.json"], "except": [".harness/kit/templates/"], "machineTextExcept": ["specs/"]},
+    "prose": {"suffixes": [".md", ".mdx", ".txt"], "except": [".harness/kit/templates/"]},
     "passes": [
       {
         "id": "code",

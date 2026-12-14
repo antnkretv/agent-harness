@@ -156,7 +156,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 | `docs.requirements` | `docs/platform/requirements/registry.md` | реестр требований, который сверяет `requirements-registry` |
 | `docs.product` | `docs/product` | продуктовый раздел: рынок и конкуренты |
 
-Пути задает ответ `docs` - объект JSON, полный игнор - ответ `ignored`. Машинный текст - каталоги комплекта и агентов, пути модуля `sdd` - объявляет комплект; датированную запись гейты узнают по дате в имени файла, тип Diataxis проверяют во всем каталоге документации ([`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#тип-документа)).
+Пути задает ответ `docs` - объект JSON, полный игнор - ответ `ignored`. Машинный текст - каталоги комплекта и агентов, пути расширения `plan` - объявляет комплект; датированную запись гейты узнают по дате в имени файла, тип Diataxis проверяют во всем каталоге документации ([`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#тип-документа)).
 
 ### Политики проекта
 
@@ -599,13 +599,13 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 | `pre-push` | refs ветки копии задачи, пробелы и маркеры конфликта |
 | `reference-transaction` | refs автора |
 
-### `sdd`
+### `plan`
 
-Разработка от спецификации. Выключен - постановку несет задача трекера.
+Планирование задачи. Расширение дает ядру поля каталога: `paths` - служебные, вендорные и машинные пути, области и пути выпуска, `fragments` - вставки текста в файлы ядра. Выключен - постановку несет задача трекера.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `sdd/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, правило `ah-specs.md` |
+| `plan/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, правило `ah-specs.md`, промпты шага `plan` и проверка готовности плана |
 
 ### `release`
 
@@ -797,7 +797,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 | Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version`, `devEngines` и `devDependencies` `package.json` приложения |
 | .NET SDK | `stack/dotnet` | `global.json` решения |
 | GitHub CLI `gh` | `git/github` | не закреплена, `gh` с PATH |
-| Spec Kit CLI | `sdd/speckit` | `.specify/init-options.json`, только для обновления `.specify/` |
+| Spec Kit CLI | `plan/speckit` | `.specify/init-options.json`, только для обновления `.specify/` |
 | Claude Code CLI, только CI | `agents/claude-code` | `agents.extensions.claude-code.settings.cli`, ставит `ensure-agent-cli.sh` |
 | Codex CLI, только CI | `agents/codex` | `agents.extensions.codex.settings.cli`, ставит `ensure-agent-cli.sh` |
 | Cursor Agent CLI, только CI | `agents/cursor` | `agents.extensions.cursor.settings.cli`, sha256 пакетов в `ensure-agent-cli.sh` |

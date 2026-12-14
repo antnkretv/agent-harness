@@ -7,7 +7,7 @@ SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci.extensio
                  "modules.prose=on", "modules.secret-scan=on")
 FORGE_ANSWERS = ("git=github", "git.extensions.github.settings.repo=example/smoke",
                  "modules.tracker=github-issues")
-TOOL_ANSWERS = ("modules.sdd=speckit",)
+TOOL_ANSWERS = ("modules.plan=speckit",)
 # Значения настроек каталога в переборе матрицы по имени настройки: обязательных и необязательных, которые матрица задает.
 MATRIX_VALUES = {"repo": "example/smoke", "project": "acme/smoke", "url": "https://example.com",
                  "projects": "PROJ", "grafana": "https://telemetry.example.com", "pathsFile": "deploy/edge.py",

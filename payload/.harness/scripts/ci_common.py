@@ -41,11 +41,12 @@ from text_data import file_hash  # noqa: E402,F401
 from agent_links import AGENT_DIRS, linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from forge import READY_STATUS  # noqa: E402,F401
-from manifest import doc_path, get_list, get_records, harness_file, ignored, installed_file, machine_text, methodology, module_paths, project_solutions, required, root, rule_setting, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
+from manifest import doc_path, extension_paths, get_list, get_records, harness_file, ignored, installed_file, machine_text, methodology, module_paths, project_solutions, required, root, rule_setting, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
 from manifest_defaults import app_prefix  # noqa: E402,F401
 
 ROOT = root()
 UNCHECKED = 3
+VENDORED = tuple(extension_paths("vendored"))
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
@@ -176,7 +177,6 @@ FILES_STATE = "state/files.json"
 
 
 KIT_ROLES = ("managed", "json")
-VENDORED = (".specify/",)
 
 
 def kit_of(text: str) -> dict:
@@ -581,7 +581,8 @@ def workflow_files() -> list[str]:
     return sorted({path for pattern in patterns for path in glob.glob(os.path.join(ROOT, pattern))})
 
 
-REGISTRIES = [os.path.join(SCRIPTS, "messages.env"), *sorted(glob.glob(os.path.join(SCRIPTS, "*", "messages.env")))]
+REGISTRIES = [os.path.join(SCRIPTS, "messages.env"), *sorted(glob.glob(os.path.join(SCRIPTS, "*", "messages.env"))),
+              *sorted(glob.glob(os.path.join(SCRIPTS, "..", "plan", "*", "messages.env")))]
 TEMPLATES = {**platform_messages.TEMPLATES, **{key: value for path in REGISTRIES for key, value in load(path).items()},
              **platform_messages.PROJECT_TEMPLATES}
 msg = functools.partial(format_message, TEMPLATES)

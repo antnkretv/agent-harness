@@ -117,6 +117,17 @@ def machine_text() -> list[str]:
     return found
 
 
+def extension_paths(*keys: str) -> list[str]:
+    paths = enabled(_data(MANIFEST))
+    found = []
+    for path, spec in manifest_defaults.catalog_specs(catalog()).items():
+        node = spec.get("paths") or {} if path in paths else {}
+        for key in keys:
+            node = node.get(key) or {} if isinstance(node, dict) else {}
+        found += node if isinstance(node, list) else []
+    return list(dict.fromkeys(found))
+
+
 def ignored(path: str) -> bool:
     return any(glob_matches(item, path) for item in project().get("ignored") or [])
 

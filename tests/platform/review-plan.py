@@ -316,6 +316,7 @@ for review in (False, True):
     modes += [facts_review.task_terms("probe-base", {})["review"], facts_review.task_terms("probe-base", {"review": "local"})["review"]]
 report("круг ревью идет в CI только при включенном ci.review, флаг --review local его перекрывает", ["local", "local", "ci", "local"], modes)
 
+
 print()
 if failed:
     print(f"review-plan: провалено {failed} из {checked}", file=sys.stderr)

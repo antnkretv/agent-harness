@@ -10,8 +10,8 @@
     "product": "docs/product"
   },
   "machineText": [".agents/", ".claude/", ".codex/", ".cursor/", ".harness/hooks/", ".harness/kit/"],
-  "extras": ["ci/issue", "ci/alerts", "sdd", "release", "notifications", "stands", "prose", "secret-scan", "lsp"],
-  "order": ["tracker", "ci", "agents", "stands", "sdd", "release", "notifications", "prose", "secret-scan", "lsp"],
+  "extras": ["ci/issue", "ci/alerts", "plan", "release", "notifications", "stands", "prose", "secret-scan", "lsp"],
+  "order": ["tracker", "ci", "agents", "stands", "plan", "release", "notifications", "prose", "secret-scan", "lsp"],
   "stacks": {
     "dotnet": {
       "roles": {"analyze": "build-diagnostics"},
@@ -330,12 +330,35 @@
         }
       }
     },
-    "sdd": {
-      "item": "Spec Kit",
+    "plan": {
+      "item": "Планирование",
       "select": {"min": 1, "max": 1},
-      "off": {"reason": "фичи ведутся без спецификаций"},
-      "gates": {"requirements-registry": {"gate": ".harness/kit/scripts/check/check-requirements-registry.py"}},
-      "extensions": {"speckit": {"title": "Spec Kit", "machineText": [".specify/", "specs/"]}}
+      "off": {"reason": "задачи ведутся без шага планирования"},
+      "extensions": {
+        "speckit": {
+          "title": "Spec Kit",
+          "machineText": [".specify/", "specs/"],
+          "fragments": {
+            "document-roles": "| `specs/<track>/` | активное требование и план |\n| [`specs/README.md`](../../specs/README.md) | статусы треков |\n| `.specify/memory/constitution.md` | принципы проекта |\n| `.specify/templates/` | шаблоны артефактов Spec Kit |\n",
+            "document-conventions": " и артефакты Spec Kit в `specs/`",
+            "decision-registry": "; реестр спек - [specs/README.md](../../specs/README.md)",
+            "process-rules": ", план задачи - [`ah-specs.md`](../.agents/rules/ah-specs.md)",
+            "agents": "| План задачи | [`ah-specs.md`](../.agents/rules/ah-specs.md), треки - [`specs/README.md`](../specs/README.md) |\n",
+            "review-law": " и принципы конституции `${ReviewBase}/.specify/memory/constitution.md`, если она есть,"
+          },
+          "paths": {
+            "docs": ["specs/"],
+            "tooling": [".specify/"],
+            "vendored": [".specify/"],
+            "prose": {"also": [".specify/feature.json"], "machineTextExcept": ["specs/"]},
+            "release": ["specs/**", ".specify/**"]
+          },
+          "gates": {
+            "requirements-registry": {"gate": ".harness/kit/scripts/check/check-requirements-registry.py"},
+            "spec-tracks": {"gate": ".harness/kit/plan/speckit/tracks.py", "command": ["python3", ".harness/kit/plan/speckit/tracks.py"], "docs": true}
+          }
+        }
+      }
     },
     "release": {
       "secretsUse": "срез релиза и обратное слияние токеном площадки: у GitHub - Contents, Pull requests и Workflows на запись, у GitLab - api; нужен с первого релиза",

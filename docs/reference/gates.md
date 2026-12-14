@@ -297,7 +297,7 @@ GitHub, где живет комплект, и их сверяет сверка 
 
 ## Пути закрытых треков спек
 
-Проход `--retired-specs` гейта `docs-structure` ([`check-docs.py`](../../payload/.harness/scripts/check/check-docs.py))
+Гейт `spec-tracks` расширения `plan/speckit` ([`tracks.py`](../../payload/.harness/plan/speckit/tracks.py))
 сверяет пути закрытых треков: каждый должен вести в существующий каталог. Вид пути задает `feature_numbering`
 в `.specify/init-options.json`, как его читает Spec Kit: `timestamp` - `specs/YYYYMMDD-HHMMSS-слаг`, `sequential` или
 без ключа - `specs/NNN-слаг`.

@@ -13,6 +13,7 @@ from .catalog import (
     docs_target,
     enabled,
     holds,
+    load_catalog,
     load_methodology,
     lookup,
     manifest_defaults,
@@ -81,6 +82,16 @@ def entry_cell(app: dict) -> str:
 ALL_GATES = "./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py"
 
 
+def extension_texts(paths: frozenset[str]) -> dict[str, str]:
+    specs = manifest_defaults().catalog_specs(load_catalog())
+    found = {f"harness.fragment.{name}": "" for spec in specs.values() for name in spec.get("fragments") or {}}
+    for path, spec in specs.items():
+        for name, text in (spec.get("fragments") or {}).items() if path in paths else ():
+            found[f"harness.fragment.{name}"] += text
+    released = [item for path, spec in specs.items() if path in paths for item in (spec.get("paths") or {}).get("release", [])]
+    return {**found, "harness.releaseIgnored": "".join(f"      - '{item}'\n" for item in released)}
+
+
 def computed(kit: dict, project: dict) -> dict[str, str]:
     paths = enabled(project)
     tasks = load_methodology()["tasks"]
@@ -107,6 +118,7 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.valeAttributes": ".vale/** text=auto eol=lf\n" if vale else "",
         "docs.platform": manifest_defaults().doc_places(project["docs"])["platform"],
         **runner_pools(project),
+        **extension_texts(paths),
     }
 
 

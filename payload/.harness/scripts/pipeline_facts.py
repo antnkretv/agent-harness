@@ -17,7 +17,6 @@ class Outcome:
     verdict: str = ""
     reason: str = ""
     tail: str = ""
-    edits: str = ""
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:

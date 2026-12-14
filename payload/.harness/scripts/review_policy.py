@@ -2,7 +2,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from ci_common import MACHINE_TEXT_PREFIXES, harness_file, methodology, msg, title, warn
+from ci_common import MACHINE_TEXT_PREFIXES, extension_paths, harness_file, methodology, msg, title, warn
 from review_inputs import prose_suffixes
 from text_data import marked
 import text_templates
@@ -76,14 +76,15 @@ def absent() -> set[str]:
 def not_prose() -> set[str]:
     prose = methodology("review.prose")
     shared = set(MACHINE_TEXT_PREFIXES)
-    return (shared - set(prose.get("machineTextExcept", []))) | round_paths() | set(prose.get("except", []))
+    return (shared - set(extension_paths("prose", "machineTextExcept"))) | round_paths() \
+        | set(prose.get("except", []))
 
 
 def prose_only(entry: dict, changed: list[str]) -> bool:
     if "prose" not in entry or not changed:
         return False
     skipped = tuple((set(entry["prose"].get("except", [])) - absent()) | not_prose())
-    named = set(methodology("review.prose").get("also", []))
+    named = set(extension_paths("prose", "also"))
     return all(path in named or (path.endswith(prose_suffixes()) and not path.startswith(skipped))
                for path in changed)
 

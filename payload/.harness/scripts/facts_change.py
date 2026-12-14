@@ -43,19 +43,18 @@ def observe_claim(pipeline) -> dict:
 
 def clarified(context, stage: dict, step: dict):
     clarify = context.state.get("clarify", {})
-    if clarify.get("done") or clarify.get("sdd") and (context.path / clarify["sdd"] / "spec.md").is_file():
+    if clarify.get("done"):
         return None
     values = {"ClarifyQuestions": "\n".join("- " + item for item in clarify.get("questions", []))}
-    track = clarify.get("sdd", "")
     if clarify.get("questions") and not clarify.get("answered"):
-        return pause("wait", values, edits=track)
+        return pause("wait", values)
     if clarify.get("questions"):
-        return act("answered", values, edits=track)
+        return act("answered", values)
     if not context.remembered("clarify_asked"):
         from session_log import journal_mark
 
         context.keep(clarify_asked=journal_mark(context.state))
-    return act("ask", values, edits=track)
+    return act("ask", values)
 
 
 def stated(text: str) -> str:
@@ -75,8 +74,6 @@ def note_clarify(context, step, args, head: str = ""):
         clarify = fresh.setdefault("clarify", {})
         if args.question:
             clarify.update(questions=clarify.get("questions", []) + args.question, answered=False, done=False)
-        if args.sdd:
-            clarify["sdd"] = args.sdd
         waiting = clarify.get("questions") and not clarify.get("answered")
         if args.clarified or args.assume and not waiting:
             clarify["done"] = True
@@ -451,7 +448,7 @@ FACTS = {
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
                                            ("assume", {"action": "append", "default": [], "type": stated}),
-                                           ("clarified", {"action": "store_true"}), ("sdd", {"default": ""}))),
+                                           ("clarified", {"action": "store_true"}))),
     "retire-workspace": Action(apply=retire),
     "subagent": Action(subagent),
     "build": Action(build),

@@ -73,7 +73,7 @@ METHODOLOGY = record({
         "limits": record({"stallRounds": COUNT, "decidedChars": CHARS, "contextChars": CHARS, "bodyChars": CHARS,
                           "maps": record({"entries": COUNT, "places": COUNT, "frequent": COUNT})}),
         "prose": record({"suffixes": {**TEXTS, "pattern": r"\.[a-z0-9]+"}},
-                        {"also": PATHS, "except": PATHS, "machineTextExcept": PATHS}),
+                        {"except": PATHS}),
         "passes": listed(PASS, "id"),
         "fallback": record({"doc": PATH, "script": PATH, "waitMinutes": COUNT, "pollMinutes": COUNT,
                             "retries": {"shape": "number", "minimum": 0, "required": True}})}),
