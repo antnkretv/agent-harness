@@ -1066,10 +1066,11 @@ def answered(flow: "Session", text: str) -> None:
     else:
         plan = flow.workspace.review(flow.data, flow.head) / "round.json" if isinstance(flow, TaskSession) and flow.data else Path()
         target = next((Path(item["response"]) for item in json_file(plan).get("passes", [])
-                       if not Path(item["response"]).is_file()), None)
+                       if not session_log.recorded_answer(flow.state.get("answers", {}), item["response"])), None)
     if target is None or not text.strip():
         raise RuntimeError(msg("gate_answer_none"))
     target.write_text(text.strip() + "\n", encoding="utf-8")
+    pin(flow.root, flow.state, answers={**flow.state.get("answers", {}), str(target): session_log.answer_digest(text)})
     print(target)
 
 

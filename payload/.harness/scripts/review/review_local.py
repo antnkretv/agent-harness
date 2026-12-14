@@ -173,10 +173,10 @@ def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, sta
     return f"{text}\n\n{text_templates.mark('review/verdict', data)}\n"
 
 
-def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: str, stamp: dict) -> dict:
+def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: str, stamp: dict, answers: dict) -> dict:
     try:
         runner = agent(plan["provider"])
-        items, text = session_log.subagent_answered(runner, journal, item["prompt"], item["response"])
+        items, text = session_log.subagent_answered(runner, journal, item["prompt"], item["response"], answers)
         data = agent_results.json_object(text)
         result, comments = agent_results.verdict(plan["provider"], Outcome(text=text, structured=data)) \
             if isinstance(data, dict) and "verdict" in data else (text, None)
@@ -188,7 +188,7 @@ def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: s
     return format_result(entry, result, mark, plan["reason"], work, covered, stamp, session_cost.values({}, None), comments)
 
 
-def collect(args: argparse.Namespace, journal: str) -> int:
+def collect(args: argparse.Namespace, journal: str, answers: dict) -> int:
     work = os.path.abspath(args.work)
     plan = json.loads(Path(work, "round.json").read_text(encoding="utf-8"))
     head, base = plan["head"], plan["base"]
@@ -204,7 +204,7 @@ def collect(args: argparse.Namespace, journal: str) -> int:
         raise RuntimeError(msg("local_unknown_passes", ", ".join(names)))
     stamp = {"SHA": plan["head_sha"], "Provider": plan["provider"], "Task": plan["task_hash"],
              "Round": change_cost.round_of(int(args.pr), plan["head_sha"]), "Reason": plan["reason_key"]}
-    results = [answer(entries[item["id"]], item, plan, values["mark"], journal, work, stamp) for item in plan["passes"]]
+    results = [answer(entries[item["id"]], item, plan, values["mark"], journal, work, stamp, answers) for item in plan["passes"]]
     for item, result in zip(plan["passes"], results):
         if not journal and not result.get("state"):
             Path(item["response"]).unlink(missing_ok=True)
@@ -286,7 +286,7 @@ def run(args: argparse.Namespace) -> int:
     state = resolve(Path(ROOT))
     journal = session_log.session_journal(state) if session_log.journaled(state) else ""
     if args.collect:
-        return collect(args, journal)
+        return collect(args, journal, state.get("answers", {}))
     base_ref = args.base or change.base_sha
     known = re.fullmatch(r"[a-f0-9]{40}", base_ref) and git(
         "rev-parse", "--verify", "--quiet", base_ref + "^{commit}", check=False)

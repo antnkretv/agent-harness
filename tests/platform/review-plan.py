@@ -31,6 +31,7 @@ import review_local as local
 import agent_results as results
 from agent_models import Outcome, SessionError
 import session_cost
+import session_log
 from session_results import session_result
 
 BLOCK = "changes"
@@ -239,14 +240,16 @@ with tempfile.TemporaryDirectory() as folder:
     pass_plan = {"provider": "cursor", "reason": MARK, "head": str(head)}
     stamp = {"SHA": HEAD, "Provider": "cursor", "Task": "0" * 64, "Round": "1", "Reason": "direct"}
     entry = {"id": "code", "marker": "Ревью кода"}
-    alone = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp)
+    alone = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp, {})
     response.write_text(reply + "\n", encoding="utf-8")
-    joined = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp)
-    report("проход локального круга агента без журнала без ответа в stdin вердикта не дает, с ответом дает", ("", "approve"),
-           (alone.get("state"), joined.get("state") or joined.get("problem")))
+    manual = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp, {})
+    answers = {str(response): session_log.answer_digest(reply)}
+    joined = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp, answers)
+    report("проход локального круга агента без журнала: без ответа и с файлом, записанным не через --answer -, вердикта нет, с ответом есть",
+           ("", "", "approve"), (alone.get("state"), manual.get("state"), joined.get("state") or joined.get("problem")))
     wider = work / "wide.prompt.md"
     wider.write_text(prompt.read_text(encoding="utf-8") + "2. второй класс\n", encoding="utf-8")
-    uncovered = local.answer(entry, {**item, "prompt": str(wider)}, pass_plan, MARK, "", str(work), stamp)
+    uncovered = local.answer(entry, {**item, "prompt": str(wider)}, pass_plan, MARK, "", str(work), stamp, answers)
     report("ответ прохода локального круга без строки на класс отклонен с номером класса", ("", True),
            (uncovered.get("state"), "2" in uncovered.get("problem", "")))
 

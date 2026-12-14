@@ -24,6 +24,7 @@ TEXT = SCRIPTS / "text_templates.py"
 sys.path[:0] = [str(SCRIPTS)]
 import script_paths  # noqa: E402,F401
 from manifest import session_folder  # noqa: E402
+import session_log  # noqa: E402
 from text_forms import FILL, WHEN  # noqa: E402
 
 failed = 0
@@ -259,11 +260,19 @@ def edit_cases(work: Path) -> None:
         facts["build"] = {"head": context.head, "ok": True}
         prepare("simplify")
         response = facts_change.edit_files(context, "simplify")[1]
-        response.write_text(f"- {angles[0]}: нет: дифф угла не касается\n", encoding="utf-8")
+        full = "\n".join(f"- {angle}: нет: дифф угла не касается" for angle in angles)
+
+        def handed(text: str) -> None:
+            response.write_text(text + "\n", encoding="utf-8")
+            state.setdefault("answers", {})[str(response)] = session_log.answer_digest(text)
+
+        response.write_text(full + "\n", encoding="utf-8")
+        manual = not run("simplify")
+        handed(f"- {angles[0]}: нет: дифф угла не касается")
         refused = not run("simplify")
-        response.write_text("\n".join(f"- {angle}: нет: дифф угла не касается" for angle in angles) + "\n", encoding="utf-8")
-        report("агент без журнала закрывает упрощение ответом из stdin с первого раза, ответ без строк на пункты отклонен",
-               (refused, run("simplify"), check(context, {}, {})) == (True, True, None))
+        handed(full)
+        report("агент без журнала закрывает упрощение ответом из stdin с первого раза, ответ без строк на пункты и файл не через --answer - отклонены",
+               (manual, refused, run("simplify"), check(context, {}, {})) == (True, True, True, None))
     finally:
         git("worktree", "remove", "--force", str(tree))
         git("branch", "-D", branch)

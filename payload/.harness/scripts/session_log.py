@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from session_results import session_result
 from collections import Counter
+import hashlib
 import json
 import ntpath
 import os
@@ -621,9 +622,18 @@ def subagent_reply(pairs: list, prompt: str) -> str:
     return next((said for asked, said in reversed(pairs) if wanted and wanted in asked and said), "")
 
 
-def subagent_answered(found, path: str, prompt: str, response: str = "") -> tuple[list, str]:
+def answer_digest(text: str) -> str:
+    return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
+
+
+def recorded_answer(answers: dict, response: str) -> str:
+    said = Path(response).read_text(encoding="utf-8").strip() if response and os.path.isfile(response) else ""
+    return said if said and answers.get(response) == answer_digest(said) else ""
+
+
+def subagent_answered(found, path: str, prompt: str, response: str = "", answers: dict | None = None) -> tuple[list, str]:
     if not found.provider.get("journaled"):
-        said = Path(response).read_text(encoding="utf-8").strip() if response and os.path.isfile(response) else ""
+        said = recorded_answer(answers or {}, response)
         if not said:
             raise RuntimeError(msg("gate_no_journal"))
         return [], said
