@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import io
 import json
@@ -389,6 +390,32 @@ try:
            (True, True, ""), (replies[0] == "шаг", "--leave" in replies[1], replies[2]))
 finally:
     pipeline_next.evaluate, pipeline_next.update, pipeline_next.remember, pipeline_next.running = kept_flow
+
+import pipeline_execution
+from pipeline_state import Blocked
+
+with tempfile.TemporaryDirectory() as folder:
+    identity = ("-c", "user.name=probe", "-c", "user.email=probe@example.invalid")
+    git("init", "-q", cwd=folder)
+    git(*identity, "commit", "-q", "--allow-empty", "-m", "first", cwd=folder)
+    first = git("rev-parse", "HEAD", cwd=folder)
+    git(*identity, "commit", "-q", "--amend", "--allow-empty", "-m", "rewritten", cwd=folder)
+    runner = object.__new__(pipeline_execution.Pipeline)
+    runner.runtime, runner.args = argparse.Namespace(path=folder), argparse.Namespace(command="verify")
+    runner.steps, runner.processes = [{"id": "simplification", "process": "simplification"}], methodology("processes")
+    runner.valid, runner.save, runner.external = (lambda record, snapshot: record.get("snapshot") == snapshot), (lambda: None), (lambda step: {})
+    snapshot = {"head": git("rev-parse", "HEAD", cwd=folder), "task": "t", "policy": "p", "composition": "c"}
+    runner.snapshot = lambda: dict(snapshot)
+    outcomes = []
+    for name in ("simplify", "checkpoint"):
+        step = next(step for step in runner.processes["simplification"]["steps"] if step["id"] == name)
+        runner.records = {"simplification/" + name: {"outcome": "success", "snapshot": {**snapshot, "head": first}}}
+        try:
+            outcomes.append(runner.run_step({}, step, "simplification/" + name))
+        except Blocked:
+            outcomes.append("blocked")
+    report("run и verify: упрощение один раз на задачу при любой голове, остальные шаги - по голове снимка",
+           ["success", "blocked", True, False], outcomes + [runner.once("simplification/simplify"), runner.once("simplification/checkpoint")])
 
 print()
 if failed:

@@ -52,6 +52,7 @@ class Fact:
     evidence: Callable | None = None
     report: Callable | None = None
     history: bool = False
+    once: bool = False
     first: bool = False
     then: str = ""
     after: str = ""

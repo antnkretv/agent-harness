@@ -469,8 +469,8 @@ FACTS = {
                        observe=observe_change, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "TaskBranch", "MainClone")}, after="retire-workspace"),
-    "simplified": Fact(edited("simplify"), EDIT_VARIANTS, action="answer"),
-    "self-checked": Fact(edited("self-check"), EDIT_VARIANTS, action="answer"),
+    "simplified": Fact(edited("simplify"), EDIT_VARIANTS, action="answer", once=True),
+    "self-checked": Fact(edited("self-check"), EDIT_VARIANTS, action="answer", once=True),
 }
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
