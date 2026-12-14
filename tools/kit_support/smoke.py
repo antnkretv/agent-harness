@@ -306,8 +306,12 @@ class Smoke:
         form = [sys.executable, ".harness/kit/scripts/text_templates.py", "form", "ChangeBody"]
         draft = Path(run(form, self.repo).stdout.strip())
         draft.write_text("заполнено\n", encoding="utf-8")
-        self.check("form_kept", run(form, self.repo).returncode != 0 and draft.read_text(encoding="utf-8") == "заполнено\n")
-        draft.unlink()
+        again = run(form, self.repo)
+        second = self.repo / again.stdout.strip()
+        self.check("form_kept", again.returncode == 0 and second != draft and second.is_file()
+                   and draft.read_text(encoding="utf-8") == "заполнено\n")
+        for path in {draft, second} - {self.repo}:
+            path.unlink(missing_ok=True)
         message = self.work / "commit-message.txt"
         render = [sys.executable, ".harness/kit/scripts/text_templates.py", "render", "commit/message",
                   "--set", "CommitSubject=chore: установка комплекта", "--out", str(message), "--set"]
