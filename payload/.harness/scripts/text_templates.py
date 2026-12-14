@@ -364,7 +364,7 @@ def command_form(args: argparse.Namespace) -> int:
     spec = variables().get(args.name, {}).get("form")
     if not spec:
         raise ValueError(msg("template_form_unknown", args.name))
-    emit(args.out, text_forms.skeleton(spec), args.name)
+    emit(args.out, text_forms.skeleton(spec), args.name, keep=True)
     print(requirement_text(args.name) + "\n" + manner(), file=sys.stderr)
     return 0
 
@@ -394,14 +394,14 @@ def write_report(tree: str, path: str, template: str, data: Mapping[str, str], t
     return path
 
 
-def emit(out: str | None, text: str, name: str) -> None:
+def emit(out: str | None, text: str, name: str, keep: bool = False) -> None:
+    target = Path(out) if out else session_folder(Path(ROOT)) / f"{name.replace('/', '-')}-{text_data.digest(text)[:12]}.md"
+    if keep and target.is_file() and target.read_text(encoding="utf-8") != text:
+        raise ValueError(msg("template_form_filled", target))
     if not out:
-        folder = session_folder(Path(ROOT))
-        folder.mkdir(parents=True, exist_ok=True)
-        out = str(folder / f"{name.replace('/', '-')}-{text_data.digest(text)[:12]}.md")
-        print(out)
-    with open(out, "w", encoding="utf-8") as handle:
-        handle.write(text)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        print(target)
+    target.write_text(text, encoding="utf-8")
 
 
 def pairs(items: list[str], read: bool) -> dict[str, str]:

@@ -303,6 +303,11 @@ class Smoke:
         self.check("forms_untracked", all((self.repo / path).is_file() and path not in visible for path in forms)
                    and not any(path.startswith((*platform, ".harness/templates/", ".harness/kit/templates/")) for path in visible))
         self.check("forms_read", self.drafted("ChangeBody"))
+        form = [sys.executable, ".harness/kit/scripts/text_templates.py", "form", "ChangeBody"]
+        draft = Path(run(form, self.repo).stdout.strip())
+        draft.write_text("заполнено\n", encoding="utf-8")
+        self.check("form_kept", run(form, self.repo).returncode != 0 and draft.read_text(encoding="utf-8") == "заполнено\n")
+        draft.unlink()
         message = self.work / "commit-message.txt"
         render = [sys.executable, ".harness/kit/scripts/text_templates.py", "render", "commit/message",
                   "--set", "CommitSubject=chore: установка комплекта", "--out", str(message), "--set"]
