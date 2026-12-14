@@ -1,6 +1,6 @@
 ---
 name: harness-init
-description: Ставит комплект agent-harness в репозиторий проекта впервые - проверка архива, ветка установки, doctor, ah init с ответами владельца, поставщик кода, PR установки и отчет. Использовать, когда в проекте еще нет harness и владелец просит его установить, в том числе после install.sh или install.ps1.
+description: Ставит agent-harness в проект впервые - архив, ветка, doctor, ah init с ответами владельца, поставщик кода, PR и отчет. Использовать, когда в проекте нет harness и владелец просит установить его, в том числе после install.sh или install.ps1.
 ---
 
 # Установка harness
@@ -73,8 +73,8 @@ git switch -c chore/harness-install-v<версия> origin/<base>
 
 1. `doctor`, затем `init --archive <архив>`: его выполняет владелец в терминале (PowerShell -
    `py -3 "$KIT\installer\ah.py" init --target . --archive <архив>`) или ты с ответами `--answer` (шаг 2).
-   Затем снова `doctor`. После `install.sh` `init` уже пройден (есть `lock.json`); в другом клоне
-   скопируй оттуда `.harness/project/manifest.json` и выполни `apply`.
+   Затем снова `doctor`. Есть `lock.json` (шаг 1) - `init` пропусти; в другом клоне скопируй оттуда
+   `.harness/project/manifest.json` и выполни `apply`.
 2. Сверь манифест с обследованием ([параметры]({{harness.docs}}/harness-parameters.md#манифест-проекта)):
    - пути `docs.*` и `ignored`, `apps.<id>.entries`, имена веток против шаблона `branch/name`;
    - команду роли бери из `scripts` `package.json` или настроенного инструмента (prettier, eslint,
@@ -135,8 +135,8 @@ git switch -c chore/harness-install-v<версия> origin/<base>
 
 ## 9. Отчет
 
-Блоки - с заголовками шаблона; блок инструментов - две последние строки вывода `apply --stage-gates`
-дословно или не идет.
+Блоки - с заголовками шаблона. Две последние строки вывода `apply --stage-gates` вставь дословно; если их
+нет, блок опусти.
 
 ```markdown
 ## Установка harness <версия>

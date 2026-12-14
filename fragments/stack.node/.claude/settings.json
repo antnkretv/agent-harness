@@ -6,7 +6,7 @@
 				"hooks": [
 					{
 						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" eslint-file",
-						"statusMessage": "ESLint измененного файла",
+						"statusMessage": "Проверка ESLint в измененном файле",
 						"timeout": 120,
 						"type": "command"
 					}
