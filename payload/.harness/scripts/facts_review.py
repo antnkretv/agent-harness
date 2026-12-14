@@ -295,7 +295,7 @@ def judged(pipeline, request: bool = False) -> str:
 def request_round(context, step, args, head: str = ""):
     pull = context.pull
     if pull is None:
-        draft = next(((stage, item) for stage, item in context.steps if "draft-open" in item.get("done", [])))
+        draft = next(((stage, item) for stage, item in context.steps if "change-open" in item.get("done", [])))
         raise RuntimeError(context.answer(*draft, act("draft", draft_values(context))).text)
     ordered = context.state.get("entry", {}).get("review") == "local" and pending(context)
     local = args.local or ("direct" if ordered else "")
@@ -356,7 +356,7 @@ def failures(sha: str) -> set[str]:
 
 
 def ready(context, stage: dict, step: dict):
-    if not context.pull.draft:
+    if context.state.get("readied") == context.pull.number:
         return None
     values = {"ChangeNumber": context.pull.number}
     if text_data.marked(context.pull.body or "", "change/description").get("SHA") != context.head:
@@ -373,8 +373,6 @@ def ready(context, stage: dict, step: dict):
 def observe_ready(pipeline) -> dict:
     pipeline.readiness.ready_inputs()
     change = pipeline.change()
-    if change.draft:
-        raise Blocked(msg('runtime_the_pr_is_still_draft'))
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 
 
@@ -406,11 +404,11 @@ def owned_ready(context, head: str) -> None:
 def mark_ready(context, step, args, head: str = ""):
     owned_ready(context, head)
     marked_ready(context.pull.number, head)
-    return readied
+    return readied(context.pull.number)
 
 
-def readied(state: dict) -> None:
-    state["readied"] = True
+def readied(number: int):
+    return lambda state: state.update(readied=number)
 
 
 def ready_journal(pipeline, step: dict) -> None:
@@ -421,7 +419,7 @@ def ready_journal(pipeline, step: dict) -> None:
     pipeline.readiness.ready()
     if pipeline.snapshot() != before:
         raise Blocked(msg('runtime_head_base_changed_while_marking_ready'))
-    update(Path(pipeline.runtime.path), readied)
+    update(Path(pipeline.runtime.path), readied(pipeline.change().number))
 
 
 def handoff(context, step, args, head: str = ""):
@@ -433,7 +431,7 @@ def handoff(context, step, args, head: str = ""):
 def observe_authorized(pipeline) -> dict:
     pipeline.readiness.ready_inputs()
     change = pipeline.change()
-    if change.state != 'open' or change.draft:
+    if change.state != 'open':
         raise Blocked(msg('runtime_before_merge_requires_the_current_open_ready_pr'))
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 

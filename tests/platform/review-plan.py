@@ -262,16 +262,29 @@ import facts_change
 import facts_review
 from types import SimpleNamespace
 
+unopened = SimpleNamespace(pull=None, state={"rounds": [], "session": "s"}, head=HEAD, data={"base": "main"})
+report("шаг PR без запроса открывает черновой PR", "draft", getattr(facts_change.opened(unopened, {}, {}), "variant", ""))
 readied = SimpleNamespace(pull=SimpleNamespace(draft=False, body="", number=7), state={"rounds": [{"head": HEAD}], "session": "s"},
                           head=HEAD, data={"base": "main"})
-report("Ready вне шага ready во время круга возвращает PR в черновик", "draft", getattr(facts_change.opened(readied, {}, {}), "variant", ""))
+report("ручной Ready посреди конвейера не возвращает шаг PR и не закрывает шаг ready", (False, True),
+       (getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft", facts_review.ready(readied, {}, {}) is not None))
 import pipeline_next
+import pipeline_readiness
 
+marked = []
+readiness = object.__new__(pipeline_readiness.Readiness)
+readiness.pipeline = SimpleNamespace(change=lambda: SimpleNamespace(state="open", draft=False, number=7, head_sha=HEAD, base_sha=HEAD))
+readiness.ready_inputs, readiness.reviewed, readiness.ready_proof = (lambda: None), (lambda: True), (lambda change: None)
+kept_forge, pipeline_readiness.forge = pipeline_readiness.forge, SimpleNamespace(mark_ready=marked.append)
+report("шаг ready ставит Ready и на запросе, уже снятом с черновика", (0, [7]), (readiness.ready(), marked))
+pipeline_readiness.forge = kept_forge
 pipeline_next.update = lambda root, change: change(readied.state)
 facts_review.ready_journal(SimpleNamespace(readiness=SimpleNamespace(ready_inputs=lambda: None, ready=lambda: 0), snapshot=dict,
-                                           runtime=SimpleNamespace(path=ROOT)), {})
-report("после Ready удаленного круга шагом ready шаг PR не требует черновик", False,
-       getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft")
+                                           runtime=SimpleNamespace(path=ROOT), change=lambda: readied.pull), {})
+replaced = SimpleNamespace(**{**vars(readied), "pull": SimpleNamespace(draft=True, body="", number=8)})
+report("после шага ready шаг ready закрыт только для этого PR, шаг PR не требует черновик", (None, False, True),
+       (facts_review.ready(readied, {}, {}), getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft",
+        facts_review.ready(replaced, {}, {}) is not None))
 stale = SimpleNamespace(pull=SimpleNamespace(draft=True, body="", number=7), state={"rounds": [], "session": "s"}, head=HEAD)
 report("перед Ready описание пересобирается на текущей голове", "describe", getattr(facts_review.ready(stale, {}, {}), "variant", ""))
 import agent_provider

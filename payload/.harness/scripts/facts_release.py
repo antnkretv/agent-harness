@@ -9,7 +9,7 @@ from ci_common import (CUT_PREFIX, READY_STATUS, agent_context, change_env, chec
                        forge, git, git_run, head_checks, moment, msg, opened_into, protected_status, release_branches, runs_finished)
 import ci_common
 from executables import executable
-from facts_change import awaited, current_draft, labelled, mark_ready
+from facts_change import awaited, current_change, labelled, mark_ready
 from manifest import workflow
 from facts_review import observe_merged, observe_ready, task_default
 from pipeline_facts import Action, Fact, act, end, wait
@@ -114,7 +114,7 @@ def cuttable(context) -> bool:
 
 
 def observe_release(pipeline) -> dict:
-    return current_draft(pipeline)
+    return current_change(pipeline)
 
 
 def release_ready(context, stage: dict, step: dict):

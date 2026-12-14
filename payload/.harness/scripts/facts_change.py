@@ -158,14 +158,13 @@ def description_flags(context, number: int = 0) -> str:
 def draft_values(context) -> dict:
     off = context.state.get("entry", {}).get("checks") == "none"
     base = context.data["base"].removeprefix("origin/")
-    action = msg("gate_draft_open", base) if not context.pull else msg("gate_draft_convert", context.pull.number)
-    return {"DraftAction": action,
+    return {"DraftAction": msg("gate_draft_open", base),
             "DescriptionFlags": description_flags(context),
             "DescriptionChecks": msg("gate_checks_off_description") if off else ""}
 
 
 def opened(context, stage: dict, step: dict):
-    if not context.pull or not context.pull.draft and not context.state.get("readied"):
+    if not context.pull:
         return act("draft", draft_values(context))
     kept = change_cost.kept(context.pull.body)
     if not kept or kept[0] == change_cost.key(context.state) and change_cost.missing(kept[1]) and change_cost.transcribed(context.state):
@@ -174,19 +173,19 @@ def opened(context, stage: dict, step: dict):
     return None
 
 
-def current_draft(pipeline, bind: bool = False) -> dict:
+def current_change(pipeline, bind: bool = False) -> dict:
     pipeline.require_clean()
     change = pipeline.change()
-    if change.state != 'open' or not change.draft or change.head_sha != git('rev-parse', 'HEAD', cwd=pipeline.runtime.path):
-        raise Blocked(msg('runtime_the_forge_does_not_confirm_the_current_draft_pr'))
+    if change.state != 'open' or change.head_sha != git('rev-parse', 'HEAD', cwd=pipeline.runtime.path):
+        raise Blocked(msg('runtime_the_forge_does_not_confirm_the_current_pr'))
     pipeline.claim(change.head, change)
     if bind:
         Workspace(pipeline.runtime.path).bind(change.number)
     return {'change': change.number, 'head': change.head_sha}
 
 
-def observe_draft(pipeline) -> dict:
-    return current_draft(pipeline, bind=True)
+def observe_change(pipeline) -> dict:
+    return current_change(pipeline, bind=True)
 
 
 def mark_ready(number: int, head: str) -> None:
@@ -194,8 +193,6 @@ def mark_ready(number: int, head: str) -> None:
     seen = forge.change(number)
     if seen is None or seen.head_sha != head:
         raise RuntimeError(msg("gate_ready_stale", number))
-    if seen.draft:
-        raise RuntimeError(msg("gate_ready_kept"))
 
 
 def labelled(steps: list[dict]) -> bool:
@@ -224,7 +221,7 @@ def awaited(context, step: dict):
     handoff = context.state["acks"].get("handoff", {}).get("head")
     head = context.pull.head_sha
     found = current(context).values()
-    agent = label and context.state.get("entry", {}).get("merge") == "agent" and not context.pull.draft
+    agent = label and context.state.get("entry", {}).get("merge") == "agent"
     approved = found and all(item["state"] == "approve" and item["sha"] == head for item in found)
     if agent and not (unreviewed(context) or not pending(context) and approved):
         print(msg("gate_handoff_unapproved_head", head[:9]), file=sys.stderr)
@@ -444,8 +441,8 @@ FACTS = {
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
     "pushed": Fact(pushed, dict.fromkeys(("push", "pull", "rewritten"), ("TaskBranch",))),
-    "draft-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
-                       observe=observe_draft, history=True, first=True),
+    "change-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
+                       observe=observe_change, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "TaskBranch", "MainClone")}, after="retire-workspace"),
     "simplified": Fact(edited("simplify"), EDIT_VARIANTS, action="answer"),

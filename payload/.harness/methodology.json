@@ -217,7 +217,7 @@
           "id": "draft-pr",
           "executor": "agent",
           "needs": ["clean"],
-          "done": ["pushed", "draft-open"],
+          "done": ["pushed", "change-open"],
           "gates": ["project-gate", "pr-issue-link"],
           "prompts": {
             "draft": {"prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"},
@@ -233,7 +233,7 @@
           "id": "review",
           "executor": "script",
           "workflow": "review",
-          "needs": ["draft-open"],
+          "needs": ["change-open"],
           "done": ["reviewed"],
           "transitions": {"changes": {"target": "develop"}},
           "prompts": {
