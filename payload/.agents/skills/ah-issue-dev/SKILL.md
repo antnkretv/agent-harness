@@ -1,6 +1,6 @@
 ---
 name: ah-issue-dev
-argument-hint: "[--base <ветка>] [--review ci|local] [--rounds <N>|max|0] [--merge human|agent] [--checks ci|local|none] [--plan] <постановка>"
+argument-hint: "[--base <ветка>] [--review ci|local] [--rounds <N>|max|0] [--merge human|agent] [--checks ci|local|none] [--plan] [--worktree] <постановка>"
 description: Разработка задачи до чернового PR, ревью и Ready. Использовать при существующей issue, событии issue/PR или постановке человека без issue.
 ---
 
@@ -26,7 +26,7 @@ Git-стандарт и имена веток: [`.harness/kit/process.md`](../..
 - `--review local|ci` - только локальные круги ревью или круги в CI.
 - **Предел кругов:** `--rounds <N>|max|0` вместо `agents.rounds` - после N-го круга с правками управление у человека,
   `max` - без предела, `0` - без ревью.
-- `--merge agent` - PR после Ready вливает агент; `--plan` - шаг `plan` расширения модуля `plan` между уточнением и реализацией.
+- `--merge agent` - PR после Ready вливает агент; `--plan` - шаг `plan` расширения модуля `plan` между уточнением и реализацией; `--worktree` - отдельная копия `tree/` для параллельной задачи вместо основного клона.
 - **Проверки перед Ready:** `--checks ci|local|none` - Check в CI (по умолчанию с `ci/gates`), локальный `check-all.py` (по умолчанию без него) на
   голове задачи вместо Check или без проверок. При `none` итоговый отчет и описание PR называют, что проверки
   отключены флагом человека.

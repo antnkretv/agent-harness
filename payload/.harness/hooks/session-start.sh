@@ -22,7 +22,7 @@ scripts=.harness/kit/utils/provisioning/scripts
 status=0
 failed=0
 
-log="$REPO_ROOT/.harness/session/session-start.log"
+log="$REPO_ROOT/.harness/worktrees/.session-start.log"
 if ! { mkdir -p "${log%/*}" && : > "$log"; } 2>/dev/null; then
   log="$(mktemp)"
 fi

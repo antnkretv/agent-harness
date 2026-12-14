@@ -441,7 +441,8 @@ def common_dir(root: Path) -> Path:
 
 
 TASK = "task.json"
-PIPELINE = "pipeline.json"
+STATE = "state.json"
+ENTRY = ".entry.json"
 
 
 def top(path: Path) -> Path:
@@ -450,15 +451,11 @@ def top(path: Path) -> Path:
 
 
 def installed_file(root: Path) -> Path:
-    return root / methodology("tasks.session") / "installed.json"
+    return root / ".harness" / "project" / "installed.json"
 
 
 def tasks_dir(root: Path) -> Path:
     return common_dir(root).parent / methodology("tasks.root")
-
-
-def main_session(root: Path) -> Path:
-    return common_dir(root).parent / methodology("tasks.session")
 
 
 def json_file(path: Path) -> dict:
@@ -485,20 +482,22 @@ def task_folder(root: Path) -> Path | None:
         data = json_file(folder / TASK)
         if Path(os.path.normpath(folder / data.get("paths", {}).get("tree", ""))) == root:
             return folder
-    if root != common_dir(root).parent:
-        return None
-    pointer = json_file(main_session(root) / PIPELINE).get("pipeline", {}).get("task", "")
-    return tasks / pointer if pointer and (tasks / pointer / TASK).is_file() else None
+    return None
 
 
-def session_folder(root: Path) -> Path:
+def session_folder(root: Path) -> Path | None:
     folder = task_folder(root)
-    return folder / methodology("tasks.paths.session") if folder else main_session(root)
+    return folder / methodology("tasks.paths.session") if folder else None
+
+
+def state_file(root: Path) -> Path | None:
+    folder = session_folder(root)
+    return folder / STATE if folder else None
 
 
 def piped(root: Path) -> bool:
-    folder = task_folder(root)
-    return bool(json_file(folder / TASK).get("pipeline")) if folder else (main_session(root) / PIPELINE).is_file()
+    found = state_file(root)
+    return bool(found and json_file(found))
 
 
 def main_root() -> str:

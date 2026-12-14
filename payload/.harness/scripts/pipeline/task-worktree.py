@@ -33,6 +33,7 @@ def main() -> int:
     parser.add_argument("--print-base", action="store_true")
     parser.add_argument("--phase", default="")
     parser.add_argument("--detach", action="store_true")
+    parser.add_argument("--worktree", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
@@ -47,7 +48,8 @@ def main() -> int:
             from pipeline_next import attach, entry
 
             workspace = Workspace(root)
-            given = entry(root, args.base, workspace.find(args.issue, args.key, args.type, args.base))
+            given = entry(root, args.base)
+            given.update({"worktree": "true"} if args.worktree else {})
             data = workspace.start(issue=args.issue, key=args.key, kind=args.type, base=given.get("base", ""),
                                    change=args.change, terms=given)
             attach(root, data)

@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .catalog import effective, load_catalog, load_methodology
+from .catalog import effective, load_catalog
 from .documents import block_of, json_text, markers
 from .render import plan
 from .resources import (GITHOOKS, GITIGNORE, KIT_LINK, KIT_MANIFEST, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
@@ -50,12 +50,12 @@ def git_file(root: Path, name: str) -> Path:
     return found if found.is_absolute() else root / found
 
 
-def session_file(root: Path, name: str) -> Path:
-    return root / load_methodology()["tasks"]["session"] / name
+def project_file(root: Path, name: str) -> Path:
+    return root / ".harness" / "project" / name
 
 
 def record_path(root: Path) -> Path:
-    return session_file(root, "installed.json")
+    return project_file(root, "installed.json")
 
 
 def exclude_sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
@@ -110,7 +110,7 @@ def claimed(lock: Path) -> int:
 
 @contextmanager
 def serialized(root: Path):
-    lock = session_file(root, "install.lock")
+    lock = project_file(root, "install.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
     locks = payload_module("file_lock", ".harness/lib/file_lock.py")
     deadline = time.monotonic() + INSTALL_WAIT

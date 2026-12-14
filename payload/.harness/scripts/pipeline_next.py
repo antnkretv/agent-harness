@@ -17,13 +17,13 @@ import time
 from agent_hook import agent, hooked, skill_call
 from ci_common import change_env, forge, git, kit_stale, log_tail, moment, msg
 from executables import executable
-from manifest import PIPELINE, TASK, common_dir, json_file, main_session, module_paths, session_folder, task_folder
+from manifest import ENTRY, TASK, common_dir, json_file, module_paths, session_folder, state_file, task_folder, tasks_dir
 import pipeline_engine as engine
 import facts_change
 import facts_release
 import facts_review
 import pipeline_facts
-from pipeline_state import Blocked, locked, write_json
+from pipeline_state import Blocked, waiting, write_json
 from process_config import fallback
 import change_cost
 import session_cost
@@ -55,13 +55,14 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def place(root: Path) -> tuple[Path | None, Path]:
-    folder = task_folder(root)
-    return folder, folder / TASK if folder else main_session(root) / PIPELINE
+RUNNER = ("journals", "run")
+DERIVED = ("branch", "change", "entry")
 
 
 def session_dir(root: Path) -> Path:
     folder = session_folder(root)
+    if folder is None:
+        raise RuntimeError(msg("gate_session_unknown", root))
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
@@ -70,33 +71,37 @@ NOTIFICATION = "<task-notification>"
 
 
 def heard_file(root: Path) -> Path:
-    return session_dir(root) / "entry.json"
+    return tasks_dir(root) / ENTRY
 
 
 def watch_file(root: Path, branch: str) -> Path:
     return Workspace(root).folder(branch) / "watch.json"
 
 
+def runner(doc: dict) -> dict:
+    return {key: value for key, value in doc.items() if key in RUNNER}
+
+
 def load(root: Path) -> dict:
-    folder, path = place(root)
-    doc = json_file(path)
-    state = {**doc.get("pipeline", {}), "agents": doc.get("agents", {})}
-    if folder:
-        state.update(branch=doc["branch"], change=doc.get("change", 0), entry={"base": doc["base"], **doc.get("terms", {})})
+    path = state_file(root)
+    state = {key: value for key, value in json_file(path).items() if key not in RUNNER} if path else {}
+    if state:
+        data = json_file(task_folder(root) / TASK)
+        state.update(branch=data["branch"], change=data.get("change", 0), entry={"base": data["base"], **data.get("terms", {})})
     return state
 
 
 def save(root: Path, state: dict) -> None:
-    folder, path = place(root)
-    doc = json_file(path)
-    derived = ("agents", "branch", "change", "entry") if folder else ("agents",)
-    doc.update(pipeline={key: value for key, value in state.items() if key not in derived}, agents=state.get("agents", {}))
+    path = state_file(root)
+    if path is None:
+        raise RuntimeError(msg("gate_session_unknown", root))
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_json(path, doc)
+    write_json(path, {**{key: value for key, value in state.items() if key not in (*DERIVED, *RUNNER)}, **runner(json_file(path))})
 
 
 def state_lock(root: Path):
-    return locked(place(root)[1].parent / "state.lock")
+    folder = task_folder(root)
+    return waiting(folder / "state.lock") if folder else suppress()
 
 
 def live(root: Path) -> dict:
@@ -110,18 +115,16 @@ def closed(root: Path) -> dict:
 
 
 def close(root: Path, state: dict) -> None:
-    folder, _ = place(root)
     with state_lock(root):
         current = load(root)
         save(root, {**(current if current.get("since") else state), "done": now()})
-    if folder:
-        main = main_session(root) / PIPELINE
-        doc = json_file(main)
-        if doc.get("pipeline", {}).get("task") == state["branch"]:
-            entry = doc["pipeline"].get("entry", {})
-            write_json(main, {"pipeline": {key: value for key, value in state.items()
-                                           if key in ("agent", "since", "heard")} | {"entry": entry, "done": now()},
-                              "agents": state.get("agents", {})})
+    released(root, state)
+
+
+def released(root: Path, state: dict) -> None:
+    workspace = Workspace(root)
+    if state.get("branch") and workspace.releasing(state["branch"]):
+        workspace.released_folder(state["branch"])
 
 
 def update(root: Path, change) -> dict:
@@ -134,19 +137,20 @@ def update(root: Path, change) -> dict:
 
 
 def forget(root: Path) -> None:
-    folder, path = place(root)
-    for item in (heard_file(root), running_file(root), delegated_file(root)):
+    heard_file(root).unlink(missing_ok=True)
+    path = state_file(root)
+    if path is None:
+        return
+    for item in (running_file(root), delegated_file(root)):
         item.unlink(missing_ok=True)
-    main = main_session(root) / PIPELINE
-    if folder:
-        doc = json_file(path)
-        doc.pop("pipeline", None)
-        doc.pop("agents", None)
-        write_json(path, doc)
-        if json_file(main).get("pipeline", {}).get("task") == doc["branch"]:
-            main.unlink()
-    else:
-        main.unlink(missing_ok=True)
+    state = load(root)
+    with state_lock(root):
+        kept = runner(json_file(path))
+        if kept:
+            write_json(path, kept)
+        else:
+            path.unlink(missing_ok=True)
+    released(root, state)
 
 
 def pin(root: Path, state: dict, **fields) -> None:
@@ -160,10 +164,10 @@ def fresh_state(agent: str) -> dict:
 
 def engage(root: Path, agent: str, transcript: str = "") -> dict:
     state = live(root)
-    if not state:
-        state = fresh_state(hooked(agent).kind)
-        save(root, state)
-    remember(root, state, transcript)
+    if state and not state.get("agent"):
+        pin(root, state, agent=hooked(agent).kind)
+    if state:
+        remember(root, state, transcript)
     return state
 
 
@@ -266,44 +270,32 @@ def entry_module(pipeline: str) -> None:
         raise RuntimeError(msg("gate_entry_module", engine.skill_of(pipeline), module))
 
 
+def checked(heard: dict) -> dict:
+    if "error" in heard:
+        raise RuntimeError(msg("gate_entry_flag", heard["error"]))
+    if "base" in heard:
+        heard["base"] = "origin/" + heard["base"].removeprefix("origin/")
+    entry_module(pipeline_of(heard))
+    facts_change.planner({"entry": heard})
+    return heard
+
+
 def enter(root: Path, state: dict) -> dict:
-    path = heard_file(root)
-    claimed = path.with_name(f"{path.name}.{os.getpid()}")
-    try:
-        os.replace(path, claimed)
-    except OSError:
+    if state.get("spoken") is None:
         return state
-    try:
-        heard = json_file(claimed)
-        if "error" in heard:
-            raise RuntimeError(msg("gate_entry_flag", heard["error"]))
-        if "base" in heard:
-            heard["base"] = "origin/" + heard["base"].removeprefix("origin/")
-        known = state.get("entry", {})
-        entry_module(pipeline_of(heard))
-        facts_change.planner({"entry": heard})
-        if known and pipeline_of(known) != pipeline_of(heard):
-            leave = next_command(state, pipeline_of(known)) + " --leave"
-            raise RuntimeError(msg("gate_entry_pipeline", engine.skill_of(pipeline_of(heard)), leave))
-        entry = {**known, **heard}
-        pin(root, state, heard=heard)
-        if entry != known:
-            if state.get("branch"):
-                raise RuntimeError(msg("gate_entry_bound", state["branch"], next_command(state) + " --leave"))
-            pin(root, state, entry=entry)
-    except BaseException:
-        with suppress(FileExistsError):
-            os.link(claimed, path)
-        raise
-    finally:
-        claimed.unlink(missing_ok=True)
+    heard, known = checked(dict(state["spoken"])), state.get("entry", {})
+    if pipeline_of(known) != pipeline_of(heard):
+        leave = next_command(state, pipeline_of(known)) + " --leave"
+        raise RuntimeError(msg("gate_entry_pipeline", engine.skill_of(pipeline_of(heard)), leave))
+    if {**known, **heard} != known:
+        raise RuntimeError(msg("gate_entry_bound", state["branch"], next_command(state) + " --leave"))
+    update(root, lambda fresh: fresh.pop("spoken", None))
+    state.pop("spoken", None)
     return state
 
 
-def entry(root: Path, base: str, branch: str) -> dict:
-    state = live(root)
-    state = enter(root, state) if state else state
-    given = state.get("entry", {}) if state.get("branch", branch) == branch else {}
+def entry(root: Path, base: str) -> dict:
+    given = checked(json_file(heard_file(root)))
     wanted = given.get("base", "")
     if base and wanted and base != wanted:
         raise RuntimeError(msg("gate_entry_base", wanted, base))
@@ -311,24 +303,17 @@ def entry(root: Path, base: str, branch: str) -> dict:
 
 
 def attach(root: Path, data: dict) -> None:
-    clone = Workspace(root).main
-    main = main_session(clone) / PIPELINE
-    main.parent.mkdir(parents=True, exist_ok=True)
-    with locked(main.parent / "state.lock"):
-        doc = json_file(main)
-        state = doc.get("pipeline", {})
-        held = state.get("task")
-        if state.get("done") or not state.get("since") and not held or held == data["branch"]:
-            return
-        agents = doc.get("agents", {})
-        if held:
-            old = json_file(Workspace(root).record(held))
-            source, agents = old.get("pipeline", state), old.get("agents", agents)
-            heard = source.get("heard", {})
-            state = {**fresh_state(source.get("agent", "")), "entry": dict(heard), "heard": heard}
-        write_json(main, {"pipeline": {"task": data["branch"], "entry": state.get("entry", {})}})
-    with state_lock(clone):
-        save(clone, {**state, "agents": agents})
+    heard = heard_file(root)
+    if not heard.is_file():
+        return
+    workspace = Workspace(root)
+    with waiting(workspace.folder(data["branch"]) / "state.lock"):
+        path = workspace.state(data["branch"])
+        doc = json_file(path)
+        if not (doc.get("since") and not doc.get("done")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write_json(path, {**fresh_state(""), "agents": doc.get("agents", {}), "heard": json_file(heard), **runner(doc)})
+    heard.unlink(missing_ok=True)
 
 
 def change_of(workspace: Workspace, data: dict, state: dict):
@@ -801,14 +786,17 @@ def on_prompt(root: Path, transcript: str = "", prompt: str = "") -> str:
         if entry and "error" in entry:
             return msg("gate_entry_flag", entry["error"])
         kept = entry is None or not entry and pipeline_of(ended.get("entry", {})) == pipeline_of({})
-        renewed = {**ended, **({} if kept else {"entry": entry})}
-        save(root, renewed)
+        if not kept:
+            write_json(heard_file(root), entry)
         delegated_file(root).unlink(missing_ok=True)
-        return delegation(renewed)
-    if entry is not None:
+        return delegation({**ended, **({} if kept else {"entry": entry})})
+    if entry is not None and not live(root):
+        heard_file(root).parent.mkdir(parents=True, exist_ok=True)
         write_json(heard_file(root), entry)
 
     def heard(state: dict) -> None:
+        if entry is not None:
+            state["spoken"] = entry
         if human:
             state.pop("stall", None)
             if pipeline_facts.produced(pipeline_steps(state), "clarified"):
@@ -895,8 +883,9 @@ def delegate(root: Path, path: str) -> int:
     if not state:
         raise RuntimeError(msg("gate_delegate_open"))
     session_log.session_journal(state)
-    write_json(heard_file(root), state.get("entry", {}))
-    prompt.write_text(inherited(state) + "\n\n" + body, encoding="utf-8")
+    heard = {**(json_file(heard_file(root)) if heard_file(root).is_file() else state.get("heard", {})), "worktree": "true"}
+    write_json(heard_file(root), heard)
+    prompt.write_text(inherited({**state, "entry": heard}) + "\n\n" + body, encoding="utf-8")
     print(msg("gate_delegate_prompt", prompt))
     return 0
 
@@ -943,9 +932,18 @@ def resolve(root: Path) -> dict:
     if os.environ.get("HARNESS_AGENT_RUN"):
         raise RuntimeError(msg("gate_agent_run"))
     state = live(root)
-    if not state:
+    if state:
+        return state
+    if not heard_file(root).is_file():
         raise RuntimeError(msg("gate_session_unknown", root))
-    return state
+    given = checked(json_file(heard_file(root)))
+    if engine.entry_of(pipeline_of(given))["workspace"] != "main":
+        return {**fresh_state(""), "entry": given}
+    workspace = Workspace(root)
+    if root.resolve() != workspace.main:
+        raise RuntimeError(msg("gate_session_unknown", root))
+    attach(root, workspace.release(given))
+    return live(workspace.main)
 
 
 def run_command(step: dict, data: dict, log: Path, green: str = "", full: bool = False) -> dict:
@@ -1066,7 +1064,7 @@ def cli(argv: list[str]) -> int:
             if state.get("branch"):
                 raise RuntimeError(msg("gate_entry_bound", state["branch"], next_command(state) + " --leave"))
             pin(root, state, entry={**state.get("entry", {}), "pipeline": args.pipeline})
-        state = session_for(root, state).act(args)
+        state = session_for(root, state).act(args) or state
         print(waited(root, state, args).text)
         return 0
     except (RuntimeError, OSError, ValueError, KeyError, forge.ForgeError) as error:
@@ -1114,7 +1112,7 @@ def await_merge(root: Path, branch: str, detach: bool) -> int:
             except forge.ForgeError:
                 pull = None
             workspace = Workspace(main)
-            if pull and pull.state == "merged" and workspace.unfinished(json_file(workspace.record(branch))):
+            if pull and pull.state == "merged" and workspace.unfinished(branch):
                 time.sleep(WATCH_SECONDS)
                 continue
             if pull and pull.state in ("merged", "closed"):

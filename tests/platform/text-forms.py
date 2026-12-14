@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -119,7 +121,11 @@ def edit_cases(work: Path) -> None:
     import facts_change
 
     tree = work / "tree"
-    git("worktree", "add", "-q", "--detach", str(tree), "HEAD")
+    git("worktree", "add", "-q", "-b", "probe-forms", str(tree), "HEAD")
+    folder = Path(ROOT, ".harness", "worktrees", "probe-forms")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "task.json").write_text(json.dumps({"branch": "probe-forms", "base": "HEAD",
+                                                  "paths": {"tree": os.path.relpath(tree, folder)}}), encoding="utf-8")
     try:
         if not (tree / ".harness" / "kit").exists():
             (tree / ".harness" / "kit").symlink_to((ROOT / ".harness" / "kit").resolve())
@@ -132,7 +138,7 @@ def edit_cases(work: Path) -> None:
         state = {"rounds": [], "entry": {}, "agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}, "facts": facts}
         sessions = session_folder(tree)
         sessions.mkdir(parents=True, exist_ok=True)
-        context = SimpleNamespace(path=tree, data={"branch": "", "base": "HEAD", "path": str(tree)}, state=state, pull=object(),
+        context = SimpleNamespace(path=tree, data={"branch": "probe-forms", "base": "HEAD", "path": str(tree)}, state=state, pull=object(),
                                   head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: sessions / name,
                                   remembered=lambda name, default=None: facts.get(name, default))
 
@@ -243,6 +249,8 @@ def edit_cases(work: Path) -> None:
                done.returncode == 0 and "отдельной задачей" not in done.stdout, done.stderr)
     finally:
         git("worktree", "remove", "--force", str(tree))
+        git("branch", "-D", "probe-forms")
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def accepted(call) -> bool:

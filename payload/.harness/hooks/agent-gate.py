@@ -9,7 +9,7 @@ import re
 import sys
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "lib")]
-from manifest import PIPELINE, TASK, main_session, piped, root as project_root, session_folder, task_folder, top  # noqa: E402
+from manifest import piped, root as project_root, session_folder, state_file, top  # noqa: E402
 ROOT = Path(project_root())
 from agent_hook import EDITS, PIPELINE_RUN, SHELLS, hooked, skill_call, tool as tool_name
 FAULT = "fault.txt"
@@ -41,13 +41,12 @@ def report(error: Exception) -> str:
     return text
 
 
-def fault(event: str, edit: bool, where: Path, folder: Path, error: Exception) -> str:
+def fault(event: str, edit: bool, where: Path, folder: Path | None, error: Exception) -> str:
     from platform_messages import msg
-    task = task_folder(where)
-    reason = msg("gate_fault", report(error), task / TASK if task else main_session(where) / PIPELINE)
+    reason = msg("gate_fault", report(error), state_file(where) or where)
     if event == "tool":
         return reason if edit else ""
-    if event != "stop":
+    if event != "stop" or folder is None:
         return reason
     marker = folder / FAULT
     try:
@@ -100,7 +99,7 @@ def gate(agent: str, event: str, payload: dict) -> str:
         text = lead(agent, event, payload, where, tool, starting)
     except Exception as error:
         return fault(event, edit, where, folder, error)
-    if event == "stop":
+    if event == "stop" and folder:
         with suppress(OSError):
             (folder / FAULT).unlink(missing_ok=True)
     return text

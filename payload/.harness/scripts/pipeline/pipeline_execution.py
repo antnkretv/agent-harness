@@ -193,7 +193,7 @@ class Pipeline:
         allowed = ','.join(selected['tools']['allow'])
         disallowed = ','.join(selected['tools']['deny'])
         argv = agent_run_command(kind, 'review' if audit else 'agent', selected['model'], selected.get('effort', ''), prompt_file, log, workdir=self.runtime.path, allowed=allowed, disallowed=disallowed, minutes=self.args.timeout_minutes,
-                                detached=getattr(self.args, "unallocated", True), purpose='process-audit' if audit else '')
+                                detached=self.journal is None or engine.entry_of(self.args.pipeline).get("workspace") != "task", purpose='process-audit' if audit else '')
         Path(log).unlink(missing_ok=True)
         try:
             invocation = self.command(argv, key + ('-audit' if audit else '-agent'))

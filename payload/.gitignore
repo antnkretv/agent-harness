@@ -2,7 +2,8 @@
 /.harness/kit
 /.harness/settings.env
 /{{harness.tasksRoot}}/
-/{{harness.tasksSession}}/
+/.harness/project/installed.json
+/.harness/project/install.lock
 /.harness/**/__pycache__/
 {{harness.agentLinks}}{{harness.valeIgnore}}# harness:end core
 

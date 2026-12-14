@@ -372,7 +372,7 @@ def command_form(args: argparse.Namespace) -> int:
 def task_report(tree: str, template: str, branch: str, head: str, round_: int | None = None) -> tuple[str, dict]:
     folder = session_folder(Path(tree))
     found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
-        if folder.is_dir() else []
+        if folder and folder.is_dir() else []
     for path in found:
         data = text_data.marked(path.read_text(encoding="utf-8"), template)
         if (data.get("SHA") and data.get("Branch") == branch and (round_ is None or data.get("Round") == str(round_))
@@ -387,6 +387,8 @@ def form_text(name: str, body: str) -> str:
 
 def write_report(tree: str, path: str, template: str, data: Mapping[str, str], text: str) -> str:
     folder = session_folder(Path(tree))
+    if folder is None:
+        raise ValueError(msg("gate_session_unknown", tree))
     folder.mkdir(parents=True, exist_ok=True)
     path = path or str(folder / f"{template.replace('/', '-')}-{text_data.digest(text + data['SHA'])[:12]}.md")
     with open(path, "w", encoding="utf-8") as handle:

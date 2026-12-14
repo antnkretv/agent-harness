@@ -138,7 +138,7 @@
       "workspace": "task",
       "until": ["merge/ready"],
       "delegate": ".agents/skills/ah-issue-dev/delegated-task.md",
-      "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none", "plan": "(true)?"}
+      "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none", "plan": "(true)?", "worktree": "(true)?"}
     },
     "ah-release": {"kind": "skill", "pipeline": "release", "workspace": "main", "module": "release/tag-flow", "flags": {"merge": "human|agent"}},
     "issue": {"kind": "agent", "module": "ci/issue", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
@@ -154,7 +154,7 @@
     "commit": {},
     "release-wait": {"id": "release-wait"}
   },
-  "tasks": {"root": ".harness/worktrees", "session": ".harness/session", "paths": {"tree": "tree", "session": "session", "review": "session/review-{head}"}},
+  "tasks": {"root": ".harness/worktrees", "paths": {"tree": "tree", "session": "session", "review": "session/review-{head}"}},
   "pipelines": {
     "change": ["develop", "simplification", "draft-pr", "review", "final-gates", "merge"],
     "release": ["release-cut", "release-merge", "release-deliver", "release-back-merge"],

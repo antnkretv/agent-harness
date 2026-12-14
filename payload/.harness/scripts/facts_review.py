@@ -78,7 +78,7 @@ def pending_passes(pull, current: dict, events: list[tuple[str, str, str]]) -> l
             and not (entry["id"] in missing and review_policy.prose_only(entry, files))]
 
 
-TERMS = ("review", "checks", "rounds", "merge", "plan")
+TERMS = ("review", "checks", "rounds", "merge", "plan", "worktree")
 
 
 @cache
@@ -90,7 +90,7 @@ def task_default(base: str, key: str) -> str:
     paths = enabled(project)
     if key == "merge":
         return "human"
-    if key == "plan":
+    if key in ("plan", "worktree"):
         return "false"
     if key == "checks":
         return "local" if project and "ci/gates" not in paths else "ci"

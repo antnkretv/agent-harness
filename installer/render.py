@@ -106,7 +106,6 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
     return {
         "harness.kitVersion": kit["version"],
         "harness.tasksRoot": tasks["root"],
-        "harness.tasksSession": tasks["session"],
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",

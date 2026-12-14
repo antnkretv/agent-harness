@@ -419,6 +419,7 @@ class Smoke:
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         for key, command in SELF_TESTS:
             self.expect(key, command)
+        self.check("session_absent", not (self.repo / ".harness" / "session").exists())
         self.restore()
 
     def interpreter(self) -> None:
