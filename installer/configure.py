@@ -104,7 +104,7 @@ EXTRAS, SOLUTIONS, PACKAGES = "extras", "solutions", "packages"
 TREE_ONLY = (EXTRAS, SOLUTIONS, PACKAGES)
 STAND = re.compile(r"stand\.([1-9][0-9]*)\.(name|url|more)")
 YES, NO = "yes", "no"
-CODEX = "codex"
+CODEX, DEVELOPER = "codex", "developer"
 STAND_LIST = "modules.stands.extensions.mcp-stand.settings.list"
 SCRIPTS_FIRST = ("check", "test", "lint")
 ROLE_SCRIPTS = {"format": ("format:check",), "lint": ("lint",), "architecture": ("lint:architecture",), "test": ("test", "test:unit")}
@@ -122,25 +122,16 @@ def configured(s: Session) -> dict:
     agents = s.ask(module_question(s, "modules.agents", "agents", "multi", s.catalog["modules"]["agents"]["default"]))
     s.ask(yesno("modules.ci", s.catalog["modules"]["ci"]["question"], OFF))
     review = s.ask(yesno("modules.review", s.catalog["modules"]["review"]["question"], OFF))
-    turned = review == ON and not installed_on(s.root, "review")
-    for key in ("developer", "reviewer"):
-        ident = f"modules.agents.settings.{key}"
-        if review == ON:
-            if turned and ident not in s.incoming:
-                s.answers.pop(ident, None)
-            titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
-            s.ask(Question(ident, "single", s.catalog["modules"]["agents"]["settings"][key]["question"], titles, agents[0],
-                           one_of(agents)))
-        else:
-            kept = s.stored(ident, one_of(agents))
-            s.pick(ident, agents[0] if kept is MISSING else kept)
+    installed = installed_modules(s.root)
+    for key in (DEVELOPER, "reviewer") if review == ON else ("reviewer",):
+        ci_agent(s, agents, key, review == ON, installed)
     mode = "ci" if review == ON else "local"
     if "modules.review" in s.incoming:
         s.pick("modules.agents.settings.review", mode)
     else:
         derive(s, "modules.agents.settings.review", mode)
     apps = apps_of(s, identity["project"]["name"])
-    extras_of(s, apps, review == ON)
+    extras_of(s, apps, review == ON, agents, installed)
     modules = module_entries(s, apps, forge)
     specs = s.catalog[GIT]["extensions"][forge].get("settings", {})
     identity[GIT]["extensions"] = {forge: {"settings": holder_settings(s, f"{GIT}.extensions.{forge}.settings", specs,
@@ -152,9 +143,26 @@ def configured(s: Session) -> dict:
     return {**project, **({"rules": rules} if rules else {}), **{key: value for key, value in own.items() if value}}
 
 
-def installed_on(root: Path | None, name: str) -> bool:
+def installed_modules(root: Path | None) -> set[str]:
     target = root / PROJECT if root is not None else None
-    return target is not None and target.is_file() and is_on(modules_of(load_json(target, msg("no_project", target))).get(name))
+    if target is None or not target.is_file():
+        return set()
+    return {name for name, entry in modules_of(load_json(target, msg("no_project", target))).items() if is_on(entry)}
+
+
+def ci_agent(s: Session, agents: list[str], key: str, needed: bool, installed: set[str]) -> None:
+    ident = f"modules.agents.settings.{key}"
+    if not needed:
+        kept = s.stored(ident, one_of(agents))
+        if kept is MISSING:
+            kept = s.reopened.get(ident) if s.reopened.get(ident) in agents else agents[0]
+        s.pick(ident, kept)
+        return
+    users = {name for name, spec in s.catalog["modules"].items() if spec.get("agent") == key} | ({"review"} if key == DEVELOPER else set())
+    if not installed & users and ident not in s.incoming:
+        s.answers.pop(ident, None)
+    titles = [option(agent, s.catalog["modules"]["agents"]["extensions"][agent]["title"]) for agent in agents]
+    s.ask(Question(ident, "single", s.catalog["modules"]["agents"]["settings"][key]["question"], titles, agents[0], one_of(agents)))
 
 
 def rule_entries(s: Session, paths: frozenset[str], given: dict) -> dict:
@@ -445,7 +453,7 @@ def module_on(s: Session, name: str) -> bool | None:
     return value not in (OFF, [OFF]) and value != "" and value is not None
 
 
-def extras_of(s: Session, apps: list[dict], review: bool) -> list[str]:
+def extras_of(s: Session, apps: list[dict], review: bool, agents: list[str], installed: set[str]) -> list[str]:
     catalog = s.catalog["modules"]
     paths = set(enabled({"apps": apps})) | ({"tracker"} if module_on(s, "tracker") else set())
     for name, key in ((GIT, GIT), ("tracker", "modules.tracker")):
@@ -477,6 +485,8 @@ def extras_of(s: Session, apps: list[dict], review: bool) -> list[str]:
     if problem := unmet_extras(catalog, chosen, paths):
         raise Refusal(problem)
     roles = {catalog[name]["agent"] for name in chosen if "agent" in catalog[name]} | ({catalog["review"]["agent"]} if review else set())
+    if not review:
+        ci_agent(s, agents, DEVELOPER, DEVELOPER in roles, installed)
     if CODEX in {answered(s, f"modules.agents.settings.{role}") for role in roles}:
         setting_ask(s, "agents", CODEX, "auth")
     for name in s.catalog["extras"]:
@@ -767,8 +777,9 @@ def settle(root: Path, given: dict, change: bool, state: dict) -> tuple[Question
         answers[key] = {"raw": value, "by": "owner"}
         reopened.pop(key, None)
         incoming.add(key)
+    settled = state.setdefault("settled", existing and not reopened)
     session = Session(catalog, root, answers, incoming, reopened=reopened,
-                      inferring=(existing or bool(packed)) and not reopened, settled=existing and not reopened)
+                      inferring=(existing or bool(packed)) and not reopened, settled=settled)
     pending, project, problems = None, None, []
     try:
         project = configured(session)

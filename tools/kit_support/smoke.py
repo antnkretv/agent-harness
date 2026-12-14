@@ -926,6 +926,25 @@ class Smoke:
             self.check("ci_agents_asked", (written["developer"], written["reviewer"]) == ("cursor", "claude-code")
                        and project["modules"]["review"]["enabled"] is True)
 
+    def developed(self) -> None:
+        self.bootstrap()
+        self.owner_answers.update({"modules.agents": "claude-code,cursor", "modules.tracker": "github-issues"})
+        settings = catalog()["modules"]["agents"]["settings"]
+        done = self.init()
+        if not self.answered("developed_init", done):
+            return
+        self.check("ci_developer_unasked", not any(title.startswith(settings["developer"]["question"]) for title in done.asked))
+        self.commit("chore: установка комплекта")
+        self.owner_answers["extras"] = "issue-agent"
+        done = self.terminal(self.installer() + ["change", "--target", str(self.repo), *self.flags()],
+                             keys={settings["developer"]["question"]: [b"\x1b[B", ENTER]})
+        if self.answered("developed_change", done):
+            project = self.read_json(PROJECT)
+            written = project["modules"]["agents"]["settings"]
+            self.check("ci_developer_asked", not any(title.startswith(settings["reviewer"]["question"]) for title in done.asked)
+                       and (written["developer"], written["reviewer"]) == ("cursor", "claude-code")
+                       and project["modules"]["issue-agent"]["enabled"] is True and not project["modules"].get("review", {}).get("enabled"))
+
     def relocated(self) -> None:
         self.bootstrap()
         self.owner_answers["docs"] = json.dumps({key: "handbook/" + value.removeprefix("docs/") for key, value in catalog()["docs"].items()})
@@ -1238,6 +1257,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         fresh.fresh()
         piped = Smoke(kit_folder, [], root / "piped")
         piped.piped()
+        developed = Smoke(kit_folder, [], root / "developed")
+        developed.developed()
         relocated = Smoke(kit_folder, [], root / "relocated")
         relocated.relocated()
         ruled = Smoke(kit_folder, [], root / "ruled")
@@ -1260,6 +1281,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, piped, relocated, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, matrix, hosted, *released, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
