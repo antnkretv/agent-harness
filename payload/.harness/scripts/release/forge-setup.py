@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import UNCHECKED, forge, module_paths, msg, secrets, setting, title  # noqa: E402
-from manifest import catalog_module, ci_on, event_readers, secrets_use  # noqa: E402
+from manifest import catalog_spec, ci_on, event_readers, secrets_use  # noqa: E402
 from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 
 
@@ -26,7 +26,7 @@ def required_secrets() -> dict[str, str]:
     if not ci_on():
         return needed
     paths = module_paths()
-    readers = [path for path in paths if catalog_module(path).get("readsIssues")]
+    readers = [path for path in paths if catalog_spec(path).get("readsIssues")]
     for path in paths:
         if path.startswith("agents/"):
             continue

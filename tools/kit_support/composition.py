@@ -312,7 +312,7 @@ def event_reader_problems(modules: dict, methodology: dict) -> list[str]:
     по ним forge-setup.py заводит вебхук событий, а agent-event.py запускает модули."""
     launched = {methodology["review"]["module"], *(entry["module"] for entry in methodology["entries"].values()
                                                    if entry["kind"] == "agent")}
-    declared = {name for name, spec in modules["modules"].items() if spec.get("events") is True}
+    declared = {path for path, spec in shipped_module("lib/manifest_defaults.py").catalog_specs(modules).items() if spec.get("events") is True}
     return [msg("kit_event_readers", ", ".join(sorted(declared)), ", ".join(sorted(launched)))] if declared != launched else []
 
 

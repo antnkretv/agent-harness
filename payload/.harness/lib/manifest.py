@@ -232,12 +232,16 @@ def catalog_module(name: str) -> dict:
     return (catalog().get(GIT) if name == GIT else (catalog().get("modules") or {}).get(name)) or {}
 
 
+def catalog_spec(path: str) -> dict:
+    return manifest_defaults.catalog_specs(catalog()).get(path) or {}
+
+
 def module_entry(project: dict, name: str):
     return project.get(GIT) if name == GIT else (project.get("modules") or {}).get(name)
 
 
 def event_readers() -> list[str]:
-    return sorted(name for name, spec in (_data(CATALOG).get("modules") or {}).items() if spec.get("events"))
+    return sorted(path for path, spec in manifest_defaults.catalog_specs(_data(CATALOG)).items() if spec.get("events"))
 
 
 def module_setting(project: dict, module: str, key: str):

@@ -28,7 +28,7 @@ NAME_WORDS, QUESTION_WORDS, REASON_WORDS = 5, 12, 14
 MODULE_FIELDS = frozenset({"question", "item", "requires", "events", "readsIssues", "agent", "secretsUse",
                            "select", "default", "required", "off", "settings", "extensions", "gates"})
 EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
-                              "origin", "workflows", "policies", "machineText"})
+                              "origin", "workflows", "policies", "machineText", "events", "readsIssues", "gates"})
 SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "kind", "sources", "required", "default",
                             "pattern", "minimum", "question", "labels", "requires", "keyRequires", "secrets", "origin", "fixed"})
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
