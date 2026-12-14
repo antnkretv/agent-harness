@@ -107,7 +107,7 @@ git switch -c chore/harness-install-v<версия>
 
 ## 7. PR установки
 
-1. Установка сама кладет свои пути в индекс: просмотри его, затем `verify --no-gates`.
+1. Установка сама кладет в индекс свои файлы под git (манифест, `lock.json`, блоки `.gitignore`, хуки, заготовки документации, конституцию `.specify/memory/constitution.md` и другие), а ссылки на комплект - правила `ah-*`, скиллы, часть `.specify/` - держит вне git через `.git/info/exclude`: просмотри индекс, затем `verify --no-gates`.
 2. Коммит - по `.harness/kit/process.md` §4. Сообщение пиши в файл инструментом записи файла, а не
    аргументом: в PowerShell кавычки и кириллица обрезают сообщение.
 3. Тело PR: `text_templates.py form ChangeBody` => заполни => `text_templates.py render change/description --set-file ChangeBody=-`.
