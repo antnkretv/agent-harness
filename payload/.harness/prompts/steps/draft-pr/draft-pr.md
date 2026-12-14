@@ -5,7 +5,7 @@
    у хотфикса - `{{git.settings.releaseBranch}}`. Если PR уже есть, переиспользуй его.
 2. **Описание и открытие.** Заготовку описания печатает
    `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody`. Заполни
-   разделы по [`.harness/kit/process.md` §3](../../../process.md#3-pull-requests) с разметкой по
+   разделы по [`.harness/kit/process.md` §3](../../../process.md#3-pull-requests): описание называет результат и проверки, а не процесс работы агента; разметка - по
    [`templates.md`]({{harness.docs}}/templates.md#где-лежат) и подай заготовку в stdin
    `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=-`.
    Затраты разработки команда подставит сама. С issue добавь
@@ -20,7 +20,6 @@
    `forge.py edit-change <PR> --body -` с выводом `render` в stdin.
 4. **Заголовок** - по [`.harness/kit/process.md` §3](../../../process.md#3-pull-requests). После смены
    заголовка коммита поменяй его `forge.py edit-change <PR> --title "<заголовок>"`, с `--body` или без.
-   Коммиты идут по шаблону `commit/title`. Тело PR и коммитов описывает результат и проверки, а не
-   процесс работы агента.
+   Коммиты идут по шаблону `commit/title`.
 5. **Номер PR** регистрировать не нужно: конвейер запишет его за веткой, а трейлер `PR` следующим
    коммитам поставит `commit-msg`. Первые коммиты ради трейлера не переписывай.
