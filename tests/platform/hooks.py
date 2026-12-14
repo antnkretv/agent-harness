@@ -788,6 +788,16 @@ def check_session_gate() -> None:
             fail("session gate must report a broken engine on a Cursor stop once")
         engine.write_text(working, encoding="utf-8")
 
+        leftover = folder / "session" / "report-simplify-probe.md"
+        leftover.write_text("probe\n", encoding="utf-8")
+        state.write_text(json.dumps({**read_json(state), "facts": {"simplified": "probe"}, "journals": {"probe": {}}}), encoding="utf-8")
+        tool("pipeline-run.py", "next", "change", "--leave")
+        heard.write_text(json.dumps({"merge": "agent"}), encoding="utf-8")
+        claim("probe")
+        fresh = read_json(state)
+        if leftover.exists() or fresh.get("heard") != {"merge": "agent"} or "facts" in fresh or "journals" in fresh:
+            fail(f"a new claim of a left branch must start from a clean task session: {fresh!r}")
+
 
 class Proxy:
     """Модуль загрузчика с подмененными атрибутами: ветки Windows проверяются на любой машине."""

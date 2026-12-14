@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -17,6 +18,7 @@ import time
 from agent_hook import agent, hooked, skill_call
 from ci_common import change_env, forge, git, kit_stale, moment, msg
 from executables import executable
+from file_lock import Busy, locked
 from manifest import ENTRY, TASK, common_dir, json_file, module_paths, session_folder, state_file, task_folder, tasks_dir
 import pipeline_engine as engine
 import facts_change
@@ -308,13 +310,28 @@ def attach(root: Path, data: dict) -> None:
     if not heard.is_file():
         return
     workspace = Workspace(root)
-    with waiting(workspace.folder(data["branch"]) / "state.lock"):
+    folder = workspace.folder(data["branch"])
+    with waiting(folder / "state.lock"):
         path = workspace.state(data["branch"])
         doc = json_file(path)
         if not (doc.get("since") and not doc.get("done")):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_json(path, {**fresh_state(""), "agents": doc.get("agents", {}), "heard": json_file(heard), **runner(doc)})
+            write_json(path, {**fresh_state(""), "heard": json_file(heard), **cleared(folder, path.parent, doc)})
     heard.unlink(missing_ok=True)
+
+
+def cleared(folder: Path, session: Path, doc: dict) -> dict:
+    session.mkdir(parents=True, exist_ok=True)
+    for item in session.iterdir():
+        if item.is_dir() and item.name != "runs":
+            shutil.rmtree(item, ignore_errors=True)
+        elif item.is_file():
+            with suppress(OSError):
+                item.unlink()
+    try:
+        with locked(folder / "runner.lock"):
+            return {}
+    except Busy:
+        return {"run": doc["run"]} if "run" in doc else {}
 
 
 def change_of(workspace: Workspace, data: dict, state: dict):
