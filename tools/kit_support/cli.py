@@ -16,8 +16,8 @@ from installer.resources import unpack
 from .packaging import build, stage
 from .prompt_checks import override_problems
 from .smoke import smoke
-from .test_budget import budget
 from .source import leak_rules, leaks
+from .test_budget import budget
 from .vendor import vendor
 from .wrapper_checks import wrapper_problems
 

@@ -13,7 +13,7 @@ from installer.documents import json_text
 from installer.resources import INSTALLED_ABSENT, INSTALLED_FILES, LOADER, LOCK, PROJECT, SETTINGS, sha256
 from installer.resources import KIT_ENTRY, KIT_MANIFEST, LINE, source_of
 from installer.resources import msg as installer_msg
-from installer.lock_install import archive_build, loader, record_path
+from installer.lock_install import loader, record_path
 from installer.verify import run_gate
 
 from .context import KIT, catalog, msg
@@ -281,6 +281,11 @@ class Smoke:
 
     def read(self, path: str) -> str:
         return (self.repo / path).read_text(encoding="utf-8")
+
+    def said(self, registry: str, key: str, text: str) -> bool:
+        """Текст несет сообщение реестра проекта: все части шаблона вокруг подстановок."""
+        template = dict(LINE.findall(self.read(registry)))[key]
+        return all(part.strip() in text for part in template.split("%s") if part.strip())
 
     def restore(self) -> None:
         run(["git", "reset", "-q", "--hard"], self.repo)
@@ -711,7 +716,8 @@ class Smoke:
         self.check("tracker_token_optional", levels == {"JIRA_TOKEN": "warning", "GITLAB_TOKEN": "error"})
         read = run([sys.executable, ".harness/kit/lib/tracker.py", "issue", "PROJ-1"], self.repo, {"CI": ""})
         said = read.stderr.strip().splitlines()
-        self.check("tracker_unreadable", read.returncode == 0 and len(said) == 1 and "PROJ-1" in said[0])
+        self.check("tracker_unreadable", read.returncode == 0 and len(said) == 1 and "PROJ-1" in said[0]
+                   and self.said(".harness/kit/messages.env", "tracker_issue_unreadable", said[0]))
         self.token_source()
         self.settled("gitlab+jira")
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
@@ -944,8 +950,9 @@ class Smoke:
         rules = self.read_json(PROJECT).get("rules", {})
         tools = ", ".join(["apps.svc.entries.architecture"] + [f"rules.{rule}" for rule, entry in rules.items() if entry.get("enabled") is False])
         tail = [installer_msg("stage_disabled", tools), installer_msg("stage_request", tools)]
-        self.check("stage_report_lines", "rules.docs-structure" in tools and all(line in stage.stdout.splitlines() for line in tail))
-        if stage.returncode or not all(line in stage.stdout.splitlines() for line in tail):
+        reported = all(line in stage.stdout.splitlines() for line in tail)
+        self.check("stage_report_lines", "rules.docs-structure" in tools and reported)
+        if stage.returncode or not reported:
             print(stage.stdout + stage.stderr, flush=True)
         self.check("stage_role_off", any(entry.get("enabled") is False
                                                     for app in self.read_json(PROJECT).get("apps", [])
@@ -971,8 +978,8 @@ class Smoke:
             print(done.output[-4000:], flush=True)
         self.commit("chore: установка комплекта")
         staged = run(self.apply() + ["--stage-gates"], self.repo)
-        unmatched = dict(LINE.findall(self.read(".harness/kit/scripts/check/messages.env")))["docs_rules_unmatched"]
-        self.check("report_reasons", unmatched.split("(")[0].strip() in staged.stdout and "doc-symbols" not in staged.stdout)
+        self.check("report_reasons", self.said(".harness/kit/scripts/check/messages.env", "docs_rules_unmatched", staged.stdout)
+                   and "doc-symbols" not in staged.stdout)
 
     def relinked(self) -> None:
         self.bootstrap()
@@ -994,7 +1001,9 @@ class Smoke:
                    and "в .cursor/rules/ рядом" in style
                    and any(line.startswith(".agents/rules/backend/style.md:") and "(.cursor/rules/)" in line for line in done.output.splitlines()))
         staged = set(run(["git", "diff", "--cached", "--name-only", "--no-renames"], self.repo).stdout.split())
-        self.check("index_staged", not staged & {"README.md", "notes.txt"}
+        unstaged = run(["git", "diff", "--name-only"], self.repo).stdout.split()
+        untracked = run(["git", "ls-files", "--others", "--exclude-standard"], self.repo).stdout.split()
+        self.check("index_staged", unstaged == ["README.md"] and untracked == ["notes.txt"]
                    and {".agents/rules/backend/coding.md", PROJECT, LOCK} <= staged)
         (self.repo / "notes.txt").unlink()
         run(["git", "checkout", "-q", "--", "README.md"], self.repo)

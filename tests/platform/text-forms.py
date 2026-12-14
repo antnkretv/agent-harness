@@ -278,7 +278,32 @@ def accepted(call) -> bool:
     return True
 
 
+COPY = "HARNESS_PROBE_COPY"
+
+
+def on_copy() -> int:
+    """Сценарии заводят ветку и worktree: скрипт перезапускается в копии слоя, дерево запуска не меняется."""
+    with tempfile.TemporaryDirectory() as work:
+        repo = Path(work) / "repo"
+        shutil.copytree(ROOT / ".harness", repo / ".harness", ignore=shutil.ignore_patterns("__pycache__", "worktrees"))
+        tracked = git("ls-files", "--", ".harness", ".gitignore").splitlines()
+        if (ROOT / ".gitignore").is_file():
+            shutil.copy2(ROOT / ".gitignore", repo / ".gitignore")
+        git("init", "-q", cwd=repo)
+        exclude = Path(git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        if exclude.is_file():
+            shutil.copy2(exclude, repo / ".git" / "info" / "exclude")
+        for args in (["add", "-f", "--", *tracked],
+                     ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
+                      "commit", "-q", "--allow-empty", "-m", "chore: probe"]):
+            git(*args, cwd=repo)
+        return subprocess.run([sys.executable, str(repo / ".harness" / "tests" / Path(__file__).name)],
+                              env={**os.environ, COPY: "1"}, check=False).returncode
+
+
 def main() -> int:
+    if not os.environ.get(COPY):
+        return on_copy()
     with tempfile.TemporaryDirectory() as folder:
         checklist_cases(Path(folder))
         edit_cases(Path(folder))

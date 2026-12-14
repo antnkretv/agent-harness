@@ -660,7 +660,7 @@ class SessionProbe:
         return folder
 
 
-def session_entry(probe: SessionProbe) -> None:
+def check_session_entry(probe: SessionProbe) -> None:
     """Флаги входа берутся только из сообщения человека с вызовом скилла; грязный основной клон задачу не начинает."""
     repo, heard, call = probe.repo, probe.heard, probe.call
     allowed(probe.edit(repo / "file.txt"), "edit outside the pipeline")
@@ -687,7 +687,7 @@ def session_entry(probe: SessionProbe) -> None:
         fail(f"start without --worktree must refuse a dirty main clone: {code} {stderr!r}")
 
 
-def session_clarify(probe: SessionProbe) -> None:
+def check_session_clarify(probe: SessionProbe) -> None:
     """Задача в основном клоне: правка ждет clarify, --assume требует сообщения человеку, остановка ведет к шагу."""
     repo, tasks = probe.repo, probe.tasks
     probe.hook("prompt", {"prompt": probe.call + " task"})
@@ -725,7 +725,7 @@ def session_clarify(probe: SessionProbe) -> None:
         fail("the pipeline must not create .harness/session in the main clone")
 
 
-def session_worktree(probe: SessionProbe) -> None:
+def check_session_worktree(probe: SessionProbe) -> None:
     """Вторая задача с --worktree получает свое дерево и свой clarify, первая задача идет дальше."""
     repo, tasks = probe.repo, probe.tasks
     probe.clarified()
@@ -737,9 +737,11 @@ def session_worktree(probe: SessionProbe) -> None:
     shutil.copytree(repo / ".harness", copy / ".harness", ignore=shutil.ignore_patterns("worktrees"), dirs_exist_ok=True)
     refused(probe.edit(copy / "file.txt", cwd=copy), instruction("steps/develop/clarify/ask"), "edit before clarify in the task tree")
     allowed(probe.edit(repo / "file.txt"), "edit of the first task after clarify while the second one runs")
+    if (repo / ".harness" / "session").exists():
+        fail("the pipeline must not create .harness/session in the main clone")
 
 
-def session_delegate(probe: SessionProbe) -> None:
+def check_session_delegate(probe: SessionProbe) -> None:
     """После завершенной задачи новое сообщение уходит субагенту с унаследованными условиями."""
     repo, call, work = probe.repo, probe.call, probe.work
     folder = probe.clarified()
@@ -797,7 +799,7 @@ def session_delegate(probe: SessionProbe) -> None:
         fail("subagent pipeline must inherit the conditions of the last skill call")
 
 
-def session_fault(probe: SessionProbe) -> None:
+def check_session_fault(probe: SessionProbe) -> None:
     """Ошибка движка: остановка называет ее один раз, правка в клоне отказывает с ее текстом, вне клона проходит."""
     repo, work = probe.repo, probe.work
     probe.clarified()
@@ -833,7 +835,7 @@ def session_fault(probe: SessionProbe) -> None:
         fail("session gate must report a broken engine on a Cursor stop once")
 
 
-def session_reclaim(probe: SessionProbe) -> None:
+def check_session_reclaim(probe: SessionProbe) -> None:
     """Новый claim ветки после --leave начинает сессию задачи заново."""
     folder = probe.clarified()
     state = folder / "session" / "state.json"
@@ -853,11 +855,11 @@ def check_session_gate() -> None:
         print("SKIP session gate: git is unavailable")
         return
     failed = []
-    for scenario in (session_entry, session_clarify, session_worktree, session_delegate, session_fault, session_reclaim):
+    for scenario in (check_session_entry, check_session_clarify, check_session_worktree, check_session_delegate, check_session_fault, check_session_reclaim):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
             try:
                 scenario(SessionProbe(work))
-            except AssertionError as error:
+            except (AssertionError, OSError, ValueError, json.JSONDecodeError) as error:
                 failed.append(f"{scenario.__name__}: {error}")
     if failed:
         fail("\n".join(failed))
