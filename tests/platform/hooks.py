@@ -525,7 +525,7 @@ def check_merge_watch() -> None:
         stale.pop("git", None)
         manifest.write_text(json.dumps(stale), encoding="utf-8")
         pipeline_tool(tree, "task-worktree.py", "await-merge", task["branch"], "--detach", cwd=tree)
-        log, stray = folder / "session" / "watch.log", repo / ".harness" / "session" / ("watch-" + task["branch"].replace("/", "-") + ".log")
+        log = folder / "session" / "watch.log"
         unset = registry(".harness/kit/messages.env", "forge_unset")
         beats, pid = 0, 0
         for _ in range(40):
@@ -541,7 +541,7 @@ def check_merge_watch() -> None:
                 os.kill(pid, 15)
         if beats < 6:
             fail(f"await-merge must take the forge of the calling copy: {log.read_text(encoding='utf-8') if log.is_file() else ''}")
-        if not log.is_file() or stray.exists():
+        if not log.is_file() or any((repo / ".harness" / "session").glob("watch*")):
             fail("await-merge --detach must write its log to the task session folder")
 
 

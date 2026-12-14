@@ -1061,18 +1061,29 @@ def cli(argv: list[str]) -> int:
         return 1
 
 
+def released(log: Path) -> None:
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if log.is_file() and os.path.samestat(os.fstat(1), log.stat()):
+        blank = os.open(os.devnull, os.O_WRONLY)
+        for stream in (1, 2):
+            os.dup2(blank, stream)
+        os.close(blank)
+
+
 def await_merge(root: Path, branch: str, detach: bool) -> int:
     main = common_dir(root).parent
     if watching(root, branch):
         print(msg("gate_watch_running", branch))
         return 0
-    data = Workspace(root).read(branch)
+    own = Workspace(root)
+    data = own.read(branch)
     if not data["change"]:
         raise RuntimeError(msg("workspace_merge_required", branch))
+    log = own.session_dir(data) / "watch.log"
     if detach:
         flags = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
-        log = Workspace(root).session_dir(data) / "watch.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as handle:
             subprocess.Popen([sys.executable, str(Path(__file__).parent / "pipeline" / "task-worktree.py"), "await-merge",
@@ -1096,6 +1107,7 @@ def await_merge(root: Path, branch: str, detach: bool) -> int:
             if pull and pull.state in ("merged", "closed"):
                 if pull.state == "merged":
                     beat.unlink(missing_ok=True)
+                    released(log)
                     print(workspace.cleanup(branch, observed=pull), flush=True)
                 return 0
             time.sleep(WATCH_SECONDS)
