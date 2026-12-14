@@ -17,7 +17,6 @@ from .packaging import build, stage
 from .prompt_checks import override_problems
 from .smoke import smoke
 from .source import leak_rules, leaks
-from .test_budget import budget
 from .vendor import vendor
 from .wrapper_checks import wrapper_problems
 
@@ -63,10 +62,6 @@ def main() -> int:
     smoked.add_argument("--no-smoke", action="store_true", help=msg("kit_cli_no_smoke"))
     checked.add_argument("--matrix", action="store_true", help=msg("kit_cli_matrix"))
     checked.set_defaults(handler=check)
-    budgeted = commands.add_parser("budget", help=msg("kit_cli_budget"))
-    budgeted.add_argument("--base", default="origin/develop", help=msg("kit_cli_base"))
-    budgeted.add_argument("--body", help=msg("kit_cli_body"))
-    budgeted.set_defaults(handler=budget)
     vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
