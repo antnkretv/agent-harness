@@ -32,6 +32,7 @@ import agent_results as results
 from agent_models import Outcome, SessionError
 import session_cost
 import session_log
+import review_inputs
 from session_results import session_result
 
 BLOCK = "changes"
@@ -169,6 +170,23 @@ report("второй круг берет базой дельты голову п
        ("", "a" * 40, "b" * 40),
        tuple(local.checked_head(found, "Ревью архитектуры") for found in ([], [round_verdict("a" * 40)],
                                                                           [round_verdict("a" * 40), round_verdict("b" * 40)])))
+
+quiet = "".join(f"{number}. неприменимо: дифф не трогает этот класс проверки, доказательств нет\n" for number in range(1, 31))
+spoken = quiet + "Суждение: правка ломает обработку пустого ввода."
+try:
+    results.check_body("probe", spoken)
+    fitted = True
+except SessionError:
+    fitted = False
+listed = "1. нет находок\nСуждение:\n" + "".join(f"{number}. довод, который занимает место в пределе суждения\n" for number in range(1, 40))
+try:
+    results.check_body("probe", listed)
+    bypassed = True
+except SessionError:
+    bypassed = False
+report("строки классов не съедают предел суждения, нумерованное суждение в предел входит, прошлое суждение видно следующему кругу",
+       (True, False, "Суждение: правка ломает обработку пустого ввода."),
+       (fitted, bypassed, review_inputs.without_quiet(spoken.replace("1. неприменимо", "1. Неприменимо"))))
 
 head_ok = local_head("approve")
 head_block = local_head("changes")

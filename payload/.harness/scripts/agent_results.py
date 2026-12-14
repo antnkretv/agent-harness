@@ -16,9 +16,9 @@ VERDICTS = ("approve", "changes", "blocked")
 
 
 def check_body(provider: str, body: str) -> None:
-    limit = review_inputs.body_chars()
-    if len(body) > limit:
-        raise Refused(msg("agent_run_review_body_long", provider, len(body), limit))
+    limit, judged = review_inputs.body_chars(), review_inputs.judgement(body)
+    if len(judged) > limit:
+        raise Refused(msg("agent_run_review_body_long", provider, len(judged), limit))
     if foreign(body):
         raise Refused(msg("agent_run_review_body_language", provider))
 
@@ -84,7 +84,7 @@ def coverage_report(found: dict) -> list[str]:
 
 
 CLASS = re.compile(r"^(\d+)\. ", re.M)
-ANSWERED = re.compile(r"^\s*(\d+)[.):] +\S", re.M)
+ANSWERED = re.compile(rf"^{review_inputs.CLASS}\S", re.M)
 
 
 def classes(prompt: str) -> list[str]:

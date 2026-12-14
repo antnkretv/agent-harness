@@ -157,7 +157,8 @@ def decided(entry: dict, marks: list, texts: dict[str, str], closed: list[str]) 
     for mark in marks:
         if not planner.mine(mark, marker):
             continue
-        body = mark.body[:chars] + " " + texts["decided-cut"] if chars < len(mark.body) else mark.body
+        said = review_inputs.without_quiet(mark.body)
+        body = said[:chars] + " " + texts["decided-cut"] if chars < len(said) else said
         kept.append(f"- {mark.state} ({mark.sha[:7]}) {mark.headline}: {body}")
     kept = kept[-depth:]
     text = "\n".join(kept) or texts["decided-empty"]
