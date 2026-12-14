@@ -1072,7 +1072,7 @@ def await_merge(root: Path, branch: str, detach: bool) -> int:
     if detach:
         flags = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
-        log = main_session(root) / ("watch-" + branch.replace("/", "-") + ".log")
+        log = Workspace(root).session_dir(data) / "watch.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as handle:
             subprocess.Popen([sys.executable, str(Path(__file__).parent / "pipeline" / "task-worktree.py"), "await-merge",
