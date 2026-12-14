@@ -329,13 +329,15 @@ def edit_files(context, name: str) -> tuple[Path, Path]:
     return context.session_file(f"{name}.prompt.md"), context.session_file(f"{name}.response.md")
 
 
-def reissued(context, name: str) -> list[Path]:
+def reissued(context, name: str) -> dict[int, Path]:
     first = edit_files(context, name)[0]
-    return sorted(first.parent.glob(f"{name}-*.prompt.md"), key=lambda path: int(path.name[len(name) + 1:-len(".prompt.md")]))
+    return {int(found[1]): path for path in first.parent.glob(f"{name}-*.prompt.md")
+            if (found := re.fullmatch(rf"{re.escape(name)}-(\d+)\.prompt\.md", path.name))}
 
 
 def issued(context, name: str) -> Path:
-    return (reissued(context, name) or [edit_files(context, name)[0]])[-1]
+    found = reissued(context, name)
+    return found[max(found)] if found else edit_files(context, name)[0]
 
 
 def deferred(field: str, text: str) -> str:
@@ -359,11 +361,13 @@ def verify(context, name: str, before: str, after: str) -> None:
     if missing := [item for item in items if item not in {LINE.match(line)["item"] for line in lines}]:
         raise RuntimeError(msg("gate_report_uncovered", name, ", ".join(missing), response))
     if fault := deferred(name, "\n".join(line[LINE.match(line).end("kind") + 2:] for line in lines)):
-        fresh = prompt.with_name(f"{name}-{len(reissued(context, name)) + 2}.prompt.md")
+        fresh = prompt.with_name(f"{name}-{max(reissued(context, name), default=1) + 1}.prompt.md")
         fresh.write_text(edit_prompt(context, name, before)[0] + "\n\n" + fault, encoding="utf-8")
         raise RuntimeError(msg("gate_report_deferred", name, fault, fresh))
     write(context, "", name, {"SHA": after, "Branch": context.data["branch"], "Round": str(epoch(context.state, after)),
                               "Lines": json.dumps(lines, ensure_ascii=False), "Answers": "{}"})
+    for path in reissued(context, name).values():
+        path.unlink()
 
 
 def built(context) -> bool:
@@ -393,7 +397,7 @@ def subagent(context, step, args, head: str = ""):
         return lambda fresh: fresh.setdefault("facts", {}).pop(name, None)
     session_journal(context.state)
     prompt, response = edit_files(context, name)
-    for path in reissued(context, name):
+    for path in reissued(context, name).values():
         path.unlink()
     prompt.write_text(edit_prompt(context, name, head)[0], encoding="utf-8")
     response.unlink(missing_ok=True)

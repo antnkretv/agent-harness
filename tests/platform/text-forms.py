@@ -234,8 +234,9 @@ def edit_cases(work: Path) -> None:
                refused and prompt.read_text(encoding="utf-8") == asked and fresh != prompt
                and fresh.read_text(encoding="utf-8").startswith(asked + "\n\n")
                and facts_change.edited("self-check")(context, {}, {}).values.get("PromptPath") == fresh)
-        report("перезапуск шага с отказом дает новый отчет той же головы", answered("self-check", clean)
-               and facts_change.edited("self-check")(context, {}, {}) is None)
+        report("перезапуск шага с отказом дает новый отчет той же головы, пронумерованные промпты сняты",
+               answered("self-check", clean) and facts_change.edited("self-check")(context, {}, {}) is None
+               and facts_change.issued(context, "self-check") == prompt)
         done = subprocess.run([sys.executable, str(tree / ".harness/kit/scripts/text_templates.py"), "render", "change/description",
                                "--set-file", f"ChangeBody={source}"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
         report("после перезапуска шага описание PR собирается без отсрочки",
