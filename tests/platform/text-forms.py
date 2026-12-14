@@ -74,7 +74,7 @@ def filled(form: str, kind: str = "docs", kept: bool = False) -> str:
 
 def skeleton(name: str) -> tuple[str, str]:
     done = text("form", name)
-    return (Path(done.stdout.strip()).read_text(encoding="utf-8"), "") if done.returncode == 0 else ("", done.stderr)
+    return (done.stdout, "") if done.returncode == 0 else ("", done.stderr)
 
 
 def checklist_cases(work: Path) -> None:
@@ -209,7 +209,7 @@ def edit_cases(work: Path) -> None:
         source.write_text(filled(form), encoding="utf-8")
         done = subprocess.run([sys.executable, str(tree / ".harness/kit/scripts/text_templates.py"), "render", "change/description",
                                "--set-file", f"ChangeBody={source}"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
-        described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
+        described = done.stdout if done.returncode == 0 else done.stderr
         report("описание PR берет отчеты скрипта с ответами основного агента", "оставлено" in described
                and "исправлено" in described, described)
         context.pull = None
@@ -240,7 +240,7 @@ def edit_cases(work: Path) -> None:
         done = subprocess.run([sys.executable, str(tree / ".harness/kit/scripts/text_templates.py"), "render", "change/description",
                                "--set-file", f"ChangeBody={source}"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
         report("после перезапуска шага описание PR собирается без отсрочки",
-               done.returncode == 0 and "отдельной задачей" not in Path(done.stdout.strip()).read_text(encoding="utf-8"), done.stderr)
+               done.returncode == 0 and "отдельной задачей" not in done.stdout, done.stderr)
     finally:
         git("worktree", "remove", "--force", str(tree))
 

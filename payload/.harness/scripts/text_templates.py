@@ -364,7 +364,7 @@ def command_form(args: argparse.Namespace) -> int:
     spec = variables().get(args.name, {}).get("form")
     if not spec:
         raise ValueError(msg("template_form_unknown", args.name))
-    emit(args.out, text_forms.skeleton(spec), args.name, fresh=True)
+    sys.stdout.write(text_forms.skeleton(spec))
     print(requirement_text(args.name) + "\n" + manner(), file=sys.stderr)
     return 0
 
@@ -394,30 +394,15 @@ def write_report(tree: str, path: str, template: str, data: Mapping[str, str], t
     return path
 
 
-def emit(out: str | None, text: str, name: str, fresh: bool = False) -> None:
-    target = Path(out) if out else session_folder(Path(ROOT)) / f"{name.replace('/', '-')}-{text_data.digest(text)[:12]}.md"
-    if not out:
-        target.parent.mkdir(parents=True, exist_ok=True)
-    written, number = target, 1
-    while True:
-        try:
-            with open(written, "x" if fresh else "w", encoding="utf-8") as handle:
-                handle.write(text)
-            break
-        except FileExistsError:
-            number += 1
-            written = target.with_name(f"{target.stem}-{number}{target.suffix}")
-    if not out or written != target:
-        print(written)
-
-
 def pairs(items: list[str], read: bool) -> dict[str, str]:
     found = {}
     for item in items:
         name, sep, value = item.partition("=")
         if not sep or not NAME.fullmatch(name):
             raise ValueError(msg("template_value_pair", item))
-        if read:
+        if read and value == "-":
+            value = sys.stdin.read()
+        elif read:
             try:
                 with open(value, encoding="utf-8") as handle:
                     value = handle.read()
@@ -565,7 +550,7 @@ def command_title(args: argparse.Namespace) -> int:
         fits = template_files.title_match(args.template, title, stored=False) is not None
     if not fits:
         raise ValueError(msg("template_title_mismatch", args.template, title))
-    emit(args.out, title + "\n", args.template) if args.out else print(title)
+    print(title)
     return 0
 
 
@@ -610,7 +595,7 @@ def command_render(args: argparse.Namespace) -> int:
         body = text + "\n\n" + record + ("\n\n" + tail if tail else "") + "\n"
     if args.template == COMMIT and (refusal := commit_refusal(body)):
         raise ValueError(refusal)
-    emit(args.out, body, args.template)
+    sys.stdout.write(body)
     return 0
 
 
@@ -623,7 +608,6 @@ def main() -> int:
     show.set_defaults(run=command_show)
     blank = commands.add_parser("form")
     blank.add_argument("name", metavar="ИМЯ")
-    blank.add_argument("--out")
     blank.set_defaults(run=command_form)
     draft = commands.add_parser("render")
     draft.add_argument("template")
@@ -634,7 +618,6 @@ def main() -> int:
     draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА")
     draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА")
     draft.add_argument("--attribution", metavar="СТРОКА")
-    draft.add_argument("--out")
     draft.set_defaults(run=command_render)
     args = parser.parse_args()
     try:

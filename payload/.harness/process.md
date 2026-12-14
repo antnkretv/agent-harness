@@ -19,8 +19,8 @@ ${Type}(${Scope})${Breaking}: ${IssueKey} ${Summary}
 - `IssueKey` - ключ задачи из имени ветки, первое слово описания; `Summary` - по-русски, по существу; заголовок целиком - до 72 символов.
 - Тело - по [стандарту текста](../.agents/rules/ah-text.md).
 - Агент собирает заголовок командой `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=<тип> --set Summary=<итог>`, сообщение - командой
-  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=<файл>`
-  и коммитит `git commit -F <файл>`; без тела - `--set CommitBody=`.
+  `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/message --set CommitSubject=<заголовок> --set-file CommitBody=-`
+  с телом в stdin и коммитит ее вывод `git commit -F -`; без тела - `--set CommitBody=`.
 
 ```text
 fix(pricing): {{#if module:tracker/jira}}PROJ-12{{else}}#12{{/if}} исключить закрытые тарифы из расчета
@@ -140,7 +140,7 @@ arch(storage): отделить контракт хранилища от EF Core
   заменяет шаблон проекта целиком, поэтому агент передает вывод целиком, а заголовок заканчивает номером
   запроса `(!N)`.{{else}}При мерже агент передает только тело - строки вывода после заголовка: заголовок
   коммита слияния с номером запроса `(#N)` ставит площадка.{{/if}} По этому номеру релиз находит влитые PR.
-- PR без мержа закрывается только командой `forge.py close-change <PR> --body-file <файл>`: она публикует
+- PR без мержа закрывается только командой `forge.py close-change <PR> --body <файл>`: она публикует
   комментарий `text_templates.py render comment/close-note` и только после него закрывает запрос.
   Закрытие коннектором, CLI площадки или вызовом API хук агента отклоняет.
 - Стадии публикации и готовности выполняй по выводу `pipeline-run.py plan change`, инструкции - в полях

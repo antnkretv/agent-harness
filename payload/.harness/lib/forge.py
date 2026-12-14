@@ -534,20 +534,20 @@ def parser() -> argparse.ArgumentParser:
     numbered("change")
     numbered("notes")
     numbered("reviews")
-    numbered("comment").add_argument("--body-file", required=True, type=body)
+    numbered("comment").add_argument("--body", required=True, type=body)
     label = numbered("label")
     label.add_argument("--add", action="append", default=[], metavar="NAME")
     label.add_argument("--remove", action="append", default=[], metavar="NAME")
     numbered("request-review")
     numbered("ready")
-    numbered("close-change").add_argument("--body-file", required=True, type=body)
+    numbered("close-change").add_argument("--body", required=True, type=body)
     edited = numbered("edit-change")
-    edited.add_argument("--body-file", type=body)
+    edited.add_argument("--body", type=body)
     edited.add_argument("--title")
     opened = commands.add_parser("open-change")
     for option in ("--head", "--base", "--title"):
         opened.add_argument(option, required=True)
-    opened.add_argument("--body-file", required=True, type=body)
+    opened.add_argument("--body", required=True, type=body)
     opened.add_argument("--draft", action="store_true")
     opened.add_argument("--label", action="append", default=[])
     checks = commands.add_parser("checks")
@@ -586,7 +586,7 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
         emit([asdict(item) for item in adapter.reviews(args.number)])
     elif command == "comment":
         from authorship import sign
-        body = sign(args.body_file.read())
+        body = sign(args.body.read())
         if rejected(body):
             return 1
         adapter.comment(args.number, body)
@@ -602,7 +602,7 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
     elif command == "close-change":
         from authorship import sign
         from text_data import marked
-        body = sign(args.body_file.read())
+        body = sign(args.body.read())
         if not marked(body, CLOSE_NOTE):
             print(msg("forge_close_unmarked", CLOSE_NOTE, msg("close_note_command")), file=sys.stderr)
             return 1
@@ -615,14 +615,14 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
             return 1
         adapter.close_noted(args.number, body)
     elif command == "edit-change":
-        if args.body_file is None and not args.title:
+        if args.body is None and not args.title:
             root.error(msg("forge_edit_nothing"))
-        body = args.body_file.read() if args.body_file else None
+        body = args.body.read() if args.body else None
         if rejected(body or "", change=True, edit=True, title=args.title or ""):
             return 1
         adapter.edit_change(args.number, body, args.title)
     elif command == "open-change":
-        body = args.body_file.read()
+        body = args.body.read()
         if rejected(body, change=True, title=args.title):
             return 1
         change = adapter.open_change(args.head, args.base, args.title, body, args.draft, args.label)

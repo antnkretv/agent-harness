@@ -137,7 +137,7 @@ def check_close_gate() -> None:
         "gh api -X PATCH repos/o/r/pulls/5 -f state=closed",
         "curl -X PUT -d state_event=close https://forge.example/api/v4/projects/1/merge_requests/5")]
     allowed = [{"tool_name": "Bash", "tool_input": {"command": command}} for command in (
-        "./.harness/hooks/python.cmd .harness/kit/lib/forge.py close-change 5 --body-file note.md",
+        "./.harness/hooks/python.cmd .harness/kit/lib/forge.py close-change 5 --body note.md",
         "grep -rn 'gh pr close' docs")]
     if tools and tools.close:
         name = tools.prefix + tools.close.action

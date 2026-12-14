@@ -54,16 +54,16 @@ Issue, PR, коммит, комментарий и ответ пиши по ра
 оставь значимые результаты и ссылки на доказательства.
 
 {{#if module:tracker}}Новую issue начни с заготовки формы
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText`, заполни ее слоты и собери
-`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл>`.
-Заведи ее коннектором или `tracker.py create --title <заголовок> --body-file <файл> --label <тип>`.
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText` (stdout), заполни ее слоты и собери
+`./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=-` из stdin.
+Заведи ее коннектором или выводом `render` в stdin `tracker.py create --title <заголовок> --body - --label <тип>`.
 Заголовок и метки - по [`.harness/kit/process.md` §12](../../../.harness/process.md#12-задачи).
 {{/if}}
 {{#if module:git/github}}Предпочитай GitHub connector; `gh` допустим как fallback.{{else}}Предпочитай
 коннектор поставщика кода; запасной путь - `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`.{{/if}}{{#if module:tracker}}
 Запасной путь трекера - `./.harness/hooks/python.cmd .harness/kit/lib/tracker.py`.{{/if}} Перед записью проверь repository, issue/PR, base и head.
 Не публикуй секреты и вывод credential commands.
-PR без мержа закрывай только командой `./.harness/hooks/python.cmd .harness/kit/lib/forge.py close-change <PR> --body-file <файл>`
+PR без мержа закрывай только командой `./.harness/hooks/python.cmd .harness/kit/lib/forge.py close-change <PR> --body <файл>`
 с комментарием `text_templates.py render comment/close-note` ([`.harness/kit/process.md` §3](../../../.harness/process.md#3-pull-requests)).
 
 ## План процесса

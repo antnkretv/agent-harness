@@ -239,8 +239,7 @@ def operate(adapter: Tracker, args: argparse.Namespace) -> int:
         from text_data import unmarked
         from text_gate import refusal
 
-        with open(args.body_file, encoding="utf-8") as handle:
-            body = handle.read()
+        body = args.body.read()
         if args.command == "comment":
             body = sign(body)
         if args.command == "create" and not title_match(ISSUE_TITLE, args.title.strip()):
@@ -275,10 +274,10 @@ def main() -> int:
     for write in (commands.add_parser("comment"),
                   commands.add_parser("update")):
         write.add_argument("key")
-        write.add_argument("--body-file", required=True)
+        write.add_argument("--body", required=True, type=argparse.FileType("r", encoding="utf-8"))
     create = commands.add_parser("create")
     create.add_argument("--title", required=True)
-    create.add_argument("--body-file", required=True)
+    create.add_argument("--body", required=True, type=argparse.FileType("r", encoding="utf-8"))
     create.add_argument("--label", action="append", default=[])
     args = parser.parse_args()
     adapter = active()

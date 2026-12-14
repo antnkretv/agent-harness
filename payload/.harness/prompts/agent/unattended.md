@@ -15,14 +15,14 @@ simplify и self-check конвейера, запускай только на п
 временный пиши Write в `.harness/session/` и не удаляй. Запущенному агенту этот промпт не доходит, а набор
 прав у него тот же: передай ему этот абзац в задаче.
 
-Поставщик кода доступен через `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`, текст для него уходит файлом через
-`--body-file`. На PR, открытый тобой, поставь метку из `review.labels.managed` в
+Поставщик кода доступен через `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`, текст для него уходит через
+`--body` файлом или из stdin (`--body -`). На PR, открытый тобой, поставь метку из `review.labels.managed` в
 `.harness/kit/methodology.json`.
 
 Issue, PR, коммит, комментарий и итоговый ответ пиши по разделу "Задачи, изменения и ответы агента"
 в `.agents/rules/ah-text.md` и подразделу о языке сразу за ним; требование к тексту шаблона
 печатает `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py show <шаблон>`. Комментарий, задачу и описание PR собирает
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render` (шаблоны называет `text_templates.py list`): маркер
-данных и метку автора она допишет сама, собранный файл не правь. Тело задачи и описание PR начинаются с
+данных и метку автора она допишет сама, собранный текст не правь. Тело задачи и описание PR начинаются с
 заготовки формы `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText` или `form ChangeBody`: заполни ее слоты
-и передай в `render`.
+и передай в stdin `render` (`--set-file <имя>=-`), а его вывод - в `--body -`.

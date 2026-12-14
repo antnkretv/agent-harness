@@ -319,22 +319,12 @@ class Smoke:
         self.check("forms_untracked", all((self.repo / path).is_file() and path not in visible for path in forms)
                    and not any(path.startswith((*platform, ".harness/templates/", ".harness/kit/templates/")) for path in visible))
         self.check("forms_read", self.drafted("ChangeBody"))
-        form = [sys.executable, ".harness/kit/scripts/text_templates.py", "form", "ChangeBody"]
-        draft = Path(run(form, self.repo).stdout.strip())
-        draft.write_text("заполнено\n", encoding="utf-8")
-        again = run(form, self.repo)
-        second = self.repo / again.stdout.strip()
-        self.check("form_kept", again.returncode == 0 and second != draft and second.is_file()
-                   and draft.read_text(encoding="utf-8") == "заполнено\n")
-        for path in {draft, second} - {self.repo}:
-            path.unlink(missing_ok=True)
-        message = self.work / "commit-message.txt"
         render = [sys.executable, ".harness/kit/scripts/text_templates.py", "render", "commit/message",
-                  "--set", "CommitSubject=chore: установка комплекта", "--out", str(message), "--set"]
-        self.expect("commit_render_refused", render + ["CommitBody=" + " ".join(["слово"] * 101)], -1)
-        self.check("commit_render_unwritten", not message.exists())
-        self.expect("commit_render", render + ["CommitBody=установка комплекта"])
-        self.check("commit_render_written", message.is_file())
+                  "--set", "CommitSubject=chore: установка комплекта", "--set"]
+        refused = run(render + ["CommitBody=" + " ".join(["слово"] * 101)], self.repo)
+        self.check("commit_render_refused", refused.returncode != 0 and not refused.stdout)
+        done = run(render + ["CommitBody=установка комплекта"], self.repo)
+        self.check("commit_render", done.returncode == 0 and done.stdout.startswith("chore: установка комплекта"))
         refused = run([sys.executable, ".harness/kit/scripts/text_templates.py", "render", "change/description",
                        "--set", "FirstUnknown=1", "--set", "SecondUnknown=2"], self.repo)
         self.check("render_all_problems", refused.returncode != 0
@@ -546,20 +536,22 @@ class Smoke:
 
     def drafted(self, name: str) -> bool:
         done = run([sys.executable, ".harness/kit/scripts/text_templates.py", "form", name], self.repo)
-        draft = Path(done.stdout.strip())
-        return done.returncode == 0 and draft.is_file() and "<!-- fill -->" in draft.read_text(encoding="utf-8") \
-            and draft.is_relative_to(self.repo / ".harness" / "session")
+        return done.returncode == 0 and "<!-- fill -->" in done.stdout
 
     def templated(self) -> None:
         folder = ".harness/project/templates/"
         templates = [sys.executable, ".harness/kit/scripts/text_templates.py"]
-        form, body, text = (self.work / name for name in ("form.md", "body.md", "description.md"))
+        body = self.work / "body.md"
         self.write(folder + "change/request.md", "## Суть\n\n<!-- fill -->\n")
-        self.expect("project_form", templates + ["form", "ChangeBody", "--out", str(form)])
-        body.write_text(form.read_text(encoding="utf-8").replace("<!-- fill -->", "Суть изменения"), encoding="utf-8")
-        self.expect("project_description", templates + ["render", "change/description", "--set-file",
-                                                                   f"ChangeBody={body}", "--out", str(text)])
-        self.check("project_description_form", text.is_file() and "## Суть" in text.read_text(encoding="utf-8"))
+        form = run(templates + ["form", "ChangeBody"], self.repo)
+        self.check("project_form", form.returncode == 0)
+        body.write_text(form.stdout.replace("<!-- fill -->", "Суть изменения"), encoding="utf-8")
+        text = run(templates + ["render", "change/description", "--set-file", f"ChangeBody={body}"], self.repo)
+        self.check("project_description_form", text.returncode == 0 and "## Суть" in text.stdout)
+        opened = subprocess.run([sys.executable, ".harness/kit/lib/forge.py", "open-change", "--head", "probe", "--base", "main",
+                                 "--title", "chore: проба", "--body", "-"], cwd=self.repo, env=ENV, input="без маркера\n",
+                                capture_output=True, text=True, encoding="utf-8")
+        self.check("open_change_stdin", opened.returncode == 1 and bool(opened.stderr.strip()))
         self.restore()
         self.write(folder + "comment/note.md", "${AgentReply}\n")
         self.expect("project_template_path", self.harness("verify", "--no-probes"), -1, reason=folder + "comment/note.md")
@@ -774,7 +766,7 @@ class Smoke:
 
     def titled(self) -> None:
         folder = ".harness/project/templates/"
-        message, title = self.work / "titled-message.txt", self.work / "titled-title.txt"
+        message = self.work / "titled-message.txt"
         format_check = ["bash", ".harness/kit/scripts/check/commit-format.sh", str(message)]
         message.write_text("feat: проверка\n", encoding="utf-8")
         self.expect("title_kit_issueless", format_check)
@@ -785,13 +777,13 @@ class Smoke:
         self.write(folder + "commit/title.md", "${IssueKey} ${Type}(${Scope}): ${Summary}\n")
         self.write(folder + "issue/title.md", "[${Type}] ${Summary}\n")
         templates = [sys.executable, ".harness/kit/scripts/text_templates.py", "render"]
-        self.expect("title_render", templates + ["commit/title", "--set", "Type=feat", "--set", "Scope=pms",
-                                                            "--set", "Summary=проверка", "--out", str(title)])
-        self.check("title_issue_key", title.is_file() and title.read_text(encoding="utf-8").startswith("PROJ-1 feat(pms)"))
+        rendered = run(templates + ["commit/title", "--set", "Type=feat", "--set", "Scope=pms", "--set", "Summary=проверка"],
+                       self.repo)
+        self.check("title_issue_key", rendered.returncode == 0 and rendered.stdout.startswith("PROJ-1 feat(pms)"))
         printed = run(templates + ["commit/title", "--set", "Type=feat", "--set", "Summary=проверка"], self.repo).stdout.strip()
         self.check("title_printed", printed == "PROJ-1 feat: проверка")
         for subject, code in (("PROJ-1 feat(pms): проверка", 0), ("feat: проверка", -1)):
-            render = templates + ["commit/message", "--set", f"CommitSubject={subject}", "--set", "CommitBody=", "--out", str(message)]
+            render = templates + ["commit/message", "--set", f"CommitSubject={subject}", "--set", "CommitBody="]
             self.expect(step("title_message", subject), render, code)
             message.write_text(subject + "\n", encoding="utf-8")
             self.expect(step("title_format", subject), format_check, code)
@@ -804,14 +796,13 @@ class Smoke:
         tracker = [sys.executable, ".harness/kit/lib/tracker.py"]
         probe = run(tracker + ["probe-branch"], self.repo).stdout.strip()
         parsed = run(tracker + ["branch-issue", "PROJ-7_smoke-branch"], self.repo).stdout.strip()
-        named = run(templates + ["branch/name", "--set", "Type=feat", "--set", "IssueKey=PROJ-7", "--set", "Slug=smoke-branch",
-                                 "--out", str(title)], self.repo)
-        created = title.read_text(encoding="utf-8").strip() if named.returncode == 0 else ""
+        named = run(templates + ["branch/name", "--set", "Type=feat", "--set", "IssueKey=PROJ-7", "--set", "Slug=smoke-branch"],
+                    self.repo)
+        created = named.stdout.strip() if named.returncode == 0 else ""
         run(["git", "switch", "-qc", "PROJ-7_smoke-branch"], self.repo)
-        self.expect("branch_title", templates + ["commit/title", "--set", "Type=feat", "--set", "Summary=ветка",
-                                                            "--out", str(title)])
+        branched = run(templates + ["commit/title", "--set", "Type=feat", "--set", "Summary=ветка"], self.repo)
         self.check("branch_template", probe == "PROJ-1_probe" and parsed == "PROJ-7" and created == "PROJ-7_smoke-branch"
-                   and title.read_text(encoding="utf-8").startswith("PROJ-7 feat"))
+                   and branched.returncode == 0 and branched.stdout.startswith("PROJ-7 feat"))
         run(["git", "switch", "-q", "-"], self.repo)
         self.restore()
 

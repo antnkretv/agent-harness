@@ -18,13 +18,13 @@
 Комментарий, а также событие закрытого запроса или запроса из другого репозитория получают только ответ без правок.
 
 Поставщик кода - `./.harness/hooks/python.cmd .harness/kit/lib/forge.py`, текст уходит
-файлом через `--body-file`:
+через `--body` файлом или из stdin (`--body -`):
 - `change <номер>` - запрос слияния JSON: состояние, черновик, метки,
   ветки, голова;
 - `notes <номер>` - комментарии запроса JSON;
 - `reviews <номер>` - ревью запроса JSON: состояние, коммит, автор,
   тело вердикта;
-- `comment <номер> --body-file <файл>` - комментарий;
+- `comment <номер> --body <файл>` - комментарий;
 - `label <номер> --add <метка>` и `label <номер> --remove <метка>`;
 - `request-review <номер>` - метка круга ревью;
 - `ready <номер>` - перевод из Draft в Ready;
@@ -33,20 +33,20 @@
 - `job-log <адрес>` - хвост журнала задания CI.
 
 Задача трекера - `./.harness/hooks/python.cmd .harness/kit/lib/tracker.py`: `issue <ключ>`,
-`notes <ключ>`, `comment <ключ> --body-file <файл>`, `create --title <заголовок> --body-file <файл> --label <тип>`;
+`notes <ключ>`, `comment <ключ> --body <файл>`, `create --title <заголовок> --body <файл> --label <тип>`;
 заголовок и метки задачи - по `.harness/kit/process.md` §12.
 
 Файл комментария собирает `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/note --set NoteType=<тип> --set-file AgentReply=<файл> --commit <SHA>`:
 тип - ключ из `text_templates.py show comment/note`, SHA - коммит, о котором комментарий;
-файл задачи - заготовка `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText` с заполненными слотами и сборка `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=<файл>`; собранный файл не правь:
+файл задачи - заготовка `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form IssueText` с заполненными слотами и сборка `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render issue/task --set-file IssueText=-` из stdin; вывод передай в `--body -` без правок:
 текст без маркера данных проверка текста отклонит.
 
 Треды ревью: `./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py list <номер> --json`
 показывает незакрытые треды с их id,
-`./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py reply <id> --body-file <файл> --resolve`
+`./.harness/hooks/python.cmd .harness/kit/scripts/review/pr-threads.py reply <id> --body <файл> --resolve`
 отвечает и закрывает. Файл ответа собирает
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA>`;
-собранный файл не правь. Номер запроса за веткой записывает конвейер, когда узнает запрос.
+собранный текст не правь. Номер запроса за веткой записывает конвейер, когда узнает запрос.
 
 Порядок:
 - перечитай задачу и все комментарии;

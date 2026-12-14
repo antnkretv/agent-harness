@@ -73,7 +73,7 @@ Issue алерта: #${ISSUE}.
    создавай. Правка, проверки затронутых областей, черновой PR
    (`./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --draft`, заголовок - по `.harness/kit/process.md` §3) с описанием из заготовки
    `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody` с заполненными слотами и сборкой
-   `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=<файл> --refs ${ISSUE}`: строку
+   `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=- --refs ${ISSUE}` (заготовка в stdin, вывод - в `--body -` команды PR): строку
    `Refs #${ISSUE}` подставит команда, закрывающую связь не ставь. Issue алерта остается открытой до подтвержденного восстановления,
    исправление в PR не объявляй восстановлением штатной работы. Повторный разбор получает ту же ветку:
    открытый по ней PR продолжай, сохраняя уже сделанные правки. Открытый PR прошлого разбора на
@@ -92,7 +92,7 @@ Issue алерта: #${ISSUE}.
    оставь незавершенным, без маркера результата: конвейер повторит попытку.
 6. Причина общая с другим issue алерта - сошлись на него. Если исправление уже в PR, оставь
    в нем комментарий `Refs #${ISSUE}`: собери его `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/note --set NoteType=alert --set-file AgentReply=<файл> --commit <SHA головы PR>`
-   и опубликуй `./.harness/hooks/python.cmd .harness/kit/lib/forge.py comment <N> --body-file <комментарий>`.
+   и опубликуй `./.harness/hooks/python.cmd .harness/kit/lib/forge.py comment <N> --body <комментарий>`.
    Затем опубликуй итог по шагу 4 с номером этого PR.
    Если общий разбор еще не дошел до PR или подтвержденной внешней причины, этот тоже
    незавершенный. Второй PR на ту же причину не открывай.
