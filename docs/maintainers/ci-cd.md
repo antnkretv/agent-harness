@@ -10,13 +10,13 @@
 
 | Конвейер | Модуль | Запуск | Что делает |
 | --- | --- | --- | --- |
-| `check.yml`, GitLab `harness.yml` | `ci` | PR, MR | тулчейн и [гейт проекта](../reference/gates.md#гейт-проекта) |
-| `code-review.yml`, GitLab `review.yml` -> `review-round.yml` | `review` | метка `review.labels.request` | круг ревью, статусы `review/<проход>` и `pipeline/ready` |
-| `review-inputs.yml` | `review` | построчный комментарий, ревью | сигнал без прав, его конец запускает `code-review` |
-| GitLab `events.yml` | `review`, `issue-agent` | вебхук | маршрут события в рабочий конвейер |
-| `issue-agent.yml`, GitLab `agent.yml` | `issue-agent` | обращение к агенту, конец круга | сессия агента задач |
+| `check.yml`, GitLab `harness.yml` | `ci/gates` | PR, MR | тулчейн и [гейт проекта](../reference/gates.md#гейт-проекта) |
+| `code-review.yml`, GitLab `review.yml` -> `review-round.yml` | `ci/review` | метка `review.labels.request` | круг ревью, статусы `review/<проход>` и `pipeline/ready` |
+| `review-inputs.yml` | `ci/review` | построчный комментарий, ревью | сигнал без прав, его конец запускает `code-review` |
+| GitLab `events.yml` | `ci/review`, `ci/issue` | вебхук | маршрут события в рабочий конвейер |
+| `issue-agent.yml`, GitLab `agent.yml` | `ci/issue` | обращение к агенту, конец круга | сессия агента задач |
 | `release.yml`, `release-cut.yml`, `project-deploy.yml` | `release/tag-flow` | push в `git.settings.releaseBranch`, ручной | [релиз](../reference/release.md#конвейер-релиза) |
-| `alert-triage.yml` | `alert-triage` | расписание, ручной | [разбор алертов](../reference/harness-parameters.md#как-идет-разбор) |
+| `alert-triage.yml` | `ci/alerts` | расписание, ручной | [разбор алертов](../reference/harness-parameters.md#как-идет-разбор) |
 
 Файлы CI ставит расширение поставщика кода, модули добавляют свои поверх. Пул раннеров вида задания
 - настройка `runners` поставщика кода.
@@ -40,7 +40,7 @@
 
 ## Исполнитель сессии агента
 
-Исполнитель в CI - роль модуля: круг ревью - `agents.reviewer`, агент задач и алерты - `agents.developer`.
+Исполнитель в CI - настройка `agent` расширения `ci`: круг ревью и аудиты - `ci/review.agent`, агент задач и стадии конвейера - `ci/issue.agent`, алерты - `ci/alerts.agent`.
 Модель и перевод усилия задает `provider` расширения `agents`, усилие и инструменты - `runners`
 методологии. Переменные CI их не переопределяют. Режимы `agent-run.py` (`review`, `agent`, `reply`) -
 `--help`.
@@ -80,7 +80,7 @@
   раннюю оснастку.
 - **Локальный круг** (субагенты сессии, сбор `review-local.py` по журналу сессии) Ready не открывает: нужны
   доверенные результаты и `pipeline/ready`. Когда локальные круги основные (`--review local`,
-  `agents.review: local`, модуль `review` выключен), Ready дает `pipeline-run.py next change --run ready`
+  расширение `ci/review` выключено), Ready дает `pipeline-run.py next change --run ready`
   со сверкой Check и проверок головы.
 
 ## Инварианты без проверки

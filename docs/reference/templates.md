@@ -165,8 +165,8 @@
 | `comment/merge-note` | заметка в задаче после мержа промежуточного PR | агент: `tracker.py comment` или коннектор |
 | `comment/close-note` | комментарий закрытия PR без мержа: причина, продолжение работы, сохраненное и потерянное, остаток | агент: `forge.py close-change`; `pipeline-run.py next release --run close` сессии релиза |
 | `issue/task` | задача, которую заводит агент, по разделам формы задачи | агент: `tracker.py create` или коннектор |
-| `comment/note` | комментарий агента: шапка - тип (`NoteType`), подвал - модель, сессия и SHA коммита, о котором комментарий | `agent-event.py`; агент: `forge.py comment`, `tracker.py comment`, `alert-triage.py analysis` или коннектор |
-| `issue/alert`, `comment/alert-episode`, `comment/alert-note` | issue алерта, срабатывание и запись конвейера разбора | `alert-triage.py` через адаптер трекера, маркеры состояния дописывает скрипт |
+| `comment/note` | комментарий агента: шапка - тип (`NoteType`), подвал - модель, сессия и SHA коммита, о котором комментарий | `agent-event.py`; агент: `forge.py comment`, `tracker.py comment`, `alerts.py analysis` или коннектор |
+| `issue/alert`, `comment/alert-episode`, `comment/alert-note` | issue алерта, срабатывание и запись конвейера разбора | `alerts.py` через адаптер трекера, маркеры состояния дописывает скрипт |
 | `commit/message` | сообщение коммита агента и коммита слияния | агент: `git commit -F`; при мерже - по `.harness/kit/process.md` §3 |
 | `change/description` | описание PR: разделы формы, связь с задачей (`--issue`, `--refs`), блок "Статистика сессии", маркер данных | агент: тело PR коннектором, `forge.py open-change` или `forge.py edit-change` |
 | `report/review`, `report/delegated` | итог skill ревью, ответ исполнителя постановки | агент: последнее сообщение сессии |
