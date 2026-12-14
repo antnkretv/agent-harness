@@ -124,7 +124,7 @@ class Readiness:
         self.pipeline.audit_evidence['checks'] = {name: {'state': check.state, 'url': check.url} for name, check in head_checks(change.head_sha).items()}
         audits = {}
         if self.pipeline.audit_processes:
-            review_round.install_cli(process_config.ci_kind("reviewer"))
+            review_round.install_cli(process_config.ci_kind("review", "issue"))
         for name in self.pipeline.audit_processes:
             definition = self.pipeline.processes.get(name)
             if not definition or not definition.get('steps'):

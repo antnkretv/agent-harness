@@ -13,17 +13,17 @@ on:
 permissions: {}
 
 env:
-  AGENT_PROVIDER: '{{modules.agents.settings.developer}}'
+  AGENT_PROVIDER: '{{modules.ci.extensions.alerts.settings.agent}}'
 
 jobs:
   select:
-{{#if modules.alert-triage.settings.environment}}    environment: {{modules.alert-triage.settings.environment}}
+{{#if modules.ci.extensions.alerts.settings.environment}}    environment: {{modules.ci.extensions.alerts.settings.environment}}
 {{/if}}    env:
-      {{modules.alert-triage.settings.auth.secret}}: ${{ secrets.{{modules.alert-triage.settings.auth.secret}} }}
-{{#if modules.alert-triage.settings.selectRunnerVar}}    if: github.ref == 'refs/heads/{{git.settings.baseBranch}}' && vars.{{modules.alert-triage.settings.selectRunnerVar}} != ''
-    runs-on: ${{ fromJSON(vars.{{modules.alert-triage.settings.selectRunnerVar}}) }}
+      {{modules.ci.extensions.alerts.settings.auth.secret}}: ${{ secrets.{{modules.ci.extensions.alerts.settings.auth.secret}} }}
+{{#if modules.ci.extensions.alerts.settings.selectRunnerVar}}    if: github.ref == 'refs/heads/{{git.settings.baseBranch}}' && vars.{{modules.ci.extensions.alerts.settings.selectRunnerVar}} != ''
+    runs-on: ${{ fromJSON(vars.{{modules.ci.extensions.alerts.settings.selectRunnerVar}}) }}
 {{else}}    if: github.ref == 'refs/heads/{{git.settings.baseBranch}}'
-    runs-on: {{harness.runner.triage}}
+    runs-on: {{harness.runner.alerts}}
 {{/if}}    timeout-minutes: 10
     concurrency:
       group: alert-triage-select
@@ -47,7 +47,7 @@ jobs:
       - name: agent-provider
         run: |
           set -euo pipefail
-          provider=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-provider alert-triage)
+          provider=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-provider alerts)
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/forge.py export-env "AGENT_PROVIDER=$provider"
 
       - name: select
@@ -55,9 +55,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ inputs.issue }}
-          AGENT_SECRET: {{#if setting:agents.developer=codex}}${{ secrets.GH_TOKEN != '' }}{{/if}}{{#if setting:agents.developer=claude-code}}${{ secrets.GH_TOKEN != '' && (secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '') }}{{/if}}{{#if setting:agents.developer=cursor}}${{ secrets.GH_TOKEN != '' && secrets.CURSOR_API_KEY != '' }}{{/if}}
+          AGENT_SECRET: {{#if setting:ci/alerts.agent=codex}}${{ secrets.GH_TOKEN != '' }}{{/if}}{{#if setting:ci/alerts.agent=claude-code}}${{ secrets.GH_TOKEN != '' && (secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '') }}{{/if}}{{#if setting:ci/alerts.agent=cursor}}${{ secrets.GH_TOKEN != '' && secrets.CURSOR_API_KEY != '' }}{{/if}}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/alert-triage.py select
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/alerts.py select
 
 {{#if module:notifications}}
       - name: Resolve notification secrets
@@ -72,15 +72,15 @@ jobs:
           SECRET_NAME_1: ${{ steps.channels.outputs.secret-1 }}
           SECRET_VALUE_1: ${{ secrets[steps.channels.outputs.secret-1] }}
         run: >-
-          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/alert-triage.py link
+          "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/alerts.py link
 {{/if}}
   triage:
-{{#if modules.alert-triage.settings.environment}}    environment: {{modules.alert-triage.settings.environment}}
+{{#if modules.ci.extensions.alerts.settings.environment}}    environment: {{modules.ci.extensions.alerts.settings.environment}}
 {{/if}}    env:
-      {{modules.alert-triage.settings.auth.secret}}: ${{ secrets.{{modules.alert-triage.settings.auth.secret}} }}
+      {{modules.ci.extensions.alerts.settings.auth.secret}}: ${{ secrets.{{modules.ci.extensions.alerts.settings.auth.secret}} }}
     needs: select
     if: ${{ !cancelled() && needs.select.outputs.issues != '' && needs.select.outputs.issues != '[]' }}
-    runs-on: {{harness.runner.triage}}
+    runs-on: {{harness.runner.alerts}}
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -110,7 +110,7 @@ jobs:
       - name: agent-provider
         run: |
           set -euo pipefail
-          provider=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-provider alert-triage)
+          provider=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-provider alerts)
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/forge.py export-env "AGENT_PROVIDER=$provider"
 
       - name: prompt
@@ -124,7 +124,7 @@ jobs:
           rm -rf "$TRUSTED"
           mkdir -p "$TRUSTED"
           cp -RL .harness/. "$TRUSTED/"
-          if ! session=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-agent alert-triage); then
+          if ! session=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-agent alerts); then
             annotate error @triage_wf_no_session
             exit 1
           fi
@@ -173,7 +173,7 @@ jobs:
       - name: session-digest
         if: always() && steps.prompt.outcome == 'success'
         env:
-          PASS: alert-triage
+          PASS: alerts
           KIND: ${{ steps.prompt.outputs.kind }}
         run: |
           log="$RUNNER_TEMP/agent-execution-output.json"
@@ -188,4 +188,4 @@ jobs:
           AGENT_LOGIN: ${{ steps.session.outputs.agent }}
           AGENT_OUTCOME: ${{ steps.agent.outcome }}
         run: >-
-          "$TRUSTED/hooks/python.cmd" "$TRUSTED/kit/scripts/agent/alert-triage.py" published
+          "$TRUSTED/hooks/python.cmd" "$TRUSTED/kit/scripts/agent/alerts.py" published

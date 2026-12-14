@@ -260,8 +260,8 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
         holders = [(name, spec)] + [(f"{name}/{extension}", spec.get("extensions", {}).get(extension, {})) for extension in extensions]
         problems += [msg("param_module_requires", manifest_place(path), manifest_place(required))
                      for path, meta in holders for required in unmet(meta, paths)]
-    problems += [msg("param_agent_off", f"modules.agents.settings.{key}", value) for key in ("developer", "reviewer")
-                 if (value := setting(project, "agents", key)) and f"agents/{value}" not in paths]
+    problems += [msg("param_agent_off", f"{manifest_place(path)}.settings.agent", value) for path in sorted(paths)
+                 if (value := setting(project, path, "agent")) and f"agents/{value}" not in paths]
     return problems
 
 

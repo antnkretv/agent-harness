@@ -68,7 +68,7 @@ METHODOLOGY = record({
     "pipelines": table(IDS),
     "processes": table(record({"doc": PATH, "steps": listed(STEP, "id")}, {"audit": FLAG, "angles": TEXTS})),
     "review": record({
-        "module": ID, "doc": PATH, "workflow": choice("review"), "verdict": PATH,
+        "module": MODULE, "doc": PATH, "workflow": choice("review"), "verdict": PATH,
         "labels": record({name: ID for name in ("request", "failed", "managed", "local")}),
         "limits": record({"stallRounds": COUNT, "decidedChars": CHARS, "contextChars": CHARS, "bodyChars": CHARS,
                           "maps": record({"entries": COUNT, "places": COUNT, "frequent": COUNT})}),

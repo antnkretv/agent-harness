@@ -2,7 +2,7 @@ harness-check:
   extends: .harness-toolchain
   stage: test
   image: $HARNESS_CI_IMAGE
-  tags: {{harness.runner.check}}
+  tags: {{harness.runner.gates}}
   timeout: 60m
   interruptible: true
   rules:

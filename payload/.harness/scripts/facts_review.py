@@ -15,7 +15,7 @@ from facts_change import authorized, description_flags, draft_values, handed, ma
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
 from pipeline_state import Blocked, Pending, base_manifest
 from process_config import fallback
-from manifest import methodology, module_on, module_setting
+from manifest import enabled, methodology, module_setting
 import review_policy
 import text_templates
 
@@ -87,13 +87,13 @@ def task_default(base: str, key: str) -> str:
         project = base_manifest(base, "project/manifest.json")
     except Blocked:
         project = {}
-    modules = project.get("modules", {})
+    paths = enabled(project)
     if key == "merge":
         return "human"
     if key == "checks":
-        return "local" if project and not module_on(modules.get("ci")) else "ci"
-    if key == "review" and project and not module_on(modules.get(methodology("review.module"))):
-        return "local"
+        return "local" if project and "ci/gates" not in paths else "ci"
+    if key == "review":
+        return "ci" if methodology("review.module") in paths else "local"
     return str(module_setting(project, "agents", key))
 
 

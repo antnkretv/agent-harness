@@ -14,8 +14,8 @@ from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 
 def wanted_labels() -> dict[str, str]:
     labels = dict.fromkeys(forge.declared_labels(), msg("setup_label_description"))
-    if "alert-triage" in module_paths():
-        labels[str(setting("alert-triage", "label"))] = msg("setup_label_description")
+    if "ci/alerts" in module_paths():
+        labels[str(setting("ci/alerts", "label"))] = msg("setup_label_description")
     if "tracker/github-issues" in module_paths():
         labels.update({name: title("issue_type", name) for name in COMMIT_TYPES})
     return labels

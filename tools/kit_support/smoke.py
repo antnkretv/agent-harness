@@ -64,11 +64,15 @@ def matrix_cases(base: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
     def key(name: str) -> str:
         return name if name == "git" else f"modules.{name}"
 
+    def switch(name: str, value: str) -> tuple[str, str]:
+        meta = modules[name].get("extensions", {}).get(value, {})
+        return (f"{key(name)}.extensions.{value}", "on") if "question" in meta or f"{name}/{value}" in catalog()["extras"] else (key(name), value)
+
     def chosen(name: str, value: str) -> bool:
         return base.get(key(name), "off") not in ("off", "") and (not value or value in base[key(name)].split(","))
 
     def answered(name: str, value: str) -> dict[str, str]:
-        module, found = modules[name], {key(name): value}
+        module, found = modules[name], dict([switch(name, value)])
         if value == "off":
             return found
         for prefix, settings in ((f"{key(name)}.settings", module.get("settings", {})),
@@ -76,7 +80,7 @@ def matrix_cases(base: dict[str, str]) -> list[tuple[str, dict[str, str]]]:
                                   module.get("extensions", {}).get(value, {}).get("settings", {}))):
             found |= {f"{prefix}.{key}": MATRIX_VALUES[key] for key, setting in settings.items()
                       if setting.get("required") or key in MATRIX_VALUES}
-        for requirement in module.get("requires", []):
+        for requirement in module.get("requires", []) + module.get("extensions", {}).get(value, {}).get("requires", []):
             if not any(chosen(*option.partition("/")[::2]) for option in requirement.split("|")):
                 needed, _, extension = requirement.split("|")[0].partition("/")
                 found = answered(needed, extension or next(iter(modules[needed].get("extensions", {})), "on")) | found
@@ -135,7 +139,7 @@ def kit_cache() -> Path:
 GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
 AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
 RULES_OFF = ("comment-layer",)
-CI_AGENTS = ("developer", "reviewer")
+CI_AGENTS = ("review", "issue")
 PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
 LSP_CONFIG = ".harness/kit/utils/provisioning/lsp-mcp.json"
 LSP_SERVERS = {"dotnet": "csharp", "node": "typescript"}
@@ -144,6 +148,18 @@ MODULE_FILES = (".vale.ini", ".vale", ".gitleaks.toml", PROVISIONING + "ensure-v
 CORE_FILES = (".harness/kit/hooks/comments-file.sh", *(f".agents/skills/{name}/SKILL.md"
                                                        for name in ("ah-code-simplifier", "ah-docs-text", "ah-code-docs", "ah-log-inventory")))
 EXTRA_MODULES = ("prose", "secret-scan")
+
+
+def ci_question(extension: str) -> str:
+    return catalog()["modules"]["ci"]["extensions"][extension]["question"]
+
+
+def agent_question(extension: str) -> str:
+    return catalog()["modules"]["ci"]["extensions"][extension]["settings"]["agent"]["question"]
+
+
+def asked(done: Dialog, *extensions: str) -> bool:
+    return any(title.startswith(agent_question(extension)) for extension in extensions for title in done.asked)
 
 
 def step(name: str, *args) -> str:
@@ -889,7 +905,7 @@ class Smoke:
         """Без гейтов и ревью в CI и без других модулей с CI комплект не ставит ни одного файла CI."""
         remote, answers = CILESS[forge]
         self.bootstrap(remote)
-        if not self.configure(step("ciless_init", forge), "modules.ci=off", "modules.review=off", *answers):
+        if not self.configure(step("ciless_init", forge), "modules.ci.extensions.gates=off", "modules.ci.extensions.review=off", *answers):
             return
         self.check(step("ciless_files", forge), not any((self.repo / path).exists() for path in CI_PATHS))
         self.commit("chore: установка комплекта")
@@ -901,49 +917,38 @@ class Smoke:
         done = self.init()
         if not self.answered("bare_init", done):
             return
-        settings = catalog()["modules"]["agents"]["settings"]
-        written = self.read_json(PROJECT)["modules"]["agents"]["settings"]
-        self.check("ci_agents_unasked", not any(title.startswith(settings[key]["question"]) for key in CI_AGENTS for title in done.asked)
-                   and all(written[key] == catalog()["modules"]["agents"]["default"][0] for key in CI_AGENTS))
+        self.check("ci_agents_unasked", not asked(done, *CI_AGENTS) and "ci" not in self.read_json(PROJECT)["modules"])
         self.check("bare_no_servers", not any((self.repo / path).exists() for path in (".mcp.json", ".cursor/mcp.json", LSP_CONFIG)))
         self.commit("chore: установка комплекта")
         self.expect("bare_verify", self.harness("verify"))
-        done = self.terminal(self.installer() + ["change", "--target", str(self.repo)],
-                             keys={catalog()["modules"]["review"]["question"]: [b"\x1b[A", ENTER]})
-        self.check("ci_agents_reasked", done.code == 0 and all(any(title.startswith(settings[key]["question"]) for title in done.asked)
-                                                               for key in CI_AGENTS))
+        done = self.terminal(self.installer() + ["change", "--target", str(self.repo)], keys={ci_question("review"): [b"\x1b[A", ENTER]})
+        self.check("ci_agents_reasked", done.code == 0 and asked(done, "review") and not asked(done, "issue"))
 
     def piped(self) -> None:
         self.bootstrap()
         self.owner_answers["modules.agents"] = "claude-code,cursor"
-        modules = catalog()["modules"]
         up, down = b"\x1b[A", b"\x1b[B"
-        done = self.init(keys={modules["review"]["question"]: [up, ENTER],
-                               modules["agents"]["settings"]["developer"]["question"]: [down, ENTER]})
+        done = self.init(keys={ci_question("review"): [up, ENTER], agent_question("review"): [down, ENTER]})
         if self.answered("piped_init", done):
-            project = self.read_json(PROJECT)
-            written = project["modules"]["agents"]["settings"]
-            self.check("ci_agents_asked", (written["developer"], written["reviewer"]) == ("cursor", "claude-code")
-                       and project["modules"]["review"]["enabled"] is True)
+            ci = self.read_json(PROJECT)["modules"]["ci"]["extensions"]
+            self.check("ci_agents_asked", set(ci) == {"review"} and ci["review"]["settings"]["agent"] == "cursor"
+                       and not asked(done, "issue"))
 
     def developed(self) -> None:
         self.bootstrap()
         self.owner_answers.update({"modules.agents": "claude-code,cursor", "modules.tracker": "github-issues"})
-        settings = catalog()["modules"]["agents"]["settings"]
         done = self.init()
         if not self.answered("developed_init", done):
             return
-        self.check("ci_developer_unasked", not any(title.startswith(settings["developer"]["question"]) for title in done.asked))
+        self.check("ci_developer_unasked", not asked(done, *CI_AGENTS))
         self.commit("chore: установка комплекта")
-        self.owner_answers["extras"] = "issue-agent"
+        self.owner_answers["extras"] = "ci/issue"
         done = self.terminal(self.installer() + ["change", "--target", str(self.repo), *self.flags()],
-                             keys={settings["developer"]["question"]: [b"\x1b[B", ENTER]})
+                             keys={agent_question("issue"): [b"\x1b[B", ENTER]})
         if self.answered("developed_change", done):
-            project = self.read_json(PROJECT)
-            written = project["modules"]["agents"]["settings"]
-            self.check("ci_developer_asked", not any(title.startswith(settings["reviewer"]["question"]) for title in done.asked)
-                       and (written["developer"], written["reviewer"]) == ("cursor", "claude-code")
-                       and project["modules"]["issue-agent"]["enabled"] is True and not project["modules"].get("review", {}).get("enabled"))
+            ci = self.read_json(PROJECT)["modules"]["ci"]["extensions"]
+            self.check("ci_developer_asked", not asked(done, "review") and set(ci) == {"issue"}
+                       and ci["issue"]["settings"]["agent"] == "cursor")
 
     def relocated(self) -> None:
         self.bootstrap()
@@ -1215,7 +1220,7 @@ class Smoke:
         if not full:
             cases = [("all", {key: value for _, on in reversed(cases) if not on.keys() & base.keys() for key, value in on.items()})]
         for name, on in cases:
-            off = {key: base.get(key, "off") for key in on if key.count(".") == 1}
+            off = {key: base.get(key, "off") for key in on if key.count(".") == 1 or ".extensions." in key and ".settings." not in key}
             installed = self.walk({**base, **on})
             self.check(step("matrix_install", name), installed)
             if not installed:

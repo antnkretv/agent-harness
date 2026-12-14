@@ -295,6 +295,14 @@ flagged = {"entry": facts_review.task_terms("probe-base", {"rounds": "2"})}
 report("предел кругов берется из манифеста базы, флаг --rounds его перекрывает", (3, 2),
        (facts_review.round_limit(SimpleNamespace(state=defaulted)), facts_review.round_limit(SimpleNamespace(state=flagged))))
 
+modes = []
+for review in (False, True):
+    facts_review.base_manifest = lambda base, name, review=review: {"modules": {"ci": {"enabled": True, "extensions": {
+        "gates": {"enabled": True}, **({"review": {"enabled": True, "settings": {"agent": "codex"}}} if review else {})}}}}
+    facts_review.task_default.cache_clear()
+    modes += [facts_review.task_terms("probe-base", {})["review"], facts_review.task_terms("probe-base", {"review": "local"})["review"]]
+report("круг ревью идет в CI только при включенном ci.review, флаг --review local его перекрывает", ["local", "local", "ci", "local"], modes)
+
 print()
 if failed:
     print(f"review-plan: провалено {failed} из {checked}", file=sys.stderr)

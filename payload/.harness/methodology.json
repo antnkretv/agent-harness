@@ -76,7 +76,7 @@
     },
     {"id": "project-gate", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".harness/kit/scripts/check/check-all.py", "base": true}
   ],
-  "runner": "issue-agent",
+  "runner": "issue",
   "auditRunner": "review-requirements",
   "runners": {
     "review-code": {
@@ -100,7 +100,7 @@
         "deny": ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git commit:*)"]
       }
     },
-    "issue-agent": {
+    "issue": {
       "effort": "high",
       "prompt": ".harness/kit/prompts/agent/issue.md",
       "tools": {
@@ -111,9 +111,9 @@
         "deny": ["Bash(git push --force)", "Bash(git push --force *)", "Bash(git push -f:*)"]
       }
     },
-    "alert-triage": {
+    "alerts": {
       "effort": "high",
-      "prompt": ".harness/kit/prompts/agent/alert-triage.md",
+      "prompt": ".harness/kit/prompts/agent/alerts.md",
       "tools": {
         "allow": [
           "Read", "Grep", "Glob", "TodoWrite", "Task", "Skill", "Edit", "Write", "Bash(git:*)", "Bash(npm:*)", "Bash(dotnet:*)",
@@ -141,7 +141,7 @@
       "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none"}
     },
     "ah-release": {"kind": "skill", "pipeline": "release", "workspace": "main", "module": "release/tag-flow", "flags": {"merge": "human|agent"}},
-    "issue-agent": {"kind": "agent", "module": "issue-agent", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
+    "issue": {"kind": "agent", "module": "ci/issue", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
   },
   "session": {
     "ack": {},
@@ -409,7 +409,7 @@
     }
   },
   "review": {
-    "module": "review",
+    "module": "ci/review",
     "doc": ".agents/skills/ah-review/SKILL.md",
     "workflow": "review",
     "verdict": ".harness/kit/scripts/review_verdict.py",

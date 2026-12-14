@@ -17,7 +17,7 @@ from manifest_defaults import GIT, STACK, dotnet_solutions, effective, kit_gates
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
-CI_MODULES = ("ci", "review", "issue-agent", "release")
+CI_MODULES = ("ci", "release")
 CATALOG = "state/modules.json"
 METHODOLOGY = "methodology.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -266,6 +266,8 @@ def off_texts(catalog: dict, project: dict, path: str) -> dict:
         return manifest_off(path)
     if name == STACK:
         return {"reason": msg("off_stack", extension), "module": path}
+    if own := (manifest_defaults.catalog_specs(catalog).get(path) or {}).get("off"):
+        return {"reason": own["reason"], "module": path}
     if extension and module_on(entry):
         return {"reason": msg("off_extension", extension, name), "module": path}
     off = ((catalog.get("modules") or {}).get(name) or {}).get("off") or {}
@@ -576,8 +578,8 @@ def secrets(path: str) -> list[str]:
         return []
     values, entry = found
     names = [str(name) for name in entry.get("secrets") or []]
-    if entry.get("agent"):
-        names += secrets(f"{AGENTS}/{setting(AGENTS, entry['agent'])}")
+    if "agent" in (entry.get("settings") or {}):
+        names += secrets(f"{AGENTS}/{setting(path, 'agent')}")
     for key, spec in (entry.get("settings") or {}).items():
         chosen = spec.get("secrets") if isinstance(spec.get("secrets"), dict) else {}
         names += [str(name) for name in chosen.get(str(values.get(key, spec.get("default")))) or []]

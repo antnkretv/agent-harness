@@ -4,7 +4,7 @@ import re
 from collections.abc import Mapping
 from ci_common import ROOT, msg, processes
 from text_templates import fill
-from manifest import catalog_module, methodology, rules_by_id, setting
+from manifest import AGENTS, extensions, methodology, rules_by_id, setting
 from agent_provider import KINDS
 from review_inputs import body_chars
 from review_policy import PHRASES, passes, review_prompt
@@ -42,8 +42,8 @@ def phrases(root: str = ROOT) -> dict[str, str]:
         return {}
 
 
-def ci_kind(role: str) -> str:
-    return setting("agents", role)
+def ci_kind(*names: str) -> str:
+    return next((kind for name in names if (kind := setting(f"ci/{name}", "agent"))), next(iter(extensions(AGENTS)), ""))
 
 
 def effort(name: str) -> str:
@@ -52,7 +52,7 @@ def effort(name: str) -> str:
 
 def tools(name: str) -> dict[str, list[str]]:
     kit = runners().get(name, {}).get("tools", {})
-    own = setting(name, "tools", {}) if catalog_module(name) else {}
+    own = setting(f"ci/{name}", "tools", {})
     return {kind: list(dict.fromkeys([*kit.get(kind, []), *own.get(kind, [])])) for kind in ("allow", "deny")}
 
 
@@ -65,7 +65,7 @@ def runner_for(name: str, kind: str) -> dict:
 
 
 def selected_runner(name: str) -> dict:
-    return runner_for(name, ci_kind("developer"))
+    return runner_for(name, ci_kind(name))
 
 
 def phrase(name: str) -> str:
@@ -114,7 +114,7 @@ def session(name: str, change: str = "", data: str = "", decided: str = "", kind
         prompt = prompt_text(entry)
     except OSError:
         raise ValueError(msg("pipeline_no_prompt_files", name)) from None
-    runner = runner_for(entry["runner"], kind or ci_kind("reviewer"))
+    runner = runner_for(entry["runner"], kind or ci_kind("review"))
     return {
         "kind": runner["kind"],
         "model": runner["model"],
