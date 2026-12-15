@@ -160,8 +160,16 @@ def opened_from(branch: str):
 
 
 def threads_resolved(number: int) -> bool:
-    threads = importlib.import_module("forge").review_threads(number)
-    return threads is not None and all(thread.resolved for thread in threads)
+    from review_evidence import human_note, signed
+    from review_policy import head_of
+
+    forge = importlib.import_module("forge")
+    threads = forge.review_threads(number)
+    if threads is None or not all(thread.resolved for thread in threads):
+        return False
+    notes = forge.notes(number)
+    asked = max((note.created for note in notes if human_note(note) and note.member), default="")
+    return asked <= max((note.created for note in notes if signed(note.body) and not head_of(note.body)), default="")
 
 
 def release_branches() -> tuple[str, str]:
