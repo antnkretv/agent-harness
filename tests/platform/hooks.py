@@ -522,6 +522,15 @@ def check_task_folder() -> None:
                 or heard.exists()):
             fail(f"task terms come from the heard entry, else from the command line, else from the defaults: {terms!r}")
 
+        heard.write_text(json.dumps({"merge": "agent"}), encoding="utf-8")
+        active = json.loads(pipeline_tool(repo, "task-worktree.py", "start", "--type", "chore", "--key", "probe-active", "--json"))
+        state = repo / ".harness" / "worktrees" / active["branch"] / "session" / "state.json"
+        run_python(GATE, json.dumps({"cwd": active["path"], "prompt": "/ah-issue-dev"}), "claude", "prompt", root=repo, drop=OFFLINE)
+        kept = read_json(state)
+        if kept.get("superseded") or kept.get("spoken") != {} or heard.exists():
+            fail(f"a bare skill call without flags during an active task must continue the same task: {kept!r}")
+        git("switch", "-q", "--detach")
+
         heard.write_text(json.dumps({"merge": "human"}), encoding="utf-8")
         readied = json.loads(pipeline_tool(repo, "task-worktree.py", "start", "--type", "chore", "--key", "probe-ready", "--json"))
         record = repo / ".harness" / "worktrees" / readied["branch"]

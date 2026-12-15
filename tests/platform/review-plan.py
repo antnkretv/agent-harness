@@ -413,7 +413,8 @@ if "plan/speckit" in module_paths():
                    (work / contract["implement"]).read_text(encoding="utf-8").strip(),
                    getattr(implement, "values", {}).get("ImplementPlan", "").strip())
             commit(work, "implement")
-            report("коммит после плана закрывает implement", None, facts_change.commits(planning, {}, {}))
+            report("коммит после плана закрывает implement, повторный вход не возвращает plan", (None, None),
+                   (facts_change.commits(planning, {}, {}), facts_change.planned(planning, {}, {})))
             facts_change.extensions = lambda module: {}
             try:
                 facts_change.planner({"entry": {"plan": "true"}})

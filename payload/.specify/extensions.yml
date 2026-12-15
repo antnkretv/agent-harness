@@ -8,3 +8,8 @@ hooks:
       command: speckit.market
       optional: false
       enabled: true
+  after_implement:
+    - extension: harness
+      command: ah.issue-dev
+      optional: false
+      enabled: true
