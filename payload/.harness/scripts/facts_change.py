@@ -140,10 +140,10 @@ def commits(context, stage: dict, step: dict):
         return act("commit")
     found = planner(context.state)
     if not found:
-        return None if context.committed else act("implement", {"ImplementPlan": ""})
+        return None if context.committed else act("implement")
     if task_commits(context) > context.remembered("plan_commits") and (not found.get("done") or plan_holds(context, found["done"])):
         return None
-    return act("implement", {"ImplementPlan": "\n\n" + load_prompt(context.path / found["implement"]).strip()})
+    return act("by-plan", {"ImplementPlan": load_prompt(context.path / found["implement"]).strip()})
 
 
 def observe_commits(pipeline) -> dict:
@@ -465,7 +465,7 @@ FACTS = {
     "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
     "planned": Fact(planned, {"plan": ("PlanPrompt",)}),
-    "committed": Fact(commits, {"commit": (), "implement": ("ImplementPlan",)}, observe=observe_commits, evidence=observe_commits,
+    "committed": Fact(commits, {"commit": (), "implement": (), "by-plan": ("ImplementPlan",)}, observe=observe_commits, evidence=observe_commits,
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
     "pushed": Fact(pushed, dict.fromkeys(("push", "pull", "rewritten"), ("TaskBranch",))),
