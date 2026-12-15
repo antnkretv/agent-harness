@@ -8,7 +8,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, load_prompt, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
 from kit_paths import visible_path
 from manifest import AGENTS, METHODOLOGY, extensions, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, kit_gates, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
@@ -198,8 +198,7 @@ def check_fallback(problems: list[str]) -> None:
         problems.append(msg("pipeline_fallback_label_clash"))
 
     try:
-        with open(os.path.join(ROOT, review_prompt("local")), encoding="utf-8") as handle:
-            text = handle.read()
+        text = load_prompt(os.path.join(ROOT, review_prompt("local")))
     except OSError:
         return
     if RELATIVE_LINK.search(text):
@@ -628,8 +627,7 @@ def check_actions(facts: dict, actions: dict, problems: list[str]) -> None:
 def check_variant(spec: dict, values: set[str], where: str, actions: dict, problems: list[str]) -> None:
     for path in spec["prompts"]:
         try:
-            with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
-                text = handle.read()
+            text = load_prompt(os.path.join(ROOT, path))
         except OSError:
             problems.append(msg("pipeline_path_missing", where, path))
             continue

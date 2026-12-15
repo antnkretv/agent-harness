@@ -64,6 +64,11 @@ def moment(value: str) -> float:
 STEP_PROMPTS = ".harness/kit/prompts/steps"
 
 
+def load_prompt(path: str | Path) -> str:
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
 def step_docs(declared: dict) -> dict[str, dict]:
     return {name: {**process, "steps": [{**step, "doc": f"{STEP_PROMPTS}/{name}/{step['id']}.md"}
                                         for step in process["steps"]]}
