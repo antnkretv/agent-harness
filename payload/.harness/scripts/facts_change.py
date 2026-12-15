@@ -365,7 +365,7 @@ def deferred(field: str, text: str) -> str:
 
 
 def verify(context, name: str, before: str, after: str) -> None:
-    from session_log import journaled, runner, subagent_answered, session_journal
+    from session_log import issue, journaled, runner, subagent_answered, session_journal
 
     tree = str(context.path)
     items = edit_prompt(context, name, before)[1]
@@ -380,7 +380,7 @@ def verify(context, name: str, before: str, after: str) -> None:
         raise RuntimeError(msg("gate_report_uncovered", name, ", ".join(missing), response))
     if fault := deferred(name, "\n".join(line[LINE.match(line).end("kind") + 2:] for line in lines)):
         fresh = prompt.with_name(f"{name}-{max(reissued(context, name), default=1) + 1}.prompt.md")
-        fresh.write_text(edit_prompt(context, name, before)[0] + "\n\n" + fault, encoding="utf-8")
+        issue(fresh, edit_prompt(context, name, before)[0] + "\n\n" + fault, context.state)
         raise RuntimeError(msg("gate_report_deferred", name, fault, fresh))
     write(context, "", name, {"SHA": after, "Branch": context.data["branch"],
                               "Lines": json.dumps(lines, ensure_ascii=False), "Answers": "{}"})
@@ -404,7 +404,7 @@ def edited(name: str):
 
 
 def subagent(context, step, args, head: str = ""):
-    from session_log import journaled, session_journal
+    from session_log import issue, journaled, session_journal
 
     name = step.key.rpartition("/")[2]
     prepared = context.remembered(name, {})
@@ -416,7 +416,7 @@ def subagent(context, step, args, head: str = ""):
     prompt, response = edit_files(context, name)
     for path in reissued(context, name).values():
         path.unlink()
-    prompt.write_text(edit_prompt(context, name, head)[0], encoding="utf-8")
+    issue(prompt, edit_prompt(context, name, head)[0], context.state)
     response.unlink(missing_ok=True)
     return lambda fresh: fresh.setdefault("facts", {}).update({name: {"head": head, "rounds": len(fresh["rounds"])}})
 

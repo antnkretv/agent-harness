@@ -312,7 +312,7 @@ def run(args: argparse.Namespace) -> int:
     base = os.path.join(head, BASE_CONFIG)
     try:
         prepare_tree(base_ref, head, base)
-        return review(args, base_ref, work, head, base, state["agent"], state.get("rounds", []))
+        return review(args, base_ref, work, head, base, state)
     except BaseException:
         drop_tree(head, base)
         raise
@@ -329,7 +329,8 @@ def round_head(rounds: list[dict], name: str, head: str, tree: str) -> str:
                  and git_run("merge-base", "--is-ancestor", item["head"], head, cwd=tree, check=False).returncode == 0), "")
 
 
-def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, kind: str, rounds: list[dict]) -> int:
+def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, state: dict) -> int:
+    kind, rounds = state["agent"], state.get("rounds", [])
     values = local_config(base_reader(base), base)
     reason = text_templates.local_round(values["mark"], args.reason)
     entries = values["passes"]
@@ -368,8 +369,8 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
         fields = emit_pass(base, name, str(args.pr), kind, own)
         given = context if entry.get("context") else ""
         prompt = os.path.join(work, f"{name}.prompt.md")
-        Path(prompt).write_text(pass_prompt(fields["prompt"], base, values["prompt"], base_ref, reason, given, missing, own),
-                                encoding="utf-8")
+        session_log.issue(Path(prompt), pass_prompt(fields["prompt"], base, values["prompt"], base_ref, reason, given, missing,
+                                                    own), state)
         passes.append({"id": name, "prompt": prompt, "response": os.path.join(work, f"{name}.response.md"), "context": given})
     plan = {"pr": str(args.pr), "head_sha": head_sha, "base_sha": base_sha, "head": head, "base": base,
             "snapshot": snapshot(head), "base_snapshot": snapshot(base), "task_hash": review_evidence.task_hash(int(args.pr)),

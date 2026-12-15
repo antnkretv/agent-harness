@@ -623,8 +623,32 @@ def subagent_items(found, path: str) -> list:
 
 
 def subagent_reply(pairs: list, prompt: str) -> str:
-    wanted = Path(prompt).read_text(encoding="utf-8").strip() if os.path.isfile(prompt) else ""
-    return next((said for asked, said in reversed(pairs) if wanted and wanted in asked and said), "")
+    if not os.path.isfile(prompt):
+        return ""
+    wanted = Path(prompt).read_text(encoding="utf-8").strip()
+    found = next((said for asked, said in reversed(pairs) if wanted and wanted in asked and said), "")
+    by_path = [said for asked, said in pairs if naming(prompt).search(asked)]
+    seen = Path(prompt + ".named").read_text(encoding="utf-8").strip() if os.path.isfile(prompt + ".named") else "0"
+    return found or (by_path[-1] if len(by_path) > int(seen or 0) else "")
+
+
+def naming(prompt: str) -> re.Pattern:
+    path = Path(prompt).resolve()
+    here = Path.cwd().resolve()
+    local = path.relative_to(here).as_posix() if path.is_relative_to(here) else ""
+    forms = {prompt, str(path), path.as_posix(), local, local and "./" + local} - {""}
+    edge = r"[\w/\\-]"
+    return re.compile(f"(?<![.]|{edge})(?:{'|'.join(map(re.escape, forms))})(?![.]?{edge})",
+                      re.IGNORECASE if os.name == "nt" else 0)
+
+
+def issue(prompt: Path, text: str, state: dict) -> None:
+    prompt.write_text(text, encoding="utf-8")
+    seen = 0
+    if journaled(state) and os.path.isfile(path := transcript(state)):
+        found = runner(state)
+        seen = sum(bool(naming(str(prompt)).search(asked)) for asked, _ in found.subagents(subagent_items(found, path)))
+    Path(f"{prompt}.named").write_text(f"{seen}\n", encoding="utf-8")
 
 
 def answer_digest(text: str) -> str:

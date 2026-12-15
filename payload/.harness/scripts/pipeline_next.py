@@ -910,7 +910,7 @@ def delegate(root: Path, path: str) -> int:
         session_log.session_journal(state)
     heard = {**(json_file(heard_file(root)) if heard_file(root).is_file() else state.get("heard", {})), "worktree": "true"}
     write_json(heard_file(root), heard)
-    prompt.write_text(inherited({**state, "entry": heard}) + "\n\n" + body, encoding="utf-8")
+    session_log.issue(prompt, inherited({**state, "entry": heard}) + "\n\n" + body, state)
     print(msg("gate_delegate_prompt", prompt))
     return 0
 

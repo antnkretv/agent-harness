@@ -551,15 +551,24 @@ class Smoke:
                        self.repo)
             answer = json.loads(done.stdout or "{}")
             self.check("probe_settings_denied", done.returncode == 0 and answer.get("probe") == "tool" and bool(answer.get("deny")))
-            for kind, row in (("probe", {"ask": "Проверь дифф", "said": "Находок нет"}),):
+            for kind in ("probe",):
                 journal, prompt, response = (self.work / f"{kind}.{name}" for name in ("jsonl", "prompt.md", "response.md"))
-                journal.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
                 verify = ("import sys\nsys.path[:0] = ['.harness/kit/lib', '.harness/kit/scripts']\nimport session_log\n"
                           f"state = {{'agent': {kind!r}, 'agents': {{{kind!r}: {{'journals': [{str(journal)!r}]}}}}}}\n"
                           "session_log.subagent_answered(session_log.runner(state), session_log.session_journal(state), "
                           f"{str(prompt)!r}, {str(response)!r})\n")
-                for title, asked, code in (("subagent_journaled", "Проверь дифф", 0), ("subagent_other", "Проверь другое", -1)):
+                issue = verify.rpartition("session_log.subagent_answered(")[0] + (
+                    f"session_log.issue(__import__('pathlib').Path({str(prompt)!r}), 'Проверь дифф', state)\n")
+                path = f"Выполни инструкцию из {prompt}."
+                for title, ask, asked, code in (("subagent_journaled", "Проверь дифф", "Проверь дифф", 0),
+                                                ("subagent_other", "Проверь дифф", "Проверь другое", -1),
+                                                ("subagent_path", path, "Проверь дифф", 0),
+                                                ("subagent_path_other", f"Выполни инструкцию из {self.work / 'other' / prompt.name}.", "Проверь дифф", -1),
+                                                ("subagent_path_stale", path, "", -1)):
+                    journal.write_text(json.dumps({"ask": ask, "said": "Находок нет"}, ensure_ascii=False) + "\n", encoding="utf-8")
                     prompt.write_text(asked + "\n", encoding="utf-8")
+                    if not asked:
+                        self.check(step("subagent_issue", kind), run([sys.executable, "-c", issue], self.repo).returncode == 0)
                     response.unlink(missing_ok=True)
                     self.expect(step(title, kind), [sys.executable, "-c", verify], code, reason="" if code == 0 else str(journal))
                     self.check(step(title + "_response", kind), response.is_file() == (code == 0))
