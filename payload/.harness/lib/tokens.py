@@ -18,9 +18,9 @@ UNSET, UNCHECKED = 2, 3
 
 
 def checked(name: str) -> tuple[int, str]:
-    if not environ(name):
-        return UNSET, msg("token_unset")
     own = name in forge.token_names
+    if not (forge.authorized() if own else environ(name)):
+        return UNSET, msg("token_unset")
     try:
         if own:
             forge.probe()

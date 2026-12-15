@@ -190,7 +190,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 
 | Настройка | Модуль | Что задает |
 | --- | --- | --- |
-| `GH_TOKEN` | `git/github` | токен GitHub для вызовов поставщика кода |
+| `GH_TOKEN` | `git/github` | токен GitHub для вызовов поставщика кода; без него адаптер берет авторизацию `gh` (`gh auth login`) |
 | `GITLAB_TOKEN` | `git/gitlab` | токен GitLab с правом `api` для вызовов поставщика кода |
 | `JIRA_TOKEN` | `tracker/jira` | необязательный токен Jira для чтения задач |
 

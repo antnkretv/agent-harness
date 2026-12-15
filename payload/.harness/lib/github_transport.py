@@ -36,6 +36,7 @@ class Api:
         self.graphql_url = os.environ.get("GITHUB_GRAPHQL_URL") or (
             "https://api.github.com/graphql" if public else f"{self.server}/api/graphql")
         self.account = ""
+        self.signed_in: str | None = None
 
     def missing(self) -> str:
         return "" if REPO.fullmatch(self.repo) else msg("github_bad_repo", self.repo or msg("value_empty"))
@@ -109,7 +110,24 @@ class Api:
     def token(self) -> str:
         from manifest import environ
 
-        return environ(TOKEN)
+        return environ(TOKEN) or self.gh_login()
+
+    def gh_login(self) -> str:
+        from manifest import SEEN
+
+        if self.signed_in is None:
+            self.signed_in = ""
+            if shutil.which("gh"):
+                env = {name: value for name, value in os.environ.items() if name not in (TOKEN, "GH_ENTERPRISE_TOKEN", "GITHUB_TOKEN")}
+                try:
+                    done = subprocess.run(["gh", "auth", "token", "--hostname", self.host], capture_output=True, text=True,
+                                          encoding="utf-8", errors="replace", timeout=TIMEOUT, check=False, env=env)
+                    self.signed_in = done.stdout.strip() if done.returncode == 0 else ""
+                except subprocess.TimeoutExpired:
+                    pass
+            if self.signed_in:
+                SEEN.add(self.signed_in)
+        return self.signed_in
 
     def _headers(self) -> dict[str, str]:
         token = self.token()

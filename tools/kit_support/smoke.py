@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import contextlib
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from installer.archive import archive
@@ -125,7 +128,36 @@ def isolated(home: Path) -> dict[str, str]:
     for entry in (real / ".cache").iterdir() if (real / ".cache").is_dir() else ():
         if not entry.name.startswith("agent-harness"):
             (home / ".cache" / entry.name).symlink_to(entry)
-    return {"HOME": str(home), "USERPROFILE": str(home), "DOTNET_CLI_HOME": str(home / "dotnet-cli")}
+    return {"HOME": str(home), "USERPROFILE": str(home), "DOTNET_CLI_HOME": str(home / "dotnet-cli"),
+            "GH_CONFIG_DIR": str(home / "gh-config")}
+
+
+@contextlib.contextmanager
+def forge_api():
+    """REST GitHub на 127.0.0.1: заголовки авторизации пишет в served, после строки refused отвечает 403."""
+    served: list[str] = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            refused = "refused" in served
+            served.append(self.headers.get("Authorization") or "")
+            body = b'{"message": "denied"}' if refused else b"[]" if self.path.endswith("/labels") else b"{}"
+            self.send_response(403 if refused else 200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", served
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def kit_cache() -> Path:
@@ -1091,19 +1123,23 @@ class Smoke:
                    and not any((self.repo / path).exists() for path in (PROVISIONING + "ensure-shellcheck.sh",
                                                                         ".harness/kit/scripts/check/check-shell.sh")))
 
-    def scripted(self) -> None:
-        """install.sh выпуска: архив с чужим sha256 отклоняет, а с верным ставит проект через ah init."""
-        self.bootstrap()
+    def release_script(self) -> tuple[list[str], dict[str, str], Path, bytes, dict]:
+        """install.sh выпуска сборки: архив в каталоге выпусков без sha256 рядом."""
         shipped = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))
         releases = (self.work / "script-releases").as_uri()
         published = Path(loader().release({**shipped, "repository": releases}).removeprefix("file://"))
         published.parent.mkdir(parents=True, exist_ok=True)
         data = self.archive_of(self.kit).read_bytes()
         published.write_bytes(data)
-        checksum = published.with_name(published.name + ".sha256")
         env = {"AGENT_HARNESS_NAME": shipped["name"], "AGENT_HARNESS_VERSION": shipped["version"],
                "AGENT_HARNESS_REPOSITORY": releases}
-        script = ["bash", str(KIT / "installer" / "install.sh")]
+        return ["bash", str(KIT / "installer" / "install.sh")], env, published, data, shipped
+
+    def scripted(self) -> None:
+        """install.sh выпуска: архив с чужим sha256 отклоняет, а с верным ставит проект через ah init."""
+        self.bootstrap()
+        script, env, published, data, shipped = self.release_script()
+        checksum = published.with_name(published.name + ".sha256")
         checksum.write_text(f"{'0' * 64}  {published.name}\n")
         self.answered("script_sha", self.terminal(script, env=env), 1, "sha256")
         checksum.write_text(f"{sha256(data)}  {published.name}\n")
@@ -1150,6 +1186,33 @@ class Smoke:
             self.check("token_doctor_hidden", "GH_TOKEN" in shown and secret not in shown)
             self.write(SETTINGS, "GH_TOKEN=\n")
             self.expect("token_doctor", self.harness("doctor"), 1, reason="GH_TOKEN", env={"CI": ""})
+
+    def gh_login(self) -> None:
+        """Вход gh без GH_TOKEN: install.sh токен не спрашивает и не пишет, doctor при доступе к репозиторию
+        проходит, а при отказе называет GH_TOKEN."""
+        self.bootstrap()
+        script, env, published, data, _ = self.release_script()
+        published.with_name(published.name + ".sha256").write_text(f"{sha256(data)}  {published.name}\n")
+        tools = self.work / "gh-login"
+        tools.mkdir()
+        (tools / "gh").write_text('#!/bin/sh\n[ "$1 $2" = "auth token" ] && echo smoke-gh-login && exit 0\nexit 1\n')
+        (tools / "gh").chmod(0o755)
+        with forge_api() as (url, served):
+            signed = {**env, "PATH": f"{tools}{os.pathsep}{ENV['PATH']}", "CI": "", "GITHUB_API_URL": url,
+                      "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
+            done = self.terminal(script, env=signed)
+            if not self.answered("gh_login_install", done):
+                return
+            self.check("gh_login_unasked", not any(title.startswith("Введите GH_TOKEN") for title in done.asked)
+                       and "GH_TOKEN=\n" in self.read(SETTINGS) and "smoke-gh-login" not in done.output)
+            origin = self.work / "origin.git"
+            run(["git", "init", "-q", "--bare", str(origin)], self.work)
+            run(["git", "remote", "set-url", "origin", origin.as_uri()], self.repo)
+            self.expect("gh_login_doctor", self.harness("doctor"), env=signed)
+            self.check("gh_login_probe", "bearer smoke-gh-login" in served)
+            served.clear()
+            served.append("refused")
+            self.expect("gh_login_refused", self.harness("doctor"), 1, reason="GH_TOKEN", env=signed)
 
     def linked(self) -> bool:
         """Каталог комплекта ведет на сборку в кеше версии, которую называет lock.json текущей ветки."""
@@ -1252,6 +1315,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         relinked.relinked()
         script = Smoke(kit_folder, [], root / "script")
         script.scripted()
+        signed = Smoke(kit_folder, [], root / "gh-login")
+        signed.gh_login()
         matrix = Smoke(kit_folder, [], root / "matrix")
         matrix.matrix(full)
         hosted = Smoke(kit_folder, [], root / "gitlab")
@@ -1260,6 +1325,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, matrix, hosted, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, signed, matrix, hosted, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

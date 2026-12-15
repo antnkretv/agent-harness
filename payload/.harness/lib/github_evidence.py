@@ -123,7 +123,7 @@ class ReviewEvidence:
                     redirected.remove_header('Authorization')
                 return redirected
         address = f"{self.forge.api.rest_url.rstrip('/')}/{self.forge.api.path('actions', 'artifacts', artifact, 'zip')}"
-        token = self.forge.api.token() or self.forge.api.gh('auth', 'token', '--hostname', self.forge.api.host).strip()
+        token = self.forge.api.token()
         if not token:
             raise forge.ForgeUnavailable(msg('forge_no_token', TOKEN))
         request = urllib.request.Request(address, headers={'Accept': 'application/vnd.github+json', 'Authorization': f'bearer {token}', 'User-Agent': 'harness-github-adapter'})
