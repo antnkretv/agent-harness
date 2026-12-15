@@ -317,9 +317,7 @@ def probe_review(cfg: dict, side: str, work: str, trace: list) -> tuple[dict, di
     base = os.path.join(tree, harness.maps.BASE_CONFIG)
     git("worktree", "add", "--detach", base, base_sha, cwd=tree)
     try:
-        # Круг собирают из корня проекта: пути слоя у review_local относительные.
         with CWD_LOCK, contextlib.chdir(tree):
-            # Комплект и ссылки стороны ставит в копию базы place_trusted проекта: архива выпуска до тега нет.
             subprocess.run([sys.executable, "-c", PLACE_TRUSTED, base], cwd=tree, check=True,
                            capture_output=True, text=True, encoding="utf-8")
             values = local.local_config(local.base_reader(base), base)

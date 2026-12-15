@@ -325,7 +325,7 @@ def write(context, path: str, name: str, data: dict) -> str:
 
 def self_check_points(context) -> str:
     doc = next(step["doc"] for step in processes()["simplification"]["steps"] if step["id"] == "self-check")
-    return POINTS.search(load_prompt(context.path / doc)).group(0)
+    return POINTS.search((context.path / doc).read_text(encoding="utf-8")).group(0)
 
 
 def edit_prompt(context, name: str, head: str) -> tuple[str, list[str]]:

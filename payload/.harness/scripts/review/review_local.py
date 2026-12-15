@@ -179,7 +179,7 @@ def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: s
         data = agent_results.json_object(text)
         result, comments = agent_results.verdict(plan["provider"], Outcome(text=text, structured=data)) \
             if isinstance(data, dict) and "verdict" in data else (text, None)
-        agent_results.check_classes(plan["provider"], result, agent_results.classes(Path(item["prompt"]).read_text(encoding="utf-8")))
+        agent_results.check_classes(plan["provider"], result, agent_results.classes(load_prompt(item["prompt"])))
         covered = agent_results.coverage(runner, items, Path(plan["head"]), os.path.join(work, INPUT_DIR), journal,
                                          required=bool(journal))
     except (SessionError, RuntimeError, OSError) as error:

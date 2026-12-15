@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import atexit
+import errno
 import functools
 import glob
 import hashlib
@@ -66,7 +67,10 @@ STEP_PROMPTS = ".harness/kit/prompts/steps"
 
 def load_prompt(path: str | Path) -> str:
     with open(path, encoding="utf-8") as handle:
-        return handle.read()
+        text = handle.read()
+    if not text.strip():
+        raise OSError(errno.ENODATA, msg("agent_run_no_prompt"), str(path))
+    return text
 
 
 def step_docs(declared: dict) -> dict[str, dict]:

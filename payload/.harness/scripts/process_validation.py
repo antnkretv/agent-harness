@@ -199,8 +199,10 @@ def check_fallback(problems: list[str]) -> None:
 
     try:
         text = load_prompt(os.path.join(ROOT, review_prompt("local")))
-    except OSError:
+    except FileNotFoundError:
         return
+    except OSError:
+        text = ""
     if RELATIVE_LINK.search(text):
         problems.append(msg("pipeline_prompt_relative_link", review_prompt("local")))
     for token in ("${LocalBaseRef}", "${LocalReason}", "${LocalContext}"):
@@ -628,9 +630,11 @@ def check_variant(spec: dict, values: set[str], where: str, actions: dict, probl
     for path in spec["prompts"]:
         try:
             text = load_prompt(os.path.join(ROOT, path))
-        except OSError:
+        except FileNotFoundError:
             problems.append(msg("pipeline_path_missing", where, path))
             continue
+        except OSError:
+            text = ""
         for name in sorted(set(template_files.names(text)) - values):
             problems.append(msg("pipeline_variant_value", where, path, name))
     action = spec.get("action") or spec.get("run")

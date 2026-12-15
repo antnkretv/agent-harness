@@ -36,7 +36,8 @@ def phrase_texts(text: str) -> dict[str, str]:
 
 def phrases(root: str = ROOT) -> dict[str, str]:
     try:
-        return phrase_texts(load_prompt(os.path.join(root, PHRASES)))
+        with open(os.path.join(root, PHRASES), encoding="utf-8") as handle:
+            return phrase_texts(handle.read())
     except OSError:
         return {}
 
