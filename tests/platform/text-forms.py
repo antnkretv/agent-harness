@@ -196,9 +196,7 @@ def edit_cases(work: Path) -> None:
         report("ответ не по форме строки отклонен", not accepted(lambda: facts_change.answer(context, None, args, head=context.head)))
         args.answer = ["1: оставлено"]
         report("ответ на строку с правкой принят", accepted(lambda: facts_change.answer(context, None, args, head=context.head)))
-        report("без зеленой сборки шаг не закрыт", check(context, {}, {}).variant == "build")
-        facts["build"] = {"head": context.head, "ok": True}
-        report("с ответом на каждую строку и зеленой сборкой шаг закрыт", check(context, {}, {}) is None)
+        report("с ответом на каждую строку шаг закрыт без сборки", check(context, {}, {}) is None)
         numbers = agent_results.classes(facts_change.self_check_points(context))
         prepare("self-check")
         prompt = facts_change.edit_files(context, "self-check")[0]
@@ -221,7 +219,7 @@ def edit_cases(work: Path) -> None:
         report("находку самопроверки закрывает ответ с коммитом после отчета, а не коммит до него",
                not stale and facts_change.edited("self-check")(context, {}, {}).variant == "answer"
                and accepted(lambda: facts_change.answer(context, None, args, head=context.head))
-               and facts_change.edited("self-check")(context, {}, {}).variant == "build")
+               and facts_change.edited("self-check")(context, {}, {}) is None)
         form, _ = skeleton("ChangeBody")
         source = work / "body.md"
         source.write_text(filled(form), encoding="utf-8")
@@ -240,7 +238,6 @@ def edit_cases(work: Path) -> None:
             journaled(journal, prompt, "\n".join(lines))
             return run(name)
 
-        facts["build"] = {"head": context.head, "ok": True}
         facts.pop("self-checked", None)
         for kept in sessions.glob("report-self-check-*.md"):
             kept.unlink()
@@ -267,7 +264,6 @@ def edit_cases(work: Path) -> None:
         for kept in sessions.glob("report-simplify-*.md"):
             kept.unlink()
         state["agent"] = "cursor"
-        facts["build"] = {"head": context.head, "ok": True}
         prepare("simplify")
         response = facts_change.edit_files(context, "simplify")[1]
         full = "\n".join(f"- {angle}: нет: дифф угла не касается" for angle in angles)

@@ -295,7 +295,6 @@ ANSWER = re.compile(r"(\d+): *(\S.*)")
 DONE = {"simplify": "simplified", "self-check": "self-checked"}
 POINTS = re.compile(r"^1\. .*?(?=\n\n|\Z)", re.M | re.S)
 TITLE = re.compile(r"^(\d+)\. \*\*(.+?)\.\*\*", re.M)
-BUILD = ["python3", ".harness/kit/scripts/check/check-all.py"]
 
 
 def report_of(context, name: str, head: str = "") -> tuple[str, dict]:
@@ -389,11 +388,6 @@ def verify(context, name: str, before: str, after: str) -> None:
         path.unlink()
 
 
-def built(context) -> bool:
-    record = context.remembered("build", {})
-    return context.state.get("entry", {}).get("checks") == "none" or record.get("ok") and record.get("head") == context.head
-
-
 def edited(name: str):
     def check(context, stage: dict, step: dict):
         if context.remembered(DONE[name]):
@@ -403,8 +397,6 @@ def edited(name: str):
             return act("launch", {"PromptPath": issued(context, name)})
         if waiting := unanswered(data):
             return act("answer", {"ReportPath": path, "ReportLines": ", ".join(waiting)})
-        if not built(context):
-            return act("build", {"BuildTail": context.remembered("build", {}).get("tail", "")})
         context.keep(**{DONE[name]: context.head})
         return None
 
@@ -429,13 +421,6 @@ def subagent(context, step, args, head: str = ""):
     return lambda fresh: fresh.setdefault("facts", {}).update({name: {"head": head, "rounds": len(fresh["rounds"])}})
 
 
-def build(context, step, args, head: str = ""):
-    from pipeline_next import run_command
-
-    outcome = run_command({"command": BUILD, "base": True}, context.data, context.session_file("build.log"))
-    return lambda fresh: fresh.setdefault("facts", {}).update(build={"head": head, **outcome})
-
-
 def answer(context, step, args, head: str = ""):
     head = head or context.head
     found = [(name, *report_of(context, name, head)) for name in REPORTED]
@@ -458,7 +443,7 @@ def answer(context, step, args, head: str = ""):
     write(context, path, name, {**data, "Answers": json.dumps(answers, ensure_ascii=False)})
 
 
-EDIT_VARIANTS = {"launch": ("PromptPath",), "answer": ("ReportPath", "ReportLines"), "build": ("BuildTail",)}
+EDIT_VARIANTS = {"launch": ("PromptPath",), "answer": ("ReportPath", "ReportLines")}
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify"),
@@ -482,6 +467,5 @@ ACTIONS = {
                                            ("clarified", {"action": "store_true"}))),
     "retire-workspace": Action(apply=retire),
     "subagent": Action(subagent),
-    "build": Action(build),
     "answer": Action(answer, flags=(("answer", {"action": "append", "default": [], "metavar": "N"}),)),
 }

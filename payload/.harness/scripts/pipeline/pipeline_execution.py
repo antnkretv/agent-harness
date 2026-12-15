@@ -252,7 +252,7 @@ class Pipeline:
         if step.get('interactive'):
             return 'success'
         executor = step['executor']
-        command = step.get('command') or []
+        command = [part for part in step.get('command') or [] if part != '--change']
         external = executor == 'human' or executor == 'script' and not command
         gates = process_config.gate_paths(step)
         if external and (not self.external(step)):
