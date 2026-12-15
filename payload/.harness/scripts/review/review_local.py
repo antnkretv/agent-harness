@@ -21,7 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
-from ci_common import ROOT, SCRIPT_TREE, forge, git, methodology, msg, read_prompt, say
+from ci_common import ROOT, SCRIPT_TREE, forge, git, methodology, msg, say
 from manifest import git_prefix
 from process_config import phrases
 from authorship import sign
@@ -141,7 +141,8 @@ def local_block(base: str, path: str, base_ref: str, reason: str, context: str, 
         full = os.path.join(ROOT, path)
         say(TOOL, msg("local_prompt_from_pr", path), sys.stderr)
     try:
-        text = read_prompt(full)
+        with open(full, encoding="utf-8") as handle:
+            text = handle.read()
     except OSError as error:
         raise RuntimeError(msg("local_prompt_missing", path, error))
 

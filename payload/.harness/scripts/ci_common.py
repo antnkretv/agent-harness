@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import atexit
-import contextlib
 import functools
 import glob
 import hashlib
@@ -63,15 +62,6 @@ def moment(value: str) -> float:
 
 
 STEP_PROMPTS = ".harness/kit/prompts/steps"
-
-
-def read_prompt(path: str, trace: bool = True) -> str:
-    with open(path, encoding="utf-8") as handle:
-        text = handle.read()
-    if trace and (target := os.environ.get("HARNESS_PROMPT_TRACE")):
-        with contextlib.suppress(OSError), open(target, "a", encoding="utf-8") as handle:
-            handle.write(os.path.abspath(path) + "\n")
-    return text
 
 
 def step_docs(declared: dict) -> dict[str, dict]:

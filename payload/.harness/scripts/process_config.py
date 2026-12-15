@@ -2,7 +2,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Mapping
-from ci_common import ROOT, msg, processes, read_prompt
+from ci_common import ROOT, msg, processes
 from text_templates import fill
 from manifest import AGENTS, extensions, methodology, rules_by_id, setting
 from agent_provider import KINDS
@@ -34,9 +34,10 @@ def phrase_texts(text: str) -> dict[str, str]:
     return {name: body.strip() for name, body in zip(parts[1::2], parts[2::2])}
 
 
-def phrases(root: str = ROOT, trace: bool = True) -> dict[str, str]:
+def phrases(root: str = ROOT) -> dict[str, str]:
     try:
-        return phrase_texts(read_prompt(os.path.join(root, PHRASES), trace))
+        with open(os.path.join(root, PHRASES), encoding="utf-8") as handle:
+            return phrase_texts(handle.read())
     except OSError:
         return {}
 
@@ -85,9 +86,12 @@ def gate_paths(step: dict) -> list[tuple[str, bool]]:
             if known.get(name, {}).get("gate")]
 
 
-def prompt_text(entry: dict, trace: bool = True) -> str:
-    paths = (review_prompt("common"), entry["prompt"])
-    return "\n\n".join(read_prompt(os.path.join(ROOT, path), trace).strip() for path in paths) + "\n"
+def prompt_text(entry: dict) -> str:
+    parts = []
+    for path in (review_prompt("common"), entry["prompt"]):
+        with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+            parts.append(handle.read().strip())
+    return "\n\n".join(parts) + "\n"
 
 
 def pass_values(entry: dict, change: str = "", data: str = "", decided: str = "") -> dict[str, str]:
@@ -126,7 +130,8 @@ def agent_text(entry: dict, runner: dict) -> str:
     parts = []
     for path in (entry.get("prompt", ""), *runner["commonPrompts"]):
         try:
-            parts.append(read_prompt(os.path.join(ROOT, path)).strip())
+            with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+                parts.append(handle.read().strip())
         except OSError:
             raise ValueError(msg("pipeline_no_agent_prompt", entry.get("id"), path)) from None
     return "\n\n".join(parts) + "\n"
