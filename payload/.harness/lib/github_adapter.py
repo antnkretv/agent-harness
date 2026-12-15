@@ -222,6 +222,7 @@ class GitHubForge(forge.Forge):
     tools = TOOLS
     git_user = "x-access-token"
     token_names = (TOKEN,)
+    tokenless = True
 
     def __init__(self, settings: dict):
         self.settings = settings
@@ -787,7 +788,7 @@ class GitHubIssues(tracker.Tracker):
         self.api = Api(self.repo(), tracker.TrackerError, tracker.TrackerUnavailable, self._server())
 
     def missing(self) -> str:
-        return self.api.missing() or ("" if self.api.token() else msg("forge_no_token", TOKEN))
+        return self.api.missing()
 
     def repo(self) -> str:
         code = self._code()

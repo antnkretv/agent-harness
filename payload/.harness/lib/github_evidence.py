@@ -11,7 +11,6 @@ from pathlib import Path, PurePosixPath
 import forge
 import rest
 from manifest import methodology, workflow
-from github_transport import TOKEN
 from platform_messages import msg
 
 EVIDENCE_BYTES = 16 * 1024 * 1024
@@ -123,10 +122,7 @@ class ReviewEvidence:
                     redirected.remove_header('Authorization')
                 return redirected
         address = f"{self.forge.api.rest_url.rstrip('/')}/{self.forge.api.path('actions', 'artifacts', artifact, 'zip')}"
-        token = self.forge.api.token()
-        if not token:
-            raise forge.ForgeUnavailable(msg('forge_no_token', TOKEN))
-        request = urllib.request.Request(address, headers={'Accept': 'application/vnd.github+json', 'Authorization': f'bearer {token}', 'User-Agent': 'harness-github-adapter'})
+        request = urllib.request.Request(address, headers=self.forge.api.headers())
         try:
             with urllib.request.build_opener(Redirect()).open(request, timeout=rest.TIMEOUT) as answer:
                 data = answer.read(EVIDENCE_BYTES + 1)

@@ -186,6 +186,7 @@ class Forge:
     tools: AgentTools | None = None
     git_user = ""
     token_names: tuple[str, ...] = ()
+    tokenless = False
 
     def missing(self) -> str:
         return ""

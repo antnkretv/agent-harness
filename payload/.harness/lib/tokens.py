@@ -19,7 +19,8 @@ UNSET, UNCHECKED = 2, 3
 
 def checked(name: str) -> tuple[int, str]:
     own = name in forge.token_names
-    if not (forge.authorized() if own else environ(name)):
+    given = forge.authorized() if own else environ(name)
+    if not given and not (own and forge.tokenless):
         return UNSET, msg("token_unset")
     try:
         if own:
@@ -28,6 +29,8 @@ def checked(name: str) -> tuple[int, str]:
             tracker.login()
     except (forge.ForgeError, tracker.TrackerError) as error:
         status = getattr(error, "status", None)
+        if not given and status in (401, 403, 404):
+            return UNSET, msg("token_unset")
         if status in (401, 403):
             return 1, str(error)
         if status == 404 and own:

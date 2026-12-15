@@ -69,10 +69,8 @@ class Api:
             raise self.unavailable(msg("github_no_gh"))
         env = untokened()
         env["GH_HOST"] = self.host
-        token = token or self.token()
-        if not token:
-            raise self.unavailable(msg("forge_no_token", TOKEN))
-        env.update(GH_TOKEN=token, GH_ENTERPRISE_TOKEN=token)
+        if token := token or self.token():
+            env.update(GH_TOKEN=token, GH_ENTERPRISE_TOKEN=token)
         return self._request(lambda: self._gh(args, payload, env), read_only)
 
     def _gh(self, args: tuple[str, ...], payload: str | None, env: dict[str, str]) -> str:
@@ -130,19 +128,17 @@ class Api:
                 SEEN.add(self.signed_in)
         return self.signed_in
 
-    def _headers(self) -> dict[str, str]:
+    def headers(self) -> dict[str, str]:
         token = self.token()
-        if not token:
-            raise self.unavailable(msg("forge_no_token", TOKEN))
-        return {"Accept": "application/vnd.github+json", "Authorization": f"bearer {token}",
-                "User-Agent": "harness-github-adapter"}
+        return {"Accept": "application/vnd.github+json", "User-Agent": "harness-github-adapter",
+                **({"Authorization": f"bearer {token}"} if token else {})}
 
     def rest(self, method: str, path: str, payload=None, ok: tuple[int, ...] = (200,)):
         return self._request(lambda: rest.request(method, f"{self.rest_url.rstrip('/')}/{path}",
-                                                  self._headers(), self.refused, payload, ok, denied=self.denied), method == "GET")
+                                                  self.headers(), self.refused, payload, ok, denied=self.denied), method == "GET")
 
     def graphql(self, query: str, variables: dict, *, read_only: bool = False) -> dict:
-        payload = self._request(lambda: rest.request("POST", self.graphql_url, self._headers(), self.refused,
+        payload = self._request(lambda: rest.request("POST", self.graphql_url, self.headers(), self.refused,
                                                      {"query": query, "variables": variables}, denied=self.denied), read_only)
         problems = [f"{item.get('type') or 'ERROR'}: {item.get('message') or ''}".strip()
                     for item in (payload.get("errors") or [])]
