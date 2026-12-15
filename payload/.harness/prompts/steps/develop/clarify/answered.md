@@ -1,1 +1,1 @@
-Человек ответил на вопросы шага ${StepKey}: закрой шаг командой ${GateCommand} --clarified.
+Человек ответил на вопросы шага ${StepKey}: закрой шаг командой `${GateCommand} --clarified`.
