@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import contextlib
 import importlib
 import json
 import os
@@ -304,20 +305,26 @@ def apply_change(tree: str) -> str:
     return git("rev-parse", "HEAD", cwd=tree)
 
 
+CWD_LOCK = threading.Lock()
+
+
 def probe_review(cfg: dict, side: str, work: str, trace: list) -> tuple[dict, dict]:
     harness, local = cfg["harness"], cfg["harness"].local
     tree = copy_tree(cfg["trees"][side], os.path.join(work, "tree"))
     base_sha = git("rev-parse", "HEAD", cwd=tree)
     head_sha = apply_change(tree)
-    base = os.path.join(tree, harness.trust.BASE_CONFIG)
+    base = os.path.join(tree, harness.maps.BASE_CONFIG)
     git("worktree", "add", "--detach", base, base_sha, cwd=tree)
     try:
-        values = local.local_config(local.base_reader(base), base)
-        data = os.path.join(tree, local.INPUT_DIR)
-        fields = local.emit_pass(base, "code", INPUTS["review_change"], "claude-code", data)
-        harness.maps.write_inputs(tree, data, base_sha, head_sha)
-        prompt = local.pass_prompt(fields["prompt"], base, values["prompt"], base_sha,
-                                   INPUTS["review_reason"], "", "", data)
+        # Круг собирают из корня проекта: пути слоя у review_local относительные.
+        with CWD_LOCK, contextlib.chdir(tree):
+            harness.trust.install_kit(base)
+            values = local.local_config(local.base_reader(base), base)
+            data = os.path.join(tree, local.INPUT_DIR)
+            fields = local.emit_pass(base, "code", INPUTS["review_change"], "claude-code", data)
+            harness.maps.write_inputs(tree, data, base_sha, head_sha)
+            prompt = local.pass_prompt(fields["prompt"], base, values["prompt"], base_sha,
+                                       INPUTS["review_reason"], "", "", data)
         reply = claude(cfg, tree, prompt, trace, sources="user", tools=",".join(values["tools"]["allow"]),
                        deny=",".join(values["tools"]["deny"]), effort=fields["effort"], timeout=3600)
         return grade_review(harness, reply["text"]), meta(reply, artifact=reply["text"])
