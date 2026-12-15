@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import functools
+import itertools
 import json
 import posixpath
 import re
@@ -251,8 +252,9 @@ def wiring_problems(kit: dict, tree: list[str], paths: frozenset[str]) -> list[s
             continue
         text = "\n".join(strings(json.loads((KIT / source).read_text(encoding="utf-8")))).replace("\\", "/")
         wired = sorted(set(WIRED.findall(text)) & set(files))
-        for module in file_modules(meta):
-            enabled = condition_paths(module, *extra, *(item.split("|")[0] for item in meta.get("also", [])))
+        variants = itertools.product(*(item.split("|") for item in meta.get("also", [])))
+        for module, also in itertools.product(file_modules(meta), variants):
+            enabled = condition_paths(module, *extra, *also)
             for script in wired:
                 if (needed := missing_path(files[script], enabled)) is not None:
                     problems.append(msg("kit_wiring_absent", source, module, script, needed))
