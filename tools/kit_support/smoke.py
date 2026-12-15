@@ -742,6 +742,9 @@ class Smoke:
         format_check = ["bash", ".harness/kit/scripts/check/commit-format.sh", str(message)]
         message.write_text("feat: проверка\n", encoding="utf-8")
         self.expect("title_kit_issueless", format_check)
+        for address, code in (("NoReply@Anthropic.com", 1), ("dev@example.com", 0)):
+            message.write_text(f"feat: проверка\n\nCo-authored-by: Соавтор <{address}>\n", encoding="utf-8")
+            self.expect(step("coauthor", address), format_check, code)
         run(["git", "switch", "-qc", "feat/PROJ-1-smoke"], self.repo)
         for subject, code in (("feat(pms): PROJ-1 проверка", 0), ("feat(pms): проверка", -1)):
             message.write_text(subject + "\n", encoding="utf-8")
