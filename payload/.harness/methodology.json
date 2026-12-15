@@ -473,7 +473,7 @@
         "в следующей итерации", "follow-up"
       ]
     },
-    "authorship": {"doc": "{{harness.docs}}/templates.md#тексты-агента", "signatures": ["<!-- agent -->"], "coauthors": ["cursoragent@cursor.com", "noreply@anthropic.com"], "trailers": ["Claude-Session"]},
+    "authorship": {"doc": "{{harness.docs}}/templates.md#тексты-агента", "signatures": ["<!-- agent -->"]},
     "permissions": {
       "deny": [
         {"id": "stage-all-short", "bash": "git add -A", "prefix": true},

@@ -10,7 +10,6 @@ TRAILER = re.compile(r"^[A-Za-z][A-Za-z0-9-]*: ")
 SCISSORS = re.compile(r"^# -+ >8 -+$")
 BODY_WORDS = 100
 HEADER_CHARS = 72
-COAUTHOR = re.compile(r"^co-authored-by:.*<([^>]+)>", re.I)
 EXEMPT = ("Merge ", "Revert ", "Reapply ", "fixup! ", "squash! ", "amend! ")
 
 
@@ -61,24 +60,6 @@ def foreign(text: str, template: bool = False) -> bool:
     return foreign_prose("\n".join(lines))
 
 
-def coauthor(text: str, template: bool = False) -> str:
-    from manifest import policy
-
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    lines = without_template(lines) if template else lines
-    trailers = []
-    for line in reversed(lines):
-        if not line.strip() and not trailers:
-            continue
-        if not TRAILER.match(line):
-            break
-        trailers.append(line)
-    agents = {address.lower() for address in policy("authorship.coauthors")}
-    keys = {key.lower() for key in policy("authorship.trailers")}
-    found = (match.group(1) if (match := COAUTHOR.match(line.strip())) else line.split(":")[0] for line in trailers)
-    return next(("agent " + item for item in found if item.lower() in (agents if "@" in item else keys)), "ok")
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
@@ -86,8 +67,7 @@ def main() -> int:
     header.add_argument("text")
     header.add_argument("--stored", action="store_true")
     for command in (commands.add_parser("language"),
-                    commands.add_parser("words"),
-                    commands.add_parser("coauthor")):
+                    commands.add_parser("words")):
         command.add_argument("file")
         command.add_argument("--stored", action="store_true")
     args = parser.parse_args()
@@ -98,8 +78,6 @@ def main() -> int:
         text = handle.read()
     if args.command == "language":
         print("foreign" if foreign(text, template=not args.stored) else "ok")
-    elif args.command == "coauthor":
-        print(coauthor(text, template=not args.stored))
     else:
         print(body_words(text, template=not args.stored), BODY_WORDS)
     return 0
