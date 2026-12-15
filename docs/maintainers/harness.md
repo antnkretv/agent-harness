@@ -117,9 +117,7 @@ Git проекта хранит только то, чем владеет про�
 
 - Версию SDK .NET определяет только `lib/dotnet_sdk.py`: второй поиск `global.json` разошелся бы с ним.
 - Инструменты .NET ищут конфиги вверх от рабочего каталога: гейты .NET идут из `apps[].path`.
-- Токены проверяет `lib/tokens.py` запросом REST: `gh auth status` ходит в GraphQL, который облачная
-  сессия Claude Code закрывает.
-- Токен GitHub адаптер берет из `settings.env`, затем из окружения, затем из входа `gh`
-  (`gh auth token --hostname`); сам `gh` адаптер зовет без `GH_TOKEN` и `GITHUB_TOKEN` окружения.
+- Токены проверяет `lib/tokens.py` запросом REST (`gh auth status` ходит в закрытый облаком Claude Code
+  GraphQL); токен GitHub - из `settings.env`, окружения, затем `gh auth token --hostname`.
 - Шаблоны CI передают `CODEX_API_KEY` всегда: вход выбирает `agent-run.py`, `CODEX_HOME/auth.json` главнее.
 - Тексты называют место документа `{{docs.<ключ>}}`, скрипты - `manifest.doc_path`, а не путем.

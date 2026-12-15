@@ -193,17 +193,17 @@ class Forge:
     def _refuse(self):
         raise ForgeUnavailable(self.missing() or msg("forge_unsupported", self.name))
 
-    def authorized(self) -> bool:
+    def token(self) -> str:
         from manifest import environ
 
-        return any(environ(name) for name in self.token_names)
+        return next((value for name in self.token_names if (value := environ(name))), "")
+
+    def authorized(self) -> bool:
+        return bool(self.token())
 
     def _token(self) -> str:
-        from manifest import environ
-
-        for name in self.token_names:
-            if environ(name):
-                return environ(name)
+        if token := self.token():
+            return token
         raise ForgeUnavailable(msg("forge_no_token", ", ".join(self.token_names)))
 
     def repo(self) -> str:

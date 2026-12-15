@@ -16,7 +16,7 @@ REPO = re.compile(r"[\w.-]+/[\w.-]+")
 HTTP = re.compile(r"HTTP (\d{3})")
 
 TIMEOUT = 60
-LOGIN_TIMEOUT = 10
+LOGIN_TIMEOUT = 5
 READ_ATTEMPTS = 3
 TRANSIENT_ERRORS = ("tls handshake timeout", "timed out", "i/o timeout", "connection reset",
                     "unexpected eof", "eof occurred", "temporary failure in name resolution",
@@ -118,14 +118,14 @@ class Api:
 
         if self.signed_in is None:
             self.signed_in = ""
-            if shutil.which("gh"):
-                try:
-                    done = subprocess.run(["gh", "auth", "token", "--hostname", self.host], capture_output=True, text=True,
-                                          encoding="utf-8", errors="replace", timeout=LOGIN_TIMEOUT, check=False,
-                                          env=untokened())
-                    self.signed_in = done.stdout.strip() if done.returncode == 0 else ""
-                except (subprocess.TimeoutExpired, OSError):
-                    pass
+            try:
+                done = subprocess.run(["gh", "auth", "token", "--hostname", self.host], capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace", timeout=LOGIN_TIMEOUT, check=False,
+                                      env=untokened())
+                if done.returncode == 0:
+                    self.signed_in = done.stdout.strip()
+            except (subprocess.TimeoutExpired, OSError):
+                pass
             if self.signed_in:
                 SEEN.add(self.signed_in)
         return self.signed_in

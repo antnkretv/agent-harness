@@ -231,11 +231,8 @@ class GitHubForge(forge.Forge):
     def rights(self) -> str:
         return self.api.rights()
 
-    def authorized(self) -> bool:
-        return bool(self.api.token())
-
-    def _token(self) -> str:
-        return self.api.token() or super()._token()
+    def token(self) -> str:
+        return self.api.token()
 
     def review_run(self, number: int, url: str, snapshot: dict) -> dict:
         return self.evidence.review_run(number, url, snapshot)

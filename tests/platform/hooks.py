@@ -26,8 +26,8 @@ GATE = ".harness/kit/hooks/agent-gate.py"
 DISPATCH = ".harness/hooks/dispatch.py"
 NEXT_STEP = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change"
 AGENT_RUN = ("HARNESS_AGENT_RUN",)
-# Поставщик пробы без репозитория и токена: адаптер отказывает до сети, и task-worktree.py идет дальше без сверки
-# запросов. Вход gh разработчика пробе не виден: без GH_TOKEN GH_CONFIG_DIR ведет в пустоту.
+# Поставщик пробы без репозитория, токена и входа gh: адаптер отказывает до сети, task-worktree.py идет дальше
+# без сверки запросов.
 OFFLINE = AGENT_RUN + ("GH_TOKEN", "GITLAB_TOKEN", "CI_PROJECT_PATH")
 # Git-хук экспортирует адрес своего репозитория: с ним команды пробы ушли бы в настоящее дерево.
 GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
