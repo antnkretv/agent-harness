@@ -128,7 +128,7 @@ def planned(context, stage: dict, step: dict):
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0:
         context.keep(plan_commits=task_commits(context))
         return None
-    return act("plan", {"PlanPrompt": (context.path / found["prompt"]).read_text(encoding="utf-8").strip()})
+    return act("plan", {"PlanPrompt": load_prompt(context.path / found["prompt"]).strip()})
 
 
 def commits(context, stage: dict, step: dict):
@@ -139,7 +139,7 @@ def commits(context, stage: dict, step: dict):
         return None if context.committed else act("implement", {"ImplementPlan": ""})
     if task_commits(context) > context.remembered("plan_commits"):
         return None
-    return act("implement", {"ImplementPlan": "\n\n" + (context.path / found["implement"]).read_text(encoding="utf-8").strip()})
+    return act("implement", {"ImplementPlan": "\n\n" + load_prompt(context.path / found["implement"]).strip()})
 
 
 def observe_commits(pipeline) -> dict:
