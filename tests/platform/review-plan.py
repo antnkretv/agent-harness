@@ -346,6 +346,8 @@ finally:
     vars(pipeline_next).update(kept_engine)
 report("новый подшаг без объявления цикла, остановка при идущей команде без повтора, второй такой же повтор - с --leave",
        ["same", "same", "", "stall"], replies)
+from datetime import datetime, timezone
+
 launched = {"toolUseResult": {"status": "async_launched", "agentId": "a1"}}
 returned = {"type": "attachment", "attachment": {"type": "queued_command", "prompt": "<task-notification>\n<task-id>a1</task-id>"}}
 kept_engine = {name: getattr(pipeline_next, name) for name in patched}
@@ -365,8 +367,19 @@ with tempfile.TemporaryDirectory() as folder:
             waits.append("" if not reply else "same" if reply == shown[0].text else "stall")
     finally:
         vars(pipeline_next).update(kept_engine)
-report("пока асинхронный субагент шага не вернул отчет, остановки молчат и не считаются повтором; после отчета шаг подается без цикла",
-       ["", "", "same"], waits)
+    background = {"timestamp": datetime.now(timezone.utc).isoformat(), "toolUseResult": {"backgroundTaskId": "b1"}}
+    finished = {"type": "user", "message": {"content": "<task-notification>\n<task-id>b1</task-id>"}}
+    shown[:] = [pipeline_next.Step("self-check", "собери голову", key="change/self-check")]
+    vars(pipeline_next).update(patched)
+    try:
+        for items in ([background], [background, finished]):
+            journal.write_text("".join(json.dumps(item) + "\n" for item in items), encoding="utf-8")
+            reply = pipeline_next.on_stop(Path(ROOT), watched)
+            waits.append("" if not reply else "same" if reply == shown[0].text else "stall")
+    finally:
+        vars(pipeline_next).update(kept_engine)
+report("пока фоновый субагент или фоновая команда агента не завершены, остановки молчат и не считаются повтором; после завершения шаг подается без цикла",
+       ["", "", "same", "", "same"], waits)
 import session_log
 import task_workspace
 

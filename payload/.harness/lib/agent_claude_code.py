@@ -6,14 +6,23 @@ import os
 import re
 import time
 from contextlib import suppress
+from datetime import datetime
 
 from agent_hook import Agent, paired, reply_text, uses
 from executables import executable
 
 HANDBACK = "SubagentHandback"
 ASYNC = "async_launched"
+BACKGROUND = "backgroundTaskId"
 QUIET = 600
 NOTIFIED = re.compile(r"<task-id>([^<]+)</task-id>")
+
+
+def started(stamp) -> float:
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
 
 
 class ClaudeCode(Agent):
@@ -97,17 +106,23 @@ class ClaudeCode(Agent):
     def pending(self, path: str) -> bool:
         with open(path, encoding="utf-8", errors="replace") as handle:
             raw = handle.read()
-        if ASYNC not in raw:
+        if ASYNC not in raw and BACKGROUND not in raw:
             return False
-        done, launched = set(NOTIFIED.findall(raw)), set()
+        done, side, alive = set(NOTIFIED.findall(raw)), os.path.join(os.path.splitext(path)[0], "subagents"), []
         for line in raw.splitlines():
-            if ASYNC in line:
-                with suppress(ValueError, AttributeError):
-                    result = json.loads(line).get("toolUseResult") or {}
-                    launched.add(result.get("agentId") if result.get("status") == ASYNC else "")
-        side = os.path.join(os.path.splitext(path)[0], "subagents")
-        return any(os.path.isfile(log := os.path.join(side, f"agent-{name}.jsonl")) and time.time() - os.path.getmtime(log) < QUIET
-                   for name in launched - done if name)
+            if ASYNC not in line and BACKGROUND not in line:
+                continue
+            with suppress(ValueError, AttributeError, TypeError):
+                item = json.loads(line)
+                result = item.get("toolUseResult") or {}
+                name = result.get("agentId") if result.get("status") == ASYNC else result.get(BACKGROUND)
+                if name and name not in done:
+                    moments = [started(item.get("timestamp"))]
+                    for log in (os.path.join(side, f"agent-{name}.jsonl"), str(result.get("backgroundOutputPath") or "")):
+                        with suppress(OSError):
+                            moments.append(os.path.getmtime(log))
+                    alive.append(max(moments))
+        return any(time.time() - moment < QUIET for moment in alive)
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         from session_cost import stream_spent
