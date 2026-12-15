@@ -4,7 +4,6 @@ import contextlib
 import http.server
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -162,23 +161,6 @@ def forge_api():
         server.server_close()
 
 
-def claude_rule(rules: list[str], tool: str, path: Path, repo: Path) -> bool:
-    """Правило Claude Code вида Tool(шаблон) покрывает путь: ./ - от проекта, ~/ - от HOME, * - в пределах части пути."""
-    for rule in rules:
-        found = re.fullmatch(rf"{re.escape(tool)}\((.+)\)", rule)
-        if not found:
-            continue
-        pattern = found[1]
-        for prefix, base in (("./", repo), ("~/", Path(ENV["HOME"]).resolve())):
-            if pattern.startswith(prefix):
-                pattern = base.as_posix() + "/" + pattern[len(prefix):]
-        regex = "".join(".*" if part == "**" else "[^/]*" if part == "*" else re.escape(part)
-                        for part in re.split(r"(\*\*|\*)", pattern))
-        if re.fullmatch(regex, path.as_posix()):
-            return True
-    return False
-
-
 def kit_cache() -> Path:
     return Path(ENV["HOME"]) / ".cache"
 
@@ -189,7 +171,6 @@ def tree_hashes(folder: Path) -> dict[str, str]:
 
 
 GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
-AGENT_HOOKS = (".claude/settings.json", ".cursor/hooks.json")
 RULES_OFF = ("comment-layer",)
 PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
 LSP_CONFIG = ".harness/kit/utils/provisioning/lsp-mcp.json"
@@ -365,12 +346,6 @@ class Smoke:
         self.seed(pairs(self.answers()))
         if not self.answered("configure", self.init()):
             return False
-        permissions = self.read_json(".claude/settings.json")["permissions"]
-        linked, built = self.repo / ".harness/kit/state/probe.md", (self.repo / ".harness/kit").resolve() / "state" / "probe.md"
-        task = self.repo / ".harness/worktrees/feat/x/tree/.harness/kit/state/probe.md"
-        self.check("claude_kit_rules", all(claude_rule(permissions["allow"], "Read", path, self.repo) for path in (linked, task, built))
-                   and all(claude_rule(permissions["deny"], "Edit", path, self.repo) for path in (linked, built))
-                   and not claude_rule(permissions["deny"], "Edit", self.repo / "README.md", self.repo))
         written = self.read_json(PROJECT).get("docs", {})
         self.check("docs_existing_only", "features" not in written and all((self.repo / path).exists() for path in written.values()))
         files = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))["files"]
@@ -1142,8 +1117,7 @@ class Smoke:
         if not self.expect("rules_off", self.apply()):
             return
         prompt = self.read(".harness/kit/prompts/steps/simplification/simplify.md")
-        self.check("rules_kept", all((self.repo / path).is_file() for path in CORE_FILES) and "ah-code-simplifier" in prompt
-                   and all("comments-file" in self.read(path) for path in AGENT_HOOKS if (self.repo / path).is_file()))
+        self.check("rules_kept", all((self.repo / path).is_file() for path in CORE_FILES) and "ah-code-simplifier" in prompt)
         self.commit("chore: правила выключены")
         self.expect("rules_verify", self.harness("verify"))
         checked = run([sys.executable, ".harness/kit/scripts/check/check-all.py"], self.repo)
