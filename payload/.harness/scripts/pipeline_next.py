@@ -385,9 +385,13 @@ def key_of(step: Step) -> str:
     return (step.key or step.id) + ":" + (step.head or "-")
 
 
+def place_of(step: Step) -> str:
+    return (step.key or step.id) + "/" + step.id
+
+
 def stalled(state: dict, step: Step) -> bool:
     stall = state.get("stall", {})
-    return stall.get("key") == (step.key or step.id) and stall.get("count", 0) >= STALL
+    return stall.get("key") == place_of(step) and stall.get("count", 0) >= STALL
 
 
 class Course:
@@ -945,7 +949,7 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
             reply.append("" if fresh.get("reported") == key else step.text)
             fresh["reported"] = key
             return
-        stall, place = fresh.get("stall", {}), step.key or step.id
+        stall, place = fresh.get("stall", {}), place_of(step)
         if fresh.get("muted") == place:
             return
         fresh.pop("muted", None)

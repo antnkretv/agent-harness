@@ -327,6 +327,24 @@ try:
                                                runtime=SimpleNamespace(path=ROOT), change=lambda: readied.pull), {})
 finally:
     pipeline_next.update = kept_update
+stored, held, shown = {}, [False], []
+patched = {"update": lambda root, change: change(stored) or stored, "remember": lambda *args: None,
+           "running": lambda root: held[0], "reported": lambda state, outcome: outcome, "evaluate": lambda root, state: shown[0]}
+kept_engine = {name: getattr(pipeline_next, name) for name in patched}
+vars(pipeline_next).update(patched)
+try:
+    replies = []
+    for step, hold in ((pipeline_next.Step("review", "запроси круг", key="review/review"), False),
+                       (pipeline_next.Step("local-review", "собери локальный круг", key="review/review"), False),
+                       (pipeline_next.Step("local-review", "собери локальный круг", key="review/review"), True),
+                       (pipeline_next.Step("local-review", "собери локальный круг", key="review/review"), False)):
+        shown[:], held[0] = [step], hold
+        reply = pipeline_next.on_stop(Path(ROOT), {"entry": {}})
+        replies.append("" if not reply else "same" if reply == step.text else "stall")
+finally:
+    vars(pipeline_next).update(kept_engine)
+report("новый подшаг без объявления цикла, остановка при идущей команде без повтора, второй такой же повтор - с --leave",
+       ["same", "same", "", "stall"], replies)
 replaced = SimpleNamespace(**{**vars(readied), "pull": SimpleNamespace(draft=True, body="", number=8)})
 report("после шага ready шаг ready закрыт только для этого PR, шаг PR не требует черновик", (None, False, True),
        (facts_review.ready(readied, {}, {}), getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft",
@@ -343,7 +361,7 @@ report("хук запретов сессии агента находит сло�
        (0, ""), (called.returncode, called.stderr.strip()))
 
 stuck = [pipeline_next.Step("review", f"круг не выполнен: таймаут {n}", key="change/review") for n in range(3)]
-counted = {"stall": {"key": stuck[0].key, "count": pipeline_next.STALL}}
+counted = {"stall": {"key": pipeline_next.place_of(stuck[0]), "count": pipeline_next.STALL}}
 report("шаг без головы с меняющимся текстом останавливается на втором повторе", True,
        all(pipeline_next.stalled(counted, step) for step in stuck[1:]))
 
