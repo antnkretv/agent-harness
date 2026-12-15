@@ -99,7 +99,6 @@ class Harness:
         self.forms = importlib.import_module("text_forms")
         self.local = importlib.import_module("review_local")
         self.maps = importlib.import_module("review_inputs")
-        self.trust = importlib.import_module("review_trust")
         self.results = importlib.import_module("agent_results")
         self.result = importlib.import_module("session_results").native_result
 
@@ -306,6 +305,8 @@ def apply_change(tree: str) -> str:
 
 
 CWD_LOCK = threading.Lock()
+PLACE_TRUSTED = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import ci_common; "
+                 "ci_common.place_trusted(sys.argv[1])")
 
 
 def probe_review(cfg: dict, side: str, work: str, trace: list) -> tuple[dict, dict]:
@@ -318,15 +319,17 @@ def probe_review(cfg: dict, side: str, work: str, trace: list) -> tuple[dict, di
     try:
         # Круг собирают из корня проекта: пути слоя у review_local относительные.
         with CWD_LOCK, contextlib.chdir(tree):
-            harness.trust.install_kit(base)
+            # Комплект и ссылки стороны ставит в копию базы place_trusted проекта: архива выпуска до тега нет.
+            subprocess.run([sys.executable, "-c", PLACE_TRUSTED, base], cwd=tree, check=True,
+                           capture_output=True, text=True, encoding="utf-8")
             values = local.local_config(local.base_reader(base), base)
             data = os.path.join(tree, local.INPUT_DIR)
             fields = local.emit_pass(base, "code", INPUTS["review_change"], "claude-code", data)
             harness.maps.write_inputs(tree, data, base_sha, head_sha)
             prompt = local.pass_prompt(fields["prompt"], base, values["prompt"], base_sha,
                                        INPUTS["review_reason"], "", "", data)
-        reply = claude(cfg, tree, prompt, trace, sources="user", tools=",".join(values["tools"]["allow"]),
-                       deny=",".join(values["tools"]["deny"]), effort=fields["effort"], timeout=3600)
+        reply = claude(cfg, tree, prompt, trace, sources="user", tools=",".join(fields["tools"]["allow"]),
+                       deny=",".join(fields["tools"]["deny"]), effort=fields["effort"], timeout=3600)
         return grade_review(harness, reply["text"]), meta(reply, artifact=reply["text"])
     finally:
         git("worktree", "remove", "--force", base, cwd=tree, check=False)
