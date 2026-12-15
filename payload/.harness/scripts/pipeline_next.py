@@ -691,13 +691,8 @@ class TaskSession(Session):
             green = state["acks"].get(name, {}).get("green", "")
             self.placed_kit()
             clean = not dirty(Path(data["path"]))
-            marker = running_file(root)
-            marker.write_text(json.dumps({"pid": os.getpid(), "step": args.run}), encoding="utf-8")
-            try:
-                outcome = run_command(step, data, self.session_file(f"{args.run}.log"), green,
-                                      state.get("entry", {}).get("checks") == "local")
-            finally:
-                marker.unlink(missing_ok=True)
+            outcome = run_command(step, data, self.session_file(f"{args.run}.log"), green,
+                                  state.get("entry", {}).get("checks") == "local")
             changes.append(lambda fresh: fresh["acks"].update(
                 {name: {"head": head, **outcome, "green": head if outcome["ok"] and clean else green}}))
 
@@ -926,8 +921,9 @@ def running_file(root: Path) -> Path:
 
 def running(root: Path) -> bool:
     marker = running_file(root)
-    if alive(int(json_file(marker).get("pid") or 0)):
-        return True
+    pid = int(json_file(marker).get("pid") or 0)
+    if not pid or alive(pid):
+        return bool(pid)
     marker.unlink(missing_ok=True)
     return False
 
@@ -1122,15 +1118,22 @@ def cli(argv: list[str]) -> int:
             if state.get("branch"):
                 raise RuntimeError(msg("gate_entry_bound", state["branch"], next_command(state) + " --leave"))
             pin(root, state, entry={**state.get("entry", {}), "pipeline": args.pipeline})
-        piped_answer = "-" in args.answer
-        if piped_answer:
-            args.answer.remove("-")
-            answered(session_for(root, state), sys.stdin.read())
-        state = session_for(root, state).act(args) or state
-        if args.done or args.run or piped_answer or any(getattr(args, flag) for found in pipeline_facts.actions().values()
-                                                        for flag, _ in found.flags):
-            update(root, lambda fresh: fresh.pop("stall", None))
-        print(waited(root, state, args).text)
+        marker = running_file(root) if session_folder(root) and not running(root) else None
+        if marker:
+            write_json(marker, {"pid": os.getpid()})
+        try:
+            piped_answer = "-" in args.answer
+            if piped_answer:
+                args.answer.remove("-")
+                answered(session_for(root, state), sys.stdin.read())
+            state = session_for(root, state).act(args) or state
+            if args.done or args.run or piped_answer or any(getattr(args, flag) for found in pipeline_facts.actions().values()
+                                                            for flag, _ in found.flags):
+                update(root, lambda fresh: fresh.pop("stall", None))
+            print(waited(root, state, args).text)
+        finally:
+            if marker and json_file(marker).get("pid") == os.getpid():
+                marker.unlink(missing_ok=True)
         return 0
     except (RuntimeError, OSError, ValueError, KeyError, forge.ForgeError) as error:
         print(msg("gate_failed", error), file=sys.stderr)

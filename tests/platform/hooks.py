@@ -741,6 +741,23 @@ def check_session_clarify(probe: SessionProbe) -> None:
     marker.write_text(json.dumps({"pid": finished.pid, "step": "gates"}), encoding="utf-8")
     if not implement.match(probe.hook("stop", {})[0].get("reason", "")) or marker.exists():
         fail("session gate must lead to the step and drop the marker once the step command is gone")
+    state = folder / "session" / "state.json"
+    counted = read_json(state).get("stall")
+    answering = subprocess.Popen([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--answer", "-"],
+                                 cwd=repo, env=probe_env(OFFLINE, PYTHONIOENCODING="utf-8"), stdin=subprocess.PIPE,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.time() + 30
+        while not marker.exists() and time.time() < deadline:
+            time.sleep(0.2)
+        if not marker.exists():
+            fail("a running pipeline command must hold the running marker")
+        allowed(probe.hook("stop", {}), "stop while the agent's own pipeline command still runs")
+        held = read_json(state).get("stall")
+    finally:
+        answering.communicate(b"")
+    if held != counted or marker.exists():
+        fail(f"a stop during the agent's pipeline command must not count a repeat: {counted!r} -> {held!r}")
     if (repo / ".harness" / "session").exists():
         fail("the pipeline must not create .harness/session in the main clone")
 
