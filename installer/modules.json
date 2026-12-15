@@ -342,7 +342,8 @@
           "plan": {
             "prompt": ".harness/kit/prompts/steps/develop/plan/speckit.md",
             "implement": ".harness/kit/prompts/steps/develop/implement/speckit.md",
-            "ready": ["python3", ".harness/kit/scripts/plan/speckit-ready.py"]
+            "ready": ["python3", ".harness/kit/scripts/plan/speckit-ready.py"],
+            "done": ["python3", ".harness/kit/scripts/plan/speckit-done.py"]
           },
           "fragments": {
             "document-roles": "| `specs/<track>/` | активное требование и план |\n| [`specs/README.md`](../../specs/README.md) | статусы треков |\n| `.specify/memory/constitution.md` | принципы проекта |\n| `.specify/templates/` | шаблоны артефактов Spec Kit |\n",

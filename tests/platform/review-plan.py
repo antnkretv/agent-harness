@@ -528,7 +528,17 @@ if "plan/speckit" in module_paths():
                    (work / contract["implement"]).read_text(encoding="utf-8").strip(),
                    getattr(implement, "values", {}).get("ImplementPlan", "").strip())
             commit(work, "implement")
-            report("коммит после плана закрывает implement, повторный вход не возвращает plan", (None, None),
+            report("коммит без отметок задач tasks.md не закрывает implement: шаг снова требует реализацию по плану", "implement",
+                   getattr(facts_change.commits(planning, {}, {}), "variant", ""))
+            (track / "tasks.md").write_text("# Задачи\n\n- [X] T001 проба плана\n  - [ ] T002\n", encoding="utf-8")
+            git("add", "-A", cwd=work)
+            commit(work, "partial")
+            report("неотмеченная задача с отступом и без описания не дает закрыть implement", "implement",
+                   getattr(facts_change.commits(planning, {}, {}), "variant", ""))
+            (track / "tasks.md").write_text("# Задачи\n\n- [X] T001 проба плана\n  - [x] T002\n", encoding="utf-8")
+            git("add", "-A", cwd=work)
+            commit(work, "tasks")
+            report("коммит после плана с отмеченными задачами закрывает implement, повторный вход не возвращает plan", (None, None),
                    (facts_change.commits(planning, {}, {}), facts_change.planned(planning, {}, {})))
             facts_change.extensions = lambda module: {}
             try:

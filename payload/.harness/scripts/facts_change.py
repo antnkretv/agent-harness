@@ -120,12 +120,16 @@ def task_commits(context) -> int:
     return int(git("rev-list", "--count", "--no-merges", context.data["base"] + "..HEAD", cwd=context.path))
 
 
+def plan_holds(context, command: list[str]) -> bool:
+    return subprocess.run([executable(command[0]), *command[1:], "--base", context.data["base"]], cwd=context.path,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0
+
+
 def planned(context, stage: dict, step: dict):
     found = planner(context.state)
     if found is None or context.remembered("plan_commits") is not None:
         return None
-    if subprocess.run([executable(found["ready"][0]), *found["ready"][1:], "--base", context.data["base"]], cwd=context.path,
-                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0:
+    if plan_holds(context, found["ready"]):
         context.keep(plan_commits=task_commits(context))
         return None
     return act("plan", {"PlanPrompt": load_prompt(context.path / found["prompt"]).strip()})
@@ -137,7 +141,7 @@ def commits(context, stage: dict, step: dict):
     found = planner(context.state)
     if not found:
         return None if context.committed else act("implement", {"ImplementPlan": ""})
-    if task_commits(context) > context.remembered("plan_commits"):
+    if task_commits(context) > context.remembered("plan_commits") and (not found.get("done") or plan_holds(context, found["done"])):
         return None
     return act("implement", {"ImplementPlan": "\n\n" + load_prompt(context.path / found["implement"]).strip()})
 
