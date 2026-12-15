@@ -111,12 +111,14 @@ git switch -c chore/harness-install-v<версия>
    `.git/info/exclude`: их нет в индексе, это не ошибка. Просмотри индекс, затем `verify --no-gates`.
 2. Коммит - по `.harness/kit/process.md` §4. Сообщение пиши в файл инструментом записи файла, а не
    аргументом: в PowerShell кавычки и кириллица обрезают сообщение.
-3. Тело PR: `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody` => заполни => `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=-`.
+3. Тело PR: заготовку печатает `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody`; заполненную подай в `render` трубой ниже, без файлов, в bash (на Windows - Git Bash): в PowerShell нет heredoc.
    В разделе "Что не сделано и почему" - ссылка {{harness.docsUrl}}/gates.md#поэтапное-включение-гейтов без пересказа.
 4. PR черновиком (§1 и §3 `process.md`):
 
    ```bash
-   ./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head <ветка> --base <git.settings.baseBranch> --title "chore: установка harness <версия>" --body - --draft
+   ./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render change/description --set-file ChangeBody=- <<'EOF' | ./.harness/hooks/python.cmd .harness/kit/lib/forge.py open-change --head <ветка> --base <git.settings.baseBranch> --title "chore: установка harness <версия>" --body - --draft
+   <заполненная заготовка ChangeBody>
+   EOF
    ```
 
 ## 8. Критерии готовности
