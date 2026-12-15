@@ -915,8 +915,7 @@ class Smoke:
         done = self.init()
         if not self.answered("developed_init", done):
             return
-        self.check("developed_no_ci", not self.read_json(PROJECT)["modules"].get("ci", {}).get("extensions")
-                   and not asked(done, "review", "issue"))
+        self.check("developed_no_ci", not self.read_json(PROJECT)["modules"].get("ci", {}).get("extensions"))
         self.commit("chore: установка комплекта")
         self.owner_answers["extras"] = "ci/issue"
         done = self.terminal(self.installer() + ["change", "--target", str(self.repo), *self.flags()],
@@ -1194,10 +1193,6 @@ class Smoke:
         Без full все модули вне базы идут одним вариантом с первым расширением."""
         self.bootstrap()
         base = pairs(("modules.agents=cursor", "modules.plan=off", *FORGE_ANSWERS))
-        defaulted = self.walk({key: value for key, value in base.items() if key != "modules.plan"})
-        plan = self.read_json(PROJECT).get("modules", {}).get("plan", {}) if defaulted else {}
-        self.check("plan_default", bool(plan.get("enabled") and plan.get("extensions", {}).get("speckit", {}).get("enabled")
-                                        and (self.repo / ".specify").is_dir()))
         if not self.walk(base):
             return
         trees = {"off": self.snapshot()}

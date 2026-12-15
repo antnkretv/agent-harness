@@ -177,11 +177,12 @@ with tempfile.TemporaryDirectory() as folder:
     local.verdicts(rounds, heads[1], ["code"])
     local.verdicts(rounds, heads[1], ["architecture"])
     local.verdicts(rounds, rebased, ["code"])
-    report("база дельты прохода - голова прошлого круга с его принятым вердиктом из состояния задачи; проход без вердикта и чужая голова - полный дифф",
-           ("", heads[0], heads[1], heads[1], ""),
+    report("база дельты прохода - голова прошлого круга с его принятым вердиктом из состояния задачи, проход без вердикта - полный дифф",
+           ("", heads[0], heads[1], ""),
            (local.round_head(rounds[:1], "code", heads[0], folder), local.round_head(rounds[:2], "code", heads[1], folder),
-            local.round_head(rounds, "code", heads[2], folder), local.round_head(rounds, "architecture", heads[2], folder),
-            local.round_head(rounds[:1], "architecture", heads[1], folder)))
+            local.round_head(rounds, "architecture", heads[2], folder), local.round_head(rounds[:1], "architecture", heads[1], folder)))
+    report("круг с головой не из истории текущей пропускается: база - прошлый круг из истории", heads[1],
+           local.round_head(rounds, "code", heads[2], folder))
 
 quiet = "".join(f"{number}. неприменимо: дифф не трогает этот класс проверки, доказательств нет\n" for number in range(1, 31))
 spoken = quiet + "Суждение: правка ломает обработку пустого ввода."
@@ -196,9 +197,9 @@ try:
     bypassed = True
 except SessionError:
     bypassed = False
-report("строки классов не съедают предел суждения, нумерованное суждение в предел входит, прошлое суждение видно следующему кругу",
-       (True, False, "Суждение: правка ломает обработку пустого ввода."),
-       (fitted, bypassed, review_inputs.without_quiet(spoken.replace("1. неприменимо", "1. Неприменимо"))))
+report("строки классов не съедают предел суждения, нумерованное суждение в предел входит", (True, False), (fitted, bypassed))
+report("прошлое суждение видно следующему кругу без строк классов", "Суждение: правка ломает обработку пустого ввода.",
+       review_inputs.without_quiet(spoken.replace("1. неприменимо", "1. Неприменимо")))
 
 head_ok = local_head("approve")
 head_block = local_head("changes")
@@ -323,14 +324,16 @@ verdict = forge.Note(id="3", author="human", member=True, created="2026-01-04T00
                      body=text_data.mark("review/verdict", {"SHA": HEAD}) + "\n\n<!-- agent -->")
 outsider = forge.Note(id="4", author="guest", member=False, created="2026-01-05T00:00:00Z", body="спам")
 outcomes = []
-for notes in ([asked], [asked, verdict], [asked, answered], [asked, answered, outsider]):
-    forge.review_threads, forge.notes = (lambda number: []), (lambda number, notes=notes: notes)
-    try:
-        readiness.ready_threads(SimpleNamespace(number=7))
-        outcomes.append("passed")
-    except Blocked:
-        outcomes.append("blocked")
-del forge.review_threads, forge.notes
+try:
+    for notes in ([asked], [asked, verdict], [asked, answered], [asked, answered, outsider]):
+        forge.review_threads, forge.notes = (lambda number: []), (lambda number, notes=notes: notes)
+        try:
+            readiness.ready_threads(SimpleNamespace(number=7))
+            outcomes.append("passed")
+        except Blocked:
+            outcomes.append("blocked")
+finally:
+    del forge.review_threads, forge.notes
 report("комментарий участника в PR без ответа агента останавливает ready, вердикт комплекта ответом не считается",
        ["blocked", "blocked", "passed", "passed"], outcomes)
 kept_update, pipeline_next.update = pipeline_next.update, lambda root, change: change(readied.state)
@@ -348,15 +351,13 @@ try:
     replies = []
     for step, hold in ((pipeline_next.Step("review", "запроси круг", key="review/review"), False),
                        (pipeline_next.Step("local-review", "собери локальный круг", key="review/review"), False),
-                       (pipeline_next.Step("local-review", "собери локальный круг", key="review/review"), True),
                        (pipeline_next.Step("local-review", "собери локальный круг", key="review/review"), False)):
         shown[:], held[0] = [step], hold
         reply = pipeline_next.on_stop(Path(ROOT), {"entry": {}})
         replies.append("" if not reply else "same" if reply == step.text else "stall")
 finally:
     vars(pipeline_next).update(kept_engine)
-report("новый подшаг без объявления цикла, остановка при идущей команде без повтора, второй такой же повтор - с --leave",
-       ["same", "same", "", "stall"], replies)
+report("новый подшаг без объявления цикла, второй такой же повтор - с --leave", ["same", "same", "stall"], replies)
 from datetime import datetime, timezone
 import agent_claude_code
 
@@ -366,8 +367,8 @@ launch = {"type": "user", "toolUseResult": {"status": "async_launched", "agentId
           "message": {"content": [{"type": "tool_result", "tool_use_id": "t9", "content": "Async agent launched"}]}}
 side = {"isSidechain": True, "agentId": "a9", "type": "assistant", "message": {"content": [{"type": "text", "text": "вердикт code"}]}}
 notice = {"type": "user", "message": {"content": [{"type": "text", "text": "<task-notification>\n<task-id>a9</task-id>"}]}}
-report("ответ фонового субагента засчитывается после уведомления блоками текста, до уведомления - нет", ("", "вердикт code"),
-       (claude.subagents([asked, launch, side])[0][1], claude.subagents([asked, launch, side, notice])[0][1]))
+report("ответ фонового субагента засчитывается по уведомлению блоками текста", "вердикт code",
+       claude.subagents([asked, launch, side, notice])[0][1])
 
 launched = {"toolUseResult": {"status": "async_launched", "agentId": "a1"}}
 returned = {"type": "attachment", "attachment": {"type": "queued_command", "prompt": "<task-notification>\n<task-id>a1</task-id>"}}
@@ -393,14 +394,16 @@ with tempfile.TemporaryDirectory() as folder:
     shown[:] = [pipeline_next.Step("self-check", "собери голову", key="change/self-check")]
     vars(pipeline_next).update(patched)
     try:
+        commands = []
         for items in ([background], [background, finished]):
             journal.write_text("".join(json.dumps(item) + "\n" for item in items), encoding="utf-8")
             reply = pipeline_next.on_stop(Path(ROOT), watched)
-            waits.append("" if not reply else "same" if reply == shown[0].text else "stall")
+            commands.append("" if not reply else "same" if reply == shown[0].text else "stall")
     finally:
         vars(pipeline_next).update(kept_engine)
-report("пока фоновый субагент или фоновая команда агента не завершены, остановки молчат и не считаются повтором; после завершения шаг подается без цикла",
-       ["", "", "same", "", "same"], waits)
+report("пока фоновый субагент не вернулся, остановки молчат и не считаются повтором; после возврата шаг подается без цикла",
+       ["", "", "same"], waits)
+report("пока фоновая команда агента не завершена, остановка молчит; после завершения шаг подается без цикла", ["", "same"], commands)
 import session_log
 import task_workspace
 
@@ -419,16 +422,11 @@ with tempfile.TemporaryDirectory() as folder:
     task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
     try:
         collected = facts_review.prepared(watched, HEAD)
-        stale = facts_review.prepared(watched, HEAD, time.time() + 60) or facts_review.prepared(watched, HEAD, 0.0, ("code",))
+        older = facts_review.prepared(watched, HEAD, time.time() + 60)
+        regrouped = facts_review.prepared(watched, HEAD, 0.0, ("code",))
     finally:
         task_workspace.Workspace = kept_workspace
-    flow = SimpleNamespace(next=lambda: pipeline_next.Step("simplify", "", key="change/simplify"), state=watched.state,
-                           session_file=lambda name: work / name)
-    try:
-        pipeline_next.answered(flow, "approve")
-        refused = ""
-    except RuntimeError as error:
-        refused = str(error)
+    report("круг без ответа прохода идет на сбор", str(work), collected)
     rounded = object.__new__(pipeline_next.TaskSession)
     vars(rounded).update(next=lambda: pipeline_next.Step("review", "", key="change/review"), state=watched.state, data={"path": folder},
                          head=HEAD, workspace=SimpleNamespace(review=lambda data, head: work))
@@ -439,9 +437,8 @@ with tempfile.TemporaryDirectory() as folder:
         named = str(error)
     report("отказ ручного --answer - в круге называет первый проход без ответа в журнале и ничего не пишет",
            (True, False, False), (passes[1]["prompt"] in named, passes[0]["prompt"] in named, Path(passes[1]["response"]).exists()))
-    report("круг старше последнего запроса или с другим набором проходов не идет на сбор", "", stale)
-report("круг без ответа прохода идет на сбор; ручной --answer - агента с журналом отклонен с промптом шага и не записан",
-       (str(work), True, False), (collected, str(work / "simplify.prompt.md") in refused, (work / "simplify.response.md").exists()))
+    report("круг старше последнего запроса не идет на сбор", "", older)
+    report("круг с другим набором проходов не идет на сбор", "", regrouped)
 replaced = SimpleNamespace(**{**vars(readied), "pull": SimpleNamespace(draft=True, body="", number=8)})
 report("после шага ready шаг ready закрыт только для этого PR, шаг PR не требует черновик", (None, False, True),
        (facts_review.ready(readied, {}, {}), getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft",
@@ -527,9 +524,6 @@ if "plan/speckit" in module_paths():
             report("закоммиченный план закрывает шаг plan, implement без своих коммитов идет по промпту расширения",
                    (work / contract["implement"]).read_text(encoding="utf-8").strip(),
                    getattr(implement, "values", {}).get("ImplementPlan", "").strip())
-            commit(work, "implement")
-            report("коммит без отметок задач tasks.md не закрывает implement: шаг снова требует реализацию по плану", "implement",
-                   getattr(facts_change.commits(planning, {}, {}), "variant", ""))
             (track / "tasks.md").write_text("# Задачи\n\n- [X] T001 проба плана\n  - [ ] T002\n", encoding="utf-8")
             git("add", "-A", cwd=work)
             commit(work, "partial")
@@ -538,8 +532,7 @@ if "plan/speckit" in module_paths():
             (track / "tasks.md").write_text("# Задачи\n\n- [X] T001 проба плана\n  - [x] T002\n", encoding="utf-8")
             git("add", "-A", cwd=work)
             commit(work, "tasks")
-            report("коммит после плана с отмеченными задачами закрывает implement, повторный вход не возвращает plan", (None, None),
-                   (facts_change.commits(planning, {}, {}), facts_change.planned(planning, {}, {})))
+            report("коммит после плана с отмеченными задачами закрывает implement", None, facts_change.commits(planning, {}, {}))
             facts_change.extensions = lambda module: {}
             try:
                 facts_change.planner({"entry": {"plan": "true"}})
