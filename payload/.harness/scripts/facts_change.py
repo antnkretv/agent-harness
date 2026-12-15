@@ -408,7 +408,8 @@ def subagent(context, step, args, head: str = ""):
 
     name = step.key.rpartition("/")[2]
     prepared = context.remembered(name, {})
-    if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
+    if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head) \
+            and int(git("rev-list", "--count", f"{prepared['head']}..{head}", cwd=str(context.path))) <= 1:
         verify(context, name, prepared["head"], head)
         return lambda fresh: fresh.setdefault("facts", {}).pop(name, None)
     if journaled(context.state):
