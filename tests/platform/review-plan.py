@@ -503,8 +503,8 @@ if "plan/speckit" in module_paths():
         plain = Probe(state={"entry": {}}, path=work, data={"base": base}, dirty=False, committed=False, facts={})
         plan_text = (work / contract["prompt"]).read_text(encoding="utf-8").strip()
         try:
-            report("без --plan шага plan нет, implement без промпта расширения", (None, ""),
-                   (facts_change.planned(plain, {}, {}), facts_change.commits(plain, {}, {}).values["ImplementPlan"]))
+            report("без --plan шага plan нет, implement без промпта расширения", (None, "implement"),
+                   (facts_change.planned(plain, {}, {}), facts_change.commits(plain, {}, {}).variant))
             track = work / "specs" / "001-probe"
             track.mkdir(parents=True)
             (track / "tasks.md").write_text("# Задачи\n\n- [ ] T001 проба плана\n", encoding="utf-8")
@@ -527,7 +527,7 @@ if "plan/speckit" in module_paths():
             (track / "tasks.md").write_text("# Задачи\n\n- [X] T001 проба плана\n  - [ ] T002\n", encoding="utf-8")
             git("add", "-A", cwd=work)
             commit(work, "partial")
-            report("неотмеченная задача с отступом и без описания не дает закрыть implement", "implement",
+            report("неотмеченная задача с отступом и без описания не дает закрыть implement", "by-plan",
                    getattr(facts_change.commits(planning, {}, {}), "variant", ""))
             (track / "tasks.md").write_text("# Задачи\n\n- [X] T001 проба плана\n  - [x] T002\n", encoding="utf-8")
             git("add", "-A", cwd=work)
