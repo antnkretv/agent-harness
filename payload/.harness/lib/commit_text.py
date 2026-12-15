@@ -73,9 +73,10 @@ def coauthor(text: str, template: bool = False) -> str:
         if not TRAILER.match(line):
             break
         trailers.append(line)
-    agents = [address.lower() for address in policy("authorship.coauthors")]
-    found = (match.group(1) for line in trailers if (match := COAUTHOR.match(line.strip())))
-    return next((address for address in found if address.lower() in agents), "ok")
+    agents = {address.lower() for address in policy("authorship.coauthors")}
+    keys = {key.lower() for key in policy("authorship.trailers")}
+    found = (match.group(1) if (match := COAUTHOR.match(line.strip())) else line.split(":")[0] for line in trailers)
+    return next(("agent " + item for item in found if item.lower() in (agents if "@" in item else keys)), "ok")
 
 
 def main() -> int:

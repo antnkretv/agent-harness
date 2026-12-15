@@ -114,7 +114,7 @@
   Без флага пересборка с `--change` переносит строку из опубликованного описания, `--attribution ""` ее снимает.
 
 Текст агента у поставщика кода заканчивается подписью из `policies.authorship.signatures`: без нее
-его отклоняет хук `forge-text-lint.py`, `render` дописывает ее сам; коммит с трейлером `Co-authored-by` на адрес из `policies.authorship.coauthors` отклоняет `commit-format`.
+его отклоняет хук `forge-text-lint.py`, `render` дописывает ее сам; коммит с трейлером `Co-authored-by` на адрес из `policies.authorship.coauthors` или с ключом из `policies.authorship.trailers` отклоняет `commit-format`.
 
 Модель в `${SessionModel}` в сессии, которую запустил `agent-run.py`, - модель и усилие запуска, вне
 ее - из журнала конвейера рабочей копии. Адрес сессии в `${SessionLink}` - прогон CI или облачная

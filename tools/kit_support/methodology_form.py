@@ -51,7 +51,7 @@ PASS = record({"id": ID, "budget": COUNT, "job": ID, "runner": ID},
               {"threads": FLAG, "context": FLAG, "prose": record({}, {"except": PATHS})})
 POLICIES = record({
     "findings": record({"doc": PATH, "defer": {**TEXTS, "pattern": r"[^A-ZА-ЯЁ]*\S"}}),
-    "authorship": record({"doc": PATH, "signatures": TEXTS, "coauthors": TEXTS}),
+    "authorship": record({"doc": PATH, "signatures": TEXTS, "coauthors": TEXTS, "trailers": TEXTS}),
     "permissions": record({"deny": listed(record({"id": ID, "bash": TEXT, "prefix": {"shape": "flag", "required": True}}), "id")}),
 })
 METHODOLOGY = record({

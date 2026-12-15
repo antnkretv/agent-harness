@@ -10,7 +10,7 @@ if [ "${3-}" != --history ]; then
   agent="$(harness_python "$root/.harness/kit/lib/commit_text.py" coauthor "$msg_file" ${2:+"$2"} 2>/dev/null | tr -d '\r')" || agent=""
   case "$agent" in
     ok) ;;
-    *@*) die @commit_agent_coauthor "$agent" ;;
+    "agent "*) die @commit_agent_coauthor "${agent#agent }" ;;
     *) warn @commit_coauthor_unchecked "$agent"; exit 3 ;;
   esac
 fi
