@@ -667,6 +667,8 @@ class Smoke:
         apps = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
         (self.repo / "src/global.json").unlink()
         shown = run(self.harness("apply"), self.repo)
+        self.expect("dotnet_unpinned_verify", self.harness("verify", "--no-gates"), reason="WARN  " + installer_msg(
+            "verify_global_json", "src", "src/global.json").split(" - ")[0])
         sdk = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-dotnet-sdk.sh", "--repo", "src", "--no-runtimes"], self.repo)
         stack = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-stack.sh"], self.repo)
         (self.repo / "src/global.json").write_text("{", encoding="utf-8")

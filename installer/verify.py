@@ -308,7 +308,7 @@ def app_pin(root: Path, folder: str) -> list[Finding]:
     found = shipped_module("lib/dotnet_sdk.py").pin_folder((root / folder).resolve(), root.resolve())
     where = found.path.relative_to(root.resolve()).as_posix()
     if found.problem == "missing":
-        return [Finding("error", msg("verify_global_json", folder, where))]
+        return [Finding("warning", msg("verify_global_json", folder, where))]
     if found.problem == "unreadable":
         return [Finding("error", msg("verify_global_json_unreadable", where))]
     if found.problem:
