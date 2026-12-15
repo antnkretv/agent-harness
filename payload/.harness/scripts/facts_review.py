@@ -158,19 +158,18 @@ def carry(context) -> Outcome:
     return end("blocked", msg("gate_carry_failed", last.get("error") or local_reason(last)[1]))
 
 
-def prepared(context, head: str) -> str:
-    from session_log import journaled, recorded_answer, runner, subagent_items, session_journal, subagent_reply
+def prepared(context, head: str, since: float = 0.0, passes: tuple = ()) -> str:
+    from session_log import journaled, recorded_answer
     from task_workspace import Workspace
 
     plan = Workspace(context.data["path"]).review(context.data, head) / "round.json"
     data = json.loads(plan.read_text(encoding="utf-8")) if plan.is_file() else {}
-    if data.get("head_sha") != head:
+    if (data.get("head_sha") != head or plan.stat().st_mtime < since
+            or passes and sorted(item["id"] for item in data["passes"]) != sorted(passes)):
         return ""
     if not journaled(context.state):
         return str(plan.parent) if all(recorded_answer(context.state.get("answers", {}), item["response"]) for item in data["passes"]) else ""
-    found = runner(context.state)
-    pairs = found.subagents(subagent_items(found, session_journal(context.state)))
-    return str(plan.parent) if all(subagent_reply(pairs, item["prompt"]) for item in data["passes"]) else ""
+    return str(plan.parent)
 
 
 def round_outcome(context) -> Outcome | None:
@@ -210,7 +209,7 @@ def round_outcome(context) -> Outcome | None:
         return wait("wait", values)
     if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries"):
         return act("retry", values)
-    if work := prepared(context, head):
+    if work := prepared(context, head, moment(last["at"]), tuple(entry["id"] for entry in waiting)):
         return act("collect", {"ChangeNumber": pull.number, "LocalWork": work})
     path = context.session_file(f"{head[:9]}.context.md")
     path.write_text(task(), encoding="utf-8")

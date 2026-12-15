@@ -1068,14 +1068,26 @@ class Offer:
 
 def answered(flow: "Session", text: str) -> None:
     name = (flow.next().key or "").rpartition("/")[2]
+    journal = session_log.session_journal(flow.state) if session_log.journaled(flow.state) else ""
+    found = session_log.runner(flow.state)
+    pairs = found.subagents(session_log.subagent_items(found, journal)) if journal else []
+
+    def done(item: dict) -> bool:
+        if journal:
+            return bool(session_log.subagent_reply(pairs, item["prompt"]))
+        return bool(session_log.recorded_answer(flow.state.get("answers", {}), item["response"]))
+
     if name in facts_change.REPORTED:
-        target = facts_change.edit_files(flow, name)[1]
+        prompt, target = facts_change.issued(flow, name), facts_change.edit_files(flow, name)[1]
+        target = None if journal and done({"prompt": str(prompt)}) else target
     else:
         plan = flow.workspace.review(flow.data, flow.head) / "round.json" if isinstance(flow, TaskSession) and flow.data else Path()
-        target = next((Path(item["response"]) for item in json_file(plan).get("passes", [])
-                       if not session_log.recorded_answer(flow.state.get("answers", {}), item["response"])), None)
+        prompt, target = next(((Path(item["prompt"]), Path(item["response"])) for item in json_file(plan).get("passes", [])
+                               if not done(item)), (None, None))
     if target is None or not text.strip():
         raise RuntimeError(msg("gate_answer_none"))
+    if journal:
+        raise RuntimeError(msg("gate_subagent_unjournaled", journal, prompt))
     target.write_text(text.strip() + "\n", encoding="utf-8")
     pin(flow.root, flow.state, answers={**flow.state.get("answers", {}), str(target): session_log.answer_digest(text)})
     print(target)

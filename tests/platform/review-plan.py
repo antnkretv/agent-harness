@@ -20,6 +20,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = str(Path(__file__).resolve().parents[2])
@@ -366,6 +367,47 @@ with tempfile.TemporaryDirectory() as folder:
         vars(pipeline_next).update(kept_engine)
 report("пока асинхронный субагент шага не вернул отчет, остановки молчат и не считаются повтором; после отчета шаг подается без цикла",
        ["", "", "same"], waits)
+import session_log
+import task_workspace
+
+with tempfile.TemporaryDirectory() as folder:
+    work, journal = Path(folder), Path(folder, "session.jsonl")
+    passes = [{"id": name, "prompt": str(work / f"{name}.prompt.md"), "response": str(work / f"{name}.response.md")}
+              for name in ("code", "docs")]
+    for item in passes:
+        Path(item["prompt"]).write_text(f"проход {item['id']}\n", encoding="utf-8")
+    (work / "round.json").write_text(json.dumps({"head_sha": HEAD, "passes": passes}), encoding="utf-8")
+    journal.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in (
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Agent", "input": {"prompt": "проход code"}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "вердикт code"}]}})), encoding="utf-8")
+    watched = SimpleNamespace(data={"path": folder}, state={"agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}})
+    kept_workspace = task_workspace.Workspace
+    task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
+    try:
+        collected = facts_review.prepared(watched, HEAD)
+        stale = facts_review.prepared(watched, HEAD, time.time() + 60) or facts_review.prepared(watched, HEAD, 0.0, ("code",))
+    finally:
+        task_workspace.Workspace = kept_workspace
+    flow = SimpleNamespace(next=lambda: pipeline_next.Step("simplify", "", key="change/simplify"), state=watched.state,
+                           session_file=lambda name: work / name)
+    try:
+        pipeline_next.answered(flow, "approve")
+        refused = ""
+    except RuntimeError as error:
+        refused = str(error)
+    rounded = object.__new__(pipeline_next.TaskSession)
+    vars(rounded).update(next=lambda: pipeline_next.Step("review", "", key="change/review"), state=watched.state, data={"path": folder},
+                         head=HEAD, workspace=SimpleNamespace(review=lambda data, head: work))
+    try:
+        pipeline_next.answered(rounded, "approve")
+        named = ""
+    except RuntimeError as error:
+        named = str(error)
+    report("отказ ручного --answer - в круге называет первый проход без ответа в журнале и ничего не пишет",
+           (True, False, False), (passes[1]["prompt"] in named, passes[0]["prompt"] in named, Path(passes[1]["response"]).exists()))
+    report("круг старше последнего запроса или с другим набором проходов не идет на сбор", "", stale)
+report("круг без ответа прохода идет на сбор; ручной --answer - агента с журналом отклонен с промптом шага и не записан",
+       (str(work), True, False), (collected, str(work / "simplify.prompt.md") in refused, (work / "simplify.response.md").exists()))
 replaced = SimpleNamespace(**{**vars(readied), "pull": SimpleNamespace(draft=True, body="", number=8)})
 report("после шага ready шаг ready закрыт только для этого PR, шаг PR не требует черновик", (None, False, True),
        (facts_review.ready(readied, {}, {}), getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft",
