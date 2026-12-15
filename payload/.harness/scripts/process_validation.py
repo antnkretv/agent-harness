@@ -167,7 +167,7 @@ def check_paths(problems: list[str]) -> None:
 
 def check_prompt(entry: dict, where: str, problems: list[str]) -> None:
     try:
-        text = prompt_text(entry)
+        text = prompt_text(entry, trace=False)
     except OSError:
         return
 
@@ -991,7 +991,7 @@ def check_prompts(problems: list[str]) -> None:
         for key in ("allow", "deny"):
             if not tools(item["id"])[key]:
                 problems.append(msg("pipeline_agent_tools_unset", item["id"], key))
-    found = phrases()
+    found = phrases(trace=False)
     for name, text in found.items():
         try:
             fill(text, {"ChangeRef": ""})

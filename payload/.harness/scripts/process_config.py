@@ -34,9 +34,9 @@ def phrase_texts(text: str) -> dict[str, str]:
     return {name: body.strip() for name, body in zip(parts[1::2], parts[2::2])}
 
 
-def phrases(root: str = ROOT) -> dict[str, str]:
+def phrases(root: str = ROOT, trace: bool = True) -> dict[str, str]:
     try:
-        return phrase_texts(read_prompt(os.path.join(root, PHRASES)))
+        return phrase_texts(read_prompt(os.path.join(root, PHRASES), trace))
     except OSError:
         return {}
 
@@ -85,9 +85,9 @@ def gate_paths(step: dict) -> list[tuple[str, bool]]:
             if known.get(name, {}).get("gate")]
 
 
-def prompt_text(entry: dict) -> str:
+def prompt_text(entry: dict, trace: bool = True) -> str:
     paths = (review_prompt("common"), entry["prompt"])
-    return "\n\n".join(read_prompt(os.path.join(ROOT, path)).strip() for path in paths) + "\n"
+    return "\n\n".join(read_prompt(os.path.join(ROOT, path), trace).strip() for path in paths) + "\n"
 
 
 def pass_values(entry: dict, change: str = "", data: str = "", decided: str = "") -> dict[str, str]:

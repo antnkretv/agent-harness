@@ -301,7 +301,8 @@ def requirement(files: Mapping[str, str], link: str) -> bool:
 def section(link: str) -> str:
     path, _, target = link.partition("#")
     try:
-        lines = read_prompt(os.path.join(ROOT, path)).split("\n")
+        with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+            lines = handle.read().split("\n")
     except OSError:
         return ""
     found = list(headings(lines))
