@@ -34,7 +34,7 @@ from .fixtures import (
     NODE_FILES,
     SMOKE_ANSWERS,
 )
-from .prompt_checks import uncalled_prompts
+from .prompt_checks import prompt_coverage, uncalled_prompts
 from .terminal import ENTER, Dialog, dialog
 
 SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
@@ -1219,7 +1219,7 @@ class Smoke:
 
 def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str]:
     with tempfile.TemporaryDirectory() as folder:
-        ENV.update(isolated(Path(folder) / "home"))
+        ENV.update(isolated(Path(folder) / "home"), HARNESS_PROMPT_TRACE=str(Path(folder) / "prompts.trace"))
         scenario = Smoke(kit_folder, adapters, Path(folder))
         if scenario.install():
             scenario.gates()
@@ -1264,4 +1264,5 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
             sides[-1].stacked(stack, absent)
         runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, matrix, hosted, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
+        print("\n".join(prompt_coverage(kit_folder, Path(ENV["HARNESS_PROMPT_TRACE"]))), flush=True)
         return [problem for each in runs for problem in each.problems]

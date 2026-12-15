@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, msg, required  # noqa: E402
+from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, msg, read_prompt, required  # noqa: E402
 from manifest import session_folder  # noqa: E402
 import template_files  # noqa: E402
 import text_data  # noqa: E402
@@ -82,8 +82,7 @@ def prompt(name: str, values: Mapping[str, object] | None = None) -> str:
 def prompt_file(path: str, values: Mapping[str, object] | None = None) -> str:
     local = os.path.join(os.path.dirname(TEMPLATES), path.removeprefix(KIT_PREFIX))
     try:
-        with open(local, encoding="utf-8") as handle:
-            text = handle.read().rstrip("\n")
+        text = read_prompt(local).rstrip("\n")
     except OSError:
         raise ValueError(msg("prompt_missing", path)) from None
     return fill(text, values or {})
@@ -302,8 +301,7 @@ def requirement(files: Mapping[str, str], link: str) -> bool:
 def section(link: str) -> str:
     path, _, target = link.partition("#")
     try:
-        with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
-            lines = handle.read().split("\n")
+        lines = read_prompt(os.path.join(ROOT, path)).split("\n")
     except OSError:
         return ""
     found = list(headings(lines))

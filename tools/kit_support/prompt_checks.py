@@ -43,3 +43,16 @@ def override_problems() -> list[str]:
     return [msg("kit_template_override_variable", template, name)
             for template, given in overrides.items()
             for name in VARIABLE.findall((TEMPLATES / f"{template}.md").read_text(encoding="utf-8")) if name not in given]
+
+
+def prompt_coverage(kit_folder: Path, trace: Path) -> list[str]:
+    harness = kit_folder / "payload/.harness"
+    folder = harness / "prompts"
+    processes = json.loads((harness / "methodology.json").read_text(encoding="utf-8"))["processes"]
+    agent_docs = {f"steps/{name}/{step['id']}.md" for name, process in processes.items() for step in process["steps"]}
+    lines = trace.read_text(encoding="utf-8").splitlines() if trace.exists() else []
+    loaded = {line.replace("\\", "/").rpartition("/prompts/")[2] for line in lines}
+    prompts = {path.relative_to(folder).as_posix() for path in folder.rglob("*.md")} - agent_docs
+    missed = sorted(prompts - loaded)
+    return [msg("kit_prompt_coverage", len(prompts) - len(missed), len(prompts), len(agent_docs)),
+            *(msg("kit_prompt_unloaded", path) for path in missed)]
