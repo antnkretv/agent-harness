@@ -514,7 +514,13 @@ def verify(args: argparse.Namespace) -> int:
         findings += gates(root, off, absent)
         if not args.no_probes:
             findings += probes(root, project, off, absent)
-    return reported(lock, findings)
+    code = reported(lock, findings)
+    from .install import disabled_tools
+
+    if staged := ", ".join(disabled_tools(project)):
+        say("stage_disabled", staged)
+        say("stage_request", staged)
+    return code
 
 
 def reported(lock: dict, findings: list) -> int:

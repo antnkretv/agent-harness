@@ -1029,6 +1029,8 @@ class Smoke:
         tail = [installer_msg("stage_disabled", tools), installer_msg("stage_request", tools)]
         reported = all(line in stage.stdout.splitlines() for line in tail)
         self.check("stage_report_lines", "rules.docs-structure" in tools and reported)
+        verified = run(self.harness("verify", "--no-gates"), self.repo).stdout.splitlines()
+        self.check("stage_verify_tail", verified[-2:] == tail)
         if stage.returncode or not reported:
             print(stage.stdout + stage.stderr, flush=True)
         self.check("stage_role_off", any(entry.get("enabled") is False

@@ -345,7 +345,7 @@ finally:
 stored, held, shown = {}, [False], []
 patched = {"update": lambda root, change: change(stored) or stored, "remember": lambda *args: None,
            "running": lambda root: held[0], "reported": lambda state, outcome: outcome, "evaluate": lambda root, state: shown[0]}
-kept_engine = {name: getattr(pipeline_next, name) for name in patched}
+kept_engine, kept_progress = {name: getattr(pipeline_next, name) for name in patched}, pipeline_next.progress
 vars(pipeline_next).update(patched)
 try:
     replies = []
@@ -358,6 +358,17 @@ try:
 finally:
     vars(pipeline_next).update(kept_engine)
 report("новый подшаг без объявления цикла, второй такой же повтор - с --leave", ["same", "same", "stall"], replies)
+stored, moved = {}, ["specify", "clarify", "plan", "plan", "plan"]
+vars(pipeline_next).update({**patched, "progress": lambda root, state: moved.pop(0)})
+try:
+    replies = []
+    shown[:], held[0] = [pipeline_next.Step("plan", "спланируй цепочкой Spec Kit", key="develop/plan")], False
+    for _ in range(5):
+        reply = pipeline_next.on_stop(Path(ROOT), {"entry": {}})
+        replies.append("" if not reply else "same" if reply == shown[0].text else "stall")
+finally:
+    vars(pipeline_next).update({**kept_engine, "progress": kept_progress})
+report("остановки шага с прогрессом в копии не копят повтор, без прогресса - копят", ["same", "same", "same", "stall", ""], replies)
 from datetime import datetime, timezone
 import agent_claude_code
 

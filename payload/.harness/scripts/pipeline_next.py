@@ -13,6 +13,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 from agent_hook import agent, hooked, skill_call
@@ -387,6 +388,18 @@ def key_of(step: Step) -> str:
 
 def place_of(step: Step) -> str:
     return (step.key or step.id) + "/" + step.id
+
+
+def progress(root: Path, state: dict) -> str:
+    data = bound(Workspace(root), state) if state.get("branch") else None
+    tree = data["path"] if data and data["path"] and Path(data["path"]).is_dir() else str(root)
+    index = Path(tree, git("rev-parse", "--git-path", "index", cwd=tree, check=False) or "index")
+    with tempfile.TemporaryDirectory() as folder:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(folder, "index"))}
+        if index.is_file():
+            shutil.copyfile(index, env["GIT_INDEX_FILE"])
+        git("add", "-A", cwd=tree, env=env, check=False)
+        return git("write-tree", cwd=tree, env=env, check=False)
 
 
 def stalled(state: dict, step: Step) -> bool:
@@ -937,7 +950,7 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
     if step.terminal and step.id == "done" and state.get("reported") == key:
         close(root, state)
         return ""
-    reply = []
+    reply, moved = [], "" if step.terminal else progress(root, state)
 
     def change(fresh: dict) -> None:
         fresh["stopped"] = now()
@@ -946,11 +959,12 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
             fresh["reported"] = key
             return
         stall, place = fresh.get("stall", {}), place_of(step)
-        if fresh.get("muted") == place:
+        same = stall.get("key") == place and stall.get("progress") == moved
+        if fresh.get("muted") == place and stall.get("progress", moved) == moved:
             return
         fresh.pop("muted", None)
-        count = stall.get("count", 0) + 1 if stall.get("key") == place else 1
-        fresh["stall"] = {"key": place, "count": count}
+        count = stall.get("count", 0) + 1 if same else 1
+        fresh["stall"] = {"key": place, "count": count, "progress": moved}
         told = ""
         if count == STALL:
             fresh["muted"] = place
