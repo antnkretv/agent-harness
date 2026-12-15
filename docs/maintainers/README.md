@@ -82,11 +82,14 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
    ```bash
    gh api -X POST repos/<владелец>/<репозиторий>/actions/workflows/release.yml/dispatches -f ref=<ветка>
    ```
-3. Проверь его на эталонных проектах:
-   - [ ] установка с нуля;
-   - [ ] обновление скиллом `harness-sync`;
-   - [ ] `/ah-issue-dev` до Ready;
-   - [ ] ночной `check --matrix` зеленый.
+3. Прими его на эталонном проекте на голове ветки выпуска. Правка архива (`payload/`, `installer/`, `skills/`)
+   после rc - новый rc и новая приемка; правка `tests/`, `tools/`, `docs/maintainers` rc не требует.
+   - [ ] установка: ветку прошлой приемки обнови до rc `ah upgrade`; с нуля и донастройкой агентом по
+     `harness-init` - если rc меняет `installer/` или `skills/harness-init`, и раз на финальном кандидате;
+   - [ ] `/ah-issue-dev` без подсказок агенту, параллельно в отдельных клонах: обычный, `--plan`,
+     `--worktree --rounds 2 --merge human`, задача с реальным вызовом функции в существующем коде;
+   - [ ] ночной `check --matrix` зеленый; сценарий установщика проверяет smoke - непокрытый добавь туда.
+   Чистая приемка - все прогоны до Ready без дефектов комплекта и вмешательств; выпуск - после двух чистых подряд.
 4. Перемотай `master`: `git push origin develop:master`. Только fast-forward, PR `develop` -> `master` нет.
 5. Пуш в `master` запускает `release.yml`: проверка, сборка и выпуск `v<версия>`. Тег ставит выпуск, не
    человек. Отметку latest владелец ставит после приемки.
