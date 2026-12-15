@@ -111,7 +111,7 @@ git switch -c chore/harness-install-v<версия>
    `.git/info/exclude`: их нет в индексе, это не ошибка. Просмотри индекс, затем `verify --no-gates`.
 2. Коммит - по `.harness/kit/process.md` §4. Сообщение пиши в файл инструментом записи файла, а не
    аргументом: в PowerShell кавычки и кириллица обрезают сообщение.
-3. Тело PR: заготовку печатает `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody`; заполненную подай в `render` трубой ниже, без файлов, в bash (на Windows - Git Bash): в PowerShell нет heredoc.
+3. Тело PR: заготовку печатает `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py form ChangeBody`; заполненную подай готовой трубой п. 4 (`render … --set-file ChangeBody=- <<'EOF' | forge.py open-change … --body - --draft`, тело, `EOF`) в bash (на Windows - Git Bash), без файлов, в том числе в `/tmp`.
    В разделе "Что не сделано и почему" - ссылка {{harness.docsUrl}}/gates.md#поэтапное-включение-гейтов без пересказа.
 4. PR черновиком (§1 и §3 `process.md`):
 
