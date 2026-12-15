@@ -29,7 +29,7 @@ def checked(name: str) -> tuple[int, str]:
             tracker.login()
     except (forge.ForgeError, tracker.TrackerError) as error:
         status = getattr(error, "status", None)
-        if not given and status in (401, 403, 404):
+        if not given:
             return UNSET, msg("token_unset")
         if status in (401, 403):
             return 1, str(error)

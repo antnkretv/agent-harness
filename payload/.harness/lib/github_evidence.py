@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 import forge
 import rest
 from manifest import methodology, workflow
+from github_transport import TOKEN
 from platform_messages import msg
 
 EVIDENCE_BYTES = 16 * 1024 * 1024
@@ -132,6 +133,8 @@ class ReviewEvidence:
             tunnel = re.search('Tunnel connection failed: (\\d{3})\\b', str(reason))
             if code is None and tunnel:
                 code = int(tunnel.group(1))
+            if code in (401, 403, 404) and not self.forge.api.token():
+                raise forge.ForgeUnavailable(msg('forge_no_token', TOKEN)) from None
             why = f'HTTP {code}' if isinstance(code, int) else type(reason if isinstance(reason, BaseException) else error).__name__
             raise forge.ForgeError(msg('github_evidence_unread', artifact, why), code) from None
         if len(data) > EVIDENCE_BYTES:

@@ -11,6 +11,7 @@ from platform_messages import msg
 
 SERVER = "https://github.com"
 TOKEN = "GH_TOKEN"
+ANONYMOUS = "harness-anonymous"
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
 
 HTTP = re.compile(r"HTTP (\d{3})")
@@ -69,8 +70,8 @@ class Api:
             raise self.unavailable(msg("github_no_gh"))
         env = untokened()
         env["GH_HOST"] = self.host
-        if token := token or self.token():
-            env.update(GH_TOKEN=token, GH_ENTERPRISE_TOKEN=token)
+        token = token or self.token() or ANONYMOUS
+        env.update(GH_TOKEN=token, GH_ENTERPRISE_TOKEN=token)
         return self._request(lambda: self._gh(args, payload, env), read_only)
 
     def _gh(self, args: tuple[str, ...], payload: str | None, env: dict[str, str]) -> str:
