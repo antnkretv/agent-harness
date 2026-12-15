@@ -1003,6 +1003,7 @@ class Smoke:
         self.commit("chore: правило Cursor")
         self.write("notes.txt", "own\n")
         self.write("README.md", "# smoke own\n")
+        self.owner_answers["modules.plan"] = "off"
         done = self.init()
         if not self.answered("rule_init", done):
             return
@@ -1192,13 +1193,18 @@ class Smoke:
         выключение снимает.
         Без full все модули вне базы идут одним вариантом с первым расширением."""
         self.bootstrap()
-        base = pairs(("modules.agents=cursor", *FORGE_ANSWERS))
+        base = pairs(("modules.agents=cursor", "modules.plan=off", *FORGE_ANSWERS))
+        defaulted = self.walk({key: value for key, value in base.items() if key != "modules.plan"})
+        plan = self.read_json(PROJECT).get("modules", {}).get("plan", {}) if defaulted else {}
+        self.check("plan_default", bool(plan.get("enabled") and plan.get("extensions", {}).get("speckit", {}).get("enabled")
+                                        and (self.repo / ".specify").is_dir()))
         if not self.walk(base):
             return
         trees = {"off": self.snapshot()}
         cases = matrix_cases(base)
         if not full:
-            cases = [("all", {key: value for _, on in reversed(cases) if not on.keys() & base.keys() for key, value in on.items()})]
+            enabled = {key for key, value in base.items() if value != "off"}
+            cases = [("all", {key: value for _, on in reversed(cases) if not on.keys() & enabled for key, value in on.items()})]
         for name, on in cases:
             off = {key: base.get(key, "off") for key in on if key.count(".") == 1 or ".extensions." in key and ".settings." not in key}
             installed = self.walk({**base, **on})

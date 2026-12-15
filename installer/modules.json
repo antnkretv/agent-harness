@@ -333,6 +333,7 @@
     "plan": {
       "item": "Планирование",
       "select": {"min": 1, "max": 1},
+      "default": "speckit",
       "off": {"reason": "задачи ведутся без шага планирования"},
       "extensions": {
         "speckit": {

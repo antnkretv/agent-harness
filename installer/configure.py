@@ -474,7 +474,7 @@ def extras_of(s: Session, apps: list[dict], review: list[str], agents: list[str]
         if problem := unmet_extras(catalog, [name for name in s.reopened[EXTRAS] if name in names], paths):
             raise Refusal(problem)
     known = [module_on(s, name) for name in names]
-    default = [name for name, on in zip(names, known) if on is None and catalog[name].get("default") == ON]
+    default = [name for name, on in zip(names, known) if on is None and catalog[name].get("default")]
     inferred = [name for name, on in zip(names, known) if on] + default or [NONE] if any(on is not None for on in known) else None
     picked = s.ask(Question(EXTRAS, "multi", msg("q_extras"), [option(name, catalog[name].get("item") or catalog[name]["title"])
                                                               for name in names]
