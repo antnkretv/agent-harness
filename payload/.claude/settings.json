@@ -4,9 +4,12 @@
 			"Bash(git push --force-with-lease*)",
 			"Bash(git push * --force-with-lease*)",
 			"Read(./.harness/kit/**)",
+			"Read(./.harness/worktrees/**/tree/.harness/kit/**)",
 			"Read(~/.cache/agent-harness-*/**)"
 		],
 		"deny": [
+			"Edit(./.harness/kit/**)",
+			"Edit(~/.cache/agent-harness-*/**)",
 			"Read(./.harness/settings.env)"
 		]
 	},

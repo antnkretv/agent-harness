@@ -4,6 +4,7 @@ import contextlib
 import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -159,6 +160,23 @@ def forge_api():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def claude_rule(rules: list[str], tool: str, path: Path, repo: Path) -> bool:
+    """Правило Claude Code вида Tool(шаблон) покрывает путь: ./ - от проекта, ~/ - от HOME, * - в пределах части пути."""
+    for rule in rules:
+        found = re.fullmatch(rf"{re.escape(tool)}\((.+)\)", rule)
+        if not found:
+            continue
+        pattern = found[1]
+        for prefix, base in (("./", repo), ("~/", Path(ENV["HOME"]).resolve())):
+            if pattern.startswith(prefix):
+                pattern = base.as_posix() + "/" + pattern[len(prefix):]
+        regex = "".join(".*" if part == "**" else "[^/]*" if part == "*" else re.escape(part)
+                        for part in re.split(r"(\*\*|\*)", pattern))
+        if re.fullmatch(regex, path.as_posix()):
+            return True
+    return False
 
 
 def kit_cache() -> Path:
@@ -347,6 +365,12 @@ class Smoke:
         self.seed(pairs(self.answers()))
         if not self.answered("configure", self.init()):
             return False
+        permissions = self.read_json(".claude/settings.json")["permissions"]
+        linked, built = self.repo / ".harness/kit/state/probe.md", (self.repo / ".harness/kit").resolve() / "state" / "probe.md"
+        task = self.repo / ".harness/worktrees/feat/x/tree/.harness/kit/state/probe.md"
+        self.check("claude_kit_rules", all(claude_rule(permissions["allow"], "Read", path, self.repo) for path in (linked, task, built))
+                   and all(claude_rule(permissions["deny"], "Edit", path, self.repo) for path in (linked, built))
+                   and not claude_rule(permissions["deny"], "Edit", self.repo / "README.md", self.repo))
         written = self.read_json(PROJECT).get("docs", {})
         self.check("docs_existing_only", "features" not in written and all((self.repo / path).exists() for path in written.values()))
         files = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))["files"]

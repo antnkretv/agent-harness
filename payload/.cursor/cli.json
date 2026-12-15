@@ -1,3 +1,3 @@
 {
-  "permissions": {"allow": ["Shell(git:push --force-with-lease*)", "Shell(./.harness/hooks/python.cmd:.harness/kit/scripts/*)", "Shell(./.harness/hooks/python.cmd:.harness/kit/lib/*)"], "deny": ["Read(.harness/settings.env)", "Shell(./.harness/hooks/python.cmd:*../*)"]}
+  "permissions": {"allow": ["Shell(git:push --force-with-lease*)", "Shell(./.harness/hooks/python.cmd:.harness/kit/scripts/*)", "Shell(./.harness/hooks/python.cmd:.harness/kit/lib/*)"], "deny": ["Read(.harness/settings.env)", "Write(.harness/kit/**)", "Shell(./.harness/hooks/python.cmd:*../*)"]}
 }
