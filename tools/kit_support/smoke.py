@@ -46,7 +46,8 @@ SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_text_forms", [sys.executable, ".harness/tests/text-forms.py"]))
 
 ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
-          and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")},
+          and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")
+          and key not in ("GITHUB_REPOSITORY", "GITHUB_API_URL", "GITHUB_SERVER_URL", "GITHUB_GRAPHQL_URL")},
        **IDENTITY, "PYTHONIOENCODING": "utf-8"}
 
 
@@ -1153,7 +1154,8 @@ class Smoke:
         traced.mkdir()
         (traced / "bash").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{self.work / "bash.log"}"\nexec "{shutil.which("bash")}" "$@"\n')
         (traced / "bash").chmod(0o755)
-        traced_env = {**env, "PATH": f"{traced}{os.pathsep}{ENV['PATH']}", "CI": ""}
+        traced_env = {**env, "PATH": f"{traced}{os.pathsep}{ENV['PATH']}", "CI": "", "GITHUB_API_URL": "http://127.0.0.1:9",
+                      "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
         refused = self.terminal(script, env=traced_env)
         asked = [title for title in refused.asked if title.startswith("Введите GH_TOKEN")]
         self.check("token_required", refused.code == 1 and len(asked) == 2 and "не введен" in refused.output
