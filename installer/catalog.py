@@ -133,7 +133,7 @@ def missing_path(meta: dict, paths: frozenset[str]) -> str | None:
     choices = file_modules(meta)
     if not any(path in paths for path in choices):
         return choices[0]
-    return next((path for path in meta.get("also", []) if path not in paths), None)
+    return next((path for path in meta.get("also", []) if not any(option in paths for option in path.split("|"))), None)
 
 
 def wanted(meta: dict, paths: frozenset[str]) -> bool:

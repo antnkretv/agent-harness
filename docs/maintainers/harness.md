@@ -26,7 +26,8 @@
 
 - **Запись файла** в `installer/kit.json` = `role: managed` + поля правил `pathRules`, чей `glob` совпал с путем,
   + запись `files`. Позднее поле перекрывает раннее, списки `also` объединяются (`kit_files` в
-  [`installer/catalog.py`](../../installer/catalog.py), поля - `FILE_FIELDS`).
+  [`installer/catalog.py`](../../installer/catalog.py), поля - `FILE_FIELDS`). Файл ставится, когда включен
+  любой путь `module` и каждый пункт `also`; пункт `a|b` держится любым из путей.
 - **Широкие правила** `.agents/**`, `.harness/**`, `docs/**` дают модуль `core`: файл модуля получает свою
   запись вместе с появлением, иначе он молча станет файлом ядра.
 - **Флаг `executable`** берется из режима файла в индексе git, а не с диска. Поэтому `load_kit` читает
