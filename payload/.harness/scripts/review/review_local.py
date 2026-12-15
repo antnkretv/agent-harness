@@ -21,7 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
-from ci_common import ROOT, SCRIPT_TREE, forge, git, load_prompt, methodology, msg, say
+from ci_common import ROOT, SCRIPT_TREE, forge, git, git_run, load_prompt, methodology, msg, say
 from manifest import git_prefix
 from process_config import phrases
 from authorship import sign
@@ -208,6 +208,10 @@ def collect(args: argparse.Namespace, journal: str, answers: dict) -> int:
         if not journal and not result.get("state"):
             Path(item["response"]).unlink(missing_ok=True)
     failed = report(results, work)
+    from pipeline_next import update
+
+    verdicted = [item["id"] for item, result in zip(plan["passes"], results) if result.get("state")]
+    update(Path(ROOT), lambda fresh: verdicts(fresh.get("rounds", []), plan["head_sha"], verdicted))
     if args.publish:
         publish(int(args.pr), results, values["label"])
     if failed or not args.publish:
@@ -308,18 +312,24 @@ def run(args: argparse.Namespace) -> int:
     base = os.path.join(head, BASE_CONFIG)
     try:
         prepare_tree(base_ref, head, base)
-        return review(args, base_ref, work, head, base, state["agent"])
+        return review(args, base_ref, work, head, base, state["agent"], state.get("rounds", []))
     except BaseException:
         drop_tree(head, base)
         raise
 
 
-def checked_head(verdicts: list[str], marker: str) -> str:
-    return next((review_policy.head_of(body) for body in reversed(verdicts)
-                 if review_policy.MARKUP.sub("", review_policy.headline(body)).startswith(marker)), "")
+def verdicts(rounds: list[dict], head: str, names: list[str]) -> None:
+    entry = next((item for item in reversed(rounds) if item.get("head") == head), None)
+    if entry is not None:
+        entry["passes"] = sorted({*entry.get("passes", ()), *names})
 
 
-def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, kind: str) -> int:
+def round_head(rounds: list[dict], name: str, head: str, tree: str) -> str:
+    return next((item["head"] for item in reversed(rounds) if item.get("head") and item["head"] != head and name in item.get("passes", ())
+                 and git_run("merge-base", "--is-ancestor", item["head"], head, cwd=tree, check=False).returncode == 0), "")
+
+
+def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, kind: str, rounds: list[dict]) -> int:
     values = local_config(base_reader(base), base)
     reason = text_templates.local_round(values["mark"], args.reason)
     entries = values["passes"]
@@ -348,14 +358,10 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
     warn_drift(base)
     head_sha, base_sha = git("rev-parse", "HEAD", cwd=head), git("rev-parse", "HEAD", cwd=base)
     review_inputs.write_inputs(head, data, git("merge-base", base_sha, head_sha, cwd=head), head_sha)
-    login = forge.login()
-    verdicts = [item.body for item in sorted([*(note for note in forge.notes(int(args.pr)) if note.author == login),
-                                               *forge.reviews(int(args.pr))], key=lambda item: item.created)
-                if review_policy.head_of(item.body)]
     passes = []
     for entry in entries:
         name = entry["id"]
-        since = checked_head(verdicts, review_policy.marker(entry))
+        since = round_head(rounds, name, head_sha, head)
         own = os.path.join(work, f"{name}-input")
         shutil.copytree(data, own)
         review_inputs.write_fixes(head, own, since, head_sha, base_sha)

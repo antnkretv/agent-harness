@@ -162,15 +162,26 @@ def local_head(state: str) -> str:
                                                      session_cost.values({}, None)))
 
 
-def round_verdict(sha: str) -> str:
-    stamp = {"SHA": sha, "Task": "0" * 64, "Provider": "claude-code"}
-    return local.verdict_body({"marker": "Ревью архитектуры"}, MARK, MARK, "changes", "", stamp, session_cost.values({}, None))
-
-
-report("второй круг берет базой дельты голову первого, третий - голову второго, первый - базу задачи",
-       ("", "a" * 40, "b" * 40),
-       tuple(local.checked_head(found, "Ревью архитектуры") for found in ([], [round_verdict("a" * 40)],
-                                                                          [round_verdict("a" * 40), round_verdict("b" * 40)])))
+with tempfile.TemporaryDirectory() as folder:
+    git("init", "-q", cwd=folder)
+    heads = []
+    for number in range(3):
+        git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", f"c{number}",
+            cwd=folder)
+        heads.append(git("rev-parse", "HEAD", cwd=folder))
+    git("checkout", "-q", "--orphan", "other", cwd=folder)
+    git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", "other", cwd=folder)
+    rebased = git("rev-parse", "HEAD", cwd=folder)
+    rounds = [{"head": heads[0]}, {"head": heads[1]}, {"head": rebased}]
+    local.verdicts(rounds, heads[0], ["code"])
+    local.verdicts(rounds, heads[1], ["code"])
+    local.verdicts(rounds, heads[1], ["architecture"])
+    local.verdicts(rounds, rebased, ["code"])
+    report("база дельты прохода - голова прошлого круга с его принятым вердиктом из состояния задачи; проход без вердикта и чужая голова - полный дифф",
+           ("", heads[0], heads[1], heads[1], ""),
+           (local.round_head(rounds[:1], "code", heads[0], folder), local.round_head(rounds[:2], "code", heads[1], folder),
+            local.round_head(rounds, "code", heads[2], folder), local.round_head(rounds, "architecture", heads[2], folder),
+            local.round_head(rounds[:1], "architecture", heads[1], folder)))
 
 quiet = "".join(f"{number}. неприменимо: дифф не трогает этот класс проверки, доказательств нет\n" for number in range(1, 31))
 spoken = quiet + "Суждение: правка ломает обработку пустого ввода."
