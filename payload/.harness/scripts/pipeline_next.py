@@ -930,7 +930,7 @@ def running(root: Path) -> bool:
 
 def on_stop(root: Path, state: dict, transcript: str = "") -> str:
     remember(root, state, transcript)
-    if running(root):
+    if running(root) or session_log.subagent_pending(state):
         return ""
     step = evaluate(root, state)
     key = key_of(step)

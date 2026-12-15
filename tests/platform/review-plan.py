@@ -345,6 +345,27 @@ finally:
     vars(pipeline_next).update(kept_engine)
 report("новый подшаг без объявления цикла, остановка при идущей команде без повтора, второй такой же повтор - с --leave",
        ["same", "same", "", "stall"], replies)
+launched = {"toolUseResult": {"status": "async_launched", "agentId": "a1"}}
+returned = {"type": "attachment", "attachment": {"type": "queued_command", "prompt": "<task-notification>\n<task-id>a1</task-id>"}}
+kept_engine = {name: getattr(pipeline_next, name) for name in patched}
+vars(pipeline_next).update(patched)
+stored.clear()
+with tempfile.TemporaryDirectory() as folder:
+    journal = Path(folder, "session.jsonl")
+    (Path(folder, "session", "subagents")).mkdir(parents=True)
+    Path(folder, "session", "subagents", "agent-a1.jsonl").write_text("{}\n", encoding="utf-8")
+    watched = {"entry": {}, "agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}}
+    shown[:], held[0] = [pipeline_next.Step("simplify", "запусти субагента", key="change/simplify")], False
+    try:
+        waits = []
+        for items in ([launched], [launched], [launched, returned]):
+            journal.write_text("".join(json.dumps(item) + "\n" for item in items), encoding="utf-8")
+            reply = pipeline_next.on_stop(Path(ROOT), watched)
+            waits.append("" if not reply else "same" if reply == shown[0].text else "stall")
+    finally:
+        vars(pipeline_next).update(kept_engine)
+report("пока асинхронный субагент шага не вернул отчет, остановки молчат и не считаются повтором; после отчета шаг подается без цикла",
+       ["", "", "same"], waits)
 replaced = SimpleNamespace(**{**vars(readied), "pull": SimpleNamespace(draft=True, body="", number=8)})
 report("после шага ready шаг ready закрыт только для этого PR, шаг PR не требует черновик", (None, False, True),
        (facts_review.ready(readied, {}, {}), getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft",

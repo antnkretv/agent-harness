@@ -613,6 +613,11 @@ def spoke(state: dict, mark: dict) -> bool:
     return bool(runner(state).said(items[mark.get("items", 0):] if mark.get("journal") == path else items))
 
 
+def subagent_pending(state: dict) -> bool:
+    path = transcript(state) if journaled(state) else ""
+    return bool(path) and os.path.isfile(path) and runner(state).pending(path)
+
+
 def subagent_items(found, path: str) -> list:
     return [item for log in (path, *found.subjournals(path)) for item in journal(log)]
 
