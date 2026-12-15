@@ -358,6 +358,16 @@ finally:
 report("новый подшаг без объявления цикла, остановка при идущей команде без повтора, второй такой же повтор - с --leave",
        ["same", "same", "", "stall"], replies)
 from datetime import datetime, timezone
+import agent_claude_code
+
+claude = object.__new__(agent_claude_code.ClaudeCode)
+asked = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t9", "name": "Agent", "input": {"prompt": "проход code"}}]}}
+launch = {"type": "user", "toolUseResult": {"status": "async_launched", "agentId": "a9"},
+          "message": {"content": [{"type": "tool_result", "tool_use_id": "t9", "content": "Async agent launched"}]}}
+side = {"isSidechain": True, "agentId": "a9", "type": "assistant", "message": {"content": [{"type": "text", "text": "вердикт code"}]}}
+notice = {"type": "user", "message": {"content": [{"type": "text", "text": "<task-notification>\n<task-id>a9</task-id>"}]}}
+report("ответ фонового субагента засчитывается после уведомления блоками текста, до уведомления - нет", ("", "вердикт code"),
+       (claude.subagents([asked, launch, side])[0][1], claude.subagents([asked, launch, side, notice])[0][1]))
 
 launched = {"toolUseResult": {"status": "async_launched", "agentId": "a1"}}
 returned = {"type": "attachment", "attachment": {"type": "queued_command", "prompt": "<task-notification>\n<task-id>a1</task-id>"}}

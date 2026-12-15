@@ -89,8 +89,8 @@ class ClaudeCode(Agent):
             origin = attachment.get("origin") if isinstance(attachment.get("origin"), dict) else {}
             if origin.get("handback"):
                 handed[origin.get("from")] = origin.get("handbackReportText")
-            spoken = item.get("message", {}).get("content") if item.get("type") == "user" and isinstance(item.get("message"), dict) else ""
-            notified.update(NOTIFIED.findall(f"{attachment.get('prompt') or ''}{spoken if isinstance(spoken, str) else ''}"))
+            spoken = reply_text(item.get("message", {}).get("content")) if item.get("type") == "user" and isinstance(item.get("message"), dict) else ""
+            notified.update(NOTIFIED.findall(f"{attachment.get('prompt') or ''}{spoken}"))
             result = item.get("toolUseResult") if isinstance(item.get("toolUseResult"), dict) else {}
             for block in uses(item, "tool_result"):
                 results[block.get("tool_use_id")] = (result, block.get("content"))
