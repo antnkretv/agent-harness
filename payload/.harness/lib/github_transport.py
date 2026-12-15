@@ -16,6 +16,7 @@ REPO = re.compile(r"[\w.-]+/[\w.-]+")
 HTTP = re.compile(r"HTTP (\d{3})")
 
 TIMEOUT = 60
+LOGIN_TIMEOUT = 10
 READ_ATTEMPTS = 3
 TRANSIENT_ERRORS = ("tls handshake timeout", "timed out", "i/o timeout", "connection reset",
                     "unexpected eof", "eof occurred", "temporary failure in name resolution",
@@ -66,7 +67,7 @@ class Api:
     def gh(self, *args: str, payload: str | None = None, read_only: bool = False, token: str | None = None) -> str:
         if shutil.which("gh") is None:
             raise self.unavailable(msg("github_no_gh"))
-        env = {name: value for name, value in os.environ.items() if name not in (TOKEN, "GH_ENTERPRISE_TOKEN", "GITHUB_TOKEN")}
+        env = untokened()
         env["GH_HOST"] = self.host
         token = token or self.token()
         if not token:
@@ -118,12 +119,12 @@ class Api:
         if self.signed_in is None:
             self.signed_in = ""
             if shutil.which("gh"):
-                env = {name: value for name, value in os.environ.items() if name not in (TOKEN, "GH_ENTERPRISE_TOKEN", "GITHUB_TOKEN")}
                 try:
                     done = subprocess.run(["gh", "auth", "token", "--hostname", self.host], capture_output=True, text=True,
-                                          encoding="utf-8", errors="replace", timeout=TIMEOUT, check=False, env=env)
+                                          encoding="utf-8", errors="replace", timeout=LOGIN_TIMEOUT, check=False,
+                                          env=untokened())
                     self.signed_in = done.stdout.strip() if done.returncode == 0 else ""
-                except subprocess.TimeoutExpired:
+                except (subprocess.TimeoutExpired, OSError):
                     pass
             if self.signed_in:
                 SEEN.add(self.signed_in)
@@ -175,6 +176,10 @@ class Api:
 
         return rest.pages(lambda url: self.rest("GET", url), f"{path}?{urlencode(query)}" if query else path,
                           self.refused)
+
+
+def untokened() -> dict[str, str]:
+    return {name: value for name, value in os.environ.items() if name not in (TOKEN, "GH_ENTERPRISE_TOKEN", "GITHUB_TOKEN")}
 
 
 def rest_login(actor: dict) -> str:

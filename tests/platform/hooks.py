@@ -27,7 +27,7 @@ DISPATCH = ".harness/hooks/dispatch.py"
 NEXT_STEP = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py next change"
 AGENT_RUN = ("HARNESS_AGENT_RUN",)
 # Поставщик пробы без репозитория и токена: адаптер отказывает до сети, и task-worktree.py идет дальше без сверки
-# запросов.
+# запросов. Вход gh разработчика пробе не виден: без GH_TOKEN GH_CONFIG_DIR ведет в пустоту.
 OFFLINE = AGENT_RUN + ("GH_TOKEN", "GITLAB_TOKEN", "CI_PROJECT_PATH")
 # Git-хук экспортирует адрес своего репозитория: с ним команды пробы ушли бы в настоящее дерево.
 GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
@@ -49,7 +49,8 @@ def run(argv: list[str], **kwargs) -> subprocess.CompletedProcess:
 
 
 def probe_env(drop: tuple[str, ...] = (), **extra: str) -> dict[str, str]:
-    return {**{name: value for name, value in os.environ.items() if name not in GIT_LOCATION + drop}, **extra}
+    unsigned = {"GH_CONFIG_DIR": os.devnull} if "GH_TOKEN" in drop else {}
+    return {**{name: value for name, value in os.environ.items() if name not in GIT_LOCATION + drop}, **unsigned, **extra}
 
 
 def run_python(path: str, payload: str, *args: str, root: Path = ROOT,
