@@ -1137,7 +1137,7 @@ class Smoke:
             self.check("script_next", wanted in last)
             if wanted not in last:
                 print(done.output[-2000:], flush=True)
-            self.expect("script_manual", self.apply(), reason="Установка не готова")
+            self.expect("script_manual", self.apply(), reason=installer_msg("apply_remediation"))
             cached = kit_cache() / f"{shipped['name']}-{shipped['version']}" / published.name
             sums = cached.with_name(cached.name + ".sha256")
             self.check("script_archive", cached.is_file() and sums.is_file()
