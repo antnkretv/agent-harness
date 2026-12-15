@@ -339,9 +339,9 @@
           "title": "Spec Kit",
           "machineText": [".specify/", "specs/"],
           "plan": {
-            "prompt": ".harness/kit/plan/speckit/plan.md",
-            "implement": ".harness/kit/plan/speckit/implement.md",
-            "ready": ["python3", ".harness/kit/plan/speckit/ready.py"]
+            "prompt": ".harness/kit/prompts/steps/develop/plan/speckit.md",
+            "implement": ".harness/kit/prompts/steps/develop/implement/speckit.md",
+            "ready": ["python3", ".harness/kit/scripts/plan/speckit-ready.py"]
           },
           "fragments": {
             "document-roles": "| `specs/<track>/` | активное требование и план |\n| [`specs/README.md`](../../specs/README.md) | статусы треков |\n| `.specify/memory/constitution.md` | принципы проекта |\n| `.specify/templates/` | шаблоны артефактов Spec Kit |\n",
@@ -362,7 +362,7 @@
           },
           "gates": {
             "requirements-registry": {"gate": ".harness/kit/scripts/check/check-requirements-registry.py"},
-            "spec-tracks": {"gate": ".harness/kit/plan/speckit/tracks.py", "command": ["python3", ".harness/kit/plan/speckit/tracks.py"], "docs": true}
+            "spec-tracks": {"gate": ".harness/kit/scripts/check/check-spec-tracks.py", "command": ["python3", ".harness/kit/scripts/check/check-spec-tracks.py"], "docs": true}
           }
         }
       }

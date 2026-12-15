@@ -6,8 +6,7 @@ import os
 import re
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "..", "scripts", "check"), os.path.join(HERE, "..", "..", "scripts")]
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import ROOT, msg, reported  # noqa: E402
 from docs_checks import readable, report, skill_path, tracked  # noqa: E402
