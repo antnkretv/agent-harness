@@ -401,8 +401,13 @@ if "plan/speckit" in module_paths():
             waiting = facts_change.planned(planning, {}, {})
             report("с --plan шаг plan выдает промпт расширения, пока план не закоммичен",
                    ("plan", plan_text), (getattr(waiting, "variant", ""), getattr(waiting, "values", {}).get("PlanPrompt")))
+            (track / "spec.md").write_text("# Спека\n\n## Требования\n\n- проба\n", encoding="utf-8")
             git("add", "-A", cwd=work)
             commit(work, "plan")
+            report("план без сессии в Clarifications спеки не готов", "plan", getattr(facts_change.planned(planning, {}, {}), "variant", ""))
+            (track / "spec.md").write_text("# Спека\n\n## Clarifications\n\n### Session 2026-12-15\n\n- Q: проба -> A: да\n", encoding="utf-8")
+            git("add", "-A", cwd=work)
+            commit(work, "clarify")
             implement = facts_change.commits(planning, {}, {}) if facts_change.planned(planning, {}, {}) is None else None
             report("закоммиченный план закрывает шаг plan, implement без своих коммитов идет по промпту расширения",
                    (work / contract["implement"]).read_text(encoding="utf-8").strip(),

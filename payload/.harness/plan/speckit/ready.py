@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from git_command import git  # noqa: E402
 
 TASK = re.compile(r"^- \[[ xX]\] T\d+ ", re.M)
+CLARIFIED = re.compile(r"^## Clarifications[ \t]*\n(?:(?!## ).*\n)*?### Session ", re.M)
 
 
 def main() -> int:
@@ -20,12 +21,12 @@ def main() -> int:
     args = parser.parse_args()
     try:
         track = json.loads(Path(".specify/feature.json").read_text(encoding="utf-8")).get("feature_directory")
-        tasks = Path(track, "tasks.md")
-        text = tasks.read_text(encoding="utf-8")
+        tasks, spec = Path(track, "tasks.md"), Path(track, "spec.md")
+        planned, clarified = TASK.search(tasks.read_text(encoding="utf-8")), CLARIFIED.search(spec.read_text(encoding="utf-8"))
     except (OSError, ValueError, TypeError):
         return 1
-    fresh = git("diff", "--name-only", args.base + "...HEAD", "--", str(tasks), cwd=os.getcwd(), check=False)
-    return 0 if TASK.search(text) and fresh else 1
+    fresh = git("diff", "--name-only", args.base + "...HEAD", "--", str(tasks), str(spec), cwd=os.getcwd(), check=False).split()
+    return 0 if planned and clarified and len(fresh) == 2 else 1
 
 
 if __name__ == "__main__":
