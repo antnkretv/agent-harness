@@ -491,12 +491,13 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 #### `ci/alerts`
 
-Разбор горящих алертов агентом в CI; требует `git/github` и `tracker/github-issues`. Расширение ставит
-конвейер `alerts.yml`, шаги и инструмент телеметрии `alerts.py` и промпт агента. Отбор
-читает алерты через Grafana и ведет issue на ключ алерта; агент читает Prometheus, Loki и Tempo
-через прокси источников той же Grafana по путям маршрута раннера разбора
-([как идет разбор](#как-идет-разбор)). Выключен - алерты разбирает дежурный. Токен записи
-агента - секрет `GH_TOKEN`. Исполнителя задает `ci/alerts.agent` ([агенты в CI](#агенты-в-ci)).
+Разбор горящих алертов агентом в CI; требует `tracker/github-issues` или `tracker/gitlab-issues`: Jira не
+переоткрывает задачи. Расширение ставит конвейер `alerts.yml`, у GitLab еще `alerts-triage.yml` дочернего
+конвейера разбора, `alerts.py` и промпт агента. Отбор читает алерты через Grafana и ведет задачу на ключ
+алерта; агент читает Prometheus, Loki и Tempo через прокси той же Grafana по путям маршрута раннера ([как
+идет разбор](#как-идет-разбор)). У GitLab отбор поднимает расписание на `git.settings.baseBranch` с
+переменными `HARNESS_PIPELINE=1` и `HARNESS_ALERTS=1`, повтор - ручной конвейер с ними и
+`HARNESS_ALERTS_ISSUE=<номер>`. Токен записи агента - `GH_TOKEN` или `GITLAB_TOKEN`.
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
@@ -505,8 +506,8 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 | `ci/alerts.alertmanager` | `decision` | `text` | источник Alertmanager в Grafana для ссылок issue |
 | `ci/alerts.header` | `decision` | `text` | заголовок маршрута раннера у запроса с учетными данными |
 | `ci/alerts.pathsFile` | `fact` | `text` | Python-файл словаря `GRAFANA_OPS_PATHS` путей маршрута |
-| `ci/alerts.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора |
-| `ci/alerts.selectRunnerVar` | `decision` | `text` | переменная репозитория с метками раннеров отбора |
+| `ci/alerts.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора; у GitLab - `harness` |
+| `ci/alerts.selectRunnerVar` | `decision` | `text` | переменная репозитория GitHub с метками раннеров отбора |
 | `ci/alerts.severities` | `decision` | `texts` | значения `severity` для разбора в порядке приоритета |
 | `ci/alerts.component` | `decision` | `text` | метка компонента, вторая часть ключа issue |
 | `ci/alerts.group` | `decision` | `text` | метка группы ошибки, третья часть ключа issue |
@@ -517,7 +518,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 
 #### Как идет разбор
 
-1. **Отбор (`select`):** раз в 10 минут или ручным запуском без номера issue читает через Grafana
+1. **Отбор (`select`):** по расписанию (у GitHub - раз в 10 минут) или вручную без номера issue читает через Grafana
    горящие алерты без сайленса и подавления со значением `severity` из `ci/alerts.severities`.
    Ключ issue - `alertname`, метка `ci/alerts.component` и значение метки `ci/alerts.group`,
    если она есть у алерта. На ключ заводится одно issue с меткой `ci/alerts.label`. Новое
@@ -546,15 +547,15 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
    `<!-- alert-analysis: N -->` после начала сессии. В нем подтвержденная внешняя причина
    (`alert-result: external`) или PR (`alert-result: pr` и `alert-pr`) со ссылкой на issue в описании
    PR агента либо в комментарии агента после начала сессии. PR смержен либо открыт под меткой
-   `review.labels.managed` с запросом круга: меткой `review.labels.request` или прогоном ревью на текущей голове. Учетную запись агента дает `GH_TOKEN`. Без него отбор
-   считает агента выключенным.
+   `review.labels.managed` с запросом круга: меткой `review.labels.request` или прогоном ревью на текущей голове. Учетную запись агента дает `GH_TOKEN`, у
+   GitLab - `GITLAB_TOKEN`; у GitHub без `GH_TOKEN` отбор считает агента выключенным.
    Неизвестная причина оставляет разбор незавершенным. Итог - комментарий-подтверждение с маркером
    `alert-completed` или `alert-failed`.
 
-Задания идут в окружении `ci/alerts.environment`. Отбор идет только с `git.settings.baseBranch` на раннерах
-из переменной репозитория `ci/alerts.selectRunnerVar`; пока она пуста, конвейер не запускается.
-Без этой настройки отбор, как и разбор, идет на `git/github.runners.alerts`; переменная вида
-`alerts` в `git/github.runnerVariables` заменяет метки.
+У GitHub задания идут в окружении `ci/alerts.environment`, отбор - с `git.settings.baseBranch` на раннерах из
+переменной `ci/alerts.selectRunnerVar` (пуста - конвейер не идет), без нее, как и разбор, - на
+`git/github.runners.alerts`, а переменная `alerts` в `git/github.runnerVariables` заменяет метки. У GitLab
+задания идут в окружении `harness` на `git/gitlab.runners.alerts`, а частоту отбора задает расписание.
 
 ### `stands`
 

@@ -84,9 +84,9 @@
           "runners": {
             "shape": "object",
             "kind": "decision",
-            "default": {"gates": [], "review": [], "issue": [], "release": []},
+            "default": {"gates": [], "review": [], "issue": [], "alerts": [], "release": []},
             "each": {"shape": "texts"},
-            "keyRequires": {"gates": ["ci/gates"], "review": ["ci/review"], "issue": ["ci/issue"], "release": ["release"]}
+            "keyRequires": {"gates": ["ci/gates"], "review": ["ci/review"], "issue": ["ci/issue"], "alerts": ["ci/alerts"], "release": ["release"]}
           }
         },
         "workflows": {"check": ".gitlab/ci/harness.yml", "review": ".gitlab/ci/review-round.yml", "release": ".gitlab/ci/release.yml"}
@@ -277,7 +277,7 @@
           "title": "Разбор алертов",
           "off": {"reason": "разбор алертов агентом в CI не подключен"},
           "secretsUse": "отбор и разбор алертов в CI; нужны с первого срабатывания алерта",
-          "requires": ["git/github", "tracker/github-issues"],
+          "requires": ["tracker/github-issues|tracker/gitlab-issues"],
           "settings": {
             "agent": {"shape": "choice", "values": ["claude-code", "codex", "cursor"], "kind": "decision", "default": "cursor"},
             "grafana": {

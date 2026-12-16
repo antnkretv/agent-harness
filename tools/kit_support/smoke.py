@@ -853,6 +853,24 @@ class Smoke:
         self.expect("gitlab_release_flow", [sys.executable, ".harness/tests/release-flow.py"])
         self.expect("gitlab_issues", [sys.executable, ".harness/tests/gitlab-issues.py"])
 
+    def gitlab_issues(self) -> None:
+        """GitLab с трекером GitLab Issues и разбором алертов: задания алертов ставятся и подключаются, verify
+        проходит, а самопроверка адаптера GitLab в этом дереве проходит."""
+        self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
+        answers = (SMOKE_ANSWERS[0], "git=gitlab", "git.extensions.gitlab.settings.project=acme/platform/smoke",
+                   "git.extensions.gitlab.settings.url=https://gitlab.example.com", "modules.tracker=gitlab-issues",
+                   *GITLAB_ANSWERS, "modules.ci.extensions.alerts=on",
+                   "modules.ci.extensions.alerts.settings.grafana=https://telemetry.example.com")
+        if not self.configure("gitlab_issues_configure", *answers):
+            return
+        self.check("gitlab_alerts_files", all((self.repo / ".gitlab/ci" / name).is_file() for name in ("alerts.yml", "alerts-triage.yml"))
+                   and "local: .gitlab/ci/alerts.yml" in self.read(".gitlab-ci.yml"))
+        self.commit("chore: установка комплекта")
+        self.expect("gitlab_issues_verify", self.harness("verify"))
+        self.settled("gitlab+gitlab-issues")
+        shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
+        self.expect("gitlab_alerts_adapter", [sys.executable, ".harness/tests/gitlab-alerts.py"])
+
     def linted(self, tool: str, title: str) -> str:
         payload = json.dumps({"tool_name": "mcp__gitlab__" + tool, "tool_input": {"title": title}}, ensure_ascii=False)
         done = run(["bash", "-c", f"printf '%s' '{payload}' | {sys.executable} .harness/kit/hooks/forge-text-lint.py"], self.repo)
@@ -1414,10 +1432,12 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         matrix.matrix(full)
         hosted = Smoke(kit_folder, [], root / "gitlab")
         hosted.gitlab_jira()
+        issues = Smoke(kit_folder, [], root / "gitlab-issues")
+        issues.gitlab_issues()
         sides = []
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, signed, tokenless, matrix, hosted, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, signed, tokenless, matrix, hosted, issues, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

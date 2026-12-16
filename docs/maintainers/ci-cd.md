@@ -16,7 +16,7 @@
 | GitLab `events.yml` | `ci/review`, `ci/issue` | вебхук | маршрут события в рабочий конвейер |
 | `issue.yml` у GitHub и GitLab | `ci/issue` | обращение к агенту, конец круга | сессия агента задач |
 | `release.yml`, `release-cut.yml`, `project-deploy.yml` | `release/tag-flow` | push в `git.settings.releaseBranch`, ручной | [релиз](../reference/release.md#конвейер-релиза) |
-| `alerts.yml` | `ci/alerts` | расписание, ручной | [разбор алертов](../reference/harness-parameters.md#как-идет-разбор) |
+| `alerts.yml` у GitHub и GitLab, GitLab `alerts-triage.yml` | `ci/alerts` | расписание, ручной | [разбор алертов](../reference/harness-parameters.md#как-идет-разбор) |
 
 Файлы CI ставит расширение поставщика кода, модули добавляют свои поверх. Пул раннеров вида задания
 - настройка `runners` поставщика кода.

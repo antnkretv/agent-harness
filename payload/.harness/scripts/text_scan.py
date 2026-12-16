@@ -27,6 +27,7 @@ BORROWED_REGISTRY = {
     ".harness/project/checks/": ".harness/kit/scripts/messages.env",
     ".github/workflows/": ".harness/kit/scripts/messages.env",
     ".github/actions/": ".harness/kit/scripts/messages.env",
+    ".gitlab/ci/": ".harness/kit/scripts/messages.env",
     **{folder: ".harness/kit/messages.env" for folder in AGENT_DIRS},
 }
 

@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 import forge
 import rest
 import tracker
-from manifest import module_paths, required
+from manifest import methodology, module_paths, required
 from platform_messages import msg
 
 SERVER = "https://gitlab.com"
@@ -34,6 +34,8 @@ EVENT_PIPELINE_AT = "HARNESS_EVENT_PIPELINE_AT"
 REPEAT_LIMIT = 1000
 REPEAT_SKEW = 60
 IDLE_PIPELINES = ("canceled", "skipped")
+FINISHED_PIPELINES = ("success", "failed", "canceled", "skipped")
+PARENT_RUN = "HARNESS_PARENT_PIPELINE"
 TRUSTED_VARIABLE_ROLES = ("maintainer", "owner")
 ROLES = {10: "guest", 20: "reporter", 30: "developer", 40: "maintainer", 50: "owner"}
 HOOK_TIME = "%Y-%m-%d %H:%M:%S UTC"
@@ -222,7 +224,7 @@ class GitLabForge(forge.Forge):
         return self._url("blob", ref, path)
 
     def run_url(self) -> str:
-        if os.environ.get("CI_PIPELINE_URL"):
+        if os.environ.get("CI_PIPELINE_URL") and not os.environ.get(PARENT_RUN):
             return os.environ["CI_PIPELINE_URL"]
         return self._url("pipelines", self.run_id()) if self.run_id() else ""
 
@@ -327,7 +329,26 @@ class GitLabForge(forge.Forge):
         return os.environ.get("GITLAB_CI") == "true"
 
     def run_id(self) -> str:
-        return os.environ.get("CI_PIPELINE_ID", "")
+        return os.environ.get(PARENT_RUN) or os.environ.get("CI_PIPELINE_ID", "")
+
+    def run_finished(self, run: str) -> bool:
+        try:
+            return self._request("GET", f"pipelines/{quoted(run)}").get("status") in FINISHED_PIPELINES
+        except forge.ForgeError as error:
+            if error.status == 404:
+                return True
+            raise
+
+    def review_requested(self, number: int, head: str) -> bool:
+        current = self.change(number)
+        if current is None or current.head_sha != head:
+            return False
+        if forge.review_label() in current.labels:
+            return True
+        prefix = methodology("tokens.statusPrefix") + "/"
+        runs = self._url("pipelines") + "/"
+        return any(name.startswith(prefix) and check.author == self.login() and check.url.startswith(runs)
+                   for name, check in self.commit_results(head).items())
 
     def run_attempt(self) -> str:
         return os.environ.get("CI_JOB_ID", "")

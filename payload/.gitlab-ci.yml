@@ -5,6 +5,7 @@ include:
 {{/if}}{{#if module:ci/review|ci/issue}}  - local: .gitlab/ci/events.yml
 {{/if}}{{#if module:ci/review}}  - local: .gitlab/ci/review.yml
 {{/if}}{{#if module:ci/issue}}  - local: .gitlab/ci/issue.yml
+{{/if}}{{#if module:ci/alerts}}  - local: .gitlab/ci/alerts.yml
 {{/if}}{{#if module:release}}  - local: .gitlab/ci/release.yml
 {{/if}}
 # harness:end core
