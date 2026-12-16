@@ -157,6 +157,10 @@ def edit_cases(work: Path) -> None:
                                   head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: sessions / name,
                                   remembered=lambda name, default=None: facts.get(name, default),
                                   keep=lambda **fields: facts.update(fields))
+        asked = [accepted(lambda question=question: facts_change.note_clarify(
+            context, None, SimpleNamespace(question=[question], assume=False, clarified=False)))
+                 for question in ("Подтверждаете спеку?", "Подтверждаете спеку?\n- да, по спеке к плану\n- нет, правки: ...")]
+        report("вопрос без вариантов отклоняется, с вариантами строками принимается", asked == [False, True], str(asked))
 
         def run(name: str) -> bool:
             changes = []

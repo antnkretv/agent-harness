@@ -58,9 +58,14 @@ def clarified(context, stage: dict, step: dict):
     return act("ask", values)
 
 
+OPTION = re.compile(r"^[ \t]*(?:-|\d+\.)[ \t]+\S", re.M)
+
+
 def note_clarify(context, step, args, head: str = ""):
     from session_log import spoke
 
+    if any(len(OPTION.findall(question)) < 2 for question in args.question or []):
+        raise RuntimeError(msg("gate_question_form"))
     if (args.assume or args.clarified) and module_setting(project(), "agents", "pushback") == "full" \
             and not spoke(context.state, context.remembered("clarify_asked", {})):
         raise RuntimeError(msg("gate_clarify_silent"))
