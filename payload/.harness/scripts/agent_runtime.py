@@ -68,7 +68,6 @@ def run(args: argparse.Namespace) -> int:
                 if not args.read_only_fallback:
                     raise
                 print(annotation("warning", "agent_run_read_only", error), flush=True)
-                workspace.hooks()
                 prompt += "\n\n" + text_templates.prompt("agent/read-only", {"ReadOnlyReason": error})
                 args.mode = "reply"
                 env = environment(args)
