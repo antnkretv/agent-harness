@@ -46,7 +46,7 @@ SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_agent_run", [sys.executable, ".harness/tests/agent-run.py"]),
               ("self_text_forms", [sys.executable, ".harness/tests/text-forms.py"]),
               ("self_agent_cli", [sys.executable, ".harness/tests/agent-cli.py"]),
-              ("self_release_notify", [sys.executable, ".harness/tests/release-notify.py"]),
+              ("self_release_flow", [sys.executable, ".harness/tests/release-flow.py"]),
               ("self_agent_failure", [sys.executable, ".harness/tests/agent-failure.py"]))
 
 ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
@@ -832,6 +832,7 @@ class Smoke:
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect("gitlab_change", [sys.executable, ".harness/tests/gitlab-change.py"])
         self.expect("gitlab_setup", [sys.executable, ".harness/tests/gitlab-setup.py"])
+        self.expect("gitlab_release_flow", [sys.executable, ".harness/tests/release-flow.py"])
 
     def linted(self, tool: str, title: str) -> str:
         payload = json.dumps({"tool_name": "mcp__gitlab__" + tool, "tool_input": {"title": title}}, ensure_ascii=False)

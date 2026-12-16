@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
 import text_templates  # noqa: E402
 from areas import deploy_areas, load_map, resolve  # noqa: E402
-from ci_common import (BACK_PREFIX, BASE_BRANCH, CUT_PREFIX, GitError, annotation, fail, forge, git,  # noqa: E402
+from ci_common import (BACK_PREFIX, BASE_BRANCH, CUT_PREFIX, LOADER, GitError, annotation, fail, forge, git,  # noqa: E402
                        msg, opened_from, opened_into, release_branches, release_flow, tracker, unchecked)
 
 PREFIX = "v"
@@ -36,6 +36,8 @@ def plan(ref: str, major: bool, version: str = "", *,
         tag = prefix + version.removeprefix("v")
         if tag not in {name for _, name in known}:
             fail("release_no_such_tag", tag)
+        if not git("cat-file", "-t", f"{tag}:{LOADER}", check=False):
+            fail("release_rollback_unharnessed", tag)
         return {"mode": "rollback", "tag": tag, "previous": "", "sha": git("rev-parse", f"{tag}^{{commit}}")}
 
     sha = git("rev-parse", f"{ref}^{{commit}}")

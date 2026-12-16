@@ -85,7 +85,7 @@ PAT с правами записи Contents, Pull requests и Workflows. Workflo
 **Ручной запуск и откат.** У GitHub ручной запуск `release.yml` с `major` повышает major, с
 `version=vX.Y.Z` - выкладывает коммит этого тега без нового тега. У GitLab ручной конвейер на
 `git.settings.releaseBranch` несет переменную `HARNESS_RELEASE`: `head` - релиз головы ветки, `major` - релиз с
-повышением major, `vX.Y.Z` - откат на выпущенную версию.
+повышением major, `vX.Y.Z` - откат на выпущенную версию. Тег старше установки harness план отклоняет.
 
 ## Сессия релиза
 
