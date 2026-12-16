@@ -491,19 +491,21 @@ class Smoke:
         установки, которую пишет установщик."""
         path, log = self.traced("python3")
 
-        def installs(*commands: list[str]) -> int:
+        def installs(*commands: list[str], unrecorded: bool = False) -> int:
             log.unlink(missing_ok=True)
+            if unrecorded:
+                record_path(self.repo).unlink(missing_ok=True)
             for command in commands:
                 run(command, self.repo, {"PATH": path})
-            return log.read_text(encoding="utf-8").count("ah.py install") if log.is_file() else 0
+            return log.read_text(encoding="utf-8").count("ah.py install") if log.is_file() and record_path(self.repo).is_file() else 0
 
+        merge, detach = ["git", "merge", "-q", "--ff-only", "same"], ["git", "switch", "-q", "--detach", "develop"]
         run(["git", "switch", "-qc", "same"], self.repo)
         self.write("README.md", "# smoke same\n")
         self.commit("docs: правка вне комплекта")
-        self.check("githooks_unchanged_skip", installs(["git", "switch", "-q", "--detach", "develop"],
-                                                       ["git", "merge", "-q", "--ff-only", "same"]) == 0)
-        record_path(self.repo).unlink()
-        self.check("githooks_unrecorded_install", installs(["git", "switch", "-q", "develop"]) == 1 and record_path(self.repo).is_file())
+        self.check("githooks_unchanged_skip", installs(detach, merge) == 0)
+        self.check("githooks_unrecorded_checkout", installs(["git", "switch", "-q", "develop"], unrecorded=True) == 1)
+        self.check("githooks_unrecorded_merge", installs(detach) == 0 and installs(merge, unrecorded=True) == 1)
         self.check("githooks_changed_install", installs(["git", "switch", "-q", "--detach", self.base], ["git", "switch", "-q", "develop"]) == 1)
         run(["git", "branch", "-qD", "same"], self.repo)
 
