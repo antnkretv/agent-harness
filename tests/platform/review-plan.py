@@ -526,7 +526,7 @@ with tempfile.TemporaryDirectory() as folder:
     (work / "round.json").write_text(json.dumps({"head_sha": HEAD, "passes": [{"id": "code"}]}), encoding="utf-8")
     rerun = SimpleNamespace(pull=SimpleNamespace(number=1, url=""), state={"agent": "claude-code", "rounds": redone},
                             data={"path": str(work)}, steps=[("review", {"id": "review", "done": ["reviewed"]})],
-                            memo=lambda key, factory: {"review": ({}, set(), []), "pending": waited}[key],
+                            memo=lambda key, factory: {"review": ({}, set(), []), "pending": waited}[key], now=lambda: "",
                             answer=lambda stage, step, outcome: SimpleNamespace(text=outcome.variant))
     kept_workspace = task_workspace.Workspace
     task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
