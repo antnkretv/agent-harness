@@ -372,12 +372,13 @@ def task_report(tree: str, template: str, branch: str, head: str) -> tuple[str, 
     folder = session_folder(Path(tree))
     found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
         if folder and folder.is_dir() else []
+    fits = []
     for path in found:
         data = text_data.marked(path.read_text(encoding="utf-8"), template)
         if (data.get("SHA") and data.get("Branch") == branch
                 and git_run("merge-base", "--is-ancestor", data["SHA"], head, cwd=tree, check=False).returncode == 0):
-            return str(path), data
-    return "", {}
+            fits.append((int(git_run("rev-list", "--count", data["SHA"], cwd=tree).stdout), str(path), data))
+    return max(fits, key=lambda fit: fit[0], default=(0, "", {}))[1:]
 
 
 def form_text(name: str, body: str) -> str:
