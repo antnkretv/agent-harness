@@ -110,12 +110,12 @@ def kit_files(root: str) -> list[str]:
 
 
 def missing_stages(root: str, kit_file: str) -> tuple[str, list[str]] | None:
-    needed = {stage for path in kit_files(root) for stage in STAGE.findall(read(root, path) or "")}
+    needed = dict.fromkeys(stage for path in kit_files(root) for stage in STAGE.findall(read(root, path) or ""))
     for path in [ENTRY, *reversed([path.lstrip("/") for path in project_files(root, kit_file)])]:
         text = read(root, path) or ""
         listed = stages(BLOCK.sub("", text) if path == ENTRY else text)
         if listed is not None:
-            lost = sorted(needed - set(listed))
+            lost = [stage for stage in needed if stage not in listed]
             return (path, lost) if lost else None
     return None
 
@@ -146,7 +146,7 @@ def aligned(root: str, path: str, kit_file: str) -> str:
     if lost:
         start = next(index for index, line in enumerate(lines) if line.startswith("stages:"))
         if uncommented(lines[start][len("stages:"):]).strip():
-            cut = lines[start].rindex("]")
+            cut = len(uncommented(lines[start])) - 1
             lines[start] = lines[start][:cut].rstrip() + ", " + ", ".join(lost) + lines[start][cut:]
         else:
             last = start
