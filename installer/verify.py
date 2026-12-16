@@ -300,7 +300,7 @@ def app_entries(root: Path, project: dict) -> list[Finding]:
 
 
 def stack_files(root: Path, project: dict) -> list[Finding]:
-    folders = dict.fromkeys(str(app.get("path") or ".") for app in manifest_defaults().dotnet_apps(project))
+    folders = dict.fromkeys(Path(app["solution"]).parent.as_posix() for app in manifest_defaults().dotnet_apps(project))
     return [finding for folder in folders for finding in app_pin(root, folder)]
 
 

@@ -115,7 +115,7 @@
 | Стек | Адаптер | Требования к проекту |
 | --- | --- | --- |
 | `node` | путь `stack/node` | `package.json` с lock-файлом, `.node-version`, границы слоев ESLint ([node](gates.md#node)) |
-| `dotnet` | путь `stack/dotnet` | `global.json` с версией SDK в каталоге приложения или выше (без него `verify` отказывает), `Directory.Packages.props`, проекты решения внутри `apps[].path` |
+| `dotnet` | путь `stack/dotnet` | `global.json` с версией SDK у решения или выше (без него `verify` предупреждает), `Directory.Packages.props`, проекты решения внутри `apps[].path` |
 | `python`, `go`, `jvm`, `other` | нет | `entries.architecture` с `command` или `"enabled": false` ([гейт стека](gates.md#стек-без-адаптера)) |
 
 Стек с адаптером включает путь `stack/<стек>` приложением `apps[]` с этим стеком; отдельного выбора стека нет. По `solution` приложения `dotnet` ставятся SDK, импорт журнала диагностик и `dotnet restore`.
