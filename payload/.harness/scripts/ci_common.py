@@ -273,6 +273,7 @@ def place_trusted(tree: str) -> None:
     shutil.copytree(os.path.realpath(kit), target)
     links = record.get("links", {}) if isinstance(record.get("links"), dict) else {}
     tracked = set(git("ls-files", "-z", "--", *links, cwd=tree).split("\0")) if links else set()
+    placed = [KIT_LINK]
     for link, place in links.items():
         path = os.path.join(tree, link)
         if link in tracked or any(name.startswith(link + "/") for name in tracked) or not within(tree, path):
@@ -280,10 +281,22 @@ def place_trusted(tree: str) -> None:
         cleared(path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         ensure_link(Path(path), Path(tree, place))
+        placed.append(link)
     kept = installed_file(Path(tree))
     kept.parent.mkdir(parents=True, exist_ok=True)
     with open(kept, "w", encoding="utf-8") as handle:
         json.dump(record, handle, ensure_ascii=False, indent=2)
+    excluded(tree, [*placed, kept.relative_to(tree).as_posix()])
+
+
+def excluded(tree: str, paths: list[str]) -> None:
+    target = Path(tree, git("rev-parse", "--git-path", "info/exclude", cwd=tree))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    text = target.read_text(encoding="utf-8") if target.is_file() else ""
+    missing = [line for line in dict.fromkeys("/" + path for path in paths) if line not in text.splitlines()]
+    if missing:
+        with open(target, "a", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n" * (bool(text) and not text.endswith("\n")) + "".join(line + "\n" for line in missing))
 
 
 def within(tree: str, path: str) -> bool:

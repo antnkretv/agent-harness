@@ -5,8 +5,7 @@
 /.harness/project/installed.json
 /.harness/project/install.lock
 /.harness/**/__pycache__/
-{{#if module:ci/review}}/.review-round/
-{{/if}}{{harness.agentLinks}}{{harness.valeIgnore}}# harness:end core
+{{harness.agentLinks}}{{harness.valeIgnore}}# harness:end core
 
 # project:begin
 # project:end

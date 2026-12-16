@@ -47,7 +47,8 @@ SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_text_forms", [sys.executable, ".harness/tests/text-forms.py"]),
               ("self_agent_cli", [sys.executable, ".harness/tests/agent-cli.py"]),
               ("self_release_flow", [sys.executable, ".harness/tests/release-flow.py"]),
-              ("self_agent_failure", [sys.executable, ".harness/tests/agent-failure.py"]))
+              ("self_agent_failure", [sys.executable, ".harness/tests/agent-failure.py"]),
+              ("self_trusted_tree", [sys.executable, ".harness/tests/trusted-tree.py"]))
 
 ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
           and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")
@@ -844,9 +845,6 @@ class Smoke:
                    and self.said(".harness/kit/messages.env", "tracker_issue_unreadable", said[0]))
         self.token_source()
         self.settled("gitlab+jira")
-        for name in ("plan.json", "pipeline-audit.json", "code.stage"):
-            self.write(".review-round/" + name, "{}")
-        self.check("review_artifacts_clean", self.clean())
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect("gitlab_change", [sys.executable, ".harness/tests/gitlab-change.py"])
         self.expect("gitlab_setup", [sys.executable, ".harness/tests/gitlab-setup.py"])
