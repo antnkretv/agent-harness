@@ -171,6 +171,7 @@ def opened_from(branch: str):
 def threads_resolved(number: int) -> bool:
     from review_evidence import human_note, signed
     from review_policy import head_of
+    from text_data import marks
 
     forge = importlib.import_module("forge")
     threads = forge.review_threads(number)
@@ -178,7 +179,11 @@ def threads_resolved(number: int) -> bool:
         return False
     notes = forge.notes(number)
     asked = max((note.created for note in notes if human_note(note) and note.member), default="")
-    return asked <= max((note.created for note in notes if signed(note.body) and not head_of(note.body)), default="")
+    return asked <= max((note.created for note in notes if signed(note.body) and not head_of(note.body)
+                         and not {data.get("template") for _, data in marks(note.body)} & PIPELINE_NOTES), default="")
+
+
+PIPELINE_NOTES = {"comment/round-result", "comment/cost", "comment/review-stalled", "comment/review-guard"}
 
 
 def release_branches() -> tuple[str, str]:

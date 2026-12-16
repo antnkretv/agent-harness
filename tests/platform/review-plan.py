@@ -323,9 +323,11 @@ answered = forge.Note(id="2", author="human", member=True, created="2026-01-03T0
 verdict = forge.Note(id="3", author="human", member=True, created="2026-01-04T00:00:00Z",
                      body=text_data.mark("review/verdict", {"SHA": HEAD}) + "\n\n<!-- agent -->")
 outsider = forge.Note(id="4", author="guest", member=False, created="2026-01-05T00:00:00Z", body="спам")
+costed = forge.Note(id="5", author="human", member=True, created="2026-01-06T00:00:00Z",
+                    body="Разработку вел: x\n\n" + text_data.mark("comment/cost", {"Usage": "{}"}) + "\n\n<!-- agent -->")
 outcomes = []
 try:
-    for notes in ([asked], [asked, verdict], [asked, answered], [asked, answered, outsider]):
+    for notes in ([asked], [asked, verdict], [asked, answered], [asked, answered, outsider], [asked, costed]):
         forge.review_threads, forge.notes = (lambda number: []), (lambda number, notes=notes: notes)
         try:
             readiness.ready_threads(SimpleNamespace(number=7))
@@ -334,8 +336,8 @@ try:
             outcomes.append("blocked")
 finally:
     del forge.review_threads, forge.notes
-report("комментарий участника в PR без ответа агента останавливает ready, вердикт комплекта ответом не считается",
-       ["blocked", "blocked", "passed", "passed"], outcomes)
+report("комментарий участника в PR без ответа агента останавливает ready, вердикт и отчет стоимости ответом не считаются",
+       ["blocked", "blocked", "passed", "passed", "blocked"], outcomes)
 kept_update, pipeline_next.update = pipeline_next.update, lambda root, change: change(readied.state)
 try:
     facts_review.ready_journal(SimpleNamespace(readiness=SimpleNamespace(ready_inputs=lambda: None, ready=lambda: 0), snapshot=dict,
