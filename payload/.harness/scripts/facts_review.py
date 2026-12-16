@@ -109,12 +109,12 @@ def round_limit(context) -> int | None:
     return None if rounds == "max" else int(rounds) + context.state.get("facts", {}).get("rounds_added", 0)
 
 
-def limited(context, spent: int) -> str:
+def limited(context, spent: int, extend: bool = False) -> str:
     limit = round_limit(context)
     if limit is None or spent < limit:
         return ""
     asked = context.remembered("limit_asked") == context.head
-    if asked and context.remembered("limit_heard"):
+    if extend and asked and context.remembered("limit_heard"):
         context.keep(rounds_added=context.remembered("rounds_added", 0) + 1, limit_asked=None, limit_heard=None)
         return ""
     if not asked:
@@ -346,7 +346,7 @@ def request_round(context, step, args, head: str = ""):
     answered = max((moment(found[entry["id"]]["at"]) for entry in waiting if found.get(entry["id"], {}).get("sha") == head), default=0)
     opened = any(item["head"] == head and moment(item["at"]) > answered for item in context.state["rounds"])
     if waiting and not opened and not left \
-            and (refusal := limited(context, max(len(history(context)[1]), requested(context.state["rounds"])))):
+            and (refusal := limited(context, max(len(history(context)[1]), requested(context.state["rounds"])), extend=True)):
         raise RuntimeError(refusal)
     if left and not ancestor(context, left["head"], head):
         raise RuntimeError(msg("gate_round_uncollected", left["head"][:9]))

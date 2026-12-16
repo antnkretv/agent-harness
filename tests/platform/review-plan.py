@@ -509,16 +509,17 @@ report("предел кругов считает запрошенные круг
 
 extended = bounded({"entry": {"rounds": "2"}, "rounds": []})
 facts_review.heard(extended.state)
-early = bool(facts_review.limited(extended, 2))
-silent = bool(facts_review.limited(extended, 2))
+early = bool(facts_review.limited(extended, 2, extend=True))
+silent = bool(facts_review.limited(extended, 2, extend=True))
 facts_review.heard(extended.state)
-answered = facts_review.limited(extended, 2)
+kept = bool(facts_review.limited(extended, 2)), facts_review.round_limit(extended)
+answered = facts_review.limited(extended, 2, extend=True)
+report("на пределе «Ready» и «черновик» через next круг не дают, «еще круг» через --run review поднимает предел после реплики человека",
+       (True, True, (True, 2), "", 3), (early, silent, kept, answered, facts_review.round_limit(extended)))
 facts_review.limited(extended, 3)
 facts_review.heard(extended.state)
 extended.head = "1" * 40
-moved_on = bool(facts_review.limited(extended, 3))
-report("предел кругов поднимает на круг только реплика человека после вопроса на пределе этой головы",
-       (True, True, "", 3, True), (early, silent, answered, facts_review.round_limit(extended), moved_on))
+report("ответ человека на пределе прошлой головы предел не поднимает", True, bool(facts_review.limited(extended, 3, extend=True)))
 direct = bounded({"entry": {"rounds": "1"}, "rounds": [{**spent[1], "passes": ["code"]}], "agent": "claude-code"})
 vars(direct).update(pull=SimpleNamespace(number=1, url=""), steps=[], data={"path": ""},
                     memo=lambda key, factory: {"review": ({}, set(), []), "pending": [{"id": "code"}]}[key])
