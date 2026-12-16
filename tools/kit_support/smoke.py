@@ -662,6 +662,12 @@ class Smoke:
         """Обновление до следующей версии ставит ее файлы, а повторный apply ничего не меняет."""
         written = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("defaults_written", {"files", "lines"} <= set(written))
+        self.write(".github/workflows/project-check.yml", "on: workflow_call\n")
+        self.write(".github/workflows/own.yml", "env:\n  HARNESS_PYTHON: .venv/bin/python\n")
+        retired = run(self.apply(), self.repo).stdout
+        self.check("retired_checks_named", installer_msg("remediation_project_check", ".github/workflows/project-check.yml")[:60] in retired
+                   and installer_msg("remediation_harness_python") in retired)
+        self.restore()
 
         def edited(text: str) -> str:
             data = json.loads(text)

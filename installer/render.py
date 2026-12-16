@@ -26,6 +26,7 @@ from .catalog import (
 from .documents import block_of, json_indent, json_text, markers, merge_json, seed_bytes, shipped_values
 from .links import target_of
 from .resources import (
+    SETTINGS,
     agent_links,
     KIT_LINK,
     document_seed,
@@ -427,4 +428,15 @@ def remediation(root: Path, project: dict) -> list[str]:
         lines += [msg("remediation_node_import", app["id"], item) for item in lost]
         if not wired and not role_off(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
+    retired = [path for path in RETIRED_CHECKS if (root / path).is_file()]
+    retired += sorted(path.relative_to(root).as_posix() for path in (root / ".harness/project/ci/check").glob("*.sh"))
+    if retired:
+        lines.append(msg("remediation_project_check", ", ".join(retired)))
+    ci = [*root.glob(".github/workflows/*.yml"), *root.glob(".gitlab/ci/*.yml"), root / ".gitlab-ci.yml", root / SETTINGS]
+    if os.environ.get("HARNESS_PYTHON") or any(path.is_file() and "HARNESS_PYTHON" in path.read_text(encoding="utf-8", errors="replace")
+                                                for path in ci):
+        lines.append(msg("remediation_harness_python"))
     return lines
+
+
+RETIRED_CHECKS = (".github/workflows/project-check.yml", ".gitlab/ci/project-check.yml")
