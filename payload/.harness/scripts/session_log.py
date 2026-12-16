@@ -642,13 +642,19 @@ def naming(prompt: str) -> re.Pattern:
                       re.IGNORECASE if os.name == "nt" else 0)
 
 
-def issue(prompt: Path, text: str, state: dict) -> None:
+def issue(prompt: Path, text: str, state: dict, kept: tuple[str, str] | None = None) -> None:
+    named = Path(f"{prompt}.named")
+    if kept is None and prompt.is_file() and named.is_file():
+        kept = prompt.read_text(encoding="utf-8"), named.read_text(encoding="utf-8")
     prompt.write_text(text, encoding="utf-8")
+    if kept and kept[0] == text:
+        named.write_text(kept[1], encoding="utf-8")
+        return
     seen = 0
     if journaled(state) and os.path.isfile(path := transcript(state)):
         found = runner(state)
         seen = sum(bool(naming(str(prompt)).search(asked)) for asked, _ in found.subagents(subagent_items(found, path)))
-    Path(f"{prompt}.named").write_text(f"{seen}\n", encoding="utf-8")
+    named.write_text(f"{seen}\n", encoding="utf-8")
 
 
 def answer_digest(text: str) -> str:

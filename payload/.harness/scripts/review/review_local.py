@@ -304,6 +304,8 @@ def run(args: argparse.Namespace) -> int:
 
     workspace, data = task()
     work = str(workspace.review(data, git("rev-parse", "HEAD")))
+    kept = {str(path): (path.read_text(encoding="utf-8"), Path(f"{path}.named").read_text(encoding="utf-8"))
+            for path in Path(work).glob("*.prompt.md") if Path(f"{path}.named").is_file()}
     drop_tree(os.path.join(work, "head"), os.path.join(work, "head", BASE_CONFIG))
     remove_tree(Path(work))
     git("worktree", "prune")
@@ -313,7 +315,7 @@ def run(args: argparse.Namespace) -> int:
     base = os.path.join(head, BASE_CONFIG)
     try:
         prepare_tree(base_ref, head, base)
-        return review(args, base_ref, work, head, base, state)
+        return review(args, base_ref, work, head, base, state, kept)
     except BaseException:
         drop_tree(head, base)
         raise
@@ -345,7 +347,8 @@ def round_head(rounds: list[dict], name: str, head: str, tree: str) -> str:
                  and git_run("merge-base", "--is-ancestor", item["head"], head, cwd=tree, check=False).returncode == 0), "")
 
 
-def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, state: dict) -> int:
+def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, state: dict,
+           kept: dict[str, tuple[str, str]]) -> int:
     kind, rounds = state["agent"], state.get("rounds", [])
     values = local_config(base_reader(base), base)
     reason = text_templates.local_round(values["mark"], args.reason)
@@ -386,7 +389,7 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
         given = context if entry.get("context") else ""
         prompt = os.path.join(work, f"{name}.prompt.md")
         session_log.issue(Path(prompt), pass_prompt(fields["prompt"], base, values["prompt"], base_ref, reason, given, missing,
-                                                    own), state)
+                                                    own), state, kept.get(prompt))
         passes.append({"id": name, "prompt": prompt, "response": os.path.join(work, f"{name}.response.md"), "context": given})
     plan = {"pr": str(args.pr), "head_sha": head_sha, "base_sha": base_sha, "head": head, "base": base,
             "snapshot": snapshot(head), "base_snapshot": snapshot(base), "task_hash": review_evidence.task_hash(int(args.pr)),

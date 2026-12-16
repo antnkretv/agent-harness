@@ -563,10 +563,13 @@ class Smoke:
                                                 ("subagent_other", "Проверь дифф", "Проверь другое", -1),
                                                 ("subagent_path", path, "Проверь дифф", 0),
                                                 ("subagent_path_other", f"Выполни инструкцию из {self.work / 'other' / prompt.name}.", "Проверь дифф", -1),
-                                                ("subagent_path_stale", path, "", -1)):
+                                                ("subagent_path_stale", path, "", -1),
+                                                ("subagent_path_reissued", path, "Проверь дифф", 0)):
                     journal.write_text(json.dumps({"ask": ask, "said": "Находок нет"}, ensure_ascii=False) + "\n", encoding="utf-8")
-                    prompt.write_text(asked + "\n", encoding="utf-8")
-                    if not asked:
+                    prompt.write_text(asked if title.endswith("reissued") else asked + "\n", encoding="utf-8")
+                    if title.endswith("reissued"):
+                        Path(f"{prompt}.named").write_text("0\n", encoding="utf-8")
+                    if not asked or title.endswith("reissued"):
                         self.check(step("subagent_issue", kind), run([sys.executable, "-c", issue], self.repo).returncode == 0)
                     response.unlink(missing_ok=True)
                     self.expect(step(title, kind), [sys.executable, "-c", verify], code, reason="" if code == 0 else str(journal))
