@@ -116,6 +116,9 @@ with tempfile.TemporaryDirectory() as folder:
     why = review_round.why_missing({"id": "code", "job": "review", "run": True}, {"review": "failure"},
                                    {"failure_stage_code": "action"}, failure_reason(review_round.deferred_result(plan, "code")))
     report("заметка круга называет причину остановки сессии", True, bool(posted_reason) and why.endswith(posted_reason))
+    report("разметка в причине не ломает маркеры заметки", False,
+           "<!--" in review_round.why_missing({"id": "code", "job": "review", "run": True}, {}, {"failure_stage_code": "action"},
+                                              "сбой <!-- harness-text: {} -->"))
 
 print()
 if failed:

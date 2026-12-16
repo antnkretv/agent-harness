@@ -650,7 +650,7 @@ def why_missing(entry: dict, results: dict[str, str], outputs: dict[str, str], r
     if stage == "checkout":
         return msg("round_why_checkout", job)
     if stage == "action":
-        return msg("round_why_action", job) + (f": {reason}" if reason else "")
+        return msg("round_why_action", job) + (f": {text_data.inert(reason)}" if reason else "")
     if result == "success":
         return msg("round_why_silent", job)
     if result == "cancelled":

@@ -388,7 +388,7 @@ def publish_reply(event, template: str, text: str, marker: str) -> None:
 
 
 def report_failure(event, workdir: str, model: str = "", reason: str = "") -> None:
-    said = msg("event_pipeline_failed") + (f"\n\n{reason}" if reason else "")
+    said = msg("event_pipeline_failed") + (f"\n\n{inert(reason)}" if reason else "")
     text = text_templates.render("comment/note", {
         "NoteType": text_templates.choice("NoteType", "progress"), "AgentReply": said,
         "SessionModel": model or "-", "SessionLink": agent_provider.session_link() or "-",

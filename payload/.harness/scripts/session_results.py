@@ -11,7 +11,7 @@ def session_result(log_path: str) -> dict | None:
 def failure_reason(log_path: str) -> str:
     try:
         found = session_result(log_path)
-    except OSError:
+    except (OSError, ValueError):
         return ""
     lines = str(found.get("result") or "").strip().splitlines() if found and found.get("is_error") else []
     return lines[0] if lines else ""
