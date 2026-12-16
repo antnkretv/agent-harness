@@ -173,10 +173,13 @@ with tempfile.TemporaryDirectory() as folder:
     git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", "other", cwd=folder)
     rebased = git("rev-parse", "HEAD", cwd=folder)
     rounds = [{"head": heads[0]}, {"head": heads[1]}, {"head": rebased}]
-    local.verdicts(rounds, heads[0], ["code"])
-    local.verdicts(rounds, heads[1], ["code"])
-    local.verdicts(rounds, heads[1], ["architecture"])
-    local.verdicts(rounds, rebased, ["code"])
+    local.verdicts(rounds, heads[0], ["code"], True)
+    local.verdicts(rounds, heads[1], ["code"], True)
+    local.verdicts(rounds, heads[1], ["architecture"], True)
+    local.verdicts(rounds, rebased, ["code"], True)
+    previewed = [{"head": heads[0]}]
+    local.verdicts(previewed, heads[0], ["code"], False)
+    report("сбор без публикации круг не закрывает: проходы пишет только сбор с --publish", {"head": heads[0]}, previewed[0])
     report("база дельты прохода - голова прошлого круга с его принятым вердиктом из состояния задачи, проход без вердикта - полный дифф",
            ("", heads[0], heads[1], ""),
            (local.round_head(rounds[:1], "code", heads[0], folder), local.round_head(rounds[:2], "code", heads[1], folder),

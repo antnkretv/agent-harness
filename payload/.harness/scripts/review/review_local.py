@@ -211,7 +211,7 @@ def collect(args: argparse.Namespace, journal: str, answers: dict) -> int:
     from pipeline_next import update
 
     verdicted = [item["id"] for item, result in zip(plan["passes"], results) if result.get("state")]
-    update(Path(ROOT), lambda fresh: verdicts(fresh.get("rounds", []), plan["head_sha"], verdicted))
+    update(Path(ROOT), lambda fresh: verdicts(fresh.get("rounds", []), plan["head_sha"], verdicted, args.publish))
     if args.publish:
         publish(int(args.pr), results, values["label"])
     if failed or not args.publish:
@@ -335,9 +335,9 @@ def published(head: str, keys: list[str]) -> set[str]:
     return found
 
 
-def verdicts(rounds: list[dict], head: str, names: list[str]) -> None:
+def verdicts(rounds: list[dict], head: str, names: list[str], published: bool) -> None:
     entry = next((item for item in reversed(rounds) if item.get("head") == head), None)
-    if entry is not None:
+    if entry is not None and published:
         entry["passes"] = sorted({*entry.get("passes", ()), *names})
 
 
