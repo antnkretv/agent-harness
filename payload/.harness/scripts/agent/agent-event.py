@@ -16,7 +16,6 @@ import review_policy  # noqa: E402
 
 import process_config  # noqa: E402
 import process_validation  # noqa: E402
-import pipeline_next  # noqa: E402
 import review_verdict  # noqa: E402
 import session_cost  # noqa: E402
 import session_log  # noqa: E402
@@ -504,8 +503,7 @@ def command_session(args: argparse.Namespace) -> int:
 
 
 def stage_spent(workdir: Path, since: float) -> dict:
-    states = [pipeline_next.json_file(path) for path in
-              journals(workdir).glob("*/state.json") if path.stat().st_mtime >= since]
+    states = [state for state in journals(workdir).values() if state.get("saved", 0) >= since]
     models = Counter(state["model"] for state in states if state.get("model"))
     return {"usage": session_cost.total(state.get("usage", {}) for state in states),
             "documents": session_log.merged(*(state.get("documents") for state in states)),

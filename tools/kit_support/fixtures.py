@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci=on", "modules.review=on",
-                 "modules.issue-agent=on", "modules.release=tag-flow", "modules.notifications=forge,slack",
-                 "modules.alert-triage=on", "modules.alert-triage.settings.grafana=https://telemetry.example.com",
-                 "modules.alert-triage.settings.pathsFile=deploy/edge.py",
+SMOKE_ANSWERS = ("modules.agents=claude-code,codex,cursor", "modules.ci.extensions.gates=on", "modules.ci.extensions.review=on",
+                 "modules.ci.extensions.issue=on", "modules.release=tag-flow", "modules.notifications=forge,slack",
+                 "modules.ci.extensions.alerts=on", "modules.ci.extensions.alerts.settings.grafana=https://telemetry.example.com",
+                 "modules.ci.extensions.alerts.settings.pathsFile=deploy/edge.py",
                  "modules.prose=on", "modules.secret-scan=on")
 FORGE_ANSWERS = ("git=github", "git.extensions.github.settings.repo=example/smoke",
                  "modules.tracker=github-issues")
-TOOL_ANSWERS = ("modules.sdd=speckit",)
+TOOL_ANSWERS = ("modules.plan=speckit",)
 # Значения настроек каталога в переборе матрицы по имени настройки: обязательных и необязательных, которые матрица задает.
 MATRIX_VALUES = {"repo": "example/smoke", "project": "acme/smoke", "url": "https://example.com",
                  "projects": "PROJ", "grafana": "https://telemetry.example.com", "pathsFile": "deploy/edge.py",
@@ -29,12 +29,12 @@ def stack_answers(adapters) -> list[str]:
 
 GITLAB_CI = ".gitlab/ci/harness.yml"
 SMOKE_STAND_URL = "https://mcp.example.com/mcp"
-GITLAB_ANSWERS = ("modules.agents.settings.developer=cursor", "modules.agents.settings.reviewer=cursor", "modules.ci=on", "modules.review=on",
-                  "modules.issue-agent=on", "modules.release=tag-flow",
+GITLAB_ANSWERS = ("modules.ci.extensions.issue.settings.agent=cursor", "modules.ci.extensions.review.settings.agent=cursor",
+                  "modules.ci.extensions.gates=on", "modules.ci.extensions.review=on", "modules.ci.extensions.issue=on", "modules.release=tag-flow",
                   'git.extensions.gitlab.settings.runners={"review": ["docker"]}',
                   "modules.stands=mcp-stand",
                   'modules.stands.extensions.mcp-stand.settings.list=[{"name": "production", "url": "%s"}]' % SMOKE_STAND_URL)
-GITLAB_PIPELINES = ("common", "harness", "events", "review", "agent", "release")
+GITLAB_PIPELINES = ("common", "harness", "events", "review", "issue", "release")
 CI_PATHS = (".github/workflows", ".github/actions", ".gitlab/ci", ".gitlab-ci.yml")
 CILESS = {"github": ("https://github.com/example/smoke.git", ("git=github", "git.extensions.github.settings.repo=example/smoke")),
           "gitlab": ("git@gitlab.example.com:acme/platform/smoke.git",

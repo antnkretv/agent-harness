@@ -18,9 +18,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
-from ci_common import ROOT, SCRIPT_TREE, forge, git, methodology, msg, say
+from ci_common import ROOT, SCRIPT_TREE, forge, git, git_run, load_prompt, methodology, msg, say
 from manifest import git_prefix
 from process_config import phrases
 from authorship import sign
@@ -140,8 +141,7 @@ def local_block(base: str, path: str, base_ref: str, reason: str, context: str, 
         full = os.path.join(ROOT, path)
         say(TOOL, msg("local_prompt_from_pr", path), sys.stderr)
     try:
-        with open(full, encoding="utf-8") as handle:
-            text = handle.read()
+        text = load_prompt(full)
     except OSError as error:
         raise RuntimeError(msg("local_prompt_missing", path, error))
 
@@ -172,28 +172,29 @@ def verdict_body(entry: dict, mark: str, reason: str, state: str, body: str, sta
     return f"{text}\n\n{text_templates.mark('review/verdict', data)}\n"
 
 
-def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: str, stamp: dict) -> dict:
+def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: str, stamp: dict, answers: dict) -> dict:
     try:
         runner = agent(plan["provider"])
-        items, text = session_log.subagent_answered(runner, journal, item["prompt"], item["response"])
+        items, text = session_log.subagent_answered(runner, journal, item["prompt"], item["response"], answers)
         data = agent_results.json_object(text)
         result, comments = agent_results.verdict(plan["provider"], Outcome(text=text, structured=data)) \
             if isinstance(data, dict) and "verdict" in data else (text, None)
-        agent_results.check_classes(plan["provider"], result, agent_results.classes(Path(item["prompt"]).read_text(encoding="utf-8")))
-        covered = agent_results.coverage(runner, items, Path(plan["head"]), os.path.join(work, INPUT_DIR), journal)
+        agent_results.check_classes(plan["provider"], result, agent_results.classes(load_prompt(item["prompt"])))
+        same = git("rev-parse", "HEAD") == plan.get("head_sha") and not git("status", "--porcelain", "--untracked-files=no")
+        covered = agent_results.coverage(runner, items, Path(plan["head"]), os.path.join(work, INPUT_DIR), journal,
+                                         required=bool(journal), others=[ROOT] if same else [])
     except (SessionError, RuntimeError, OSError) as error:
         return {"id": entry["id"], "state": "", "problem": str(error)}
     return format_result(entry, result, mark, plan["reason"], work, covered, stamp, session_cost.values({}, None), comments)
 
 
-def collect(args: argparse.Namespace, journal: str) -> int:
+def collect(args: argparse.Namespace, journal: str, answers: dict) -> int:
     work = os.path.abspath(args.work)
     plan = json.loads(Path(work, "round.json").read_text(encoding="utf-8"))
     head, base = plan["head"], plan["base"]
-    if (str(plan["pr"]) != str(args.pr) or plan["head_sha"] != git("rev-parse", "HEAD")
+    if (str(plan["pr"]) != str(args.pr) or git_run("merge-base", "--is-ancestor", plan["head_sha"], "HEAD", check=False).returncode
             or git("rev-parse", "HEAD", cwd=head) != plan["head_sha"] or git("rev-parse", "HEAD", cwd=base) != plan["base_sha"]
-            or snapshot(head) != plan["snapshot"] or snapshot(base) != plan["base_snapshot"]
-            or review_evidence.task_hash(int(args.pr)) != plan["task_hash"]):
+            or snapshot(head) != plan["snapshot"] or snapshot(base) != plan["base_snapshot"]):
         raise RuntimeError(msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"))
     values = local_config(base_reader(base), base)
     entries = {entry["id"]: entry for entry in values["passes"]}
@@ -202,8 +203,15 @@ def collect(args: argparse.Namespace, journal: str) -> int:
         raise RuntimeError(msg("local_unknown_passes", ", ".join(names)))
     stamp = {"SHA": plan["head_sha"], "Provider": plan["provider"], "Task": plan["task_hash"],
              "Round": change_cost.round_of(int(args.pr), plan["head_sha"]), "Reason": plan["reason_key"]}
-    results = [answer(entries[item["id"]], item, plan, values["mark"], journal, work, stamp) for item in plan["passes"]]
+    results = [answer(entries[item["id"]], item, plan, values["mark"], journal, work, stamp, answers) for item in plan["passes"]]
+    for item, result in zip(plan["passes"], results):
+        if not journal and not result.get("state"):
+            Path(item["response"]).unlink(missing_ok=True)
     failed = report(results, work)
+    from pipeline_next import update
+
+    verdicted = [item["id"] for item, result in zip(plan["passes"], results) if result.get("state")]
+    update(Path(ROOT), lambda fresh: verdicts(fresh.get("rounds", []), plan["head_sha"], verdicted, args.publish))
     if args.publish:
         publish(int(args.pr), results, values["label"])
     if failed or not args.publish:
@@ -216,7 +224,7 @@ def collect(args: argparse.Namespace, journal: str) -> int:
 def format_result(entry: dict, text: str, mark: str, reason: str, work: str, covered: object, stamp: dict,
                   cost: dict, comments: list[dict] | None = None) -> dict:
     name = entry["id"]
-    if not isinstance(covered, dict) or not agent_results.listed(covered.get("read")):
+    if not isinstance(covered, dict) or covered.get("journal") and not agent_results.listed(covered.get("read")):
         return {"id": name, "state": "", "problem": msg("local_no_coverage", name)}
     with open(os.path.join(work, f"{name}.coverage.json"), "w", encoding="utf-8") as handle:
         json.dump(covered, handle, ensure_ascii=False, indent=2)
@@ -279,9 +287,9 @@ def run(args: argparse.Namespace) -> int:
     from pipeline_next import resolve
 
     state = resolve(Path(ROOT))
-    journal = session_log.session_journal(state)
+    journal = session_log.session_journal(state) if session_log.journaled(state) else ""
     if args.collect:
-        return collect(args, journal)
+        return collect(args, journal, state.get("answers", {}))
     base_ref = args.base or change.base_sha
     known = re.fullmatch(r"[a-f0-9]{40}", base_ref) and git(
         "rev-parse", "--verify", "--quiet", base_ref + "^{commit}", check=False)
@@ -295,6 +303,8 @@ def run(args: argparse.Namespace) -> int:
 
     workspace, data = task()
     work = str(workspace.review(data, git("rev-parse", "HEAD")))
+    kept = {str(path): (path.read_text(encoding="utf-8"), Path(f"{path}.named").read_text(encoding="utf-8"))
+            for path in Path(work).glob("*.prompt.md") if Path(f"{path}.named").is_file()}
     drop_tree(os.path.join(work, "head"), os.path.join(work, "head", BASE_CONFIG))
     remove_tree(Path(work))
     git("worktree", "prune")
@@ -304,13 +314,41 @@ def run(args: argparse.Namespace) -> int:
     base = os.path.join(head, BASE_CONFIG)
     try:
         prepare_tree(base_ref, head, base)
-        return review(args, base_ref, work, head, base, state["agent"])
+        return review(args, base_ref, work, head, base, state, kept)
     except BaseException:
         drop_tree(head, base)
         raise
 
 
-def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, kind: str) -> int:
+def published(head: str, keys: list[str]) -> set[str]:
+    from pipeline_next import update
+
+    found: set[str] = set()
+
+    def change(fresh: dict) -> None:
+        entry = next((item for item in reversed(fresh.get("rounds", [])) if item.get("head") == head), None)
+        if entry is not None:
+            found.update(entry.get("published", ()))
+            entry["published"] = sorted(found | set(keys))
+
+    update(Path(ROOT), change)
+    return found
+
+
+def verdicts(rounds: list[dict], head: str, names: list[str], published: bool) -> None:
+    entry = next((item for item in reversed(rounds) if item.get("head") == head), None)
+    if entry is not None and published:
+        entry["passes"] = sorted({*entry.get("passes", ()), *names})
+
+
+def round_head(rounds: list[dict], name: str, head: str, tree: str) -> str:
+    return next((item["head"] for item in reversed(rounds) if item.get("head") and item["head"] != head and name in item.get("passes", ())
+                 and git_run("merge-base", "--is-ancestor", item["head"], head, cwd=tree, check=False).returncode == 0), "")
+
+
+def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: str, state: dict,
+           kept: dict[str, tuple[str, str]]) -> int:
+    kind, rounds = state["agent"], state.get("rounds", [])
     values = local_config(base_reader(base), base)
     reason = text_templates.local_round(values["mark"], args.reason)
     entries = values["passes"]
@@ -342,11 +380,15 @@ def review(args: argparse.Namespace, base_ref: str, work: str, head: str, base: 
     passes = []
     for entry in entries:
         name = entry["id"]
-        fields = emit_pass(base, name, str(args.pr), kind, data)
+        since = round_head(rounds, name, head_sha, head)
+        own = os.path.join(work, f"{name}-input")
+        shutil.copytree(data, own)
+        review_inputs.write_fixes(head, own, since, head_sha, base_sha)
+        fields = emit_pass(base, name, str(args.pr), kind, own)
         given = context if entry.get("context") else ""
         prompt = os.path.join(work, f"{name}.prompt.md")
-        Path(prompt).write_text(pass_prompt(fields["prompt"], base, values["prompt"], base_ref, reason, given, missing, data),
-                                encoding="utf-8")
+        session_log.issue(Path(prompt), pass_prompt(fields["prompt"], base, values["prompt"], base_ref, reason, given, missing,
+                                                    own), state, kept.get(prompt))
         passes.append({"id": name, "prompt": prompt, "response": os.path.join(work, f"{name}.response.md"), "context": given})
     plan = {"pr": str(args.pr), "head_sha": head_sha, "base_sha": base_sha, "head": head, "base": base,
             "snapshot": snapshot(head), "base_snapshot": snapshot(base), "task_hash": review_evidence.task_hash(int(args.pr)),
@@ -362,13 +404,16 @@ def publish(number: int, results: list[dict], label: str) -> None:
     def key(text: str) -> tuple[str, str, str]:
         return review_policy.headline(text), review_policy.head_of(text), review_policy.task_of(text)
 
-    seen = {key(note.body) for note in forge.notes(number) if note.author == login and review_policy.head_of(note.body)}
+    seen = {key(note.body) for note in forge.notes(number)
+            if (note.author == login or note.member or note.bot) and review_policy.head_of(note.body)}
     posted = 0
     for item in results:
         path = Path(item.get("path") or "")
         text = path.read_text(encoding="utf-8") if item.get("state", True) and path.is_file() else ""
-        if text and key(text) not in seen:
+        head, mark = review_policy.head_of(text), "\n".join(key(text))
+        if text and key(text) not in seen and mark not in published(head, []):
             forge.comment(number, text)
+            published(head, [mark])
             posted += 1
     if posted and label:
         forge.add_label(number, label)

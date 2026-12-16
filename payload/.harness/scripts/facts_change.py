@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 import change_cost
-from ci_common import BASE_BRANCH, forge, git, git_run, methodology, msg, processes, tracker
-from manifest import module_setting, project
+from ci_common import BASE_BRANCH, forge, git, git_run, load_prompt, methodology, msg, processes, tracker
+from executables import executable
+from manifest import catalog_spec, extensions, module_setting, project
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -43,30 +44,28 @@ def observe_claim(pipeline) -> dict:
 
 def clarified(context, stage: dict, step: dict):
     clarify = context.state.get("clarify", {})
-    if clarify.get("done") or clarify.get("sdd") and (context.path / clarify["sdd"] / "spec.md").is_file():
+    if clarify.get("done"):
         return None
     values = {"ClarifyQuestions": "\n".join("- " + item for item in clarify.get("questions", []))}
-    track = clarify.get("sdd", "")
     if clarify.get("questions") and not clarify.get("answered"):
-        return pause("wait", values, edits=track)
+        return pause("wait", values)
     if clarify.get("questions"):
-        return act("answered", values, edits=track)
+        return act("answered", values)
     if not context.remembered("clarify_asked"):
         from session_log import journal_mark
 
-        context.keep(clarify_asked=journal_mark(context.state))
-    return act("ask", values, edits=track)
+        context.keep(clarify_asked=journal_mark(context.state) or {"at": context.now()})
+    return act("ask", values)
 
 
-def stated(text: str) -> str:
-    if not text.strip():
-        raise argparse.ArgumentTypeError(msg("gate_assume_empty"))
-    return text.strip()
+OPTION = re.compile(r"^[ \t]*(?:-|\d+\.)[ \t]+\S", re.M)
 
 
 def note_clarify(context, step, args, head: str = ""):
     from session_log import spoke
 
+    if any(len(OPTION.findall(question)) < 2 for question in args.question or []):
+        raise RuntimeError(msg("gate_question_form"))
     if (args.assume or args.clarified) and module_setting(project(), "agents", "pushback") == "full" \
             and not spoke(context.state, context.remembered("clarify_asked", {})):
         raise RuntimeError(msg("gate_clarify_silent"))
@@ -74,13 +73,11 @@ def note_clarify(context, step, args, head: str = ""):
     def change(fresh: dict) -> None:
         clarify = fresh.setdefault("clarify", {})
         if args.question:
-            clarify.update(questions=clarify.get("questions", []) + args.question, answered=False, done=False)
-        if args.sdd:
-            clarify["sdd"] = args.sdd
+            clarify.update(questions=([] if clarify.get("done") else clarify.get("questions", [])) + args.question,
+                           answered=False, done=False)
         waiting = clarify.get("questions") and not clarify.get("answered")
         if args.clarified or args.assume and not waiting:
             clarify["done"] = True
-        fresh["assumptions"] = fresh.get("assumptions", []) + args.assume
 
     return change
 
@@ -88,10 +85,6 @@ def note_clarify(context, step, args, head: str = ""):
 def answered(state: dict) -> None:
     if state.get("clarify", {}).get("questions"):
         state["clarify"]["answered"] = True
-
-
-def assumptions(context, live) -> dict:
-    return {"Assumptions": "\n".join("- " + item for item in context.state.get("assumptions", [])) or msg("value_no")}
 
 
 def ancestor(context, commit: str, of: str) -> bool | None:
@@ -119,10 +112,43 @@ def observe_base(pipeline) -> dict:
     return {'base': base}
 
 
+def planner(state: dict) -> dict | None:
+    if state.get("entry", {}).get("plan") != "true":
+        return None
+    found = next((catalog_spec(f"plan/{name}").get("plan") for name in extensions("plan")), None)
+    if not found:
+        raise RuntimeError(msg("gate_plan_off"))
+    return found
+
+
+def task_commits(context) -> int:
+    return int(git("rev-list", "--count", "--no-merges", context.data["base"] + "..HEAD", cwd=context.path))
+
+
+def plan_holds(context, command: list[str]) -> bool:
+    return subprocess.run([executable(command[0]), *command[1:], "--base", context.data["base"]], cwd=context.path,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0
+
+
+def planned(context, stage: dict, step: dict):
+    found = planner(context.state)
+    if found is None or context.remembered("plan_commits") is not None:
+        return None
+    if plan_holds(context, found["ready"]):
+        context.keep(plan_commits=task_commits(context))
+        return None
+    return act("plan", {"PlanPrompt": load_prompt(context.path / found["prompt"]).strip()})
+
+
 def commits(context, stage: dict, step: dict):
     if context.dirty:
         return act("commit")
-    return None if context.committed else act("implement")
+    found = planner(context.state)
+    if not found:
+        return None if context.committed else act("implement")
+    if task_commits(context) > context.remembered("plan_commits") and (not found.get("done") or plan_holds(context, found["done"])):
+        return None
+    return act("by-plan", {"ImplementPlan": load_prompt(context.path / found["implement"]).strip()})
 
 
 def observe_commits(pipeline) -> dict:
@@ -158,14 +184,13 @@ def description_flags(context, number: int = 0) -> str:
 def draft_values(context) -> dict:
     off = context.state.get("entry", {}).get("checks") == "none"
     base = context.data["base"].removeprefix("origin/")
-    action = msg("gate_draft_open", base) if not context.pull else msg("gate_draft_convert", context.pull.number)
-    return {"DraftAction": action,
+    return {"DraftAction": msg("gate_draft_open", base),
             "DescriptionFlags": description_flags(context),
             "DescriptionChecks": msg("gate_checks_off_description") if off else ""}
 
 
 def opened(context, stage: dict, step: dict):
-    if not context.pull or not context.pull.draft and not context.state.get("readied"):
+    if not context.pull:
         return act("draft", draft_values(context))
     kept = change_cost.kept(context.pull.body)
     if not kept or kept[0] == change_cost.key(context.state) and change_cost.missing(kept[1]) and change_cost.transcribed(context.state):
@@ -174,19 +199,19 @@ def opened(context, stage: dict, step: dict):
     return None
 
 
-def current_draft(pipeline, bind: bool = False) -> dict:
+def current_change(pipeline, bind: bool = False) -> dict:
     pipeline.require_clean()
     change = pipeline.change()
-    if change.state != 'open' or not change.draft or change.head_sha != git('rev-parse', 'HEAD', cwd=pipeline.runtime.path):
-        raise Blocked(msg('runtime_the_forge_does_not_confirm_the_current_draft_pr'))
+    if change.state != 'open' or change.head_sha != git('rev-parse', 'HEAD', cwd=pipeline.runtime.path):
+        raise Blocked(msg('runtime_the_forge_does_not_confirm_the_current_pr'))
     pipeline.claim(change.head, change)
     if bind:
         Workspace(pipeline.runtime.path).bind(change.number)
     return {'change': change.number, 'head': change.head_sha}
 
 
-def observe_draft(pipeline) -> dict:
-    return current_draft(pipeline, bind=True)
+def observe_change(pipeline) -> dict:
+    return current_change(pipeline, bind=True)
 
 
 def mark_ready(number: int, head: str) -> None:
@@ -194,8 +219,6 @@ def mark_ready(number: int, head: str) -> None:
     seen = forge.change(number)
     if seen is None or seen.head_sha != head:
         raise RuntimeError(msg("gate_ready_stale", number))
-    if seen.draft:
-        raise RuntimeError(msg("gate_ready_kept"))
 
 
 def labelled(steps: list[dict]) -> bool:
@@ -224,7 +247,7 @@ def awaited(context, step: dict):
     handoff = context.state["acks"].get("handoff", {}).get("head")
     head = context.pull.head_sha
     found = current(context).values()
-    agent = label and context.state.get("entry", {}).get("merge") == "agent" and not context.pull.draft
+    agent = label and context.state.get("entry", {}).get("merge") == "agent"
     approved = found and all(item["state"] == "approve" and item["sha"] == head for item in found)
     if agent and not (unreviewed(context) or not pending(context) and approved):
         print(msg("gate_handoff_unapproved_head", head[:9]), file=sys.stderr)
@@ -274,17 +297,13 @@ LINE = re.compile(rf"^- (?P<item>[^:\n]+?): (?P<kind>{TOKENS['change']}|{TOKENS[
 ANSWERS = {TOKENS["change"]: re.compile(rf"{TOKENS['kept']}|{TOKENS['reverted']}: \S.*"),
            TOKENS["finding"]: re.compile(rf"{TOKENS['fixed']}: (?P<commit>[0-9a-f]{{7,40}})|{TOKENS['rejected']}: \S.*")}
 ANSWER = re.compile(r"(\d+): *(\S.*)")
+DONE = {"simplify": "simplified", "self-check": "self-checked"}
 POINTS = re.compile(r"^1\. .*?(?=\n\n|\Z)", re.M | re.S)
-BUILD = ["python3", ".harness/kit/scripts/check/check-all.py"]
-
-
-def epoch(state: dict, head: str) -> int:
-    return len({item["head"] for item in state["rounds"] if item["head"] != head})
+TITLE = re.compile(r"^(\d+)\. \*\*(.+?)\.\*\*", re.M)
 
 
 def report_of(context, name: str, head: str = "") -> tuple[str, dict]:
-    head = head or context.head
-    return text_templates.task_report(str(context.path), REPORTED[name][0], context.data["branch"], head, epoch(context.state, head))
+    return text_templates.task_report(str(context.path), REPORTED[name][0], context.data["branch"], head or context.head)
 
 
 def lines_of(data: dict) -> list[str]:
@@ -303,8 +322,11 @@ def inert(text: str) -> str:
 
 def write(context, path: str, name: str, data: dict) -> str:
     answers = json.loads(data["Answers"])
-    body = "\n".join(f"- {number}. {line[2:]}" + (f"\n  - {answers[str(number)]}" if str(number) in answers else "")
-                     for number, line in enumerate(lines_of(data), 1))
+    titles = dict(TITLE.findall(self_check_points(context))) if name == "self-check" else {}
+    found = [LINE.match(line) for line in lines_of(data)]
+    body = "\n".join(f"- {number}. {titles.get(item['item'], item['item'])}{item.string[item.end('item'):]}"
+                     + (f"\n  - {answers[str(number)]}" if str(number) in answers else "")
+                     for number, item in enumerate(found, 1))
     template, render = REPORTED[name]
     return text_templates.write_report(str(context.path), path, template, data, render(body))
 
@@ -329,6 +351,17 @@ def edit_files(context, name: str) -> tuple[Path, Path]:
     return context.session_file(f"{name}.prompt.md"), context.session_file(f"{name}.response.md")
 
 
+def reissued(context, name: str) -> dict[int, Path]:
+    first = edit_files(context, name)[0]
+    return {int(found[1]): path for path in first.parent.glob(f"{name}-*.prompt.md")
+            if (found := re.fullmatch(rf"{re.escape(name)}-(\d+)\.prompt\.md", path.name))}
+
+
+def issued(context, name: str) -> Path:
+    found = reissued(context, name)
+    return found[max(found)] if found else edit_files(context, name)[0]
+
+
 def deferred(field: str, text: str) -> str:
     import text_gate
 
@@ -337,62 +370,60 @@ def deferred(field: str, text: str) -> str:
 
 
 def verify(context, name: str, before: str, after: str) -> None:
-    from session_log import runner, subagent_answered, session_journal
+    from session_log import issue, journaled, runner, subagent_answered, session_journal
 
     tree = str(context.path)
     items = edit_prompt(context, name, before)[1]
-    prompt, response = edit_files(context, name)
-    said = subagent_answered(runner(context.state), session_journal(context.state), str(prompt), str(response))[1]
+    prompt, response = issued(context, name), edit_files(context, name)[1]
+    journal = session_journal(context.state) if journaled(context.state) else ""
+    said = subagent_answered(runner(context.state), journal, str(prompt), str(response), context.state.get("answers", {}))[1]
     if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
-            or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
+            or ancestor(context, before, after) is not True):
         raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))
     lines = [inert(found.group(0)) for found in LINE.finditer(said)]
     if missing := [item for item in items if item not in {LINE.match(line)["item"] for line in lines}]:
         raise RuntimeError(msg("gate_report_uncovered", name, ", ".join(missing), response))
     if fault := deferred(name, "\n".join(line[LINE.match(line).end("kind") + 2:] for line in lines)):
-        prompt.write_text(edit_prompt(context, name, before)[0] + "\n\n" + fault, encoding="utf-8")
-        raise RuntimeError(msg("gate_report_deferred", name, fault, prompt))
-    write(context, "", name, {"SHA": after, "Branch": context.data["branch"], "Round": str(epoch(context.state, after)),
+        fresh = prompt.with_name(f"{name}-{max(reissued(context, name), default=1) + 1}.prompt.md")
+        issue(fresh, edit_prompt(context, name, before)[0] + "\n\n" + fault, context.state)
+        raise RuntimeError(msg("gate_report_deferred", name, fault, fresh))
+    write(context, "", name, {"SHA": after, "Branch": context.data["branch"],
                               "Lines": json.dumps(lines, ensure_ascii=False), "Answers": "{}"})
-
-
-def built(context) -> bool:
-    record = context.remembered("build", {})
-    return context.state.get("entry", {}).get("checks") == "none" or record.get("ok") and record.get("head") == context.head
+    for path in reissued(context, name).values():
+        path.unlink()
 
 
 def edited(name: str):
     def check(context, stage: dict, step: dict):
+        if context.remembered(DONE[name]):
+            return None
         path, data = report_of(context, name)
-        if not path or (not context.pull and data["SHA"] != context.head):
-            return act("launch", {"PromptPath": edit_files(context, name)[0]})
+        if not path:
+            return act("launch", {"PromptPath": issued(context, name)})
         if waiting := unanswered(data):
             return act("answer", {"ReportPath": path, "ReportLines": ", ".join(waiting)})
-        return None if built(context) else act("build", {"BuildTail": context.remembered("build", {}).get("tail", "")})
+        context.keep(**{DONE[name]: context.head})
+        return None
 
     return check
 
 
 def subagent(context, step, args, head: str = ""):
-    from session_log import session_journal
+    from session_log import issue, journaled, session_journal
 
     name = step.key.rpartition("/")[2]
     prepared = context.remembered(name, {})
     if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
         verify(context, name, prepared["head"], head)
         return lambda fresh: fresh.setdefault("facts", {}).pop(name, None)
-    session_journal(context.state)
+    if journaled(context.state):
+        session_journal(context.state)
     prompt, response = edit_files(context, name)
-    prompt.write_text(edit_prompt(context, name, head)[0], encoding="utf-8")
+    for path in reissued(context, name).values():
+        path.unlink()
+    issue(prompt, edit_prompt(context, name, head)[0], context.state)
     response.unlink(missing_ok=True)
     return lambda fresh: fresh.setdefault("facts", {}).update({name: {"head": head, "rounds": len(fresh["rounds"])}})
-
-
-def build(context, step, args, head: str = ""):
-    from pipeline_next import run_command
-
-    outcome = run_command({"command": BUILD, "base": True}, context.data, context.session_file("build.log"))
-    return lambda fresh: fresh.setdefault("facts", {}).update(build={"head": head, **outcome})
 
 
 def answer(context, step, args, head: str = ""):
@@ -417,30 +448,29 @@ def answer(context, step, args, head: str = ""):
     write(context, path, name, {**data, "Answers": json.dumps(answers, ensure_ascii=False)})
 
 
-EDIT_VARIANTS = {"launch": ("PromptPath",), "answer": ("ReportPath", "ReportLines"), "build": ("BuildTail",)}
+EDIT_VARIANTS = {"launch": ("PromptPath",), "answer": ("ReportPath", "ReportLines")}
 FACTS = {
     "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
-    "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify",
-                      report=assumptions),
+    "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify"),
     "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
-    "committed": Fact(commits, {"commit": (), "implement": ()}, observe=observe_commits, evidence=observe_commits,
+    "planned": Fact(planned, {"plan": ("PlanPrompt",)}),
+    "committed": Fact(commits, {"commit": (), "implement": (), "by-plan": ("ImplementPlan",)}, observe=observe_commits, evidence=observe_commits,
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
     "pushed": Fact(pushed, dict.fromkeys(("push", "pull", "rewritten"), ("TaskBranch",))),
-    "draft-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
-                       observe=observe_draft, history=True, first=True),
+    "change-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
+                       observe=observe_change, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "TaskBranch", "MainClone")}, after="retire-workspace"),
-    "simplified": Fact(edited("simplify"), EDIT_VARIANTS, action="answer"),
-    "self-checked": Fact(edited("self-check"), EDIT_VARIANTS, action="answer"),
+    "simplified": Fact(edited("simplify"), EDIT_VARIANTS, action="answer", once=True),
+    "self-checked": Fact(edited("self-check"), EDIT_VARIANTS, action="answer", once=True),
 }
 ACTIONS = {
     "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
-                                           ("assume", {"action": "append", "default": [], "type": stated}),
-                                           ("clarified", {"action": "store_true"}), ("sdd", {"default": ""}))),
+                                           ("assume", {"action": "store_true"}),
+                                           ("clarified", {"action": "store_true"}))),
     "retire-workspace": Action(apply=retire),
     "subagent": Action(subagent),
-    "build": Action(build),
     "answer": Action(answer, flags=(("answer", {"action": "append", "default": [], "metavar": "N"}),)),
 }

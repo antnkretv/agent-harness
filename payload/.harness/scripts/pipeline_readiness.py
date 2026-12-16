@@ -124,7 +124,7 @@ class Readiness:
         self.pipeline.audit_evidence['checks'] = {name: {'state': check.state, 'url': check.url} for name, check in head_checks(change.head_sha).items()}
         audits = {}
         if self.pipeline.audit_processes:
-            review_round.install_cli(process_config.ci_kind("reviewer"))
+            review_round.install_cli(process_config.ci_kind("review", "issue"))
         for name in self.pipeline.audit_processes:
             definition = self.pipeline.processes.get(name)
             if not definition or not definition.get('steps'):
@@ -193,10 +193,9 @@ class Readiness:
         head, base = (change.head_sha, change.base_sha)
         if change.state != 'open':
             raise Blocked(msg('runtime_ready_requires_an_open_pr'))
-        if change.draft:
-            forge.mark_ready(change.number)
+        forge.mark_ready(change.number)
         observed = self.pipeline.change()
-        if observed.draft or observed.head_sha != head or observed.base_sha != base:
+        if observed.head_sha != head or observed.base_sha != base:
             raise Blocked(msg('runtime_head_base_changed_while_marking_ready'))
         return 0
 

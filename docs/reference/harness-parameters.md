@@ -57,7 +57,7 @@
 Обязательны `project`, `git` и `modules`; `apps` без приложений не пишется. Форму манифеста задают
 `MANIFEST` в [`manifest_defaults.py`](../../payload/.harness/lib/manifest_defaults.py) и настройки модулей каталога
 `modules.json` на одном языке `shape`: неизвестный ключ, неверный тип и пропуск обязательного отклоняют `ah init`, `apply`, `verify` и гейт
-`pipeline`. Установка пишет в манифест все умолчания выбранных модулей, правил, `git`, `docs` и `ignored`, `apply` возвращает удаленные из манифеста настройки с умолчаниями, а `upgrade` сохраняет значения проекта, дописывает новые настройки, снимает убранные из каталога настройки и записи правил и печатает расхождения с новыми умолчаниями; `enabled` у модулей, расширений, правил и ролей пишется всегда. У идентичности запасных значений нет
+`pipeline`. Установка пишет в манифест все умолчания выбранных модулей, правил, `git` и `ignored`, а в `docs` - только пути из ответа владельца, остальные берутся из умолчаний каталога, `apply` возвращает удаленные из манифеста настройки с умолчаниями, а `upgrade` сохраняет значения проекта, дописывает новые настройки, снимает убранные из каталога настройки и записи правил и печатает расхождения с новыми умолчаниями; `enabled` у модулей, расширений, правил и ролей пишется всегда. У идентичности запасных значений нет
 ([`.harness/kit/process.md` §14](../../payload/.harness/process.md#14-два-разных-отказа)).
 
 ### Приложение `apps[]`
@@ -102,7 +102,7 @@
 Настройка сама дописывает точки входа ролям, которых нет в `entries`: по `scripts` в
 `package.json` приложения (`format` - `format:check`, `lint` - `lint`, `analyze` - ответ на вопрос «Скрипт сборки <путь>?», `architecture` -
 `lint:architecture`, `test` - `test` или `test:unit`) и по решению .NET (`lint` - `dotnet format style <решение> --verify-no-changes`, `analyze` - `dotnet build <решение> -c Release`,
-`test` - `dotnet test <решение> -c Release`, `format` - `dotnet csharpier check .` при csharpier в `.config/dotnet-tools.json` каталога решения или выше; все в каталоге решения). Роль без команды и гейта стека она пишет `{"enabled": false}`, и роль попадает в отчет установки. Других вопросов об этом нет; записанное
+`test` - `dotnet test <решение> -c Release`, `format` - `dotnet csharpier check .` при csharpier в `.config/dotnet-tools.json` каталога решения или выше; все в каталоге решения). Роль без команды и гейта стека, а также `architecture` приложения `node`, чей `eslint.config` не подключает адаптер, она пишет `"enabled": false`, и роль попадает в отчет установки. Других вопросов об этом нет; записанное
 владельцем она не меняет, а `init` при `ah upgrade` дописывает пропущенное. `configs` она не пишет: файл в списке
 разрешает `NoWarn` и свои входы компиляции мимо `diagnostic-integrity`, и это решение владельца, а не вывод по имени файла.
 
@@ -115,7 +115,7 @@
 | Стек | Адаптер | Требования к проекту |
 | --- | --- | --- |
 | `node` | путь `stack/node` | `package.json` с lock-файлом, `.node-version`, границы слоев ESLint ([node](gates.md#node)) |
-| `dotnet` | путь `stack/dotnet` | `global.json`, `Directory.Packages.props`, проекты решения внутри `apps[].path` |
+| `dotnet` | путь `stack/dotnet` | `global.json` с версией SDK в каталоге приложения или выше (без него `verify` отказывает), `Directory.Packages.props`, проекты решения внутри `apps[].path` |
 | `python`, `go`, `jvm`, `other` | нет | `entries.architecture` с `command` или `"enabled": false` ([гейт стека](gates.md#стек-без-адаптера)) |
 
 Стек с адаптером включает путь `stack/<стек>` приложением `apps[]` с этим стеком; отдельного выбора стека нет. По `solution` приложения `dotnet` ставятся SDK, импорт журнала диагностик и `dotnet restore`.
@@ -156,7 +156,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 | `docs.requirements` | `docs/platform/requirements/registry.md` | реестр требований, который сверяет `requirements-registry` |
 | `docs.product` | `docs/product` | продуктовый раздел: рынок и конкуренты |
 
-Пути задает ответ `docs` - объект JSON, полный игнор - ответ `ignored`. Машинный текст - каталоги комплекта и агентов, пути модуля `sdd` - объявляет комплект; датированную запись гейты узнают по дате в имени файла, тип Diataxis проверяют во всем каталоге документации ([`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#тип-документа)).
+Пути задает ответ `docs` - объект JSON, полный игнор - ответ `ignored`. Машинный текст - каталоги комплекта и агентов, пути расширения `plan` - объявляет комплект; датированную запись гейты узнают по дате в имени файла, тип Diataxis проверяют во всем каталоге документации ([`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#тип-документа)).
 
 ### Политики проекта
 
@@ -179,18 +179,18 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
   `.gitignore`. `apply` один раз создает его копией значений по умолчанию и дальше не трогает. Рабочая
   копия задачи читает файл основного клона - корня общего `.git` ([`task-worktree.py`](../../payload/.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия)).
 - **Порядок чтения:** переменная окружения, затем `settings.env`, затем `settings.defaults.env`; токены и другие
-  секреты комплект локально берет только из `settings.env`, а в CI (`CI=true`) - только из переменных окружения.
+  секреты комплект локально берет из `settings.env`, без значения там - из переменной окружения, а в CI (`CI=true`) - только из нее.
   Пустое значение настройку не задает. Кавычки не снимаются: значение идет до конца строки.
 - **Загрузчик:** файлы читает общий [`python.sh`](../../payload/.harness/lib/python.sh), а под Windows -
   [`python.cmd`](../../payload/.harness/hooks/python.cmd). Настройки получают все скрипты комплекта на Python и
   скрипты bash, которые подключают его реестр сообщений.
 - **Запрет агентам:** чтение `settings.env` закрыто правилом `deny` в `.claude/settings.json` и `.cursor/cli.json` и
-  отказом входа хуков `.harness/hooks/dispatch.py` в хуке агента на команду оболочки с путем файла, а у Cursor - и на
-  чтение файла и вложение `@` хуком `beforeReadFile`, в любой сессии и без установленного слоя.
+  отказом входа хуков `.harness/hooks/agent.cmd` в хуке агента на команду оболочки с путем файла, а у Cursor - и на
+  чтение файла и вложение `@` хуком `beforeReadFile`, в любой сессии клона со ссылкой `.harness/kit`.
 
 | Настройка | Модуль | Что задает |
 | --- | --- | --- |
-| `GH_TOKEN` | `git/github` | токен GitHub для вызовов поставщика кода |
+| `GH_TOKEN` | `git/github` | токен GitHub поставщика кода; без него - вход `gh` или доступ среды |
 | `GITLAB_TOKEN` | `git/gitlab` | токен GitLab с правом `api` для вызовов поставщика кода |
 | `JIRA_TOKEN` | `tracker/jira` | необязательный токен Jira для чтения задач |
 
@@ -246,7 +246,7 @@ exit 0
   текстом выключения каталога; в файлы это не пишется.
 - **Приемка:** форму раздела сверяет схема манифеста: модуль, расширение и настройка известны, форма и
   источник значения допустимы, обязательный факт задан. Смысл сверяет установщик: число расширений в
-  границах, пути поля `requires` включены. Запись `requires` вида `release|alert-triage` требует любой из
+  границах, пути поля `requires` включены. Запись `requires` вида `release|ci/alerts` требует любой из
   путей: так модуль без своих вызовов ждет хотя бы одного потребителя.
 
 ### Значение настройки
@@ -291,7 +291,7 @@ exit 0
 
 | Расширение | Что ставит |
 | --- | --- |
-| `git/github` | GitHub и Actions: шаблон PR, адаптер, Check с модулем `ci` |
+| `git/github` | GitHub и Actions: шаблон PR, адаптер, Check с `ci/gates` |
 | `git/gitlab` | GitLab CI/CD: шаблон MR, адаптер, задания модулей CI |
 
 | Настройка | Вид | Форма | Что задает |
@@ -302,11 +302,11 @@ exit 0
 | `git/github.url` | `decision` | `text` | сервер GitHub или GitHub Enterprise, в CI - `GITHUB_SERVER_URL` |
 | `git/gitlab.project` | `fact` | `text` | путь проекта `group/[subgroup/]name` из `origin`, обязательно |
 | `git/gitlab.url` | `fact` | `text` | адрес сервера из `origin`, по умолчанию `https://gitlab.com` |
-| `git/github.runners` | `decision` | `object` | метки `runs-on` по виду задания, по умолчанию `ubuntu-latest`; вид пишется при своем модуле (`keyRequires`): `check` - `ci`, `review` - `review`, `agent` - `issue-agent`, `triage` - `alert-triage`, `release` - `release` |
+| `git/github.runners` | `decision` | `object` | метки `runs-on` по виду задания, по умолчанию `ubuntu-latest`; вид пишется при своем расширении или модуле (`keyRequires`): `gates` - `ci/gates`, `review` - `ci/review`, `issue` - `ci/issue`, `alerts` - `ci/alerts`, `release` - `release` |
 | `git/github.runnerVariables` | `decision` | `object` | переменные репозитория, заменяющие метки `runs-on` вида; виды и модули те же, что у `runners` |
 | `git/gitlab.runners` | `decision` | `object` | теги `tags` заданий по виду, по умолчанию без тегов; вид пишется при своем модуле, как у `git/github.runners` |
 
-`forge-setup.py` ставит ядро, гейты конвейеров - модуль `ci`.
+`forge-setup.py` ставит ядро, гейты конвейеров - расширение `ci/gates`.
 
 Check в CI идет на каждом запросе; Ready ждет его задания на голове запроса. Установщик пишет пул раннеров в
 файлы CI списком; строка - пул из одного элемента. Без меток задание GitHub не запустится, без тегов
@@ -314,10 +314,10 @@ Check в CI идет на каждом запросе; Ready ждет его з�
 
 | Вид | GitHub Actions | GitLab CI |
 | --- | --- | --- |
-| `check` | `check.yml`, `review-inputs.yml` | `harness-check`, `harness-event` |
-| `review` | `code-review.yml` | задачи `.gitlab/ci/review-round.yml`, `harness-invalidate` |
-| `agent` | `issue-agent.yml` | `harness-agent-duplicate`, `harness-agent` |
-| `triage` | `alert-triage.yml` | - |
+| `gates` | `check.yml` | `harness-check` |
+| `review` | `code-review.yml`, `review-inputs.yml` | задачи `.gitlab/ci/review-round.yml`, `harness-invalidate`, `harness-event` без `ci/issue` |
+| `issue` | `issue.yml` | `harness-agent-duplicate`, `harness-agent`, `harness-event` |
+| `alerts` | `alerts.yml` | - |
 | `release` | `release.yml`, `release-cut.yml`, `project-deploy.yml` | задачи `.gitlab/ci/release-pipeline.yml`, `.gitlab/ci/project-deploy.yml`, `harness-release-cut` |
 
 Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/auth.json` лежит в его томе.
@@ -355,7 +355,7 @@ Jira связывает с задачей сама по ключу. Без `trac
 
 ### `agents`
 
-Агенты разработки - ответ на вопрос "Какие модели вы используете для разработки?". Модуль обязателен,
+Агенты разработки - ответ на вопрос "Какие агенты подключаем?". Модуль обязателен,
 расширений одно или несколько: установщик ставит файлы каждого выбранного агента. Ядро знает агента только
 через расширение: данные дает `provider` каталога, поведение - класс `adapter` в `.harness/kit/lib`.
 Локальный круг ревью ведет агент авторской сессии, а вне сессии агента - первый выбранный. Модель проходов - модель комплекта для этого провайдера
@@ -369,28 +369,25 @@ Jira связывает с задачей сама по ключу. Без `trac
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `agents.rounds` | `decision` | `number` | предел кругов ревью с правками, флаг `--rounds` скилла перекрывает |
-| `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code в CI или `latest`, пишется при модуле `review`, `issue-agent` или `alert-triage` |
-| `agents/codex.cli` | `decision` | `text` | версия CLI Codex в CI или `latest`, пишется при модуле `review`, `issue-agent` или `alert-triage` |
-| `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor в CI или `latest`, пишется при модуле `review`, `issue-agent` или `alert-triage` |
+| `agents.rounds` | `decision` | `number` | предел кругов ревью, флаг `--rounds` скилла перекрывает |
+| `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code в CI или `latest`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
+| `agents/codex.cli` | `decision` | `text` | версия CLI Codex в CI или `latest`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
+| `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor в CI или `latest`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
 | `agents.findings` | `decision` | `choice` | попутная находка вне постановки ([находки по пути](../../payload/.agents/rules/ah-scope-findings.md)) |
-| `agents.review` | `decision` | `choice` | где идут круги ревью сессии ([круг ревью](gates.md#круг-ревью)) |
-| `agents.developer` | `decision` | `choice` | агент стадий конвейера, агента задач и разбора алертов |
-| `agents.reviewer` | `decision` | `choice` | агент проходов ревью и аудитов в CI |
-| `agents/codex.auth` | `decision` | `choice` | вход Codex в CI: `api-key` или `chatgpt` |
+| `agents/codex.auth` | `decision` | `choice` | вход Codex в CI: `api-key` или `chatgpt`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
 | `agents.pushback` | `decision` | `choice` | строгость спора агента с постановкой: `full`, `critical` или `none` |
 
 Версию CLI агента установка не спрашивает: ее меняют правкой манифеста и `apply`; CLI Cursor на native Windows ставит его собственный установщик; Node без `.node-version` - версия стека node комплекта. Процессы и промпты ссылаются полем `runner` на исполнителя: `review-code`, `review-requirements`,
-`review-architecture`, `issue-agent`, `alert-triage`; инструменты исполнителя - `runners.<id>.tools`
-methodology с настройкой `tools` модуля `issue-agent` или `alert-triage`. Признаки авторства агента
+`review-architecture`, `issue`, `alerts`; инструменты исполнителя - `runners.<id>.tools`
+methodology с настройкой `tools` расширения `ci/issue` или `ci/alerts`. Признаки авторства агента
 (подпись) несут поля `policies.authorship` расширений
 `agents/*` каталога: читатель авторства берет все расширения, а не только выбранные.
 Пул машин CI задает настройка `runners` поставщика кода ([`git`](#git)).
 
 #### Агенты в CI
 
-Агента в CI задает роль модуля: круг ревью (`review`) ведет `agents.reviewer`, агент задач
-(`issue-agent`) и разбор алертов (`alert-triage`) - `agents.developer`. Модель - модель комплекта для
+Агента в CI задает настройка `agent` расширения `ci`: круг ревью и аудиты процесса ведет `ci/review.agent`, агент задач
+и стадии конвейера - `ci/issue.agent`, разбор алертов - `ci/alerts.agent`. Модель - модель комплекта для
 провайдера (`provider.model` расширения), усилие - по исполнителю (`runners.<исполнитель>.effort`
 методологии). Установщик подставляет провайдера в файлы CI. Секреты входа агента `forge-setup.py`
 требует у каждого включенного модуля CI:
@@ -409,12 +406,12 @@ methodology с настройкой `tools` модуля `issue-agent` или `a
 `alwaysApply` для Cursor, `paths` для Claude Code, матчеры на одни пути. Правило не ссылается на правила,
 скиллы и хуки в каталоге агента: их видит один агент.
 
-Правила комплекта называются с префиксом `ah-`, как его скиллы: `ah-text.md`, `ah-code-comments.md`,
-`ah-test-usefulness.md`, `ah-documentation.md`, `ah-scope-findings.md` и `ah-specs.md`. Они обновляются вместе с
-комплектом, и проект их не правит: гейт `harness-files` отклоняет правку. Дополнение проекта к норме - свое
-правило рядом с тем же именем без префикса (`text.md`, `code-comments.md`, `test-usefulness.md`,
-`documentation.md`) и теми же матчерами: агент читает оба правила. Глоссарий `product-terms.md` - заготовка,
-его ведет проект.
+Правила комплекта называются с префиксом `ah-`, как его скиллы: `ah-text.md`, `ah-log-messages.md`,
+`ah-code-comments.md`, `ah-test-usefulness.md`, `ah-documentation.md`, `ah-adr.md`, `ah-scope-findings.md` и
+`ah-specs.md`. Они обновляются вместе с комплектом, и проект их не правит: гейт `harness-files` отклоняет
+правку. Дополнение проекта к норме - свое правило рядом с тем же именем без префикса (`text.md`,
+`code-comments.md`, `test-usefulness.md`, `documentation.md`) и теми же матчерами: агент читает оба правила.
+Глоссарий `product-terms.md` - заготовка, его ведет проект.
 
 В каталогах агентов правила лежат только ссылками `.claude/rules/<подкаталог>/<имя>.md` и
 `.cursor/rules/<подкаталог>/<имя>.mdc` с именем и подкаталогом правила; скиллы Claude Code читает
@@ -422,8 +419,8 @@ methodology с настройкой `tools` модуля `issue-agent` или `a
 правила в `.claude/rules`, `.codex/rules` и `.cursor/rules` гейт `agent-files` называет при любом выборе
 агентов, а перенос правил идет из всех трех каталогов. Ссылки ставит [`agent_links.py`](../../payload/.harness/lib/agent_links.py): неверную
 заменяет, ссылку на исчезнувшее правило удаляет. В git ссылки не попадают: в свежем клоне их ставит первая
-установка слоя - `python3 .harness/ah.py install`, хук старта сессии любого агента или `install` окружения
-Cursor Cloud. На Windows без права на символическую ссылку ставится junction для каталога и жесткая ссылка
+установка слоя - `python3 .harness/ah.py install` или `install` окружения Cursor Cloud; хуки агентов без
+ссылки `.harness/kit` молчат. На Windows без права на символическую ссылку ставится junction для каталога и жесткая ссылка
 для файла.
 
 Отказ ссылок в `ah install` называется и установку не останавливает. Отказ на старте сессии останавливает
@@ -456,30 +453,107 @@ Cursor Cloud. На Windows без права на символическую с�
 
 ### `ci`
 
-Гейты методологии в CI: `.github/workflows/check.yml` у GitHub, `.gitlab/ci/harness.yml` у GitLab. Задание Check зовет
-`check-all.py --gates-only`: без команд приложений и без `build-diagnostics`; сборка и тесты - CI проекта.
-Выключен - гейты идут локально, а `--checks` конвейера по умолчанию `local`.
+Задания комплекта на раннере CI. Модуль включен, если включено хотя бы одно расширение; без расширений модуля нет в манифесте, а файлов CI комплект не ставит.
 
-### `review`
-
-Круг ревью PR агентами в CI. Модуль ставит круг у площадки - `code-review.yml` у
-GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitlab/ci/review-round.yml` у GitLab, - его
-шаги `review-round.py`, запуск сессии агента `agent-run.py`, план и публикатор вердикта, гейт метки
-круга ([круг ревью](gates.md#круг-ревью)). Выключен - ревью идет локальным кругом скилла `ah-review` субагентами сессии. Исполнителя
-задает `agents.reviewer` ([агенты в CI](#агенты-в-ci)).
-
-### `issue-agent`
-
-Агент в CI: его будит обращение к агенту в начале комментария или ревью и конец круга ревью на PR
-конвейера; требует `tracker`. Модуль ставит воркфлоу агента у площадки - `issue-agent.yml`
-у GitHub, `.gitlab/ci/agent.yml` у GitLab, - и промпт агента; событие GitLab разбирает задача
-`harness-event` из `.gitlab/ci/events.yml`. Выключен - задачу и PR ведет агент разработчика скиллом
-`ah-issue-dev`. Токен записи агента: секрет `GH_TOKEN` у GitHub, переменная
-`GITLAB_TOKEN` у GitLab. Исполнителя задает `agents.developer` ([агенты в CI](#агенты-в-ci)).
+| Расширение | Что ставит |
+| --- | --- |
+| `ci/gates` | гейты методологии в CI: `.github/workflows/check.yml` у GitHub, `.gitlab/ci/harness.yml` у GitLab |
+| `ci/review` | круг ревью PR агентами в CI ([`ci/review`](#cireview)) |
+| `ci/issue` | агент задач в CI ([`ci/issue`](#ciissue)) |
+| `ci/alerts` | разбор алертов агентом в CI ([`ci/alerts`](#cialerts)) |
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `issue-agent.tools` | `decision` | `object` | инструменты агента задач сверх `runners.issue-agent.tools` |
+| `ci/review.agent` | `decision` | `choice` | агент проходов ревью и аудитов процесса в CI, один из `agents.extensions` |
+| `ci/issue.agent` | `decision` | `choice` | агент задач и стадий конвейера в CI, один из `agents.extensions` |
+| `ci/issue.tools` | `decision` | `object` | инструменты агента задач сверх `runners.issue.tools` |
+
+Задание Check `ci/gates` зовет `check-all.py --gates-only`: без команд приложений и без `build-diagnostics`; сборка и тесты - CI проекта.
+Без `ci/gates` гейты идут локально, а `--checks` конвейера по умолчанию `local`.
+
+#### `ci/review`
+
+Круг ревью PR агентами в CI. Расширение ставит круг у площадки - `code-review.yml` у
+GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitlab/ci/review-round.yml` у GitLab, - его
+шаги `review-round.py`, запуск сессии агента `agent-run.py`, план и публикатор вердикта, гейт метки
+круга ([круг ревью](gates.md#круг-ревью)). Выключено - ревью идет локальным кругом скилла `ah-review` субагентами сессии, флаг `--review local` скилла выбирает его и при включенном. Исполнителя
+задает `ci/review.agent` ([агенты в CI](#агенты-в-ci)).
+
+#### `ci/issue`
+
+Агент в CI: его будит обращение к агенту в начале комментария или ревью и конец круга ревью на PR
+конвейера; требует `tracker`. Расширение ставит воркфлоу агента у площадки - `issue.yml`
+у GitHub, `.gitlab/ci/issue.yml` у GitLab, - и промпт агента; событие GitLab разбирает задача
+`harness-event` из `.gitlab/ci/events.yml`. Выключено - задачу и PR ведет агент разработчика скиллом
+`ah-issue-dev`. Токен записи агента: секрет `GH_TOKEN` у GitHub, переменная
+`GITLAB_TOKEN` у GitLab. Исполнителя задает `ci/issue.agent` ([агенты в CI](#агенты-в-ci)).
+
+#### `ci/alerts`
+
+Разбор горящих алертов агентом в CI; требует `git/github` и `tracker/github-issues`. Расширение ставит
+конвейер `alerts.yml`, шаги и инструмент телеметрии `alerts.py` и промпт агента. Отбор
+читает алерты через Grafana и ведет issue на ключ алерта; агент читает Prometheus, Loki и Tempo
+через прокси источников той же Grafana по путям маршрута раннера разбора
+([как идет разбор](#как-идет-разбор)). Выключен - алерты разбирает дежурный. Токен записи
+агента - секрет `GH_TOKEN`. Исполнителя задает `ci/alerts.agent` ([агенты в CI](#агенты-в-ci)).
+
+| Настройка | Вид | Форма | Что задает |
+| --- | --- | --- | --- |
+| `ci/alerts.agent` | `decision` | `choice` | агент разбора в CI, один из `agents.extensions` |
+| `ci/alerts.grafana` | `decision` | `text` | адрес Grafana для алертов и прокси телеметрии, обязательно |
+| `ci/alerts.alertmanager` | `decision` | `text` | источник Alertmanager в Grafana для ссылок issue |
+| `ci/alerts.header` | `decision` | `text` | заголовок маршрута раннера у запроса с учетными данными |
+| `ci/alerts.pathsFile` | `fact` | `text` | Python-файл словаря `GRAFANA_OPS_PATHS` путей маршрута |
+| `ci/alerts.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора |
+| `ci/alerts.selectRunnerVar` | `decision` | `text` | переменная репозитория с метками раннеров отбора |
+| `ci/alerts.severities` | `decision` | `texts` | значения `severity` для разбора в порядке приоритета |
+| `ci/alerts.component` | `decision` | `text` | метка компонента, вторая часть ключа issue |
+| `ci/alerts.group` | `decision` | `text` | метка группы ошибки, третья часть ключа issue |
+| `ci/alerts.label` | `decision` | `text` | метка issue алертов, по умолчанию `alert` |
+| `ci/alerts.cooldownHours` | `decision` | `number` | пауза разбора открытого issue после завершенного, в часах |
+| `ci/alerts.limit` | `decision` | `number` | разборов за прогон отбора |
+| `ci/alerts.tools` | `decision` | `object` | инструменты агента разбора сверх `runners.alerts.tools` |
+
+#### Как идет разбор
+
+1. **Отбор (`select`):** раз в 10 минут или ручным запуском без номера issue читает через Grafana
+   горящие алерты без сайленса и подавления со значением `severity` из `ci/alerts.severities`.
+   Ключ issue - `alertname`, метка `ci/alerts.component` и значение метки `ci/alerts.group`,
+   если она есть у алерта. На ключ заводится одно issue с меткой `ci/alerts.label`. Новое
+   срабатывание дописывается комментарием, закрытое issue открывается снова. За прогон запрашивается
+   не больше `ci/alerts.limit` разборов, первым идет первое значение `severities`. Новое
+   срабатывание открытого issue ждет `ci/alerts.cooldownHours` после завершенного разбора и
+   10 минут после упавшего, ручной запуск с номером issue не ждет. Без токена выбранного исполнителя срабатывания записываются без разбора.
+2. **Ссылка (`link`):** отвечает на срабатывание ссылкой на issue уведомлением вида `alerts` модуля
+   `notifications` по его каналам; без модуля ссылки нет. Ключ треда уведомления - имя алерта:
+   канал, у которого есть тред, отвечает в тред сообщения алерта ([`notifications`](#notifications)).
+3. **Разбор:** сессия `agent-run.py --mode agent` на issue. Телеметрию агент читает подкомандами
+   `prom`, `loki`, `traces`, `trace`, `metrics`, `labels` и `alerts` только по путям словаря
+   `GRAFANA_OPS_PATHS` из файла `ci/alerts.pathsFile`: маршрут раннера к Grafana открыт только
+   для них. Учетные данные маршрута - секрет `ci/alerts.auth` с заголовком `ci/alerts.header`, только по `https`.
+   При включенном модуле `release/tag-flow` подкоманда `release --at <момент>` называет по тегам
+   `vX.Y.Z` релиз, работавший в этот момент, и его изменения от предыдущего релиза. Без модуля она
+   сообщает, что релизы по тегам не ведутся. Тег ставит успешная выкладка, поэтому коммиты ветки
+   релиза без тега подкоманда показывает отдельно с их изменениями: это выкладка, которая шла или
+   не удалась. Тег несет время коммита релиза, а не конца выкладки, поэтому для релиза моложе часа
+   подкоманда называет и предыдущий. Ручной откат на прежнюю версию не ставит нового тега, и
+   подкоманда его не видит.
+   Шаги после сессии идут из копии `.harness`, снятой до нее. Разбор и итог агент публикует
+   подкомандой `analysis`: текст агента идет по шаблону `comment/note`, маркеры разбора, результата и
+   PR дописывает она.
+4. **Итог (`published`):** засчитывает разбор по комментарию учетной записи агента с маркером
+   `<!-- alert-analysis: N -->` после начала сессии. В нем подтвержденная внешняя причина
+   (`alert-result: external`) или PR (`alert-result: pr` и `alert-pr`) со ссылкой на issue в описании
+   PR агента либо в комментарии агента после начала сессии. PR смержен либо открыт под меткой
+   `review.labels.managed` с запросом круга: меткой `review.labels.request` или прогоном ревью на текущей голове. Учетную запись агента дает `GH_TOKEN`. Без него отбор
+   считает агента выключенным.
+   Неизвестная причина оставляет разбор незавершенным. Итог - комментарий-подтверждение с маркером
+   `alert-completed` или `alert-failed`.
+
+Задания идут в окружении `ci/alerts.environment`. Отбор идет только с `git.settings.baseBranch` на раннерах
+из переменной репозитория `ci/alerts.selectRunnerVar`; пока она пуста, конвейер не запускается.
+Без этой настройки отбор, как и разбор, идет на `git/github.runners.alerts`; переменная вида
+`alerts` в `git/github.runnerVariables` заменяет метки.
 
 ### `stands`
 
@@ -505,72 +579,6 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 `stands/mcp-stand`; без серверов конфиг не создается. Внешние серверы (документация, поиск, образцы интерфейсов) команда добавляет в эти
 конфиги сама своими ключами: комплект их не снимает.
 
-### `alert-triage`
-
-Разбор горящих алертов агентом в CI; требует `git/github` и `tracker/github-issues`. Модуль ставит
-конвейер `alert-triage.yml`, шаги и инструмент телеметрии `alert-triage.py` и промпт агента. Отбор
-читает алерты через Grafana и ведет issue на ключ алерта; агент читает Prometheus, Loki и Tempo
-через прокси источников той же Grafana по путям маршрута раннера разбора
-([как идет разбор](#как-идет-разбор)). Выключен - алерты разбирает дежурный. Токен записи
-агента - секрет `GH_TOKEN`. Исполнителя задает `agents.developer` ([агенты в CI](#агенты-в-ci)).
-
-| Настройка | Вид | Форма | Что задает |
-| --- | --- | --- | --- |
-| `alert-triage.grafana` | `decision` | `text` | адрес Grafana для алертов и прокси телеметрии, обязательно |
-| `alert-triage.alertmanager` | `decision` | `text` | источник Alertmanager в Grafana для ссылок issue |
-| `alert-triage.header` | `decision` | `text` | заголовок маршрута раннера у запроса с учетными данными |
-| `alert-triage.pathsFile` | `fact` | `text` | Python-файл словаря `GRAFANA_OPS_PATHS` путей маршрута |
-| `alert-triage.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора |
-| `alert-triage.selectRunnerVar` | `decision` | `text` | переменная репозитория с метками раннеров отбора |
-| `alert-triage.severities` | `decision` | `texts` | значения `severity` для разбора в порядке приоритета |
-| `alert-triage.component` | `decision` | `text` | метка компонента, вторая часть ключа issue |
-| `alert-triage.group` | `decision` | `text` | метка группы ошибки, третья часть ключа issue |
-| `alert-triage.label` | `decision` | `text` | метка issue алертов, по умолчанию `alert` |
-| `alert-triage.cooldownHours` | `decision` | `number` | пауза разбора открытого issue после завершенного, в часах |
-| `alert-triage.limit` | `decision` | `number` | разборов за прогон отбора |
-| `alert-triage.tools` | `decision` | `object` | инструменты агента разбора сверх `runners.alert-triage.tools` |
-
-#### Как идет разбор
-
-1. **Отбор (`select`):** раз в 10 минут или ручным запуском без номера issue читает через Grafana
-   горящие алерты без сайленса и подавления со значением `severity` из `alert-triage.severities`.
-   Ключ issue - `alertname`, метка `alert-triage.component` и значение метки `alert-triage.group`,
-   если она есть у алерта. На ключ заводится одно issue с меткой `alert-triage.label`. Новое
-   срабатывание дописывается комментарием, закрытое issue открывается снова. За прогон запрашивается
-   не больше `alert-triage.limit` разборов, первым идет первое значение `severities`. Новое
-   срабатывание открытого issue ждет `alert-triage.cooldownHours` после завершенного разбора и
-   10 минут после упавшего, ручной запуск с номером issue не ждет. Без токена выбранного исполнителя срабатывания записываются без разбора.
-2. **Ссылка (`link`):** отвечает на срабатывание ссылкой на issue уведомлением вида `alert-triage` модуля
-   `notifications` по его каналам; без модуля ссылки нет. Ключ треда уведомления - имя алерта:
-   канал, у которого есть тред, отвечает в тред сообщения алерта ([`notifications`](#notifications)).
-3. **Разбор:** сессия `agent-run.py --mode agent` на issue. Телеметрию агент читает подкомандами
-   `prom`, `loki`, `traces`, `trace`, `metrics`, `labels` и `alerts` только по путям словаря
-   `GRAFANA_OPS_PATHS` из файла `alert-triage.pathsFile`: маршрут раннера к Grafana открыт только
-   для них. Учетные данные маршрута - секрет `alert-triage.auth` с заголовком `alert-triage.header`, только по `https`.
-   При включенном модуле `release/tag-flow` подкоманда `release --at <момент>` называет по тегам
-   `vX.Y.Z` релиз, работавший в этот момент, и его изменения от предыдущего релиза. Без модуля она
-   сообщает, что релизы по тегам не ведутся. Тег ставит успешная выкладка, поэтому коммиты ветки
-   релиза без тега подкоманда показывает отдельно с их изменениями: это выкладка, которая шла или
-   не удалась. Тег несет время коммита релиза, а не конца выкладки, поэтому для релиза моложе часа
-   подкоманда называет и предыдущий. Ручной откат на прежнюю версию не ставит нового тега, и
-   подкоманда его не видит.
-   Шаги после сессии идут из копии `.harness`, снятой до нее. Разбор и итог агент публикует
-   подкомандой `analysis`: текст агента идет по шаблону `comment/note`, маркеры разбора, результата и
-   PR дописывает она.
-4. **Итог (`published`):** засчитывает разбор по комментарию учетной записи агента с маркером
-   `<!-- alert-analysis: N -->` после начала сессии. В нем подтвержденная внешняя причина
-   (`alert-result: external`) или PR (`alert-result: pr` и `alert-pr`) со ссылкой на issue в описании
-   PR агента либо в комментарии агента после начала сессии. PR смержен либо открыт под меткой
-   `review.labels.managed` с запросом круга: меткой `review.labels.request` или прогоном ревью на текущей голове. Учетную запись агента дает `GH_TOKEN`. Без него отбор
-   считает агента выключенным.
-   Неизвестная причина оставляет разбор незавершенным. Итог - комментарий-подтверждение с маркером
-   `alert-completed` или `alert-failed`.
-
-Задания идут в окружении `alert-triage.environment`. Отбор идет только с `git.settings.baseBranch` на раннерах
-из переменной репозитория `alert-triage.selectRunnerVar`; пока она пуста, конвейер не запускается.
-Без этой настройки отбор, как и разбор, идет на `git/github.runners.triage`; переменная вида
-`triage` в `git/github.runnerVariables` заменяет метки.
-
 ### githooks
 
 Git-хуки комплекта `.harness/kit/githooks` ставятся всегда: `apply` ставит основному клону `core.hooksPath` =
@@ -591,13 +599,13 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 | `pre-push` | refs ветки копии задачи, пробелы и маркеры конфликта |
 | `reference-transaction` | refs автора |
 
-### `sdd`
+### `plan`
 
-Разработка от спецификации. Выключен - постановку несет задача трекера.
+Планирование задачи - пункт вопроса "Что еще включить?", отмеченный по умолчанию (единственное расширение выбирается без вопроса, снятая отметка пишет `enabled: false`): необязательный шаг `plan` конвейера по флагу `--plan` скилла `ah-issue-dev` (`terms.plan` в `task.json`, по умолчанию `false`) между `clarify` и `sync-base`. Ядро берет у включенного расширения только поля каталога: `plan.prompt` - промпт шага `plan`, `plan.implement` - промпт шага `implement` при `--plan`, `plan.ready` - команда готовности плана (ядро добавляет `--base <база задачи>`, код 0 закрывает шаг), `plan.done` - такая же команда готовности реализации: без кода 0 шаг `implement` не закрывается и коммитами после плана, `paths` - служебные, вендорные и машинные пути, области и пути выпуска, `fragments` - вставки текста в файлы ядра. Выключен - флаг `--plan` отклоняется, постановку несет задача трекера.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `sdd/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, правило `ah-specs.md` |
+| `plan/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, правило `ah-specs.md`, промпты шага `plan` и проверка готовности плана |
 
 ### `release`
 
@@ -619,7 +627,7 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `notifications.events` | `decision` | `object` | каналы по видам уведомлений `release` и `alert-triage` |
+| `notifications.events` | `decision` | `object` | каналы по видам уведомлений `release` и `alerts` |
 | `notifications/forge.onFailure` | `decision` | `choice` | отказ доставки: `fatal` или `warn` |
 | `notifications/slack.channel` | `decision` | `text` | канал Slack: литерал или переменная окружения |
 | `notifications/slack.onFailure` | `decision` | `choice` | отказ доставки: `fatal` или `warn` |
@@ -679,8 +687,8 @@ C# - .NET SDK проекта.
 
 Правила комплекта - в `.harness/kit/methodology.json`, решения проекта - в разделе `rules` манифеста.
 
-- Снять правило: `rules.<id>` с `"enabled": false`, без причины. Вернуть: `"enabled": true`. Запись временно выключает
-  красный гейт, файлы правила остаются; их снимает выключение модуля ([анализаторы и линтеры](#анализаторы-и-линтеры)).
+- Снять правило комплекта или свое с `gate`: `rules.<id>` с `"enabled": false`, без причины. Вернуть: `"enabled": true`. Запись временно выключает
+  красный гейт, файлы и определение правила остаются; файлы правила комплекта снимает выключение модуля ([анализаторы и линтеры](#анализаторы-и-линтеры)).
 - Свое правило: `rules.<id>` с `doc`, `gate`, `command`, по желанию `copies` и `base: true`. Без `gate` правило
   живет документом или скиллом.
 - Заменить правило комплекта: `"enabled": false` у него и свое правило.
@@ -767,7 +775,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 
 | Заготовка | Модуль |
 | --- | --- |
-| [Алерты](../../payload/docs/platform/operations/alerting.md) | `alert-triage` |
+| [Алерты](../../payload/docs/platform/operations/alerting.md) | `ci/alerts` |
 
 Заготовки заполняет проект, установка существующие не перезаписывает, удаленные не возвращает и заготовку
 выключенного модуля не снимает. Поэтому в заготовке нет текста и ссылок, которые зависят от модулей: их держат
@@ -789,7 +797,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 | Node.js, npm, ESLint, typescript-eslint | `stack/node` | `.node-version`, `devEngines` и `devDependencies` `package.json` приложения |
 | .NET SDK | `stack/dotnet` | `global.json` решения |
 | GitHub CLI `gh` | `git/github` | не закреплена, `gh` с PATH |
-| Spec Kit CLI | `sdd/speckit` | `.specify/init-options.json`, только для обновления `.specify/` |
+| Spec Kit CLI | `plan/speckit` | `.specify/init-options.json`, только для обновления `.specify/` |
 | Claude Code CLI, только CI | `agents/claude-code` | `agents.extensions.claude-code.settings.cli`, ставит `ensure-agent-cli.sh` |
 | Codex CLI, только CI | `agents/codex` | `agents.extensions.codex.settings.cli`, ставит `ensure-agent-cli.sh` |
 | Cursor Agent CLI, только CI | `agents/cursor` | `agents.extensions.cursor.settings.cli`, sha256 пакетов в `ensure-agent-cli.sh` |
@@ -808,7 +816,7 @@ CI - в `agents` манифеста проекта. Связи сверяет
 [`ah-issue-dev`](../../payload/.agents/skills/ah-issue-dev/SKILL.md).
 [`forge-setup.py`](../../payload/.harness/scripts/release/forge-setup.py) ставит недостающие метки, сверяет по
 именам секреты включенных расширений, у GitLab заводит вебхук событий и печатает владельцу то, чего
-сделать не может: защиту веток и свои раннеры. Без модулей `ci`, `review`, `issue-agent` и `release` - только метки.
+сделать не может: защиту веток и свои раннеры. Без модулей `ci` и `release` - только метки.
 
 | Настройка GitHub | Значение |
 | --- | --- |
@@ -817,7 +825,7 @@ CI - в `agents` манифеста проекта. Связи сверяет
 | секрет `CURSOR_API_KEY` | исполнитель `cursor` |
 | секрет `CODEX_API_KEY` | исполнитель `codex` с `auth` = `api-key` |
 | секрет `GH_TOKEN` | fine-grained PAT записи агента и релиза ([токен](release.md#конвейер-релиза)) |
-| секреты разбора алертов | `alert-triage.auth` и токен канала `notifications` |
+| секреты разбора алертов | `ci/alerts.auth` и токен канала `notifications` |
 
 | Настройка GitLab | Значение |
 | --- | --- |
@@ -837,8 +845,8 @@ CI - в `agents` манифеста проекта. Связи сверяет
 иначе он печатает шаги владельцу. Задача `harness-event` поднимает по метке
 `review.labels.request` конвейер круга, по обращению к агенту участника проекта - конвейер агента.
 
-Конвейеры событий и работ комплекта несут переменную `HARNESS_PIPELINE`. С модулем `review` или
-`issue-agent` свои задания и `workflow` проекта лежат в файлах `include` с правилом
+Конвейеры событий и работ комплекта несут переменную `HARNESS_PIPELINE`. С расширением `ci/review` или
+`ci/issue` свои задания и `workflow` проекта лежат в файлах `include` с правилом
 `if: $HARNESS_PIPELINE == null`, и `check-pipeline.py` отклоняет в `.gitlab-ci.yml` любой ключ вне блока
 комплекта и `include` проекта без этого правила. Без них проект держит свои задания где угодно, а вне
 блока нельзя только ключ `workflow`, если `workflow` есть у комплекта. Элементы проекта продолжают список
@@ -850,7 +858,7 @@ CI - в `agents` манифеста проекта. Связи сверяет
       - if: $HARNESS_PIPELINE == null
 ```
 
-`workflow` комплекта в `common.yml` ставится с модулем `review`, `issue-agent`, `release` или `tracker`:
+`workflow` комплекта в `common.yml` ставится с расширением `ci/review` или `ci/issue` либо модулем `release` или `tracker`:
 работу комплекта новый коммит не снимает. Свой `workflow:` проекта в файле `include` перекрывает
 `workflow` комплекта, поэтому его `rules` начинаются с правил комплекта из `common.yml` в том же порядке,
 иначе `check-pipeline.py` отказывает.
@@ -858,7 +866,7 @@ CI - в `agents` манифеста проекта. Связи сверяет
 Рабочие конвейеры несут переменные `HARNESS_*`. Минимальная роль переменных конвейера ("Minimum role to
 use pipeline variables" в Settings => CI/CD => Variables) - выше `Developer`: иначе Developer,
 включая агента, поднимет конвейер комплекта с подложным событием. `forge-setup.py` сверяет эту роль
-при модулях `ci`, `review`, `issue-agent` или `release`.
+при модулях `ci` или `release`.
 
 ## Архив под решения
 

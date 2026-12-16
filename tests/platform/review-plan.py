@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import io
 import json
@@ -19,17 +20,20 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = str(Path(__file__).resolve().parents[2])
 runpy.run_path(os.path.join(ROOT, ".harness", "kit", "scripts", "script_paths.py"))
-from ci_common import methodology
+from ci_common import git, methodology
 import review_policy as plan
 import review_verdict as verdict
 import review_local as local
 import agent_results as results
 from agent_models import Outcome, SessionError
 import session_cost
+import session_log
+import review_inputs
 from session_results import session_result
 
 BLOCK = "changes"
@@ -125,14 +129,17 @@ current = plan.Mark(OK, marker, HEAD, base="base-a", policy="policy-a", task="ta
 report("другие база, политика и постановка наследуют апрув", OK,
        plan.counts([current], marker, HEAD, "base-b", "policy-b", "task-b")[1])
 
+rounds = [plan.Mark(BLOCK, marker, sha) for sha in ("first", "second")]
+report("следующий круг прохода идет от прошлой проверенной головы, застой называет первую голову серии",
+       ("second", "first"), plan.counts(rounds, marker, "third")[3:])
+
 series = [(BLOCK, f"sha{n}") for n in range(5)]
 _, stalled = run(series, ["src/App/Foo.cs"])
-report("серия правок дает сообщение о застое", True, "застоем считается" in stalled)
-report("голова сообщения несет sha эпизода", True, 'Проход **Ревью архитектуры** просит правки в каждом круге начиная с коммита **sha0**' in stalled)
+report("серия правок дает сообщение о застое с первой головой серии", True, "sha0" in stalled)
 
 _, stalled = run([(BLOCK, "a"), (OK, "b")] + [(BLOCK, f"sha{n}") for n in range(5)],
                  ["src/App/Foo.cs"])
-report("апрув в середине счет серии обнуляет", True, 'Проход **Ревью архитектуры** просит правки в каждом круге начиная с коммита **sha0**' in stalled)
+report("апрув в середине счет серии обнуляет", True, "sha0" in stalled)
 
 # Отказ площадки в запросе правок уводит вердикт в комментарий: удержание держит
 # слово в первой строке тела, иначе круг снял бы блокировку без разбора.
@@ -154,6 +161,48 @@ def local_head(state: str) -> str:
     return plan.headline(local.verdict_body({"marker": "Ревью архитектуры"}, MARK, MARK, state, "", stamp,
                                                      session_cost.values({}, None)))
 
+
+with tempfile.TemporaryDirectory() as folder:
+    git("init", "-q", cwd=folder)
+    heads = []
+    for number in range(3):
+        git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", f"c{number}",
+            cwd=folder)
+        heads.append(git("rev-parse", "HEAD", cwd=folder))
+    git("checkout", "-q", "--orphan", "other", cwd=folder)
+    git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", "other", cwd=folder)
+    rebased = git("rev-parse", "HEAD", cwd=folder)
+    rounds = [{"head": heads[0]}, {"head": heads[1]}, {"head": rebased}]
+    local.verdicts(rounds, heads[0], ["code"], True)
+    local.verdicts(rounds, heads[1], ["code"], True)
+    local.verdicts(rounds, heads[1], ["architecture"], True)
+    local.verdicts(rounds, rebased, ["code"], True)
+    previewed = [{"head": heads[0]}]
+    local.verdicts(previewed, heads[0], ["code"], False)
+    report("сбор без публикации круг не закрывает: проходы пишет только сбор с --publish", {"head": heads[0]}, previewed[0])
+    report("база дельты прохода - голова прошлого круга с его принятым вердиктом из состояния задачи, проход без вердикта - полный дифф",
+           ("", heads[0], heads[1], ""),
+           (local.round_head(rounds[:1], "code", heads[0], folder), local.round_head(rounds[:2], "code", heads[1], folder),
+            local.round_head(rounds, "architecture", heads[2], folder), local.round_head(rounds[:1], "architecture", heads[1], folder)))
+    report("круг с головой не из истории текущей пропускается: база - прошлый круг из истории", heads[1],
+           local.round_head(rounds, "code", heads[2], folder))
+
+quiet = "".join(f"{number}. неприменимо: дифф не трогает этот класс проверки, доказательств нет\n" for number in range(1, 31))
+spoken = quiet + "Суждение: правка ломает обработку пустого ввода."
+try:
+    results.check_body("probe", spoken)
+    fitted = True
+except SessionError:
+    fitted = False
+listed = "1. нет находок\nСуждение:\n" + "".join(f"{number}. довод, который занимает место в пределе суждения\n" for number in range(1, 40))
+try:
+    results.check_body("probe", listed)
+    bypassed = True
+except SessionError:
+    bypassed = False
+report("строки классов не съедают предел суждения, нумерованное суждение в предел входит", (True, False), (fitted, bypassed))
+report("прошлое суждение видно следующему кругу без строк классов", "Суждение: правка ломает обработку пустого ввода.",
+       review_inputs.without_quiet(spoken.replace("1. неприменимо", "1. Неприменимо")))
 
 head_ok = local_head("approve")
 head_block = local_head("changes")
@@ -228,33 +277,23 @@ with tempfile.TemporaryDirectory() as folder:
     (head / "app.py").write_text("print()\n", encoding="utf-8")
     (work / "input").mkdir()
     (work / "input" / "pr.diff").write_text("", encoding="utf-8")
-    prompt, response, journal = work / "code.prompt.md", work / "code.response.md", work / "session.jsonl"
+    prompt, response = work / "code.prompt.md", work / "code.response.md"
     prompt.write_text("Проход code: разбери дифф.\n\n1. первый класс\n", encoding="utf-8")
     reply = "1. нет находок\nVERDICT: approve"
     item = {"id": "code", "prompt": str(prompt), "response": str(response)}
     pass_plan = {"provider": "cursor", "reason": MARK, "head": str(head)}
     stamp = {"SHA": HEAD, "Provider": "cursor", "Task": "0" * 64, "Round": "1", "Reason": "direct"}
     entry = {"id": "code", "marker": "Ревью кода"}
-    read = {"type": "tool_call", "subtype": "completed", "call_id": "r1",
-            "tool_call": {"readToolCall": {"args": {"path": str(head / "app.py")}}}}
-    journal.write_text(json.dumps(read) + "\n", encoding="utf-8")
-    alone = local.answer(entry, item, pass_plan, MARK, str(journal), str(work), stamp)
-    task = {"type": "tool_call", "subtype": "completed", "call_id": "s1", "tool_call": {"taskToolCall": {
-        "args": {"prompt": "Ограничения сессии.\n\n" + prompt.read_text(encoding="utf-8"), "subagentType": "reviewer"},
-        "result": {"success": {"text": reply}}}}}
-    with journal.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(task, ensure_ascii=False) + "\n")
-    joined = local.answer(entry, item, pass_plan, MARK, str(journal), str(work), stamp)
-    report("проход локального круга без вызова субагента в журнале сессии вердикта не дает", ("", True),
-           (alone.get("state"), str(journal) in alone.get("problem", "")))
-    report("ответ субагента с промптом прохода из журнала сборщик сам пишет в файл ответа и дает вердикт прохода", ("approve", reply + "\n"),
-           (joined.get("state") or joined.get("problem"), response.is_file() and response.read_text(encoding="utf-8")))
+    alone = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp, {})
+    response.write_text(reply + "\n", encoding="utf-8")
+    manual = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp, {})
+    answers = {str(response): session_log.answer_digest(reply)}
+    joined = local.answer(entry, item, pass_plan, MARK, "", str(work), stamp, answers)
+    report("проход локального круга агента без журнала: без ответа и с файлом, записанным не через --answer -, вердикта нет, с ответом есть",
+           ("", "", "approve"), (alone.get("state"), manual.get("state"), joined.get("state") or joined.get("problem")))
     wider = work / "wide.prompt.md"
     wider.write_text(prompt.read_text(encoding="utf-8") + "2. второй класс\n", encoding="utf-8")
-    task["tool_call"]["taskToolCall"]["args"]["prompt"] = wider.read_text(encoding="utf-8")
-    with journal.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps({**task, "call_id": "s2"}, ensure_ascii=False) + "\n")
-    uncovered = local.answer(entry, {**item, "prompt": str(wider)}, pass_plan, MARK, str(journal), str(work), stamp)
+    uncovered = local.answer(entry, {**item, "prompt": str(wider)}, pass_plan, MARK, "", str(work), stamp, answers)
     report("ответ прохода локального круга без строки на класс отклонен с номером класса", ("", True),
            (uncovered.get("state"), "2" in uncovered.get("problem", "")))
 
@@ -262,16 +301,169 @@ import facts_change
 import facts_review
 from types import SimpleNamespace
 
+unopened = SimpleNamespace(pull=None, state={"rounds": [], "session": "s"}, head=HEAD, data={"base": "main"})
+report("шаг PR без запроса открывает черновой PR", "draft", getattr(facts_change.opened(unopened, {}, {}), "variant", ""))
 readied = SimpleNamespace(pull=SimpleNamespace(draft=False, body="", number=7), state={"rounds": [{"head": HEAD}], "session": "s"},
                           head=HEAD, data={"base": "main"})
-report("Ready вне шага ready во время круга возвращает PR в черновик", "draft", getattr(facts_change.opened(readied, {}, {}), "variant", ""))
+report("ручной Ready посреди конвейера не возвращает шаг PR и не закрывает шаг ready", (False, True),
+       (getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft", facts_review.ready(readied, {}, {}) is not None))
 import pipeline_next
+import pipeline_readiness
 
-pipeline_next.update = lambda root, change: change(readied.state)
-facts_review.ready_journal(SimpleNamespace(readiness=SimpleNamespace(ready_inputs=lambda: None, ready=lambda: 0), snapshot=dict,
-                                           runtime=SimpleNamespace(path=ROOT)), {})
-report("после Ready удаленного круга шагом ready шаг PR не требует черновик", False,
-       getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft")
+marked = []
+readiness = object.__new__(pipeline_readiness.Readiness)
+readiness.pipeline = SimpleNamespace(change=lambda: SimpleNamespace(state="open", draft=False, number=7, head_sha=HEAD, base_sha=HEAD))
+readiness.ready_inputs, readiness.reviewed, readiness.ready_proof = (lambda: None), (lambda: True), (lambda change: None)
+kept_forge, pipeline_readiness.forge = pipeline_readiness.forge, SimpleNamespace(mark_ready=marked.append)
+report("шаг ready ставит Ready и на запросе, уже снятом с черновика", (0, [7]), (readiness.ready(), marked))
+pipeline_readiness.forge = kept_forge
+import forge
+import text_data
+from pipeline_state import Blocked
+
+asked = forge.Note(id="1", author="human", member=True, created="2026-01-02T00:00:00Z", body="бросать RangeError")
+answered = forge.Note(id="2", author="human", member=True, created="2026-01-03T00:00:00Z", body="Исправлено\n\n<!-- agent -->")
+verdict = forge.Note(id="3", author="human", member=True, created="2026-01-04T00:00:00Z",
+                     body=text_data.mark("review/verdict", {"SHA": HEAD}) + "\n\n<!-- agent -->")
+outsider = forge.Note(id="4", author="guest", member=False, created="2026-01-05T00:00:00Z", body="спам")
+rounded = forge.Note(id="5", author="human", member=True, created="2026-01-06T00:00:00Z",
+                     body="Тип: Результат круга\n\n" + text_data.mark("comment/round-result", {"SHA": ""}) + "\n\n<!-- agent -->")
+costed = forge.Note(id="6", author="human", member=True, created="2026-01-07T00:00:00Z",
+                    body="Разработку вел: x\n\n" + text_data.mark("comment/cost", {"Usage": "{}"}) + "\n\n<!-- agent -->")
+replied = forge.Note(id="7", author="human", member=True, created="2026-01-08T00:00:00Z",
+                     body="Тип: Ответ\n\nИсправлено\n\n" + text_data.mark("comment/note", {}) + "\n\n<!-- agent -->")
+outcomes = []
+try:
+    for notes in ([asked], [asked, verdict], [asked, answered], [asked, answered, outsider], [asked, verdict, rounded, costed],
+                  [asked, verdict, rounded, costed, replied]):
+        forge.review_threads, forge.notes = (lambda number: []), (lambda number, notes=notes: notes)
+        try:
+            readiness.ready_threads(SimpleNamespace(number=7))
+            outcomes.append("passed")
+        except Blocked:
+            outcomes.append("blocked")
+finally:
+    del forge.review_threads, forge.notes
+report("комментарий участника в PR без ответа агента останавливает ready: вердикт, итог круга и отчет стоимости ответом не считаются, заметка ответа - считается",
+       ["blocked", "blocked", "passed", "passed", "blocked", "passed"], outcomes)
+kept_update, pipeline_next.update = pipeline_next.update, lambda root, change: change(readied.state)
+try:
+    facts_review.ready_journal(SimpleNamespace(readiness=SimpleNamespace(ready_inputs=lambda: None, ready=lambda: 0), snapshot=dict,
+                                               runtime=SimpleNamespace(path=ROOT), change=lambda: readied.pull), {})
+finally:
+    pipeline_next.update = kept_update
+stored, held, shown = {}, [False], []
+patched = {"update": lambda root, change: change(stored) or stored, "remember": lambda *args: None,
+           "running": lambda root: held[0], "reported": lambda state, outcome: outcome, "evaluate": lambda root, state: shown[0]}
+kept_engine, kept_progress = {name: getattr(pipeline_next, name) for name in patched}, pipeline_next.progress
+vars(pipeline_next).update(patched)
+try:
+    replies = []
+    for step, hold in ((pipeline_next.Step("review", "запроси круг", key="review/review"), False),
+                       (pipeline_next.Step("local-review", "собери локальный круг", key="review/review"), False),
+                       (pipeline_next.Step("local-review", "собери локальный круг", key="review/review"), False)):
+        shown[:], held[0] = [step], hold
+        reply = pipeline_next.on_stop(Path(ROOT), {"entry": {}})
+        replies.append("" if not reply else "same" if reply == step.text else "stall")
+finally:
+    vars(pipeline_next).update(kept_engine)
+report("новый подшаг без объявления цикла, второй такой же повтор - с --leave", ["same", "same", "stall"], replies)
+stored, moved = {}, ["specify", "clarify", "plan", "plan", "plan"]
+vars(pipeline_next).update({**patched, "progress": lambda root, state: moved.pop(0)})
+try:
+    replies = []
+    shown[:], held[0] = [pipeline_next.Step("plan", "спланируй цепочкой Spec Kit", key="develop/plan")], False
+    for _ in range(5):
+        reply = pipeline_next.on_stop(Path(ROOT), {"entry": {}})
+        replies.append("" if not reply else "same" if reply == shown[0].text else "stall")
+finally:
+    vars(pipeline_next).update({**kept_engine, "progress": kept_progress})
+report("остановки шага с прогрессом в копии не копят повтор, без прогресса - копят", ["same", "same", "same", "stall", ""], replies)
+from datetime import datetime, timezone
+import agent_claude_code
+
+claude = object.__new__(agent_claude_code.ClaudeCode)
+asked = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t9", "name": "Agent", "input": {"prompt": "проход code"}}]}}
+launch = {"type": "user", "toolUseResult": {"status": "async_launched", "agentId": "a9"},
+          "message": {"content": [{"type": "tool_result", "tool_use_id": "t9", "content": "Async agent launched"}]}}
+side = {"isSidechain": True, "agentId": "a9", "type": "assistant", "message": {"content": [{"type": "text", "text": "вердикт code"}]}}
+notice = {"type": "user", "message": {"content": [{"type": "text", "text": "<task-notification>\n<task-id>a9</task-id>"}]}}
+report("ответ фонового субагента засчитывается по уведомлению блоками текста", "вердикт code",
+       claude.subagents([asked, launch, side, notice])[0][1])
+
+launched = {"toolUseResult": {"status": "async_launched", "agentId": "a1"}}
+returned = {"type": "attachment", "attachment": {"type": "queued_command", "prompt": "<task-notification>\n<task-id>a1</task-id>"}}
+kept_engine = {name: getattr(pipeline_next, name) for name in patched}
+vars(pipeline_next).update(patched)
+stored.clear()
+with tempfile.TemporaryDirectory() as folder:
+    journal = Path(folder, "session.jsonl")
+    (Path(folder, "session", "subagents")).mkdir(parents=True)
+    Path(folder, "session", "subagents", "agent-a1.jsonl").write_text("{}\n", encoding="utf-8")
+    watched = {"entry": {}, "agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}}
+    shown[:], held[0] = [pipeline_next.Step("simplify", "запусти субагента", key="change/simplify")], False
+    try:
+        waits = []
+        for items in ([launched], [launched], [launched, returned]):
+            journal.write_text("".join(json.dumps(item) + "\n" for item in items), encoding="utf-8")
+            reply = pipeline_next.on_stop(Path(ROOT), watched)
+            waits.append("" if not reply else "same" if reply == shown[0].text else "stall")
+    finally:
+        vars(pipeline_next).update(kept_engine)
+    background = {"timestamp": datetime.now(timezone.utc).isoformat(), "toolUseResult": {"backgroundTaskId": "b1"}}
+    finished = {"type": "user", "message": {"content": "<task-notification>\n<task-id>b1</task-id>"}}
+    shown[:] = [pipeline_next.Step("self-check", "собери голову", key="change/self-check")]
+    vars(pipeline_next).update(patched)
+    try:
+        commands = []
+        for items in ([background], [background, finished]):
+            journal.write_text("".join(json.dumps(item) + "\n" for item in items), encoding="utf-8")
+            reply = pipeline_next.on_stop(Path(ROOT), watched)
+            commands.append("" if not reply else "same" if reply == shown[0].text else "stall")
+    finally:
+        vars(pipeline_next).update(kept_engine)
+report("пока фоновый субагент не вернулся, остановки молчат и не считаются повтором; после возврата шаг подается без цикла",
+       ["", "", "same"], waits)
+report("пока фоновая команда агента не завершена, остановка молчит; после завершения шаг подается без цикла", ["", "same"], commands)
+import session_log
+import task_workspace
+
+with tempfile.TemporaryDirectory() as folder:
+    work, journal = Path(folder), Path(folder, "session.jsonl")
+    passes = [{"id": name, "prompt": str(work / f"{name}.prompt.md"), "response": str(work / f"{name}.response.md")}
+              for name in ("code", "docs")]
+    for item in passes:
+        Path(item["prompt"]).write_text(f"проход {item['id']}\n", encoding="utf-8")
+    (work / "round.json").write_text(json.dumps({"head_sha": HEAD, "passes": passes}), encoding="utf-8")
+    journal.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in (
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Agent", "input": {"prompt": "проход code"}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "вердикт code"}]}})), encoding="utf-8")
+    watched = SimpleNamespace(data={"path": folder}, state={"agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}})
+    kept_workspace = task_workspace.Workspace
+    task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
+    try:
+        collected = facts_review.prepared(watched, HEAD)
+        older = facts_review.prepared(watched, HEAD, time.time() + 60)
+        regrouped = facts_review.prepared(watched, HEAD, 0.0, ("code",))
+    finally:
+        task_workspace.Workspace = kept_workspace
+    report("круг без ответа прохода идет на сбор", str(work), collected)
+    rounded = object.__new__(pipeline_next.TaskSession)
+    vars(rounded).update(next=lambda: pipeline_next.Step("review", "", key="change/review"), state=watched.state, data={"path": folder},
+                         head=HEAD, workspace=SimpleNamespace(review=lambda data, head: work))
+    try:
+        pipeline_next.answered(rounded, "approve")
+        named = ""
+    except RuntimeError as error:
+        named = str(error)
+    report("отказ ручного --answer - в круге называет первый проход без ответа в журнале и ничего не пишет",
+           (True, False, False), (passes[1]["prompt"] in named, passes[0]["prompt"] in named, Path(passes[1]["response"]).exists()))
+    report("круг старше последнего запроса не идет на сбор", "", older)
+    report("круг с другим набором проходов не идет на сбор", "", regrouped)
+replaced = SimpleNamespace(**{**vars(readied), "pull": SimpleNamespace(draft=True, body="", number=8)})
+report("после шага ready шаг ready закрыт только для этого PR, шаг PR не требует черновик", (None, False, True),
+       (facts_review.ready(readied, {}, {}), getattr(facts_change.opened(readied, {}, {}), "variant", "") == "draft",
+        facts_review.ready(replaced, {}, {}) is not None))
 stale = SimpleNamespace(pull=SimpleNamespace(draft=True, body="", number=7), state={"rounds": [], "session": "s"}, head=HEAD)
 report("перед Ready описание пересобирается на текущей голове", "describe", getattr(facts_review.ready(stale, {}, {}), "variant", ""))
 import agent_provider
@@ -284,7 +476,7 @@ report("хук запретов сессии агента находит сло�
        (0, ""), (called.returncode, called.stderr.strip()))
 
 stuck = [pipeline_next.Step("review", f"круг не выполнен: таймаут {n}", key="change/review") for n in range(3)]
-counted = {"stall": {"key": pipeline_next.key_of(stuck[0]), "count": pipeline_next.STALL}}
+counted = {"stall": {"key": pipeline_next.place_of(stuck[0]), "count": pipeline_next.STALL}}
 report("шаг без головы с меняющимся текстом останавливается на втором повторе", True,
        all(pipeline_next.stalled(counted, step) for step in stuck[1:]))
 
@@ -294,6 +486,312 @@ defaulted = {"entry": facts_review.task_terms("probe-base", {})}
 flagged = {"entry": facts_review.task_terms("probe-base", {"rounds": "2"})}
 report("предел кругов берется из манифеста базы, флаг --rounds его перекрывает", (3, 2),
        (facts_review.round_limit(SimpleNamespace(state=defaulted)), facts_review.round_limit(SimpleNamespace(state=flagged))))
+
+
+def bounded(state: dict) -> SimpleNamespace:
+    facts = state.setdefault("facts", {})
+    return SimpleNamespace(state=state, head=HEAD, now=lambda: "2026-01-01T00:00:00+00:00",
+                           remembered=lambda name, default=None: facts.get(name, default), keep=lambda **fields: facts.update(fields))
+
+
+def limited(rounds: list[dict]):
+    found = {"review": ({}, set(), []), "pending": [{"id": "code"}]}
+    context = bounded({"entry": {"rounds": "3"}, "rounds": rounds})
+    vars(context).update(pull=SimpleNamespace(number=1, url=""), head=HEAD, memo=lambda key, factory: found[key])
+    return facts_review.round_outcome(context)
+
+
+spent = [{"head": f"{n:040x}", "at": "2026-01-01T00:00:00+00:00", "mode": "local", "reason": "direct", "passes": []} for n in range(3)]
+retried = [{**spent[0], "mode": "remote", "reason": ""}] * 2 + [{**spent[0], "reason": "unavailable"}, spent[1]]
+carried = [{**spent[0], "mode": "remote", "reason": "", "carry": True}, *spent[1:]]
+report("предел кругов считает запрошенные круги без опубликованных вердиктов, повторы внешнего круга и перенос - не круги",
+       ("end", "act", "act", "act"), (limited(spent).kind, limited(spent[:2]).kind, limited(retried).kind, limited(carried).kind))
+
+extended = bounded({"entry": {"rounds": "2"}, "rounds": []})
+facts_review.heard(extended.state)
+early = bool(facts_review.limited(extended, 2, extend=True))
+silent = bool(facts_review.limited(extended, 2, extend=True))
+facts_review.heard(extended.state)
+kept = bool(facts_review.limited(extended, 2)), facts_review.round_limit(extended)
+answered = facts_review.limited(extended, 2, extend=True)
+report("на пределе «Ready» и «черновик» через next круг не дают, «еще круг» через --run review поднимает предел после реплики человека",
+       (True, True, (True, 2), "", 3), (early, silent, kept, answered, facts_review.round_limit(extended)))
+facts_review.limited(extended, 3)
+facts_review.heard(extended.state)
+extended.head = "1" * 40
+report("ответ человека на пределе прошлой головы предел не поднимает", True, bool(facts_review.limited(extended, 3, extend=True)))
+direct = bounded({"entry": {"rounds": "1"}, "rounds": [{**spent[1], "passes": ["code"]}], "agent": "claude-code"})
+vars(direct).update(pull=SimpleNamespace(number=1, url=""), steps=[], data={"path": ""},
+                    memo=lambda key, factory: {"review": ({}, set(), []), "pending": [{"id": "code"}]}[key])
+try:
+    facts_review.request_round(direct, None, SimpleNamespace(local=""), head=HEAD)
+    capped = ""
+except RuntimeError as error:
+    capped = str(error)
+report("прямой запрос круга сверх предела без ответа человека получает вопрос на пределе", True, "1" in capped and bool(capped))
+
+
+def moved(rounds: list[dict], descends: bool):
+    found = {"review": ({}, set(), []), "pending": [{"id": "code"}]}
+    context = SimpleNamespace(state={"entry": {"rounds": "max"}, "rounds": rounds}, pull=SimpleNamespace(number=1, url=""),
+                              head=HEAD, memo=lambda key, factory: found[key], data={"path": str(work)})
+    kept = task_workspace.Workspace, facts_review.ancestor
+    task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
+    facts_review.ancestor = lambda context, commit, of: descends
+    try:
+        return facts_review.round_outcome(context)
+    finally:
+        task_workspace.Workspace, facts_review.ancestor = kept
+
+
+with tempfile.TemporaryDirectory() as folder:
+    work = Path(folder)
+    (work / "round.json").write_text("{}", encoding="utf-8")
+    left = [{key: value for key, value in spent[0].items() if key != "passes"} | {"head": "1" * 40}]
+    report("после коммита поверх несобранного круга конвейер требует собрать его, сбор без вердиктов круг закрывает",
+           (("act", "collect", str(work)), "end", "request", "request"),
+           ((moved(left, True).kind, moved(left, True).variant, moved(left, True).values.get("LocalWork")),
+            moved(left, False).kind, moved([{**left[0], "passes": ["code"]}], True).variant,
+            moved([{**left[0], "passes": []}], True).variant))
+
+    redone, waited = [{**left[0], "head": HEAD}] * 3, [{"id": "code"}]
+    (work / "round.json").write_text(json.dumps({"head_sha": HEAD, "passes": [{"id": "code"}]}), encoding="utf-8")
+    rerun = SimpleNamespace(pull=SimpleNamespace(number=1, url=""), state={"agent": "claude-code", "rounds": redone},
+                            data={"path": str(work)}, steps=[("review", {"id": "review", "done": ["reviewed"]})],
+                            memo=lambda key, factory: {"review": ({}, set(), []), "pending": waited}[key], now=lambda: "",
+                            answer=lambda stage, step, outcome: SimpleNamespace(text=outcome.variant))
+    kept_workspace = task_workspace.Workspace
+    task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
+    try:
+        facts_review.request_round(rerun, None, SimpleNamespace(local=""), head=HEAD)
+        refused = ""
+    except RuntimeError as error:
+        refused = str(error)
+    finally:
+        task_workspace.Workspace = kept_workspace
+    report("повторный запрос круга при готовом плане требует сбор, пересдача без сбора кругом не считается",
+           ("collect", 0), (refused, facts_review.requested(redone)))
+
+    def rerequested(descends: bool, local: str = "") -> str:
+        rerun.state["rounds"] = left
+        kept = task_workspace.Workspace, facts_review.ancestor
+        task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
+        facts_review.ancestor = lambda context, commit, of: descends
+        try:
+            facts_review.request_round(rerun, None, SimpleNamespace(local=local), head=HEAD)
+            return ""
+        except RuntimeError as error:
+            return str(error)
+        finally:
+            task_workspace.Workspace, facts_review.ancestor = kept
+
+    blocked = rerequested(True), "1" * 9 in rerequested(False)
+    waited.clear()
+    report("прямой запрос круга на новой голове поверх несобранного круга требует его сбор, перенос статусов - нет",
+           ("collect", True, ""), (*blocked, rerequested(True, "direct")))
+
+
+def unfetched(base, name):
+    raise Blocked("нет базы")
+
+
+kept_project = facts_review.manifest.project
+facts_review.base_manifest, facts_review.manifest.project = unfetched, lambda: {"modules": {"agents": {"enabled": True, "settings": {"rounds": 4}}}}
+facts_review.task_default.cache_clear()
+try:
+    unread = facts_review.task_terms("origin/probe-unfetched", {})
+finally:
+    facts_review.manifest.project = kept_project
+    facts_review.task_default.cache_clear()
+report("условия без прочитанной базы берут умолчания из манифеста проекта, а не из пустого", ("4", "local"),
+       (unread["rounds"], unread["checks"]))
+
+modes = []
+for review in (False, True):
+    facts_review.base_manifest = lambda base, name, review=review: {"modules": {"ci": {"enabled": True, "extensions": {
+        "gates": {"enabled": True}, **({"review": {"enabled": True, "settings": {"agent": "codex"}}} if review else {})}}}}
+    facts_review.task_default.cache_clear()
+    modes += [facts_review.task_terms("probe-base", {})["review"], facts_review.task_terms("probe-base", {"review": "local"})["review"]]
+report("круг ревью идет в CI только при включенном ci.review, флаг --review local его перекрывает", ["local", "local", "ci", "local"], modes)
+
+from manifest import catalog_spec, module_paths
+
+if "plan/speckit" in module_paths():
+    contract = catalog_spec("plan/speckit")["plan"]
+
+    class Probe(SimpleNamespace):
+        def remembered(self, name, default=None):
+            return self.facts.get(name, default)
+
+        def keep(self, **fields):
+            self.facts.update(fields)
+
+    def commit(work: Path, title: str) -> None:
+        git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", title,
+            cwd=work)
+
+    kept_extensions = facts_change.extensions
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        git("init", "-q", cwd=work)
+        (work / ".harness").mkdir()
+        (work / ".harness" / "kit").symlink_to(Path(ROOT, ".harness", "kit").resolve(), target_is_directory=True)
+        (work / ".git" / "info" / "exclude").write_text("/.harness/\n", encoding="utf-8")
+        commit(work, "base")
+        base = git("rev-parse", "HEAD", cwd=work)
+        planning = Probe(state={"entry": {"plan": "true"}}, path=work, data={"base": base}, dirty=False, facts={})
+        plain = Probe(state={"entry": {}}, path=work, data={"base": base}, dirty=False, committed=False, facts={})
+        plan_text = (work / contract["prompt"]).read_text(encoding="utf-8").strip()
+        try:
+            report("без --plan шага plan нет, implement без промпта расширения", (None, "implement"),
+                   (facts_change.planned(plain, {}, {}), facts_change.commits(plain, {}, {}).variant))
+            track = work / "specs" / "001-probe"
+            track.mkdir(parents=True)
+            (track / "tasks.md").write_text("# Задачи\n\n- [ ] T001 проба плана\n", encoding="utf-8")
+            (work / ".specify").mkdir()
+            (work / ".specify" / "feature.json").write_text(json.dumps({"feature_directory": "specs/001-probe"}), encoding="utf-8")
+            waiting = facts_change.planned(planning, {}, {})
+            report("с --plan шаг plan выдает промпт расширения, пока план не закоммичен",
+                   ("plan", plan_text), (getattr(waiting, "variant", ""), getattr(waiting, "values", {}).get("PlanPrompt")))
+            (track / "spec.md").write_text("# Спека\n\n## Требования\n\n- проба\n", encoding="utf-8")
+            git("add", "-A", cwd=work)
+            commit(work, "plan")
+            report("план без сессии в Clarifications спеки не готов", "plan", getattr(facts_change.planned(planning, {}, {}), "variant", ""))
+            (track / "spec.md").write_text("# Спека\n\n## Clarifications\n\n### Session 2026-12-15\n\n- Q: проба -> A: да\n", encoding="utf-8")
+            git("add", "-A", cwd=work)
+            commit(work, "clarify")
+            implement = facts_change.commits(planning, {}, {}) if facts_change.planned(planning, {}, {}) is None else None
+            report("закоммиченный план закрывает шаг plan, implement без своих коммитов идет по промпту расширения",
+                   (work / contract["implement"]).read_text(encoding="utf-8").strip(),
+                   getattr(implement, "values", {}).get("ImplementPlan", "").strip())
+            (track / "tasks.md").write_text("# Задачи\n\n- [X] T001 проба плана\n  - [ ] T002\n", encoding="utf-8")
+            git("add", "-A", cwd=work)
+            commit(work, "partial")
+            report("неотмеченная задача с отступом и без описания не дает закрыть implement", "by-plan",
+                   getattr(facts_change.commits(planning, {}, {}), "variant", ""))
+            (track / "tasks.md").write_text("# Задачи\n\n- [X] T001 проба плана\n  - [x] T002\n", encoding="utf-8")
+            git("add", "-A", cwd=work)
+            commit(work, "tasks")
+            report("коммит после плана с отмеченными задачами закрывает implement", None, facts_change.commits(planning, {}, {}))
+            facts_change.extensions = lambda module: {}
+            try:
+                facts_change.planner({"entry": {"plan": "true"}})
+            except RuntimeError:
+                refused = True
+            else:
+                refused = False
+            report("с --plan без модуля plan вход отказывает", True, refused)
+        finally:
+            facts_change.extensions = kept_extensions
+
+
+with tempfile.TemporaryDirectory() as folder:
+    log = Path(folder) / "gates.log"
+    printed = ("print('FAIL src/app.test.ts\\n\\nOK   lint (1 s)\\nSKIP prose (0 s) - выключено\\nFAIL build: npm run build (3 s) - код 1'"
+               "'\\nГейты проекта: отказов 1 из 3.'); raise SystemExit(1)")
+    outcome = pipeline_next.run_command({"command": [sys.executable, "-c", printed]}, {"path": folder}, log)
+    report("в промпт шага из отчета гейтов идут только проваленные гейты и путь к журналу",
+           ["FAIL build: npm run build (3 s) - код 1", str(log)], outcome["tail"].splitlines())
+
+kept_flow = (pipeline_next.evaluate, pipeline_next.update, pipeline_next.remember, pipeline_next.running)
+try:
+    stall_state: dict = {"entry": {}}
+    heads = iter(["h1", "h2", "h3", "h4"])
+    pipeline_next.evaluate = lambda root, state: pipeline_next.Step(id="simplify", text="шаг", key="simplification/simplify",
+                                                                    head=next(heads))
+    pipeline_next.update = lambda root, change: (change(stall_state), stall_state)[1]
+    pipeline_next.remember = lambda *args: None
+    pipeline_next.running = lambda root: False
+    replies = [pipeline_next.on_stop(Path(ROOT), stall_state) for _ in range(3)]
+    stall_state.pop("stall")
+    replies.append(pipeline_next.on_stop(Path(ROOT), stall_state))
+    report("повтор шага считается по шагу, а не по голове: второй повтор называет --leave, третьего и четвертого нет",
+           (True, True, "", ""), (replies[0] == "шаг", "--leave" in replies[1], replies[2], replies[3]))
+finally:
+    pipeline_next.evaluate, pipeline_next.update, pipeline_next.remember, pipeline_next.running = kept_flow
+
+import pipeline_execution
+from pipeline_state import Blocked
+
+with tempfile.TemporaryDirectory() as folder:
+    identity = ("-c", "user.name=probe", "-c", "user.email=probe@example.invalid")
+    git("init", "-q", cwd=folder)
+    git(*identity, "commit", "-q", "--allow-empty", "-m", "first", cwd=folder)
+    first = git("rev-parse", "HEAD", cwd=folder)
+    git(*identity, "commit", "-q", "--amend", "--allow-empty", "-m", "rewritten", cwd=folder)
+    runner = object.__new__(pipeline_execution.Pipeline)
+    runner.runtime, runner.args = argparse.Namespace(path=folder), argparse.Namespace(command="verify")
+    runner.steps, runner.processes = [{"id": "simplification", "process": "simplification"}], methodology("processes")
+    runner.valid, runner.save, runner.external = (lambda record, snapshot: record.get("snapshot") == snapshot), (lambda: None), (lambda step: {})
+    snapshot = {"head": git("rev-parse", "HEAD", cwd=folder), "task": "t", "policy": "p", "composition": "c"}
+    runner.snapshot = lambda: dict(snapshot)
+    outcomes = []
+    for name in ("simplify", "checkpoint"):
+        step = next(step for step in runner.processes["simplification"]["steps"] if step["id"] == name)
+        runner.records = {"simplification/" + name: {"outcome": "success", "snapshot": {**snapshot, "head": first}}}
+        try:
+            outcomes.append(runner.run_step({}, step, "simplification/" + name))
+        except Blocked:
+            outcomes.append("blocked")
+    report("run и verify: упрощение один раз на задачу при любой голове, остальные шаги - по голове снимка",
+           ["success", "blocked", True, False], outcomes + [runner.once("simplification/simplify"), runner.once("simplification/checkpoint")])
+
+with tempfile.TemporaryDirectory() as folder:
+    published = Path(folder, "code.md")
+    published.write_text("Проход code.\n\n" + text_data.mark("review/verdict", {"SHA": HEAD, "Task": "t", "ReviewType": "code",
+                                                                            "ReviewVerdict": "одобрено"}) + "\n", encoding="utf-8")
+    counts = []
+    for member in (True, False):
+        posted = []
+        local.forge.notes = lambda number, member=member: [
+            forge.Note(id=str(index), author="other", member=member, created="", body=text) for index, text in enumerate(posted)]
+        local.forge.comment, local.forge.add_label = (lambda number, text: posted.append(text)), (lambda number, label: None)
+        local.forge.login = lambda: "me"
+        try:
+            for _ in range(2):
+                local.publish(7, [{"id": "code", "state": "approved", "path": str(published)}], "")
+        finally:
+            del local.forge.notes, local.forge.comment, local.forge.add_label, local.forge.login
+        counts.append(len(posted))
+    report("круг публикуется один раз при заметке участника с другим логином, чужая копия разметки публикацию не гасит", [1, 2], counts)
+    posted, stored = [], {"rounds": [{"head": HEAD, "passes": ["code"]}]}
+    local.forge.notes, local.forge.login = (lambda number: []), (lambda: "me")
+    local.forge.comment, local.forge.add_label = (lambda number, text: posted.append(text)), (lambda number, label: None)
+    kept_update, pipeline_next.update = pipeline_next.update, lambda root, change: (change(stored), stored)[1]
+    try:
+        for _ in range(2):
+            local.publish(7, [{"id": "code", "state": "approved", "path": str(published)}], "")
+    finally:
+        pipeline_next.update = kept_update
+        del local.forge.notes, local.forge.comment, local.forge.add_label, local.forge.login
+    report("круг публикуется один раз по состоянию задачи, даже когда площадка еще не отдает новые комментарии",
+           (1, 1), (len(posted), len(stored["rounds"][0].get("published", []))))
+
+with tempfile.TemporaryDirectory() as folder:
+    head_tree, clone = Path(folder, "head"), Path(folder, "clone")
+    for tree in (head_tree, clone):
+        tree.mkdir()
+        (tree / "app.ts").write_text("x\n", encoding="utf-8")
+    reader = SimpleNamespace(calls=lambda items: [("Read", {"file_path": str(clone / "app.ts")})], executions=lambda items: [])
+    found = []
+    for others in ([], [clone]):
+        try:
+            found.append(results.coverage(reader, [], head_tree, "", "journal", others=others)["read"])
+        except SessionError:
+            found.append(None)
+    report("чтение кода в клоне на голове ревью засчитывается разбору, без клона - нет", [None, ["app.ts"]], found)
+
+muted_state = {"entry": {}, "stall": {"key": "develop/plan/plan", "count": 2}, "muted": "develop/plan/plan"}
+prompted = {"spoken": lambda root, prompt: None, "closed": lambda root: {}, "live": lambda root: muted_state,
+            "update": lambda root, change: (change(muted_state), muted_state)[1], "pipeline_steps": lambda state: []}
+kept_prompted = {name: getattr(pipeline_next, name) for name in prompted}
+vars(pipeline_next).update(prompted)
+try:
+    pipeline_next.on_prompt(Path(ROOT), "", "продолжай")
+finally:
+    vars(pipeline_next).update(kept_prompted)
+report("сообщение человека снимает и счет повтора, и молчание хука остановки", (None, None),
+       (muted_state.get("stall"), muted_state.get("muted")))
 
 print()
 if failed:

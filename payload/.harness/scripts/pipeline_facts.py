@@ -17,7 +17,6 @@ class Outcome:
     verdict: str = ""
     reason: str = ""
     tail: str = ""
-    edits: str = ""
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -53,6 +52,7 @@ class Fact:
     evidence: Callable | None = None
     report: Callable | None = None
     history: bool = False
+    once: bool = False
     first: bool = False
     then: str = ""
     after: str = ""

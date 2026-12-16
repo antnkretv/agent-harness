@@ -11,11 +11,12 @@ import change_cost
 import text_data
 from ci_common import (READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
                        protected_status, threads_resolved)
-from facts_change import authorized, description_flags, draft_values, handed, mark_ready as marked_ready, merge_label
+from facts_change import ancestor, authorized, description_flags, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
 from pipeline_state import Blocked, Pending, base_manifest
 from process_config import fallback
-from manifest import methodology, module_on, module_setting
+import manifest
+from manifest import enabled, methodology, module_setting
 import review_policy
 import text_templates
 
@@ -78,7 +79,7 @@ def pending_passes(pull, current: dict, events: list[tuple[str, str, str]]) -> l
             and not (entry["id"] in missing and review_policy.prose_only(entry, files))]
 
 
-TERMS = ("review", "checks", "rounds", "merge")
+TERMS = ("review", "checks", "rounds", "merge", "plan", "worktree")
 
 
 @cache
@@ -86,14 +87,16 @@ def task_default(base: str, key: str) -> str:
     try:
         project = base_manifest(base, "project/manifest.json")
     except Blocked:
-        project = {}
-    modules = project.get("modules", {})
+        project = manifest.project()
+    paths = enabled(project)
     if key == "merge":
         return "human"
+    if key in ("plan", "worktree"):
+        return "false"
     if key == "checks":
-        return "local" if project and not module_on(modules.get("ci")) else "ci"
-    if key == "review" and project and not module_on(modules.get(methodology("review.module"))):
-        return "local"
+        return "local" if project and "ci/gates" not in paths else "ci"
+    if key == "review":
+        return "ci" if methodology("review.module") in paths else "local"
     return str(module_setting(project, "agents", key))
 
 
@@ -103,7 +106,26 @@ def task_terms(base: str, given: dict) -> dict:
 
 def round_limit(context) -> int | None:
     rounds = context.state.get("entry", {}).get("rounds", "max")
-    return None if rounds == "max" else int(rounds)
+    return None if rounds == "max" else int(rounds) + context.state.get("facts", {}).get("rounds_added", 0)
+
+
+def limited(context, spent: int, extend: bool = False) -> str:
+    limit = round_limit(context)
+    if limit is None or spent < limit:
+        return ""
+    asked = context.remembered("limit_asked") == context.head
+    if extend and asked and context.remembered("limit_heard"):
+        context.keep(rounds_added=context.remembered("rounds_added", 0) + 1, limit_asked=None, limit_heard=None)
+        return ""
+    if not asked:
+        context.keep(limit_asked=context.head, limit_heard=None)
+    return msg("gate_round_limit", spent, limit)
+
+
+def heard(state: dict) -> None:
+    facts = state.get("facts", {})
+    if facts.get("limit_asked"):
+        facts["limit_heard"] = True
 
 
 def unreviewed(context) -> bool:
@@ -156,17 +178,34 @@ def carry(context) -> Outcome:
     return end("blocked", msg("gate_carry_failed", last.get("error") or local_reason(last)[1]))
 
 
-def prepared(context, head: str) -> str:
-    from session_log import runner, subagent_items, session_journal, subagent_reply
+def prepared(context, head: str, since: float = 0.0, passes: tuple = ()) -> str:
+    from session_log import journaled, recorded_answer
     from task_workspace import Workspace
 
     plan = Workspace(context.data["path"]).review(context.data, head) / "round.json"
     data = json.loads(plan.read_text(encoding="utf-8")) if plan.is_file() else {}
-    if data.get("head_sha") != head:
+    if (data.get("head_sha") != head or plan.stat().st_mtime < since
+            or passes and sorted(item["id"] for item in data["passes"]) != sorted(passes)):
         return ""
-    found = runner(context.state)
-    pairs = found.subagents(subagent_items(found, session_journal(context.state)))
-    return str(plan.parent) if all(subagent_reply(pairs, item["prompt"]) for item in data["passes"]) else ""
+    if not journaled(context.state):
+        return str(plan.parent) if all(recorded_answer(context.state.get("answers", {}), item["response"]) for item in data["passes"]) else ""
+    return str(plan.parent)
+
+
+def requested(rounds: list[dict]) -> int:
+    return sum(not item.get("carry") and (item["mode"] == "remote" or "passes" in item)
+               and not (before and before["head"] == item["head"] and before["mode"] == "remote" and not before.get("carry"))
+               for before, item in zip([{}, *rounds], rounds))
+
+
+def uncollected(context, head: str) -> dict:
+    from task_workspace import Workspace
+
+    last = context.state["rounds"][-1] if context.state["rounds"] else {}
+    if last.get("mode") != "local" or last.get("carry") or "passes" in last or last["head"] == head:
+        return {}
+    plan = Workspace(context.data["path"]).review(context.data, last["head"]) / "round.json"
+    return {**last, "work": str(plan.parent)} if plan.is_file() else {}
 
 
 def round_outcome(context) -> Outcome | None:
@@ -188,15 +227,18 @@ def round_outcome(context) -> Outcome | None:
         return carry(context)
     fixes = [entry["id"] for entry in waiting
              if found.get(entry["id"], {}).get("state") == "changes" and fresh(found[entry["id"]])]
-    limit = round_limit(context)
-    if limit is not None and len(returned) >= limit and (fixes or head not in returned):
-        return end("blocked", msg("gate_round_limit", len(returned), limit))
-    if fixes:
-        return act("fix", {"ReviewPasses": ", ".join(fixes), "ChangeLink": pull.url})
-    values = {"ReviewPasses": ", ".join(entry["id"] for entry in waiting)}
     answered = max((moment(found[entry["id"]]["at"]) for entry in waiting
                     if found.get(entry["id"], {}).get("sha") == head), default=0)
     rounds = [item for item in state["rounds"] if item["head"] == head and moment(item["at"]) > answered]
+    if (fixes or not rounds) and (refusal := limited(context, max(len(returned), requested(state["rounds"])))):
+        return end("blocked", refusal)
+    if fixes:
+        return act("fix", {"ReviewPasses": ", ".join(fixes), "ChangeLink": pull.url})
+    values = {"ReviewPasses": ", ".join(entry["id"] for entry in waiting)}
+    if not rounds and (last := uncollected(context, head)):
+        if not ancestor(context, last["head"], head):
+            return end("blocked", msg("gate_round_uncollected", last["head"][:9]))
+        return act("collect", {"ChangeNumber": pull.number, "LocalWork": last["work"]})
     if not rounds:
         return act("request", values)
     last = rounds[-1]
@@ -206,7 +248,7 @@ def round_outcome(context) -> Outcome | None:
         return wait("wait", values)
     if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries"):
         return act("retry", values)
-    if work := prepared(context, head):
+    if work := prepared(context, head, moment(last["at"]), tuple(entry["id"] for entry in waiting)):
         return act("collect", {"ChangeNumber": pull.number, "LocalWork": work})
     path = context.session_file(f"{head[:9]}.context.md")
     path.write_text(task(), encoding="utf-8")
@@ -295,13 +337,26 @@ def judged(pipeline, request: bool = False) -> str:
 def request_round(context, step, args, head: str = ""):
     pull = context.pull
     if pull is None:
-        draft = next(((stage, item) for stage, item in context.steps if "draft-open" in item.get("done", [])))
+        draft = next(((stage, item) for stage, item in context.steps if "change-open" in item.get("done", [])))
         raise RuntimeError(context.answer(*draft, act("draft", draft_values(context))).text)
-    ordered = context.state.get("entry", {}).get("review") == "local" and pending(context)
-    local = args.local or ("direct" if ordered else "")
+    last = next((item for item in reversed(context.state["rounds"]) if item["head"] == head), {})
+    waiting = pending(context)
+    left = uncollected(context, head) if waiting else {}
+    found = current(context)
+    answered = max((moment(found[entry["id"]]["at"]) for entry in waiting if found.get(entry["id"], {}).get("sha") == head), default=0)
+    opened = any(item["head"] == head and moment(item["at"]) > answered for item in context.state["rounds"])
+    if waiting and not opened and not left \
+            and (refusal := limited(context, max(len(history(context)[1]), requested(context.state["rounds"])), extend=True)):
+        raise RuntimeError(refusal)
+    if left and not ancestor(context, left["head"], head):
+        raise RuntimeError(msg("gate_round_uncollected", left["head"][:9]))
+    if work := left.get("work") or last.get("mode") == "local" and "passes" not in last and prepared(context, head, moment(last["at"])):
+        review = next(((stage, item) for stage, item in context.steps if "reviewed" in item.get("done", [])))
+        raise RuntimeError(context.answer(*review, act("collect", {"ChangeNumber": pull.number, "LocalWork": work})).text)
+    local = args.local or ("direct" if context.state.get("entry", {}).get("review") == "local" and waiting else "")
     if local:
         text_templates.choice("LocalReason", local)
-    entry = {"head": head, "at": context.now(), "mode": "local", "reason": local}
+    entry = {"head": head, "at": context.now(), "mode": "local", "reason": local, **({} if waiting else {"carry": True})}
     if not local:
         try:
             forge.request_review(pull.number)
@@ -356,7 +411,7 @@ def failures(sha: str) -> set[str]:
 
 
 def ready(context, stage: dict, step: dict):
-    if not context.pull.draft:
+    if context.state.get("readied") == context.pull.number:
         return None
     values = {"ChangeNumber": context.pull.number}
     if text_data.marked(context.pull.body or "", "change/description").get("SHA") != context.head:
@@ -373,8 +428,6 @@ def ready(context, stage: dict, step: dict):
 def observe_ready(pipeline) -> dict:
     pipeline.readiness.ready_inputs()
     change = pipeline.change()
-    if change.draft:
-        raise Blocked(msg('runtime_the_pr_is_still_draft'))
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 
 
@@ -406,11 +459,11 @@ def owned_ready(context, head: str) -> None:
 def mark_ready(context, step, args, head: str = ""):
     owned_ready(context, head)
     marked_ready(context.pull.number, head)
-    return readied
+    return readied(context.pull.number)
 
 
-def readied(state: dict) -> None:
-    state["readied"] = True
+def readied(number: int):
+    return lambda state: state.update(readied=number)
 
 
 def ready_journal(pipeline, step: dict) -> None:
@@ -421,7 +474,7 @@ def ready_journal(pipeline, step: dict) -> None:
     pipeline.readiness.ready()
     if pipeline.snapshot() != before:
         raise Blocked(msg('runtime_head_base_changed_while_marking_ready'))
-    update(Path(pipeline.runtime.path), readied)
+    update(Path(pipeline.runtime.path), readied(pipeline.change().number))
 
 
 def handoff(context, step, args, head: str = ""):
@@ -433,7 +486,7 @@ def handoff(context, step, args, head: str = ""):
 def observe_authorized(pipeline) -> dict:
     pipeline.readiness.ready_inputs()
     change = pipeline.change()
-    if change.state != 'open' or change.draft:
+    if change.state != 'open':
         raise Blocked(msg('runtime_before_merge_requires_the_current_open_ready_pr'))
     return {'change': change.number, 'head': change.head_sha, 'base': change.base_sha}
 

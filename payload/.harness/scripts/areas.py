@@ -8,17 +8,18 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
 from ci_common import DOCS_DIR, app_prefix, get_records, msg  # noqa: E402
+from manifest import extension_paths  # noqa: E402
 from agent_links import AGENT_DIRS, INSTRUCTIONS  # noqa: E402
 
 SERVICE = {
-    "docs": (DOCS_DIR, "specs/", "README.md", "AGENTS.md", *INSTRUCTIONS, "CONTRIBUTING.md", "REVIEW.md"),
-    "agents": (".agents/", *AGENT_DIRS, ".specify/"),
+    "docs": (DOCS_DIR, *extension_paths("docs"), "README.md", "AGENTS.md", *INSTRUCTIONS, "CONTRIBUTING.md", "REVIEW.md"),
+    "agents": (".agents/", *AGENT_DIRS, *extension_paths("tooling")),
 }
 SHARED = (
     ((".harness/kit/hooks/", ".harness/kit/lib/hook.sh"), ("agents",)),
     ((".github/workflows/", ".gitlab/", ".gitlab-ci.yml", ".harness/kit/githooks/"), "deploy"),
-    ((".github/workflows/issue-agent.yml", ".github/workflows/code-review.yml", ".github/workflows/alert-triage.yml",
-      ".gitlab/ci/events.yml", ".gitlab/ci/review.yml", ".gitlab/ci/review-round.yml", ".gitlab/ci/agent.yml"), ()),
+    ((".github/workflows/issue.yml", ".github/workflows/code-review.yml", ".github/workflows/alerts.yml",
+      ".gitlab/ci/events.yml", ".gitlab/ci/review.yml", ".gitlab/ci/review-round.yml", ".gitlab/ci/issue.yml"), ()),
     ((".harness/kit/utils/mcp-stand/",), ()),
     ((".harness/kit/scripts/",), ("docs", "agents")),
     ((".vale.ini", ".vale/"), ("docs",)),

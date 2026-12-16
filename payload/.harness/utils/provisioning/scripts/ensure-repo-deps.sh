@@ -66,7 +66,7 @@ fi
 
 status=0
 
-if [ -n "$solutions" ]; then
+if [ -n "$solutions" ] && have dotnet; then
   while IFS= read -r solution; do
     dotnet restore "$solution" || { warn @check_failed "dotnet restore $solution"; status=1; }
   done <<< "$solutions"

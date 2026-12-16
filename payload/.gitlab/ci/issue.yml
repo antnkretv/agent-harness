@@ -1,7 +1,7 @@
 .harness-agent:
   stage: test
   image: $HARNESS_CI_IMAGE
-  tags: {{harness.runner.agent}}
+  tags: {{harness.runner.issue}}
   rules:
     - if: $HARNESS_AGENT && $CI_COMMIT_REF_PROTECTED == "true"
   variables:
@@ -27,14 +27,14 @@ harness-agent:
     - job: harness-agent-duplicate
       artifacts: true
   variables:
-    AGENT_PROVIDER: '{{modules.agents.settings.developer}}'
+    AGENT_PROVIDER: '{{modules.ci.extensions.issue.settings.agent}}'
   script:
     - |
       set -euo pipefail
       if [ -n "${duplicate:-}" ]; then
         exit 0
       fi
-      AGENT_PROVIDER="$(./.harness/hooks/python.cmd .harness/kit/scripts/check/check-pipeline.py --emit-provider issue-agent)"
+      AGENT_PROVIDER="$(./.harness/hooks/python.cmd .harness/kit/scripts/check/check-pipeline.py --emit-provider issue)"
       export AGENT_PROVIDER
       harness_ensure_agent_cli "$AGENT_PROVIDER"
       output() { sed -n "s/^$1=//p" harness.env | tail -n 1; }
@@ -48,5 +48,5 @@ harness-agent:
       status=0
       ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py session --workdir "$session/work" --log "$session/session.jsonl" --reviewer "$publisher_login" \
         || status=$?
-      PASS=issue-agent ./.harness/hooks/python.cmd .harness/kit/scripts/agent/session-log-digest.py "$session/session.jsonl" "$AGENT_PROVIDER"
+      PASS=issue ./.harness/hooks/python.cmd .harness/kit/scripts/agent/session-log-digest.py "$session/session.jsonl" "$AGENT_PROVIDER"
       exit "$status"

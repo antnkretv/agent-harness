@@ -19,7 +19,7 @@ from manifest import MANIFEST, adapter, git_prefix, harness_file, methodology  #
 from agent_hook import known  # noqa: E402
 from manifest_defaults import GIT  # noqa: E402
 from platform_messages import msg  # noqa: E402
-from rest import emit  # noqa: E402
+from rest import body_file, emit  # noqa: E402
 
 READY_STATUS = "pipeline/ready"
 LOG_LINES = 400
@@ -186,6 +186,7 @@ class Forge:
     tools: AgentTools | None = None
     git_user = ""
     token_names: tuple[str, ...] = ()
+    tokenless = False
 
     def missing(self) -> str:
         return ""
@@ -193,12 +194,17 @@ class Forge:
     def _refuse(self):
         raise ForgeUnavailable(self.missing() or msg("forge_unsupported", self.name))
 
-    def _token(self) -> str:
+    def token(self) -> str:
         from manifest import environ
 
-        for name in self.token_names:
-            if environ(name):
-                return environ(name)
+        return next((value for name in self.token_names if (value := environ(name))), "")
+
+    def authorized(self) -> bool:
+        return bool(self.token())
+
+    def _token(self) -> str:
+        if token := self.token():
+            return token
         raise ForgeUnavailable(msg("forge_no_token", ", ".join(self.token_names)))
 
     def repo(self) -> str:
@@ -362,9 +368,6 @@ class Forge:
     def mark_ready(self, number: int) -> None:
         self._refuse()
 
-    def mark_draft(self, number: int) -> None:
-        self._refuse()
-
     def close_change(self, number: int) -> None:
         self._refuse()
 
@@ -519,7 +522,6 @@ def pairs(parser: argparse.ArgumentParser, items: list[str]) -> list[tuple[str, 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser()
     commands = root.add_subparsers(dest="command", required=True)
-    body = argparse.FileType("r", encoding="utf-8")
 
     def numbered(name: str) -> argparse.ArgumentParser:
         command = commands.add_parser(name)
@@ -537,21 +539,20 @@ def parser() -> argparse.ArgumentParser:
     numbered("change")
     numbered("notes")
     numbered("reviews")
-    numbered("comment").add_argument("--body-file", required=True, type=body)
+    numbered("comment").add_argument("--body", required=True, type=body_file)
     label = numbered("label")
     label.add_argument("--add", action="append", default=[], metavar="NAME")
     label.add_argument("--remove", action="append", default=[], metavar="NAME")
     numbered("request-review")
     numbered("ready")
-    numbered("draft")
-    numbered("close-change").add_argument("--body-file", required=True, type=body)
+    numbered("close-change").add_argument("--body", required=True, type=body_file)
     edited = numbered("edit-change")
-    edited.add_argument("--body-file", type=body)
+    edited.add_argument("--body", type=body_file)
     edited.add_argument("--title")
     opened = commands.add_parser("open-change")
     for option in ("--head", "--base", "--title"):
         opened.add_argument(option, required=True)
-    opened.add_argument("--body-file", required=True, type=body)
+    opened.add_argument("--body", required=True, type=body_file)
     opened.add_argument("--draft", action="store_true")
     opened.add_argument("--label", action="append", default=[])
     checks = commands.add_parser("checks")
@@ -590,7 +591,11 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
         emit([asdict(item) for item in adapter.reviews(args.number)])
     elif command == "comment":
         from authorship import sign
-        body = sign(args.body_file.read())
+        from text_data import marks
+        body = sign(args.body.read())
+        if any(data.get("template") == "review/verdict" for _, data in marks(body)):
+            print(msg("forge_verdict_comment"), file=sys.stderr)
+            return 1
         if rejected(body):
             return 1
         adapter.comment(args.number, body)
@@ -603,12 +608,10 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
         adapter.request_review(args.number)
     elif command == "ready":
         adapter.mark_ready(args.number)
-    elif command == "draft":
-        adapter.mark_draft(args.number)
     elif command == "close-change":
         from authorship import sign
         from text_data import marked
-        body = sign(args.body_file.read())
+        body = sign(args.body.read())
         if not marked(body, CLOSE_NOTE):
             print(msg("forge_close_unmarked", CLOSE_NOTE, msg("close_note_command")), file=sys.stderr)
             return 1
@@ -621,14 +624,14 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
             return 1
         adapter.close_noted(args.number, body)
     elif command == "edit-change":
-        if args.body_file is None and not args.title:
+        if args.body is None and not args.title:
             root.error(msg("forge_edit_nothing"))
-        body = args.body_file.read() if args.body_file else None
+        body = args.body.read() if args.body else None
         if rejected(body or "", change=True, edit=True, title=args.title or ""):
             return 1
         adapter.edit_change(args.number, body, args.title)
     elif command == "open-change":
-        body = args.body_file.read()
+        body = args.body.read()
         if rejected(body, change=True, title=args.title):
             return 1
         change = adapter.open_change(args.head, args.base, args.title, body, args.draft, args.label)

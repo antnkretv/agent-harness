@@ -16,9 +16,9 @@ VERDICTS = ("approve", "changes", "blocked")
 
 
 def check_body(provider: str, body: str) -> None:
-    limit = review_inputs.body_chars()
-    if len(body) > limit:
-        raise Refused(msg("agent_run_review_body_long", provider, len(body), limit))
+    limit, judged = review_inputs.body_chars(), review_inputs.judgement(body)
+    if len(judged) > limit:
+        raise Refused(msg("agent_run_review_body_long", provider, len(judged), limit))
     if foreign(body):
         raise Refused(msg("agent_run_review_body_language", provider))
 
@@ -68,8 +68,9 @@ def listed(found: object) -> list[str]:
     return items if items and all(items) and len(items) == len(found) else []
 
 
-def coverage(runner, items: list, tree: Path, inputs: str, journal: str, required: bool = True) -> dict:
-    read = sorted(path for path in session_log.reads(runner, items, str(tree)) if not path.startswith(BASE_CONFIG + "/"))
+def coverage(runner, items: list, tree: Path, inputs: str, journal: str, required: bool = True, others: list = ()) -> dict:
+    read = sorted(path for path in session_log.reads(runner, items, str(tree), *map(str, others))
+                  if not path.startswith(BASE_CONFIG + "/"))
     if required and not read:
         raise SessionError(msg("agent_run_review_unread", journal))
     wanted = review_inputs.expected(inputs) if inputs else []
@@ -84,7 +85,7 @@ def coverage_report(found: dict) -> list[str]:
 
 
 CLASS = re.compile(r"^(\d+)\. ", re.M)
-ANSWERED = re.compile(r"^\s*(\d+)[.):] +\S", re.M)
+ANSWERED = re.compile(rf"^{review_inputs.CLASS}\S", re.M)
 
 
 def classes(prompt: str) -> list[str]:

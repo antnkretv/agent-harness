@@ -83,8 +83,8 @@ out="$(cd "$sandbox" && bash -c '. .harness/kit/lib/manifest.sh; manifest_get ".
 eq "чтение не роняет вызывающий скрипт" "ЖИВ" "$out"
 
 echo "manifest.py:"
-eq "скаляр читается" "$live_name" "$(py 'get("project.name", "ЗАПАСНОЕ")')"
-eq "неизвестный ключ отдает запасное" "ЗАПАСНОЕ" "$(py 'get("project.nothingHere", "ЗАПАСНОЕ")')"
+eq "manifest.py: скаляр читается" "$live_name" "$(py 'get("project.name", "ЗАПАСНОЕ")')"
+eq "manifest.py: неизвестный ключ отдает запасное" "ЗАПАСНОЕ" "$(py 'get("project.nothingHere", "ЗАПАСНОЕ")')"
 eq "список объектов собирается" "$live_apps" \
   "$(py '" ".join(get_list("apps[].id", ["ЗАПАСНОЕ"]))')"
 eq "без манифеста отдает запасное" "ЗАПАСНОЕ a b" \

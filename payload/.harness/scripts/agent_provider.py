@@ -77,16 +77,6 @@ IDENTITY = (
     ("user.email", ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"), AGENT_EMAIL),
 )
 
-def read_prompt(path: str) -> str:
-    try:
-        text = Path(path).read_text(encoding="utf-8")
-    except OSError as error:
-        raise SessionError(msg("agent_run_prompt_unread", path, error.strerror or error)) from error
-    if not text.strip():
-        raise SessionError(msg("agent_run_no_prompt", path))
-    return text
-
-
 def launched(args: argparse.Namespace) -> dict[str, str]:
     return {"HARNESS_AGENT_MODEL": args.model or "", "HARNESS_AGENT_EFFORT": args.effort or ""}
 

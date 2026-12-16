@@ -24,6 +24,7 @@ from .resources import (
     ignored_lines,
     index_modes,
     GITHOOKS,
+    GITIGNORE,
     kit_path,
     kit_tree,
     prefixes,
@@ -41,7 +42,7 @@ from .resources import (
 )
 from .lock_install import archive_build, gitignored, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
-from .verify import TOKEN_UNCHECKED, run_gate, token_needs, token_state
+from .verify import TOKEN_UNCHECKED, run_gate, stack_files, token_needs, token_state
 
 KIT_FIELDS = ("name", "version", "repository", "tree")
 PAYLOAD_TOKENS = "payload/.harness/lib/tokens.py"
@@ -86,7 +87,7 @@ def check_tail() -> int:
 
 
 def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
-    base = "origin/" + str(project.get("git", {}).get("baseBranch") or "develop")
+    base = "origin/" + str(project.get("git", {}).get("settings", {}).get("baseBranch") or "develop")
     if not git(root, "rev-parse", "--verify", "--quiet", base, check=False):
         base = "HEAD"
     stack = run_gate(root, ["bash", PROVISIONING + "ensure-stack.sh"])
@@ -241,9 +242,11 @@ def apply(args: argparse.Namespace) -> int:
             project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
             write_lock(root, kit, tree)
             git(root, "add", "--", PROJECT, LOCK)
+    if shown and installer.dropped:
+        print(f"{GITIGNORE}: {', '.join(installer.dropped)} - {msg('state_retired')}")
     if shown:
         say("apply_summary", len(installer.report) + installer.notes + installer.unchanged, len(installer.report))
-    remedies = [] if released else installer.warnings + remediation(root, project)
+    remedies = [] if released else installer.warnings + remediation(root, project) + [found.text for found in stack_files(root, project)]
     if remedies:
         say("apply_remediation")
         for line in remedies:

@@ -28,7 +28,7 @@ import text_templates  # noqa: E402
 from ci_common import ROOT, GitError, forge, git, module_paths, msg, release_branches, setting, tracker  # noqa: E402
 from kit_paths import kit_path  # noqa: E402
 
-MODULE = "alert-triage"
+MODULE = "ci/alerts"
 NOTIFY = kit_path(".harness/notify/notify.py")
 PATHS = "GRAFANA_OPS_PATHS"
 
@@ -657,7 +657,7 @@ def dispatch(number: str, agent: bool) -> None:
 def run_select(_: argparse.Namespace) -> int:
     if not forge.repo():
         raise Refused(msg("triage_no_repository"))
-    provider = ci_kind("developer")
+    provider = ci_kind("alerts")
     agent = provider in agent_provider.KINDS and agent_provider.authorized(provider)
     number = os.environ.get("ISSUE", "").strip()
     if number:
@@ -678,7 +678,7 @@ def link(_: argparse.Namespace) -> int:
     failed = False
     for entry in entries:
         env = dict(os.environ,
-                   NOTIFY_KIND="alert-triage",
+                   NOTIFY_KIND="alerts",
                    NOTIFY_TITLE=msg("triage_link_title", entry["alertname"]),
                    NOTIFY_BODY=msg("triage_link_body", entry["issue"], entry["url"], entry["note"]),
                    NOTIFY_THREAD_KEY=entry["alertname"],

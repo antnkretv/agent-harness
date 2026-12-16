@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import contextlib
 import importlib
 import json
 import os
@@ -53,7 +54,7 @@ CHANGE_TOOLS = "Read,Grep,Glob,Edit,Write,Bash"
 DENY = "WebFetch,WebSearch,Task,Bash(git push:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(gh:*)"
 TEXT_TEMPLATES = os.path.join(".harness", "kit", "scripts", "text_templates.py")
 CHANGE_METRICS = ("checklist_max", "checklist_median", "code_per_100_words", "own_links", "pass")
-ANSWERS = ("modules.agents=claude-code", "modules.review=on")
+ANSWERS = ("modules.agents=claude-code", "modules.ci.extensions.review=on")
 IDENTITY = {"GIT_AUTHOR_NAME": "probe", "GIT_AUTHOR_EMAIL": "probe@example.invalid",
             "GIT_COMMITTER_NAME": "probe", "GIT_COMMITTER_EMAIL": "probe@example.invalid"}
 
@@ -98,7 +99,6 @@ class Harness:
         self.forms = importlib.import_module("text_forms")
         self.local = importlib.import_module("review_local")
         self.maps = importlib.import_module("review_inputs")
-        self.trust = importlib.import_module("review_trust")
         self.results = importlib.import_module("agent_results")
         self.result = importlib.import_module("session_results").native_result
 
@@ -283,7 +283,7 @@ def harness_text(tree: str, *args: str) -> str:
     result = text_templates(tree, *args)
     if result.returncode != 0:
         raise ProbeError("harness", msg("probe_text_command_failed", " ".join(args), result.stderr.strip()))
-    return read(result.stdout.strip()) if args[0] in ("form", "render") else result.stdout
+    return result.stdout
 
 
 def score_text(harness: Harness, render_tree: str, path: str) -> dict:
@@ -304,22 +304,30 @@ def apply_change(tree: str) -> str:
     return git("rev-parse", "HEAD", cwd=tree)
 
 
+CWD_LOCK = threading.Lock()
+PLACE_TRUSTED = ("import sys; sys.path.insert(0, '.harness/kit/scripts'); import ci_common; "
+                 "ci_common.place_trusted(sys.argv[1])")
+
+
 def probe_review(cfg: dict, side: str, work: str, trace: list) -> tuple[dict, dict]:
     harness, local = cfg["harness"], cfg["harness"].local
     tree = copy_tree(cfg["trees"][side], os.path.join(work, "tree"))
     base_sha = git("rev-parse", "HEAD", cwd=tree)
     head_sha = apply_change(tree)
-    base = os.path.join(tree, harness.trust.BASE_CONFIG)
+    base = os.path.join(tree, harness.maps.BASE_CONFIG)
     git("worktree", "add", "--detach", base, base_sha, cwd=tree)
     try:
-        values = local.local_config(local.base_reader(base), base)
-        data = os.path.join(tree, local.INPUT_DIR)
-        fields = local.emit_pass(base, "code", INPUTS["review_change"], "claude-code", data)
-        harness.maps.write_inputs(tree, data, base_sha, head_sha)
-        prompt = local.pass_prompt(fields["prompt"], base, values["prompt"], base_sha,
-                                   INPUTS["review_reason"], "", "", data)
-        reply = claude(cfg, tree, prompt, trace, sources="user", tools=",".join(values["tools"]["allow"]),
-                       deny=",".join(values["tools"]["deny"]), effort=fields["effort"], timeout=3600)
+        with CWD_LOCK, contextlib.chdir(tree):
+            subprocess.run([sys.executable, "-c", PLACE_TRUSTED, base], cwd=tree, check=True,
+                           capture_output=True, text=True, encoding="utf-8")
+            values = local.local_config(local.base_reader(base), base)
+            data = os.path.join(tree, local.INPUT_DIR)
+            fields = local.emit_pass(base, "code", INPUTS["review_change"], "claude-code", data)
+            harness.maps.write_inputs(tree, data, base_sha, head_sha)
+            prompt = local.pass_prompt(fields["prompt"], base, values["prompt"], base_sha,
+                                       INPUTS["review_reason"], "", "", data)
+        reply = claude(cfg, tree, prompt, trace, sources="user", tools=",".join(fields["tools"]["allow"]),
+                       deny=",".join(fields["tools"]["deny"]), effort=fields["effort"], timeout=3600)
         return grade_review(harness, reply["text"]), meta(reply, artifact=reply["text"])
     finally:
         git("worktree", "remove", "--force", base, cwd=tree, check=False)

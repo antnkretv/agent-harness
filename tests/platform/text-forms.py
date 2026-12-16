@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,6 +24,7 @@ TEXT = SCRIPTS / "text_templates.py"
 sys.path[:0] = [str(SCRIPTS)]
 import script_paths  # noqa: E402,F401
 from manifest import session_folder  # noqa: E402
+import session_log  # noqa: E402
 from text_forms import FILL, WHEN  # noqa: E402
 
 failed = 0
@@ -74,7 +77,7 @@ def filled(form: str, kind: str = "docs", kept: bool = False) -> str:
 
 def skeleton(name: str) -> tuple[str, str]:
     done = text("form", name)
-    return (Path(done.stdout.strip()).read_text(encoding="utf-8"), "") if done.returncode == 0 else ("", done.stderr)
+    return (done.stdout, "") if done.returncode == 0 else ("", done.stderr)
 
 
 def checklist_cases(work: Path) -> None:
@@ -97,19 +100,33 @@ def git(*args: str, cwd: Path = ROOT) -> str:
 def journaled(journal: Path, prompt: Path, answer: str, form: str = "content") -> None:
     content = [{"type": "text", "text": answer}] if form == "content" else "The report was delivered (its SubagentHandback call)."
     results = {"content": {}, "string": {"handbackReport": answer}, "object": {"handbackReport": {"text": answer, "toolUseId": "h"}},
-               "background": {"status": "async_launched", "agentId": f"a{prompt.name}"}, **dict.fromkeys(("handback", "final", "stub"), {"agentId": f"a{prompt.name}"})}
+               "replayed": {"handbackReport": {"text": answer, "toolUseId": "h"}},
+               "background": {"status": "async_launched", "agentId": f"a{prompt.name}"}, **dict.fromkeys(("handback", "final", "stub"), {"agentId": f"a{prompt.name}"}),
+               "subagent": {"isAsync": True, "status": "async_launched", "agentId": f"a{prompt.name}"}}
     calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{prompt.name}", "name": "Task" if form == "content" else "Agent",
                                                             "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
              {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}", "content": content}]},
               "toolUseResult": results[form]}]
+    if form == "replayed":
+        calls.append({"type": "api-request-blob", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}",
+                                                                           "content": content}]}})
     if form in ("background", "handback"):
         calls.append({"type": "attachment", "attachment": {"type": "queued_command", "origin": {
             "kind": "peer", "from": f"a{prompt.name}", "handback": True, "handbackReportText": answer}}})
+    own = journal.with_suffix("") / "subagents" / f"agent-a{prompt.name}.jsonl"
+    side = {"isSidechain": True, "agentId": f"a{prompt.name}"}
     if form == "final":
-        own = journal.with_suffix("") / "subagents" / f"agent-a{prompt.name}.jsonl"
         own.parent.mkdir(parents=True, exist_ok=True)
-        own.write_text(json.dumps({"type": "assistant", "isSidechain": True, "agentId": f"a{prompt.name}",
-                                   "message": {"content": [{"type": "text", "text": answer}]}}, ensure_ascii=False) + "\n", encoding="utf-8")
+        own.write_text(json.dumps({"type": "assistant", **side, "message": {"content": [{"type": "text", "text": answer}]}},
+                                  ensure_ascii=False) + "\n", encoding="utf-8")
+    if form == "subagent":
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in (
+            {"type": "assistant", **side, "message": {"content": [{"type": "text", "text": "Сверяю дифф."}]}},
+            {"type": "assistant", **side, "message": {"content": [{"type": "tool_use", "id": "h", "name": "SubagentHandback",
+                                                                  "input": {"message": answer}}]}},
+            {"type": "user", **side, "message": {"content": [{"type": "tool_result", "tool_use_id": "h",
+                                                             "content": [{"type": "text", "text": '{"success":true}'}]}]}})), encoding="utf-8")
     with journal.open("a", encoding="utf-8") as handle:
         handle.write("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in calls))
 
@@ -118,8 +135,12 @@ def edit_cases(work: Path) -> None:
     import agent_results
     import facts_change
 
-    tree = work / "tree"
-    git("worktree", "add", "-q", "--detach", str(tree), "HEAD")
+    tree, branch = work / "tree", f"probe-forms-{os.getpid()}"
+    git("worktree", "add", "-q", "-b", branch, str(tree), "HEAD")
+    folder = Path(ROOT, ".harness", "worktrees", branch)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "task.json").write_text(json.dumps({"branch": branch, "base": "HEAD",
+                                                  "paths": {"tree": os.path.relpath(tree, folder)}}), encoding="utf-8")
     try:
         if not (tree / ".harness" / "kit").exists():
             (tree / ".harness" / "kit").symlink_to((ROOT / ".harness" / "kit").resolve())
@@ -132,9 +153,14 @@ def edit_cases(work: Path) -> None:
         state = {"rounds": [], "entry": {}, "agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}, "facts": facts}
         sessions = session_folder(tree)
         sessions.mkdir(parents=True, exist_ok=True)
-        context = SimpleNamespace(path=tree, data={"branch": "", "base": "HEAD", "path": str(tree)}, state=state, pull=object(),
+        context = SimpleNamespace(path=tree, data={"branch": branch, "base": "HEAD", "path": str(tree)}, state=state, pull=object(),
                                   head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: sessions / name,
-                                  remembered=lambda name, default=None: facts.get(name, default))
+                                  remembered=lambda name, default=None: facts.get(name, default),
+                                  keep=lambda **fields: facts.update(fields))
+        asked = [accepted(lambda question=question: facts_change.note_clarify(
+            context, None, SimpleNamespace(question=[question], assume=False, clarified=False)))
+                 for question in ("Подтверждаете спеку?", "Подтверждаете спеку?\n- да, по спеке к плану\n- нет, правки: ...")]
+        report("вопрос без вариантов отклоняется, с вариантами строками принимается", asked == [False, True], str(asked))
 
         def run(name: str) -> bool:
             changes = []
@@ -157,9 +183,11 @@ def edit_cases(work: Path) -> None:
         report("шаг без отчета зовет субагента упрощения", outcome.variant == "launch", str(outcome))
         prompt, response = facts_change.edit_files(context, "simplify")
         prepare("simplify")
+        given = prompt.read_text(encoding="utf-8")
         before = context.head
         commit("refactor: упрощение")
-        report("без вызова субагента в журнале сессии шаг не закрыт", not run("simplify") and check(context, {}, {}).variant == "launch")
+        report("без вызова субагента в журнале сессии шаг не закрыт, выданный промпт не меняется",
+               not run("simplify") and check(context, {}, {}).variant == "launch" and prompt.read_text(encoding="utf-8") == given)
         other = work / "other.prompt.md"
         other.write_text("другой промпт", encoding="utf-8")
         journaled(journal, other, answer)
@@ -176,9 +204,7 @@ def edit_cases(work: Path) -> None:
         report("ответ не по форме строки отклонен", not accepted(lambda: facts_change.answer(context, None, args, head=context.head)))
         args.answer = ["1: оставлено"]
         report("ответ на строку с правкой принят", accepted(lambda: facts_change.answer(context, None, args, head=context.head)))
-        report("без зеленой сборки шаг не закрыт", check(context, {}, {}).variant == "build")
-        facts["build"] = {"head": context.head, "ok": True}
-        report("с ответом на каждую строку и зеленой сборкой шаг закрыт", check(context, {}, {}) is None)
+        report("с ответом на каждую строку шаг закрыт без сборки", check(context, {}, {}) is None)
         numbers = agent_results.classes(facts_change.self_check_points(context))
         prepare("self-check")
         prompt = facts_change.edit_files(context, "self-check")[0]
@@ -187,7 +213,7 @@ def edit_cases(work: Path) -> None:
         journal.write_text("", encoding="utf-8")
         journaled(journal, prompt, answer, "stub")
         report("заглушка доставки отчета без самого отчета самопроверку не закрывает", not run("self-check"))
-        for form in ("string", "object", "background", "handback", "final"):
+        for form in ("subagent", "string", "object", "replayed", "background", "handback", "final"):
             if "self-check" not in facts:
                 prepare("self-check")
             journal.write_text("", encoding="utf-8")
@@ -201,43 +227,70 @@ def edit_cases(work: Path) -> None:
         report("находку самопроверки закрывает ответ с коммитом после отчета, а не коммит до него",
                not stale and facts_change.edited("self-check")(context, {}, {}).variant == "answer"
                and accepted(lambda: facts_change.answer(context, None, args, head=context.head))
-               and facts_change.edited("self-check")(context, {}, {}).variant == "build")
+               and facts_change.edited("self-check")(context, {}, {}) is None)
         form, _ = skeleton("ChangeBody")
         source = work / "body.md"
         source.write_text(filled(form), encoding="utf-8")
         done = subprocess.run([sys.executable, str(tree / ".harness/kit/scripts/text_templates.py"), "render", "change/description",
                                "--set-file", f"ChangeBody={source}"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
-        described = Path(done.stdout.strip()).read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
+        described = done.stdout if done.returncode == 0 else done.stderr
         report("описание PR берет отчеты скрипта с ответами основного агента", "оставлено" in described
                and "исправлено" in described, described)
         context.pull = None
-        report("до черновика PR новая голова требует нового упрощения", check(context, {}, {}).variant == "launch")
+        commit("fix: правка после упрощения")
+        report("коммит после упрощения шаг упрощения не открывает", check(context, {}, {}) is None)
 
         def answered(name: str, lines: list[str]) -> bool:
-            prompt = facts_change.edit_files(context, name)[0]
+            prompt = facts_change.issued(context, name)
             journal.write_text("", encoding="utf-8")
             journaled(journal, prompt, "\n".join(lines))
             return run(name)
 
-        prepare("simplify")
-        answered("simplify", [f"- {angle}: нет: дифф угла не касается" for angle in angles])
-        facts["build"] = {"head": context.head, "ok": True}
+        facts.pop("self-checked", None)
+        for kept in sessions.glob("report-self-check-*.md"):
+            kept.unlink()
         prepare("self-check")
         prompt = facts_change.edit_files(context, "self-check")[0]
         asked = prompt.read_text(encoding="utf-8")
         clean = [f"- {number}: нет: дифф пункта не касается" for number in numbers]
         refused = not answered("self-check", [f"- {numbers[0]}: нет: вынесено отдельной задачей"] + clean[1:])
-        report("отчет шага с отсрочкой не принят, промпт перезапуска несет отказ",
-               refused and prompt.read_text(encoding="utf-8").startswith(asked + "\n\n")
-               and facts_change.edited("self-check")(context, {}, {}).variant == "launch")
-        report("перезапуск шага с отказом дает новый отчет той же головы", answered("self-check", clean)
-               and facts_change.edited("self-check")(context, {}, {}) is None)
+        fresh = facts_change.issued(context, "self-check")
+        report("отчет шага с отсрочкой не принят, выданный промпт цел, отказ несет новый промпт перезапуска",
+               refused and prompt.read_text(encoding="utf-8") == asked and fresh != prompt
+               and fresh.read_text(encoding="utf-8").startswith(asked + "\n\n")
+               and facts_change.edited("self-check")(context, {}, {}).values.get("PromptPath") == fresh)
+        report("перезапуск шага с отказом дает новый отчет той же головы, пронумерованные промпты сняты",
+               answered("self-check", clean) and facts_change.edited("self-check")(context, {}, {}) is None
+               and facts_change.issued(context, "self-check") == prompt)
         done = subprocess.run([sys.executable, str(tree / ".harness/kit/scripts/text_templates.py"), "render", "change/description",
                                "--set-file", f"ChangeBody={source}"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
         report("после перезапуска шага описание PR собирается без отсрочки",
-               done.returncode == 0 and "отдельной задачей" not in Path(done.stdout.strip()).read_text(encoding="utf-8"), done.stderr)
+               done.returncode == 0 and "отдельной задачей" not in done.stdout, done.stderr)
+        commit("fix: правка после самопроверки")
+        report("коммит после самопроверки ее не открывает", facts_change.edited("self-check")(context, {}, {}) is None)
+        facts.pop("simplified", None)
+        for kept in sessions.glob("report-simplify-*.md"):
+            kept.unlink()
+        state["agent"] = "cursor"
+        prepare("simplify")
+        response = facts_change.edit_files(context, "simplify")[1]
+        full = "\n".join(f"- {angle}: нет: дифф угла не касается" for angle in angles)
+
+        def handed(text: str) -> None:
+            response.write_text(text + "\n", encoding="utf-8")
+            state.setdefault("answers", {})[str(response)] = session_log.answer_digest(text)
+
+        response.write_text(full + "\n", encoding="utf-8")
+        manual = not run("simplify")
+        handed(f"- {angles[0]}: нет: дифф угла не касается")
+        refused = not run("simplify")
+        handed(full)
+        report("агент без журнала закрывает упрощение ответом из stdin с первого раза, ответ без строк на пункты и файл не через --answer - отклонены",
+               (manual, refused, run("simplify"), check(context, {}, {})) == (True, True, True, None))
     finally:
         git("worktree", "remove", "--force", str(tree))
+        git("branch", "-D", branch)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def accepted(call) -> bool:
@@ -248,7 +301,32 @@ def accepted(call) -> bool:
     return True
 
 
+COPY = "HARNESS_PROBE_COPY"
+
+
+def on_copy() -> int:
+    """Сценарии заводят ветку и worktree: скрипт перезапускается в копии слоя, дерево запуска не меняется."""
+    with tempfile.TemporaryDirectory() as work:
+        repo = Path(work) / "repo"
+        shutil.copytree(ROOT / ".harness", repo / ".harness", ignore=shutil.ignore_patterns("__pycache__", "worktrees"))
+        tracked = git("ls-files", "--", ".harness", ".gitignore").splitlines()
+        if (ROOT / ".gitignore").is_file():
+            shutil.copy2(ROOT / ".gitignore", repo / ".gitignore")
+        git("init", "-q", cwd=repo)
+        exclude = Path(git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        if exclude.is_file():
+            shutil.copy2(exclude, repo / ".git" / "info" / "exclude")
+        for args in (["add", "-f", "--", *tracked],
+                     ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
+                      "commit", "-q", "--allow-empty", "-m", "chore: probe"]):
+            git(*args, cwd=repo)
+        return subprocess.run([sys.executable, str(repo / ".harness" / "tests" / Path(__file__).name)],
+                              env={**os.environ, COPY: "1"}, check=False).returncode
+
+
 def main() -> int:
+    if not os.environ.get(COPY):
+        return on_copy()
     with tempfile.TemporaryDirectory() as folder:
         checklist_cases(Path(folder))
         edit_cases(Path(folder))

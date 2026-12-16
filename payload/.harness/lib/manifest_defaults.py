@@ -131,8 +131,13 @@ def ignored_candidates(project: dict, catalog: dict) -> list:
     return list(dict.fromkeys(item for stack in app_stacks(project) for item in (stacks.get(stack) or {}).get("ignored") or []))
 
 
+def catalog_specs(catalog: dict) -> dict[str, dict]:
+    return {path: spec for name, module in (catalog.get("modules") or {}).items()
+            for path, spec in [(name, module), *((f"{name}/{extension}", meta) for extension, meta in (module.get("extensions") or {}).items())]}
+
+
 def module_gates(catalog: dict) -> list[dict]:
-    return [{"id": name, "module": module, **gate} for module, spec in (catalog.get("modules") or {}).items()
+    return [{"id": name, "module": path, **gate} for path, spec in catalog_specs(catalog).items()
             for name, gate in (spec.get("gates") or {}).items()]
 
 
@@ -262,7 +267,7 @@ MANIFEST = {
         "name": {"shape": "text", "pattern": "[A-Za-z0-9][A-Za-z0-9 ._-]*", "required": True}}},
     "ignored": TEXTS,
     "apps": {"shape": "records", "key": "id", "properties": APP},
-    "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "off": "settings", "properties": {
+    "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "properties": {
         **RULE, "enabled": ENABLED, "settings": {"shape": "object"}}}},
     "policies": {"shape": "object", "properties": {"findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
     "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},

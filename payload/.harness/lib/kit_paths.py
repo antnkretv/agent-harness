@@ -1,9 +1,28 @@
 from __future__ import annotations
 
+import json
+import os
+
+KIT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CATALOGS = (os.path.join(KIT_DIR, "state", "modules.json"), os.path.join(KIT_DIR, "..", "..", "installer", "modules.json"))
+
+
+def _extension_paths() -> list[dict]:
+    found = next((path for path in CATALOGS if os.path.isfile(path)), "")
+    if not found:
+        return []
+    with open(found, encoding="utf-8") as handle:
+        modules = json.load(handle).get("modules") or {}
+    return [meta.get("paths") or {} for module in modules.values() for meta in (module.get("extensions") or {}).values()]
+
+
+_PATHS = _extension_paths()
 KIT_LINK = ".harness/kit"
-KIT_PLACES = ((".harness/", ""), (".agents/skills/", "skills/"), (".agents/rules/", "rules/"), (".specify/", "specify/"),
+KIT_PLACES = ((".harness/", ""), (".agents/skills/", "skills/"), (".agents/rules/", "rules/"),
+              *(item for paths in _PATHS for item in (paths.get("kit") or {}).items()),
               (".vale/styles/", "vale/styles/"), (".githooks/", "githooks/"))
-LINK_DEPTH = {".agents/skills/": 1, ".agents/rules/": 1, ".specify/memory/": 1, ".specify/": 1, ".vale/styles/": 2}
+LINK_DEPTH = {".agents/skills/": 1, ".agents/rules/": 1, **{prefix: depth for paths in _PATHS for prefix, depth in (paths.get("links") or {}).items()},
+              ".vale/styles/": 2}
 GITHOOKS = KIT_LINK + "/githooks"
 GITHOOKS_TASK = GITHOOKS + "/task"
 

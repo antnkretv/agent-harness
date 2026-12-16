@@ -2,7 +2,7 @@ harness-event:
   extends: [.harness-install, .harness-pipeline-account]
   stage: test
   image: $HARNESS_CI_IMAGE
-  tags: {{#if module:issue-agent}}{{harness.runner.agent}}{{else}}{{harness.runner.review}}{{/if}}
+  tags: {{#if module:ci/issue}}{{harness.runner.issue}}{{else}}{{harness.runner.review}}{{/if}}
   timeout: 10m
   rules:
     - if: $CI_PIPELINE_SOURCE == "trigger"
@@ -11,7 +11,7 @@ harness-event:
   script:
     - >-
       ./.harness/hooks/python.cmd .harness/kit/scripts/agent/agent-event.py route
-{{#if module:review}}
+{{#if module:ci/review}}
 harness-invalidate:
   extends: [.harness-install, .harness-pipeline-account]
   stage: test

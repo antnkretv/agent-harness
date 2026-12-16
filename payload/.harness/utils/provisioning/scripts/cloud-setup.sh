@@ -21,7 +21,7 @@ failed=0
 
 "$scripts/ensure-tools.sh" || { warn @check_failed ensure-tools.sh; failed=1; }
 
-"$scripts/ensure-stack.sh" || { warn @check_failed ensure-stack.sh; failed=1; }
+"$scripts/ensure-stack.sh" || [ $? -eq 3 ] || { warn @check_failed ensure-stack.sh; failed=1; }
 
 if [ -x "$scripts/ensure-lsp.sh" ]; then
   "$scripts/ensure-lsp.sh" || warn @web_setup_optional_failed ensure-lsp.sh

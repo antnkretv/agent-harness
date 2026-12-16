@@ -73,7 +73,7 @@
       "prompt": ".agents/skills/ah-review/SKILL.md#ответ"
     },
     "ReviewResult": {
-      "about": "суждение прохода ревью: поле body ответа",
+      "about": "строки классов и суждение прохода ревью: поле body ответа",
       "prompt": ".harness/kit/prompts/review/common.md#ответ"
     },
     "Scope": {

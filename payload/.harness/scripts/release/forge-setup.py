@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
 from ci_common import UNCHECKED, forge, module_paths, msg, secrets, setting, title  # noqa: E402
-from manifest import catalog_module, ci_on, event_readers, secrets_use  # noqa: E402
+from manifest import catalog_spec, ci_on, event_readers, secrets_use  # noqa: E402
 from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 
 
 def wanted_labels() -> dict[str, str]:
     labels = dict.fromkeys(forge.declared_labels(), msg("setup_label_description"))
-    if "alert-triage" in module_paths():
-        labels[str(setting("alert-triage", "label"))] = msg("setup_label_description")
+    if "ci/alerts" in module_paths():
+        labels[str(setting("ci/alerts", "label"))] = msg("setup_label_description")
     if "tracker/github-issues" in module_paths():
         labels.update({name: title("issue_type", name) for name in COMMIT_TYPES})
     return labels
@@ -25,7 +26,7 @@ def required_secrets() -> dict[str, str]:
     if not ci_on():
         return needed
     paths = module_paths()
-    readers = [path for path in paths if catalog_module(path).get("readsIssues")]
+    readers = [path for path in paths if catalog_spec(path).get("readsIssues")]
     for path in paths:
         if path.startswith("agents/"):
             continue
@@ -107,6 +108,7 @@ def ensure_event_hook() -> int:
 
 
 def main() -> int:
+    argparse.ArgumentParser().parse_args()
     print_secrets()
     if forge.missing():
         print(msg("setup_unavailable", forge.missing()), file=sys.stderr)

@@ -101,7 +101,8 @@ def registry(root: Path, methodology: dict, project: dict, catalog: dict, rules:
     known = set(shipped_module("lib/manifest.py").kit_gates(methodology, catalog))
     given = project.get("rules") if isinstance(project.get("rules"), dict) else {}
     found = [Finding("error", msg("verify_disabled_unknown", name)) for name, entry in given.items()
-             if isinstance(entry, dict) and entry.get("enabled") is False and name not in known]
+             if isinstance(entry, dict) and entry.get("enabled") is False and name not in known
+             and not (entry.get("gate") or entry.get("command"))]
     found += [Finding("error", msg("verify_module_twice", name)) for name in twice(rules)]
     for rule in rules:
         command = rule.get("command")
@@ -307,7 +308,7 @@ def app_pin(root: Path, folder: str) -> list[Finding]:
     found = shipped_module("lib/dotnet_sdk.py").pin_folder((root / folder).resolve(), root.resolve())
     where = found.path.relative_to(root.resolve()).as_posix()
     if found.problem == "missing":
-        return [Finding("error", msg("verify_global_json", folder, where))]
+        return [Finding("warning", msg("verify_global_json", folder, where))]
     if found.problem == "unreadable":
         return [Finding("error", msg("verify_global_json_unreadable", where))]
     if found.problem:
@@ -513,7 +514,13 @@ def verify(args: argparse.Namespace) -> int:
         findings += gates(root, off, absent)
         if not args.no_probes:
             findings += probes(root, project, off, absent)
-    return reported(lock, findings)
+    code = reported(lock, findings)
+    from .install import disabled_tools
+
+    if staged := ", ".join(disabled_tools(project)):
+        say("stage_disabled", staged)
+        say("stage_request", staged)
+    return code
 
 
 def reported(lock: dict, findings: list) -> int:

@@ -22,7 +22,7 @@ scripts=.harness/kit/utils/provisioning/scripts
 status=0
 failed=0
 
-log="$REPO_ROOT/.harness/session/session-start.log"
+log="$REPO_ROOT/.harness/worktrees/.session-start.log"
 if ! { mkdir -p "${log%/*}" && : > "$log"; } 2>/dev/null; then
   log="$(mktemp)"
 fi
@@ -32,6 +32,10 @@ run() {
   shift
   before="$(wc -l < "$log")"
   "$@" >> "$log" 2>&1 </dev/null && return 0
+  if [ $? -eq 3 ] && [ "${1##*/}" = ensure-stack.sh ]; then
+    tail -n "+$((before + 1))" "$log" | tail -n 15
+    return 0
+  fi
   failed=1
   local say=("$failure")
   if [ "$failure" = hard ]; then

@@ -11,11 +11,13 @@ from platform_messages import msg
 
 SERVER = "https://github.com"
 TOKEN = "GH_TOKEN"
+ANONYMOUS = "harness-anonymous"
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
 
 HTTP = re.compile(r"HTTP (\d{3})")
 
 TIMEOUT = 60
+LOGIN_TIMEOUT = 5
 READ_ATTEMPTS = 3
 TRANSIENT_ERRORS = ("tls handshake timeout", "timed out", "i/o timeout", "connection reset",
                     "unexpected eof", "eof occurred", "temporary failure in name resolution",
@@ -36,6 +38,7 @@ class Api:
         self.graphql_url = os.environ.get("GITHUB_GRAPHQL_URL") or (
             "https://api.github.com/graphql" if public else f"{self.server}/api/graphql")
         self.account = ""
+        self.signed_in: str | None = None
 
     def missing(self) -> str:
         return "" if REPO.fullmatch(self.repo) else msg("github_bad_repo", self.repo or msg("value_empty"))
@@ -65,11 +68,9 @@ class Api:
     def gh(self, *args: str, payload: str | None = None, read_only: bool = False, token: str | None = None) -> str:
         if shutil.which("gh") is None:
             raise self.unavailable(msg("github_no_gh"))
-        env = {name: value for name, value in os.environ.items() if name not in (TOKEN, "GH_ENTERPRISE_TOKEN", "GITHUB_TOKEN")}
+        env = untokened()
         env["GH_HOST"] = self.host
-        token = token or self.token()
-        if not token:
-            raise self.unavailable(msg("forge_no_token", TOKEN))
+        token = token or self.token() or ANONYMOUS
         env.update(GH_TOKEN=token, GH_ENTERPRISE_TOKEN=token)
         return self._request(lambda: self._gh(args, payload, env), read_only)
 
@@ -109,21 +110,36 @@ class Api:
     def token(self) -> str:
         from manifest import environ
 
-        return environ(TOKEN)
+        return environ(TOKEN) or self.gh_login()
 
-    def _headers(self) -> dict[str, str]:
+    def gh_login(self) -> str:
+        from manifest import SEEN
+
+        if self.signed_in is None:
+            self.signed_in = ""
+            try:
+                done = subprocess.run(["gh", "auth", "token", "--hostname", self.host], capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace", timeout=LOGIN_TIMEOUT, check=False,
+                                      env=untokened())
+                if done.returncode == 0:
+                    self.signed_in = done.stdout.strip()
+            except (subprocess.TimeoutExpired, OSError):
+                pass
+            if self.signed_in:
+                SEEN.add(self.signed_in)
+        return self.signed_in
+
+    def headers(self) -> dict[str, str]:
         token = self.token()
-        if not token:
-            raise self.unavailable(msg("forge_no_token", TOKEN))
-        return {"Accept": "application/vnd.github+json", "Authorization": f"bearer {token}",
-                "User-Agent": "harness-github-adapter"}
+        return {"Accept": "application/vnd.github+json", "User-Agent": "harness-github-adapter",
+                **({"Authorization": f"bearer {token}"} if token else {})}
 
     def rest(self, method: str, path: str, payload=None, ok: tuple[int, ...] = (200,)):
         return self._request(lambda: rest.request(method, f"{self.rest_url.rstrip('/')}/{path}",
-                                                  self._headers(), self.refused, payload, ok, denied=self.denied), method == "GET")
+                                                  self.headers(), self.refused, payload, ok, denied=self.denied), method == "GET")
 
     def graphql(self, query: str, variables: dict, *, read_only: bool = False) -> dict:
-        payload = self._request(lambda: rest.request("POST", self.graphql_url, self._headers(), self.refused,
+        payload = self._request(lambda: rest.request("POST", self.graphql_url, self.headers(), self.refused,
                                                      {"query": query, "variables": variables}, denied=self.denied), read_only)
         problems = [f"{item.get('type') or 'ERROR'}: {item.get('message') or ''}".strip()
                     for item in (payload.get("errors") or [])]
@@ -157,6 +173,10 @@ class Api:
 
         return rest.pages(lambda url: self.rest("GET", url), f"{path}?{urlencode(query)}" if query else path,
                           self.refused)
+
+
+def untokened() -> dict[str, str]:
+    return {name: value for name, value in os.environ.items() if name not in (TOKEN, "GH_ENTERPRISE_TOKEN", "GITHUB_TOKEN")}
 
 
 def rest_login(actor: dict) -> str:

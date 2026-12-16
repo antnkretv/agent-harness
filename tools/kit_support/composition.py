@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import functools
+import itertools
 import json
 import posixpath
 import re
@@ -116,7 +117,7 @@ def composition(kit: dict) -> list[str]:
                  if rule["doc"].partition("#")[0] in seeds and "#" in rule["doc"]]
     paths = catalog_paths(modules)
     for path, meta in kit["files"].items():
-        for module in file_modules(meta) + meta.get("also", []):
+        for module in file_modules(meta) + [option for item in meta.get("also", []) for option in item.split("|")]:
             if module not in paths:
                 problems.append(msg("kit_module_unknown", path, module))
         if meta.get("role") not in ("managed", "seed", "block", "json"):
@@ -251,8 +252,9 @@ def wiring_problems(kit: dict, tree: list[str], paths: frozenset[str]) -> list[s
             continue
         text = "\n".join(strings(json.loads((KIT / source).read_text(encoding="utf-8")))).replace("\\", "/")
         wired = sorted(set(WIRED.findall(text)) & set(files))
-        for module in file_modules(meta):
-            enabled = condition_paths(module, *extra, *meta.get("also", []))
+        variants = itertools.product(*(item.split("|") for item in meta.get("also", [])))
+        for module, also in itertools.product(file_modules(meta), variants):
+            enabled = condition_paths(module, *extra, *also)
             for script in wired:
                 if (needed := missing_path(files[script], enabled)) is not None:
                     problems.append(msg("kit_wiring_absent", source, module, script, needed))
@@ -312,7 +314,7 @@ def event_reader_problems(modules: dict, methodology: dict) -> list[str]:
     по ним forge-setup.py заводит вебхук событий, а agent-event.py запускает модули."""
     launched = {methodology["review"]["module"], *(entry["module"] for entry in methodology["entries"].values()
                                                    if entry["kind"] == "agent")}
-    declared = {name for name, spec in modules["modules"].items() if spec.get("events") is True}
+    declared = {path for path, spec in shipped_module("lib/manifest_defaults.py").catalog_specs(modules).items() if spec.get("events") is True}
     return [msg("kit_event_readers", ", ".join(sorted(declared)), ", ".join(sorted(launched)))] if declared != launched else []
 
 
